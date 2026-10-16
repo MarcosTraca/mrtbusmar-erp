@@ -1363,19 +1363,18 @@ export default function Financeiro() {
                       {/* Ações */}
                       <td className="py-4 px-6 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {!isPaid &&
-                            (isReceivable ? canSettleReceivable : canSettlePayable) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                title="Marcar como Quitado"
-                                onClick={() => handleQuickMarkAsPaid(entry)}
-                                className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
-                              >
-                                <Check className="h-3.5 w-3.5 mr-1" />
-                                Liquidar
-                              </Button>
-                            )}
+                          {!isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="Marcar como Quitado"
+                              onClick={() => handleQuickMarkAsPaid(entry)}
+                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
+                            >
+                              <Check className="h-3.5 w-3.5 mr-1" />
+                              Liquidar
+                            </Button>
+                          )}
 
                           {canUpdate && (
                             <Button

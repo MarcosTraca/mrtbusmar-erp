@@ -338,7 +338,7 @@ export default function OrdensServico() {
         </div>
         {canAdd && (
           <Button
-            onClick={openCreateModal}
+            onClick={openNewOrderModal}
             className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
           >
             <Plus className="h-4 w-4" />

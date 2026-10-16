@@ -347,6 +347,12 @@ export async function resolveUserPermissions(
       isAdmin: false,
       departmentId: null,
       modules: {},
+      canViewValues: false,
+      canPrintWithValue: false,
+      canPrintWithoutValue: false,
+      canSettlePayable: false,
+      canSettleReceivable: false,
+      canViewPaymentTerms: false,
     }
   }
 

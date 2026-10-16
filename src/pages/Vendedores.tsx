@@ -42,6 +42,7 @@ import {
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { useToast } from '@/hooks/use-toast'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function Vendedores() {
   const { toast } = useToast()

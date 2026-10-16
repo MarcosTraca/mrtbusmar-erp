@@ -925,18 +925,6 @@ export default function PropostaForm() {
                 )}
               </Button>
             )}
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Salvando...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Salvar Proposta
-                </>
-              )}
-            </Button>
           </div>
         </div>
       </div>
