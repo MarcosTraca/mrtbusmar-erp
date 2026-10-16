@@ -134,9 +134,25 @@ export default function Clientes() {
                             <Building className="h-4 w-4" />
                           </div>
                           <div>
-                            <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
-                              {client.name}
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
+                                {client.name}
+                              </p>
+                              {client.person_type && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/30">
+                                  {client.person_type}
+                                </span>
+                              )}
+                              {client.billing_released ? (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E5F2E1] text-[#3F6B37]">
+                                  Faturamento OK
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#FDF2F0] text-[#C76A5A]">
+                                  Bloqueado
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] text-[#6E7A68] line-clamp-1">
                               {client.notes ? client.notes.slice(0, 40) + '...' : 'Sem observações'}
                             </p>
@@ -144,13 +160,15 @@ export default function Clientes() {
                         </div>
                       </td>
 
-                      <td className="py-4 px-4 font-mono text-[#22301E]">{client.cnpj || '-'}</td>
+                      <td className="py-4 px-4 font-mono text-[#22301E]">
+                        {client.cnpj || client.cpf || '-'}
+                      </td>
 
                       <td className="py-4 px-4 text-[#6E7A68]">
                         <div className="space-y-0.5 text-[11px]">
-                          {client.expand?.seller?.name && (
+                          {(client.responsible_name || client.expand?.seller?.name) && (
                             <p className="font-semibold text-[#3F6B37]">
-                              {client.expand.seller.name}
+                              {client.responsible_name || client.expand?.seller?.name}
                             </p>
                           )}
                           {client.city && (
@@ -159,7 +177,9 @@ export default function Clientes() {
                               {client.state ? ` - ${client.state}` : ''}
                             </p>
                           )}
-                          {!client.expand?.seller?.name && !client.city && <span>-</span>}
+                          {!client.responsible_name &&
+                            !client.expand?.seller?.name &&
+                            !client.city && <span>-</span>}
                         </div>
                       </td>
 
@@ -205,10 +225,26 @@ export default function Clientes() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold text-sm text-[#22301E]">{client.name}</h3>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="font-semibold text-sm text-[#22301E]">{client.name}</h3>
+                        {client.person_type && (
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37]">
+                            {client.person_type}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs font-mono text-[#6E7A68]">
-                        CNPJ: {client.cnpj || 'Não informado'}
+                        {client.cnpj
+                          ? `CNPJ: ${client.cnpj}`
+                          : client.cpf
+                            ? `CPF: ${client.cpf}`
+                            : 'Sem documento'}
                       </p>
+                      {client.billing_released && (
+                        <span className="text-[10px] font-semibold text-[#5B8C51]">
+                          ✓ Liberado para faturamento
+                        </span>
+                      )}
                     </div>
                     <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
                   </div>

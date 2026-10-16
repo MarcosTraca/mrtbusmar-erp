@@ -12,8 +12,8 @@ import {
   X,
   Plus,
   Building2,
-  FileText,
   UserCheck,
+  FolderTree,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -31,7 +31,8 @@ export default function Layout() {
   const navItems = [
     { name: 'Painel', path: '/painel', icon: LayoutDashboard },
     { name: 'Clientes', path: '/clientes', icon: Users },
-    { name: 'Vendedores', path: '/vendedores', icon: UserCheck },
+    { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
+    { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { name: 'Itens', path: '/itens', icon: Package },
     { name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { name: 'Busca', path: '/busca', icon: Search },
@@ -44,7 +45,9 @@ export default function Layout() {
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
-    if (path.startsWith('/vendedores')) return 'Cadastro de Vendedores'
+    if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
+      return 'Cadastro de Colaboradores'
+    if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
     if (path.startsWith('/itens/novo')) return 'Novo Item'
     if (path.startsWith('/itens/')) return 'Editar Item'
     if (path.startsWith('/itens')) return 'Cadastro de Itens'

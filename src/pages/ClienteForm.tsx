@@ -6,6 +6,7 @@ import {
   Trash2,
   Printer,
   Building,
+  User,
   MapPin,
   UserCheck,
   Phone,
@@ -20,9 +21,10 @@ import {
   Loader2,
   FileSpreadsheet,
   FileCode,
-  FileCheck,
-  ExternalLink,
-  Plus,
+  CheckCircle2,
+  XCircle,
+  Calendar,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,7 +55,6 @@ import {
   type AttachmentCategory,
   type AttachmentMeta,
 } from '@/services/clients'
-import { getSellers, createSeller, type SellerModel } from '@/services/sellers'
 import {
   formatCnpj,
   formatCep,
@@ -62,6 +63,7 @@ import {
   lookupCnpj,
   lookupCep,
 } from '@/services/externalLookup'
+import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 
 interface StagedAttachment {
@@ -103,6 +105,7 @@ export default function ClienteForm() {
   const { id } = useParams<{ id: string }>()
   const isEditing = Boolean(id && id !== 'novo')
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { toast } = useToast()
 
   const [loading, setLoading] = useState(isEditing)
@@ -110,25 +113,29 @@ export default function ClienteForm() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  // Vendedores disponíveis
-  const [sellers, setSellers] = useState<SellerModel[]>([])
-  const [selectedSeller, setSelectedSeller] = useState<string>('')
-  const [quickSellerOpen, setQuickSellerOpen] = useState(false)
-  const [quickSellerName, setQuickSellerName] = useState('')
-  const [quickSellerCpf, setQuickSellerCpf] = useState('')
-  const [quickSellerPhone, setQuickSellerPhone] = useState('')
-  const [quickSellerCommission, setQuickSellerCommission] = useState('')
-  const [quickSellerSaving, setQuickSellerSaving] = useState(false)
+  // Tipo de Pessoa: PJ (Pessoa Jurídica) ou PF (Pessoa Física)
+  const [personType, setPersonType] = useState<'PJ' | 'PF'>('PJ')
 
-  // 1. Dados da Empresa
+  // Liberação para Faturamento & Auditoria de Liberação
+  const [billingReleased, setBillingReleased] = useState<boolean>(false)
+  const [releaseResponsible, setReleaseResponsible] = useState<string>('')
+  const [releaseDate, setReleaseDate] = useState<string>('')
+
+  // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
+  const [responsibleName, setResponsibleName] = useState<string>('')
+  const [responsibleUserId, setResponsibleUserId] = useState<string>('')
+
+  // 1. Dados Principais (PJ ou PF)
   const [name, setName] = useState('')
   const [cnpj, setCnpj] = useState('')
+  const [cpf, setCpf] = useState('')
+  const [rg, setRg] = useState('')
   const [stateRegistration, setStateRegistration] = useState('')
   const [municipalRegistration, setMunicipalRegistration] = useState('')
   const [nire, setNire] = useState('')
   const [searchingCnpj, setSearchingCnpj] = useState(false)
 
-  // 2. Endereço
+  // 2. Endereço e Localização
   const [postalCode, setPostalCode] = useState('')
   const [address, setAddress] = useState('')
   const [number, setNumber] = useState('')
@@ -159,7 +166,7 @@ export default function ClienteForm() {
   // 7. Observações
   const [notes, setNotes] = useState('')
 
-  // 8. Anexos por Categoria (Nota Fiscal, XML, Boleto, Outro)
+  // 9. Anexos e documentos
   const [existingAttachments, setExistingAttachments] = useState<string[]>([])
   const [attachmentsMeta, setAttachmentsMeta] = useState<AttachmentMeta[]>([])
   const [stagedFiles, setStagedFiles] = useState<StagedAttachment[]>([])
@@ -169,19 +176,18 @@ export default function ClienteForm() {
   // Erros de validação
   const [errors, setErrors] = useState<{ [key: string]: string }>({})
 
-  // Carregar lista de vendedores
-  const loadSellers = async () => {
-    try {
-      const data = await getSellers()
-      setSellers(data)
-    } catch (err) {
-      console.error('Erro ao carregar vendedores:', err)
-    }
-  }
+  // Nome do usuário logado atual formatado
+  const currentLoggedUserName = user?.name || user?.email || 'Operador Logado'
 
+  // Ao criar novo cliente, preenche o Responsável automaticamente com o usuário logado
   useEffect(() => {
-    loadSellers()
-  }, [])
+    if (!isEditing) {
+      setResponsibleName(currentLoggedUserName)
+      if (user?.id) {
+        setResponsibleUserId(user.id)
+      }
+    }
+  }, [isEditing, user, currentLoggedUserName])
 
   // Carregar dados do cliente em modo edição
   useEffect(() => {
@@ -191,14 +197,27 @@ export default function ClienteForm() {
     getClientById(id)
       .then((c) => {
         setClientRecord(c)
+        setPersonType((c.person_type as 'PJ' | 'PF') || 'PJ')
         setName(c.name || '')
         setCnpj(c.cnpj ? formatCnpj(c.cnpj) : '')
+        setCpf(c.cpf ? formatCpf(c.cpf) : '')
+        setRg(c.rg || '')
         setStateRegistration(c.state_registration || '')
         setMunicipalRegistration(c.municipal_registration || '')
         setNire(c.nire || '')
 
-        setSelectedSeller(c.seller || '')
+        // Faturamento liberado e auditoria
+        setBillingReleased(Boolean(c.billing_released))
+        setReleaseResponsible(c.release_responsible || '')
+        setReleaseDate(c.release_date || '')
 
+        // Responsável pelo cadastro
+        const initialResp =
+          c.responsible_name || c.expand?.responsible_user?.name || c.expand?.seller?.name || ''
+        setResponsibleName(initialResp)
+        setResponsibleUserId(c.responsible_user || '')
+
+        // Endereço
         setPostalCode(c.postal_code ? formatCep(c.postal_code) : '')
         setAddress(c.address || '')
         setNumber(c.number || '')
@@ -207,6 +226,7 @@ export default function ClienteForm() {
         setCity(c.city || '')
         setState(c.state || 'RJ')
 
+        // Contatos
         setEmail(c.email || '')
         setPhone(c.phone ? formatPhone(c.phone) : '')
         setWhatsapp(c.whatsapp ? formatPhone(c.whatsapp) : '')
@@ -238,6 +258,7 @@ export default function ClienteForm() {
         setAttachmentsMeta(parsedMeta)
       })
       .catch((err) => {
+        console.error('Erro ao carregar cliente:', err)
         toast({
           title: 'Erro ao carregar',
           description: 'Cliente não encontrado.',
@@ -248,7 +269,35 @@ export default function ClienteForm() {
       .finally(() => setLoading(false))
   }, [id, isEditing])
 
-  // Busca Automática de CNPJ
+  // Manipulador da troca de Liberação para Faturamento (Sim / Não)
+  const handleToggleBillingReleased = (released: boolean) => {
+    setBillingReleased(released)
+    if (released) {
+      // Preencher automaticamente com usuário logado e data/hora atual
+      setReleaseResponsible(currentLoggedUserName)
+      setReleaseDate(new Date().toISOString())
+      toast({
+        title: 'Liberado para Faturamento',
+        description: `Cadastro liberado por ${currentLoggedUserName} em ${new Date().toLocaleDateString('pt-BR')}.`,
+      })
+    } else {
+      // Ao desmarcar, limpa ou mantém histórico
+      setReleaseResponsible('')
+      setReleaseDate('')
+      toast({
+        title: 'Faturamento Bloqueado',
+        description: 'Cliente marcado como não liberado para faturamento.',
+      })
+    }
+  }
+
+  // Alternador de Pessoa Jurídica / Pessoa Física
+  const handleTogglePersonType = (type: 'PJ' | 'PF') => {
+    setPersonType(type)
+    setErrors((prev) => ({ ...prev, name: '' }))
+  }
+
+  // Busca Automática de CNPJ (exclusivo para PJ)
   const handleSearchCnpj = async () => {
     if (!cnpj.trim()) {
       toast({
@@ -347,48 +396,6 @@ export default function ClienteForm() {
     }
   }
 
-  // Cadastro rápido de vendedor pelo modal
-  const handleCreateQuickSeller = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!quickSellerName.trim()) {
-      toast({
-        title: 'Nome obrigatório',
-        description: 'Informe o nome do vendedor.',
-        variant: 'destructive',
-      })
-      return
-    }
-    setQuickSellerSaving(true)
-    try {
-      const created = await createSeller({
-        name: quickSellerName.trim(),
-        cpf: quickSellerCpf.trim(),
-        phone: quickSellerPhone.trim(),
-        whatsapp: quickSellerPhone.trim(),
-        commission_rate: quickSellerCommission ? Number(quickSellerCommission) : 0,
-      })
-      await loadSellers()
-      setSelectedSeller(created.id)
-      setQuickSellerOpen(false)
-      setQuickSellerName('')
-      setQuickSellerCpf('')
-      setQuickSellerPhone('')
-      setQuickSellerCommission('')
-      toast({
-        title: 'Vendedor cadastrado!',
-        description: `${created.name} selecionado para este cliente.`,
-      })
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao cadastrar vendedor',
-        description: err?.message || 'Falha ao salvar.',
-        variant: 'destructive',
-      })
-    } finally {
-      setQuickSellerSaving(false)
-    }
-  }
-
   // Manipulação de Anexos
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -433,7 +440,10 @@ export default function ClienteForm() {
   const validate = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
-      errs.name = 'Nome ou Razão Social é obrigatório.'
+      errs.name =
+        personType === 'PJ'
+          ? 'Razão Social / Nome Fantasia é obrigatório.'
+          : 'Nome Completo é obrigatório.'
     }
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -443,8 +453,11 @@ export default function ClienteForm() {
     e.preventDefault()
     if (!validate()) {
       toast({
-        title: 'Verifique os campos',
-        description: 'Preencha o nome obrigatório da empresa.',
+        title: 'Verifique os campos obrigatórios',
+        description:
+          personType === 'PJ'
+            ? 'Preencha a Razão Social da empresa.'
+            : 'Preencha o Nome Completo da pessoa física.',
         variant: 'destructive',
       })
       return
@@ -457,7 +470,6 @@ export default function ClienteForm() {
       ...attachmentsMeta.filter((m) => existingAttachments.includes(m.fileName)),
     ]
 
-    // Garantir que todos os existentes têm entrada no meta
     existingAttachments.forEach((f) => {
       if (!updatedMeta.some((m) => m.fileName === f)) {
         updatedMeta.push({
@@ -467,7 +479,6 @@ export default function ClienteForm() {
       }
     })
 
-    // Adiciona os metadados dos novos arquivos
     stagedFiles.forEach((sf) => {
       updatedMeta.push({
         fileName: sf.file.name,
@@ -478,13 +489,30 @@ export default function ClienteForm() {
 
     const newRawFiles = stagedFiles.map((s) => s.file)
 
-    const payload = {
+    // Responsável pelo cadastro: se novo, garante o usuário logado
+    const finalResponsibleName = responsibleName || currentLoggedUserName
+    const finalResponsibleUserId = responsibleUserId || user?.id || undefined
+
+    const payload: Partial<ClientModel> = {
       name: name.trim(),
-      cnpj: cnpj.trim(),
-      state_registration: stateRegistration.trim(),
-      municipal_registration: municipalRegistration.trim(),
-      nire: nire.trim(),
-      seller: selectedSeller || undefined,
+      person_type: personType,
+      cnpj: personType === 'PJ' ? cnpj.trim() : '',
+      cpf: personType === 'PF' ? cpf.trim() : '',
+      rg: personType === 'PF' ? rg.trim() : '',
+      state_registration: personType === 'PJ' ? stateRegistration.trim() : '',
+      municipal_registration: personType === 'PJ' ? municipalRegistration.trim() : '',
+      nire: personType === 'PJ' ? nire.trim() : '',
+
+      // Faturamento e auditoria
+      billing_released: billingReleased,
+      release_responsible: releaseResponsible.trim(),
+      release_date: releaseDate ? releaseDate.trim() : undefined,
+
+      // Responsável comercial pelo cadastro (sem comissão)
+      responsible_name: finalResponsibleName.trim(),
+      responsible_user: finalResponsibleUserId,
+
+      // Endereço
       postal_code: postalCode.trim(),
       address: address.trim(),
       number: number.trim(),
@@ -492,6 +520,8 @@ export default function ClienteForm() {
       neighborhood: neighborhood.trim(),
       city: city.trim(),
       state: state.trim(),
+
+      // Contatos
       email: email.trim(),
       phone: phone.trim(),
       whatsapp: whatsapp.trim(),
@@ -511,13 +541,13 @@ export default function ClienteForm() {
         await updateClient(id, payload, newRawFiles, existingAttachments)
         toast({
           title: 'Cliente atualizado',
-          description: 'Os dados da empresa foram salvos com sucesso.',
+          description: `Os dados de "${payload.name}" foram salvos com sucesso.`,
         })
       } else {
         await createClient(payload, newRawFiles)
         toast({
           title: 'Cliente cadastrado com sucesso!',
-          description: 'Nova empresa inserida no sistema da MRT Busmar.',
+          description: `Novo cadastro de ${personType === 'PJ' ? 'empresa' : 'pessoa física'} incluído no sistema.`,
         })
       }
       navigate('/clientes')
@@ -559,8 +589,6 @@ export default function ClienteForm() {
     window.print()
   }
 
-  const currentSellerObj = sellers.find((s) => s.id === selectedSeller)
-
   if (loading) {
     return (
       <div className="py-20 text-center">
@@ -570,20 +598,79 @@ export default function ClienteForm() {
     )
   }
 
-  // Agrupamentos por categoria de anexo
+  // Agrupamentos por categoria de anexo da Seção 9
   const categoriesList: AttachmentCategory[] = ['Nota Fiscal', 'XML', 'Boleto']
+
+  // Formatação legível da data de liberação
+  const formattedReleaseDate = releaseDate
+    ? new Date(releaseDate).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-fade-in pb-16">
-      {/* Barra de Ações Superior (Voltar) - Oculta no Print */}
-      <div className="flex items-center justify-between gap-4 print:hidden">
-        <Link
-          to="/clientes"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Voltar para Lista de Clientes
-        </Link>
+      {/* BARRA SUPERIOR: Voltar (esquerda) + LIBERADO PARA FATURAMENTO (direita no topo) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white rounded-3xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.05)] print:hidden">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/clientes"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] px-3 py-2 rounded-xl hover:bg-[#EDF4E9] transition-all"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Voltar para Lista de Clientes
+          </Link>
+          <span className="text-[#B5C9B0] hidden sm:inline">|</span>
+          <span className="text-xs font-bold text-[#22301E]">
+            {isEditing ? `Editando: ${name || 'Cliente'}` : 'Novo Cadastro de Cliente'}
+          </span>
+        </div>
+
+        {/* CONTROLE NO TOPO DIREITO: Liberado para faturamento (Sim, Não) */}
+        <div className="flex items-center gap-3 self-end sm:self-auto bg-[#F4F8F2] p-2 sm:px-4 sm:py-2 rounded-2xl border border-[#DCE8D6]">
+          <div className="flex flex-col">
+            <span className="text-[11px] font-bold text-[#22301E] flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
+              Liberado para faturamento:
+            </span>
+            {billingReleased && releaseResponsible && (
+              <span className="text-[10px] text-[#5B8C51] truncate max-w-[200px]">
+                Por {releaseResponsible} {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
+              </span>
+            )}
+          </div>
+
+          <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => handleToggleBillingReleased(true)}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                billingReleased
+                  ? 'bg-[#5B8C51] text-white shadow-xs'
+                  : 'text-[#6E7A68] hover:text-[#22301E]'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Sim
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleBillingReleased(false)}
+              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                !billingReleased
+                  ? 'bg-[#C76A5A] text-white shadow-xs'
+                  : 'text-[#6E7A68] hover:text-[#22301E]'
+              }`}
+            >
+              <XCircle className="h-3.5 w-3.5" />
+              Não
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* ÁREA DE IMPRESSÃO EXCLUSIVA (@media print) */}
@@ -594,44 +681,71 @@ export default function ClienteForm() {
             <p className="text-sm text-gray-700">
               Corte e Dobra de Chapas Metálicas · Rio de Janeiro - RJ
             </p>
-            <p className="text-xs text-gray-500">Ficha Cadastral de Cliente / Parceiro Comercial</p>
+            <p className="text-xs text-gray-500">
+              Ficha Cadastral ({personType === 'PJ' ? 'Pessoa Jurídica' : 'Pessoa Física'})
+            </p>
           </div>
           <div className="text-right text-xs text-gray-500">
             <p>Data de emissão: {new Date().toLocaleDateString('pt-BR')}</p>
             <p>ID: {id || 'NOVO'}</p>
+            <p>
+              Status: <strong>{billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'BLOQUEADO'}</strong>
+            </p>
+            {releaseResponsible && (
+              <p>
+                Liberado por: {releaseResponsible} em {formattedReleaseDate || '-'}
+              </p>
+            )}
           </div>
         </div>
 
         <div className="space-y-4 text-xs">
           <div className="border border-gray-300 rounded p-3">
             <h2 className="font-bold text-sm uppercase text-gray-800 mb-2 border-b pb-1">
-              1. Dados da Empresa
+              1. Dados do Cliente ({personType === 'PJ' ? 'Pessoa Jurídica' : 'Pessoa Física'})
             </h2>
             <div className="grid grid-cols-2 gap-2">
               <p>
-                <strong>Razão Social:</strong> {name || '-'}
+                <strong>{personType === 'PJ' ? 'Razão Social' : 'Nome Completo'}:</strong>{' '}
+                {name || '-'}
+              </p>
+              {personType === 'PJ' ? (
+                <>
+                  <p>
+                    <strong>CNPJ:</strong> {cnpj || '-'}
+                  </p>
+                  <p>
+                    <strong>Inscrição Estadual:</strong> {stateRegistration || '-'}
+                  </p>
+                  <p>
+                    <strong>Inscrição Municipal:</strong> {municipalRegistration || '-'}
+                  </p>
+                  <p>
+                    <strong>NIRE:</strong> {nire || '-'}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    <strong>CPF:</strong> {cpf || '-'}
+                  </p>
+                  <p>
+                    <strong>RG:</strong> {rg || '-'}
+                  </p>
+                </>
+              )}
+              <p>
+                <strong>Vendedor / Responsável:</strong> {responsibleName || '-'}
               </p>
               <p>
-                <strong>CNPJ:</strong> {cnpj || '-'}
-              </p>
-              <p>
-                <strong>Inscrição Estadual:</strong> {stateRegistration || '-'}
-              </p>
-              <p>
-                <strong>Inscrição Municipal:</strong> {municipalRegistration || '-'}
-              </p>
-              <p>
-                <strong>NIRE:</strong> {nire || '-'}
-              </p>
-              <p>
-                <strong>Vendedor Responsável:</strong> {currentSellerObj?.name || 'Não vinculado'}
+                <strong>Liberado para Faturamento:</strong> {billingReleased ? 'Sim' : 'Não'}
               </p>
             </div>
           </div>
 
           <div className="border border-gray-300 rounded p-3">
             <h2 className="font-bold text-sm uppercase text-gray-800 mb-2 border-b pb-1">
-              2. Endereço
+              2. Endereço e Localização
             </h2>
             <div className="grid grid-cols-2 gap-2">
               <p>
@@ -695,334 +809,477 @@ export default function ClienteForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 print:hidden">
-        {/* SEÇÃO 1: Dados da Empresa & Busca de CNPJ */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+        {/* PARTE SUPERIOR: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA */}
+        <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
+              Tipo de Cadastro
+            </span>
+            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+              Classificação Cadastral do Cliente
+            </h3>
+            <p className="text-xs text-[#6E7A68]">
+              Selecione se o cliente é Pessoa Jurídica (empresa/CNPJ) ou Pessoa Física (CPF).
+            </p>
+          </div>
+
+          {/* Botões Pessoa Jurídica / Pessoa Física */}
+          <div className="inline-flex p-1.5 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] shadow-inner gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleTogglePersonType('PJ')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                personType === 'PJ'
+                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
+                  : 'text-[#22301E] hover:bg-[#DCE8D6]'
+              }`}
+            >
+              <Building className="h-4 w-4" />
+              Pessoa Jurídica
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTogglePersonType('PF')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                personType === 'PF'
+                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
+                  : 'text-[#22301E] hover:bg-[#DCE8D6]'
+              }`}
+            >
+              <User className="h-4 w-4" />
+              Pessoa Física
+            </button>
+          </div>
+        </div>
+
+        {/* BOX DE RESPONSÁVEL COMERCIAL PELO CADASTRO (AUTOMÁTICO USUÁRIO LOGADO, SEM COMISSÃO) */}
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
             <div className="flex items-center gap-2.5">
-              <Building className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                1. Dados da Empresa
-              </h2>
+              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
+              <div>
+                <h3 className="font-serif italic font-bold text-base text-[#22301E]">
+                  Responsável pelo Cadastro
+                </h3>
+                <p className="text-[11px] text-[#6E7A68]">
+                  O responsável é preenchido automaticamente com o usuário que está logado no
+                  sistema no momento do cadastro.
+                </p>
+              </div>
             </div>
-            <span className="text-[11px] text-[#6E7A68]">
-              Busque por CNPJ para autocompletar os dados cadastrais
+            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] text-xs font-semibold border border-[#8FB887]/30 shrink-0">
+              Operador Vinculado
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* CNPJ com Botão de Busca */}
-            <div className="sm:col-span-2 lg:col-span-1 space-y-1.5">
-              <Label htmlFor="cnpj" className="text-xs font-semibold text-[#22301E]">
-                CNPJ
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="responsibleDisplay" className="text-xs font-semibold text-[#22301E]">
+                Nome do Responsável
               </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="cnpj"
-                  type="text"
-                  placeholder="00.000.000/0000-00"
-                  value={cnpj}
-                  onChange={(e) => setCnpj(formatCnpj(e.target.value))}
-                  className="h-11 rounded-xl border-[#DCE8D6] flex-1 font-mono text-xs sm:text-sm"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSearchCnpj}
-                  disabled={searchingCnpj}
-                  className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                  title="Buscar dados do CNPJ na Receita Federal"
-                >
-                  {searchingCnpj ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+              <Input
+                id="responsibleDisplay"
+                type="text"
+                readOnly
+                value={responsibleName || currentLoggedUserName}
+                className="h-11 rounded-xl bg-[#F8FAF7] border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] cursor-not-allowed"
+              />
+              <p className="text-[11px] text-[#6E7A68]">
+                Usuário logado responsável pelo atendimento e lançamento.
+              </p>
+            </div>
+
+            {/* Informações de Liberação para Faturamento (quando ativado) */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Status de Faturamento & Liberação
+              </Label>
+              <div className="h-11 rounded-xl px-3.5 bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  {billingReleased ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 text-[#5B8C51]" />
+                      <span className="text-[#3F6B37]">Liberado para faturamento</span>
+                    </>
                   ) : (
-                    <Search className="h-4 w-4" />
+                    <>
+                      <XCircle className="h-4 w-4 text-[#C76A5A]" />
+                      <span className="text-[#C76A5A]">Aguardando liberação de faturamento</span>
+                    </>
                   )}
-                  <span>Buscar CNPJ</span>
-                </Button>
+                </span>
+                {releaseResponsible && formattedReleaseDate && (
+                  <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
+                    Por {releaseResponsible} · {formattedReleaseDate}
+                  </span>
+                )}
               </div>
-            </div>
-
-            {/* Razão Social / Nome Fantasia */}
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
-                Razão Social / Nome Fantasia *
-              </Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Ex.: Metalúrgica Rio Forte LTDA"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={`h-11 rounded-xl border-[#DCE8D6] ${
-                  errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
-                }`}
-              />
-              {errors.name && (
-                <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
-              )}
-            </div>
-
-            {/* Inscrição Estadual */}
-            <div className="space-y-1.5">
-              <Label htmlFor="stateRegistration" className="text-xs font-semibold text-[#22301E]">
-                Inscrição Estadual (IE)
-              </Label>
-              <Input
-                id="stateRegistration"
-                type="text"
-                placeholder="Ex.: 87.654.321"
-                value={stateRegistration}
-                onChange={(e) => setStateRegistration(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
-
-            {/* Inscrição Municipal */}
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="municipalRegistration"
-                className="text-xs font-semibold text-[#22301E]"
-              >
-                Inscrição Municipal (IM)
-              </Label>
-              <Input
-                id="municipalRegistration"
-                type="text"
-                placeholder="Ex.: 1.234.567"
-                value={municipalRegistration}
-                onChange={(e) => setMunicipalRegistration(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
-
-            {/* NIRE */}
-            <div className="space-y-1.5">
-              <Label htmlFor="nire" className="text-xs font-semibold text-[#22301E]">
-                NIRE (Junta Comercial)
-              </Label>
-              <Input
-                id="nire"
-                type="text"
-                placeholder="Ex.: 33201234567"
-                value={nire}
-                onChange={(e) => setNire(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
+              <p className="text-[11px] text-[#6E7A68]">
+                Use o botão no canto superior direito para alternar entre Sim e Não.
+              </p>
             </div>
           </div>
         </div>
 
-        {/* SEÇÃO 2: Endereço & Busca por CEP */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+        {/* SEÇÃO 1: DADOS DA EMPRESA (PJ) ou DADOS PESSOAIS (PF) - REORGANIZADO PARA NÃO CORTAR */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
             <div className="flex items-center gap-2.5">
-              <MapPin className="h-5 w-5 text-[#5B8C51]" />
+              {personType === 'PJ' ? (
+                <Building className="h-5 w-5 text-[#5B8C51] shrink-0" />
+              ) : (
+                <User className="h-5 w-5 text-[#5B8C51] shrink-0" />
+              )}
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                {personType === 'PJ' ? '1. Dados da Empresa' : '1. Dados Pessoais'}
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#6E7A68]">
+              {personType === 'PJ'
+                ? 'Busque por CNPJ para autocompletar os dados cadastrais da empresa'
+                : 'Preencha os dados do cliente pessoa física'}
+            </span>
+          </div>
+
+          {personType === 'PJ' ? (
+            /* LAYOUT REORGANIZADO PARA PJ - CAMPOS AMPLOS SEM CORTES */
+            <div className="space-y-4">
+              {/* Linha 1: CNPJ com botão de busca amplo + Razão Social com largura total */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* CNPJ */}
+                <div className="lg:col-span-5 space-y-1.5">
+                  <Label htmlFor="cnpj" className="text-xs font-semibold text-[#22301E]">
+                    CNPJ
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="cnpj"
+                      type="text"
+                      placeholder="00.000.000/0000-00"
+                      value={cnpj}
+                      onChange={(e) => setCnpj(formatCnpj(e.target.value))}
+                      className="h-11 rounded-xl border-[#DCE8D6] flex-1 font-mono text-xs sm:text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSearchCnpj}
+                      disabled={searchingCnpj}
+                      className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                      title="Buscar dados do CNPJ na Receita Federal"
+                    >
+                      {searchingCnpj ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      <span>Buscar CNPJ</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Razão Social / Nome Fantasia em destaque */}
+                <div className="lg:col-span-7 space-y-1.5">
+                  <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
+                    Razão Social / Nome Fantasia *
+                  </Label>
+                  <Input
+                    id="name"
+                    type="text"
+                    placeholder="Ex.: Metalúrgica Rio Forte LTDA"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm ${
+                      errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                    }`}
+                  />
+                  {errors.name && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Linha 2: Inscrições Fiscal/Junta (IE, IM, NIRE) em grid balanceado de 3 colunas */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="stateRegistration"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Inscrição Estadual (IE)
+                  </Label>
+                  <Input
+                    id="stateRegistration"
+                    type="text"
+                    placeholder="Ex.: 87.654.321"
+                    value={stateRegistration}
+                    onChange={(e) => setStateRegistration(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="municipalRegistration"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Inscrição Municipal (IM)
+                  </Label>
+                  <Input
+                    id="municipalRegistration"
+                    type="text"
+                    placeholder="Ex.: 1.234.567"
+                    value={municipalRegistration}
+                    onChange={(e) => setMunicipalRegistration(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="nire" className="text-xs font-semibold text-[#22301E]">
+                    NIRE (Junta Comercial)
+                  </Label>
+                  <Input
+                    id="nire"
+                    type="text"
+                    placeholder="Ex.: 33201234567"
+                    value={nire}
+                    onChange={(e) => setNire(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* LAYOUT PARA PESSOA FÍSICA - CPF, RG, NOME */
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div className="sm:col-span-8 space-y-1.5">
+                  <Label htmlFor="pfName" className="text-xs font-semibold text-[#22301E]">
+                    Nome Completo *
+                  </Label>
+                  <Input
+                    id="pfName"
+                    type="text"
+                    placeholder="Ex.: Marcos Aurélio de Souza"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm ${
+                      errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                    }`}
+                  />
+                  {errors.name && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-4 space-y-1.5">
+                  <Label htmlFor="pfCpf" className="text-xs font-semibold text-[#22301E]">
+                    CPF
+                  </Label>
+                  <Input
+                    id="pfCpf"
+                    type="text"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => setCpf(formatCpf(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pfRg" className="text-xs font-semibold text-[#22301E]">
+                    RG / Órgão Emissor
+                  </Label>
+                  <Input
+                    id="pfRg"
+                    type="text"
+                    placeholder="Ex.: 12.345.678-9 SSP/RJ"
+                    value={rg}
+                    onChange={(e) => setRg(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pfObs" className="text-xs font-semibold text-[#22301E]">
+                    Atividade / Profissão (Opcional)
+                  </Label>
+                  <Input
+                    id="pfObs"
+                    type="text"
+                    placeholder="Ex.: Serralheiro, Arquiteto, Engenheiro..."
+                    value={notes.split('\n')[0] || ''}
+                    onChange={(e) => {
+                      const first = e.target.value
+                      const rest = notes.includes('\n') ? notes.substring(notes.indexOf('\n')) : ''
+                      setNotes(first + rest)
+                    }}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* SEÇÃO 2: ENDEREÇO E LOCALIZAÇÃO - REORGANIZADO PARA NENHUM CAMPO FICAR CORTADO */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
+            <div className="flex items-center gap-2.5">
+              <MapPin className="h-5 w-5 text-[#5B8C51] shrink-0" />
               <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                 2. Endereço e Localização
               </h2>
             </div>
             <span className="text-[11px] text-[#6E7A68]">
-              Preencha o CEP para preenchimento automático via ViaCEP
+              Preencha o CEP para preenchimento automático de logradouro, bairro e cidade via ViaCEP
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* CEP com Busca */}
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
-              <Label htmlFor="postalCode" className="text-xs font-semibold text-[#22301E]">
-                CEP
-              </Label>
-              <div className="flex gap-2">
+          <div className="space-y-4">
+            {/* Linha 1: CEP (com busca ampla) + Logradouro/Endereço */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* CEP com Busca sem truncar */}
+              <div className="lg:col-span-4 space-y-1.5">
+                <Label htmlFor="postalCode" className="text-xs font-semibold text-[#22301E]">
+                  CEP
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="postalCode"
+                    type="text"
+                    placeholder="00000-000"
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(formatCep(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSearchCep}
+                    disabled={searchingCep}
+                    className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                    title="Buscar endereço por CEP"
+                  >
+                    {searchingCep ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
+                    <span>Buscar CEP</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Logradouro / Endereço com bastante espaço */}
+              <div className="lg:col-span-8 space-y-1.5">
+                <Label htmlFor="address" className="text-xs font-semibold text-[#22301E]">
+                  Endereço / Logradouro
+                </Label>
                 <Input
-                  id="postalCode"
+                  id="address"
                   type="text"
-                  placeholder="00000-000"
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(formatCep(e.target.value))}
-                  className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm"
+                  placeholder="Ex.: Rua São Cristóvão, Av. Brasil, Rodovia Presidente Dutra..."
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSearchCep}
-                  disabled={searchingCep}
-                  className="h-11 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                  title="Buscar endereço por CEP"
-                >
-                  {searchingCep ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                  ) : (
-                    <Search className="h-4 w-4" />
-                  )}
-                  <span>Buscar CEP</span>
-                </Button>
               </div>
             </div>
 
-            {/* Endereço / Logradouro */}
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
-              <Label htmlFor="address" className="text-xs font-semibold text-[#22301E]">
-                Endereço / Logradouro
-              </Label>
-              <Input
-                id="address"
-                type="text"
-                placeholder="Ex.: Rua São Cristóvão, Av. Brasil..."
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
+            {/* Linha 2: Número (espaço próprio) + Complemento */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-3 space-y-1.5">
+                <Label htmlFor="number" className="text-xs font-semibold text-[#22301E]">
+                  Número
+                </Label>
+                <Input
+                  id="number"
+                  type="text"
+                  placeholder="Ex.: 500, S/N"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                />
+              </div>
+
+              <div className="sm:col-span-9 space-y-1.5">
+                <Label htmlFor="complement" className="text-xs font-semibold text-[#22301E]">
+                  Complemento
+                </Label>
+                <Input
+                  id="complement"
+                  type="text"
+                  placeholder="Ex.: Galpão 3, Bloco B, Sala 201, Ao lado do posto..."
+                  value={complement}
+                  onChange={(e) => setComplement(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                />
+              </div>
             </div>
 
-            {/* Número */}
-            <div className="space-y-1.5 sm:col-span-1 lg:col-span-1">
-              <Label htmlFor="number" className="text-xs font-semibold text-[#22301E]">
-                Nº
-              </Label>
-              <Input
-                id="number"
-                type="text"
-                placeholder="Ex.: 500, S/N"
-                value={number}
-                onChange={(e) => setNumber(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
+            {/* Linha 3: Bairro + Cidade + Estado (UF) em proporções generosas */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-5 space-y-1.5">
+                <Label htmlFor="neighborhood" className="text-xs font-semibold text-[#22301E]">
+                  Bairro
+                </Label>
+                <Input
+                  id="neighborhood"
+                  type="text"
+                  placeholder="Ex.: São Cristóvão, Caju, Bonsucesso..."
+                  value={neighborhood}
+                  onChange={(e) => setNeighborhood(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                />
+              </div>
 
-            {/* Complemento */}
-            <div className="space-y-1.5 sm:col-span-1 lg:col-span-1">
-              <Label htmlFor="complement" className="text-xs font-semibold text-[#22301E]">
-                Complemento
-              </Label>
-              <Input
-                id="complement"
-                type="text"
-                placeholder="Ex.: Galpão 3, Sala 201"
-                value={complement}
-                onChange={(e) => setComplement(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
+              <div className="sm:col-span-5 space-y-1.5">
+                <Label htmlFor="city" className="text-xs font-semibold text-[#22301E]">
+                  Cidade
+                </Label>
+                <Input
+                  id="city"
+                  type="text"
+                  placeholder="Ex.: Rio de Janeiro, Duque de Caxias..."
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                />
+              </div>
 
-            {/* Bairro */}
-            <div className="space-y-1.5 sm:col-span-1 lg:col-span-1">
-              <Label htmlFor="neighborhood" className="text-xs font-semibold text-[#22301E]">
-                Bairro
-              </Label>
-              <Input
-                id="neighborhood"
-                type="text"
-                placeholder="Ex.: São Cristóvão, Caju"
-                value={neighborhood}
-                onChange={(e) => setNeighborhood(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
-
-            {/* Cidade */}
-            <div className="space-y-1.5 sm:col-span-1 lg:col-span-1">
-              <Label htmlFor="city" className="text-xs font-semibold text-[#22301E]">
-                Cidade
-              </Label>
-              <Input
-                id="city"
-                type="text"
-                placeholder="Ex.: Rio de Janeiro"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-            </div>
-
-            {/* Estado (UF) */}
-            <div className="space-y-1.5 sm:col-span-1 lg:col-span-1">
-              <Label htmlFor="state" className="text-xs font-semibold text-[#22301E]">
-                Estado (UF)
-              </Label>
-              <Select value={state} onValueChange={setState}>
-                <SelectTrigger id="state" className="h-11 rounded-xl border-[#DCE8D6]">
-                  <SelectValue placeholder="UF" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                  {BRAZIL_STATES.map((uf) => (
-                    <SelectItem key={uf} value={uf}>
-                      {uf}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="sm:col-span-2 space-y-1.5">
+                <Label htmlFor="state" className="text-xs font-semibold text-[#22301E]">
+                  Estado (UF)
+                </Label>
+                <Select value={state} onValueChange={setState}>
+                  <SelectTrigger
+                    id="state"
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-semibold"
+                  >
+                    <SelectValue placeholder="UF" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
+                    {BRAZIL_STATES.map((uf) => (
+                      <SelectItem key={uf} value={uf}>
+                        {uf}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* SEÇÃO 3: Vendedor Responsável */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
-            <div className="flex items-center gap-2.5">
-              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                3. Vendedor Responsável
-              </h2>
-            </div>
-            <Link
-              to="/vendedores"
-              className="text-xs text-[#5B8C51] hover:text-[#3F6B37] font-semibold flex items-center gap-1"
-            >
-              Gerenciar Equipe de Vendas
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="sellerSelect" className="text-xs font-semibold text-[#22301E]">
-                Selecione o Vendedor da MRT Busmar
-              </Label>
-              <Select
-                value={selectedSeller || 'none'}
-                onValueChange={(val) => setSelectedSeller(val === 'none' ? '' : val)}
-              >
-                <SelectTrigger id="sellerSelect" className="h-11 rounded-xl border-[#DCE8D6]">
-                  <SelectValue placeholder="Selecione um vendedor da equipe..." />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  <SelectItem value="none">Nenhum vendedor selecionado</SelectItem>
-                  {sellers.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name} {s.commission_rate ? `(${s.commission_rate}% comissão)` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {currentSellerObj && (
-                <p className="text-[11px] text-[#5B8C51] pt-1">
-                  Vendedor ativo: <strong>{currentSellerObj.name}</strong>
-                  {currentSellerObj.whatsapp && ` · WhatsApp: ${currentSellerObj.whatsapp}`}
-                  {currentSellerObj.commission_rate !== undefined &&
-                    ` · Comissão: ${currentSellerObj.commission_rate}%`}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setQuickSellerOpen(true)}
-                className="w-full h-11 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Cadastrar Novo Vendedor
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* SEÇÃO 4: Contato Geral */}
+        {/* SEÇÃO 3: Contato Geral */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
             <Phone className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">4. Contato Geral</h2>
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">3. Contato Geral</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1036,7 +1293,7 @@ export default function ClienteForm() {
                 placeholder="contato@empresa.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1050,7 +1307,7 @@ export default function ClienteForm() {
                 placeholder="(21) 3456-7890"
                 value={phone}
                 onChange={(e) => setPhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1064,18 +1321,18 @@ export default function ClienteForm() {
                 placeholder="(21) 98765-4321"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
           </div>
         </div>
 
-        {/* SEÇÃO 5: Comercial / Compras */}
+        {/* SEÇÃO 4: Comercial / Compras */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
             <Mail className="h-5 w-5 text-[#5B8C51]" />
             <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              5. Setor de Compras / Cotações
+              4. Setor de Compras / Cotações
             </h2>
           </div>
 
@@ -1090,7 +1347,7 @@ export default function ClienteForm() {
                 placeholder="compras@empresa.com.br"
                 value={purchaseEmail}
                 onChange={(e) => setPurchaseEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1104,7 +1361,7 @@ export default function ClienteForm() {
                 placeholder="(21) 3456-7892"
                 value={purchasePhone}
                 onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1118,18 +1375,18 @@ export default function ClienteForm() {
                 placeholder="(21) 98765-1122"
                 value={purchaseWhatsapp}
                 onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
           </div>
         </div>
 
-        {/* SEÇÃO 6: Financeiro */}
+        {/* SEÇÃO 5: Financeiro */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
             <DollarSign className="h-5 w-5 text-[#5B8C51]" />
             <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              6. Setor Financeiro / Contas a Pagar
+              5. Setor Financeiro / Contas a Pagar
             </h2>
           </div>
 
@@ -1144,7 +1401,7 @@ export default function ClienteForm() {
                 placeholder="financeiro@empresa.com.br"
                 value={financeEmail}
                 onChange={(e) => setFinanceEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1158,7 +1415,7 @@ export default function ClienteForm() {
                 placeholder="(21) 3456-7895"
                 value={financePhone}
                 onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
@@ -1172,18 +1429,18 @@ export default function ClienteForm() {
                 placeholder="(21) 98765-3344"
                 value={financeWhatsapp}
                 onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
           </div>
         </div>
 
-        {/* SEÇÃO 7: Fiscal */}
+        {/* SEÇÃO 6: Fiscal */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
             <Receipt className="h-5 w-5 text-[#5B8C51]" />
             <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              7. Fiscal / Faturamento
+              6. Fiscal / Faturamento
             </h2>
           </div>
 
@@ -1197,7 +1454,7 @@ export default function ClienteForm() {
               placeholder="fiscal.nfe@empresa.com.br"
               value={invoiceEmail}
               onChange={(e) => setInvoiceEmail(e.target.value)}
-              className="h-11 rounded-xl border-[#DCE8D6]"
+              className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
             />
             <p className="text-[11px] text-[#6E7A68]">
               Endereço para onde a contabilidade e o faturamento enviam as NF-e emitidas.
@@ -1205,12 +1462,12 @@ export default function ClienteForm() {
           </div>
         </div>
 
-        {/* SEÇÃO 8: Observações Internas */}
+        {/* SEÇÃO 7: Observações Internas */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
             <FileText className="h-5 w-5 text-[#5B8C51]" />
             <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              8. Observações Internas
+              7. Observações Internas
             </h2>
           </div>
 
@@ -1224,22 +1481,22 @@ export default function ClienteForm() {
               placeholder="Ex.: Demanda regular de corte a laser em inox 304 2mm com tolerância de ±0,2mm. Retirada com caminhão próprio às quartas-feiras."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="rounded-2xl border-[#DCE8D6] focus-visible:ring-[#8FB887]"
+              className="rounded-2xl border-[#DCE8D6] focus-visible:ring-[#8FB887] text-xs sm:text-sm"
             />
           </div>
         </div>
 
-        {/* SEÇÃO 9: Anexos Categorizados (Nota Fiscal, XML, Boleto) */}
+        {/* SEÇÃO 9: Anexos e documentos (contrato social, Serasa e outros) — TÍTULO LITERAL DO USUÁRIO */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
             <div className="flex items-center gap-2.5">
-              <Paperclip className="h-5 w-5 text-[#5B8C51]" />
+              <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
               <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                9. Anexos e Documentos (Nota Fiscal, XML e Boleto)
+                9. Anexos e documentos (contrato social, Serasa e outros)
               </h2>
             </div>
             <span className="text-[11px] text-[#6E7A68]">
-              Categorize seus arquivos para fácil localização fiscal
+              Upload de contrato social, certidões Serasa, notas fiscais, XMLs e boletos
             </span>
           </div>
 
@@ -1261,7 +1518,7 @@ export default function ClienteForm() {
                   <div>
                     <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
                     <p className="text-[10px] text-[#6E7A68]">
-                      {cat === 'Nota Fiscal' && 'PDF da DANFE / NFS-e'}
+                      {cat === 'Nota Fiscal' && 'PDF da DANFE, Contrato Social ou Serasa'}
                       {cat === 'XML' && 'Arquivo XML da NF-e'}
                       {cat === 'Boleto' && 'Boletos bancários / Comprovantes'}
                     </p>
@@ -1385,7 +1642,7 @@ export default function ClienteForm() {
 
         {/* BARRA DE AÇÕES DO FIM DA FOLHA */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-[#DCE8D6]">
-          {/* Lado Esquerdo: Voltar / Cancelar */}
+          {/* Lado Esquerdo: Cancelar */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
@@ -1399,7 +1656,6 @@ export default function ClienteForm() {
 
           {/* Lado Direito: Imprimir ENTRE Cancelar e Salvar, e Excluir ao lado de Salvar */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
-            {/* Botão de Impressão (Posicionado entre Cancelar e Salvar Alterações) */}
             <Button
               type="button"
               variant="outline"
@@ -1411,7 +1667,6 @@ export default function ClienteForm() {
               <span>Imprimir Ficha</span>
             </Button>
 
-            {/* Botão Salvar Alterações */}
             <Button
               type="submit"
               disabled={saving}
@@ -1421,7 +1676,6 @@ export default function ClienteForm() {
               {saving ? 'Salvando...' : isEditing ? 'Salvar Alterações' : 'Cadastrar Cliente'}
             </Button>
 
-            {/* Botão Excluir (Ao lado de Salvar Alterações, apenas em modo de edição) */}
             {isEditing && (
               <Button
                 type="button"
@@ -1446,8 +1700,8 @@ export default function ClienteForm() {
               Excluir Cliente?
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68] pt-2">
-              Tem certeza que deseja excluir o cadastro da empresa <strong>"{name}"</strong>? Esta
-              ação não pode ser desfeita e removerá os dados cadastrais da base.
+              Tem certeza que deseja excluir o cadastro de <strong>"{name}"</strong>? Esta ação não
+              pode ser desfeita e removerá os dados cadastrais da base.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
@@ -1467,104 +1721,6 @@ export default function ClienteForm() {
               {deleting ? 'Excluindo...' : 'Sim, Excluir'}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal de Cadastro Rápido de Vendedor */}
-      <Dialog open={quickSellerOpen} onOpenChange={setQuickSellerOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-          <form onSubmit={handleCreateQuickSeller}>
-            <DialogHeader>
-              <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                Novo Vendedor
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Cadastre rapidamente um novo vendedor para vinculá-lo a este cliente.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3.5 py-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="quickName" className="text-xs font-semibold text-[#22301E]">
-                  Nome do Vendedor *
-                </Label>
-                <Input
-                  id="quickName"
-                  type="text"
-                  placeholder="Ex.: Carlos Eduardo Silveira"
-                  value={quickSellerName}
-                  onChange={(e) => setQuickSellerName(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6]"
-                  autoFocus
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="quickCpf" className="text-xs font-semibold text-[#22301E]">
-                    CPF
-                  </Label>
-                  <Input
-                    id="quickCpf"
-                    type="text"
-                    placeholder="000.000.000-00"
-                    value={quickSellerCpf}
-                    onChange={(e) => setQuickSellerCpf(formatCpf(e.target.value))}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="quickCommission" className="text-xs font-semibold text-[#22301E]">
-                    % de Comissão
-                  </Label>
-                  <Input
-                    id="quickCommission"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    placeholder="Ex.: 3.5"
-                    value={quickSellerCommission}
-                    onChange={(e) => setQuickSellerCommission(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="quickPhone" className="text-xs font-semibold text-[#22301E]">
-                  Telefone / WhatsApp
-                </Label>
-                <Input
-                  id="quickPhone"
-                  type="text"
-                  placeholder="(21) 98877-6655"
-                  value={quickSellerPhone}
-                  onChange={(e) => setQuickSellerPhone(formatPhone(e.target.value))}
-                  className="h-10 rounded-xl border-[#DCE8D6]"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setQuickSellerOpen(false)}
-                className="rounded-xl border-[#DCE8D6]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={quickSellerSaving}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
-              >
-                {quickSellerSaving ? 'Salvando...' : 'Cadastrar e Selecionar'}
-              </Button>
-            </DialogFooter>
-          </form>
         </DialogContent>
       </Dialog>
     </div>

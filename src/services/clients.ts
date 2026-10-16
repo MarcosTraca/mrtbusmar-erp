@@ -11,7 +11,10 @@ export interface AttachmentMeta {
 
 export interface ClientModel extends RecordModel {
   name: string
+  person_type?: 'PJ' | 'PF'
   cnpj?: string
+  cpf?: string
+  rg?: string
   state_registration?: string
   municipal_registration?: string
   nire?: string
@@ -28,6 +31,11 @@ export interface ClientModel extends RecordModel {
   notes?: string
   attachments?: string[]
   seller?: string
+  billing_released?: boolean
+  release_responsible?: string
+  release_date?: string
+  responsible_name?: string
+  responsible_user?: string
   expand?: {
     seller?: {
       id: string
@@ -37,6 +45,11 @@ export interface ClientModel extends RecordModel {
       whatsapp?: string
       commission_rate?: number
       email?: string
+    }
+    responsible_user?: {
+      id: string
+      name: string
+      email: string
     }
   }
   postal_code?: string
@@ -64,7 +77,7 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
 
   if (search && search.trim()) {
     const q = search.trim().replace(/'/g, "''")
-    options.filter = `name ~ '${q}' || cnpj ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}'`
+    options.filter = `name ~ '${q}' || cnpj ~ '${q}' || cpf ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}' || responsible_name ~ '${q}'`
   }
 
   return await pb.collection('clients').getFullList<ClientModel>(options)
@@ -72,7 +85,7 @@ export async function getClients(search?: string): Promise<ClientModel[]> {
 
 export async function getClientById(id: string): Promise<ClientModel> {
   return await pb.collection('clients').getOne<ClientModel>(id, {
-    expand: 'seller',
+    expand: 'seller,responsible_user',
   })
 }
 

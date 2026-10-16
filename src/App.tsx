@@ -22,6 +22,7 @@ import ItemForm from '@/pages/ItemForm'
 import Movimentacoes from '@/pages/Movimentacoes'
 import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
+import Departamentos from '@/pages/Departamentos'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
 
@@ -55,7 +56,9 @@ const App = () => (
               <Route path="/clientes" element={<Clientes />} />
               <Route path="/clientes/novo" element={<ClienteForm />} />
               <Route path="/clientes/:id" element={<ClienteForm />} />
-              <Route path="/vendedores" element={<Vendedores />} />
+              <Route path="/colaboradores" element={<Vendedores />} />
+              <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
+              <Route path="/departamentos" element={<Departamentos />} />
               <Route path="/itens" element={<Itens />} />
               <Route path="/itens/novo" element={<ItemForm />} />
               <Route path="/itens/:id" element={<ItemForm />} />

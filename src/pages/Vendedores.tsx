@@ -9,9 +9,9 @@ import {
   Mail,
   Trash2,
   Edit2,
-  AlertCircle,
-  FileText,
   BadgeCheck,
+  Building2,
+  Briefcase,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,28 +26,39 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import {
-  getSellers,
-  createSeller,
-  updateSeller,
-  deleteSeller,
-  type SellerModel,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  getCollaborators,
+  createCollaborator,
+  updateCollaborator,
+  deleteCollaborator,
+  type CollaboratorModel,
 } from '@/services/sellers'
+import { getDepartments, type DepartmentModel } from '@/services/departments'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { useToast } from '@/hooks/use-toast'
 
 export default function Vendedores() {
   const { toast } = useToast()
-  const [sellers, setSellers] = useState<SellerModel[]>([])
+  const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
+  const [departments, setDepartments] = useState<DepartmentModel[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
   // Modal de criação / edição
   const [formOpen, setFormOpen] = useState(false)
-  const [editingSeller, setEditingSeller] = useState<SellerModel | null>(null)
+  const [editingCollaborator, setEditingCollaborator] = useState<CollaboratorModel | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Campos do formulário
   const [name, setName] = useState('')
+  const [department, setDepartment] = useState('')
+  const [role, setRole] = useState('')
   const [cpf, setCpf] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
@@ -58,18 +69,22 @@ export default function Vendedores() {
 
   // Modal de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
-  const [sellerToDelete, setSellerToDelete] = useState<SellerModel | null>(null)
+  const [collaboratorToDelete, setCollaboratorToDelete] = useState<CollaboratorModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
   const loadData = async (query = '') => {
     try {
       setLoading(true)
-      const data = await getSellers(query)
-      setSellers(data)
+      const [collabsData, deptsData] = await Promise.all([
+        getCollaborators(query),
+        getDepartments(),
+      ])
+      setCollaborators(collabsData)
+      setDepartments(deptsData)
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar',
-        description: 'Não foi possível buscar a lista de vendedores.',
+        description: 'Não foi possível buscar a lista de colaboradores ou departamentos.',
         variant: 'destructive',
       })
     } finally {
@@ -82,8 +97,10 @@ export default function Vendedores() {
   }, [search])
 
   const openCreateModal = () => {
-    setEditingSeller(null)
+    setEditingCollaborator(null)
     setName('')
+    setDepartment(departments[0]?.id || '')
+    setRole('')
     setCpf('')
     setPhone('')
     setWhatsapp('')
@@ -94,15 +111,17 @@ export default function Vendedores() {
     setFormOpen(true)
   }
 
-  const openEditModal = (seller: SellerModel) => {
-    setEditingSeller(seller)
-    setName(seller.name || '')
-    setCpf(seller.cpf ? formatCpf(seller.cpf) : '')
-    setPhone(seller.phone ? formatPhone(seller.phone) : '')
-    setWhatsapp(seller.whatsapp ? formatPhone(seller.whatsapp) : '')
-    setCommissionRate(seller.commission_rate ?? '')
-    setEmail(seller.email || '')
-    setNotes(seller.notes || '')
+  const openEditModal = (collab: CollaboratorModel) => {
+    setEditingCollaborator(collab)
+    setName(collab.name || '')
+    setDepartment(collab.department || '')
+    setRole(collab.role || '')
+    setCpf(collab.cpf ? formatCpf(collab.cpf) : '')
+    setPhone(collab.phone ? formatPhone(collab.phone) : '')
+    setWhatsapp(collab.whatsapp ? formatPhone(collab.whatsapp) : '')
+    setCommissionRate(collab.commission_rate ?? '')
+    setEmail(collab.email || '')
+    setNotes(collab.notes || '')
     setFormErrors({})
     setFormOpen(true)
   }
@@ -122,7 +141,7 @@ export default function Vendedores() {
   const validate = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
-      errs.name = 'Nome do vendedor é obrigatório.'
+      errs.name = 'Nome do colaborador é obrigatório.'
     }
     setFormErrors(errs)
     return Object.keys(errs).length === 0
@@ -135,6 +154,8 @@ export default function Vendedores() {
     setSaving(true)
     const payload = {
       name: name.trim(),
+      department: department || undefined,
+      role: role.trim(),
       cpf: cpf.trim(),
       phone: phone.trim(),
       whatsapp: whatsapp.trim(),
@@ -144,17 +165,17 @@ export default function Vendedores() {
     }
 
     try {
-      if (editingSeller) {
-        await updateSeller(editingSeller.id, payload)
+      if (editingCollaborator) {
+        await updateCollaborator(editingCollaborator.id, payload)
         toast({
-          title: 'Vendedor atualizado',
+          title: 'Colaborador atualizado',
           description: `Os dados de ${payload.name} foram salvos com sucesso.`,
         })
       } else {
-        await createSeller(payload)
+        await createCollaborator(payload)
         toast({
-          title: 'Vendedor cadastrado',
-          description: `${payload.name} foi adicionado à equipe comercial.`,
+          title: 'Colaborador cadastrado',
+          description: `${payload.name} foi adicionado à equipe da MRT Busmar.`,
         })
       }
       setFormOpen(false)
@@ -162,7 +183,7 @@ export default function Vendedores() {
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
-        description: err?.message || 'Falha ao gravar os dados do vendedor.',
+        description: err?.message || 'Falha ao gravar os dados do colaborador.',
         variant: 'destructive',
       })
     } finally {
@@ -170,27 +191,27 @@ export default function Vendedores() {
     }
   }
 
-  const confirmDelete = (seller: SellerModel) => {
-    setSellerToDelete(seller)
+  const confirmDelete = (collab: CollaboratorModel) => {
+    setCollaboratorToDelete(collab)
     setDeleteModalOpen(true)
   }
 
   const handleDelete = async () => {
-    if (!sellerToDelete) return
+    if (!collaboratorToDelete) return
     setDeleting(true)
     try {
-      await deleteSeller(sellerToDelete.id)
+      await deleteCollaborator(collaboratorToDelete.id)
       toast({
-        title: 'Vendedor excluído',
-        description: `${sellerToDelete.name} foi removido com sucesso.`,
+        title: 'Colaborador excluído',
+        description: `${collaboratorToDelete.name} foi removido com sucesso.`,
       })
       setDeleteModalOpen(false)
-      setSellerToDelete(null)
+      setCollaboratorToDelete(null)
       loadData(search)
     } catch (err: any) {
       toast({
         title: 'Erro ao excluir',
-        description: err?.message || 'Não foi possível remover o vendedor.',
+        description: err?.message || 'Não foi possível remover o colaborador.',
         variant: 'destructive',
       })
     } finally {
@@ -205,14 +226,14 @@ export default function Vendedores() {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
             <BadgeCheck className="h-4 w-4" />
-            Equipe Comercial MRT Busmar
+            Equipe & Quadro de Pessoal MRT Busmar
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Cadastro de Vendedores
+            Cadastro de Colaboradores
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Gerencie os vendedores responsáveis pelo atendimento a clientes, cotações de corte e
-            dobra e cálculo de comissões.
+            Gerencie os colaboradores da MRT Busmar com seus respectivos departamentos (Comercial,
+            Financeiro, Produção, etc.), dados de contato e atribuições.
           </p>
         </div>
 
@@ -221,7 +242,7 @@ export default function Vendedores() {
           className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
         >
           <Plus className="h-4 w-4" />
-          Novo Vendedor
+          Novo Colaborador
         </Button>
       </div>
 
@@ -230,7 +251,7 @@ export default function Vendedores() {
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="Buscar vendedor por nome, CPF, telefone ou e-mail..."
+          placeholder="Buscar colaborador por nome, departamento, CPF, telefone ou e-mail..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent"
@@ -252,111 +273,134 @@ export default function Vendedores() {
       {loading ? (
         <div className="py-20 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68]">Carregando vendedores...</p>
+          <p className="text-xs text-[#6E7A68]">Carregando colaboradores...</p>
         </div>
-      ) : sellers.length === 0 ? (
+      ) : collaborators.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6]">
           <Users className="h-12 w-12 text-[#8FB887] mx-auto mb-3" />
           <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
-            Nenhum vendedor encontrado
+            Nenhum colaborador encontrado
           </h3>
           <p className="text-xs text-[#6E7A68] mt-1 mb-4 max-w-md mx-auto">
             {search
-              ? 'Não encontramos nenhum vendedor com os termos pesquisados.'
-              : 'Cadastre o primeiro vendedor para poder vinculá-lo aos cadastros de clientes.'}
+              ? 'Não encontramos nenhum colaborador com os termos pesquisados.'
+              : 'Cadastre os colaboradores da empresa informando o departamento e dados de contato.'}
           </p>
           <Button
             onClick={openCreateModal}
             className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Cadastrar Vendedor
+            Cadastrar Colaborador
           </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sellers.map((seller) => (
-            <div
-              key={seller.id}
-              className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
-                      {seller.name.charAt(0).toUpperCase()}
+          {collaborators.map((collab) => {
+            const deptName =
+              collab.expand?.department?.name ||
+              departments.find((d) => d.id === collab.department)?.name ||
+              'Geral'
+
+            return (
+              <div
+                key={collab.id}
+                className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
+                        {collab.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-sm text-[#22301E] truncate">
+                          {collab.name}
+                        </h3>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30">
+                            <Building2 className="h-2.5 w-2.5" />
+                            {deptName}
+                          </span>
+                          {collab.role && (
+                            <span className="text-[11px] text-[#6E7A68] truncate">
+                              · {collab.role}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-sm text-[#22301E] truncate">
-                        {seller.name}
-                      </h3>
-                      {seller.cpf && (
-                        <p className="text-[11px] text-[#6E7A68] font-mono">
-                          CPF: {formatCpf(seller.cpf)}
-                        </p>
+
+                    {collab.commission_rate !== undefined &&
+                      collab.commission_rate !== null &&
+                      collab.commission_rate > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0"
+                          title="Comissão de vendas"
+                        >
+                          <Percent className="h-3 w-3" />
+                          {collab.commission_rate}%
+                        </span>
                       )}
-                    </div>
                   </div>
 
-                  {seller.commission_rate !== undefined && seller.commission_rate !== null && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] font-semibold text-xs border border-[#8FB887]/30 shrink-0">
-                      <Percent className="h-3 w-3" />
-                      {seller.commission_rate}%
-                    </span>
-                  )}
+                  <div className="py-3 space-y-2 text-xs text-[#4A5545]">
+                    {collab.cpf && (
+                      <p className="text-[11px] text-[#6E7A68] font-mono">
+                        CPF: {formatCpf(collab.cpf)}
+                      </p>
+                    )}
+                    {collab.whatsapp && (
+                      <div className="flex items-center gap-2">
+                        <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                        <span className="truncate">WhatsApp: {collab.whatsapp}</span>
+                      </div>
+                    )}
+                    {collab.phone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
+                        <span className="truncate">Tel: {collab.phone}</span>
+                      </div>
+                    )}
+                    {collab.email && (
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
+                        <span className="truncate">{collab.email}</span>
+                      </div>
+                    )}
+                    {collab.notes && (
+                      <div className="pt-2 text-[11px] text-[#6E7A68] line-clamp-2 italic">
+                        "{collab.notes}"
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="py-3 space-y-2 text-xs text-[#4A5545]">
-                  {seller.whatsapp && (
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                      <span className="truncate">WhatsApp: {seller.whatsapp}</span>
-                    </div>
-                  )}
-                  {seller.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                      <span className="truncate">Tel: {seller.phone}</span>
-                    </div>
-                  )}
-                  {seller.email && (
-                    <div className="flex items-center gap-2">
-                      <Mail className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                      <span className="truncate">{seller.email}</span>
-                    </div>
-                  )}
-                  {seller.notes && (
-                    <div className="pt-2 text-[11px] text-[#6E7A68] line-clamp-2 italic">
-                      "{seller.notes}"
-                    </div>
-                  )}
+                <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditModal(collab)}
+                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                    Editar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => confirmDelete(collab)}
+                    className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Excluir
+                  </Button>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openEditModal(seller)}
-                  className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                  Editar
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => confirmDelete(seller)}
-                  className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Excluir
-                </Button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -366,20 +410,21 @@ export default function Vendedores() {
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                {editingSeller ? 'Editar Vendedor' : 'Cadastrar Novo Vendedor'}
+                {editingCollaborator ? 'Editar Colaborador' : 'Cadastrar Novo Colaborador'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68]">
-                Informe os dados de contato e percentual de comissão para fechamento de pedidos.
+                Informe o nome, departamento (Depto.) e dados de contato do colaborador da MRT
+                Busmar.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
               <div className="space-y-1.5">
-                <Label htmlFor="sellerName" className="text-xs font-semibold text-[#22301E]">
+                <Label htmlFor="collabName" className="text-xs font-semibold text-[#22301E]">
                   Nome Completo *
                 </Label>
                 <Input
-                  id="sellerName"
+                  id="collabName"
                   type="text"
                   placeholder="Ex.: Carlos Eduardo Silveira"
                   value={name}
@@ -393,13 +438,48 @@ export default function Vendedores() {
                 )}
               </div>
 
+              {/* Menu suspenso Depto. e Cargo */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="sellerCpf" className="text-xs font-semibold text-[#22301E]">
+                  <Label htmlFor="collabDept" className="text-xs font-semibold text-[#22301E]">
+                    Depto. (Departamento)
+                  </Label>
+                  <Select value={department} onValueChange={setDepartment}>
+                    <SelectTrigger id="collabDept" className="h-11 rounded-xl border-[#DCE8D6]">
+                      <SelectValue placeholder="Selecione o Depto..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      {departments.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="collabRole" className="text-xs font-semibold text-[#22301E]">
+                    Cargo / Função (Opcional)
+                  </Label>
+                  <Input
+                    id="collabRole"
+                    type="text"
+                    placeholder="Ex.: Vendedor Industrial, Faturista..."
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="collabCpf" className="text-xs font-semibold text-[#22301E]">
                     CPF
                   </Label>
                   <Input
-                    id="sellerCpf"
+                    id="collabCpf"
                     type="text"
                     placeholder="000.000.000-00"
                     value={cpf}
@@ -410,14 +490,14 @@ export default function Vendedores() {
 
                 <div className="space-y-1.5">
                   <Label
-                    htmlFor="sellerCommission"
+                    htmlFor="collabCommission"
                     className="text-xs font-semibold text-[#22301E]"
                   >
-                    % de Comissão
+                    % de Comissão (se aplicável)
                   </Label>
                   <div className="relative">
                     <Input
-                      id="sellerCommission"
+                      id="collabCommission"
                       type="number"
                       step="0.1"
                       min="0"
@@ -436,11 +516,11 @@ export default function Vendedores() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="sellerWhatsapp" className="text-xs font-semibold text-[#22301E]">
+                  <Label htmlFor="collabWhatsapp" className="text-xs font-semibold text-[#22301E]">
                     Tel / WhatsApp
                   </Label>
                   <Input
-                    id="sellerWhatsapp"
+                    id="collabWhatsapp"
                     type="text"
                     placeholder="(21) 98877-6655"
                     value={whatsapp}
@@ -450,11 +530,11 @@ export default function Vendedores() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="sellerPhone" className="text-xs font-semibold text-[#22301E]">
+                  <Label htmlFor="collabPhone" className="text-xs font-semibold text-[#22301E]">
                     Telefone Fixo (Opcional)
                   </Label>
                   <Input
-                    id="sellerPhone"
+                    id="collabPhone"
                     type="text"
                     placeholder="(21) 3456-7810"
                     value={phone}
@@ -465,13 +545,13 @@ export default function Vendedores() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="sellerEmail" className="text-xs font-semibold text-[#22301E]">
-                  E-mail Profissional
+                <Label htmlFor="collabEmail" className="text-xs font-semibold text-[#22301E]">
+                  E-mail Corporativo
                 </Label>
                 <Input
-                  id="sellerEmail"
+                  id="collabEmail"
                   type="email"
-                  placeholder="vendedor@mrtbusmar.com.br"
+                  placeholder="colaborador@mrtbusmar.com.br"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-11 rounded-xl border-[#DCE8D6]"
@@ -479,13 +559,13 @@ export default function Vendedores() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="sellerNotes" className="text-xs font-semibold text-[#22301E]">
-                  Observações / Região de Atuação
+                <Label htmlFor="collabNotes" className="text-xs font-semibold text-[#22301E]">
+                  Observações / Área de Atuação
                 </Label>
                 <Textarea
-                  id="sellerNotes"
+                  id="collabNotes"
                   rows={3}
-                  placeholder="Ex.: Especialista em corte a laser para galpões industriais e naval na Baixada e Zona Norte."
+                  placeholder="Ex.: Responsável pelo atendimento a construtoras e corte a laser no Grande Rio."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="rounded-2xl border-[#DCE8D6]"
@@ -507,7 +587,7 @@ export default function Vendedores() {
                 disabled={saving}
                 className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
               >
-                {saving ? 'Gravando...' : editingSeller ? 'Salvar Alterações' : 'Cadastrar'}
+                {saving ? 'Gravando...' : editingCollaborator ? 'Salvar Alterações' : 'Cadastrar'}
               </Button>
             </DialogFooter>
           </form>
@@ -519,12 +599,11 @@ export default function Vendedores() {
         <DialogContent className="rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Excluir Vendedor?
+              Excluir Colaborador?
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68] pt-2">
-              Tem certeza que deseja remover o vendedor <strong>"{sellerToDelete?.name}"</strong>?
-              Os clientes anteriormente vinculados a ele não serão apagados, mas a indicação do
-              vendedor precisará ser atualizada.
+              Tem certeza que deseja remover o colaborador{' '}
+              <strong>"{collaboratorToDelete?.name}"</strong>?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
