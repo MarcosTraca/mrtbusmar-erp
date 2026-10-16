@@ -133,9 +133,9 @@ export function MinhaEmpresa() {
       if (res.numero) setNumber(res.numero)
       if (res.complemento) setComplement(res.complemento)
       if (res.bairro) setNeighborhood(res.bairro)
-      if (res.municipio) setCity(res.municipio)
+      if (res.cidade || res.municipio) setCity(res.cidade || res.municipio || '')
       if (res.uf) setState(res.uf)
-      if (res.ddd_telefone_1) setPhone(res.ddd_telefone_1)
+      if (res.telefone || res.ddd_telefone_1) setPhone(res.telefone || res.ddd_telefone_1 || '')
       if (res.email) setEmail(res.email.toLowerCase())
       if (res.data_inicio_atividade) setFoundationDate(res.data_inicio_atividade)
 

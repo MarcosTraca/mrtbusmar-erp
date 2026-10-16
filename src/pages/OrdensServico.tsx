@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FileCheck2,
   Plus,
@@ -55,6 +55,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 export default function OrdensServico() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])

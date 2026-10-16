@@ -71,8 +71,11 @@ export interface CnpjLookupResult {
   complemento?: string
   bairro?: string
   cidade?: string
+  municipio?: string
   uf?: string
   cnae?: string
+  data_inicio_atividade?: string
+  ddd_telefone_1?: string
 }
 
 export function cleanDigits(val: string): string {
@@ -152,21 +155,26 @@ export async function lookupCnpj(rawCnpj: string): Promise<CnpjLookupResult> {
       const logradouro =
         [est.tipo_logradouro, est.logradouro].filter(Boolean).join(' ') || data.logradouro || ''
       const cnae = est.cnae_fiscal_principal?.descricao || data.cnae_fiscal_descricao || ''
+      const cidadeNome = est.cidade?.nome || data.municipio || ''
+      const phoneFormatted = phone ? formatPhone(phone) : ''
 
       return {
         razao_social: data.razao_social || data.nome_fantasia || '',
         nome_fantasia: est.nome_fantasia || data.nome_fantasia || '',
         inscricao_estadual: ie,
         email: est.email || data.email || '',
-        telefone: phone ? formatPhone(phone) : '',
+        telefone: phoneFormatted,
+        ddd_telefone_1: phoneFormatted,
         cep: est.cep ? formatCep(est.cep) : data.cep ? formatCep(data.cep) : '',
         logradouro,
         numero: est.numero || data.numero || '',
         complemento: est.complemento || data.complemento || '',
         bairro: est.bairro || data.bairro || '',
-        cidade: est.cidade?.nome || data.municipio || '',
+        cidade: cidadeNome,
+        municipio: cidadeNome,
         uf: est.estado?.sigla || data.uf || '',
         cnae,
+        data_inicio_atividade: est.data_inicio_atividade || '',
       }
     }
   } catch (err) {
@@ -183,20 +191,24 @@ export async function lookupCnpj(rawCnpj: string): Promise<CnpjLookupResult> {
       if (data.status === 'ERROR') {
         throw new Error(data.message || 'CNPJ não encontrado.')
       }
+      const receitaWsPhone = data.telefone ? formatPhone(data.telefone) : ''
       return {
         razao_social: data.nome || data.fantasia || '',
         nome_fantasia: data.fantasia || '',
         inscricao_estadual: '',
         email: data.email || '',
-        telefone: data.telefone ? formatPhone(data.telefone) : '',
+        telefone: receitaWsPhone,
+        ddd_telefone_1: receitaWsPhone,
         cep: data.cep ? formatCep(data.cep) : '',
         logradouro: data.logradouro || '',
         numero: data.numero || '',
         complemento: data.complemento || '',
         bairro: data.bairro || '',
         cidade: data.municipio || '',
+        municipio: data.municipio || '',
         uf: data.uf || '',
         cnae: data.atividade_principal?.[0]?.text || '',
+        data_inicio_atividade: data.abertura || '',
       }
     }
   } catch (err: any) {
