@@ -246,19 +246,18 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         )}
 
-        {/* ASSINATURAS E APROVAÇÃO */}
-        <div className="pt-8 border-t border-gray-300 mt-6 grid grid-cols-2 gap-8 text-center text-[10px] text-gray-600">
-          <div>
-            <div className="border-b border-gray-400 pb-1 mb-1 font-bold text-gray-900">
-              MRT BUSMAR CORTE E DOBRA LTDA
+        {/* ASSINATURA NEUTRA (manual à caneta ou eletrônica) */}
+        <div className="pt-10 mt-8 border-t border-gray-300 text-center">
+          <div className="max-w-md mx-auto">
+            <div className="border-b-2 border-gray-500 mb-2 h-10 flex items-end justify-center">
+              {/* Linha única neutra para assinatura eletrônica ou à caneta */}
             </div>
-            <p>Responsável Técnico / Comercial</p>
-          </div>
-          <div>
-            <div className="border-b border-gray-400 pb-1 mb-1 font-bold text-gray-900">
-              {client?.name || 'DE ACORDO DO CLIENTE'}
-            </div>
-            <p>Assinatura / Carimbo de Aprovação</p>
+            <p className="text-[11px] font-semibold text-gray-700 tracking-wide uppercase">
+              Assinatura do Responsável / De Acordo
+            </p>
+            <p className="text-[9px] text-gray-500 mt-0.5">
+              (Documento válido com assinatura física ou eletrônica)
+            </p>
           </div>
         </div>
       </div>

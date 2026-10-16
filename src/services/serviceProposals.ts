@@ -20,6 +20,8 @@ export interface ProposalInstallment {
   amount: number
   dueDate: string
   status: 'Pendente' | 'Pago' | 'Baixado' | 'Cancelado'
+  receipt_type?: 'parcelado' | 'total'
+  receipt_amount?: number
 }
 
 export interface ProposalAttachmentItem {
@@ -436,6 +438,8 @@ export function getProposalReviewUrl(proposalId: string): string {
 export function buildProposalMessageBody(
   proposal: ServiceProposalModel,
   client?: ClientModel,
+  customCollaborator?: string,
+  customTemplate?: string,
 ): { subject: string; body: string } {
   const c = client || proposal.expand?.client
   const clientName = c?.name || 'Cliente'
@@ -468,31 +472,48 @@ export function buildProposalMessageBody(
   const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'
   const paymentTerm = proposal.payment_term || 'À Vista'
   const reviewUrl = getProposalReviewUrl(proposal.id)
+  const collaboratorName = customCollaborator || proposal.order_responsible || 'MRT Busmar'
 
   const subject = `Proposta de Serviço ${officialNum} - MRT Busmar`
 
-  const body =
-    `Olá, *${clientName}*! Tudo bem?\n\n` +
-    `Segue a Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
-    `📄 *Proposta nº:* ${officialNum}\n` +
-    `🗓 *Validade da Proposta:* ${validUntilStr}\n` +
-    `⏱ *Prazo de Execução:* ${executionDeadline}\n` +
-    `💳 *Condição de Pagamento:* ${paymentTerm}\n` +
-    (proposal.service_type ? `⚙ *Tipo de Produção:* ${proposal.service_type}\n` : '') +
-    (proposal.purchase_order_number
-      ? `📑 *Ordem de Compra nº:* ${proposal.purchase_order_number}\n`
-      : '') +
-    (proposal.order_responsible
-      ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
-      : '') +
-    `\n*Itens e Serviços:*\n${itemsText}\n\n` +
-    `💰 *Valor Total:* *${formattedTotal}*\n\n` +
-    (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
-    `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
-    `Para confirmar seu pedido, responda com uma das opções abaixo:\n` +
-    `[  ] *Aprovado*\n` +
-    `[  ] *Não Aprovado*\n\n` +
-    `Ficamos à disposição para esclarecer qualquer dúvida!`
+  let body = ''
+  if (customTemplate) {
+    body = customTemplate
+      .replace(/\{colaborador\}/gi, collaboratorName)
+      .replace(/\{cliente\}/gi, clientName)
+      .replace(/\{numero\}/gi, officialNum)
+      .replace(/\{validade\}/gi, validUntilStr)
+      .replace(/\{prazo\}/gi, executionDeadline)
+      .replace(/\{condicao_pagamento\}/gi, paymentTerm)
+      .replace(/\{itens\}/gi, itemsText)
+      .replace(/\{total\}/gi, formattedTotal)
+      .replace(/\{observacoes\}/gi, proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '')
+      .replace(/\{link_avaliacao\}/gi, reviewUrl)
+  } else {
+    body =
+      `Olá, *${clientName}*! Tudo bem?\n\n` +
+      `Segue a Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+      `📄 *Proposta nº:* ${officialNum}\n` +
+      `🗓 *Validade da Proposta:* ${validUntilStr}\n` +
+      `⏱ *Prazo de Execução:* ${executionDeadline}\n` +
+      `💳 *Condição de Pagamento:* ${paymentTerm}\n` +
+      (proposal.service_type ? `⚙ *Tipo de Produção:* ${proposal.service_type}\n` : '') +
+      (proposal.purchase_order_number
+        ? `📑 *Ordem de Compra nº:* ${proposal.purchase_order_number}\n`
+        : '') +
+      (proposal.order_responsible
+        ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
+        : '') +
+      `\n*Itens e Serviços:*\n${itemsText}\n\n` +
+      `💰 *Valor Total:* *${formattedTotal}*\n\n` +
+      (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
+      `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
+      `Para confirmar seu pedido, responda com uma das opções abaixo:\n` +
+      `[  ] *Aprovado*\n` +
+      `[  ] *Não Aprovado*\n\n` +
+      `Ficamos à disposição para esclarecer qualquer dúvida!\n\n` +
+      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+  }
 
   return { subject, body }
 }
@@ -503,6 +524,8 @@ export function buildProposalMessageBody(
 export function buildProposalWhatsAppUrl(
   proposal: ServiceProposalModel,
   client?: ClientModel,
+  customCollaborator?: string,
+  customTemplate?: string,
 ): string | null {
   const c = client || proposal.expand?.client
   if (!c) return null
@@ -513,7 +536,7 @@ export function buildProposalWhatsAppUrl(
   if (!cleanNumber) return null
 
   const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
-  const { body } = buildProposalMessageBody(proposal, c)
+  const { body } = buildProposalMessageBody(proposal, c, customCollaborator, customTemplate)
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
 }
@@ -524,11 +547,18 @@ export function buildProposalWhatsAppUrl(
 export function buildProposalMailtoUrl(
   proposal: ServiceProposalModel,
   client?: ClientModel,
+  customCollaborator?: string,
+  customTemplate?: string,
 ): string | null {
   const c = client || proposal.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
 
-  const { subject, body } = buildProposalMessageBody(proposal, c)
+  const { subject, body } = buildProposalMessageBody(
+    proposal,
+    c,
+    customCollaborator,
+    customTemplate,
+  )
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível
   const emailBody = body.replace(/\*/g, '')

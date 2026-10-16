@@ -205,12 +205,17 @@ export default function PropostasServico() {
   const handlePrintProposalFromList = (proposal: ServiceProposalModel, hidePrices: boolean) => {
     setPrintingProposal(proposal)
     setPrintHidePrices(hidePrices)
+    // Fecha qualquer modal aberto antes de imprimir para evitar conflito de renderização
+    setPostPrintDialogOpen(false)
     setTimeout(() => {
       window.print()
+      // Se acabou de imprimir com valor, abre diálogo perguntando se deseja imprimir sem valor
       if (!hidePrices) {
-        setPostPrintDialogOpen(true)
+        setTimeout(() => {
+          setPostPrintDialogOpen(true)
+        }, 300)
       }
-    }, 150)
+    }, 250)
   }
 
   const handleSendEmail = (proposal: ServiceProposalModel) => {
@@ -549,9 +554,12 @@ export default function PropostasServico() {
             <Button
               type="button"
               onClick={() => {
+                const targetProposal = printingProposal
                 setPostPrintDialogOpen(false)
-                if (printingProposal) {
-                  handlePrintProposalFromList(printingProposal, true)
+                if (targetProposal) {
+                  setTimeout(() => {
+                    handlePrintProposalFromList(targetProposal, true)
+                  }, 150)
                 }
               }}
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"

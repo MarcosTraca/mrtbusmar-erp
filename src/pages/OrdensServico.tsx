@@ -130,34 +130,11 @@ export default function OrdensServico() {
   useRealtime('service_orders', () => loadData())
 
   const openNewOrderModal = () => {
-    setEditingOrder(null)
-    setFormClientId('')
-    setFormDescription('')
-    setFormStatus('aberta')
-    // Default prazo: 7 dias
-    const d = new Date()
-    d.setDate(d.getDate() + 7)
-    setFormDueDate(d.toISOString().slice(0, 10))
-    setFormResponsible(user?.name || user?.email || 'Operador')
-    setFormNotes('')
-    setOrderItems([])
-    setSelectedItemId('')
-    setItemQuantity('1')
-    setModalOpen(true)
+    navigate('/ordens-servico/novo')
   }
 
   const openEditModal = (order: ServiceOrderModel) => {
-    setEditingOrder(order)
-    setFormClientId(order.client)
-    setFormDescription(order.description || '')
-    setFormStatus(order.status)
-    setFormDueDate(order.due_date ? order.due_date.slice(0, 10) : '')
-    setFormResponsible(order.responsible || '')
-    setFormNotes(order.notes || '')
-    setOrderItems(parseOrderItems(order.items))
-    setSelectedItemId('')
-    setItemQuantity('1')
-    setModalOpen(true)
+    navigate(`/ordens-servico/${order.id}`)
   }
 
   const handleAddItemToOrder = () => {

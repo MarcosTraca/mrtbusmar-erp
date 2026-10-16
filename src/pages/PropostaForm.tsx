@@ -372,8 +372,13 @@ export default function PropostaForm() {
     return { isCash: true, days: [0], text: 'À Vista', count: 1 }
   }, [paymentTerm, paymentMethodsList])
 
-  // Recalcular as parcelas automaticamente
+  // Recalcular as parcelas automaticamente somente quando há condição de pagamento preenchida
   useEffect(() => {
+    if (!paymentTerm || !paymentTerm.trim()) {
+      setInstallments([])
+      return
+    }
+
     const baseDate = issueDate ? new Date(issueDate) : new Date()
     const { isCash, days, count } = paymentDaysInfo
 
@@ -389,6 +394,8 @@ export default function PropostaForm() {
           amount: totalAmount,
           dueDate: d.toISOString().slice(0, 10),
           status: 'Pendente',
+          receipt_type: 'total',
+          receipt_amount: totalAmount,
         },
       ])
       return
@@ -410,11 +417,13 @@ export default function PropostaForm() {
         amount: currentAmount,
         dueDate: d.toISOString().slice(0, 10),
         status: 'Pendente',
+        receipt_type: 'parcelado',
+        receipt_amount: currentAmount,
       }
     })
 
     setInstallments(newInstallments)
-  }, [issueDate, totalAmount, paymentDaysInfo])
+  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
 
   // Manipuladores de itens
   const handleAddItem = () => {
@@ -659,16 +668,19 @@ export default function PropostaForm() {
     }
   }
 
-  // Disparo de Impressão (com e sem valor) + diálogo pós-impressão
+  // Disparo de Impressão (com e sem valor) + diálogo pós-impressão com debounce seguro
   const handlePrint = (hidePrices: boolean) => {
     setPrintHidePrices(hidePrices)
+    setPostPrintDialogOpen(false)
     setTimeout(() => {
       window.print()
       // Se acabou de imprimir COM valor, pergunta se deseja imprimir sem valor
       if (!hidePrices) {
-        setPostPrintDialogOpen(true)
+        setTimeout(() => {
+          setPostPrintDialogOpen(true)
+        }, 300)
       }
-    }, 150)
+    }, 250)
   }
 
   // Envio WhatsApp
@@ -698,7 +710,9 @@ export default function PropostaForm() {
       items,
       id: id || proposalRecord?.id || 'nova',
     }
-    const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient)
+    const collaboratorName =
+      user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
+    const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, collaboratorName)
     if (!waUrl) {
       toast({
         title: 'Telefone não encontrado',
@@ -729,7 +743,9 @@ export default function PropostaForm() {
       items,
       id: id || proposalRecord?.id || 'nova',
     }
-    const mailUrl = buildProposalMailtoUrl(currentProp, selectedClient)
+    const collaboratorName =
+      user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
+    const mailUrl = buildProposalMailtoUrl(currentProp, selectedClient, collaboratorName)
     if (!mailUrl) {
       toast({
         title: 'E-mail não encontrado',
@@ -872,19 +888,6 @@ export default function PropostaForm() {
               <Printer className="h-4 w-4 text-[#6E7A68]" />
               Imprimir s/ valor
             </Button>
-
-            {/* Excluir (se editando) */}
-            {isEditing && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeleteModalOpen(true)}
-                className="h-9 px-3 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Trash2 className="h-4 w-4" />
-                Deletar
-              </Button>
-            )}
 
             {/* Salvar */}
             <Button
@@ -1450,65 +1453,104 @@ export default function PropostaForm() {
             </div>
           </div>
 
-          {/* Desdobramento de Parcelas Calculadas */}
-          <div className="pt-2">
-            <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider mb-2">
-              Desmembramento das Parcelas
-            </h3>
-            <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                    <th className="py-2.5 px-4 font-semibold">Parcela</th>
-                    <th className="py-2.5 px-4 font-semibold">Vencimento</th>
-                    <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
-                    <th className="py-2.5 px-4 font-semibold text-center">Status</th>
-                    <th className="py-2.5 px-4 font-semibold text-center">Ação</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F5EE]">
-                  {installments.map((inst, idx) => (
-                    <tr key={idx} className="hover:bg-[#FAFCF9]">
-                      <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
-                      <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                        {inst.dueDate
-                          ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
-                          : 'À vista'}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                        {inst.amount.toLocaleString('pt-BR', {
-                          style: 'currency',
-                          currency: 'BRL',
-                        })}
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            inst.status === 'Baixado'
-                              ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
-                              : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
-                          }`}
-                        >
-                          {inst.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleToggleInstallmentStatus(idx)}
-                          className="h-7 px-2.5 text-[10px] rounded-lg font-semibold text-[#3F6B37] hover:bg-[#EDF4E9]"
-                        >
-                          {inst.status === 'Baixado' ? 'Reabrir' : 'Dar Baixa'}
-                        </Button>
-                      </td>
+          {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
+          {paymentTerm && paymentTerm.trim() ? (
+            <div className="pt-2">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                  Desmembramento das Parcelas
+                </h3>
+                <span className="text-[11px] text-[#6E7A68]">
+                  {paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
+                    ? 'Pagamento integral / à vista'
+                    : `Parcelado em ${paymentDaysInfo.count}x`}
+                </span>
+              </div>
+              <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                      <th className="py-2.5 px-4 font-semibold">Parcela</th>
+                      <th className="py-2.5 px-4 font-semibold">Vencimento</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                      <th className="py-2.5 px-4 font-semibold text-left">Recibo</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">Ação</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F5EE]">
+                    {installments.map((inst, idx) => {
+                      const isParcelado = !paymentDaysInfo.isCash && paymentDaysInfo.count > 1
+                      const receiptVal = isParcelado ? inst.amount : totalAmount
+                      const receiptLabel = isParcelado
+                        ? `Recibo da Parcela (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
+                        : `Recibo Total (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
+
+                      return (
+                        <tr key={idx} className="hover:bg-[#FAFCF9]">
+                          <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
+                          <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
+                            {inst.dueDate
+                              ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
+                              : 'À vista'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
+                            {inst.amount.toLocaleString('pt-BR', {
+                              style: 'currency',
+                              currency: 'BRL',
+                            })}
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                inst.status === 'Baixado'
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                  : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
+                              }`}
+                            >
+                              {inst.status}
+                            </span>
+                          </td>
+                          {/* Coluna Recibo: se parcelado somente o recebido para o valor pago, se total criação de recibo total */}
+                          <td className="py-2.5 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium font-mono ${
+                                  inst.status === 'Baixado'
+                                    ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                    : 'bg-[#F4F7F2] text-[#556350] border border-[#DCE8D6]'
+                                }`}
+                              >
+                                {receiptLabel}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleInstallmentStatus(idx)}
+                              className="h-7 px-2.5 text-[10px] rounded-lg font-semibold text-[#3F6B37] hover:bg-[#EDF4E9]"
+                            >
+                              {inst.status === 'Baixado' ? 'Reabrir' : 'Dar Baixa'}
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
+              <p className="text-xs text-[#6E7A68]">
+                Selecione a <strong>Condição de Pagamento</strong> acima para gerar o desmembramento
+                automático das parcelas e cálculo de recibos.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (ITEM 13 DO RELATO) */}
@@ -1797,16 +1839,31 @@ export default function PropostaForm() {
           </div>
         </div>
 
-        {/* BARRA FIXA / RODAPÉ DE AÇÃO */}
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO (Com Deletar no rodapé conforme solicitado) */}
         <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate('/propostas')}
-            className="rounded-xl border-[#DCE8D6] text-xs"
-          >
-            Voltar para a Lista
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/propostas')}
+              className="rounded-xl border-[#DCE8D6] text-xs"
+            >
+              Voltar para a Lista
+            </Button>
+
+            {/* Botão Deletar movido para o rodapé da folha */}
+            {isEditing && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteModalOpen(true)}
+                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Deletar Proposta
+              </Button>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <Button
@@ -1972,7 +2029,9 @@ export default function PropostaForm() {
               type="button"
               onClick={() => {
                 setPostPrintDialogOpen(false)
-                handlePrint(true)
+                setTimeout(() => {
+                  handlePrint(true)
+                }, 150)
               }}
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
             >

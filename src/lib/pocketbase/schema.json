@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T14:56:02.432Z",
+  "generatedAt": "2026-10-16T15:32:46.983Z",
   "collections": [
     {
       "name": "users",
@@ -823,11 +823,11 @@
       "name": "service_orders",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
-        "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
-        "delete": "@request.auth.id != ''"
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
       },
       "fields": [
         {
@@ -912,6 +912,96 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "issue_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "service_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "execution_deadline",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_term",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installments_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "authorization_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commercial_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order_responsible",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "purchase_order_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order_seq",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order_year",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ref_proposal_number",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1213,6 +1303,294 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_production_types_name ON production_types (name)"]
+    },
+    {
+      "name": "company_profile",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "trade_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "legal_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "state_registration",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "municipal_registration",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nire",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "foundation_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "postal_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "complement",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "neighborhood",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "city",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "whatsapp",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "website",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "logo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_company_profile_cnpj ON company_profile (cnpj)"]
+    },
+    {
+      "name": "document_texts",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_document_texts_key ON document_texts (key)"]
+    },
+    {
+      "name": "menu_permissions",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "role",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "menu_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "menu_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "can_view",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_edit",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visible_in_sidebar",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "custom_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_menu_perm_role_key ON menu_permissions (role, menu_key)"]
     }
   ]
 }

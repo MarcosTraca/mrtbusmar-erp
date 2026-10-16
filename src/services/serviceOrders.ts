@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
+import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 
 export type ServiceOrderStatus = 'aberta' | 'em producao' | 'pronta' | 'entregue' | 'cancelada'
 
@@ -25,6 +26,24 @@ export interface ServiceOrderModel extends RecordModel {
   due_date?: string
   delivered_at?: string
   notes?: string
+
+  // Novos campos espelho da Proposta de Serviço
+  issue_date?: string
+  service_type?: string
+  execution_deadline?: string
+  payment_term?: string
+  installments_data?: ProposalInstallment[] | string
+  attachments_data?: ProposalAttachmentItem[] | string
+  authorization_status?: string
+  commercial_status?: string
+  order_responsible?: string
+  purchase_order_number?: string
+  invoice_number?: string
+  invoice_type?: string
+  order_seq?: number
+  order_year?: number
+  ref_proposal_number?: string
+
   expand?: {
     client?: ClientModel
     responsible_user?: {
@@ -55,25 +74,158 @@ export function parseOrderItems(items: any): ServiceOrderItem[] {
   return []
 }
 
-/**
- * Gera próximo número sequencial legível (ex.: OS-0001, OS-0002).
- */
-export async function getNextServiceOrderNumber(): Promise<string> {
-  try {
-    const last = await pb.collection('service_orders').getList<ServiceOrderModel>(1, 1, {
-      sort: '-created',
-    })
-    if (last.items.length === 0) return 'OS-0001'
-    const lastNumStr = last.items[0].number || ''
-    const match = lastNumStr.match(/OS-(\d+)/i)
-    if (match && match[1]) {
-      const nextVal = parseInt(match[1], 10) + 1
-      return `OS-${String(nextVal).padStart(4, '0')}`
+export function parseOrderInstallments(data: any): ProposalInstallment[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
     }
-    const count = await pb.collection('service_orders').getFullList({ fields: 'id' })
-    return `OS-${String(count.length + 1).padStart(4, '0')}`
-  } catch {
-    return `OS-${Date.now().toString().slice(-4)}`
+  }
+  return []
+}
+
+export function parseOrderAttachments(data: any): ProposalAttachmentItem[] {
+  if (!data) return []
+  if (Array.isArray(data)) {
+    return data.map((att: any) => ({
+      ...att,
+      category:
+        att.category === 'fiscal' || att.category === 'fiscal_orders'
+          ? 'fiscal_orders'
+          : att.category === 'others'
+            ? 'others'
+            : 'drawings',
+    }))
+  }
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      if (Array.isArray(parsed)) {
+        return parsed.map((att: any) => ({
+          ...att,
+          category:
+            att.category === 'fiscal' || att.category === 'fiscal_orders'
+              ? 'fiscal_orders'
+              : att.category === 'others'
+                ? 'others'
+                : 'drawings',
+        }))
+      }
+      return []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/**
+ * Formata o número da OS no padrão "OS nº X/YY" (ex: "OS nº 1/26")
+ */
+export function formatOrderOfficialNumber(rawNumber?: string, seq?: number, year?: number): string {
+  if (seq && year) {
+    const yStr = year.toString().slice(-2)
+    return `OS nº ${seq}/${yStr}`
+  }
+
+  if (!rawNumber) {
+    const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+    return `OS nº 1/${currentYearSuffix}`
+  }
+
+  const matchDirect = rawNumber.match(/OS\s*n[ºo]\s*(\d+)\/(\d+)/i)
+  if (matchDirect) {
+    return `OS nº ${matchDirect[1]}/${matchDirect[2]}`
+  }
+
+  const match = rawNumber.match(/(?:OS-)?(\d+)/i)
+  if (match && match[1]) {
+    const num = parseInt(match[1], 10)
+    const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+    return `OS nº ${num}/${currentYearSuffix}`
+  }
+
+  return rawNumber
+}
+
+export function parseOrderNumberParts(rawNumber?: string): { seq: number; year: number } | null {
+  if (!rawNumber) return null
+  const match = rawNumber.match(/OS\s*n[ºo]\s*(\d+)\/(\d+)/i)
+  if (match) {
+    const seq = parseInt(match[1], 10)
+    const rawY = parseInt(match[2], 10)
+    const year = rawY < 100 ? 2000 + rawY : rawY
+    return { seq, year }
+  }
+  return null
+}
+
+/**
+ * Gera numeração própria sequencial por ano: "OS nº 1/26..." e no próximo ano "OS nº 1/27..."
+ */
+export async function getNextServiceOrderNumber(targetYear?: number): Promise<{
+  number: string
+  seq: number
+  year: number
+}> {
+  const currentFullYear = targetYear || new Date().getFullYear()
+  const yearSuffix = currentFullYear.toString().slice(-2)
+
+  try {
+    const records = await pb.collection('service_orders').getFullList<ServiceOrderModel>({
+      fields: 'id,number,created,issue_date,order_seq,order_year',
+    })
+
+    let maxSeqForYear = 0
+
+    for (const rec of records) {
+      if (rec.order_year === currentFullYear && rec.order_seq) {
+        if (rec.order_seq > maxSeqForYear) {
+          maxSeqForYear = rec.order_seq
+        }
+        continue
+      }
+
+      const parsed = parseOrderNumberParts(rec.number)
+      if (parsed && parsed.year === currentFullYear) {
+        if (parsed.seq > maxSeqForYear) {
+          maxSeqForYear = parsed.seq
+        }
+        continue
+      }
+
+      const dateToCheck = rec.issue_date || rec.created
+      if (dateToCheck) {
+        const itemYear = new Date(dateToCheck).getFullYear()
+        if (itemYear === currentFullYear) {
+          const matchNum = rec.number?.match(/\d+/)
+          if (matchNum) {
+            const seqVal = parseInt(matchNum[0], 10)
+            if (seqVal > maxSeqForYear) {
+              maxSeqForYear = seqVal
+            }
+          }
+        }
+      }
+    }
+
+    const nextSeq = maxSeqForYear + 1
+    return {
+      number: `OS nº ${nextSeq}/${yearSuffix}`,
+      seq: nextSeq,
+      year: currentFullYear,
+    }
+  } catch (err) {
+    console.error('Erro ao calcular próximo número sequencial da OS:', err)
+    return {
+      number: `OS nº 1/${yearSuffix}`,
+      seq: 1,
+      year: currentFullYear,
+    }
   }
 }
 
@@ -92,7 +244,9 @@ export async function getServiceOrders(
 
   if (filters?.search && filters.search.trim()) {
     const q = filters.search.trim().replace(/'/g, "''")
-    parts.push(`(number ~ '${q}' || description ~ '${q}' || client.name ~ '${q}')`)
+    parts.push(
+      `(number ~ '${q}' || description ~ '${q}' || client.name ~ '${q}' || purchase_order_number ~ '${q}' || invoice_number ~ '${q}' || ref_proposal_number ~ '${q}')`,
+    )
   }
 
   const options: { sort: string; filter?: string; expand: string } = {
@@ -108,6 +262,8 @@ export async function getServiceOrders(
   return records.map((r) => ({
     ...r,
     items: parseOrderItems(r.items),
+    installments_data: parseOrderInstallments(r.installments_data),
+    attachments_data: parseOrderAttachments(r.attachments_data),
   }))
 }
 
@@ -118,11 +274,14 @@ export async function getServiceOrderById(id: string): Promise<ServiceOrderModel
   return {
     ...r,
     items: parseOrderItems(r.items),
+    installments_data: parseOrderInstallments(r.installments_data),
+    attachments_data: parseOrderAttachments(r.attachments_data),
   }
 }
 
 /**
- * Criação com validação estrita da regra 4: sem liberação para faturamento não gera ordem de serviço.
+ * Criação com validação da regra de negócio de faturamento:
+ * Sem liberação para faturamento não gera ordem de serviço (a menos que seja pagamento à vista confirmado).
  */
 export async function createServiceOrder(
   data: Partial<ServiceOrderModel>,
@@ -131,24 +290,50 @@ export async function createServiceOrder(
     throw new Error('Selecione o cliente para gerar a ordem de serviço.')
   }
 
-  // Busca cliente para verificar liberação
   const client = await pb.collection('clients').getOne<ClientModel>(data.client)
   if (!client.billing_released) {
     throw new Error('Cliente somente à vista — liberação de faturamento pendente pelo Financeiro.')
   }
 
   let orderNumber = data.number
+  let orderSeq = data.order_seq
+  let orderYear = data.order_year
+
   if (!orderNumber || !orderNumber.trim()) {
-    orderNumber = await getNextServiceOrderNumber()
+    const issueDateObj = data.issue_date ? new Date(data.issue_date) : new Date()
+    const targetYear = isNaN(issueDateObj.getFullYear())
+      ? new Date().getFullYear()
+      : issueDateObj.getFullYear()
+    const nextInfo = await getNextServiceOrderNumber(targetYear)
+    orderNumber = nextInfo.number
+    orderSeq = nextInfo.seq
+    orderYear = nextInfo.year
+  } else if (!orderSeq || !orderYear) {
+    const parsed = parseOrderNumberParts(orderNumber)
+    if (parsed) {
+      orderSeq = parsed.seq
+      orderYear = parsed.year
+    } else {
+      orderYear = new Date().getFullYear()
+      orderSeq = 1
+    }
   }
 
   const payload: any = {
     ...data,
     number: orderNumber,
+    order_seq: orderSeq,
+    order_year: orderYear,
   }
 
   if (payload.items && typeof payload.items !== 'string') {
     payload.items = JSON.stringify(payload.items)
+  }
+  if (payload.installments_data && typeof payload.installments_data !== 'string') {
+    payload.installments_data = JSON.stringify(payload.installments_data)
+  }
+  if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
+    payload.attachments_data = JSON.stringify(payload.attachments_data)
   }
 
   const created = await pb.collection('service_orders').create<ServiceOrderModel>(payload, {
@@ -158,6 +343,8 @@ export async function createServiceOrder(
   return {
     ...created,
     items: parseOrderItems(created.items),
+    installments_data: parseOrderInstallments(created.installments_data),
+    attachments_data: parseOrderAttachments(created.attachments_data),
   }
 }
 
@@ -169,6 +356,12 @@ export async function updateServiceOrder(
   if (payload.items && typeof payload.items !== 'string') {
     payload.items = JSON.stringify(payload.items)
   }
+  if (payload.installments_data && typeof payload.installments_data !== 'string') {
+    payload.installments_data = JSON.stringify(payload.installments_data)
+  }
+  if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
+    payload.attachments_data = JSON.stringify(payload.attachments_data)
+  }
 
   const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, payload, {
     expand: 'client,responsible_user',
@@ -177,6 +370,8 @@ export async function updateServiceOrder(
   return {
     ...updated,
     items: parseOrderItems(updated.items),
+    installments_data: parseOrderInstallments(updated.installments_data),
+    attachments_data: parseOrderAttachments(updated.attachments_data),
   }
 }
 

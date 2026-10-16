@@ -1,0 +1,1743 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useNavigate, useParams, Link } from 'react-router-dom'
+import {
+  ArrowLeft,
+  Calendar,
+  Save,
+  Printer,
+  Trash2,
+  Plus,
+  X,
+  FileText,
+  UserPlus,
+  Loader2,
+  Building,
+  ExternalLink,
+  MessageCircle,
+  Mail,
+  Tag,
+  Check,
+  AlertTriangle,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
+import {
+  getServiceOrderById,
+  createServiceOrder,
+  updateServiceOrder,
+  deleteServiceOrder,
+  getNextServiceOrderNumber,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+  type ServiceOrderStatus,
+} from '@/services/serviceOrders'
+import { getClients, createClient, type ClientModel } from '@/services/clients'
+import { getItems, type ItemModel } from '@/services/items'
+import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
+import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
+import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
+import {
+  INVOICE_TYPES,
+  type ProposalItem,
+  type ProposalInstallment,
+  type ProposalAttachmentItem,
+} from '@/services/serviceProposals'
+import { OrderPrintView } from '@/components/OrderPrintView'
+
+export function OrdemServicoForm() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const { user } = useAuth()
+
+  const isEditing = Boolean(id && id !== 'novo')
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+
+  // Registro original
+  const [orderRecord, setOrderRecord] = useState<ServiceOrderModel | null>(null)
+
+  // Coleções de apoio
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
+  const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
+  const [proposalsList, setProposalsList] = useState<ServiceProposalModel[]>([])
+
+  // Modal para adicionar cliente rápido (+)
+  const [newClientModalOpen, setNewClientModalOpen] = useState(false)
+  const [quickClientName, setQuickClientName] = useState('')
+  const [quickClientCnpj, setQuickClientCnpj] = useState('')
+  const [quickClientPhone, setQuickClientPhone] = useState('')
+  const [quickClientEmail, setQuickClientEmail] = useState('')
+  const [savingQuickClient, setSavingQuickClient] = useState(false)
+
+  // Campos do formulário
+  const [orderSeq, setOrderSeq] = useState<number>(1)
+  const [orderYear, setOrderYear] = useState<number>(new Date().getFullYear())
+  const [officialNumber, setOfficialNumber] = useState<string>('OS nº 1/26')
+  const [clientId, setClientId] = useState<string>('')
+  const [status, setStatus] = useState<ServiceOrderStatus>('aberta')
+  const [commercialStatus, setCommercialStatus] = useState<string>('Em Produção')
+  const [serviceType, setServiceType] = useState<string>('Corte e Dobra')
+  const [refProposalNumber, setRefProposalNumber] = useState<string>('')
+  const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().slice(0, 10))
+  const [executionDeadline, setExecutionDeadline] = useState<string>('5 dias úteis')
+  const [paymentTerm, setPaymentTerm] = useState<string>('')
+  const [authorizationStatus, setAuthorizationStatus] = useState<string>('Liberado')
+  const [orderResponsible, setOrderResponsible] = useState<string>('')
+  const [purchaseOrderNumber, setPurchaseOrderNumber] = useState<string>('')
+  const [invoiceNumber, setInvoiceNumber] = useState<string>('')
+  const [invoiceType, setInvoiceType] = useState<string>('Beneficiamento de Material')
+  const [notes, setNotes] = useState<string>('')
+
+  // Itens da OS
+  const [items, setItems] = useState<ProposalItem[]>([
+    {
+      name: 'Corte a Laser Chapa de Aço Carbono 1/8"',
+      quantity: 1,
+      unitPrice: 0,
+      subtotal: 0,
+    },
+  ])
+
+  // Parcelas desmembradas
+  const [installments, setInstallments] = useState<ProposalInstallment[]>([])
+
+  // Três grupos de anexos
+  const [drawingsAttachments, setDrawingsAttachments] = useState<ProposalAttachmentItem[]>([])
+  const [fiscalAttachments, setFiscalAttachments] = useState<ProposalAttachmentItem[]>([])
+  const [otherAttachments, setOtherAttachments] = useState<ProposalAttachmentItem[]>([])
+
+  const drawingsInputRef = useRef<HTMLInputElement>(null)
+  const fiscalInputRef = useRef<HTMLInputElement>(null)
+  const othersInputRef = useRef<HTMLInputElement>(null)
+
+  // Controle de impressão
+  const [printHidePrices, setPrintHidePrices] = useState<boolean>(false)
+  const printAreaRef = useRef<HTMLDivElement>(null)
+
+  // Cliente selecionado
+  const selectedClient = useMemo(() => clients.find((c) => c.id === clientId), [clients, clientId])
+
+  // Carregar dados de apoio e ordem existente
+  useEffect(() => {
+    let mounted = true
+
+    async function loadData() {
+      try {
+        setLoading(true)
+        const [cList, itList, pmList, ptList, csList, prList] = await Promise.all([
+          getClients(),
+          getItems(),
+          getPaymentMethods(),
+          getProductionTypes(),
+          getCommercialStatuses(),
+          getServiceProposals(),
+        ])
+
+        if (!mounted) return
+        setClients(cList)
+        setCatalogItems(itList)
+        setPaymentMethodsList(pmList)
+        setProductionTypesList(ptList)
+        setCommercialStatusesList(csList)
+        setProposalsList(prList)
+
+        if (isEditing && id) {
+          const rec = await getServiceOrderById(id)
+          if (!mounted) return
+          setOrderRecord(rec)
+
+          const formatted = formatOrderOfficialNumber(rec.number, rec.order_seq, rec.order_year)
+          setOfficialNumber(formatted)
+          setOrderSeq(rec.order_seq || 1)
+          setOrderYear(rec.order_year || new Date().getFullYear())
+          setClientId(rec.client || '')
+          setStatus(rec.status || 'aberta')
+          setCommercialStatus(rec.commercial_status || 'Em Produção')
+          setServiceType(rec.service_type || 'Corte e Dobra')
+          setRefProposalNumber(rec.ref_proposal_number || '')
+          setIssueDate(
+            rec.issue_date
+              ? new Date(rec.issue_date).toISOString().slice(0, 10)
+              : new Date(rec.created).toISOString().slice(0, 10),
+          )
+          setExecutionDeadline(rec.execution_deadline || rec.due_date || '5 dias úteis')
+          setPaymentTerm(rec.payment_term || '')
+          setAuthorizationStatus(rec.authorization_status || 'Liberado')
+          setOrderResponsible(rec.order_responsible || rec.responsible || user?.name || '')
+          setPurchaseOrderNumber(rec.purchase_order_number || '')
+          setInvoiceNumber(rec.invoice_number || '')
+          setInvoiceType(rec.invoice_type || 'Beneficiamento de Material')
+          setNotes(rec.notes || rec.description || '')
+
+          if (rec.items && Array.isArray(rec.items) && rec.items.length > 0) {
+            setItems(rec.items as ProposalItem[])
+          }
+          if (
+            rec.installments_data &&
+            Array.isArray(rec.installments_data) &&
+            rec.installments_data.length > 0
+          ) {
+            setInstallments(rec.installments_data as ProposalInstallment[])
+          }
+
+          if (rec.attachments_data && Array.isArray(rec.attachments_data)) {
+            const allAtt = rec.attachments_data as ProposalAttachmentItem[]
+            setDrawingsAttachments(allAtt.filter((a) => a.category === 'drawings'))
+            setFiscalAttachments(allAtt.filter((a) => a.category === 'fiscal_orders'))
+            setOtherAttachments(allAtt.filter((a) => a.category === 'others'))
+          }
+        } else {
+          // Nova OS: gera numeração sequencial do ano
+          const nextInfo = await getNextServiceOrderNumber()
+          if (!mounted) return
+          setOfficialNumber(nextInfo.number)
+          setOrderSeq(nextInfo.seq)
+          setOrderYear(nextInfo.year)
+          setOrderResponsible(user?.name || user?.email || 'MRT Busmar')
+        }
+      } catch (err: any) {
+        console.error('Erro ao carregar dados da OS:', err)
+        toast({
+          title: 'Erro ao carregar OS',
+          description: err?.message || 'Falha ao buscar os dados da ordem de serviço.',
+          variant: 'destructive',
+        })
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    loadData()
+    return () => {
+      mounted = false
+    }
+  }, [id, isEditing, user])
+
+  // Ajuste do número ao alterar a data de emissão
+  const handleIssueDateChange = async (newDateStr: string) => {
+    setIssueDate(newDateStr)
+    if (!isEditing && newDateStr) {
+      const yearFromDate = new Date(newDateStr).getFullYear()
+      if (!isNaN(yearFromDate) && yearFromDate !== orderYear) {
+        try {
+          const nextInfo = await getNextServiceOrderNumber(yearFromDate)
+          setOfficialNumber(nextInfo.number)
+          setOrderSeq(nextInfo.seq)
+          setOrderYear(nextInfo.year)
+        } catch (e) {
+          console.error(e)
+        }
+      }
+    }
+  }
+
+  // Preenche dados a partir de uma proposta de serviço vinculada
+  const handleSelectProposal = (propNumber: string) => {
+    setRefProposalNumber(propNumber)
+    const found = proposalsList.find((p) => p.number === propNumber)
+    if (found) {
+      if (found.client && !clientId) {
+        setClientId(found.client)
+      }
+      if (found.service_type) setServiceType(found.service_type)
+      if (found.execution_deadline) setExecutionDeadline(found.execution_deadline)
+      if (found.payment_term) setPaymentTerm(found.payment_term)
+      if (found.order_responsible) setOrderResponsible(found.order_responsible)
+      if (found.purchase_order_number) setPurchaseOrderNumber(found.purchase_order_number)
+      if (found.invoice_number) setInvoiceNumber(found.invoice_number)
+      if (found.invoice_type) setInvoiceType(found.invoice_type)
+      if (found.notes) setNotes(found.notes)
+      if (Array.isArray(found.items) && found.items.length > 0) {
+        setItems(found.items as ProposalItem[])
+      }
+      toast({
+        title: 'Proposta vinculada',
+        description: `Dados importados da proposta ${found.number}.`,
+      })
+    }
+  }
+
+  // Cálculo do total
+  const totalAmount = useMemo(() => {
+    return items.reduce((acc, it) => acc + (it.subtotal || 0), 0)
+  }, [items])
+
+  // Lógica de cálculo de parcelas baseada na Forma de Pagamento
+  const paymentDaysInfo = useMemo(() => {
+    if (!paymentTerm) return { isCash: true, days: [0], text: 'À Vista', count: 1 }
+
+    const pm = paymentMethodsList.find(
+      (m) => m.name.trim().toLowerCase() === paymentTerm.trim().toLowerCase(),
+    )
+    if (pm) {
+      if (pm.installments && pm.installments > 1 && pm.interval_days) {
+        const days = Array.from({ length: pm.installments }, (_, i) => i * pm.interval_days)
+        return { isCash: false, days, text: `${pm.installments}x`, count: pm.installments }
+      }
+    }
+
+    const matchX = paymentTerm.match(/(\d+)x/i)
+    if (matchX && matchX[1]) {
+      const count = parseInt(matchX[1], 10)
+      if (count > 1) {
+        const days = Array.from({ length: count }, (_, i) => i * 30)
+        return { isCash: false, days, text: `${count}x`, count }
+      }
+    }
+
+    return { isCash: true, days: [0], text: 'À Vista', count: 1 }
+  }, [paymentTerm, paymentMethodsList])
+
+  // Desmembramento de parcelas: só ocorre após ser preenchida a condição de pagamento
+  useEffect(() => {
+    if (!paymentTerm || !paymentTerm.trim()) {
+      setInstallments([])
+      return
+    }
+
+    const baseDate = issueDate ? new Date(issueDate) : new Date()
+    const { isCash, days, count } = paymentDaysInfo
+
+    if (isCash || count <= 1) {
+      const d = new Date(baseDate)
+      const dayOffset = days[0] || 0
+      d.setDate(d.getDate() + dayOffset)
+      setInstallments([
+        {
+          number: 1,
+          label: 'Parcela única',
+          discount: 0,
+          amount: totalAmount,
+          dueDate: d.toISOString().slice(0, 10),
+          status: 'Pendente',
+          receipt_type: 'total',
+          receipt_amount: totalAmount,
+        },
+      ])
+      return
+    }
+
+    const partAmount = Math.round((totalAmount / count) * 100) / 100
+    const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
+      const d = new Date(baseDate)
+      d.setDate(d.getDate() + dayNum)
+      const currentAmount =
+        idx === days.length - 1
+          ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
+          : partAmount
+
+      return {
+        number: idx + 1,
+        label: `Parcela ${idx + 1} de ${count}`,
+        discount: 0,
+        amount: currentAmount,
+        dueDate: d.toISOString().slice(0, 10),
+        status: 'Pendente',
+        receipt_type: 'parcelado',
+        receipt_amount: currentAmount,
+      }
+    })
+
+    setInstallments(newInstallments)
+  }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
+
+  // Manipuladores de itens
+  const handleAddItem = () => {
+    setItems((prev) => [
+      ...prev,
+      {
+        name: '',
+        quantity: 1,
+        unitPrice: 0,
+        subtotal: 0,
+      },
+    ])
+  }
+
+  const handleUpdateItem = (index: number, field: keyof ProposalItem, value: string | number) => {
+    setItems((prev) => {
+      const copy = [...prev]
+      const cur = { ...copy[index] }
+
+      if (field === 'name') {
+        cur.name = String(value)
+      } else if (field === 'quantity') {
+        const q = typeof value === 'string' ? parseFloat(value) || 0 : Number(value)
+        cur.quantity = q
+        cur.subtotal = Math.round(q * (cur.unitPrice || 0) * 100) / 100
+      } else if (field === 'unitPrice') {
+        const p =
+          typeof value === 'string' ? parseFloat(value.replace(',', '.')) || 0 : Number(value)
+        cur.unitPrice = p
+        cur.subtotal = Math.round((cur.quantity || 0) * p * 100) / 100
+      } else if (field === 'itemId') {
+        cur.itemId = String(value)
+        const cat = catalogItems.find((ci) => ci.id === value)
+        if (cat) {
+          cur.name = cat.name
+          cur.unit = cat.unit
+          if (cat.price) {
+            cur.unitPrice = cat.price
+            cur.subtotal = Math.round((cur.quantity || 1) * cat.price * 100) / 100
+          }
+        }
+      }
+
+      copy[index] = cur
+      return copy
+    })
+  }
+
+  const handleRemoveItem = (index: number) => {
+    setItems((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleToggleInstallmentStatus = (index: number) => {
+    setInstallments((prev) => {
+      const copy = [...prev]
+      const cur = copy[index]
+      const nextStatus = cur.status === 'Pendente' ? 'Baixado' : 'Pendente'
+      copy[index] = { ...cur, status: nextStatus }
+      return copy
+    })
+  }
+
+  // Manipulação de Anexos nos 3 grupos
+  const handleUploadGroup = (
+    category: 'drawings' | 'fiscal_orders' | 'others',
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    const newItems: ProposalAttachmentItem[] = Array.from(files).map((f) => ({
+      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: f.name,
+      size: f.size,
+      category,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+    }))
+
+    if (category === 'drawings') {
+      setDrawingsAttachments((prev) => [...prev, ...newItems])
+      if (drawingsInputRef.current) drawingsInputRef.current.value = ''
+    } else if (category === 'fiscal_orders') {
+      setFiscalAttachments((prev) => [...prev, ...newItems])
+      if (fiscalInputRef.current) fiscalInputRef.current.value = ''
+    } else {
+      setOtherAttachments((prev) => [...prev, ...newItems])
+      if (othersInputRef.current) othersInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveAttachment = (
+    category: 'drawings' | 'fiscal_orders' | 'others',
+    id: string,
+  ) => {
+    if (category === 'drawings') {
+      setDrawingsAttachments((prev) => prev.filter((a) => a.id !== id))
+    } else if (category === 'fiscal_orders') {
+      setFiscalAttachments((prev) => prev.filter((a) => a.id !== id))
+    } else {
+      setOtherAttachments((prev) => prev.filter((a) => a.id !== id))
+    }
+  }
+
+  // Criação rápida de Cliente (+)
+  const handleQuickCreateClient = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!quickClientName.trim()) {
+      toast({
+        title: 'Nome obrigatório',
+        description: 'Informe a razão social ou nome do novo cliente.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingQuickClient(true)
+    try {
+      const created = await createClient({
+        name: quickClientName.trim(),
+        cnpj: quickClientCnpj.trim() || undefined,
+        phone: quickClientPhone.trim() || undefined,
+        whatsapp: quickClientPhone.trim() || undefined,
+        email: quickClientEmail.trim() || undefined,
+        billing_released: true, // Pré-liberado pelo operador para poder gerar OS
+      })
+
+      toast({
+        title: 'Cliente cadastrado com sucesso!',
+        description: `${created.name} selecionado para a OS.`,
+      })
+
+      setClients((prev) => [created, ...prev])
+      setClientId(created.id)
+      setNewClientModalOpen(false)
+      setQuickClientName('')
+      setQuickClientCnpj('')
+      setQuickClientPhone('')
+      setQuickClientEmail('')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cadastrar cliente',
+        description: err?.message || 'Falha ao salvar cliente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingQuickClient(false)
+    }
+  }
+
+  // Salvar OS (Criar ou Atualizar)
+  const handleSaveOrder = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+
+    if (!clientId) {
+      toast({
+        title: 'Cliente obrigatório',
+        description: 'Selecione ou adicione um cliente para a ordem de serviço.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // Regra de faturamento: verificar liberação do cliente
+    if (selectedClient && !selectedClient.billing_released) {
+      toast({
+        title: 'Faturamento não liberado',
+        description:
+          'Este cliente está marcado como "Somente à vista". É necessária liberação de faturamento pelo Financeiro para gerar Ordem de Serviço faturada.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSaving(true)
+    try {
+      const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
+
+      const payload: Partial<ServiceOrderModel> = {
+        number: officialNumber,
+        order_seq: orderSeq,
+        order_year: orderYear,
+        client: clientId,
+        status,
+        commercial_status: commercialStatus,
+        service_type: serviceType,
+        ref_proposal_number: refProposalNumber.trim(),
+        execution_deadline: executionDeadline.trim(),
+        due_date: issueDate ? new Date(issueDate).toISOString() : undefined,
+        issue_date: issueDate ? new Date(issueDate).toISOString() : undefined,
+        payment_term: paymentTerm.trim(),
+        authorization_status: authorizationStatus,
+        order_responsible: orderResponsible.trim(),
+        purchase_order_number: purchaseOrderNumber.trim(),
+        invoice_number: invoiceNumber.trim(),
+        invoice_type: invoiceType,
+        items,
+        total: totalAmount,
+        installments_data: installments,
+        attachments_data: allAttachments,
+        notes: notes.trim(),
+        description: `Ordem de Serviço ${officialNumber} - ${serviceType}`,
+        responsible: orderResponsible.trim() || user?.name || 'MRT Busmar',
+      }
+
+      let saved: ServiceOrderModel
+      if (isEditing && id) {
+        saved = await updateServiceOrder(id, payload)
+        toast({
+          title: 'Ordem de Serviço atualizada',
+          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`,
+        })
+      } else {
+        saved = await createServiceOrder(payload)
+        toast({
+          title: 'Ordem de Serviço gerada',
+          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso.`,
+        })
+        navigate(`/ordens-servico/${saved.id}`, { replace: true })
+      }
+
+      setOrderRecord(saved)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar OS',
+        description: err?.message || 'Falha ao salvar a ordem de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Excluir OS
+  const handleDeleteOrder = async () => {
+    if (!id) return
+    setDeleting(true)
+    try {
+      await deleteServiceOrder(id)
+      toast({
+        title: 'Ordem de Serviço excluída',
+        description: 'A OS foi removida com sucesso.',
+      })
+      navigate('/ordens-servico')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao excluir OS',
+        description: err?.message || 'Falha ao remover a OS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeleting(false)
+      setDeleteModalOpen(false)
+    }
+  }
+
+  // Disparo de Impressão (com e sem valor) + diálogo pós-impressão seguro
+  const handlePrint = (hidePrices: boolean) => {
+    setPrintHidePrices(hidePrices)
+    setPostPrintDialogOpen(false)
+    setTimeout(() => {
+      window.print()
+      if (!hidePrices) {
+        setTimeout(() => {
+          setPostPrintDialogOpen(true)
+        }, 300)
+      }
+    }, 250)
+  }
+
+  if (loading) {
+    return (
+      <div className="py-24 text-center">
+        <Loader2 className="h-8 w-8 animate-spin rounded-full text-[#5B8C51] mx-auto mb-2" />
+        <p className="text-xs text-[#6E7A68]">Carregando ordem de serviço...</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in pb-12">
+      {/* Visualização de Impressão (oculta na tela normal, visível ao imprimir) */}
+      <div className="hidden print:block">
+        <OrderPrintView
+          ref={printAreaRef}
+          order={{
+            ...(orderRecord || ({} as any)),
+            number: officialNumber,
+            order_seq: orderSeq,
+            order_year: orderYear,
+            client: clientId,
+            total: totalAmount,
+            issue_date: issueDate,
+            execution_deadline: executionDeadline,
+            service_type: serviceType,
+            ref_proposal_number: refProposalNumber,
+            purchase_order_number: purchaseOrderNumber,
+            order_responsible: orderResponsible,
+            invoice_number: invoiceNumber,
+            invoice_type: invoiceType,
+            notes,
+            items,
+            installments_data: installments,
+            expand: { client: selectedClient },
+          }}
+          hidePrices={printHidePrices}
+        />
+      </div>
+
+      {/* CABEÇALHO DA PÁGINA */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Link
+                to="/ordens-servico"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Voltar para Ordens de Serviço
+              </Link>
+              <span className="text-xs text-[#8FB887]">/</span>
+              <span className="text-xs font-bold text-[#3F6B37] uppercase tracking-wider">
+                {isEditing ? 'Edição Técnica OS' : 'Nova Ordem de Serviço'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+                {officialNumber}
+              </h1>
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                <Check className="h-3.5 w-3.5 stroke-[3]" />
+                {authorizationStatus}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border"
+                style={{
+                  borderColor: '#5B8C51',
+                  color: '#22301E',
+                  backgroundColor: '#EDF4E9',
+                }}
+              >
+                <Tag className="h-3 w-3 text-[#5B8C51]" />
+                {commercialStatus}
+              </span>
+            </div>
+            <p className="text-xs text-[#6E7A68]">
+              Ficha técnica da Ordem de Serviço (OS) · MRT Busmar Corte e Dobra RJ
+            </p>
+          </div>
+
+          {/* Botões de Ação no Topo: Imprimir c/ valor, Imprimir s/ valor, Salvar */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrint(false)}
+              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            >
+              <Printer className="h-4 w-4 text-[#5B8C51]" />
+              Imprimir c/ valor
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrint(true)}
+              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            >
+              <Printer className="h-4 w-4 text-[#6E7A68]" />
+              Imprimir s/ valor
+            </Button>
+
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveOrder}
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Salvar Ordem de Serviço
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* FORMULÁRIO COMPLETO */}
+      <form onSubmit={handleSaveOrder} className="space-y-6 print:hidden">
+        {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                1. Dados da Ordem de Serviço (OS)
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Identificação da OS, cliente e vinculação de proposta comercial
+              </p>
+            </div>
+            <span className="text-[11px] font-mono text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-bold">
+              {officialNumber}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-3 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">Ordem de Serviço nº</Label>
+              <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
+                {officialNumber}
+              </div>
+              <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({orderYear})</p>
+            </div>
+
+            <div className="md:col-span-6 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-[#22301E]">
+                  Cliente * <span className="font-normal text-[#6E7A68]">(empresa / tomador)</span>
+                </Label>
+                <button
+                  type="button"
+                  onClick={() => setNewClientModalOpen(true)}
+                  className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                <Select value={clientId} onValueChange={setClientId}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] flex-1">
+                    <SelectValue placeholder="Selecione o cliente..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id} className="text-xs font-medium">
+                        <span className="font-bold text-[#22301E]">{c.name}</span>
+                        {c.cnpj ? ` · CNPJ ${c.cnpj}` : ''}{' '}
+                        {c.billing_released ? '✓ (Faturamento Liberado)' : '• (Somente À Vista)'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setNewClientModalOpen(true)}
+                  className="h-11 w-11 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
+                  title="Cadastrar Novo Cliente"
+                >
+                  <Plus className="h-5 w-5" />
+                </Button>
+              </div>
+
+              {selectedClient && (
+                <div className="text-[11px] text-[#6E7A68] flex items-center gap-3 pt-0.5">
+                  <span className="flex items-center gap-1">
+                    <Building className="h-3 w-3 text-[#5B8C51]" /> {selectedClient.city || 'RJ'} -{' '}
+                    {selectedClient.state || 'RJ'}
+                  </span>
+                  <span>·</span>
+                  <span>{selectedClient.phone || selectedClient.whatsapp || 'Sem tel'}</span>
+                  <span>·</span>
+                  <Link
+                    to={`/clientes/${selectedClient.id}`}
+                    target="_blank"
+                    className="text-[#3F6B37] hover:underline inline-flex items-center gap-0.5"
+                  >
+                    Ver cadastro <ExternalLink className="h-2.5 w-2.5" />
+                  </Link>
+                  {!selectedClient.billing_released && (
+                    <span className="text-[#C76A5A] font-bold flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" /> Faturamento pendente
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="order_issue_date" className="text-xs font-semibold text-[#22301E]">
+                Data de Emissão *
+              </Label>
+              <div className="relative">
+                <Input
+                  id="order_issue_date"
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) => handleIssueDateChange(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
+                />
+                <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-4 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="ref_prop" className="text-xs font-semibold text-[#22301E]">
+                  Ref. Proposta de Serviço (PS)
+                </Label>
+                {proposalsList.length > 0 && (
+                  <select
+                    className="text-[10px] text-[#3F6B37] bg-transparent border-0 cursor-pointer underline"
+                    onChange={(e) => {
+                      if (e.target.value) handleSelectProposal(e.target.value)
+                    }}
+                    value=""
+                  >
+                    <option value="">Importar de PS...</option>
+                    {proposalsList
+                      .filter((p) => !clientId || p.client === clientId)
+                      .map((p) => (
+                        <option key={p.id} value={p.number}>
+                          {p.number} - R$ {p.total?.toFixed(2)}
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </div>
+              <Input
+                id="ref_prop"
+                type="text"
+                placeholder="Ex.: PS nº 2/26"
+                value={refProposalNumber}
+                onChange={(e) => setRefProposalNumber(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
+              />
+            </div>
+
+            <div className="md:col-span-4 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">Tipo de Produção</Label>
+              <Select value={serviceType} onValueChange={setServiceType}>
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {productionTypesList.map((pt) => (
+                    <SelectItem key={pt.id} value={pt.name} className="text-xs">
+                      {pt.name}
+                    </SelectItem>
+                  ))}
+                  {productionTypesList.length === 0 && (
+                    <SelectItem value="Corte e Dobra">Corte e Dobra</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="md:col-span-4 space-y-1.5">
+              <Label htmlFor="order_exec_deadline" className="text-xs font-semibold text-[#22301E]">
+                Prazo de Execução
+              </Label>
+              <Input
+                id="order_exec_deadline"
+                type="text"
+                placeholder="Ex.: 3 a 5 dias úteis"
+                value={executionDeadline}
+                onChange={(e) => setExecutionDeadline(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 2: RESPONSABILIDADE & DOCUMENTOS FISCAIS */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+          <div className="border-b border-[#EDF4E9] pb-3">
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+              2. Responsabilidade & Documentos Fiscais
+            </h2>
+            <p className="text-xs text-[#6E7A68]">
+              Responsável pelo pedido, número da ordem de compra e dados da NF-e
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="order_resp" className="text-xs font-semibold text-[#22301E]">
+                Responsável pelo Pedido
+              </Label>
+              <Input
+                id="order_resp"
+                type="text"
+                placeholder="Nome do operador ou comprador..."
+                value={orderResponsible}
+                onChange={(e) => setOrderResponsible(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs"
+              />
+            </div>
+
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="order_po" className="text-xs font-semibold text-[#22301E]">
+                Ordem de Compra (PO)
+              </Label>
+              <Input
+                id="order_po"
+                type="text"
+                placeholder="Ex.: OC-99882 / Pedido 45"
+                value={purchaseOrderNumber}
+                onChange={(e) => setPurchaseOrderNumber(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
+              />
+            </div>
+
+            <div className="md:col-span-3 space-y-1.5">
+              <Label htmlFor="order_nf" className="text-xs font-semibold text-[#22301E]">
+                Número NF
+              </Label>
+              <Input
+                id="order_nf"
+                type="text"
+                placeholder="Ex.: NF-e 14205"
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
+              />
+            </div>
+
+            <div className="md:col-span-3 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
+              <Select value={invoiceType} onValueChange={setInvoiceType}>
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {INVOICE_TYPES.map((t) => (
+                    <SelectItem key={t} value={t} className="text-xs">
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                3. Itens e Serviços Discriminados
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Detalhamento técnico de peças, corte, furação e dobras programadas
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={handleAddItem}
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />+ Inserir Item
+            </Button>
+          </div>
+
+          <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                    <th className="py-3.5 px-4 w-[48%]">Descrição do Item / Serviço</th>
+                    <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
+                    <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
+                    <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
+                    <th className="py-3.5 px-3 w-12 text-center"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0F5EE]">
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-[#6E7A68]">
+                        Nenhum item inserido na OS. Clique em "+ Inserir Item".
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((item, index) => (
+                      <tr key={index} className="hover:bg-[#FAFCF9] transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="space-y-1">
+                            <Input
+                              type="text"
+                              placeholder="Descrição da peça, corte, dobra ou serviço..."
+                              value={item.name}
+                              onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                            />
+                            {catalogItems.length > 0 && (
+                              <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
+                                <span>ou vincular item do estoque:</span>
+                                <select
+                                  value={item.itemId || ''}
+                                  onChange={(e) =>
+                                    handleUpdateItem(index, 'itemId', e.target.value)
+                                  }
+                                  className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
+                                >
+                                  <option value="">Selecione...</option>
+                                  {catalogItems.map((ci) => (
+                                    <option key={ci.id} value={ci.id}>
+                                      {ci.name} ({ci.unit}) - R$ {ci.price?.toFixed(2)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3">
+                          <Input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={item.quantity}
+                            onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
+                          />
+                        </td>
+
+                        <td className="py-3 px-3 text-right">
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={item.unitPrice}
+                            onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
+                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
+                          />
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
+                          {(item.subtotal || 0).toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })}
+                        </td>
+
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(index)}
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto"
+                            title="Remover linha"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                4. Condições de Pagamento & Faturamento
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Selecione as opções cadastradas no módulo de Formas de Pagamento
+              </p>
+            </div>
+            <Link
+              to="/formas-pagamento"
+              target="_blank"
+              className="text-xs font-semibold text-[#3F6B37] hover:underline"
+            >
+              + Gerenciar Formas de Pagamento
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-6 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Condição de Pagamento * (cadastrada no menu lateral)
+              </Label>
+              <Select value={paymentTerm} onValueChange={setPaymentTerm}>
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E]">
+                  <SelectValue placeholder="Selecione a forma de pagamento..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {paymentMethodsList.map((pm) => (
+                    <SelectItem key={pm.id} value={pm.name} className="text-xs">
+                      {pm.name}{' '}
+                      {pm.installments && pm.installments > 1 ? `(${pm.installments}x)` : ''}
+                    </SelectItem>
+                  ))}
+                  {paymentMethodsList.length === 0 && (
+                    <SelectItem value="À vista">À vista (1x)</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="md:col-span-6 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Valor Total da Ordem de Serviço
+              </Label>
+              <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
+                <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
+                <span className="font-bold text-lg text-[#2E7D32] font-mono">
+                  {totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
+          {paymentTerm && paymentTerm.trim() ? (
+            <div className="pt-2">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                  Desmembramento das Parcelas
+                </h3>
+                <span className="text-[11px] text-[#6E7A68]">
+                  {paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
+                    ? 'Pagamento integral / à vista'
+                    : `Parcelado em ${paymentDaysInfo.count}x`}
+                </span>
+              </div>
+              <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                      <th className="py-2.5 px-4 font-semibold">Parcela</th>
+                      <th className="py-2.5 px-4 font-semibold">Vencimento</th>
+                      <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                      <th className="py-2.5 px-4 font-semibold text-left">Recibo</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F5EE]">
+                    {installments.map((inst, idx) => {
+                      const isParcelado = !paymentDaysInfo.isCash && paymentDaysInfo.count > 1
+                      const receiptVal = isParcelado ? inst.amount : totalAmount
+                      const receiptLabel = isParcelado
+                        ? `Recibo da Parcela (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
+                        : `Recibo Total (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
+
+                      return (
+                        <tr key={idx} className="hover:bg-[#FAFCF9]">
+                          <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
+                          <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
+                            {inst.dueDate
+                              ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
+                              : 'À vista'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
+                            {inst.amount.toLocaleString('pt-BR', {
+                              style: 'currency',
+                              currency: 'BRL',
+                            })}
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                inst.status === 'Baixado'
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                  : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
+                              }`}
+                            >
+                              {inst.status}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium font-mono ${
+                                inst.status === 'Baixado'
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                  : 'bg-[#F4F7F2] text-[#556350] border border-[#DCE8D6]'
+                              }`}
+                            >
+                              {receiptLabel}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleInstallmentStatus(idx)}
+                              className="h-7 px-2.5 text-[10px] rounded-lg font-semibold text-[#3F6B37] hover:bg-[#EDF4E9]"
+                            >
+                              {inst.status === 'Baixado' ? 'Reabrir' : 'Dar Baixa'}
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
+              <p className="text-xs text-[#6E7A68]">
+                Selecione a <strong>Condição de Pagamento</strong> acima para gerar o desmembramento
+                automático das parcelas e cálculo de recibos.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+          <div className="border-b border-[#EDF4E9] pb-3">
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+              5. Documentos e Arquivos Anexados
+            </h2>
+            <p className="text-xs text-[#6E7A68]">
+              Três blocos independentes para desenhos industriais, pedidos e outros arquivos
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Bloco 1: Desenhos */}
+            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                  <h3 className="font-bold text-xs text-[#22301E]">
+                    Anexar desenhos (DWG/DXF/PDF)
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                    {drawingsAttachments.length}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 pt-3 min-h-[90px]">
+                  {drawingsAttachments.length === 0 ? (
+                    <p className="text-[11px] text-[#6E7A68] italic py-2">
+                      Nenhum projeto ou desenho técnico anexado.
+                    </p>
+                  ) : (
+                    drawingsAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                      >
+                        <div className="flex items-center gap-1.5 truncate">
+                          <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                          <span className="truncate font-mono text-[11px]">{att.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment('drawings', att.id)}
+                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <input
+                  ref={drawingsInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleUploadGroup('drawings', e)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => drawingsInputRef.current?.click()}
+                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />+ Anexar Desenhos
+                </Button>
+              </div>
+            </div>
+
+            {/* Bloco 2: Pedido de compra e nota */}
+            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                  <h3 className="font-bold text-xs text-[#22301E]">
+                    Anexar Pedido de Compra e Nota
+                  </h3>
+                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                    {fiscalAttachments.length}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 pt-3 min-h-[90px]">
+                  {fiscalAttachments.length === 0 ? (
+                    <p className="text-[11px] text-[#6E7A68] italic py-2">
+                      Nenhum pedido de compra ou NF anexada.
+                    </p>
+                  ) : (
+                    fiscalAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                      >
+                        <div className="flex items-center gap-1.5 truncate">
+                          <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
+                          <span className="truncate font-mono text-[11px]">{att.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
+                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <input
+                  ref={fiscalInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleUploadGroup('fiscal_orders', e)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fiscalInputRef.current?.click()}
+                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
+                </Button>
+              </div>
+            </div>
+
+            {/* Bloco 3: Outros */}
+            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                  <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
+                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                    {otherAttachments.length}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 pt-3 min-h-[90px]">
+                  {otherAttachments.length === 0 ? (
+                    <p className="text-[11px] text-[#6E7A68] italic py-2">
+                      Nenhum outro documento inserido.
+                    </p>
+                  ) : (
+                    otherAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                      >
+                        <div className="flex items-center gap-1.5 truncate">
+                          <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
+                          <span className="truncate font-mono text-[11px]">{att.name}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment('others', att.id)}
+                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <input
+                  ref={othersInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleUploadGroup('others', e)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => othersInputRef.current?.click()}
+                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />+ Anexar Outros
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="border-b border-[#EDF4E9] pb-3">
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+              6. Observações Técnicas & Produção
+            </h2>
+            <p className="text-xs text-[#6E7A68]">
+              Instruções de corte, dobra, acabamento e inspeção fabril
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="order_notes" className="text-xs font-semibold text-[#22301E]">
+              Observações da Ordem de Serviço
+            </Label>
+            <Textarea
+              id="order_notes"
+              rows={3}
+              placeholder="Especificações das ferramentas, tolerâncias, acabamento, frete..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="rounded-xl border-[#DCE8D6] text-xs"
+            />
+          </div>
+        </div>
+
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
+        <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/ordens-servico')}
+              className="rounded-xl border-[#DCE8D6] text-xs"
+            >
+              Voltar para a Lista
+            </Button>
+
+            {isEditing && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteModalOpen(true)}
+                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Deletar OS
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrint(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Imprimir c/ valor
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrint(true)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Imprimir s/ valor
+            </Button>
+
+            <Button
+              type="submit"
+              disabled={saving}
+              className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Salvar Ordem de Serviço
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      {/* MODAL: NOVO CLIENTE RÁPIDO (+) */}
+      <Dialog open={newClientModalOpen} onOpenChange={setNewClientModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <form onSubmit={handleQuickCreateClient}>
+            <DialogHeader>
+              <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-[#5B8C51]" />
+                Cadastrar Novo Cliente
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#6E7A68]">
+                Cadastre a empresa para emissão da Ordem de Serviço.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3.5 py-4">
+              <div className="space-y-1">
+                <Label htmlFor="orderQuickName" className="text-xs font-semibold text-[#22301E]">
+                  Razão Social / Nome Fantasia *
+                </Label>
+                <Input
+                  id="orderQuickName"
+                  type="text"
+                  placeholder="Nome da empresa..."
+                  value={quickClientName}
+                  onChange={(e) => setQuickClientName(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                  autoFocus
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="orderQuickCnpj" className="text-xs font-semibold text-[#22301E]">
+                  CNPJ (opcional)
+                </Label>
+                <Input
+                  id="orderQuickCnpj"
+                  type="text"
+                  placeholder="00.000.000/0000-00"
+                  value={quickClientCnpj}
+                  onChange={(e) => setQuickClientCnpj(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="orderQuickPhone" className="text-xs font-semibold text-[#22301E]">
+                    Telefone / WhatsApp
+                  </Label>
+                  <Input
+                    id="orderQuickPhone"
+                    type="text"
+                    placeholder="(21) 99999-9999"
+                    value={quickClientPhone}
+                    onChange={(e) => setQuickClientPhone(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="orderQuickEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail
+                  </Label>
+                  <Input
+                    id="orderQuickEmail"
+                    type="email"
+                    placeholder="compras@cliente.com.br"
+                    value={quickClientEmail}
+                    onChange={(e) => setQuickClientEmail(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setNewClientModalOpen(false)}
+                className="rounded-xl border-[#DCE8D6]"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingQuickClient}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+              >
+                {savingQuickClient ? 'Salvando...' : 'Adicionar e Selecionar'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
+      <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#5B8C51]" />
+              Impressão da Ordem de Serviço
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Você acabou de imprimir a OS com valor. Deseja imprimir a versão técnica{' '}
+              <strong>sem valor</strong> em seguida para os operadores de fábrica?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPostPrintDialogOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Não, apenas com valor
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setPostPrintDialogOpen(false)
+                setTimeout(() => {
+                  handlePrint(true)
+                }, 150)
+              }}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+            >
+              Sim, Imprimir Sem Valor
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              Excluir Ordem de Serviço?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Tem certeza que deseja remover permanentemente a OS{' '}
+              <strong className="text-[#22301E]">{officialNumber}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleDeleteOrder}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
+            >
+              {deleting ? 'Excluindo...' : 'Sim, Excluir OS'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

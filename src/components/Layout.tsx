@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import {
@@ -20,34 +20,72 @@ import {
   FileText,
   Wrench,
   Tag,
+  Folder,
+  ChevronDown,
+  ChevronRight,
+  MessageSquareQuote,
+  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { getMenuPermissions, type MenuPermissionModel } from '@/services/menuPermissions'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
+  const [menuPermissions, setMenuPermissions] = useState<MenuPermissionModel[]>([])
 
   const handleSignOut = () => {
     signOut()
     navigate('/login')
   }
 
-  const navItems = [
-    { name: 'Painel', path: '/painel', icon: LayoutDashboard },
-    { name: 'Clientes', path: '/clientes', icon: Users },
-    { name: 'Financeiro', path: '/financeiro', icon: DollarSign },
-    { name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
-    { name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
-    { name: 'Tipos de Produção', path: '/tipos-producao', icon: Wrench },
+  // Carregar permissões de menu (se não for admin, oculta itens onde visible_in_sidebar = false)
+  const isAdmin =
+    !user?.role ||
+    user?.role === 'admin' ||
+    user?.email?.includes('admin') ||
+    user?.email === 'marcos@mrtbusmar.com.br'
+
+  useEffect(() => {
+    if (!isAdmin) {
+      getMenuPermissions('operador').then((perms) => {
+        setMenuPermissions(perms)
+      })
+    }
+  }, [isAdmin])
+
+  const isMenuVisible = (key: string) => {
+    if (isAdmin) return true
+    const p = menuPermissions.find((perm) => perm.menu_key === key)
+    if (!p) return true
+    return Boolean(p.visible_in_sidebar)
+  }
+
+  // Itens principais (fora da pasta Sistema)
+  const mainNavItems = [
+    { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
+    { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
+    { key: 'financeiro', name: 'Financeiro', path: '/financeiro', icon: DollarSign },
+    { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
+    { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
+    { key: 'itens', name: 'Itens', path: '/itens', icon: Package },
+    { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
+    { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
+    { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
+    { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
+  ].filter((item) => isMenuVisible(item.key))
+
+  // Pasta Sistema (itens administrativos agrupados)
+  const sistemaNavItems = [
+    { name: 'Tipo de Produção', path: '/tipos-producao', icon: Wrench },
     { name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { name: 'Formas de Pagamento', path: '/formas-pagamento', icon: CreditCard },
-    { name: 'Itens', path: '/itens', icon: Package },
-    { name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
-    { name: 'Busca', path: '/busca', icon: Search },
+    { name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
   ]
 
   // Título dinâmico da página atual
@@ -73,6 +111,9 @@ export default function Layout() {
     if (path.startsWith('/movimentacoes/')) return 'Detalhe da Movimentação'
     if (path.startsWith('/movimentacoes')) return 'Movimentações de Estoque & Atendimento'
     if (path.startsWith('/busca')) return 'Busca & Filtros Globais'
+    if (path.startsWith('/minha-empresa')) return 'Minha Empresa'
+    if (path.startsWith('/dizeres')) return 'Dizeres dos Documentos'
+    if (path.startsWith('/permissoes')) return 'Permissões de Acesso'
     return 'MRT Busmar'
   }
 
@@ -84,9 +125,9 @@ export default function Layout() {
     location.pathname === '/propostas/novo' ||
     (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas')
 
-  // Tela de listagem de clientes: o cabeçalho global (título + atalhos) não aparece,
-  // igual à ficha de cliente
+  // Tela de listagem de clientes e propostas: o cabeçalho global (título + atalhos) não aparece
   const isClientesListPage = location.pathname === '/clientes'
+  const isPropostasListPage = location.pathname === '/propostas'
 
   // Financeiro filtrado por um cliente (/financeiro?client=<id>): oculta os atalhos
   // "+ Novo Cliente" e "+ Novo Item" do cabeçalho global
@@ -147,7 +188,8 @@ export default function Layout() {
               Navegação Principal
             </div>
 
-            {navItems.map((item) => {
+            {/* Menus Principais */}
+            {mainNavItems.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink
@@ -155,7 +197,7 @@ export default function Layout() {
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                    `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                       isActive
                         ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
                         : 'text-[#22301E] hover:bg-[#DCE8D6] hover:text-[#3F6B37]'
@@ -167,6 +209,50 @@ export default function Layout() {
                 </NavLink>
               )
             })}
+
+            {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) */}
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setSistemaFolderOpen(!sistemaFolderOpen)}
+                className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider hover:bg-[#DCE8D6]/60 rounded-xl transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Folder className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  <span>Sistema</span>
+                </div>
+                {sistemaFolderOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68]" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68]" />
+                )}
+              </button>
+
+              {sistemaFolderOpen && (
+                <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5">
+                  {sistemaNavItems.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                            isActive
+                              ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                              : 'text-[#556350] hover:bg-[#DCE8D6] hover:text-[#22301E]'
+                          }`
+                        }
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{item.name}</span>
+                      </NavLink>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* Box de Informações Rápidas na Sidebar */}
@@ -221,7 +307,7 @@ export default function Layout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            {!isClienteFormPage && !isClientesListPage && (
+            {!isClienteFormPage && !isClientesListPage && !isPropostasListPage && (
               <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
                 {getPageTitle()}
               </h2>
@@ -229,31 +315,34 @@ export default function Layout() {
           </div>
 
           {/* Atalhos Rápidos: Novo Cliente & Novo Item (ocultados em tela de cadastro/edição de cliente,
-              na listagem de clientes e no Financeiro filtrado por cliente) */}
-          {!isClienteFormPage && !isClientesListPage && !isFinanceiroClientView && (
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <Link to="/clientes/novo">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Novo</span> Cliente
-                </Button>
-              </Link>
+              na listagem de clientes, na listagem de propostas e no Financeiro filtrado por cliente) */}
+          {!isClienteFormPage &&
+            !isClientesListPage &&
+            !isPropostasListPage &&
+            !isFinanceiroClientView && (
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                <Link to="/clientes/novo">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Novo</span> Cliente
+                  </Button>
+                </Link>
 
-              <Link to="/itens/novo">
-                <Button
-                  size="sm"
-                  className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Novo</span> Item
-                </Button>
-              </Link>
-            </div>
-          )}
+                <Link to="/itens/novo">
+                  <Button
+                    size="sm"
+                    className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Novo</span> Item
+                  </Button>
+                </Link>
+              </div>
+            )}
         </header>
 
         {/* Conteúdo da Página */}
