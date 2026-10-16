@@ -27,6 +27,10 @@ import FormasPagamento from '@/pages/FormasPagamento'
 import Financeiro from '@/pages/Financeiro'
 import OrdensServico from '@/pages/OrdensServico'
 import PropostasServico from '@/pages/PropostasServico'
+import PropostaForm from '@/pages/PropostaForm'
+import TiposProducao from '@/pages/TiposProducao'
+import StatusComercial from '@/pages/StatusComercial'
+import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
 
@@ -37,6 +41,9 @@ const App = () => (
         <Toaster />
         <Sonner />
         <Routes>
+          {/* Rota pública de avaliação do atendimento do cliente */}
+          <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
+
           {/* Rotas Públicas de Autenticação */}
           <Route
             path="/login"
@@ -67,6 +74,10 @@ const App = () => (
               <Route path="/financeiro" element={<Financeiro />} />
               <Route path="/ordens-servico" element={<OrdensServico />} />
               <Route path="/propostas" element={<PropostasServico />} />
+              <Route path="/propostas/nova" element={<PropostaForm />} />
+              <Route path="/propostas/:id" element={<PropostaForm />} />
+              <Route path="/tipos-producao" element={<TiposProducao />} />
+              <Route path="/status-comercial" element={<StatusComercial />} />
               <Route path="/itens" element={<Itens />} />
               <Route path="/itens/novo" element={<ItemForm />} />
               <Route path="/itens/:id" element={<ItemForm />} />

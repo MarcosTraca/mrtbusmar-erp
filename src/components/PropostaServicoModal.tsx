@@ -383,11 +383,13 @@ export function PropostaServicoModal({
     const files = e.target.files
     if (!files || files.length === 0) return
 
+    const mappedCategory = attachmentTab === 'fiscal' ? 'fiscal_orders' : 'drawings'
+
     const newItems: ProposalAttachmentItem[] = Array.from(files).map((f) => ({
       id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: f.name,
       size: f.size,
-      category: attachmentTab,
+      category: mappedCategory,
       uploadedAt: new Date().toISOString().slice(0, 10),
     }))
 
@@ -451,7 +453,11 @@ export function PropostaServicoModal({
     return iso
   }
 
-  const filteredAttachments = attachments.filter((a) => a.category === attachmentTab)
+  const filteredAttachments = attachments.filter((a) =>
+    attachmentTab === 'fiscal'
+      ? a.category === 'fiscal_orders' || (a.category as string) === 'fiscal'
+      : a.category === 'drawings',
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

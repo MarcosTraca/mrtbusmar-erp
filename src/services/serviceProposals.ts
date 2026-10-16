@@ -26,9 +26,18 @@ export interface ProposalAttachmentItem {
   id: string
   name: string
   size?: number
-  category: 'drawings' | 'fiscal'
+  category: 'drawings' | 'fiscal_orders' | 'others'
   uploadedAt: string
 }
+
+export const INVOICE_TYPES = [
+  'Venda de Mercadoria',
+  'Beneficiamento de Material',
+  'Remessa para Beneficiamento',
+  'Retorno de Remessa',
+  'Venda de Serviço',
+  'Simples Remessa',
+] as const
 
 export interface ServiceProposalModel extends RecordModel {
   number: string
@@ -39,12 +48,23 @@ export interface ServiceProposalModel extends RecordModel {
   valid_until?: string
   issue_date?: string
   delivery_forecast?: string
+  execution_deadline?: string
   service_type?: string
   ref_order_number?: string
   payment_term?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
   authorization_status?: string
+  commercial_status?: string
+  order_responsible?: string
+  purchase_order_number?: string
+  invoice_number?: string
+  invoice_type?: string
+  proposal_seq?: number
+  proposal_year?: number
+  rating?: number
+  rating_comment?: string
+  rating_date?: string
   notes?: string
   responsible?: string
   expand?: {
@@ -54,6 +74,7 @@ export interface ServiceProposalModel extends RecordModel {
 
 export interface ServiceProposalFilterOptions {
   status?: ServiceProposalStatus | 'all'
+  commercialStatus?: string
   clientId?: string
   search?: string
 }
@@ -88,11 +109,32 @@ export function parseProposalInstallments(data: any): ProposalInstallment[] {
 
 export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
   if (!data) return []
-  if (Array.isArray(data)) return data
+  if (Array.isArray(data)) {
+    return data.map((att: any) => ({
+      ...att,
+      category:
+        att.category === 'fiscal' || att.category === 'fiscal_orders'
+          ? 'fiscal_orders'
+          : att.category === 'others'
+            ? 'others'
+            : 'drawings',
+    }))
+  }
   if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data)
-      return Array.isArray(parsed) ? parsed : []
+      if (Array.isArray(parsed)) {
+        return parsed.map((att: any) => ({
+          ...att,
+          category:
+            att.category === 'fiscal' || att.category === 'fiscal_orders'
+              ? 'fiscal_orders'
+              : att.category === 'others'
+                ? 'others'
+                : 'drawings',
+        }))
+      }
+      return []
     } catch {
       return []
     }
@@ -101,54 +143,122 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
 }
 
 /**
- * Formata o número da proposta no padrão "PS nº X/26" (mantendo compatibilidade com número armazenado)
+ * Formata o número da proposta no padrão "PS nº X/YY" (ex: "PS nº 2/26")
  */
-export function formatProposalOfficialNumber(rawNumber?: string): string {
-  if (!rawNumber) return 'PS nº 1/26'
-  const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+export function formatProposalOfficialNumber(
+  rawNumber?: string,
+  seq?: number,
+  year?: number,
+): string {
+  if (seq && year) {
+    const yStr = year.toString().slice(-2)
+    return `PS nº ${seq}/${yStr}`
+  }
 
-  // Já formatado no padrão "PS nº X/26"?
-  if (/^PS\s*n[ºo]\s*\d+\/\d+$/i.test(rawNumber)) {
-    return rawNumber
+  if (!rawNumber) {
+    const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+    return `PS nº 1/${currentYearSuffix}`
+  }
+
+  // Já formatado no padrão "PS nº X/YY"?
+  const matchDirect = rawNumber.match(/PS\s*n[ºo]\s*(\d+)\/(\d+)/i)
+  if (matchDirect) {
+    return `PS nº ${matchDirect[1]}/${matchDirect[2]}`
   }
 
   // Se for "PROP-0001" ou "PS-0001" ou número puro
   const match = rawNumber.match(/(?:PROP-|PS-)?(\d+)/i)
   if (match && match[1]) {
     const num = parseInt(match[1], 10)
+    const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
     return `PS nº ${num}/${currentYearSuffix}`
   }
 
   return rawNumber
 }
 
-export async function getNextProposalNumber(): Promise<string> {
-  const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+/**
+ * Extrai sequência e ano de uma string de número de proposta
+ */
+export function parseProposalNumberParts(rawNumber?: string): { seq: number; year: number } | null {
+  if (!rawNumber) return null
+  const match = rawNumber.match(/PS\s*n[ºo]\s*(\d+)\/(\d+)/i)
+  if (match) {
+    const seq = parseInt(match[1], 10)
+    const rawY = parseInt(match[2], 10)
+    const year = rawY < 100 ? 2000 + rawY : rawY
+    return { seq, year }
+  }
+  return null
+}
+
+/**
+ * Gera o próximo número sequencial por ano:
+ * "a numeração da proposta tem que ser sequencial com 2/26 e se trocar o ano passa a ser 1/27"
+ */
+export async function getNextProposalNumber(targetYear?: number): Promise<{
+  number: string
+  seq: number
+  year: number
+}> {
+  const currentFullYear = targetYear || new Date().getFullYear()
+  const yearSuffix = currentFullYear.toString().slice(-2)
+
   try {
-    const last = await pb.collection('service_proposals').getList<ServiceProposalModel>(1, 1, {
-      sort: '-created',
+    // Busca todas as propostas para analisar a sequência do ano solicitado
+    const records = await pb.collection('service_proposals').getFullList<ServiceProposalModel>({
+      fields: 'id,number,created,issue_date,proposal_seq,proposal_year',
     })
-    if (last.items.length === 0) return `PS nº 1/${currentYearSuffix}`
-    const lastNumStr = last.items[0].number || ''
 
-    // Tenta formato "PS nº X/26"
-    const matchPs = lastNumStr.match(/PS\s*n[ºo]\s*(\d+)/i)
-    if (matchPs && matchPs[1]) {
-      const nextVal = parseInt(matchPs[1], 10) + 1
-      return `PS nº ${nextVal}/${currentYearSuffix}`
+    let maxSeqForYear = 0
+
+    for (const rec of records) {
+      // 1. Verifica se tem os campos dedicados proposal_year e proposal_seq
+      if (rec.proposal_year === currentFullYear && rec.proposal_seq) {
+        if (rec.proposal_seq > maxSeqForYear) {
+          maxSeqForYear = rec.proposal_seq
+        }
+        continue
+      }
+
+      // 2. Extrai de rec.number (ex: "PS nº 1/26")
+      const parsed = parseProposalNumberParts(rec.number)
+      if (parsed && parsed.year === currentFullYear) {
+        if (parsed.seq > maxSeqForYear) {
+          maxSeqForYear = parsed.seq
+        }
+        continue
+      }
+
+      // 3. Fallback: analisa a data de criação ou emissão da proposta
+      const dateToCheck = rec.issue_date || rec.created
+      if (dateToCheck) {
+        const itemYear = new Date(dateToCheck).getFullYear()
+        if (itemYear === currentFullYear) {
+          const matchNum = rec.number?.match(/\d+/)
+          if (matchNum) {
+            const seqVal = parseInt(matchNum[0], 10)
+            if (seqVal > maxSeqForYear) {
+              maxSeqForYear = seqVal
+            }
+          }
+        }
+      }
     }
 
-    // Tenta formato "PROP-0001"
-    const match = lastNumStr.match(/PROP-(\d+)/i)
-    if (match && match[1]) {
-      const nextVal = parseInt(match[1], 10) + 1
-      return `PS nº ${nextVal}/${currentYearSuffix}`
+    const nextSeq = maxSeqForYear + 1
+    return {
+      number: `PS nº ${nextSeq}/${yearSuffix}`,
+      seq: nextSeq,
+      year: currentFullYear,
     }
-
-    const count = await pb.collection('service_proposals').getFullList({ fields: 'id' })
-    return `PS nº ${count.length + 1}/${currentYearSuffix}`
-  } catch {
-    return `PS nº 1/${currentYearSuffix}`
+  } catch (err) {
+    console.error('Erro ao calcular próximo número sequencial por ano:', err)
+    return {
+      number: `PS nº 1/${yearSuffix}`,
+      seq: 1,
+      year: currentFullYear,
+    }
   }
 }
 
@@ -161,13 +271,20 @@ export async function getServiceProposals(
     parts.push(`status = '${filters.status}'`)
   }
 
+  if (filters?.commercialStatus && filters.commercialStatus !== 'all') {
+    const cs = filters.commercialStatus.replace(/'/g, "''")
+    parts.push(`commercial_status = '${cs}'`)
+  }
+
   if (filters?.clientId) {
     parts.push(`client = '${filters.clientId}'`)
   }
 
   if (filters?.search && filters.search.trim()) {
     const q = filters.search.trim().replace(/'/g, "''")
-    parts.push(`(number ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}')`)
+    parts.push(
+      `(number ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}' || ref_order_number ~ '${q}' || purchase_order_number ~ '${q}' || invoice_number ~ '${q}')`,
+    )
   }
 
   const options: { sort: string; filter?: string; expand: string } = {
@@ -182,6 +299,7 @@ export async function getServiceProposals(
   const records = await pb
     .collection('service_proposals')
     .getFullList<ServiceProposalModel>(options)
+
   return records.map((r) => ({
     ...r,
     items: parseProposalItems(r.items),
@@ -206,13 +324,34 @@ export async function createServiceProposal(
   data: Partial<ServiceProposalModel>,
 ): Promise<ServiceProposalModel> {
   let proposalNumber = data.number
+  let proposalSeq = data.proposal_seq
+  let proposalYear = data.proposal_year
+
   if (!proposalNumber || !proposalNumber.trim()) {
-    proposalNumber = await getNextProposalNumber()
+    const issueDateObj = data.issue_date ? new Date(data.issue_date) : new Date()
+    const targetYear = isNaN(issueDateObj.getFullYear())
+      ? new Date().getFullYear()
+      : issueDateObj.getFullYear()
+    const nextInfo = await getNextProposalNumber(targetYear)
+    proposalNumber = nextInfo.number
+    proposalSeq = nextInfo.seq
+    proposalYear = nextInfo.year
+  } else if (!proposalSeq || !proposalYear) {
+    const parsed = parseProposalNumberParts(proposalNumber)
+    if (parsed) {
+      proposalSeq = parsed.seq
+      proposalYear = parsed.year
+    } else {
+      proposalYear = new Date().getFullYear()
+      proposalSeq = 1
+    }
   }
 
   const payload: any = {
     ...data,
     number: proposalNumber,
+    proposal_seq: proposalSeq,
+    proposal_year: proposalYear,
   }
 
   if (payload.items && typeof payload.items !== 'string') {
@@ -266,28 +405,45 @@ export async function updateServiceProposal(
   }
 }
 
+export async function submitProposalReview(
+  id: string,
+  rating: number,
+  comment?: string,
+): Promise<ServiceProposalModel> {
+  return await updateServiceProposal(id, {
+    rating,
+    rating_comment: comment || '',
+    rating_date: new Date().toISOString(),
+  })
+}
+
 export async function deleteServiceProposal(id: string): Promise<boolean> {
   return await pb.collection('service_proposals').delete(id)
 }
 
 /**
- * Monta o link do WhatsApp (wa.me) formatado com resumo da proposta.
- * Preferência: WhatsApp de compras -> WhatsApp financeiro -> WhatsApp geral -> telefone.
+ * Gera URL pública para avaliação do atendimento do cliente
  */
-export function buildProposalWhatsAppUrl(
+export function getProposalReviewUrl(proposalId: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  return `${origin}/avaliacao/${proposalId}`
+}
+
+/**
+ * Constrói texto unificado e estruturado da Proposta de Serviço para envio
+ * com itens, valores, observações, link de avaliação e botões/opções Aprovado / Não Aprovado
+ */
+export function buildProposalMessageBody(
   proposal: ServiceProposalModel,
   client?: ClientModel,
-): string | null {
+): { subject: string; body: string } {
   const c = client || proposal.expand?.client
-  if (!c) return null
-
-  const rawPhone =
-    c.purchase_whatsapp || c.finance_whatsapp || c.whatsapp || c.purchase_phone || c.phone || ''
-  const cleanNumber = rawPhone.replace(/\D/g, '')
-  if (!cleanNumber) return null
-
-  // Adiciona DDI 55 se não tiver
-  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const clientName = c?.name || 'Cliente'
+  const officialNum = formatProposalOfficialNumber(
+    proposal.number,
+    proposal.proposal_seq,
+    proposal.proposal_year,
+  )
 
   const items = parseProposalItems(proposal.items)
   const itemsText =
@@ -307,9 +463,77 @@ export function buildProposalWhatsAppUrl(
 
   const validUntilStr = proposal.valid_until
     ? new Date(proposal.valid_until).toLocaleDateString('pt-BR')
-    : '10 dias'
+    : 'Conforme proposta'
 
-  const message = `Olá, *${c.name}*! Tudo bem?\n\nSegue a proposta de serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n📄 *Proposta:* ${proposal.number}\n🗓 *Validade:* ${validUntilStr}\n\n*Itens e Serviços:*\n${itemsText}\n\n💰 *Valor Total:* *${formattedTotal}*\n\n${proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : ''}Ficamos à disposição para esclarecer qualquer dúvida ou aprovação!`
+  const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'
+  const paymentTerm = proposal.payment_term || 'À Vista'
+  const reviewUrl = getProposalReviewUrl(proposal.id)
 
-  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`
+  const subject = `Proposta de Serviço ${officialNum} - MRT Busmar`
+
+  const body =
+    `Olá, *${clientName}*! Tudo bem?\n\n` +
+    `Segue a Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+    `📄 *Proposta nº:* ${officialNum}\n` +
+    `🗓 *Validade da Proposta:* ${validUntilStr}\n` +
+    `⏱ *Prazo de Execução:* ${executionDeadline}\n` +
+    `💳 *Condição de Pagamento:* ${paymentTerm}\n` +
+    (proposal.service_type ? `⚙ *Tipo de Produção:* ${proposal.service_type}\n` : '') +
+    (proposal.purchase_order_number
+      ? `📑 *Ordem de Compra nº:* ${proposal.purchase_order_number}\n`
+      : '') +
+    (proposal.order_responsible
+      ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
+      : '') +
+    `\n*Itens e Serviços:*\n${itemsText}\n\n` +
+    `💰 *Valor Total:* *${formattedTotal}*\n\n` +
+    (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
+    `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
+    `Para confirmar seu pedido, responda com uma das opções abaixo:\n` +
+    `[  ] *Aprovado*\n` +
+    `[  ] *Não Aprovado*\n\n` +
+    `Ficamos à disposição para esclarecer qualquer dúvida!`
+
+  return { subject, body }
+}
+
+/**
+ * Monta o link do WhatsApp (wa.me) formatado
+ */
+export function buildProposalWhatsAppUrl(
+  proposal: ServiceProposalModel,
+  client?: ClientModel,
+): string | null {
+  const c = client || proposal.expand?.client
+  if (!c) return null
+
+  const rawPhone =
+    c.purchase_whatsapp || c.finance_whatsapp || c.whatsapp || c.purchase_phone || c.phone || ''
+  const cleanNumber = rawPhone.replace(/\D/g, '')
+  if (!cleanNumber) return null
+
+  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const { body } = buildProposalMessageBody(proposal, c)
+
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+}
+
+/**
+ * Monta o link mailto: formatado no corpo com a proposta
+ */
+export function buildProposalMailtoUrl(
+  proposal: ServiceProposalModel,
+  client?: ClientModel,
+): string | null {
+  const c = client || proposal.expand?.client
+  const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
+
+  const { subject, body } = buildProposalMessageBody(proposal, c)
+
+  // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível
+  const emailBody = body.replace(/\*/g, '')
+
+  return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(
+    subject,
+  )}&body=${encodeURIComponent(emailBody)}`
 }

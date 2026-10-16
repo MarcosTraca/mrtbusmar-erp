@@ -18,6 +18,8 @@ import {
   DollarSign,
   FileCheck2,
   FileText,
+  Wrench,
+  Tag,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -38,6 +40,8 @@ export default function Layout() {
     { name: 'Financeiro', path: '/financeiro', icon: DollarSign },
     { name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
+    { name: 'Tipos de Produção', path: '/tipos-producao', icon: Wrench },
+    { name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { name: 'Formas de Pagamento', path: '/formas-pagamento', icon: CreditCard },
@@ -56,6 +60,8 @@ export default function Layout() {
     if (path.startsWith('/financeiro')) return 'Módulo Financeiro'
     if (path.startsWith('/ordens-servico')) return 'Ordens de Serviço (OS)'
     if (path.startsWith('/propostas')) return 'Propostas de Serviço'
+    if (path.startsWith('/tipos-producao')) return 'Tipos de Produção'
+    if (path.startsWith('/status-comercial')) return 'Status Comercial'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
       return 'Cadastro de Colaboradores'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
@@ -70,10 +76,13 @@ export default function Layout() {
     return 'MRT Busmar'
   }
 
-  // Verifica se a rota atual é de formulário de cliente (/clientes/novo ou /clientes/:id)
+  // Verifica se a rota atual é de formulário de cliente ou proposta em tela cheia
   const isClienteFormPage =
     location.pathname === '/clientes/novo' ||
-    (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes')
+    (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes') ||
+    location.pathname === '/propostas/nova' ||
+    location.pathname === '/propostas/novo' ||
+    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas')
 
   // Tela de listagem de clientes: o cabeçalho global (título + atalhos) não aparece,
   // igual à ficha de cliente

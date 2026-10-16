@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   FileText,
   Plus,
@@ -14,6 +14,10 @@ import {
   MessageCircle,
   Send,
   XCircle,
+  Printer,
+  Mail,
+  Tag,
+  Star,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +42,7 @@ import {
   updateServiceProposal,
   deleteServiceProposal,
   buildProposalWhatsAppUrl,
+  buildProposalMailtoUrl,
   parseProposalItems,
   formatProposalOfficialNumber,
   type ServiceProposalModel,
@@ -45,7 +50,8 @@ import {
 } from '@/services/serviceProposals'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
-import { PropostaServicoModal } from '@/components/PropostaServicoModal'
+import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -53,20 +59,24 @@ import { useRealtime } from '@/hooks/use-realtime'
 export default function PropostasServico() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const navigate = useNavigate()
 
   const [proposals, setProposals] = useState<ServiceProposalModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
+  const [commercialStatuses, setCommercialStatuses] = useState<CommercialStatusModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filtros
   const [statusFilter, setStatusFilter] = useState<ServiceProposalStatus | 'all'>('all')
+  const [commercialFilter, setCommercialFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
 
-  // Modal Técnico Ampliado Criar / Editar
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingProposal, setEditingProposal] = useState<ServiceProposalModel | null>(null)
+  // Impressão rápida pela listagem
+  const [printingProposal, setPrintingProposal] = useState<ServiceProposalModel | null>(null)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -75,18 +85,21 @@ export default function PropostasServico() {
 
   const loadData = async () => {
     try {
-      const [proposalsData, clientsData, itemsData] = await Promise.all([
+      const [proposalsData, clientsData, itemsData, csData] = await Promise.all([
         getServiceProposals({
           status: statusFilter,
+          commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
           clientId: clientFilter !== 'all' ? clientFilter : undefined,
           search,
         }),
         getClients(),
         getItems(),
+        getCommercialStatuses(),
       ])
       setProposals(proposalsData)
       setClients(clientsData)
       setCatalogItems(itemsData)
+      setCommercialStatuses(csData)
     } catch (err) {
       console.error('Erro ao carregar propostas:', err)
       toast({
@@ -101,7 +114,7 @@ export default function PropostasServico() {
 
   useEffect(() => {
     loadData()
-  }, [statusFilter, clientFilter])
+  }, [statusFilter, commercialFilter, clientFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -111,51 +124,6 @@ export default function PropostasServico() {
   }, [search])
 
   useRealtime('service_proposals', () => loadData())
-
-  const openNewProposalModal = () => {
-    setEditingProposal(null)
-    setModalOpen(true)
-  }
-
-  const openEditModal = (prop: ServiceProposalModel) => {
-    setEditingProposal(prop)
-    setModalOpen(true)
-  }
-
-  const handleSaveProposalPayload = async (payload: Partial<ServiceProposalModel>) => {
-    try {
-      if (editingProposal) {
-        await updateServiceProposal(editingProposal.id, {
-          ...payload,
-          responsible: editingProposal.responsible || user?.name || user?.email || 'Comercial',
-        })
-        toast({
-          title: 'Proposta de Serviço atualizada',
-          description: `Proposta ${formatProposalOfficialNumber(editingProposal.number)} salva com sucesso.`,
-        })
-      } else {
-        const created = await createServiceProposal({
-          ...payload,
-          responsible: user?.name || user?.email || 'Comercial',
-        })
-        toast({
-          title: 'Proposta de Serviço gerada',
-          description: `${formatProposalOfficialNumber(created.number)} cadastrada com sucesso.`,
-        })
-      }
-
-      setModalOpen(false)
-      setEditingProposal(null)
-      loadData()
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao salvar proposta',
-        description: err?.message || 'Falha ao salvar a proposta.',
-        variant: 'destructive',
-      })
-      throw err
-    }
-  }
 
   const handleSendWhatsApp = (proposal: ServiceProposalModel) => {
     const client = clients.find((c) => c.id === proposal.client)
@@ -203,35 +171,60 @@ export default function PropostasServico() {
     switch (status) {
       case 'rascunho':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6]">
             Rascunho
           </span>
         )
       case 'enviada':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
             <Send className="h-3 w-3" /> Enviada
           </span>
         )
       case 'aceita':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
             <CheckCircle2 className="h-3 w-3" /> Aceita
           </span>
         )
       case 'recusada':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
             <XCircle className="h-3 w-3" /> Recusada
           </span>
         )
       case 'vencida':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
             <Clock className="h-3 w-3" /> Vencida
           </span>
         )
     }
+  }
+
+  const handlePrintProposalFromList = (proposal: ServiceProposalModel, hidePrices: boolean) => {
+    setPrintingProposal(proposal)
+    setPrintHidePrices(hidePrices)
+    setTimeout(() => {
+      window.print()
+      if (!hidePrices) {
+        setPostPrintDialogOpen(true)
+      }
+    }, 150)
+  }
+
+  const handleSendEmail = (proposal: ServiceProposalModel) => {
+    const client = clients.find((c) => c.id === proposal.client)
+    const mailUrl = buildProposalMailtoUrl(proposal, client)
+    if (!mailUrl) {
+      toast({
+        title: 'E-mail não cadastrado',
+        description: 'O cliente não possui e-mail informado na ficha cadastral.',
+        variant: 'destructive',
+      })
+      return
+    }
+    window.location.href = mailUrl
   }
 
   const formatBRL = (val?: number) =>
@@ -267,7 +260,7 @@ export default function PropostasServico() {
         </div>
 
         <Button
-          onClick={openNewProposalModal}
+          onClick={() => navigate('/propostas/nova')}
           className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
         >
           <Plus className="h-4 w-4" />
@@ -296,18 +289,18 @@ export default function PropostasServico() {
           )}
         </div>
 
-        <div className="w-full md:w-48">
-          <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+        <div className="w-full md:w-44">
+          <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
             <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder="Status Comercial" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="all">Todos os status</SelectItem>
-              <SelectItem value="rascunho">Rascunho</SelectItem>
-              <SelectItem value="enviada">Enviada</SelectItem>
-              <SelectItem value="aceita">Aceita</SelectItem>
-              <SelectItem value="recusada">Recusada</SelectItem>
-              <SelectItem value="vencida">Vencida</SelectItem>
+              <SelectItem value="all">Todos os Status Comerciais</SelectItem>
+              {commercialStatuses.map((cs) => (
+                <SelectItem key={cs.id} value={cs.name}>
+                  {cs.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -346,7 +339,7 @@ export default function PropostasServico() {
               Crie orçamentos para cotações de corte a laser, plasma e dobra de chapas industriais.
             </p>
             <Button
-              onClick={openNewProposalModal}
+              onClick={() => navigate('/propostas/nova')}
               className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
             >
               + Criar Primeira Proposta
@@ -370,10 +363,34 @@ export default function PropostasServico() {
                 {proposals.map((prop) => (
                   <tr key={prop.id} className="hover:bg-[#F9FCF8] transition-colors">
                     <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">
-                      {formatProposalOfficialNumber(prop.number)}
-                      {prop.service_type && (
-                        <div className="text-[10px] font-normal text-[#6E7A68]">
-                          {prop.service_type}
+                      <Link
+                        to={`/propostas/${prop.id}`}
+                        className="hover:underline flex items-center gap-1.5"
+                      >
+                        {formatProposalOfficialNumber(
+                          prop.number,
+                          prop.proposal_seq,
+                          prop.proposal_year,
+                        )}
+                      </Link>
+                      <div className="flex items-center gap-1.5 pt-0.5">
+                        {prop.service_type && (
+                          <span className="text-[10px] font-normal text-[#6E7A68]">
+                            {prop.service_type}
+                          </span>
+                        )}
+                        {prop.commercial_status && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
+                            {prop.commercial_status}
+                          </span>
+                        )}
+                      </div>
+                      {prop.rating && (
+                        <div className="flex items-center gap-1 mt-0.5 text-[#F59E0B]">
+                          <Star className="h-3 w-3 fill-current" />
+                          <span className="text-[10px] font-bold text-[#22301E]">
+                            {prop.rating}/5
+                          </span>
                         </div>
                       )}
                     </td>
@@ -420,6 +437,44 @@ export default function PropostasServico() {
 
                     <td className="py-4 px-6 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Editar em tela cheia */}
+                        <Link to={`/propostas/${prop.id}`}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                            title="Editar Proposta em Tela Cheia"
+                          >
+                            <Edit2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            Editar
+                          </Button>
+                        </Link>
+
+                        {/* Imprimir com valor */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePrintProposalFromList(prop, false)}
+                          className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                          title="Imprimir com valor"
+                        >
+                          <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          Imprimir c/ valor
+                        </Button>
+
+                        {/* Imprimir sem valor */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePrintProposalFromList(prop, true)}
+                          className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#6E7A68] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                          title="Imprimir sem valor"
+                        >
+                          <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
+                          Imprimir s/ valor
+                        </Button>
+
+                        {/* WhatsApp */}
                         <Button
                           variant="outline"
                           size="sm"
@@ -431,14 +486,16 @@ export default function PropostasServico() {
                           WhatsApp
                         </Button>
 
+                        {/* E-mail */}
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
-                          onClick={() => openEditModal(prop)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
-                          title="Editar"
+                          onClick={() => handleSendEmail(prop)}
+                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] font-semibold text-[11px] flex items-center gap-1"
+                          title="Enviar Proposta por E-mail"
                         >
-                          <Edit2 className="h-3.5 w-3.5" />
+                          <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
+                          E-mail
                         </Button>
 
                         <Button
@@ -460,15 +517,50 @@ export default function PropostasServico() {
         )}
       </div>
 
-      {/* Modal Técnico Ampliado da Proposta de Serviço (PS) no padrão visual da MRT */}
-      <PropostaServicoModal
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        proposal={editingProposal}
-        clients={clients}
-        catalogItems={catalogItems}
-        onSave={handleSaveProposalPayload}
-      />
+      {/* Visualização de Impressão (oculta em tela, ativada no window.print) */}
+      <div className="hidden print:block">
+        {printingProposal && (
+          <ProposalPrintView proposal={printingProposal} hidePrices={printHidePrices} />
+        )}
+      </div>
+
+      {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
+      <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#5B8C51]" />
+              Impressão da Proposta
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Você acabou de imprimir a proposta com valor. Deseja realizar a impressão da versão
+              técnica <strong>sem valor</strong> em seguida para a equipe de fábrica?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPostPrintDialogOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Não, apenas com valor
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setPostPrintDialogOpen(false)
+                if (printingProposal) {
+                  handlePrintProposalFromList(printingProposal, true)
+                }
+              }}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+            >
+              Sim, Imprimir Sem Valor
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
