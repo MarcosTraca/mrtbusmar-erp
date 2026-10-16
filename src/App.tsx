@@ -8,6 +8,8 @@ import { ThemeProvider } from '@/hooks/use-theme'
 import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute'
 import { SystemLockProvider, useSystemLock } from '@/hooks/use-system-lock'
 import { SystemLockScreen } from '@/components/SystemLockScreen'
+import { CollaboratorBlockedScreen } from '@/components/CollaboratorBlockedScreen'
+import { useAuth } from '@/hooks/use-auth'
 import Layout from '@/components/Layout'
 
 // Páginas Públicas
@@ -40,16 +42,28 @@ import { Dizeres } from '@/pages/Dizeres'
 import Grupos from '@/pages/Grupos'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
+import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
 
 function AppRoutes() {
   const { isLocked } = useSystemLock()
+  const { user } = useAuth()
+
+  // Checa se o colaborador logado foi bloqueado individualmente
+  const isIndividualBlocked = Boolean(user && user.is_blocked)
 
   return (
     <>
-      {isLocked && <SystemLockScreen />}
+      {isIndividualBlocked && (
+        <CollaboratorBlockedScreen
+          reason={user?.block_reason}
+          blockedAt={user?.blocked_at}
+          blockedByName={user?.blocked_by_name}
+        />
+      )}
+      {isLocked && !isIndividualBlocked && <SystemLockScreen />}
       <Routes>
         {/* Rota pública de avaliação do atendimento do cliente */}
         <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
@@ -95,6 +109,7 @@ function AppRoutes() {
             <Route path="/dizeres" element={<Dizeres />} />
             <Route path="/grupos" element={<Grupos />} />
             <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
+            <Route path="/sugestoes-ideias" element={<SugestoesIdeias />} />
             <Route path="/webdesk" element={<Webdesk />} />
             <Route path="/itens" element={<Itens />} />
             <Route path="/itens/novo" element={<ItemForm />} />

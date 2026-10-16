@@ -233,3 +233,22 @@
     text-shadow: none !important;
   }
 }
+
+/* Suporte à cor de fundo customizada e modelos de layout */
+:root[style*='--mrt-custom-bg'] body {
+  background-color: var(--mrt-custom-bg) !important;
+}
+
+[data-layout-style='compact-dense'] {
+  --radius: 0.35rem;
+}
+
+[data-layout-style='cards-rounded'] .rounded-2xl {
+  border-radius: 1.5rem !important;
+}
+
+[data-layout-style='industrial-sharp'] .rounded-2xl,
+[data-layout-style='industrial-sharp'] .rounded-xl,
+[data-layout-style='industrial-sharp'] .rounded-3xl {
+  border-radius: 0.25rem !important;
+}

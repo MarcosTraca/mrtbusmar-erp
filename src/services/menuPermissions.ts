@@ -172,6 +172,11 @@ export const APP_MENUS = [
     name: 'Alterações do Sistema (Sistema)',
     path: '/alteracoes-sistema',
   },
+  {
+    key: 'sugestoes_ideias',
+    name: 'Sugestões e Ideias (Sistema)',
+    path: '/sugestoes-ideias',
+  },
   { key: 'formas_pagamento', name: 'Formas de Pagamento (Sistema)', path: '/formas-pagamento' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
   { key: 'dizeres', name: 'Dizeres dos Documentos (Sistema)', path: '/dizeres' },

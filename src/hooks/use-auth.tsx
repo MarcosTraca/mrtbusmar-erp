@@ -9,6 +9,13 @@ export interface User extends RecordModel {
   theme_preference?: 'light' | 'dark'
   primary_color?: string
   color_source?: 'default' | 'logo' | 'palette' | 'custom'
+  is_blocked?: boolean
+  blocked_at?: string
+  blocked_by_name?: string
+  blocked_by_email?: string
+  block_reason?: string
+  bg_color?: string
+  layout_style?: string
 }
 
 export function formatDisplayName(user: User | null | undefined): string {
@@ -85,6 +92,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password)
+      const rawRecord = authData.record as any
+
+      // Checa se o colaborador/usuário está bloqueado individualmente pelo administrador
+      if (rawRecord?.is_blocked) {
+        pb.authStore.clear()
+        setUser(null)
+        setToken(null)
+        const reason = rawRecord.block_reason || 'Acesso bloqueado pelo administrador.'
+        return {
+          error: {
+            message: `Acesso bloqueado pelo administrador. Motivo: ${reason}`,
+            isBlocked: true,
+            reason,
+          },
+        }
+      }
+
+      // Checa também se na coleção sellers há bloqueio ativo para este e-mail
+      try {
+        const cleanEmail = (email || '').trim().toLowerCase()
+        const sellers = await pb.collection('sellers').getList(1, 1, {
+          filter: `email = '${cleanEmail}' && is_blocked = true`,
+          requestKey: null,
+        })
+        if (sellers.items.length > 0) {
+          pb.authStore.clear()
+          setUser(null)
+          setToken(null)
+          const reason =
+            (sellers.items[0] as any).block_reason || 'Acesso bloqueado pelo administrador.'
+          return {
+            error: {
+              message: `Acesso bloqueado pelo administrador. Motivo: ${reason}`,
+              isBlocked: true,
+              reason,
+            },
+          }
+        }
+      } catch {
+        /* se a verificação em sellers falhar não bloqueia */
+      }
+
       const norm = normalizeUserRecord(authData.record)
       setUser(norm)
       setToken(authData.token)

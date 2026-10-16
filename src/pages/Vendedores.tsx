@@ -22,6 +22,10 @@ import {
   Sparkles,
   PenLine,
   Wand2,
+  UserX,
+  UserCheck2,
+  ShieldAlert,
+  History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -64,6 +68,12 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { SystemLockButton } from '@/components/SystemLockButton'
+import {
+  blockCollaborator,
+  unblockCollaborator,
+  getCollaboratorLockHistory,
+  type CollaboratorLockHistoryModel,
+} from '@/services/collaboratorLock'
 
 export default function Vendedores() {
   const { toast } = useToast()
@@ -111,6 +121,15 @@ export default function Vendedores() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [collaboratorToDelete, setCollaboratorToDelete] = useState<CollaboratorModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Modal de Bloqueio / Desbloqueio Individual de Colaborador
+  const [blockModalOpen, setBlockModalOpen] = useState(false)
+  const [collaboratorToBlock, setCollaboratorToBlock] = useState<CollaboratorModel | null>(null)
+  const [blockActionType, setBlockActionType] = useState<'block' | 'unblock'>('block')
+  const [blockReason, setBlockReason] = useState('')
+  const [processingBlock, setProcessingBlock] = useState(false)
+  const [collabAuditHistory, setCollabAuditHistory] = useState<CollaboratorLockHistoryModel[]>([])
+  const [loadingAuditHistory, setLoadingAuditHistory] = useState(false)
 
   const loadData = async (query = '') => {
     try {
@@ -438,6 +457,67 @@ export default function Vendedores() {
     })
   }
 
+  const openBlockModal = async (collab: CollaboratorModel, action: 'block' | 'unblock') => {
+    setCollaboratorToBlock(collab)
+    setBlockActionType(action)
+    setBlockReason('')
+    setBlockModalOpen(true)
+    setLoadingAuditHistory(true)
+    try {
+      const history = await getCollaboratorLockHistory(collab.id, 10)
+      setCollabAuditHistory(history)
+    } catch {
+      setCollabAuditHistory([])
+    } finally {
+      setLoadingAuditHistory(false)
+    }
+  }
+
+  const handleConfirmBlockAction = async () => {
+    if (!collaboratorToBlock || !user) return
+    setProcessingBlock(true)
+    const adminName = user.name || user.email || 'Administrador'
+    const adminEmail = user.email || ''
+
+    try {
+      if (blockActionType === 'block') {
+        await blockCollaborator({
+          collaborator: collaboratorToBlock,
+          adminName,
+          adminEmail,
+          reason: blockReason.trim() || undefined,
+        })
+        toast({
+          title: 'Colaborador bloqueado com sucesso',
+          description: `${collaboratorToBlock.name} teve seu acesso suspenso no sistema.`,
+          variant: 'destructive',
+        })
+      } else {
+        await unblockCollaborator({
+          collaborator: collaboratorToBlock,
+          adminName,
+          adminEmail,
+          reason: blockReason.trim() || undefined,
+        })
+        toast({
+          title: 'Colaborador desbloqueado',
+          description: `O acesso de ${collaboratorToBlock.name} foi restabelecido normalmente.`,
+        })
+      }
+      setBlockModalOpen(false)
+      setCollaboratorToBlock(null)
+      loadData(search)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao processar',
+        description: err?.message || 'Falha ao alterar status de bloqueio.',
+        variant: 'destructive',
+      })
+    } finally {
+      setProcessingBlock(false)
+    }
+  }
+
   const confirmDelete = (collab: CollaboratorModel) => {
     setCollaboratorToDelete(collab)
     setDeleteModalOpen(true)
@@ -603,29 +683,61 @@ export default function Vendedores() {
                       )}
                   </div>
 
+                  {/* Banner de Colaborador Bloqueado se estiver ativo */}
+                  {collab.is_blocked && (
+                    <div className="mt-3 p-2.5 rounded-2xl bg-red-50 border border-red-300 text-red-900 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold uppercase tracking-wider">
+                          <UserX className="h-3 w-3" />
+                          Acesso Bloqueado
+                        </span>
+                        {collab.blocked_by_name && (
+                          <span className="text-[10px] text-red-600">
+                            Por: {collab.blocked_by_name}
+                          </span>
+                        )}
+                      </div>
+                      {collab.block_reason && (
+                        <p className="text-[11px] text-red-800 italic">"{collab.block_reason}"</p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Status do Acesso e Credencial de Login */}
                   <div className="mt-3 p-2.5 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <div
                         className={`h-7 w-7 rounded-xl flex items-center justify-center shrink-0 ${
-                          hasAuthAccount
-                            ? 'bg-[#E3EFE0] text-[#3F6B37]'
-                            : 'bg-[#FDF2F0] text-[#C76A5A]'
+                          collab.is_blocked
+                            ? 'bg-red-100 text-red-600'
+                            : hasAuthAccount
+                              ? 'bg-[#E3EFE0] text-[#3F6B37]'
+                              : 'bg-[#FDF2F0] text-[#C76A5A]'
                         }`}
                       >
-                        <Lock className="h-3.5 w-3.5" />
+                        {collab.is_blocked ? (
+                          <UserX className="h-3.5 w-3.5" />
+                        ) : (
+                          <Lock className="h-3.5 w-3.5" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="text-[11px] font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
                           <span>Login no Sistema:</span>
                           <span
                             className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                              hasAuthAccount
-                                ? 'bg-[#5B8C51]/10 text-[#3F6B37]'
-                                : 'bg-amber-100 text-amber-800'
+                              collab.is_blocked
+                                ? 'bg-red-100 text-red-700'
+                                : hasAuthAccount
+                                  ? 'bg-[#5B8C51]/10 text-[#3F6B37]'
+                                  : 'bg-amber-100 text-amber-800'
                             }`}
                           >
-                            {hasAuthAccount ? 'Conta Ativa' : 'Sem Senha'}
+                            {collab.is_blocked
+                              ? 'Bloqueado'
+                              : hasAuthAccount
+                                ? 'Conta Ativa'
+                                : 'Sem Senha'}
                           </span>
                         </div>
                         <p className="text-[10px] text-[#6E7A68] truncate">
@@ -634,18 +746,54 @@ export default function Vendedores() {
                       </div>
                     </div>
 
-                    {(isAdmin || canUpdate) && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => openPasswordModal(collab)}
-                        className="h-7 px-2.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold shrink-0 flex items-center gap-1 shadow-2xs"
-                        title="Gerenciar senha e credencial de login"
-                      >
-                        <KeyRound className="h-3 w-3" />
-                        <span>{hasAuthAccount ? 'Senha' : 'Definir'}</span>
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      {(isAdmin || canUpdate) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => openPasswordModal(collab)}
+                          className="h-7 px-2 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold flex items-center gap-1 shadow-2xs"
+                          title="Gerenciar senha e credencial de login"
+                        >
+                          <KeyRound className="h-3 w-3" />
+                          <span>{hasAuthAccount ? 'Senha' : 'Definir'}</span>
+                        </Button>
+                      )}
+
+                      {/* Botão de Bloqueio/Desbloqueio Individual para Administradores */}
+                      {isAdmin && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
+                          }
+                          className={`h-7 px-2 rounded-xl text-[11px] font-semibold flex items-center gap-1 transition-all ${
+                            collab.is_blocked
+                              ? 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                              : 'border-red-200 text-red-600 bg-red-50 hover:bg-red-100'
+                          }`}
+                          title={
+                            collab.is_blocked
+                              ? 'Desbloquear acesso deste colaborador'
+                              : 'Bloquear acesso deste colaborador'
+                          }
+                        >
+                          {collab.is_blocked ? (
+                            <>
+                              <UserCheck2 className="h-3 w-3 text-emerald-600" />
+                              <span className="hidden sm:inline">Liberar</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserX className="h-3 w-3 text-red-600" />
+                              <span className="hidden sm:inline">Bloquear</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="py-3 space-y-2 text-xs text-[#4A5545]">
@@ -691,6 +839,38 @@ export default function Vendedores() {
                   </button>
 
                   <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
+                        }
+                        className={`h-8 px-2 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                          collab.is_blocked
+                            ? 'text-emerald-700 hover:bg-emerald-50'
+                            : 'text-red-600 hover:bg-red-50'
+                        }`}
+                        title={
+                          collab.is_blocked
+                            ? 'Desbloquear colaborador'
+                            : 'Bloquear acesso do colaborador'
+                        }
+                      >
+                        {collab.is_blocked ? (
+                          <>
+                            <UserCheck2 className="h-3.5 w-3.5" />
+                            <span>Desbloquear</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserX className="h-3.5 w-3.5" />
+                            <span>Bloquear</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
                     {canUpdate && (
                       <Button
                         type="button"
@@ -1264,6 +1444,157 @@ export default function Vendedores() {
                 {savingPassword ? 'Gravando...' : 'Salvar Senha'}
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Bloqueio / Desbloqueio Individual de Colaborador */}
+      <Dialog open={blockModalOpen} onOpenChange={setBlockModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <div
+              className={`h-11 w-11 rounded-2xl flex items-center justify-center mb-2 ${
+                blockActionType === 'block'
+                  ? 'bg-red-100 text-red-600 border border-red-200'
+                  : 'bg-emerald-100 text-emerald-600 border border-emerald-200'
+              }`}
+            >
+              {blockActionType === 'block' ? (
+                <UserX className="h-5 w-5" />
+              ) : (
+                <UserCheck2 className="h-5 w-5" />
+              )}
+            </div>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              {blockActionType === 'block'
+                ? `Bloquear Acesso de ${collaboratorToBlock?.name}`
+                : `Desbloquear Acesso de ${collaboratorToBlock?.name}`}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              {blockActionType === 'block'
+                ? 'O colaborador não conseguirá realizar login. Se estiver conectado no momento, sua sessão será interrompida e redirecionada para tela de bloqueio.'
+                : 'O acesso do colaborador será restabelecido imediatamente, permitindo novos logins e uso pleno do sistema.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Dados do Colaborador */}
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs space-y-1">
+              <p className="font-semibold text-[#22301E]">{collaboratorToBlock?.name}</p>
+              <p className="text-[11px] text-[#6E7A68] font-mono">
+                E-mail: {collaboratorToBlock?.email || 'Não informado'}
+              </p>
+              {collaboratorToBlock?.role && (
+                <p className="text-[11px] text-[#6E7A68]">Cargo: {collaboratorToBlock.role}</p>
+              )}
+            </div>
+
+            {/* Motivo do Bloqueio / Desbloqueio (Opcional) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="blockReasonInput" className="text-xs font-semibold text-[#22301E]">
+                Motivo {blockActionType === 'block' ? 'do Bloqueio' : 'do Desbloqueio'} (Opcional)
+              </Label>
+              <Textarea
+                id="blockReasonInput"
+                rows={3}
+                placeholder={
+                  blockActionType === 'block'
+                    ? 'Ex.: Suspensão temporária para revisão de credenciais ou afastamento.'
+                    : 'Ex.: Regularização de cadastro e reintegração.'
+                }
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                className="rounded-2xl border-[#DCE8D6] text-xs"
+              />
+              <p className="text-[11px] text-[#6E7A68]">
+                Este motivo será registrado no histórico de auditoria do sistema.
+              </p>
+            </div>
+
+            {/* Histórico Recente de Auditoria deste Colaborador */}
+            <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#22301E]">
+                <History className="h-3.5 w-3.5 text-[#5B8C51]" />
+                <span>Histórico de Auditoria do Colaborador</span>
+              </div>
+
+              {loadingAuditHistory ? (
+                <p className="text-[11px] text-[#6E7A68]">Carregando histórico...</p>
+              ) : collabAuditHistory.length === 0 ? (
+                <p className="text-[11px] text-[#6E7A68] italic">
+                  Nenhum registro anterior de bloqueio/desbloqueio para este colaborador.
+                </p>
+              ) : (
+                <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                  {collabAuditHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-2 rounded-xl bg-white border border-[#DCE8D6] text-[11px] flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                              item.action === 'block'
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {item.action === 'block' ? 'Bloqueado' : 'Desbloqueado'}
+                          </span>
+                          <span className="font-semibold text-[#22301E]">
+                            Por: {item.performed_by_name}
+                          </span>
+                        </div>
+                        {item.reason && (
+                          <p className="text-[10px] text-[#6E7A68] mt-0.5 italic">
+                            "{item.reason}"
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#8F9E8B] shrink-0 font-mono">
+                        {item.timestamp ? new Date(item.timestamp).toLocaleDateString('pt-BR') : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBlockModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={processingBlock}
+              onClick={handleConfirmBlockAction}
+              className={`rounded-xl font-semibold text-white ${
+                blockActionType === 'block'
+                  ? 'bg-[#C76A5A] hover:bg-[#A84F40]'
+                  : 'bg-[#5B8C51] hover:bg-[#3F6B37]'
+              }`}
+            >
+              {processingBlock ? (
+                'Processando...'
+              ) : blockActionType === 'block' ? (
+                <>
+                  <UserX className="h-4 w-4 mr-1.5" />
+                  Confirmar Bloqueio
+                </>
+              ) : (
+                <>
+                  <UserCheck2 className="h-4 w-4 mr-1.5" />
+                  Confirmar Desbloqueio
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

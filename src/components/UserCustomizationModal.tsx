@@ -1,5 +1,21 @@
 import React, { useState, useEffect } from 'react'
-import { Palette, Sparkles, Check, Moon, Sun, Loader2, RefreshCw } from 'lucide-react'
+import {
+  Palette,
+  Sparkles,
+  Check,
+  Moon,
+  Sun,
+  Loader2,
+  RefreshCw,
+  LayoutGrid,
+  Paintbrush,
+  Sidebar,
+  Menu,
+  Square,
+  Sparkle,
+  Grid3X3,
+  Columns,
+} from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +28,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { useTheme, type ThemeMode } from '@/hooks/use-theme'
-import { PRESET_COLOR_PALETTES } from '@/lib/themeColors'
+import {
+  PRESET_COLOR_PALETTES,
+  PRESET_BG_PALETTES,
+  LAYOUT_STYLE_OPTIONS,
+  type LayoutStyleId,
+} from '@/lib/themeColors'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
 
 interface UserCustomizationModalProps {
@@ -28,18 +49,27 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
     primaryColor,
     colorSource,
     setPrimaryColor,
+    bgColor,
+    setBgColor,
+    layoutStyle,
+    setLayoutStyle,
     applyLogoDominantColor,
     resetToDefaultColor,
     isExtractingLogoColor,
   } = useTheme()
 
   const [customHex, setCustomHex] = useState(primaryColor)
+  const [customBgHex, setCustomBgHex] = useState(bgColor || '#F4F8F2')
   const [hasCompanyLogo, setHasCompanyLogo] = useState(false)
   const [isApplying, setIsApplying] = useState(false)
 
   useEffect(() => {
     setCustomHex(primaryColor)
   }, [primaryColor])
+
+  useEffect(() => {
+    setCustomBgHex(bgColor || '#F4F8F2')
+  }, [bgColor])
 
   // Checa se há logotipo cadastrado na empresa para permitir extração
   useEffect(() => {
@@ -130,14 +160,86 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
     }
   }
 
+  // Selecionar cor de fundo da paleta
+  const handleSelectBgPreset = async (hex: string) => {
+    setCustomBgHex(hex)
+    try {
+      setIsApplying(true)
+      await setBgColor(hex)
+      toast({
+        title: 'Cor de fundo aplicada!',
+        description: 'O fundo do sistema foi atualizado conforme sua escolha.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao aplicar fundo',
+        description: 'Não foi possível salvar sua preferência de fundo.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsApplying(false)
+    }
+  }
+
+  // Aplicar cor de fundo personalizada (HEX livre)
+  const handleApplyCustomBgHex = async () => {
+    if (!/^#([0-9A-F]{3}){1,2}$/i.test(customBgHex)) {
+      toast({
+        title: 'Código hexadecimal inválido',
+        description: 'Digite um código no formato #RRGGBB ou #RGB.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      setIsApplying(true)
+      await setBgColor(customBgHex.toUpperCase())
+      toast({
+        title: 'Cor de fundo personalizada aplicada!',
+        description: `Cor ${customBgHex.toUpperCase()} salva como fundo do sistema.`,
+      })
+    } catch {
+      toast({
+        title: 'Erro ao aplicar fundo',
+        description: 'Não foi possível salvar a cor de fundo.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsApplying(false)
+    }
+  }
+
+  // Selecionar modelo de layout de interface
+  const handleSelectLayoutStyle = async (styleId: LayoutStyleId) => {
+    try {
+      setIsApplying(true)
+      await setLayoutStyle(styleId)
+      toast({
+        title: 'Estilo de layout alterado!',
+        description: 'A interface agora responde ao modelo selecionado.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao trocar layout',
+        description: 'Não foi possível aplicar o modelo de layout.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsApplying(false)
+    }
+  }
+
   // Redefinir para cor padrão
   const handleResetDefault = async () => {
     try {
       setIsApplying(true)
       await resetToDefaultColor()
+      await setBgColor('#F4F8F2')
+      await setLayoutStyle('sidebar-default')
       toast({
-        title: 'Cor restaurada para o padrão',
-        description: 'Seu tema foi redefinido para a cor padrão do sistema.',
+        title: 'Preferências restauradas para o padrão',
+        description: 'Cores, fundo e layout foram redefinidos para os valores padrão.',
       })
     } finally {
       setIsApplying(false)
@@ -265,7 +367,226 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
             </div>
           </div>
 
-          {/* SEÇÃO 3: PALETAS DE CORES SUGERIDAS */}
+          {/* SEÇÃO 3: PALETA DE COR DE FUNDO */}
+          <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#141A13] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                  <Paintbrush className="h-4 w-4 text-[#5B8C51]" />
+                  Cor de Fundo do Sistema (Paleta de Cores)
+                </Label>
+                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  Escolha um tom de fundo neutro, suave ou escuro aplicado a todas as telas
+                </p>
+              </div>
+              <span className="text-[11px] font-mono font-bold text-[#5B8C51] dark:text-[#8FC982] bg-white dark:bg-[#20291D] px-2.5 py-0.5 rounded-md border border-[#DCE8D6] dark:border-[#2C3629]">
+                {bgColor}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+              {PRESET_BG_PALETTES.map((preset) => {
+                const isSelected = (bgColor || '').toUpperCase() === preset.hex.toUpperCase()
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectBgPreset(preset.hex)}
+                    disabled={isApplying}
+                    className={`p-2.5 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                      isSelected
+                        ? 'border-[#5B8C51] bg-white dark:bg-[#222E1F] ring-2 ring-[#5B8C51]/20 shadow-xs'
+                        : 'border-[#DCE8D6] dark:border-[#2C3629] bg-white/70 dark:bg-[#161B14] hover:border-[#8FB887]'
+                    }`}
+                  >
+                    <span
+                      className="h-6 w-6 rounded-lg shadow-2xs border border-neutral-300 dark:border-neutral-700 shrink-0 flex items-center justify-center"
+                      style={{ backgroundColor: preset.hex }}
+                    >
+                      {isSelected && (
+                        <Check
+                          className={`h-3.5 w-3.5 stroke-[3] ${
+                            preset.themeHint === 'dark' ? 'text-white' : 'text-[#22301E]'
+                          }`}
+                        />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-[#22301E] dark:text-[#E2ECE0] block truncate">
+                        {preset.name}
+                      </span>
+                      <span className="text-[9px] font-mono text-[#6E7A68] dark:text-[#9AAB96]">
+                        {preset.hex}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Fundo Personalizado com input color */}
+            <div className="pt-2 border-t border-[#EDF4E9] dark:border-[#283526] flex items-center gap-2">
+              <input
+                type="color"
+                value={
+                  customBgHex.startsWith('#') && customBgHex.length === 7 ? customBgHex : '#F4F8F2'
+                }
+                onChange={(e) => setCustomBgHex(e.target.value.toUpperCase())}
+                className="h-8 w-10 rounded-lg border border-[#DCE8D6] dark:border-[#2C3629] cursor-pointer bg-white p-0.5 shrink-0"
+                title="Tom de fundo livre"
+              />
+              <Input
+                type="text"
+                maxLength={7}
+                placeholder="#F4F8F2"
+                value={customBgHex}
+                onChange={(e) => setCustomBgHex(e.target.value.toUpperCase())}
+                className="h-8 w-24 font-mono text-xs font-bold uppercase rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#242D21]"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleApplyCustomBgHex}
+                disabled={isApplying}
+                className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] text-xs font-semibold ml-auto"
+              >
+                Aplicar Fundo
+              </Button>
+            </div>
+          </div>
+
+          {/* SEÇÃO 4: ESTILO DE LAYOUT DA INTERFACE (6 MODELOS EM MINIATURA) */}
+          <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#141A13] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                  <LayoutGrid className="h-4 w-4 text-[#5B8C51]" />
+                  Estilo de Layout da Interface (6 Modelos)
+                </Label>
+                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  Escolha o modelo de visualização ideal para sua rotina de trabalho
+                </p>
+              </div>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#5B8C51]/15 text-[#3F6B37] dark:text-[#8FC982]">
+                {LAYOUT_STYLE_OPTIONS.find((s) => s.id === layoutStyle)?.badge || 'Padrão'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+              {LAYOUT_STYLE_OPTIONS.map((style) => {
+                const isSelected = (layoutStyle || 'sidebar-default') === style.id
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    onClick={() => handleSelectLayoutStyle(style.id)}
+                    disabled={isApplying}
+                    className={`p-3 rounded-2xl border-2 text-left transition-all flex flex-col justify-between group relative overflow-hidden ${
+                      isSelected
+                        ? 'border-[#5B8C51] bg-white dark:bg-[#1E261C] ring-2 ring-[#5B8C51]/25 shadow-md'
+                        : 'border-[#DCE8D6] dark:border-[#2C3629] bg-white/70 dark:bg-[#161B14] hover:border-[#8FB887]'
+                    }`}
+                  >
+                    {/* Miniatura Gráfica Ilustrativa */}
+                    <div className="w-full h-14 rounded-xl bg-[#EDF4E9] dark:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629] p-1.5 mb-2.5 flex flex-col gap-1 relative overflow-hidden">
+                      {/* Miniatura 1: Sidebar Clássica Expandida */}
+                      {style.id === 'sidebar-default' && (
+                        <div className="w-full h-full flex gap-1">
+                          <div className="w-1/3 h-full bg-[#5B8C51] rounded flex flex-col gap-0.5 p-0.5">
+                            <div className="w-3 h-1 bg-white/70 rounded-full" />
+                            <div className="w-4 h-1 bg-white/40 rounded-full" />
+                            <div className="w-3.5 h-1 bg-white/40 rounded-full" />
+                          </div>
+                          <div className="w-2/3 h-full flex flex-col gap-1">
+                            <div className="w-full h-2 bg-white/80 dark:bg-white/20 rounded" />
+                            <div className="w-full h-full bg-white/50 dark:bg-white/10 rounded" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Miniatura 2: Sidebar Ícones Compacta */}
+                      {style.id === 'sidebar-compact' && (
+                        <div className="w-full h-full flex gap-1">
+                          <div className="w-2.5 h-full bg-[#5B8C51] rounded flex flex-col items-center gap-0.5 py-0.5">
+                            <div className="w-1.5 h-1 bg-white/80 rounded-full" />
+                            <div className="w-1.5 h-1 bg-white/80 rounded-full" />
+                            <div className="w-1.5 h-1 bg-white/80 rounded-full" />
+                          </div>
+                          <div className="flex-1 h-full flex flex-col gap-1">
+                            <div className="w-full h-2 bg-white/80 dark:bg-white/20 rounded" />
+                            <div className="w-full h-full bg-white/50 dark:bg-white/10 rounded" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Miniatura 3: Navegação Topo Horizontal */}
+                      {style.id === 'top-navigation' && (
+                        <div className="w-full h-full flex flex-col gap-1">
+                          <div className="w-full h-3 bg-[#5B8C51] rounded flex items-center gap-1 px-1">
+                            <div className="w-2 h-1 bg-white rounded-full" />
+                            <div className="w-3 h-1 bg-white/70 rounded-full" />
+                            <div className="w-3 h-1 bg-white/70 rounded-full" />
+                          </div>
+                          <div className="w-full h-full bg-white/50 dark:bg-white/10 rounded" />
+                        </div>
+                      )}
+
+                      {/* Miniatura 4: Cards Curvados Modernos */}
+                      {style.id === 'cards-rounded' && (
+                        <div className="w-full h-full flex gap-1">
+                          <div className="w-1/3 h-full bg-[#5B8C51] rounded-lg" />
+                          <div className="w-2/3 h-full flex flex-col gap-1">
+                            <div className="w-full h-2.5 bg-white/80 dark:bg-white/20 rounded-lg" />
+                            <div className="w-full h-full bg-white/50 dark:bg-white/10 rounded-xl border border-[#5B8C51]/30" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Miniatura 5: Densidade Alta Compacto */}
+                      {style.id === 'compact-dense' && (
+                        <div className="w-full h-full flex flex-col gap-0.5">
+                          <div className="w-full h-1.5 bg-[#5B8C51] rounded-xs" />
+                          <div className="grid grid-cols-3 gap-0.5 h-full">
+                            <div className="bg-white/80 dark:bg-white/20 rounded-xs" />
+                            <div className="bg-white/80 dark:bg-white/20 rounded-xs" />
+                            <div className="bg-white/80 dark:bg-white/20 rounded-xs" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Miniatura 6: Industrial Sharp (Reto) */}
+                      {style.id === 'industrial-sharp' && (
+                        <div className="w-full h-full flex gap-1 border-2 border-[#5B8C51]/50 p-0.5">
+                          <div className="w-1/4 h-full bg-[#5B8C51]" />
+                          <div className="flex-1 h-full bg-white/60 dark:bg-white/20" />
+                        </div>
+                      )}
+
+                      {isSelected && (
+                        <span className="absolute top-1 right-1 h-4 w-4 rounded-full bg-[#5B8C51] text-white flex items-center justify-center shadow-xs">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] leading-tight block">
+                          {style.name}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5 leading-tight line-clamp-2">
+                        {style.description}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* SEÇÃO 5: PALETAS DE CORES SUGERIDAS (IDENTIDADE) */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
@@ -321,11 +642,11 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
             </div>
           </div>
 
-          {/* SEÇÃO 4: SELETOR CUSTOMIZADO / HEX */}
+          {/* SEÇÃO 6: SELETOR CUSTOMIZADO / HEX */}
           <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#141A13] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
             <div>
               <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                Cor Personalizada (Qualquer tom)
+                Cor da Identidade Personalizada (Qualquer tom)
               </Label>
               <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
                 Escolha pelo seletor de cores ou digite o código hexadecimal

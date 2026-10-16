@@ -5,6 +5,7 @@ import { useTheme } from '@/hooks/use-theme'
 import { useRealtime } from '@/hooks/use-realtime'
 import { NotificationBell } from '@/components/NotificationBell'
 import { UserCustomizationModal } from '@/components/UserCustomizationModal'
+import { SuggestionsModal } from '@/components/SuggestionsModal'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -40,6 +41,10 @@ import {
   LifeBuoy,
   Users2,
   FileCode2,
+  Lightbulb,
+  Phone,
+  Mail,
+  FileSpreadsheet,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -60,6 +65,7 @@ export default function Layout() {
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
+  const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false)
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -172,6 +178,12 @@ export default function Layout() {
       path: '/alteracoes-sistema',
       icon: FileCode2,
     },
+    {
+      key: 'sugestoes_ideias',
+      name: 'Sugestões e Ideias',
+      path: '/sugestoes-ideias',
+      icon: Lightbulb,
+    },
     { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
   ].filter((item) => isMenuVisible(item.key))
 
@@ -208,6 +220,7 @@ export default function Layout() {
     if (path.startsWith('/grupos')) return 'Grupos de Colaboradores'
     if (path.startsWith('/webdesk')) return 'Webchat MRT — Central de Chamadas Internas'
     if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
+    if (path.startsWith('/sugestoes-ideias')) return 'Sugestões e Ideias — Painel da Administração'
     if (path.startsWith('/permissoes')) return 'Permissões de Acesso'
     return 'MRT Busmar'
   }
@@ -268,37 +281,33 @@ export default function Layout() {
         }`}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
-          {/* Logo & Marca */}
-          <div className="p-6 border-b border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between">
+          {/* Logo & Marca: Logo centralizada, maior e sem razão social */}
+          <div className="p-4 sm:p-5 border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-center">
             <Link
               to="/painel"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 group min-w-0"
+              className="flex items-center justify-center group w-full"
+              title="MRT Busmar - Ir para o Painel"
             >
               {companyProfile?.logo ? (
-                <div className="h-11 max-w-[120px] rounded-xl overflow-hidden bg-white dark:bg-[#1C241B] flex items-center justify-center p-1 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm shrink-0">
+                <div className="h-16 w-full max-w-[200px] rounded-2xl overflow-hidden bg-white/95 dark:bg-[#1C241B] flex items-center justify-center p-2 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm hover:shadow-md transition-all">
                   <img
                     src={getCompanyLogoUrl(companyProfile) || ''}
-                    alt={companyProfile.legal_name || 'Logo'}
-                    className="max-h-9 max-w-full w-auto h-auto object-contain"
+                    alt={companyProfile.legal_name || 'Logo MRT Busmar'}
+                    className="max-h-12 max-w-full w-auto h-auto object-contain transition-transform group-hover:scale-105"
                   />
                 </div>
               ) : (
-                <div className="h-11 w-11 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(91,140,81,0.25)] border border-[#8FB887] group-hover:bg-[#3F6B37] transition-all shrink-0">
-                  <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
+                <div className="h-16 w-16 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all">
+                  <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
                 </div>
               )}
-              <div className="flex flex-col min-w-0 justify-center">
-                <span className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight truncate">
-                  {companyProfile?.legal_name?.trim() || 'MRT Busmar'}
-                </span>
-              </div>
             </Link>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-1 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
+              className="absolute right-3 top-4 p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
               aria-label="Fechar menu"
             >
               <X className="h-5 w-5" />
@@ -489,62 +498,141 @@ export default function Layout() {
         onOpenChange={setCustomizationModalOpen}
       />
 
+      {/* Modal de Envio de Sugestões e Ideias */}
+      <SuggestionsModal open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen} />
+
       {/* Área Principal de Conteúdo */}
       <div className="flex-1 flex flex-col md:pl-[260px] min-w-0">
-        {/* Header Superior Fixo */}
-        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 dark:bg-[#121611]/90 backdrop-blur-md border-b border-[#DCE8D6] dark:border-[#2C3629] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="p-2 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#DCE8D6] dark:hover:bg-[#242D21] md:hidden"
-              aria-label="Abrir menu lateral"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            {!isClienteFormPage &&
-              !isClientesListPage &&
-              !isPropostasListPage &&
-              !isOrdensListPage && (
-                <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
-                  {getPageTitle()}
-                </h2>
+        {/* Header Superior Fixo com Faixa de Dados da Empresa */}
+        <header className="sticky top-0 z-30 bg-[#F4F8F2]/95 dark:bg-[#121611]/95 backdrop-blur-md border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
+          {/* Linha Principal do Header */}
+          <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="p-2 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#DCE8D6] dark:hover:bg-[#242D21] md:hidden"
+                aria-label="Abrir menu lateral"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              {!isClienteFormPage &&
+                !isClientesListPage &&
+                !isPropostasListPage &&
+                !isOrdensListPage && (
+                  <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
+                    {getPageTitle()}
+                  </h2>
+                )}
+            </div>
+
+            {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Atalhos Rápidos */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Ícone de Sugestões e Ideias (Lâmpada) */}
+              <button
+                type="button"
+                onClick={() => setSuggestionsModalOpen(true)}
+                className="relative p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
+                title="Enviar Sugestão ou Ideia para o Sistema"
+                aria-label="Enviar Sugestão ou Ideia"
+              >
+                <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
+                <span className="sr-only">Sugestões e Ideias</span>
+              </button>
+
+              {/* Sino de Notificações */}
+              <NotificationBell />
+
+              {!hideGlobalHeaderActions && (
+                <>
+                  {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
+                    <Link to="/clientes/novo">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Novo</span> Cliente
+                      </Button>
+                    </Link>
+                  )}
+
+                  {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
+                    <Link to="/itens/novo">
+                      <Button
+                        size="sm"
+                        className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Novo</span> Produto/Serviço
+                      </Button>
+                    </Link>
+                  )}
+                </>
               )}
+            </div>
           </div>
 
-          {/* Lado Direito do Header: Sino de Notificações + Atalhos Rápidos */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Sino de Notificações */}
-            <NotificationBell />
+          {/* Faixa Fina e Discreta com Dados da Empresa em todas as páginas */}
+          <div className="border-t border-[#E4ECE1] dark:border-[#242D21] bg-[#EDF4E9]/75 dark:bg-[#161D15]/80 px-4 sm:px-6 py-1 text-[11px] text-[#556350] dark:text-[#9AAB96] overflow-x-auto">
+            <div className="flex items-center gap-x-4 gap-y-0.5 flex-wrap whitespace-nowrap min-w-max">
+              {/* Razão Social */}
+              <div className="flex items-center gap-1 font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                <Building2 className="h-3 w-3 text-[#5B8C51] shrink-0" />
+                <span>
+                  {companyProfile?.legal_name?.trim() ||
+                    companyProfile?.trade_name?.trim() ||
+                    'MRT Busmar Indústria'}
+                </span>
+              </div>
 
-            {!hideGlobalHeaderActions && (
-              <>
-                {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
-                  <Link to="/clientes/novo">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Novo</span> Cliente
-                    </Button>
-                  </Link>
-                )}
+              {/* CNPJ */}
+              {companyProfile?.cnpj && (
+                <div className="flex items-center gap-1">
+                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">CNPJ:</span>
+                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
+                    {companyProfile.cnpj}
+                  </span>
+                </div>
+              )}
 
-                {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
-                  <Link to="/itens/novo">
-                    <Button
-                      size="sm"
-                      className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Novo</span> Produto/Serviço
-                    </Button>
-                  </Link>
-                )}
-              </>
-            )}
+              {/* Inscrição Estadual */}
+              {companyProfile?.state_registration && (
+                <div className="flex items-center gap-1 hidden sm:flex">
+                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">IE:</span>
+                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
+                    {companyProfile.state_registration}
+                  </span>
+                </div>
+              )}
+
+              {/* Inscrição Municipal */}
+              {companyProfile?.municipal_registration && (
+                <div className="flex items-center gap-1 hidden md:flex">
+                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">IM:</span>
+                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
+                    {companyProfile.municipal_registration}
+                  </span>
+                </div>
+              )}
+
+              {/* Tel / WhatsApp */}
+              {(companyProfile?.phone || companyProfile?.whatsapp) && (
+                <div className="flex items-center gap-1">
+                  <Phone className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
+                  <span>{companyProfile?.whatsapp || companyProfile?.phone}</span>
+                </div>
+              )}
+
+              {/* E-mail */}
+              {companyProfile?.email && (
+                <div className="flex items-center gap-1 hidden lg:flex">
+                  <Mail className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
+                  <span className="truncate max-w-[220px]">{companyProfile.email}</span>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

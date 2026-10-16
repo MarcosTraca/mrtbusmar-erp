@@ -28,6 +28,7 @@ import {
   findCollaboratorByEmail,
   normalizeEmail,
 } from '@/services/authAttempts'
+import { checkEmailIsBlocked } from '@/services/collaboratorLock'
 
 export default function Login() {
   const { signIn, signUp, requestPasswordReset } = useAuth()
@@ -136,10 +137,35 @@ export default function Login() {
     setErrors({})
 
     if (mode === 'login') {
+      // 0. Verifica se o e-mail está bloqueado individualmente pelo administrador
+      const blockCheck = await checkEmailIsBlocked(cleanEmail)
+      if (blockCheck.isBlocked) {
+        setLoading(false)
+        const msg = `Acesso bloqueado pelo administrador. Motivo: ${
+          blockCheck.reason || 'Consulte a administração da empresa.'
+        }`
+        setErrors({ general: msg })
+        toast({
+          title: 'Acesso bloqueado pelo administrador',
+          description: blockCheck.reason || 'Entre em contato com a gestão para regularizar.',
+          variant: 'destructive',
+        })
+        return
+      }
+
       const { error } = await signIn(cleanEmail, password)
       setLoading(false)
 
       if (error) {
+        if (error.isBlocked) {
+          setErrors({ general: error.message || 'Acesso bloqueado pelo administrador.' })
+          toast({
+            title: 'Acesso bloqueado pelo administrador',
+            description: error.reason || 'Consulte o administrador da empresa.',
+            variant: 'destructive',
+          })
+          return
+        }
         // Incrementa o contador de erros no dispositivo para este e-mail
         const updated = recordFailedLoginAttempt(cleanEmail)
         setAttemptsState(updated)

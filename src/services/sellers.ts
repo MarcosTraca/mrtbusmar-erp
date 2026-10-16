@@ -14,6 +14,11 @@ export interface SellerModel extends RecordModel {
   role?: string
   user_account?: string
   has_login?: boolean
+  is_blocked?: boolean
+  blocked_at?: string
+  blocked_by_name?: string
+  blocked_by_email?: string
+  block_reason?: string
   expand?: {
     department?: DepartmentModel
     user_account?: RecordModel

@@ -85,6 +85,113 @@ export interface ColorPreset {
   description: string
 }
 
+export interface BgColorOption {
+  id: string
+  name: string
+  hex: string
+  description: string
+  themeHint?: 'light' | 'dark' | 'neutral'
+}
+
+export const PRESET_BG_PALETTES: BgColorOption[] = [
+  {
+    id: 'bg-padrao',
+    name: 'Padrão MRT (Verde Suave)',
+    hex: '#F4F8F2',
+    description: 'Tom suave original MRT Busmar com leve reflexo verde',
+    themeHint: 'light',
+  },
+  {
+    id: 'bg-gelo',
+    name: 'Branco Gelo Limpo',
+    hex: '#F8FAFC',
+    description: 'Cinza-gelo puro para visual contemporâneo e clean',
+    themeHint: 'light',
+  },
+  {
+    id: 'bg-creme',
+    name: 'Marfim Quente',
+    hex: '#FAF8F5',
+    description: 'Tom neutro acolhedor para conforto visual prolongado',
+    themeHint: 'light',
+  },
+  {
+    id: 'bg-cinza-tecnico',
+    name: 'Cinza Técnico Metal',
+    hex: '#EFF2F5',
+    description: 'Cinza claro industrial inspirado em superfícies usinadas',
+    themeHint: 'light',
+  },
+  {
+    id: 'bg-grafite-suave',
+    name: 'Grafite Noturno Suave',
+    hex: '#1E2522',
+    description: 'Escuro neutro com toque esverdeado profundo',
+    themeHint: 'dark',
+  },
+  {
+    id: 'bg-asfalto-escuro',
+    name: 'Aço Carbono Noturno',
+    hex: '#121614',
+    description: 'Escuro elegante e imersivo com alto contraste',
+    themeHint: 'dark',
+  },
+]
+
+export type LayoutStyleId =
+  | 'sidebar-default'
+  | 'sidebar-compact'
+  | 'top-navigation'
+  | 'cards-rounded'
+  | 'compact-dense'
+  | 'industrial-sharp'
+
+export interface LayoutStyleOption {
+  id: LayoutStyleId
+  name: string
+  description: string
+  badge: string
+}
+
+export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
+  {
+    id: 'sidebar-default',
+    name: 'Sidebar Clássica Expandida',
+    description: 'Menu lateral completo com categorias e visualização tradicional MRT',
+    badge: 'Padrão',
+  },
+  {
+    id: 'sidebar-compact',
+    name: 'Sidebar Ícones Compacta',
+    description: 'Menu lateral recolhido focado em ícones para máximo espaço de trabalho',
+    badge: 'Espaço',
+  },
+  {
+    id: 'top-navigation',
+    name: 'Navegação Superior (Topo)',
+    description: 'Abas horizontais integradas no topo da tela com área útil ampliada',
+    badge: 'Horizontal',
+  },
+  {
+    id: 'cards-rounded',
+    name: 'Cards Curvados & Modernos',
+    description: 'Bordas arredondadas suaves (rounded-3xl) com sombras macias',
+    badge: 'Moderno',
+  },
+  {
+    id: 'compact-dense',
+    name: 'Densidade Alta (Compacto)',
+    description: 'Espaçamentos enxutos para visualização técnica e rápida de dados',
+    badge: 'Produtivo',
+  },
+  {
+    id: 'industrial-sharp',
+    name: 'Reto Metalúrgico (Linhas Precisas)',
+    description: 'Bordas mais retas e sólidas com foco em precisão industrial',
+    badge: 'Industrial',
+  },
+]
+
 export const PRESET_COLOR_PALETTES: ColorPreset[] = [
   {
     id: 'verde-busmar',

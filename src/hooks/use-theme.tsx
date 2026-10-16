@@ -18,14 +18,22 @@ export interface ThemeContextType {
     color: string,
     source: 'palette' | 'custom' | 'logo' | 'default',
   ) => Promise<void>
+  bgColor: string
+  setBgColor: (color: string) => Promise<void>
+  layoutStyle: string
+  setLayoutStyle: (layout: string) => Promise<void>
   applyLogoDominantColor: (logoUrlOrData?: string) => Promise<string | null>
   resetToDefaultColor: () => Promise<void>
   isExtractingLogoColor: boolean
 }
 
 export const DEFAULT_PRIMARY_COLOR = '#5B8C51'
+export const DEFAULT_BG_COLOR = '#F4F8F2'
+export const DEFAULT_LAYOUT_STYLE = 'sidebar-default'
 const LOCAL_STORAGE_THEME_KEY = 'mrt_busmar_theme_mode'
 const LOCAL_STORAGE_COLOR_KEY = 'mrt_busmar_primary_color'
+const LOCAL_STORAGE_BG_KEY = 'mrt_busmar_bg_color'
+const LOCAL_STORAGE_LAYOUT_KEY = 'mrt_busmar_layout_style'
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
@@ -41,6 +49,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const [primaryColor, setPrimaryColorState] = useState<string>(() => {
     return localStorage.getItem(LOCAL_STORAGE_COLOR_KEY) || DEFAULT_PRIMARY_COLOR
+  })
+  const [bgColor, setBgColorState] = useState<string>(() => {
+    return localStorage.getItem(LOCAL_STORAGE_BG_KEY) || DEFAULT_BG_COLOR
+  })
+  const [layoutStyle, setLayoutStyleState] = useState<string>(() => {
+    return localStorage.getItem(LOCAL_STORAGE_LAYOUT_KEY) || DEFAULT_LAYOUT_STYLE
   })
   const [colorSource, setColorSource] = useState<'default' | 'logo' | 'palette' | 'custom'>(
     'default',
@@ -67,6 +81,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, primaryColor)
   }, [primaryColor])
 
+  // Aplica a cor de fundo customizada e estilo de layout no elemento raiz
+  useEffect(() => {
+    const root = document.documentElement
+    if (bgColor && bgColor !== 'default') {
+      root.style.setProperty('--mrt-custom-bg', bgColor)
+    } else {
+      root.style.removeProperty('--mrt-custom-bg')
+    }
+    localStorage.setItem(LOCAL_STORAGE_BG_KEY, bgColor)
+  }, [bgColor])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.setAttribute('data-layout-style', layoutStyle)
+    localStorage.setItem(LOCAL_STORAGE_LAYOUT_KEY, layoutStyle)
+  }, [layoutStyle])
+
   // Resolve e aplica o tema para o usuário atual com fallback para Minha Empresa -> verde padrão
   const resolveAndApplySettings = useCallback(async () => {
     try {
@@ -80,7 +111,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setModeState(user.theme_preference)
       }
 
-      // 2. Cor do tema:
+      // 2. Cor do tema, cor de fundo e estilo de layout:
+      if (user?.bg_color) {
+        setBgColorState(user.bg_color)
+      }
+      if (user?.layout_style) {
+        setLayoutStyleState(user.layout_style)
+      }
+
       // - Se o usuário logado tem cor salva, usa a dele
       if (user?.primary_color) {
         setPrimaryColorState(user.primary_color)
@@ -158,6 +196,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setColorSource(rec.color_source || 'custom')
           applyThemePrimaryColor(rec.primary_color)
         }
+        if (rec.bg_color) {
+          setBgColorState(rec.bg_color)
+        }
+        if (rec.layout_style) {
+          setLayoutStyleState(rec.layout_style)
+        }
       }
     })
 
@@ -207,6 +251,38 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [],
   )
 
+  // Altera a cor de fundo e persiste no perfil do usuário
+  const setBgColor = useCallback(async (color: string) => {
+    setBgColorState(color)
+    localStorage.setItem(LOCAL_STORAGE_BG_KEY, color)
+    const user = pb.authStore.record
+    if (user?.id) {
+      try {
+        await pb.collection('users').update(user.id, {
+          bg_color: color,
+        })
+      } catch (err) {
+        console.warn('Erro ao salvar cor de fundo no usuário:', err)
+      }
+    }
+  }, [])
+
+  // Altera o estilo do layout e persiste no perfil do usuário
+  const setLayoutStyle = useCallback(async (layout: string) => {
+    setLayoutStyleState(layout)
+    localStorage.setItem(LOCAL_STORAGE_LAYOUT_KEY, layout)
+    const user = pb.authStore.record
+    if (user?.id) {
+      try {
+        await pb.collection('users').update(user.id, {
+          layout_style: layout,
+        })
+      } catch (err) {
+        console.warn('Erro ao salvar layout no usuário:', err)
+      }
+    }
+  }, [])
+
   // Redefine a cor para o padrão do sistema / empresa
   const resetToDefaultColor = useCallback(async () => {
     try {
@@ -252,6 +328,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         primaryColor,
         colorSource,
         setPrimaryColor,
+        bgColor,
+        setBgColor,
+        layoutStyle,
+        setLayoutStyle,
         applyLogoDominantColor,
         resetToDefaultColor,
         isExtractingLogoColor,

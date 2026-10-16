@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T22:41:45.484Z",
+  "generatedAt": "2026-10-16T22:58:44.701Z",
   "collections": [
     {
       "name": "users",
@@ -52,6 +52,48 @@
         },
         {
           "name": "color_source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_blocked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "block_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bg_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "layout_style",
           "type": "text",
           "required": false,
           "system": false
@@ -549,6 +591,36 @@
         {
           "name": "has_login",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_blocked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "blocked_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "block_reason",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -2789,6 +2861,197 @@
       "indexes": [
         "CREATE INDEX idx_syslockhist_created ON system_lock_history (created DESC)",
         "CREATE INDEX idx_syslockhist_action ON system_lock_history (action)"
+      ]
+    },
+    {
+      "name": "collaborator_lock_history",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "action",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["block", "unblock"]
+        },
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "collaborator_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "collaborator_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "performed_by_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "performed_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "timestamp",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_collab_lock_hist_time ON collaborator_lock_history (timestamp DESC)",
+        "CREATE INDEX idx_collab_lock_hist_action ON collaborator_lock_history (action)",
+        "CREATE INDEX idx_collab_lock_hist_collab ON collaborator_lock_history (collaborator_name)"
+      ]
+    },
+    {
+      "name": "suggestions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Melhoria no Sistema",
+            "Processo / Produção",
+            "Comercial / Vendas",
+            "Financeiro",
+            "Ambiente de Trabalho",
+            "Outros"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Recebida", "Em análise", "Aprovada", "Concluída", "Recusada"]
+        },
+        {
+          "name": "author_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "author_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "author_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "admin_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reviewed_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reviewed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_suggestions_status ON suggestions (status)",
+        "CREATE INDEX idx_suggestions_created ON suggestions (created DESC)",
+        "CREATE INDEX idx_suggestions_category ON suggestions (category)"
       ]
     }
   ]
