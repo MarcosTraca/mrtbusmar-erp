@@ -212,11 +212,8 @@ export default function Painel() {
             Sistema Operacional Interno
           </span>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            MRT Busmar — Corte e Dobra de Chapas
+            MRT Busmar — Solução em Corte e Dobra
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
-            Rio de Janeiro, RJ · Laser, plasma, dobra CNC, calandra, calhas, rufos e solda.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">

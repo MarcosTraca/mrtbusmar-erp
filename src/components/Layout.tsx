@@ -423,30 +423,6 @@ export default function Layout() {
               )}
             </div>
           </nav>
-
-          {/* Box de Informações Rápidas na Sidebar (oculto no modo compacto) */}
-          {!isCompactSidebar && (
-            <div className="p-4 mx-3 mb-4 rounded-2xl bg-white/70 dark:bg-[#1F271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#6E7A68] dark:text-[#9AAB96] space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-[#3F6B37] dark:text-[#8FC982]">
-                <Building2 className="h-3.5 w-3.5" />
-                <span>Unidade Rio de Janeiro</span>
-              </div>
-              <p className="text-[11px] leading-relaxed">
-                Corte laser, plasma, dobra CNC, calandra e solda industrial.
-              </p>
-            </div>
-          )}
-
-          {/* Box de Informações Rápidas na Sidebar */}
-          <div className="p-4 mx-3 mb-4 rounded-2xl bg-white/70 dark:bg-[#1F271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#6E7A68] dark:text-[#9AAB96] space-y-1">
-            <div className="flex items-center gap-1.5 font-semibold text-[#3F6B37] dark:text-[#8FC982]">
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Unidade Rio de Janeiro</span>
-            </div>
-            <p className="text-[11px] leading-relaxed">
-              Corte laser, plasma, dobra CNC, calandra e solda industrial.
-            </p>
-          </div>
         </div>
 
         {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
@@ -745,10 +721,7 @@ export default function Layout() {
 
         {/* Rodapé Institucional */}
         <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-          <p>
-            MRT Busmar — Corte e Dobra de Chapas Metálicas · Rio de Janeiro, RJ ·{' '}
-            {new Date().getFullYear()}
-          </p>
+          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()}</p>
         </footer>
       </div>
     </div>
