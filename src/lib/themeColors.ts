@@ -96,9 +96,9 @@ export interface BgColorOption {
 export const PRESET_BG_PALETTES: BgColorOption[] = [
   {
     id: 'bg-padrao',
-    name: 'Padrão MRT (Verde Suave)',
-    hex: '#F4F8F2',
-    description: 'Tom suave original MRT Busmar com leve reflexo verde',
+    name: 'Padrão MRT (Branco)',
+    hex: '#FFFFFF',
+    description: 'Branco puro padrão MRT Busmar para máxima nitidez e contraste',
     themeHint: 'light',
   },
   {
@@ -547,13 +547,17 @@ export function applyThemePrimaryColor(hex: string) {
     }
 
     /* Tons de fundo do layout (painel e página) */
-    body,
-    .bg-\\[\\#F4F8F2\\] {
-      background-color: hsl(${hsl.h} ${Math.min(hsl.s, 22)}% 98%) !important;
+    body {
+      background-color: var(--mrt-custom-bg, #ffffff) !important;
     }
-    .dark body,
+    .dark body {
+      background-color: var(--mrt-custom-bg, #121611) !important;
+    }
+    .bg-\\[\\#F4F8F2\\] {
+      background-color: var(--mrt-custom-bg, #ffffff) !important;
+    }
     .dark .bg-\\[\\#121611\\] {
-      background-color: hsl(${hsl.h} 10% 8%) !important;
+      background-color: var(--mrt-custom-bg, #121611) !important;
     }
 
     /* Bordas de destaque */

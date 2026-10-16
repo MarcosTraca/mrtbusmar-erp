@@ -28,7 +28,7 @@ export interface ThemeContextType {
 }
 
 export const DEFAULT_PRIMARY_COLOR = '#5B8C51'
-export const DEFAULT_BG_COLOR = '#F4F8F2'
+export const DEFAULT_BG_COLOR = '#FFFFFF'
 export const DEFAULT_LAYOUT_STYLE = 'sidebar-default'
 const LOCAL_STORAGE_THEME_KEY = 'mrt_busmar_theme_mode'
 const LOCAL_STORAGE_COLOR_KEY = 'mrt_busmar_primary_color'
@@ -84,12 +84,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Aplica a cor de fundo customizada e estilo de layout no elemento raiz
   useEffect(() => {
     const root = document.documentElement
-    if (bgColor && bgColor !== 'default') {
-      root.style.setProperty('--mrt-custom-bg', bgColor)
-    } else {
-      root.style.removeProperty('--mrt-custom-bg')
-    }
-    localStorage.setItem(LOCAL_STORAGE_BG_KEY, bgColor)
+    const effectiveBg = bgColor && bgColor !== 'default' ? bgColor : DEFAULT_BG_COLOR
+    root.style.setProperty('--mrt-custom-bg', effectiveBg)
+    document.body.style.backgroundColor = effectiveBg
+    localStorage.setItem(LOCAL_STORAGE_BG_KEY, effectiveBg)
   }, [bgColor])
 
   useEffect(() => {
@@ -253,13 +251,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Altera a cor de fundo e persiste no perfil do usuário
   const setBgColor = useCallback(async (color: string) => {
-    setBgColorState(color)
-    localStorage.setItem(LOCAL_STORAGE_BG_KEY, color)
+    const effective = color && color !== 'default' ? color : DEFAULT_BG_COLOR
+    setBgColorState(effective)
+    document.documentElement.style.setProperty('--mrt-custom-bg', effective)
+    document.body.style.backgroundColor = effective
+    localStorage.setItem(LOCAL_STORAGE_BG_KEY, effective)
     const user = pb.authStore.record
     if (user?.id) {
       try {
         await pb.collection('users').update(user.id, {
-          bg_color: color,
+          bg_color: effective,
         })
       } catch (err) {
         console.warn('Erro ao salvar cor de fundo no usuário:', err)
@@ -270,6 +271,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Altera o estilo do layout e persiste no perfil do usuário
   const setLayoutStyle = useCallback(async (layout: string) => {
     setLayoutStyleState(layout)
+    document.documentElement.setAttribute('data-layout-style', layout)
     localStorage.setItem(LOCAL_STORAGE_LAYOUT_KEY, layout)
     const user = pb.authStore.record
     if (user?.id) {

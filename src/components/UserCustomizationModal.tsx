@@ -59,7 +59,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
   } = useTheme()
 
   const [customHex, setCustomHex] = useState(primaryColor)
-  const [customBgHex, setCustomBgHex] = useState(bgColor || '#F4F8F2')
+  const [customBgHex, setCustomBgHex] = useState(bgColor || '#FFFFFF')
   const [hasCompanyLogo, setHasCompanyLogo] = useState(false)
   const [isApplying, setIsApplying] = useState(false)
 
@@ -68,7 +68,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
   }, [primaryColor])
 
   useEffect(() => {
-    setCustomBgHex(bgColor || '#F4F8F2')
+    setCustomBgHex(bgColor || '#FFFFFF')
   }, [bgColor])
 
   // Checa se há logotipo cadastrado na empresa para permitir extração
@@ -160,20 +160,22 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
     }
   }
 
-  // Selecionar cor de fundo da paleta
+  // Selecionar tom pré-definido de fundo da paleta
   const handleSelectBgPreset = async (hex: string) => {
-    setCustomBgHex(hex)
     try {
       setIsApplying(true)
+      setCustomBgHex(hex)
+      document.documentElement.style.setProperty('--mrt-custom-bg', hex)
+      document.body.style.backgroundColor = hex
       await setBgColor(hex)
       toast({
         title: 'Cor de fundo aplicada!',
-        description: 'O fundo do sistema foi atualizado conforme sua escolha.',
+        description: `Cor ${hex} salva como fundo do sistema.`,
       })
     } catch {
       toast({
         title: 'Erro ao aplicar fundo',
-        description: 'Não foi possível salvar sua preferência de fundo.',
+        description: 'Não foi possível salvar a cor de fundo.',
         variant: 'destructive',
       })
     } finally {
@@ -194,10 +196,13 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
 
     try {
       setIsApplying(true)
-      await setBgColor(customBgHex.toUpperCase())
+      const formattedHex = customBgHex.toUpperCase()
+      document.documentElement.style.setProperty('--mrt-custom-bg', formattedHex)
+      document.body.style.backgroundColor = formattedHex
+      await setBgColor(formattedHex)
       toast({
         title: 'Cor de fundo personalizada aplicada!',
-        description: `Cor ${customBgHex.toUpperCase()} salva como fundo do sistema.`,
+        description: `Cor ${formattedHex} salva como fundo do sistema.`,
       })
     } catch {
       toast({
@@ -214,6 +219,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
   const handleSelectLayoutStyle = async (styleId: LayoutStyleId) => {
     try {
       setIsApplying(true)
+      document.documentElement.setAttribute('data-layout-style', styleId)
       await setLayoutStyle(styleId)
       toast({
         title: 'Estilo de layout alterado!',
@@ -235,7 +241,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
     try {
       setIsApplying(true)
       await resetToDefaultColor()
-      await setBgColor('#F4F8F2')
+      await setBgColor('#FFFFFF')
       await setLayoutStyle('sidebar-default')
       toast({
         title: 'Preferências restauradas para o padrão',
@@ -429,7 +435,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
               <input
                 type="color"
                 value={
-                  customBgHex.startsWith('#') && customBgHex.length === 7 ? customBgHex : '#F4F8F2'
+                  customBgHex.startsWith('#') && customBgHex.length === 7 ? customBgHex : '#FFFFFF'
                 }
                 onChange={(e) => setCustomBgHex(e.target.value.toUpperCase())}
                 className="h-8 w-10 rounded-lg border border-[#DCE8D6] dark:border-[#2C3629] cursor-pointer bg-white p-0.5 shrink-0"
@@ -438,7 +444,7 @@ export function UserCustomizationModal({ open, onOpenChange }: UserCustomization
               <Input
                 type="text"
                 maxLength={7}
-                placeholder="#F4F8F2"
+                placeholder="#FFFFFF"
                 value={customBgHex}
                 onChange={(e) => setCustomBgHex(e.target.value.toUpperCase())}
                 className="h-8 w-24 font-mono text-xs font-bold uppercase rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#242D21]"
