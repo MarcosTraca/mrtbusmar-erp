@@ -124,7 +124,7 @@ export function NotificationBell() {
         <button
           type="button"
           aria-label="Notificações"
-          className="relative p-2 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#DCE8D6] dark:hover:bg-[#242D21] transition-all focus:outline-none focus:ring-2 focus:ring-[var(--mrt-theme-primary)]/40"
+          className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all focus:outline-none focus:ring-2 focus:ring-[var(--mrt-theme-primary)]/40"
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (

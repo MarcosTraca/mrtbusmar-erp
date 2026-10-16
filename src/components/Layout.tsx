@@ -578,7 +578,7 @@ export default function Layout() {
         }`}
       >
         {/* Header Superior Fixo */}
-        <header className="sticky top-0 z-30 bg-[#F4F8F2]/95 dark:bg-[#121611]/95 backdrop-blur-md border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
+        <header className="sticky top-0 z-30 bg-white dark:bg-[#121611] shadow-xs border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
           {/* Linha Principal do Header */}
           <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
@@ -609,7 +609,7 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="p-2 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#DCE8D6] dark:hover:bg-[#242E20] md:hidden"
+                className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
                 aria-label="Abrir menu lateral"
               >
                 <Menu className="h-5 w-5" />
@@ -631,7 +631,7 @@ export default function Layout() {
                 <button
                   type="button"
                   onClick={() => setCustomizationModalOpen(true)}
-                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629]"
+                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] bg-white dark:bg-[#1A2218] hover:bg-[#F4F8F2] dark:hover:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all"
                   title="Personalizar Cores e Layout"
                 >
                   <span
@@ -645,7 +645,7 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setSuggestionsModalOpen(true)}
-                className="relative p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
+                className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
                 title="Enviar Sugestão ou Ideia para o Sistema"
                 aria-label="Enviar Sugestão ou Ideia"
               >
@@ -661,7 +661,7 @@ export default function Layout() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
+                        className="h-9 px-3 rounded-xl bg-white dark:bg-[#1A2218] border-[#8FB887] dark:border-[#4B5E46] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span className="hidden sm:inline">Novo</span> Cliente
@@ -687,7 +687,7 @@ export default function Layout() {
 
           {/* Barra de Navegação Horizontal exclusiva do modelo "Navegação pelo Topo" */}
           {isTopNav && (
-            <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#DCE8D6] dark:border-[#2C3629] bg-[#EDF4E9]/70 dark:bg-[#161D15]/70">
+            <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white/95 dark:bg-[#161D15]">
               {mainNavItems.map((item) => {
                 const Icon = item.icon
                 return (
