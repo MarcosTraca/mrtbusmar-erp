@@ -279,7 +279,7 @@ export default function Layout() {
                 <div className="h-11 max-w-[120px] rounded-xl overflow-hidden bg-white dark:bg-[#1C241B] flex items-center justify-center p-1 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm shrink-0">
                   <img
                     src={getCompanyLogoUrl(companyProfile) || ''}
-                    alt={companyProfile.trade_name || companyProfile.legal_name || 'Logo'}
+                    alt={companyProfile.legal_name || 'Logo'}
                     className="max-h-9 max-w-full w-auto h-auto object-contain"
                   />
                 </div>
@@ -290,7 +290,7 @@ export default function Layout() {
               )}
               <div className="flex flex-col min-w-0 justify-center">
                 <span className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight truncate">
-                  {companyProfile?.trade_name || companyProfile?.legal_name || 'MRT Busmar'}
+                  {companyProfile?.legal_name?.trim() || 'MRT Busmar'}
                 </span>
               </div>
             </Link>

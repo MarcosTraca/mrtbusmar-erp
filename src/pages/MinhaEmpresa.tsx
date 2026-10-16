@@ -29,7 +29,6 @@ export function MinhaEmpresa() {
   const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
 
   // Campos cadastrais
-  const [tradeName, setTradeName] = useState('')
   const [legalName, setLegalName] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [stateRegistration, setStateRegistration] = useState('')
@@ -61,7 +60,6 @@ export function MinhaEmpresa() {
         const p = await getCompanyProfile()
         if (p) {
           setProfile(p)
-          setTradeName(p.trade_name || '')
           setLegalName(p.legal_name || '')
           setCnpj(p.cnpj || '')
           setStateRegistration(p.state_registration || '')
@@ -113,8 +111,6 @@ export function MinhaEmpresa() {
     try {
       const res = await lookupCnpj(raw)
       setLegalName(res.razao_social || legalName)
-      if (res.nome_fantasia) setTradeName(res.nome_fantasia)
-      else if (res.razao_social) setTradeName(res.razao_social)
       if (res.cep) setPostalCode(formatCep(res.cep))
       if (res.logradouro) setAddress(res.logradouro)
       if (res.numero) setNumber(res.numero)
@@ -234,10 +230,9 @@ export function MinhaEmpresa() {
     setSaving(true)
     try {
       const currentLegalName = legalName.trim()
-      const currentTradeName = tradeName.trim() || currentLegalName
 
       const payload: Partial<CompanyProfileModel> = {
-        trade_name: currentTradeName,
+        trade_name: currentLegalName,
         legal_name: currentLegalName,
         cnpj: cnpj.trim(),
         state_registration: stateRegistration.trim(),
