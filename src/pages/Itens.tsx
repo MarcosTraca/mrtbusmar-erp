@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { getItems, type ItemModel, type ItemCategory } from '@/services/items'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function Itens() {
   const [items, setItems] = useState<ItemModel[]>([])
@@ -13,6 +14,7 @@ export default function Itens() {
   const [categoryFilter, setCategoryFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const { canAdd, canUpdate, isAdmin } = useModulePermission('itens')
 
   const categories = ['Todos', 'Matéria-prima', 'Peça', 'Produto', 'Serviço', 'Outro']
 
@@ -55,12 +57,14 @@ export default function Itens() {
           </p>
         </div>
 
-        <Link to="/itens/novo">
-          <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Cadastrar Novo Item
-          </Button>
-        </Link>
+        {(isAdmin || canAdd) && (
+          <Link to="/itens/novo">
+            <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Cadastrar Novo Item
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Barra de Filtro e Busca */}
@@ -208,7 +212,7 @@ export default function Itens() {
                             className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
                           >
                             <Edit2 className="h-3.5 w-3.5 mr-1" />
-                            Editar
+                            {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
                           </Button>
                         </td>
                       </tr>

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T16:12:49.649Z",
+  "generatedAt": "2026-10-16T16:23:23.894Z",
   "collections": [
     {
       "name": "users",
@@ -1687,9 +1687,132 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "department",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "departments"
+        },
+        {
+          "name": "can_add",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_update",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_configure",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_menu_perm_role_key ON menu_permissions (role, menu_key)"]
+    },
+    {
+      "name": "department_permissions",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "department",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "departments"
+        },
+        {
+          "name": "module_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "module_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_add",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_update",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_configure",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visible_in_sidebar",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_dept_perm_dept_module ON department_permissions (department, module_key)",
+        "CREATE INDEX idx_dept_perm_dept ON department_permissions (department)"
+      ]
     }
   ]
 }

@@ -1,16 +1,111 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
+import type { User } from '@/hooks/use-auth'
+
+export interface DepartmentPermissionModel extends RecordModel {
+  department: string // ID do departamento
+  module_key: string
+  module_name: string
+  description?: string
+  can_view: boolean
+  can_add: boolean
+  can_update: boolean
+  can_delete: boolean
+  can_configure: boolean
+  visible_in_sidebar: boolean
+}
 
 export interface MenuPermissionModel extends RecordModel {
-  role: string // 'admin' | 'operador' | 'vendedor' | string
+  role?: string
+  department?: string
   user_id?: string
   menu_key: string
   menu_name: string
   can_view: boolean
   can_edit: boolean
+  can_add?: boolean
+  can_update?: boolean
+  can_delete?: boolean
+  can_configure?: boolean
   visible_in_sidebar: boolean
   custom_notes?: string
 }
+
+export interface ModuleDefinition {
+  key: string
+  name: string
+  path: string
+  description: string
+}
+
+/**
+ * Módulos/menus fora da pasta Sistema configurados pela tela de Permissões.
+ */
+export const MODULE_MENUS: ModuleDefinition[] = [
+  {
+    key: 'painel',
+    name: 'Painel',
+    path: '/painel',
+    description:
+      'Visão geral com indicadores rápidos de desempenho, métricas financeiras e resumos do sistema.',
+  },
+  {
+    key: 'clientes',
+    name: 'Clientes',
+    path: '/clientes',
+    description:
+      'Permite gerenciamento completo do cadastro de clientes, fornecedores, histórico comercial e contatos.',
+  },
+  {
+    key: 'itens',
+    name: 'Itens',
+    path: '/itens',
+    description:
+      'Permite gerenciar catálogo de produtos, matérias-primas, insumos, serviços e estoque.',
+  },
+  {
+    key: 'movimentacoes',
+    name: 'Movimentações',
+    path: '/movimentacoes',
+    description:
+      'Permite registrar e acompanhar movimentações de estoque, entradas, saídas e envio à produção.',
+  },
+  {
+    key: 'busca',
+    name: 'Busca',
+    path: '/busca',
+    description:
+      'Permite consulta ágil e pesquisa unificada de cadastros, ordens, contatos e itens.',
+  },
+  {
+    key: 'financeiro',
+    name: 'Financeiro',
+    path: '/financeiro',
+    description:
+      'Permite visualizar e gerenciar lançamentos de contas a receber e a pagar, fluxo de caixa e baixas.',
+  },
+  {
+    key: 'ordens_servico',
+    name: 'Ordens de Serviço',
+    path: '/ordens-servico',
+    description:
+      'Permite gerenciar as ordens de serviço, status de produção, acompanhamento fabril e entregas.',
+  },
+  {
+    key: 'propostas',
+    name: 'Propostas',
+    path: '/propostas',
+    description:
+      'Permite emitir, calcular, imprimir e gerenciar orçamentos e propostas comerciais técnicas.',
+  },
+  {
+    key: 'colaboradores',
+    name: 'Colaboradores',
+    path: '/colaboradores',
+    description:
+      'Permite gerenciar o cadastro da equipe de vendedores, operadores, cargos e departamentos.',
+  },
+]
 
 export const APP_MENUS = [
   { key: 'painel', name: 'Painel Geral', path: '/' },
@@ -31,6 +126,272 @@ export const APP_MENUS = [
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
 ] as const
 
+/**
+ * Verifica se um usuário possui privilégios totais de Administrador (bypass).
+ */
+export function isUserAdmin(user: User | null | undefined): boolean {
+  if (!user) return false
+  const email = (user.email || '').trim().toLowerCase()
+  if (
+    email === 'marcostraca@icloud.com' ||
+    email === 'marcos@mrtbusmar.com.br' ||
+    email.includes('admin') ||
+    (user as any).role === 'admin' ||
+    (user as any).is_admin === true
+  ) {
+    return true
+  }
+  return false
+}
+
+/**
+ * Busca todas as permissões configuradas para um departamento específico.
+ */
+export async function getDepartmentPermissions(
+  departmentId: string,
+): Promise<DepartmentPermissionModel[]> {
+  if (!departmentId) return []
+  try {
+    const list = await pb
+      .collection('department_permissions')
+      .getFullList<DepartmentPermissionModel>({
+        filter: `department = '${departmentId}'`,
+        sort: 'module_key',
+      })
+    return list
+  } catch (err) {
+    console.error('Erro ao buscar permissões do departamento:', err)
+    return []
+  }
+}
+
+/**
+ * Salva ou atualiza a permissão de um módulo para um determinado departamento.
+ */
+export async function saveDepartmentPermission(item: {
+  department: string
+  module_key: string
+  module_name: string
+  description?: string
+  can_view: boolean
+  can_add: boolean
+  can_update: boolean
+  can_delete: boolean
+  can_configure: boolean
+  visible_in_sidebar: boolean
+}): Promise<DepartmentPermissionModel> {
+  const existing = await pb
+    .collection('department_permissions')
+    .getFullList<DepartmentPermissionModel>({
+      filter: `department = '${item.department}' && module_key = '${item.module_key}'`,
+      limit: 1,
+    })
+
+  if (existing.length > 0) {
+    return await pb
+      .collection('department_permissions')
+      .update<DepartmentPermissionModel>(existing[0].id, item)
+  } else {
+    return await pb.collection('department_permissions').create<DepartmentPermissionModel>(item)
+  }
+}
+
+/**
+ * Salva um lote de permissões para um departamento.
+ */
+export async function saveBatchDepartmentPermissions(
+  departmentId: string,
+  items: Array<{
+    module_key: string
+    module_name: string
+    description?: string
+    can_view: boolean
+    can_add: boolean
+    can_update: boolean
+    can_delete: boolean
+    can_configure: boolean
+    visible_in_sidebar: boolean
+  }>,
+): Promise<DepartmentPermissionModel[]> {
+  const results: DepartmentPermissionModel[] = []
+  for (const it of items) {
+    const saved = await saveDepartmentPermission({
+      ...it,
+      department: departmentId,
+    })
+    results.push(saved)
+  }
+  return results
+}
+
+/**
+ * Resolve o departamento do usuário logado via registro de colaborador (coleção sellers).
+ */
+export async function getUserDepartmentId(user: User | null | undefined): Promise<string | null> {
+  if (!user || !user.email) return null
+  const email = user.email.trim().toLowerCase()
+
+  try {
+    const sellers = await pb.collection('sellers').getFullList({
+      filter: `email = '${email}'`,
+      expand: 'department',
+      limit: 1,
+    })
+    if (sellers.length > 0 && sellers[0].department) {
+      return sellers[0].department
+    }
+  } catch (err) {
+    console.warn('Erro ao identificar departamento do usuário:', err)
+  }
+
+  return null
+}
+
+export interface ResolvedPermissions {
+  isAdmin: boolean
+  departmentId: string | null
+  modules: Record<
+    string,
+    {
+      can_view: boolean
+      can_add: boolean
+      can_update: boolean
+      can_delete: boolean
+      can_configure: boolean
+      visible_in_sidebar: boolean
+    }
+  >
+}
+
+/**
+ * Permissão total para administrador
+ */
+export function getAdminFullPermissions(): ResolvedPermissions {
+  const modules: ResolvedPermissions['modules'] = {}
+  for (const m of MODULE_MENUS) {
+    modules[m.key] = {
+      can_view: true,
+      can_add: true,
+      can_update: true,
+      can_delete: true,
+      can_configure: true,
+      visible_in_sidebar: true,
+    }
+  }
+  return {
+    isAdmin: true,
+    departmentId: null,
+    modules,
+  }
+}
+
+/**
+ * Resolve todas as permissões para o usuário conectado, considerando:
+ * 1. Admin = acesso total irrestrito a tudo
+ * 2. Colaborador com departamento = permissões cadastradas na collection department_permissions
+ * 3. Fallback legado se não houver depto cadastrado (consulta menu_permissions com role)
+ */
+export async function resolveUserPermissions(
+  user: User | null | undefined,
+): Promise<ResolvedPermissions> {
+  if (!user) {
+    return {
+      isAdmin: false,
+      departmentId: null,
+      modules: {},
+    }
+  }
+
+  if (isUserAdmin(user)) {
+    return getAdminFullPermissions()
+  }
+
+  const deptId = await getUserDepartmentId(user)
+  const modules: ResolvedPermissions['modules'] = {}
+
+  if (deptId) {
+    const deptPerms = await getDepartmentPermissions(deptId)
+    for (const m of MODULE_MENUS) {
+      const found = deptPerms.find((p) => p.module_key === m.key)
+      if (found) {
+        modules[m.key] = {
+          can_view: Boolean(found.can_view),
+          can_add: Boolean(found.can_add),
+          can_update: Boolean(found.can_update),
+          can_delete: Boolean(found.can_delete),
+          can_configure: Boolean(found.can_configure),
+          visible_in_sidebar: Boolean(found.visible_in_sidebar),
+        }
+      } else {
+        // Padrão permissivo se módulo não estiver cadastrado no depto ainda
+        modules[m.key] = {
+          can_view: true,
+          can_add: true,
+          can_update: true,
+          can_delete: m.key !== 'financeiro',
+          can_configure: false,
+          visible_in_sidebar: true,
+        }
+      }
+    }
+
+    return {
+      isAdmin: false,
+      departmentId: deptId,
+      modules,
+    }
+  }
+
+  // Fallback: consulta menu_permissions por role 'operador'
+  try {
+    const legacyPerms = await getMenuPermissions('operador')
+    for (const m of MODULE_MENUS) {
+      const found = legacyPerms.find((p) => p.menu_key === m.key)
+      if (found) {
+        modules[m.key] = {
+          can_view: Boolean(found.can_view),
+          can_add: found.can_add !== undefined ? Boolean(found.can_add) : Boolean(found.can_edit),
+          can_update:
+            found.can_update !== undefined ? Boolean(found.can_update) : Boolean(found.can_edit),
+          can_delete: found.can_delete !== undefined ? Boolean(found.can_delete) : false,
+          can_configure: found.can_configure !== undefined ? Boolean(found.can_configure) : false,
+          visible_in_sidebar: Boolean(found.visible_in_sidebar),
+        }
+      } else {
+        modules[m.key] = {
+          can_view: true,
+          can_add: true,
+          can_update: true,
+          can_delete: false,
+          can_configure: false,
+          visible_in_sidebar: true,
+        }
+      }
+    }
+  } catch {
+    // defaults
+    for (const m of MODULE_MENUS) {
+      modules[m.key] = {
+        can_view: true,
+        can_add: true,
+        can_update: true,
+        can_delete: false,
+        can_configure: false,
+        visible_in_sidebar: true,
+      }
+    }
+  }
+
+  return {
+    isAdmin: false,
+    departmentId: null,
+    modules,
+  }
+}
+
+/**
+ * Funções legadas mantidas para compatibilidade total.
+ */
 export async function getMenuPermissions(role = 'operador'): Promise<MenuPermissionModel[]> {
   try {
     const list = await pb.collection('menu_permissions').getFullList<MenuPermissionModel>({

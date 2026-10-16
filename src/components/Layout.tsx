@@ -31,7 +31,11 @@ import {
   Moon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { getMenuPermissions, type MenuPermissionModel } from '@/services/menuPermissions'
+import {
+  isUserAdmin,
+  resolveUserPermissions,
+  type ResolvedPermissions,
+} from '@/services/menuPermissions'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -40,33 +44,30 @@ export default function Layout() {
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
-  const [menuPermissions, setMenuPermissions] = useState<MenuPermissionModel[]>([])
+  const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
 
   const handleSignOut = () => {
     signOut()
     navigate('/login')
   }
 
-  // Carregar permissões de menu (se não for admin, oculta itens onde visible_in_sidebar = false)
-  const isAdmin =
-    !user?.role ||
-    user?.role === 'admin' ||
-    user?.email?.includes('admin') ||
-    user?.email === 'marcos@mrtbusmar.com.br'
+  const isAdmin = isUserAdmin(user)
 
+  // Carrega permissões resolvidas por departamento do colaborador
   useEffect(() => {
-    if (!isAdmin) {
-      getMenuPermissions('operador').then((perms) => {
-        setMenuPermissions(perms)
+    if (!isAdmin && user) {
+      resolveUserPermissions(user).then((res) => {
+        setUserPermissions(res)
       })
     }
-  }, [isAdmin])
+  }, [isAdmin, user?.id, user?.email])
 
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
-    const p = menuPermissions.find((perm) => perm.menu_key === key)
-    if (!p) return true
-    return Boolean(p.visible_in_sidebar)
+    if (!userPermissions) return true
+    const mod = userPermissions.modules[key]
+    if (!mod) return true
+    return Boolean(mod.visible_in_sidebar)
   }
 
   // Itens principais (fora da pasta Sistema)
@@ -378,26 +379,30 @@ export default function Layout() {
             !isOrdensListPage &&
             !isFinanceiroClientView && (
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                <Link to="/clientes/novo">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Novo</span> Cliente
-                  </Button>
-                </Link>
+                {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
+                  <Link to="/clientes/novo">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Novo</span> Cliente
+                    </Button>
+                  </Link>
+                )}
 
-                <Link to="/itens/novo">
-                  <Button
-                    size="sm"
-                    className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Novo</span> Item
-                  </Button>
-                </Link>
+                {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
+                  <Link to="/itens/novo">
+                    <Button
+                      size="sm"
+                      className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Novo</span> Item
+                    </Button>
+                  </Link>
+                )}
               </div>
             )}
         </header>

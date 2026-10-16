@@ -16,6 +16,8 @@ import { Input } from '@/components/ui/input'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getFinanceEntries } from '@/services/finance'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import { Plus } from 'lucide-react'
 
 export default function Clientes() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -23,6 +25,7 @@ export default function Clientes() {
   const [loading, setLoading] = useState(true)
   const [overdueClientsMap, setOverdueClientsMap] = useState<{ [clientId: string]: boolean }>({})
   const navigate = useNavigate()
+  const { canAdd, canUpdate, isAdmin } = useModulePermission('clientes')
 
   const fetchClients = async () => {
     try {
@@ -57,11 +60,22 @@ export default function Clientes() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Cabeçalho da página (o cabeçalho global com título + atalhos é ocultado pelo Layout nesta tela) */}
-      <div>
-        <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-          Cadastro de Cliente
-        </h1>
-        <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">Empresas e Parceiros.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+            Cadastro de Cliente
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">Empresas e Parceiros.</p>
+        </div>
+
+        {(isAdmin || canAdd) && (
+          <Link to="/clientes/novo">
+            <Button className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]">
+              <Plus className="h-4 w-4" />
+              <span>Novo Cliente</span>
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Barra de Busca Rápida */}
@@ -221,7 +235,7 @@ export default function Clientes() {
                           className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
                         >
                           <Edit2 className="h-3.5 w-3.5 mr-1" />
-                          Editar
+                          {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
                         </Button>
                       </td>
                     </tr>
