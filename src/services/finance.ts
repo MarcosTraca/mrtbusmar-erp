@@ -60,13 +60,18 @@ export async function getFinanceEntries(
     parts.push(`type = '${filters.type}'`)
   }
 
-  if (filters?.clientId) {
+  if (filters?.clientId && filters.clientId !== 'all') {
     parts.push(`client = '${filters.clientId}'`)
   }
 
   if (filters?.search && filters.search.trim()) {
     const q = filters.search.trim().replace(/'/g, "''")
-    parts.push(`(description ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}')`)
+    if (filters?.clientId && filters.clientId !== 'all') {
+      // Quando há cliente restrito, a busca textual busca estritamente na descrição ou notas deste cliente
+      parts.push(`(description ~ '${q}' || notes ~ '${q}')`)
+    } else {
+      parts.push(`(description ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}')`)
+    }
   }
 
   const options: { sort: string; filter?: string; expand: string } = {
