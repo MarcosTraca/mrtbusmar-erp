@@ -197,17 +197,34 @@ export default function Layout() {
     location.pathname === '/ordens-servico/novo' ||
     (location.pathname.startsWith('/ordens-servico/') && location.pathname !== '/ordens-servico')
 
-  // Tela de listagem de clientes, propostas e OS: o cabeçalho global não sobrepõe seus headers
+  // Telas onde os atalhos de cabeçalho (+cliente, +novo produto/serviço) não devem aparecer:
+  // - Painel
+  // - Clientes (listagem e formulários já têm seus próprios botões)
+  // - Propostas (já tem botão próprio na tela)
+  // - Ordens de Serviço (já tem botão próprio na tela)
+  // - Financeiro (todo o módulo financeiro)
+  // - Produtos e Serviços (/itens)
+  // - Movimentações (/movimentacoes)
+  // - Webchat MRT
   const isClientesListPage = location.pathname === '/clientes'
   const isPropostasListPage = location.pathname === '/propostas'
   const isOrdensListPage = location.pathname === '/ordens-servico'
-  // Financeiro filtrado por um cliente (/financeiro?client=<id>): oculta os atalhos
-  // "+ Novo Cliente" e "+ Novo Item" do cabeçalho global
-  const isFinanceiroClientView =
-    location.pathname.startsWith('/financeiro') &&
-    new URLSearchParams(location.search).has('client')
-  // Webchat MRT: oculta os atalhos "+ Novo Cliente" e "+ Novo Produto/Serviço" do cabeçalho global
+  const isPainelPage = location.pathname === '/' || location.pathname.startsWith('/painel')
+  const isFinanceiroPage = location.pathname.startsWith('/financeiro')
+  const isItensPage = location.pathname.startsWith('/itens')
+  const isMovimentacoesPage = location.pathname.startsWith('/movimentacoes')
   const isWebdeskPage = location.pathname.startsWith('/webdesk')
+
+  const hideGlobalHeaderActions =
+    isClienteFormPage ||
+    isClientesListPage ||
+    isPropostasListPage ||
+    isOrdensListPage ||
+    isPainelPage ||
+    isFinanceiroPage ||
+    isItensPage ||
+    isMovimentacoesPage ||
+    isWebdeskPage
 
   return (
     <div className="min-h-screen flex bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]">
@@ -435,40 +452,35 @@ export default function Layout() {
               )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Produto/Serviço */}
-          {!isClienteFormPage &&
-            !isClientesListPage &&
-            !isPropostasListPage &&
-            !isOrdensListPage &&
-            !isFinanceiroClientView &&
-            !isWebdeskPage && (
-              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
-                  <Link to="/clientes/novo">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Novo</span> Cliente
-                    </Button>
-                  </Link>
-                )}
+          {/* Atalhos Rápidos: Novo Cliente & Novo Produto/Serviço (apenas onde apropriado) */}
+          {!hideGlobalHeaderActions && (
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
+                <Link to="/clientes/novo">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Novo</span> Cliente
+                  </Button>
+                </Link>
+              )}
 
-                {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
-                  <Link to="/itens/novo">
-                    <Button
-                      size="sm"
-                      className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Novo</span> Produto/Serviço
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            )}
+              {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
+                <Link to="/itens/novo">
+                  <Button
+                    size="sm"
+                    className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Novo</span> Produto/Serviço
+                  </Button>
+                </Link>
+              )}
+            </div>
+          )}
         </header>
 
         {/* Conteúdo da Página */}

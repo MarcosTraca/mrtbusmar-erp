@@ -397,3 +397,124 @@ export async function updateServiceOrder(
 export async function deleteServiceOrder(id: string): Promise<boolean> {
   return await pb.collection('service_orders').delete(id)
 }
+
+/**
+ * Monta o corpo de mensagem de conclusão/finalização da OS
+ */
+export function buildOrderFinishedMessageBody(
+  order: ServiceOrderModel,
+  client?: ClientModel,
+  collaboratorName: string = 'Equipe MRT Busmar',
+  customTemplate?: string,
+): { subject: string; body: string } {
+  const c = client || order.expand?.client
+  const clientName = c?.trade_name || c?.name || 'Cliente'
+  const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
+  const itemsCount = order.items?.length || 0
+
+  const itemsList =
+    order.items && order.items.length > 0
+      ? order.items
+          .map(
+            (it, i) =>
+              `  ${i + 1}. ${it.name || 'Item'} (${it.quantity || 1} un)${
+                it.subtotal
+                  ? ` - ${it.subtotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
+                  : ''
+              }`,
+          )
+          .join('\n')
+      : '  • Serviços de corte e dobra de chapas metálicas'
+
+  const formattedDeadline = order.execution_deadline
+    ? order.execution_deadline
+    : order.due_date
+      ? new Date(order.due_date).toLocaleDateString('pt-BR')
+      : 'Disponível imediatamente'
+
+  const formattedTotal = (order.total || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  })
+
+  const subject = `Conclusão da Ordem de Serviço ${officialNum} - MRT Busmar`
+
+  let body = ''
+  if (customTemplate && customTemplate.trim()) {
+    body = customTemplate
+      .replace(/{cliente}/g, clientName)
+      .replace(/{numero}/g, officialNum)
+      .replace(/{prazo}/g, formattedDeadline)
+      .replace(/{itens}/g, itemsList)
+      .replace(/{total}/g, formattedTotal)
+      .replace(/{tipo_producao}/g, order.service_type || 'Corte e Dobra')
+      .replace(/{observacoes}/g, order.notes ? `Observações: ${order.notes}` : '')
+      .replace(/{colaborador}/g, collaboratorName)
+  } else {
+    body =
+      `Olá, *${clientName}*! Tudo bem?\n\n` +
+      `Informamos que a sua *Ordem de Serviço (OS)* foi *FINALIZADA* e está pronta na *MRT Busmar (Corte e Dobra de Chapas RJ)*! 🛠️✨\n\n` +
+      `📄 *Ordem de Serviço:* ${officialNum}\n` +
+      (order.service_type ? `⚙️ *Tipo de Produção:* ${order.service_type}\n` : '') +
+      `⏱️ *Prazo / Situação:* ${formattedDeadline}\n` +
+      (order.frete ? `🚚 *Condição de Frete:* ${order.frete}\n` : '') +
+      `\n*Itens Concluídos:*\n${itemsList}\n\n` +
+      `💰 *Valor Total:* *${formattedTotal}*\n\n` +
+      (order.notes ? `📝 *Observações:* ${order.notes}\n\n` : '') +
+      `As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.\n\n` +
+      `Agradecemos pela parceria!\n\n` +
+      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+  }
+
+  return { subject, body }
+}
+
+/**
+ * Monta link do WhatsApp (wa.me) para notificar cliente da OS finalizada
+ */
+export function buildOrderFinishedWhatsAppUrl(
+  order: ServiceOrderModel,
+  client?: ClientModel,
+  collaboratorName?: string,
+  customTemplate?: string,
+): string | null {
+  const c = client || order.expand?.client
+  if (!c) return null
+
+  // Preferência: WhatsApp de compras -> WhatsApp financeiro -> WhatsApp geral -> telefone
+  const rawPhone =
+    c.purchase_whatsapp || c.finance_whatsapp || c.whatsapp || c.purchase_phone || c.phone || ''
+  const cleanNumber = rawPhone.replace(/\D/g, '')
+  if (!cleanNumber) return null
+
+  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const { body } = buildOrderFinishedMessageBody(order, c, collaboratorName, customTemplate)
+
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+}
+
+/**
+ * Monta link mailto para notificar cliente da OS finalizada
+ */
+export function buildOrderFinishedMailtoUrl(
+  order: ServiceOrderModel,
+  client?: ClientModel,
+  collaboratorName?: string,
+  customTemplate?: string,
+): string | null {
+  const c = client || order.expand?.client
+  const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
+  if (!targetEmail) return null
+
+  const { subject, body } = buildOrderFinishedMessageBody(
+    order,
+    c,
+    collaboratorName,
+    customTemplate,
+  )
+  const emailBody = body.replace(/\*/g, '')
+
+  return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(
+    subject,
+  )}&body=${encodeURIComponent(emailBody)}`
+}

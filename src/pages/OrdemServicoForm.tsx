@@ -47,9 +47,12 @@ import {
   deleteServiceOrder,
   getNextServiceOrderNumber,
   formatOrderOfficialNumber,
+  buildOrderFinishedWhatsAppUrl,
+  buildOrderFinishedMailtoUrl,
   type ServiceOrderModel,
   type ServiceOrderStatus,
 } from '@/services/serviceOrders'
+import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
@@ -89,6 +92,13 @@ export function OrdemServicoForm() {
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+
+  // Modal de Notificação ao Finalizar OS
+  const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
+  const [notificationOrderRecord, setNotificationOrderRecord] = useState<ServiceOrderModel | null>(
+    null,
+  )
+  const [customNotificationTemplate, setCustomNotificationTemplate] = useState<string>('')
 
   // Registro original
   const [orderRecord, setOrderRecord] = useState<ServiceOrderModel | null>(null)
@@ -181,6 +191,16 @@ export function OrdemServicoForm() {
         setProductionTypesList(ptList)
         setCommercialStatusesList(csList)
         setProposalsList(prList)
+
+        // Carrega template customizado de OS Finalizada se configurado nos Dizeres
+        try {
+          const docText = await getDocumentTextByKey('os_finalizada_notificacao')
+          if (docText?.content) {
+            setCustomNotificationTemplate(docText.content)
+          }
+        } catch {
+          /* intentionally ignored */
+        }
 
         if (isEditing && id) {
           const rec = await getServiceOrderById(id)
@@ -961,6 +981,115 @@ export function OrdemServicoForm() {
                 onChange={(e) => setExecutionDeadline(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
               />
+            </div>
+          </div>
+
+          {/* Status Operacional & Status Comercial */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-[#EDF4E9]">
+            <div className="md:col-span-6 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Status Operacional da OS *
+              </Label>
+              <Select
+                value={status}
+                onValueChange={(v: any) => {
+                  setStatus(v)
+                  if (v === 'pronta' || v === 'entregue') {
+                    // Prepara modal de notificação de conclusão
+                    setNotificationOrderRecord({
+                      ...(orderRecord || ({} as any)),
+                      number: officialNumber,
+                      order_seq: orderSeq,
+                      order_year: orderYear,
+                      client: clientId,
+                      status: v,
+                      commercial_status: commercialStatus,
+                      service_type: serviceType,
+                      execution_deadline: executionDeadline,
+                      total: totalAmount,
+                      items,
+                      notes,
+                      expand: { client: selectedClient },
+                    } as any)
+                    setFinishNotificationModalOpen(true)
+                  }
+                }}
+              >
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  <SelectItem value="aberta">Aberta</SelectItem>
+                  <SelectItem value="em producao">Em Produção</SelectItem>
+                  <SelectItem value="pronta">✓ Pronta / Finalizada (Peças Prontas)</SelectItem>
+                  <SelectItem value="entregue">✓ Entregue ao Cliente</SelectItem>
+                  <SelectItem value="cancelada">Cancelada</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-[#6E7A68]">
+                Ao marcar como Pronta / Entregue, o sistema oferece notificação automática via
+                WhatsApp ou E-mail.
+              </p>
+            </div>
+
+            <div className="md:col-span-6 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
+                <Link
+                  to="/status-comercial"
+                  target="_blank"
+                  className="text-[10px] text-[#3F6B37] hover:underline"
+                >
+                  Gerenciar status
+                </Link>
+              </div>
+              <Select
+                value={commercialStatus}
+                onValueChange={(val) => {
+                  setCommercialStatus(val)
+                  if (
+                    val.toLowerCase().includes('finaliz') ||
+                    val.toLowerCase().includes('conclu')
+                  ) {
+                    setNotificationOrderRecord({
+                      ...(orderRecord || ({} as any)),
+                      number: officialNumber,
+                      order_seq: orderSeq,
+                      order_year: orderYear,
+                      client: clientId,
+                      status: 'pronta',
+                      commercial_status: val,
+                      service_type: serviceType,
+                      execution_deadline: executionDeadline,
+                      total: totalAmount,
+                      items,
+                      notes,
+                      expand: { client: selectedClient },
+                    } as any)
+                    setFinishNotificationModalOpen(true)
+                  }
+                }}
+              >
+                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {commercialStatusesList.map((cs) => (
+                    <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 rounded-full inline-block"
+                          style={{ backgroundColor: cs.color || '#5B8C51' }}
+                        />
+                        {cs.name}
+                      </span>
+                    </SelectItem>
+                  ))}
+                  {commercialStatusesList.length === 0 && (
+                    <SelectItem value="Em Produção">Em Produção</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
