@@ -1,0 +1,183 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { RecordModel } from 'pocketbase'
+import pb from '@/lib/pocketbase/client'
+
+export interface User extends RecordModel {
+  name?: string
+  email?: string
+  avatar?: string
+}
+
+export interface AuthContextType {
+  user: User | null
+  token: string | null
+  isLoading: boolean
+  signIn: (email: string, password: string) => Promise<{ error: any; user?: User }>
+  signUp: (email: string, password: string, name?: string) => Promise<{ error: any; user?: User }>
+  signOut: () => void
+  requestPasswordReset: (email: string) => Promise<{ error: any }>
+  confirmPasswordReset: (token: string, password: string) => Promise<{ error: any }>
+  requestVerification: (email: string) => Promise<{ error: any }>
+  confirmVerification: (token: string) => Promise<{ error: any }>
+  requestEmailChange: (newEmail: string) => Promise<{ error: any }>
+  confirmEmailChange: (token: string, password: string) => Promise<{ error: any }>
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(pb.authStore.record as User | null)
+  const [token, setToken] = useState<string | null>(pb.authStore.token || null)
+  const [isLoading, setIsLoading] = useState<boolean>(true)
+
+  useEffect(() => {
+    // Escuta mudanças de autenticação
+    const unsubscribe = pb.authStore.onChange((newToken, newModel) => {
+      setToken(newToken || null)
+      setUser(newModel as User | null)
+    })
+
+    // Checa se o token atual é válido
+    if (pb.authStore.isValid && pb.authStore.record) {
+      setUser(pb.authStore.record as User)
+      setToken(pb.authStore.token)
+    } else {
+      setUser(null)
+      setToken(null)
+    }
+    setIsLoading(false)
+
+    return () => {
+      unsubscribe()
+    }
+  }, [])
+
+  const signIn = async (email: string, password: string) => {
+    try {
+      const authData = await pb.collection('users').authWithPassword(email, password)
+      setUser(authData.record as User)
+      setToken(authData.token)
+      return { error: null, user: authData.record as User }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const signUp = async (email: string, password: string, name?: string) => {
+    try {
+      const created = await pb.collection('users').create({
+        email,
+        password,
+        passwordConfirm: password,
+        name: name || '',
+      })
+
+      // Envia e-mail de verificação (best-effort)
+      try {
+        await pb.collection('users').requestVerification(email)
+      } catch {
+        // Falha no envio de e-mail não cancela o cadastro
+      }
+
+      // Login automático após signup
+      const authData = await pb.collection('users').authWithPassword(email, password)
+      setUser(authData.record as User)
+      setToken(authData.token)
+      return { error: null, user: authData.record as User }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const signOut = () => {
+    pb.authStore.clear()
+    setUser(null)
+    setToken(null)
+  }
+
+  const requestPasswordReset = async (email: string) => {
+    try {
+      await pb.collection('users').requestPasswordReset(email)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const confirmPasswordReset = async (resetToken: string, password: string) => {
+    try {
+      await pb.collection('users').confirmPasswordReset(resetToken, password, password)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const requestVerification = async (email: string) => {
+    try {
+      await pb.collection('users').requestVerification(email)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const confirmVerification = async (verifyToken: string) => {
+    try {
+      await pb.collection('users').confirmVerification(verifyToken)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const requestEmailChange = async (newEmail: string) => {
+    try {
+      await pb.collection('users').requestEmailChange(newEmail)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  const confirmEmailChange = async (changeToken: string, password: string) => {
+    try {
+      await pb.collection('users').confirmEmailChange(changeToken, password)
+      pb.authStore.clear()
+      setUser(null)
+      setToken(null)
+      return { error: null }
+    } catch (error) {
+      return { error }
+    }
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        signIn,
+        signUp,
+        signOut,
+        requestPasswordReset,
+        confirmPasswordReset,
+        requestVerification,
+        confirmVerification,
+        requestEmailChange,
+        confirmEmailChange,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext)
+  if (!context) {
+    throw new Error('useAuth deve ser usado dentro de um AuthProvider')
+  }
+  return context
+}

@@ -1,0 +1,75 @@
+/* Main App Component - MRT Busmar App */
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Toaster } from '@/components/ui/toaster'
+import { Toaster as Sonner } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { AuthProvider } from '@/hooks/use-auth'
+import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute'
+import Layout from '@/components/Layout'
+
+// Páginas Públicas
+import Login from '@/pages/Login'
+import ForgotPassword from '@/pages/ForgotPassword'
+import ResetPassword from '@/pages/ResetPassword'
+import VerifyEmail from '@/pages/VerifyEmail'
+
+// Páginas Protegidas
+import Painel from '@/pages/Painel'
+import Clientes from '@/pages/Clientes'
+import ClienteForm from '@/pages/ClienteForm'
+import Itens from '@/pages/Itens'
+import ItemForm from '@/pages/ItemForm'
+import Movimentacoes from '@/pages/Movimentacoes'
+import MovimentacaoForm from '@/pages/MovimentacaoForm'
+import Busca from '@/pages/Busca'
+import NotFound from '@/pages/NotFound'
+
+const App = () => (
+  <BrowserRouter>
+    <AuthProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <Routes>
+          {/* Rotas Públicas de Autenticação */}
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <Login />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+
+          {/* Redirecionamento da raiz para /painel */}
+          <Route path="/" element={<Navigate to="/painel" replace />} />
+
+          {/* Rotas Protegidas dentro do Layout Corporativo MRT Busmar */}
+          <Route element={<ProtectedRoute />}>
+            <Route element={<Layout />}>
+              <Route path="/painel" element={<Painel />} />
+              <Route path="/clientes" element={<Clientes />} />
+              <Route path="/clientes/novo" element={<ClienteForm />} />
+              <Route path="/clientes/:id" element={<ClienteForm />} />
+              <Route path="/itens" element={<Itens />} />
+              <Route path="/itens/novo" element={<ItemForm />} />
+              <Route path="/itens/:id" element={<ItemForm />} />
+              <Route path="/movimentacoes" element={<Movimentacoes />} />
+              <Route path="/movimentacoes/novo" element={<MovimentacaoForm />} />
+              <Route path="/movimentacoes/:id" element={<MovimentacaoForm />} />
+              <Route path="/busca" element={<Busca />} />
+            </Route>
+          </Route>
+
+          {/* Rota 404 */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </TooltipProvider>
+    </AuthProvider>
+  </BrowserRouter>
+)
+
+export default App

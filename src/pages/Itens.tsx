@@ -1,0 +1,270 @@
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Package, Plus, Search, AlertTriangle, ChevronRight, Edit2, Tag } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { getItems, type ItemModel, type ItemCategory } from '@/services/items'
+import { useRealtime } from '@/hooks/use-realtime'
+
+export default function Itens() {
+  const [items, setItems] = useState<ItemModel[]>([])
+  const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('Todos')
+  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+
+  const categories = ['Todos', 'Matéria-prima', 'Peça', 'Produto', 'Serviço', 'Outro']
+
+  const fetchItems = async () => {
+    try {
+      const data = await getItems(categoryFilter, search)
+      setItems(data)
+    } catch (err) {
+      console.error('Erro ao buscar itens:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchItems()
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search, categoryFilter])
+
+  useRealtime('items', () => fetchItems())
+
+  const formatCurrency = (val?: number) => {
+    if (val === undefined || val === null) return 'R$ 0,00'
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+  }
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Topo / Cabeçalho */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+        <div>
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+            Itens, Peças e Serviços
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
+            Controle de estoque de matérias-primas (chapas, tubos) e catálogo de serviços de corte &
+            dobra.
+          </p>
+        </div>
+
+        <Link to="/itens/novo">
+          <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Cadastrar Novo Item
+          </Button>
+        </Link>
+      </div>
+
+      {/* Barra de Filtro e Busca */}
+      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row gap-4 justify-between items-center">
+        <div className="flex items-center gap-2 w-full md:max-w-md">
+          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <Input
+            type="text"
+            placeholder="Buscar por nome do item ou observações..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68]"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="text-xs font-medium text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+
+        {/* Abas / Pills de Categorias */}
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap ${
+                categoryFilter === cat
+                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
+                  : 'bg-[#F4F8F2] text-[#6E7A68] hover:bg-[#EDF4E9] hover:text-[#22301E]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista / Tabela de Itens */}
+      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
+            <p className="text-xs text-[#6E7A68]">Carregando catálogo...</p>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="py-16 text-center px-4">
+            <Package className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
+            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+              Nenhum item encontrado
+            </h3>
+            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
+              {search || categoryFilter !== 'Todos'
+                ? 'Nenhum item corresponde aos filtros selecionados.'
+                : 'Cadastre sua primeira chapa, tubo, produto ou serviço de corte & dobra.'}
+            </p>
+            <Link to="/itens/novo">
+              <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
+                + Cadastrar Primeiro Item
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Tabela Desktop */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                    <th className="py-4 px-6 font-semibold">Nome do Item</th>
+                    <th className="py-4 px-4 font-semibold">Categoria</th>
+                    <th className="py-4 px-4 font-semibold">Estoque Atual</th>
+                    <th className="py-4 px-4 font-semibold">Preço Unitário</th>
+                    <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0F5EE]">
+                  {items.map((item) => {
+                    const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
+
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => navigate(`/itens/${item.id}`)}
+                        className="hover:bg-[#F9FCF8] transition-colors cursor-pointer group"
+                      >
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-3">
+                            <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0 border border-[#DCE8D6]">
+                              <Tag className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] text-[#6E7A68] line-clamp-1">
+                                {item.notes || 'Sem especificações'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                            {item.category || 'Outro'}
+                          </span>
+                        </td>
+
+                        <td className="py-4 px-4">
+                          {item.category === 'Serviço' ? (
+                            <span className="text-[#6E7A68] italic text-[11px]">Sob demanda</span>
+                          ) : isOutOfStock ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
+                              <AlertTriangle className="h-3 w-3" />
+                              {item.quantity} {item.unit || 'un'} (Esgotado)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E2F0DE] text-[#2E6B24] border border-[#BBDCB4]">
+                              {item.quantity} {item.unit || 'un'}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-4 font-semibold text-[#22301E]">
+                          {formatCurrency(item.price)}
+                          {item.unit && item.category !== 'Serviço' && (
+                            <span className="text-[11px] font-normal text-[#6E7A68]">
+                              {' '}
+                              / {item.unit}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-4 px-6 text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/itens/${item.id}`)
+                            }}
+                            className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
+                          >
+                            <Edit2 className="h-3.5 w-3.5 mr-1" />
+                            Editar
+                          </Button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Cards Mobile */}
+            <div className="md:hidden divide-y divide-[#F0F5EE]">
+              {items.map((item) => {
+                const isOutOfStock = (item.quantity ?? 0) <= 0 && item.category !== 'Serviço'
+
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => navigate(`/itens/${item.id}`)}
+                    className="p-4 hover:bg-[#F9FCF8] transition-colors cursor-pointer space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-semibold text-sm text-[#22301E]">{item.name}</h3>
+                        <p className="text-xs text-[#6E7A68]">{item.category || 'Outro'}</p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <div>
+                        {item.category === 'Serviço' ? (
+                          <span className="text-[#6E7A68] italic text-[11px]">
+                            Serviço / sob demanda
+                          </span>
+                        ) : isOutOfStock ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A]">
+                            Estoque 0 {item.unit}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E2F0DE] text-[#2E6B24]">
+                            {item.quantity} {item.unit}
+                          </span>
+                        )}
+                      </div>
+
+                      <span className="font-semibold text-sm text-[#22301E]">
+                        {formatCurrency(item.price)}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

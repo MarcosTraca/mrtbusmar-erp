@@ -1,0 +1,160 @@
+/* Global styles - Theme, font, utilities, animations and global components */
+
+/* Fontes: Lora (serifa itálica para títulos) + Inter (corpo) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Identidade Orgânica & Natural MRT Busmar */
+    /* Primário: #5B8C51 -> HSL 108 27% 43% */
+    /* Fundo: #F4F8F2 -> HSL 100 24% 96% */
+    /* Texto: #22301E -> HSL 107 23% 15% */
+    /* Muted: #6E7A68 -> HSL 103 8% 44% */
+    /* Border: #DCE8D6 -> HSL 101 27% 88% */
+
+    --background: 100 24% 96%;
+    --foreground: 107 23% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 107 23% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 107 23% 15%;
+
+    --primary: 108 27% 43%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 101 27% 93%;
+    --secondary-foreground: 107 23% 15%;
+
+    --muted: 101 20% 92%;
+    --muted-foreground: 103 8% 44%;
+
+    --accent: 101 27% 92%;
+    --accent-foreground: 108 27% 43%;
+
+    --destructive: 8 47% 57%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 101 27% 88%;
+    --input: 101 27% 88%;
+    --ring: 108 27% 43%;
+
+    --radius: 1rem;
+
+    --sidebar-background: 102 24% 94%;
+    --sidebar-foreground: 107 23% 15%;
+    --sidebar-primary: 108 27% 43%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 101 27% 88%;
+    --sidebar-accent-foreground: 108 27% 43%;
+    --sidebar-border: 101 27% 85%;
+    --sidebar-ring: 108 27% 43%;
+
+    --chart-1: 108 27% 43%;
+    --chart-2: 109 25% 62%;
+    --chart-3: 39 67% 55%;
+    --chart-4: 8 47% 57%;
+    --chart-5: 107 33% 32%;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f4f8f2;
+    color: #22301e;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif {
+    font-family: 'Lora', Georgia, serif;
+  }
+
+  /* NEVER REMOVE THIS */
+  section[aria-label='Notifications alt+T'] {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+@layer utilities {
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in-up {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-in-down {
+    from {
+      transform: translateY(-12px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.4s ease-out;
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-accordion-down {
+    animation: accordion-down 0.2s ease-out;
+  }
+
+  .animate-accordion-up {
+    animation: accordion-up 0.2s ease-out;
+  }
+}

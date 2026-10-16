@@ -1,0 +1,240 @@
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  Users,
+  Plus,
+  Search,
+  Building,
+  Phone,
+  Mail,
+  ChevronRight,
+  ExternalLink,
+  Edit2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { getClients, type ClientModel } from '@/services/clients'
+import { useRealtime } from '@/hooks/use-realtime'
+
+export default function Clientes() {
+  const [clients, setClients] = useState<ClientModel[]>([])
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+
+  const fetchClients = async () => {
+    try {
+      const data = await getClients(search)
+      setClients(data)
+    } catch (err) {
+      console.error('Erro ao buscar clientes:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchClients()
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  useRealtime('clients', () => fetchClients())
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Topo / Ações */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+        <div>
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+            Clientes
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
+            Empresas industriais, metalúrgicas e parceiros no Rio de Janeiro.
+          </p>
+        </div>
+
+        <Link to="/clientes/novo">
+          <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Cadastrar Novo Cliente
+          </Button>
+        </Link>
+      </div>
+
+      {/* Barra de Busca Rápida */}
+      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
+        <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+        <Input
+          type="text"
+          placeholder="Buscar por razão social, nome fantasia, CNPJ, e-mail ou telefone..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68]"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="text-xs font-medium text-[#6E7A68] hover:text-[#22301E] px-2 py-1 rounded-md"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
+      {/* Lista / Tabela de Clientes */}
+      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
+            <p className="text-xs text-[#6E7A68]">Carregando clientes...</p>
+          </div>
+        ) : clients.length === 0 ? (
+          <div className="py-16 text-center px-4">
+            <Users className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
+            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+              Nenhum cliente encontrado
+            </h3>
+            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
+              {search
+                ? `Nenhum resultado corresponde à busca "${search}".`
+                : 'Cadastre seu primeiro cliente para iniciar a organização dos atendimentos e ordens de corte.'}
+            </p>
+            <Link to="/clientes/novo">
+              <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
+                + Cadastrar Primeiro Cliente
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Versão Tabela Desktop */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                    <th className="py-4 px-6 font-semibold">Razão Social / Nome</th>
+                    <th className="py-4 px-4 font-semibold">CNPJ</th>
+                    <th className="py-4 px-4 font-semibold">Contato Principal</th>
+                    <th className="py-4 px-4 font-semibold">Compras / Financeiro</th>
+                    <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0F5EE]">
+                  {clients.map((client) => (
+                    <tr
+                      key={client.id}
+                      onClick={() => navigate(`/clientes/${client.id}`)}
+                      className="hover:bg-[#F9FCF8] transition-colors cursor-pointer group"
+                    >
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-bold text-xs shrink-0 border border-[#DCE8D6]">
+                            <Building className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
+                              {client.name}
+                            </p>
+                            <p className="text-[11px] text-[#6E7A68] line-clamp-1">
+                              {client.notes ? client.notes.slice(0, 40) + '...' : 'Sem observações'}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-4 font-mono text-[#22301E]">{client.cnpj || '-'}</td>
+
+                      <td className="py-4 px-4 text-[#6E7A68]">
+                        <div className="space-y-0.5">
+                          {client.phone && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-[#22301E]">
+                              <Phone className="h-3 w-3 text-[#5B8C51]" />
+                              <span>{client.phone}</span>
+                            </div>
+                          )}
+                          {client.email && (
+                            <div className="flex items-center gap-1.5 text-[11px]">
+                              <Mail className="h-3 w-3 text-[#5B8C51]" />
+                              <span className="truncate max-w-[160px]">{client.email}</span>
+                            </div>
+                          )}
+                          {!client.phone && !client.email && <span>-</span>}
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-4 text-[#6E7A68]">
+                        <div className="space-y-0.5 text-[11px]">
+                          {client.purchase_whatsapp && (
+                            <p className="text-[#3F6B37]">Compras: {client.purchase_whatsapp}</p>
+                          )}
+                          {client.finance_email && (
+                            <p className="truncate max-w-[160px]">Fin.: {client.finance_email}</p>
+                          )}
+                          {!client.purchase_whatsapp && !client.finance_email && <span>-</span>}
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-6 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            navigate(`/clientes/${client.id}`)
+                          }}
+                          className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
+                        >
+                          <Edit2 className="h-3.5 w-3.5 mr-1" />
+                          Editar
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Versão Cards Mobile */}
+            <div className="md:hidden divide-y divide-[#F0F5EE]">
+              {clients.map((client) => (
+                <div
+                  key={client.id}
+                  onClick={() => navigate(`/clientes/${client.id}`)}
+                  className="p-4 hover:bg-[#F9FCF8] transition-colors cursor-pointer space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-semibold text-sm text-[#22301E]">{client.name}</h3>
+                      <p className="text-xs font-mono text-[#6E7A68]">
+                        CNPJ: {client.cnpj || 'Não informado'}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
+                  </div>
+
+                  <div className="text-xs text-[#6E7A68] space-y-1 bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6]">
+                    {client.phone && (
+                      <p className="flex items-center gap-1.5">
+                        <Phone className="h-3 w-3 text-[#5B8C51]" /> {client.phone}
+                      </p>
+                    )}
+                    {client.email && (
+                      <p className="flex items-center gap-1.5 truncate">
+                        <Mail className="h-3 w-3 text-[#5B8C51]" /> {client.email}
+                      </p>
+                    )}
+                    {client.purchase_email && (
+                      <p className="text-[11px] text-[#3F6B37]">Compras: {client.purchase_email}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

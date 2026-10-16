@@ -1,0 +1,227 @@
+import { useState } from 'react'
+import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
+import { useAuth } from '@/hooks/use-auth'
+import {
+  LayoutDashboard,
+  Users,
+  Package,
+  ArrowLeftRight,
+  Search,
+  LogOut,
+  Menu,
+  X,
+  Plus,
+  Building2,
+  FileText,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+export default function Layout() {
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const handleSignOut = () => {
+    signOut()
+    navigate('/login')
+  }
+
+  const navItems = [
+    { name: 'Painel', path: '/painel', icon: LayoutDashboard },
+    { name: 'Clientes', path: '/clientes', icon: Users },
+    { name: 'Itens', path: '/itens', icon: Package },
+    { name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
+    { name: 'Busca', path: '/busca', icon: Search },
+  ]
+
+  // Título dinâmico da página atual
+  const getPageTitle = () => {
+    const path = location.pathname
+    if (path.startsWith('/painel')) return 'Painel Geral'
+    if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
+    if (path.startsWith('/clientes/')) return 'Editar Cliente'
+    if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
+    if (path.startsWith('/itens/novo')) return 'Novo Item'
+    if (path.startsWith('/itens/')) return 'Editar Item'
+    if (path.startsWith('/itens')) return 'Cadastro de Itens'
+    if (path.startsWith('/movimentacoes/novo')) return 'Nova Movimentação'
+    if (path.startsWith('/movimentacoes/')) return 'Detalhe da Movimentação'
+    if (path.startsWith('/movimentacoes')) return 'Movimentações de Estoque & Atendimento'
+    if (path.startsWith('/busca')) return 'Busca & Filtros Globais'
+    return 'MRT Busmar'
+  }
+
+  return (
+    <div className="min-h-screen flex bg-[#F4F8F2] text-[#22301E]">
+      {/* Overlay Mobile */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar Desktop & Drawer Mobile */}
+      <aside
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[260px] bg-[#EDF4E9] border-r border-[#DCE8D6] flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 ${
+          mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex flex-col flex-1 overflow-y-auto">
+          {/* Logo & Marca */}
+          <div className="p-6 border-b border-[#DCE8D6] flex items-center justify-between">
+            <Link
+              to="/painel"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 group"
+            >
+              <div className="h-11 w-11 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(91,140,81,0.25)] border border-[#8FB887] group-hover:bg-[#3F6B37] transition-all">
+                <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="font-serif italic font-bold text-lg text-[#22301E] tracking-tight leading-tight">
+                  MRT Busmar
+                </span>
+                <span className="text-[10px] font-semibold text-[#5B8C51] uppercase tracking-wider">
+                  Corte & Dobra RJ
+                </span>
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-1 rounded-lg text-[#6E7A68] hover:text-[#22301E] md:hidden"
+              aria-label="Fechar menu"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Links de Navegação */}
+          <nav className="p-4 space-y-1.5 flex-1">
+            <div className="px-3 py-2 text-[10px] font-bold text-[#6E7A68] uppercase tracking-wider">
+              Navegação Principal
+            </div>
+
+            {navItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                      isActive
+                        ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                        : 'text-[#22301E] hover:bg-[#DCE8D6] hover:text-[#3F6B37]'
+                    }`
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.name}</span>
+                </NavLink>
+              )
+            })}
+          </nav>
+
+          {/* Box de Informações Rápidas na Sidebar */}
+          <div className="p-4 mx-3 mb-4 rounded-2xl bg-white/70 border border-[#DCE8D6] text-xs text-[#6E7A68] space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold text-[#3F6B37]">
+              <Building2 className="h-3.5 w-3.5" />
+              <span>Unidade Rio de Janeiro</span>
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              Corte laser, plasma, dobra CNC, calandra e solda industrial.
+            </p>
+          </div>
+        </div>
+
+        {/* Rodapé da Sidebar: Usuário + Logout */}
+        <div className="p-4 border-t border-[#DCE8D6] bg-[#E7F0E2]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 text-[#3F6B37] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50">
+                {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-semibold text-[#22301E] truncate">
+                  {user?.name || user?.email || 'Operador'}
+                </span>
+                <span className="text-[10px] text-[#6E7A68] truncate">{user?.email}</span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleSignOut}
+              title="Sair do sistema"
+              className="p-2 rounded-xl text-[#6E7A68] hover:text-[#C76A5A] hover:bg-white transition-all shrink-0"
+              aria-label="Sair"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Área Principal de Conteúdo */}
+      <div className="flex-1 flex flex-col md:pl-[260px] min-w-0">
+        {/* Header Superior Fixo */}
+        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 backdrop-blur-md border-b border-[#DCE8D6] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="p-2 rounded-xl text-[#22301E] hover:bg-[#DCE8D6] md:hidden"
+              aria-label="Abrir menu lateral"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
+              {getPageTitle()}
+            </h2>
+          </div>
+
+          {/* Atalhos Rápidos: Novo Cliente & Novo Item */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Link to="/clientes/novo">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Novo</span> Cliente
+              </Button>
+            </Link>
+
+            <Link to="/itens/novo">
+              <Button
+                size="sm"
+                className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Novo</span> Item
+              </Button>
+            </Link>
+          </div>
+        </header>
+
+        {/* Conteúdo da Página */}
+        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in">
+          <Outlet />
+        </main>
+
+        {/* Rodapé Institucional */}
+        <footer className="border-t border-[#DCE8D6] py-4 px-6 text-center text-xs text-[#6E7A68]">
+          <p>
+            MRT Busmar — Corte e Dobra de Chapas Metálicas · Rio de Janeiro, RJ ·{' '}
+            {new Date().getFullYear()}
+          </p>
+        </footer>
+      </div>
+    </div>
+  )
+}
