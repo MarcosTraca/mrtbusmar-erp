@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T22:32:59.140Z",
+  "generatedAt": "2026-10-16T22:41:45.484Z",
   "collections": [
     {
       "name": "users",
@@ -2651,6 +2651,144 @@
         "CREATE UNIQUE INDEX idx_seller_acc_seller ON seller_accounts (seller)",
         "CREATE UNIQUE INDEX idx_seller_acc_user ON seller_accounts (user)",
         "CREATE INDEX idx_seller_acc_email ON seller_accounts (email)"
+      ]
+    },
+    {
+      "name": "system_lock",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != \"\"",
+        "update": "",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "locked",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "locked_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "locked_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "locked_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unlocked_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unlocked_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unlocked_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "system_lock_history",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "action",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["lock", "unlock"]
+        },
+        {
+          "name": "performed_by_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "performed_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "timestamp",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_syslockhist_created ON system_lock_history (created DESC)",
+        "CREATE INDEX idx_syslockhist_action ON system_lock_history (action)"
       ]
     }
   ]

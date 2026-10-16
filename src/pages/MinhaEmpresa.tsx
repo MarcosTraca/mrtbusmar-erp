@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
+import { SystemLockButton } from '@/components/SystemLockButton'
 import {
   getCompanyProfile,
   saveCompanyProfile,
@@ -20,6 +23,8 @@ import {
 
 export function MinhaEmpresa() {
   const { toast } = useToast()
+  const { user } = useAuth()
+  const isAdmin = isUserAdmin(user)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -298,22 +303,25 @@ export function MinhaEmpresa() {
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="h-11 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" /> Salvar Empresa
-            </>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isAdmin && <SystemLockButton />}
+          <Button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="h-11 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" /> Salvar Empresa
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">

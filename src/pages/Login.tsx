@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import { useSystemLock } from '@/hooks/use-system-lock'
 import {
   Eye,
   EyeOff,
@@ -30,6 +31,7 @@ import {
 
 export default function Login() {
   const { signIn, signUp, requestPasswordReset } = useAuth()
+  const { isLocked, lockData } = useSystemLock()
   const navigate = useNavigate()
   const location = useLocation()
   const { toast } = useToast()
@@ -105,6 +107,19 @@ export default function Login() {
     if (!validate()) return
 
     const cleanEmail = normalizeEmail(email)
+
+    // Se o sistema estiver com bloqueio total ativado pelo administrador
+    if (isLocked) {
+      toast({
+        title: 'Sistema Bloqueado',
+        description: 'Sistema bloqueado pelo administrador. Tente novamente mais tarde.',
+        variant: 'destructive',
+      })
+      setErrors({
+        general: 'Sistema bloqueado pelo administrador. Tente novamente mais tarde.',
+      })
+      return
+    }
 
     // Se a conta estiver bloqueada na tela por excesso de tentativas, barra a tentativa
     if (mode === 'login' && attemptsState.isLocked) {
@@ -337,16 +352,35 @@ export default function Login() {
           </p>
         </div>
 
-        {/* Mensagem Institucional */}
-        <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-5 text-center space-y-1">
-          <p className="text-xs text-[#3F6B37] font-medium italic font-serif">
-            "Precisão e qualidade em cada corte."
-          </p>
-          <p className="text-[11px] text-[#556350]">
-            Entre com o seu <strong>e-mail corporativo</strong> e a{' '}
-            <strong>senha cadastrada</strong> pelo administrador.
-          </p>
-        </div>
+        {/* BANNER DE BLOQUEIO TOTAL DO SISTEMA QUANDO ATIVO */}
+        {isLocked ? (
+          <div className="mb-5 rounded-2xl bg-red-950/90 border-2 border-red-500 p-4 text-xs text-white space-y-2 shadow-lg">
+            <div className="flex items-center gap-2 font-bold text-red-200">
+              <ShieldAlert className="h-5 w-5 text-red-400 shrink-0" />
+              <span className="text-sm">Sistema bloqueado pelo administrador</span>
+            </div>
+            <p className="text-[11px] text-red-100/90 leading-relaxed">
+              O acesso a novos logins e operações está suspenso temporariamente. Tente novamente
+              mais tarde.
+            </p>
+            {lockData?.reason && (
+              <p className="text-[10px] text-red-200/80 italic bg-black/30 p-2 rounded-xl">
+                Motivo: {lockData.reason}
+              </p>
+            )}
+          </div>
+        ) : (
+          /* Mensagem Institucional */
+          <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-5 text-center space-y-1">
+            <p className="text-xs text-[#3F6B37] font-medium italic font-serif">
+              "Precisão e qualidade em cada corte."
+            </p>
+            <p className="text-[11px] text-[#556350]">
+              Entre com o seu <strong>e-mail corporativo</strong> e a{' '}
+              <strong>senha cadastrada</strong> pelo administrador.
+            </p>
+          </div>
+        )}
 
         {/* ALERTA PROGRESSIVO DE TENTATIVAS (a partir da 3ª tentativa errada) */}
         {mode === 'login' &&
@@ -568,13 +602,22 @@ export default function Login() {
 
           <Button
             type="submit"
-            disabled={loading || (attemptsState.isLocked && mode === 'login')}
-            className="w-full h-11 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold transition-all shadow-[0_4px_14px_rgba(91,140,81,0.3)] mt-2 disabled:opacity-50"
+            disabled={loading || isLocked || (attemptsState.isLocked && mode === 'login')}
+            className={`w-full h-11 rounded-xl font-semibold transition-all mt-2 disabled:opacity-50 ${
+              isLocked
+                ? 'bg-red-800 text-white cursor-not-allowed shadow-none'
+                : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.3)]'
+            }`}
           >
             {loading ? (
               <span className="flex items-center gap-2">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 Processando...
+              </span>
+            ) : isLocked ? (
+              <span className="flex items-center justify-center gap-2">
+                <ShieldAlert className="h-4 w-4" />
+                Sistema Bloqueado
               </span>
             ) : mode === 'login' ? (
               attemptsState.isLocked ? (

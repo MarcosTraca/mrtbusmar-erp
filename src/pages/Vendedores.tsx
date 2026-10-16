@@ -63,6 +63,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
+import { SystemLockButton } from '@/components/SystemLockButton'
 
 export default function Vendedores() {
   const { toast } = useToast()
@@ -483,15 +484,18 @@ export default function Vendedores() {
           </p>
         </div>
 
-        {canAdd && (
-          <Button
-            onClick={openCreateModal}
-            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Novo Colaborador
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {isAdmin && <SystemLockButton />}
+          {canAdd && (
+            <Button
+              onClick={openCreateModal}
+              className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Novo Colaborador
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtro / Busca */}
