@@ -19,6 +19,8 @@ export interface ModulePermissionCheck {
   canSettlePayable: boolean
   canSettleReceivable: boolean
   canViewPaymentTerms: boolean
+  canViewFiles: boolean
+  canDeleteFiles: boolean
   isAdmin: boolean
   isLoading: boolean
 }
@@ -66,6 +68,8 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canSettlePayable: true,
       canSettleReceivable: true,
       canViewPaymentTerms: true,
+      canViewFiles: true,
+      canDeleteFiles: true,
       isAdmin: true,
       isLoading: false,
       permissions,
@@ -98,6 +102,16 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     canViewPaymentTerms: mod
       ? Boolean(mod.can_view_payment_terms)
       : (permissions?.canViewPaymentTerms ?? true),
+    canViewFiles: mod
+      ? mod.can_view_files !== undefined
+        ? Boolean(mod.can_view_files)
+        : true
+      : (permissions?.canViewFiles ?? true),
+    canDeleteFiles: mod
+      ? mod.can_delete_files !== undefined
+        ? Boolean(mod.can_delete_files)
+        : true
+      : (permissions?.canDeleteFiles ?? true),
     isAdmin: false,
     isLoading,
     permissions,

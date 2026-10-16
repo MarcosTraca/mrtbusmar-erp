@@ -86,6 +86,7 @@ import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 interface StagedAttachment {
   file: File
@@ -128,6 +129,7 @@ export default function ClienteForm() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
+  const { canViewFiles, canDeleteFiles } = useModulePermission('clientes')
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -2286,162 +2288,168 @@ export default function ClienteForm() {
           </div>
         </div>
 
-        {/* SEÇÃO DE ANEXOS: ITEM 8/9 EM PJ OU ITEM 5 EM PF — ALTERADAS AS DESCRIÇÕES DOS ANEXOS */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
-            <div className="flex items-center gap-2.5">
-              <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                {personType === 'PJ'
-                  ? '8. Anexos e Documentos (Contrato Social, Ficha Serasa e Outros)'
-                  : '5. Anexos e Documentos'}
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#6E7A68]">
-              {personType === 'PJ'
-                ? 'Categorias: Contrato Social, Ficha Serasa e Outros'
-                : 'Upload de documentos de identificação, comprovantes e anexos'}
-            </span>
-          </div>
-
-          {/* Seletor Rápido de Upload por Categoria: Contrato Social, Ficha Serasa e Outros */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {categoriesList.map((cat) => {
-              const iconMap: Record<string, any> = {
-                'Contrato Social': FileText,
-                'Ficha Serasa': ShieldCheck,
-                Outros: Paperclip,
-              }
-              const CatIcon = iconMap[cat] || Paperclip
-              return (
-                <div
-                  key={cat}
-                  className="p-4 rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] hover:border-[#8FB887] hover:bg-[#F2F7F0] transition-all text-center flex flex-col justify-between items-center gap-2"
-                >
-                  <CatIcon className="h-6 w-6 text-[#5B8C51]" />
-                  <div>
-                    <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
-                    <p className="text-[10px] text-[#6E7A68]">
-                      {cat === 'Contrato Social' &&
-                        'Contrato Social, Estatuto ou Requerimento de Empresário'}
-                      {cat === 'Ficha Serasa' && 'Consulta Serasa, Experian ou Bureau de Crédito'}
-                      {cat === 'Outros' &&
-                        'Boletos, notas fiscais, XMLs, fotos e outros comprovantes'}
-                    </p>
-                  </div>
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-semibold transition-all">
-                    <Upload className="h-3.5 w-3.5" />
-                    Anexar {cat}
-                    <input
-                      type="file"
-                      multiple
-                      className="hidden"
-                      onChange={(e) => handleFileChange(e, cat)}
-                    />
-                  </label>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Anexos Existentes Agrupados */}
-          {existingAttachments.length > 0 && clientRecord && (
-            <div className="space-y-3 pt-2">
-              <h3 className="text-xs font-semibold text-[#22301E]">Arquivos já anexados:</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {existingAttachments.map((file) => {
-                  const cat = getExistingCategory(file)
-                  return (
-                    <div
-                      key={file}
-                      className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shrink-0 ${
-                            cat === 'Contrato Social'
-                              ? 'bg-[#E5F2E1] text-[#3F6B37]'
-                              : cat === 'Ficha Serasa'
-                                ? 'bg-[#E8EFFB] text-[#2952A3]'
-                                : 'bg-[#FEF3D6] text-[#8F6306]'
-                          }`}
-                        >
-                          {cat}
-                        </span>
-                        <a
-                          href={getClientAttachmentUrl(clientRecord, file)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[#22301E] hover:text-[#3F6B37] hover:underline truncate max-w-[170px] font-medium"
-                          title={file}
-                        >
-                          {file}
-                        </a>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeExistingAttachment(file)}
-                        className="text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md shrink-0"
-                        title="Remover anexo"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )
-                })}
+        {/* SEÇÃO DE ANEXOS: ITEM 8/9 EM PJ OU ITEM 5 EM PF (Respeita canViewFiles / canDeleteFiles) */}
+        {canViewFiles && (
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
+              <div className="flex items-center gap-2.5">
+                <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  {personType === 'PJ'
+                    ? '8. Anexos e Documentos (Contrato Social, Ficha Serasa e Outros)'
+                    : '5. Anexos e Documentos'}
+                </h2>
               </div>
+              <span className="text-[11px] text-[#6E7A68]">
+                {personType === 'PJ'
+                  ? 'Categorias: Contrato Social, Ficha Serasa e Outros'
+                  : 'Upload de documentos de identificação, comprovantes e anexos'}
+              </span>
             </div>
-          )}
 
-          {/* Novos Arquivos Aguardando Salvar */}
-          {stagedFiles.length > 0 && (
-            <div className="space-y-3 pt-2">
-              <h3 className="text-xs font-semibold text-[#5B8C51]">
-                Novos arquivos a serem salvos:
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {stagedFiles.map((staged, idx) => (
+            {/* Seletor Rápido de Upload por Categoria: Contrato Social, Ficha Serasa e Outros */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {categoriesList.map((cat) => {
+                const iconMap: Record<string, any> = {
+                  'Contrato Social': FileText,
+                  'Ficha Serasa': ShieldCheck,
+                  Outros: Paperclip,
+                }
+                const CatIcon = iconMap[cat] || Paperclip
+                return (
                   <div
-                    key={idx}
-                    className="flex items-center justify-between p-3 rounded-xl bg-[#EDF4E9] border border-[#8FB887] text-xs gap-2"
+                    key={cat}
+                    className="p-4 rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] hover:border-[#8FB887] hover:bg-[#F2F7F0] transition-all text-center flex flex-col justify-between items-center gap-2"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-[#22301E]">{staged.file.name}</p>
+                    <CatIcon className="h-6 w-6 text-[#5B8C51]" />
+                    <div>
+                      <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
                       <p className="text-[10px] text-[#6E7A68]">
-                        {(staged.file.size / 1024).toFixed(0)} KB
+                        {cat === 'Contrato Social' &&
+                          'Contrato Social, Estatuto ou Requerimento de Empresário'}
+                        {cat === 'Ficha Serasa' && 'Consulta Serasa, Experian ou Bureau de Crédito'}
+                        {cat === 'Outros' &&
+                          'Boletos, notas fiscais, XMLs, fotos e outros comprovantes'}
                       </p>
                     </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Select
-                        value={staged.category}
-                        onValueChange={(val: AttachmentCategory) => updateStagedCategory(idx, val)}
-                      >
-                        <SelectTrigger className="h-7 w-32 text-[11px] rounded-lg bg-white border-[#8FB887]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl border-[#DCE8D6]">
-                          <SelectItem value="Contrato Social">Contrato Social</SelectItem>
-                          <SelectItem value="Ficha Serasa">Ficha Serasa</SelectItem>
-                          <SelectItem value="Outros">Outros</SelectItem>
-                        </SelectContent>
-                      </Select>
-
-                      <button
-                        type="button"
-                        onClick={() => removeStagedFile(idx)}
-                        className="text-[#C76A5A] hover:bg-white p-1 rounded-md"
-                        title="Cancelar envio"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-semibold transition-all">
+                      <Upload className="h-3.5 w-3.5" />
+                      Anexar {cat}
+                      <input
+                        type="file"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => handleFileChange(e, cat)}
+                      />
+                    </label>
                   </div>
-                ))}
-              </div>
+                )
+              })}
             </div>
-          )}
-        </div>
+
+            {/* Anexos Existentes Agrupados */}
+            {existingAttachments.length > 0 && clientRecord && (
+              <div className="space-y-3 pt-2">
+                <h3 className="text-xs font-semibold text-[#22301E]">Arquivos já anexados:</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {existingAttachments.map((file) => {
+                    const cat = getExistingCategory(file)
+                    return (
+                      <div
+                        key={file}
+                        className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shrink-0 ${
+                              cat === 'Contrato Social'
+                                ? 'bg-[#E5F2E1] text-[#3F6B37]'
+                                : cat === 'Ficha Serasa'
+                                  ? 'bg-[#E8EFFB] text-[#2952A3]'
+                                  : 'bg-[#FEF3D6] text-[#8F6306]'
+                            }`}
+                          >
+                            {cat}
+                          </span>
+                          <a
+                            href={getClientAttachmentUrl(clientRecord, file)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#22301E] hover:text-[#3F6B37] hover:underline truncate max-w-[170px] font-medium"
+                            title={file}
+                          >
+                            {file}
+                          </a>
+                        </div>
+                        {canDeleteFiles && (
+                          <button
+                            type="button"
+                            onClick={() => removeExistingAttachment(file)}
+                            className="text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md shrink-0"
+                            title="Remover anexo"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Novos Arquivos Aguardando Salvar */}
+            {stagedFiles.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <h3 className="text-xs font-semibold text-[#5B8C51]">
+                  Novos arquivos a serem salvos:
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {stagedFiles.map((staged, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-3 rounded-xl bg-[#EDF4E9] border border-[#8FB887] text-xs gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-[#22301E]">{staged.file.name}</p>
+                        <p className="text-[10px] text-[#6E7A68]">
+                          {(staged.file.size / 1024).toFixed(0)} KB
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Select
+                          value={staged.category}
+                          onValueChange={(val: AttachmentCategory) =>
+                            updateStagedCategory(idx, val)
+                          }
+                        >
+                          <SelectTrigger className="h-7 w-32 text-[11px] rounded-lg bg-white border-[#8FB887]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6]">
+                            <SelectItem value="Contrato Social">Contrato Social</SelectItem>
+                            <SelectItem value="Ficha Serasa">Ficha Serasa</SelectItem>
+                            <SelectItem value="Outros">Outros</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <button
+                          type="button"
+                          onClick={() => removeStagedFile(idx)}
+                          className="text-[#C76A5A] hover:bg-white p-1 rounded-md"
+                          title="Cancelar envio"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* BARRA DE AÇÕES DO FIM DA FOLHA */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-[#DCE8D6]">

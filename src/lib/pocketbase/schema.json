@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T16:36:05.794Z",
+  "generatedAt": "2026-10-16T16:54:20.190Z",
   "collections": [
     {
       "name": "users",
@@ -1754,6 +1754,18 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "can_view_files",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete_files",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_menu_perm_role_key ON menu_permissions (role, menu_key)"]
@@ -1879,11 +1891,560 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "can_view_files",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete_files",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_dept_perm_dept_module ON department_permissions (department, module_key)",
         "CREATE INDEX idx_dept_perm_dept ON department_permissions (department)"
+      ]
+    },
+    {
+      "name": "collaborator_groups",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "members",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_collab_groups_name ON collaborator_groups (name)"]
+    },
+    {
+      "name": "group_permissions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "collaborator_groups"
+        },
+        {
+          "name": "module_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "module_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_add",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_update",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_configure",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "visible_in_sidebar",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_values",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_with_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_without_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_payable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_receivable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_payment_terms",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_files",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete_files",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_group_perm_group_module ON group_permissions (\"group\", module_key)",
+        "CREATE INDEX idx_group_perm_group ON group_permissions (\"group\")"
+      ]
+    },
+    {
+      "name": "webdesk_tickets",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "ticket_number",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ticket_seq",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Baixa", "Média", "Alta", "Urgente"]
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "TI/Sistema",
+            "Manutenção",
+            "Administrativo",
+            "Comercial",
+            "Financeiro",
+            "Produção",
+            "Outros"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "Aberto",
+            "Em atendimento",
+            "Aguardando solicitante",
+            "Resolvido",
+            "Fechado"
+          ]
+        },
+        {
+          "name": "target_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["collaborator", "department", "group"]
+        },
+        {
+          "name": "target_collaborator",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "target_department",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "departments"
+        },
+        {
+          "name": "target_group",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "collaborator_groups"
+        },
+        {
+          "name": "assigned_collaborator",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "assigned_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "assigned_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "updated_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "updated_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resolved_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "closed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_ticket_num ON webdesk_tickets (ticket_number)",
+        "CREATE INDEX idx_ticket_status ON webdesk_tickets (status)",
+        "CREATE INDEX idx_ticket_priority ON webdesk_tickets (priority)",
+        "CREATE INDEX idx_ticket_created_by ON webdesk_tickets (created_by_email)"
+      ]
+    },
+    {
+      "name": "webdesk_replies",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "ticket",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "webdesk_tickets"
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "author_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "author_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "author_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_internal_note",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status_changed_to",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_replies_ticket ON webdesk_replies (ticket, created ASC)"]
+    },
+    {
+      "name": "system_changes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "priority",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Baixa", "Média", "Alta", "Urgente"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["Registrada", "Em análise", "Em desenvolvimento", "Concluída"]
+        },
+        {
+          "name": "module_target",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "author_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "author_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_syschanges_status ON system_changes (status)",
+        "CREATE INDEX idx_syschanges_created ON system_changes (created DESC)"
       ]
     }
   ]

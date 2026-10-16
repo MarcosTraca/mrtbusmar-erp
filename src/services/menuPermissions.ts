@@ -19,6 +19,29 @@ export interface DepartmentPermissionModel extends RecordModel {
   can_settle_payable?: boolean
   can_settle_receivable?: boolean
   can_view_payment_terms?: boolean
+  can_view_files?: boolean
+  can_delete_files?: boolean
+}
+
+export interface GroupPermissionModel extends RecordModel {
+  group: string // ID do grupo (collaborator_groups)
+  module_key: string
+  module_name: string
+  description?: string
+  can_view: boolean
+  can_add: boolean
+  can_update: boolean
+  can_delete: boolean
+  can_configure: boolean
+  visible_in_sidebar: boolean
+  can_view_values?: boolean
+  can_print_with_value?: boolean
+  can_print_without_value?: boolean
+  can_settle_payable?: boolean
+  can_settle_receivable?: boolean
+  can_view_payment_terms?: boolean
+  can_view_files?: boolean
+  can_delete_files?: boolean
 }
 
 export interface MenuPermissionModel extends RecordModel {
@@ -41,6 +64,8 @@ export interface MenuPermissionModel extends RecordModel {
   can_settle_payable?: boolean
   can_settle_receivable?: boolean
   can_view_payment_terms?: boolean
+  can_view_files?: boolean
+  can_delete_files?: boolean
 }
 
 export interface ModuleDefinition {
@@ -117,6 +142,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Permite gerenciar o cadastro da equipe de vendedores, operadores, cargos e departamentos.',
   },
+  {
+    key: 'webdesk',
+    name: 'Webdesk',
+    path: '/webdesk',
+    description:
+      'Central de chamados e solicitações internas entre colaboradores, departamentos e grupos.',
+  },
 ]
 
 export const APP_MENUS = [
@@ -129,12 +161,20 @@ export const APP_MENUS = [
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'dizeres', name: 'Dizeres dos Documentos', path: '/dizeres' },
+  { key: 'webdesk', name: 'Webdesk (Chamados Internos)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Produção (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
   { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },
+  { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },
+  {
+    key: 'alteracoes_sistema',
+    name: 'Alterações do Sistema (Sistema)',
+    path: '/alteracoes-sistema',
+  },
   { key: 'formas_pagamento', name: 'Formas de Pagamento (Sistema)', path: '/formas-pagamento' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
+  { key: 'dizeres', name: 'Dizeres dos Documentos (Sistema)', path: '/dizeres' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
 ] as const
 
@@ -197,6 +237,8 @@ export async function saveDepartmentPermission(item: {
   can_settle_payable?: boolean
   can_settle_receivable?: boolean
   can_view_payment_terms?: boolean
+  can_view_files?: boolean
+  can_delete_files?: boolean
 }): Promise<DepartmentPermissionModel> {
   const existing = await pb
     .collection('department_permissions')
@@ -284,6 +326,8 @@ export interface ModulePermissionRule {
   can_settle_payable: boolean
   can_settle_receivable: boolean
   can_view_payment_terms: boolean
+  can_view_files: boolean
+  can_delete_files: boolean
 }
 
 export interface ResolvedPermissions {
@@ -297,6 +341,8 @@ export interface ResolvedPermissions {
   canSettlePayable: boolean
   canSettleReceivable: boolean
   canViewPaymentTerms: boolean
+  canViewFiles: boolean
+  canDeleteFiles: boolean
 }
 
 /**
@@ -318,6 +364,8 @@ export function getAdminFullPermissions(): ResolvedPermissions {
       can_settle_payable: true,
       can_settle_receivable: true,
       can_view_payment_terms: true,
+      can_view_files: true,
+      can_delete_files: true,
     }
   }
   return {
@@ -330,6 +378,8 @@ export function getAdminFullPermissions(): ResolvedPermissions {
     canSettlePayable: true,
     canSettleReceivable: true,
     canViewPaymentTerms: true,
+    canViewFiles: true,
+    canDeleteFiles: true,
   }
 }
 
@@ -393,6 +443,9 @@ export async function resolveUserPermissions(
             found.can_view_payment_terms !== undefined
               ? Boolean(found.can_view_payment_terms)
               : true,
+          can_view_files: found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
+          can_delete_files:
+            found.can_delete_files !== undefined ? Boolean(found.can_delete_files) : true,
         }
       } else {
         // Padrão permissivo se módulo não estiver cadastrado no depto ainda
@@ -409,6 +462,8 @@ export async function resolveUserPermissions(
           can_settle_payable: false,
           can_settle_receivable: false,
           can_view_payment_terms: true,
+          can_view_files: true,
+          can_delete_files: true,
         }
       }
     }
@@ -458,6 +513,8 @@ export async function resolveUserPermissions(
       canSettlePayable,
       canSettleReceivable,
       canViewPaymentTerms,
+      canViewFiles: Object.values(modules).some((m) => m.can_view_files),
+      canDeleteFiles: Object.values(modules).some((m) => m.can_delete_files),
     }
   }
 
@@ -493,6 +550,9 @@ export async function resolveUserPermissions(
             found.can_view_payment_terms !== undefined
               ? Boolean(found.can_view_payment_terms)
               : true,
+          can_view_files: found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
+          can_delete_files:
+            found.can_delete_files !== undefined ? Boolean(found.can_delete_files) : true,
         }
       } else {
         modules[m.key] = {
@@ -508,6 +568,8 @@ export async function resolveUserPermissions(
           can_settle_payable: false,
           can_settle_receivable: false,
           can_view_payment_terms: true,
+          can_view_files: true,
+          can_delete_files: true,
         }
       }
     }
@@ -527,6 +589,8 @@ export async function resolveUserPermissions(
         can_settle_payable: false,
         can_settle_receivable: false,
         can_view_payment_terms: true,
+        can_view_files: true,
+        can_delete_files: true,
       }
     }
   }
@@ -542,6 +606,62 @@ export async function resolveUserPermissions(
     canSettlePayable: finMod?.can_settle_payable ?? false,
     canSettleReceivable: finMod?.can_settle_receivable ?? false,
     canViewPaymentTerms: Object.values(modules).some((m) => m.can_view_payment_terms),
+    canViewFiles: Object.values(modules).some((m) => m.can_view_files),
+    canDeleteFiles: Object.values(modules).some((m) => m.can_delete_files),
+  }
+}
+
+/**
+ * Busca todas as permissões configuradas para um grupo específico.
+ */
+export async function getGroupPermissions(groupId: string): Promise<GroupPermissionModel[]> {
+  if (!groupId) return []
+  try {
+    const list = await pb.collection('group_permissions').getFullList<GroupPermissionModel>({
+      filter: `group = '${groupId}'`,
+      sort: 'module_key',
+    })
+    return list
+  } catch (err) {
+    console.error('Erro ao buscar permissões do grupo:', err)
+    return []
+  }
+}
+
+/**
+ * Salva ou atualiza a permissão de um módulo para um determinado grupo.
+ */
+export async function saveGroupPermission(item: {
+  group: string
+  module_key: string
+  module_name: string
+  description?: string
+  can_view: boolean
+  can_add: boolean
+  can_update: boolean
+  can_delete: boolean
+  can_configure: boolean
+  visible_in_sidebar: boolean
+  can_view_values?: boolean
+  can_print_with_value?: boolean
+  can_print_without_value?: boolean
+  can_settle_payable?: boolean
+  can_settle_receivable?: boolean
+  can_view_payment_terms?: boolean
+  can_view_files?: boolean
+  can_delete_files?: boolean
+}): Promise<GroupPermissionModel> {
+  const existing = await pb.collection('group_permissions').getFullList<GroupPermissionModel>({
+    filter: `group = '${item.group}' && module_key = '${item.module_key}'`,
+    limit: 1,
+  })
+
+  if (existing.length > 0) {
+    return await pb
+      .collection('group_permissions')
+      .update<GroupPermissionModel>(existing[0].id, item)
+  } else {
+    return await pb.collection('group_permissions').create<GroupPermissionModel>(item)
   }
 }
 

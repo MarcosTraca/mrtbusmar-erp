@@ -35,6 +35,9 @@ import StatusComercial from '@/pages/StatusComercial'
 import { MinhaEmpresa } from '@/pages/MinhaEmpresa'
 import { Permissoes } from '@/pages/Permissoes'
 import { Dizeres } from '@/pages/Dizeres'
+import Grupos from '@/pages/Grupos'
+import Webdesk from '@/pages/Webdesk'
+import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
@@ -89,6 +92,9 @@ const App = () => (
                 <Route path="/minha-empresa" element={<MinhaEmpresa />} />
                 <Route path="/permissoes" element={<Permissoes />} />
                 <Route path="/dizeres" element={<Dizeres />} />
+                <Route path="/grupos" element={<Grupos />} />
+                <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
+                <Route path="/webdesk" element={<Webdesk />} />
                 <Route path="/itens" element={<Itens />} />
                 <Route path="/itens/novo" element={<ItemForm />} />
                 <Route path="/itens/:id" element={<ItemForm />} />

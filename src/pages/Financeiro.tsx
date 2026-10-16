@@ -115,6 +115,8 @@ export default function Financeiro() {
     canViewValues,
     canSettlePayable,
     canSettleReceivable,
+    canViewFiles,
+    canDeleteFiles,
     isAdmin,
   } = useModulePermission('financeiro')
 
@@ -1256,34 +1258,40 @@ export default function Financeiro() {
                         </div>
                       </td>
 
-                      {/* Anexos */}
+                      {/* Anexos (Respeita canViewFiles) */}
                       <td className="py-4 px-4 whitespace-nowrap">
-                        {attachments.length > 0 ? (
-                          <div className="flex flex-col gap-1">
-                            {attachments.slice(0, 2).map((attName, idx) => {
-                              const meta = attachmentsMeta.find((m) => m.fileName === attName)
-                              const cat = meta?.category || 'Nota Fiscal'
-                              const url = getFinanceAttachmentUrl(entry, attName)
-                              return (
-                                <a
-                                  key={idx}
-                                  href={url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded-md"
-                                  title={`Abrir anexo: ${attName} (${cat})`}
-                                >
-                                  <Paperclip className="h-2.5 w-2.5" />
-                                  <span className="max-w-[90px] truncate">{cat}</span>
-                                </a>
-                              )
-                            })}
-                            {attachments.length > 2 && (
-                              <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96]">
-                                +{attachments.length - 2} outro(s)
-                              </span>
-                            )}
-                          </div>
+                        {canViewFiles ? (
+                          attachments.length > 0 ? (
+                            <div className="flex flex-col gap-1">
+                              {attachments.slice(0, 2).map((attName, idx) => {
+                                const meta = attachmentsMeta.find((m) => m.fileName === attName)
+                                const cat = meta?.category || 'Nota Fiscal'
+                                const url = getFinanceAttachmentUrl(entry, attName)
+                                return (
+                                  <a
+                                    key={idx}
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded-md"
+                                    title={`Abrir anexo: ${attName} (${cat})`}
+                                  >
+                                    <Paperclip className="h-2.5 w-2.5" />
+                                    <span className="max-w-[90px] truncate">{cat}</span>
+                                  </a>
+                                )
+                              })}
+                              {attachments.length > 2 && (
+                                <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96]">
+                                  +{attachments.length - 2} outro(s)
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">
+                              —
+                            </span>
+                          )
                         ) : (
                           <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">—</span>
                         )}
@@ -1707,114 +1715,118 @@ export default function Financeiro() {
                 />
               </div>
 
-              {/* ANEXOS POR TIPO: NOTA FISCAL, XML, BOLETO, OUTROS */}
-              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
-                    <Paperclip className="h-4 w-4 text-[#5B8C51]" />
-                    Anexos por Tipo (Nota Fiscal, XML, Boleto, Outros)
-                  </Label>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                    Formatos aceitos: PDF, XML, Imagens
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="w-full sm:w-44">
-                    <Select
-                      value={selectedFileCategory}
-                      onValueChange={(val: any) => setSelectedFileCategory(val)}
-                    >
-                      <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                        {ATTACHMENT_CATEGORIES.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+              {/* ANEXOS POR TIPO: NOTA FISCAL, XML, BOLETO, OUTROS (Respeita canViewFiles / canDeleteFiles) */}
+              {canViewFiles && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
+                      <Paperclip className="h-4 w-4 text-[#5B8C51]" />
+                      Anexos por Tipo (Nota Fiscal, XML, Boleto, Outros)
+                    </Label>
+                    <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                      Formatos aceitos: PDF, XML, Imagens
+                    </span>
                   </div>
 
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="w-full sm:w-44">
+                      <Select
+                        value={selectedFileCategory}
+                        onValueChange={(val: any) => setSelectedFileCategory(val)}
+                      >
+                        <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                          {ATTACHMENT_CATEGORIES.map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Anexar como {selectedFileCategory}
-                  </Button>
-                </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={handleFileChange}
+                    />
 
-                {/* Lista de anexos existentes e pendentes */}
-                <div className="space-y-1.5 pt-1">
-                  {existingAttachments.map((attName, idx) => {
-                    const meta = existingAttachmentsMeta.find((m) => m.fileName === attName)
-                    const cat = meta?.category || 'Nota Fiscal'
-                    return (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Anexar como {selectedFileCategory}
+                    </Button>
+                  </div>
+
+                  {/* Lista de anexos existentes e pendentes */}
+                  <div className="space-y-1.5 pt-1">
+                    {existingAttachments.map((attName, idx) => {
+                      const meta = existingAttachmentsMeta.find((m) => m.fileName === attName)
+                      const cat = meta?.category || 'Nota Fiscal'
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#293526] text-[#3F6B37] dark:text-[#8FC982]">
+                              {cat}
+                            </span>
+                            <span className="truncate max-w-xs">{attName}</span>
+                          </div>
+                          {canDeleteFiles && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExistingAttachment(attName)}
+                              className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
+
+                    {pendingFiles.map((item, idx) => (
                       <div
-                        key={idx}
-                        className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs"
+                        key={`pending-${idx}`}
+                        className="flex items-center justify-between p-2 rounded-xl bg-[#EDF4E9]/60 dark:bg-[#232F21] border border-[#8FB887]/40 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#293526] text-[#3F6B37] dark:text-[#8FC982]">
-                            {cat}
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8C51] text-white">
+                            {item.category}
                           </span>
-                          <span className="truncate max-w-xs">{attName}</span>
+                          <span className="truncate max-w-xs">{item.file.name}</span>
+                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                            ({Math.round(item.file.size / 1024)} KB)
+                          </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleRemoveExistingAttachment(attName)}
+                          onClick={() => handleRemovePendingFile(idx)}
                           className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                    )
-                  })}
+                    ))}
 
-                  {pendingFiles.map((item, idx) => (
-                    <div
-                      key={`pending-${idx}`}
-                      className="flex items-center justify-between p-2 rounded-xl bg-[#EDF4E9]/60 dark:bg-[#232F21] border border-[#8FB887]/40 text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8C51] text-white">
-                          {item.category}
-                        </span>
-                        <span className="truncate max-w-xs">{item.file.name}</span>
-                        <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                          ({Math.round(item.file.size / 1024)} KB)
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePendingFile(idx)}
-                        className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-
-                  {existingAttachments.length === 0 && pendingFiles.length === 0 && (
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
-                      Nenhum anexo inserido neste lançamento.
-                    </p>
-                  )}
+                    {existingAttachments.length === 0 && pendingFiles.length === 0 && (
+                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
+                        Nenhum anexo inserido neste lançamento.
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <DialogFooter className="pt-2">

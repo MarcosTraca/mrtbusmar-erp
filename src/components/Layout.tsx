@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
-import { useAuth } from '@/hooks/use-auth'
+import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
 import {
   LayoutDashboard,
@@ -29,7 +29,11 @@ import {
   Settings,
   Sun,
   Moon,
+  LifeBuoy,
+  Users2,
+  FileCode2,
 } from 'lucide-react'
+import { pb } from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import {
   isUserAdmin,
@@ -45,6 +49,35 @@ export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
+  const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
+
+  // Badge de chamados do Webdesk
+  useEffect(() => {
+    let active = true
+    const fetchBadge = async () => {
+      try {
+        const email = user?.email || ''
+        const filter = email
+          ? `(status = 'Aberto' || status = 'Em atendimento' || status = 'Aguardando solicitante') && (created_by_email = '${email}' || assigned_name ~ '${user?.name || ''}')`
+          : `(status = 'Aberto' || status = 'Em atendimento')`
+        const list = await pb.collection('webdesk_tickets').getList(1, 1, {
+          filter,
+          fields: 'id',
+        })
+        if (active) {
+          setPendingWebdeskCount(list.totalItems)
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+    fetchBadge()
+    const timer = setInterval(fetchBadge, 30000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [user?.email, user?.name])
 
   const handleSignOut = () => {
     signOut()
@@ -80,15 +113,23 @@ export default function Layout() {
     { key: 'itens', name: 'Itens', path: '/itens', icon: Package },
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
-    { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
+    {
+      key: 'webdesk',
+      name: 'Webdesk',
+      path: '/webdesk',
+      icon: LifeBuoy,
+      badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
+    },
   ].filter((item) => isMenuVisible(item.key))
 
   // Pasta Sistema (itens administrativos agrupados)
+  // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema
   const sistemaNavItems = [
     { key: 'tipos_producao', name: 'Tipo de Produção', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     { key: 'colaboradores', name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
+    { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
       key: 'formas_pagamento',
       name: 'Formas de Pagamento',
@@ -96,6 +137,13 @@ export default function Layout() {
       icon: CreditCard,
     },
     { key: 'minha_empresa', name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
+    { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
+    {
+      key: 'alteracoes_sistema',
+      name: 'Alterações do Sistema',
+      path: '/alteracoes-sistema',
+      icon: FileCode2,
+    },
     { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
   ].filter((item) => isMenuVisible(item.key))
 
@@ -129,6 +177,9 @@ export default function Layout() {
     if (path.startsWith('/busca')) return 'Busca & Filtros Globais'
     if (path.startsWith('/minha-empresa')) return 'Minha Empresa'
     if (path.startsWith('/dizeres')) return 'Dizeres dos Documentos'
+    if (path.startsWith('/grupos')) return 'Grupos de Colaboradores'
+    if (path.startsWith('/webdesk')) return 'Webdesk — Central de Chamados Internos'
+    if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
     if (path.startsWith('/permissoes')) return 'Permissões de Acesso'
     return 'MRT Busmar'
   }
@@ -215,15 +266,22 @@ export default function Layout() {
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                    `flex items-center justify-between px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                       isActive
                         ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
                         : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
                     }`
                   }
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.name}</span>
+                  <div className="flex items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.name}</span>
+                  </div>
+                  {item.badge !== undefined && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C76A5A] text-white">
+                      {item.badge}
+                    </span>
+                  )}
                 </NavLink>
               )
             })}
@@ -294,7 +352,7 @@ export default function Layout() {
               </div>
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
-                  {user?.name || user?.email || 'Operador'}
+                  {formatDisplayName(user)}
                 </span>
                 <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
                   {user?.email}

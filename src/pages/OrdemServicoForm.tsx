@@ -78,6 +78,8 @@ export function OrdemServicoForm() {
     canPrintWithValue,
     canPrintWithoutValue,
     canViewPaymentTerms,
+    canViewFiles,
+    canDeleteFiles,
   } = useModulePermission('ordens_servico')
 
   const isEditing = Boolean(id && id !== 'novo')
@@ -1303,194 +1305,205 @@ export function OrdemServicoForm() {
           )}
         </div>
 
-        {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-          <div className="border-b border-[#EDF4E9] pb-3">
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              5. Documentos e Arquivos Anexados
-            </h2>
-            <p className="text-xs text-[#6E7A68]">
-              Três blocos independentes para desenhos industriais, pedidos e outros arquivos
-            </p>
+        {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
+        {canViewFiles && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+            <div className="border-b border-[#EDF4E9] pb-3">
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                5. Documentos e Arquivos Anexados
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Três blocos independentes para desenhos industriais, pedidos e outros arquivos
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {/* Bloco 1: Desenhos */}
+              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                    <h3 className="font-bold text-xs text-[#22301E]">
+                      Anexar desenhos (DWG/DXF/PDF)
+                    </h3>
+                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                      {drawingsAttachments.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 pt-3 min-h-[90px]">
+                    {drawingsAttachments.length === 0 ? (
+                      <p className="text-[11px] text-[#6E7A68] italic py-2">
+                        Nenhum projeto ou desenho técnico anexado.
+                      </p>
+                    ) : (
+                      drawingsAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                            <span className="truncate font-mono text-[11px]">{att.name}</span>
+                          </div>
+                          {canDeleteFiles && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachment('drawings', att.id)}
+                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                              title="Remover anexo"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    ref={drawingsInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleUploadGroup('drawings', e)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => drawingsInputRef.current?.click()}
+                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />+ Anexar Desenhos
+                  </Button>
+                </div>
+              </div>
+
+              {/* Bloco 2: Pedido de compra e nota */}
+              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                    <h3 className="font-bold text-xs text-[#22301E]">
+                      Anexar Pedido de Compra e Nota
+                    </h3>
+                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                      {fiscalAttachments.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 pt-3 min-h-[90px]">
+                    {fiscalAttachments.length === 0 ? (
+                      <p className="text-[11px] text-[#6E7A68] italic py-2">
+                        Nenhum pedido de compra ou NF anexada.
+                      </p>
+                    ) : (
+                      fiscalAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
+                            <span className="truncate font-mono text-[11px]">{att.name}</span>
+                          </div>
+                          {canDeleteFiles && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
+                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                              title="Remover anexo"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    ref={fiscalInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleUploadGroup('fiscal_orders', e)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fiscalInputRef.current?.click()}
+                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
+                  </Button>
+                </div>
+              </div>
+
+              {/* Bloco 3: Outros */}
+              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                <div>
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                    <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
+                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                      {otherAttachments.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 pt-3 min-h-[90px]">
+                    {otherAttachments.length === 0 ? (
+                      <p className="text-[11px] text-[#6E7A68] italic py-2">
+                        Nenhum outro documento inserido.
+                      </p>
+                    ) : (
+                      otherAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
+                            <span className="truncate font-mono text-[11px]">{att.name}</span>
+                          </div>
+                          {canDeleteFiles && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAttachment('others', att.id)}
+                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
+                              title="Remover anexo"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    ref={othersInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handleUploadGroup('others', e)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => othersInputRef.current?.click()}
+                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />+ Anexar Outros
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Bloco 1: Desenhos */}
-            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                  <h3 className="font-bold text-xs text-[#22301E]">
-                    Anexar desenhos (DWG/DXF/PDF)
-                  </h3>
-                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                    {drawingsAttachments.length}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 pt-3 min-h-[90px]">
-                  {drawingsAttachments.length === 0 ? (
-                    <p className="text-[11px] text-[#6E7A68] italic py-2">
-                      Nenhum projeto ou desenho técnico anexado.
-                    </p>
-                  ) : (
-                    drawingsAttachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate font-mono text-[11px]">{att.name}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAttachment('drawings', att.id)}
-                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <input
-                  ref={drawingsInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleUploadGroup('drawings', e)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => drawingsInputRef.current?.click()}
-                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />+ Anexar Desenhos
-                </Button>
-              </div>
-            </div>
-
-            {/* Bloco 2: Pedido de compra e nota */}
-            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                  <h3 className="font-bold text-xs text-[#22301E]">
-                    Anexar Pedido de Compra e Nota
-                  </h3>
-                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                    {fiscalAttachments.length}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 pt-3 min-h-[90px]">
-                  {fiscalAttachments.length === 0 ? (
-                    <p className="text-[11px] text-[#6E7A68] italic py-2">
-                      Nenhum pedido de compra ou NF anexada.
-                    </p>
-                  ) : (
-                    fiscalAttachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                          <span className="truncate font-mono text-[11px]">{att.name}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
-                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <input
-                  ref={fiscalInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleUploadGroup('fiscal_orders', e)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => fiscalInputRef.current?.click()}
-                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
-                </Button>
-              </div>
-            </div>
-
-            {/* Bloco 3: Outros */}
-            <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-              <div>
-                <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                  <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
-                  <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                    {otherAttachments.length}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 pt-3 min-h-[90px]">
-                  {otherAttachments.length === 0 ? (
-                    <p className="text-[11px] text-[#6E7A68] italic py-2">
-                      Nenhum outro documento inserido.
-                    </p>
-                  ) : (
-                    otherAttachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                          <span className="truncate font-mono text-[11px]">{att.name}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAttachment('others', att.id)}
-                          className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <input
-                  ref={othersInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleUploadGroup('others', e)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => othersInputRef.current?.click()}
-                  className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />+ Anexar Outros
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
 
         {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">

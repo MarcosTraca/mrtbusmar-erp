@@ -9,6 +9,33 @@ export interface User extends RecordModel {
   theme_preference?: 'light' | 'dark'
 }
 
+export function formatDisplayName(user: User | null | undefined): string {
+  if (!user) return 'Usuário'
+  const email = (user.email || '').toLowerCase()
+  if (email === 'marcostraca@icloud.com') {
+    return 'Marcos Traça'
+  }
+  if (user.name && user.name.trim()) {
+    const raw = user.name.trim()
+    if (raw.toLowerCase() === 'marcostraca' || raw.toLowerCase() === 'marcos traca') {
+      return 'Marcos Traça'
+    }
+    return raw
+  }
+  const emailPart = user.email?.split('@')[0]?.replace(/[._]/g, ' ') || 'Usuário'
+  if (emailPart.toLowerCase() === 'marcostraca') {
+    return 'Marcos Traça'
+  }
+  return emailPart
+}
+
+function normalizeUserRecord(record: any): User | null {
+  if (!record) return null
+  const u = { ...record } as User
+  u.name = formatDisplayName(u)
+  return u
+}
+
 export interface AuthContextType {
   user: User | null
   token: string | null
@@ -27,7 +54,7 @@ export interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(pb.authStore.record as User | null)
+  const [user, setUser] = useState<User | null>(normalizeUserRecord(pb.authStore.record))
   const [token, setToken] = useState<string | null>(pb.authStore.token || null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
 
@@ -35,12 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Escuta mudanças de autenticação
     const unsubscribe = pb.authStore.onChange((newToken, newModel) => {
       setToken(newToken || null)
-      setUser(newModel as User | null)
+      setUser(normalizeUserRecord(newModel))
     })
 
     // Checa se o token atual é válido
     if (pb.authStore.isValid && pb.authStore.record) {
-      setUser(pb.authStore.record as User)
+      setUser(normalizeUserRecord(pb.authStore.record))
       setToken(pb.authStore.token)
     } else {
       setUser(null)
@@ -56,9 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     try {
       const authData = await pb.collection('users').authWithPassword(email, password)
-      setUser(authData.record as User)
+      const norm = normalizeUserRecord(authData.record)
+      setUser(norm)
       setToken(authData.token)
-      return { error: null, user: authData.record as User }
+      return { error: null, user: norm as User }
     } catch (error) {
       return { error }
     }

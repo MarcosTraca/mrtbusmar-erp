@@ -1,0 +1,173 @@
+import { pb } from '@/lib/pocketbase/client'
+import type { RecordModel } from 'pocketbase'
+
+export type TicketPriority = 'Baixa' | 'Média' | 'Alta' | 'Urgente'
+export type TicketStatus =
+  | 'Aberto'
+  | 'Em atendimento'
+  | 'Aguardando solicitante'
+  | 'Resolvido'
+  | 'Fechado'
+export type TicketCategory =
+  | 'TI/Sistema'
+  | 'Manutenção'
+  | 'Administrativo'
+  | 'Comercial'
+  | 'Financeiro'
+  | 'Produção'
+  | 'Outros'
+
+export interface WebdeskTicketModel extends RecordModel {
+  ticket_number: string
+  ticket_seq?: number
+  title: string
+  description?: string
+  priority: TicketPriority
+  category: TicketCategory
+  status: TicketStatus
+  target_type?: 'collaborator' | 'department' | 'group'
+  target_collaborator?: string
+  target_department?: string
+  target_group?: string
+  assigned_collaborator?: string
+  assigned_user?: string
+  assigned_name?: string
+  created_by_user?: string
+  created_by_name?: string
+  created_by_email?: string
+  updated_by_user?: string
+  updated_by_name?: string
+  resolved_at?: string
+  closed_at?: string
+  expand?: {
+    target_collaborator?: RecordModel
+    target_department?: RecordModel
+    target_group?: RecordModel
+  }
+}
+
+export interface WebdeskReplyModel extends RecordModel {
+  ticket: string
+  message: string
+  author_user?: string
+  author_name: string
+  author_email?: string
+  is_internal_note?: boolean
+  status_changed_to?: string
+}
+
+export interface WebdeskTicketInput {
+  title: string
+  description?: string
+  priority: TicketPriority
+  category: TicketCategory
+  target_type?: 'collaborator' | 'department' | 'group'
+  target_collaborator?: string
+  target_department?: string
+  target_group?: string
+  assigned_name?: string
+  created_by_name?: string
+  created_by_email?: string
+}
+
+export async function getNextTicketNumber(): Promise<{ number: string; seq: number }> {
+  try {
+    const last = await pb.collection('webdesk_tickets').getList<WebdeskTicketModel>(1, 1, {
+      sort: '-ticket_seq',
+    })
+    const lastSeq = last.items[0]?.ticket_seq || 0
+    const nextSeq = lastSeq + 1
+    const number = `WD-${String(nextSeq).padStart(4, '0')}`
+    return { number, seq: nextSeq }
+  } catch (_) {
+    return { number: `WD-${Date.now().toString().slice(-4)}`, seq: 1 }
+  }
+}
+
+export async function getWebdeskTickets(filter?: string): Promise<WebdeskTicketModel[]> {
+  try {
+    return await pb.collection('webdesk_tickets').getFullList<WebdeskTicketModel>({
+      filter: filter || '',
+      sort: '-created',
+      expand: 'target_collaborator,target_department,target_group',
+    })
+  } catch (err) {
+    console.error('Erro ao buscar chamados webdesk:', err)
+    return []
+  }
+}
+
+export async function getWebdeskTicketById(id: string): Promise<WebdeskTicketModel | null> {
+  try {
+    return await pb.collection('webdesk_tickets').getOne<WebdeskTicketModel>(id, {
+      expand: 'target_collaborator,target_department,target_group',
+    })
+  } catch (err) {
+    console.error('Erro ao buscar chamado:', err)
+    return null
+  }
+}
+
+export async function createWebdeskTicket(input: WebdeskTicketInput): Promise<WebdeskTicketModel> {
+  const { number, seq } = await getNextTicketNumber()
+  const data = {
+    ticket_number: number,
+    ticket_seq: seq,
+    title: input.title,
+    description: input.description,
+    priority: input.priority,
+    category: input.category,
+    status: 'Aberto',
+    target_type: input.target_type,
+    target_collaborator: input.target_collaborator || null,
+    target_department: input.target_department || null,
+    target_group: input.target_group || null,
+    assigned_name: input.assigned_name || '',
+    created_by_name: input.created_by_name || '',
+    created_by_email: input.created_by_email || '',
+  }
+  return await pb.collection('webdesk_tickets').create<WebdeskTicketModel>(data)
+}
+
+export async function updateWebdeskTicket(
+  id: string,
+  data: Partial<WebdeskTicketModel>,
+): Promise<WebdeskTicketModel> {
+  return await pb.collection('webdesk_tickets').update<WebdeskTicketModel>(id, data)
+}
+
+export async function getTicketReplies(ticketId: string): Promise<WebdeskReplyModel[]> {
+  try {
+    return await pb.collection('webdesk_replies').getFullList<WebdeskReplyModel>({
+      filter: `ticket = '${ticketId}'`,
+      sort: 'created',
+    })
+  } catch (err) {
+    console.error('Erro ao buscar respostas do chamado:', err)
+    return []
+  }
+}
+
+export async function addTicketReply(data: {
+  ticket: string
+  message: string
+  author_name: string
+  author_email?: string
+  status_changed_to?: string
+  is_internal_note?: boolean
+}): Promise<WebdeskReplyModel> {
+  const reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>(data)
+  if (data.status_changed_to) {
+    const updatePayload: Record<string, any> = {
+      status: data.status_changed_to,
+      updated_by_name: data.author_name,
+    }
+    if (data.status_changed_to === 'Resolvido') {
+      updatePayload.resolved_at = new Date().toISOString()
+    } else if (data.status_changed_to === 'Fechado') {
+      updatePayload.closed_at = new Date().toISOString()
+    }
+    await pb.collection('webdesk_tickets').update(data.ticket, updatePayload)
+  }
+  return reply
+}

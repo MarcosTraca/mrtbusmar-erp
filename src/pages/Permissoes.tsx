@@ -23,11 +23,15 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
+import { getCollaboratorGroups, type CollaboratorGroupModel } from '@/services/collaboratorGroups'
 import {
   MODULE_MENUS,
   getDepartmentPermissions,
   saveDepartmentPermission,
+  getGroupPermissions,
+  saveGroupPermission,
 } from '@/services/menuPermissions'
+import { Users2 } from 'lucide-react'
 
 interface ModuleCardState {
   module_key: string
@@ -45,6 +49,8 @@ interface ModuleCardState {
   can_settle_payable: boolean
   can_settle_receivable: boolean
   can_view_payment_terms: boolean
+  can_view_files: boolean
+  can_delete_files: boolean
   hasChanged?: boolean
 }
 
@@ -61,6 +67,8 @@ type PermissionActionKey =
   | 'can_settle_payable'
   | 'can_settle_receivable'
   | 'can_view_payment_terms'
+  | 'can_view_files'
+  | 'can_delete_files'
 
 interface ActionRowDef {
   key: PermissionActionKey
@@ -99,154 +107,255 @@ const BASE_ACTION_ROWS: ActionRowDef[] = [
     label: 'Visível no menu lateral',
     description: 'Exibe o atalho do módulo na barra de navegação',
   },
+  {
+    key: 'can_view_files',
+    label: 'Visualizar arquivos / anexos',
+    description: 'Permite ver e baixar a lista de arquivos e documentos anexados',
+  },
+  {
+    key: 'can_delete_files',
+    label: 'Excluir arquivos / anexos',
+    description: 'Permite remover arquivos e anexos inseridos nos cadastros e ordens',
+  },
 ]
 
 export function Permissoes() {
   const { toast } = useToast()
 
   const [departments, setDepartments] = useState<DepartmentModel[]>([])
+  const [groups, setGroups] = useState<CollaboratorGroupModel[]>([])
+  const [targetType, setTargetType] = useState<'department' | 'group'>('department')
   const [selectedDeptId, setSelectedDeptId] = useState<string>('')
+  const [selectedGroupId, setSelectedGroupId] = useState<string>('')
   const [loadingDepts, setLoadingDepts] = useState(true)
   const [loadingPerms, setLoadingPerms] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const [modulesState, setModulesState] = useState<ModuleCardState[]>([])
 
-  // 1. Carrega a lista de departamentos
+  // 1. Carrega departamentos e grupos
   useEffect(() => {
-    async function loadDepts() {
+    async function loadInitialData() {
       setLoadingDepts(true)
       try {
-        const list = await getDepartments()
-        setDepartments(list)
-        if (list.length > 0) {
+        const [deptList, groupList] = await Promise.all([getDepartments(), getCollaboratorGroups()])
+        setDepartments(deptList)
+        setGroups(groupList)
+        if (deptList.length > 0) {
           const preferred =
-            list.find((d) => d.name.toLowerCase().includes('comerc')) ||
-            list.find((d) => d.name.toLowerCase().includes('financ')) ||
-            list[0]
+            deptList.find((d) => d.name.toLowerCase().includes('comerc')) ||
+            deptList.find((d) => d.name.toLowerCase().includes('financ')) ||
+            deptList[0]
           setSelectedDeptId(preferred.id)
         }
+        if (groupList.length > 0) {
+          setSelectedGroupId(groupList[0].id)
+        }
       } catch (err: any) {
-        console.error('Erro ao carregar departamentos:', err)
+        console.error('Erro ao carregar dados:', err)
         toast({
-          title: 'Erro ao carregar departamentos',
-          description: err?.message || 'Falha ao buscar lista de departamentos.',
+          title: 'Erro ao carregar departamentos e grupos',
+          description: err?.message || 'Falha ao buscar cadastros.',
           variant: 'destructive',
         })
       } finally {
         setLoadingDepts(false)
       }
     }
-    loadDepts()
+    loadInitialData()
   }, [])
 
-  // 2. Carrega as permissões do departamento selecionado
-  const loadDepartmentPermissions = async (deptId: string) => {
-    if (!deptId) return
-    setLoadingPerms(true)
-    try {
-      const dbPerms = await getDepartmentPermissions(deptId)
+  // 2. Carrega as permissões do departamento ou do grupo selecionado
+  const loadTargetPermissions = async () => {
+    if (targetType === 'department') {
+      if (!selectedDeptId) return
+      setLoadingPerms(true)
+      try {
+        const dbPerms = await getDepartmentPermissions(selectedDeptId)
+        const selectedDept = departments.find((d) => d.id === selectedDeptId)
+        const deptName = (selectedDept?.name || '').toLowerCase()
+        const isAdminDept = deptName.includes('admin')
+        const isFinanceDept = deptName.includes('financ')
+        const isProducaoDept = deptName.includes('prod')
 
-      const selectedDept = departments.find((d) => d.id === deptId)
-      const deptName = (selectedDept?.name || '').toLowerCase()
-      const isAdminDept = deptName.includes('admin')
-      const isFinanceDept = deptName.includes('financ')
-      const isProducaoDept = deptName.includes('prod')
+        const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
+          const found = dbPerms.find((p) => p.module_key === mod.key)
+          if (found) {
+            return {
+              module_key: mod.key,
+              module_name: mod.name,
+              description: mod.description,
+              can_view: Boolean(found.can_view),
+              can_add: Boolean(found.can_add),
+              can_update: Boolean(found.can_update),
+              can_delete: Boolean(found.can_delete),
+              can_configure: Boolean(found.can_configure),
+              visible_in_sidebar: Boolean(found.visible_in_sidebar),
+              can_view_values:
+                found.can_view_values !== undefined
+                  ? Boolean(found.can_view_values)
+                  : !(isProducaoDept && (mod.key === 'ordens_servico' || mod.key === 'propostas')),
+              can_print_with_value:
+                found.can_print_with_value !== undefined
+                  ? Boolean(found.can_print_with_value)
+                  : !isProducaoDept,
+              can_print_without_value:
+                found.can_print_without_value !== undefined
+                  ? Boolean(found.can_print_without_value)
+                  : true,
+              can_settle_payable:
+                found.can_settle_payable !== undefined
+                  ? Boolean(found.can_settle_payable)
+                  : isAdminDept || isFinanceDept,
+              can_settle_receivable:
+                found.can_settle_receivable !== undefined
+                  ? Boolean(found.can_settle_receivable)
+                  : isAdminDept || isFinanceDept,
+              can_view_payment_terms:
+                found.can_view_payment_terms !== undefined
+                  ? Boolean(found.can_view_payment_terms)
+                  : !isProducaoDept,
+              can_view_files:
+                found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
+              can_delete_files:
+                found.can_delete_files !== undefined
+                  ? Boolean(found.can_delete_files)
+                  : isAdminDept || isFinanceDept,
+              hasChanged: false,
+            }
+          }
 
-      const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
-        const found = dbPerms.find((p) => p.module_key === mod.key)
-        if (found) {
+          let canView = true
+          let canAdd = true
+          let canUpdate = true
+          let canDelete = false
+          let canConfigure = false
+          let visibleInSidebar = true
+
+          if (isAdminDept) {
+            canDelete = true
+            canConfigure = true
+          } else if (isFinanceDept) {
+            canDelete = mod.key === 'financeiro' || mod.key === 'clientes'
+          }
+
           return {
             module_key: mod.key,
             module_name: mod.name,
             description: mod.description,
-            can_view: Boolean(found.can_view),
-            can_add: Boolean(found.can_add),
-            can_update: Boolean(found.can_update),
-            can_delete: Boolean(found.can_delete),
-            can_configure: Boolean(found.can_configure),
-            visible_in_sidebar: Boolean(found.visible_in_sidebar),
-            can_view_values:
-              found.can_view_values !== undefined
-                ? Boolean(found.can_view_values)
-                : !(isProducaoDept && (mod.key === 'ordens_servico' || mod.key === 'propostas')),
-            can_print_with_value:
-              found.can_print_with_value !== undefined
-                ? Boolean(found.can_print_with_value)
-                : !isProducaoDept,
-            can_print_without_value:
-              found.can_print_without_value !== undefined
-                ? Boolean(found.can_print_without_value)
-                : true,
-            can_settle_payable:
-              found.can_settle_payable !== undefined
-                ? Boolean(found.can_settle_payable)
-                : isAdminDept || isFinanceDept,
-            can_settle_receivable:
-              found.can_settle_receivable !== undefined
-                ? Boolean(found.can_settle_receivable)
-                : isAdminDept || isFinanceDept,
-            can_view_payment_terms:
-              found.can_view_payment_terms !== undefined
-                ? Boolean(found.can_view_payment_terms)
-                : !isProducaoDept,
+            can_view: canView,
+            can_add: canAdd,
+            can_update: canUpdate,
+            can_delete: canDelete,
+            can_configure: canConfigure,
+            visible_in_sidebar: visibleInSidebar,
+            can_view_values: !isProducaoDept,
+            can_print_with_value: !isProducaoDept,
+            can_print_without_value: true,
+            can_settle_payable: isAdminDept || isFinanceDept,
+            can_settle_receivable: isAdminDept || isFinanceDept,
+            can_view_payment_terms: !isProducaoDept,
+            can_view_files: true,
+            can_delete_files: isAdminDept || isFinanceDept,
             hasChanged: false,
           }
-        }
+        })
 
-        // Padrão amigável caso ainda não exista registro no banco
-        let canView = true
-        let canAdd = true
-        let canUpdate = true
-        let canDelete = false
-        let canConfigure = false
-        let visibleInSidebar = true
-
-        if (isAdminDept) {
-          canDelete = true
-          canConfigure = true
-        } else if (isFinanceDept) {
-          canDelete = mod.key === 'financeiro' || mod.key === 'clientes'
-        }
-
-        return {
-          module_key: mod.key,
-          module_name: mod.name,
-          description: mod.description,
-          can_view: canView,
-          can_add: canAdd,
-          can_update: canUpdate,
-          can_delete: canDelete,
-          can_configure: canConfigure,
-          visible_in_sidebar: visibleInSidebar,
-          can_view_values: !isProducaoDept,
-          can_print_with_value: !isProducaoDept,
-          can_print_without_value: true,
-          can_settle_payable: isAdminDept || isFinanceDept,
-          can_settle_receivable: isAdminDept || isFinanceDept,
-          can_view_payment_terms: !isProducaoDept,
-          hasChanged: false,
-        }
-      })
-
-      setModulesState(mapped)
-    } catch (err: any) {
-      console.error(err)
-      toast({
-        title: 'Erro ao carregar permissões',
-        description: err?.message || 'Falha ao buscar matriz do departamento.',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoadingPerms(false)
+        setModulesState(mapped)
+      } catch (err: any) {
+        console.error(err)
+        toast({
+          title: 'Erro ao carregar permissões',
+          description: err?.message || 'Falha ao buscar matriz do departamento.',
+          variant: 'destructive',
+        })
+      } finally {
+        setLoadingPerms(false)
+      }
+    } else {
+      // Por Grupo
+      if (!selectedGroupId) return
+      setLoadingPerms(true)
+      try {
+        const groupPerms = await getGroupPermissions(selectedGroupId)
+        const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
+          const found = groupPerms.find((p) => p.module_key === mod.key)
+          if (found) {
+            return {
+              module_key: mod.key,
+              module_name: mod.name,
+              description: mod.description,
+              can_view: Boolean(found.can_view),
+              can_add: Boolean(found.can_add),
+              can_update: Boolean(found.can_update),
+              can_delete: Boolean(found.can_delete),
+              can_configure: Boolean(found.can_configure),
+              visible_in_sidebar: Boolean(found.visible_in_sidebar),
+              can_view_values:
+                found.can_view_values !== undefined ? Boolean(found.can_view_values) : true,
+              can_print_with_value:
+                found.can_print_with_value !== undefined
+                  ? Boolean(found.can_print_with_value)
+                  : true,
+              can_print_without_value:
+                found.can_print_without_value !== undefined
+                  ? Boolean(found.can_print_without_value)
+                  : true,
+              can_settle_payable:
+                found.can_settle_payable !== undefined ? Boolean(found.can_settle_payable) : false,
+              can_settle_receivable:
+                found.can_settle_receivable !== undefined
+                  ? Boolean(found.can_settle_receivable)
+                  : false,
+              can_view_payment_terms:
+                found.can_view_payment_terms !== undefined
+                  ? Boolean(found.can_view_payment_terms)
+                  : true,
+              can_view_files:
+                found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
+              can_delete_files:
+                found.can_delete_files !== undefined ? Boolean(found.can_delete_files) : false,
+              hasChanged: false,
+            }
+          }
+          return {
+            module_key: mod.key,
+            module_name: mod.name,
+            description: mod.description,
+            can_view: true,
+            can_add: true,
+            can_update: true,
+            can_delete: false,
+            can_configure: false,
+            visible_in_sidebar: true,
+            can_view_values: true,
+            can_print_with_value: true,
+            can_print_without_value: true,
+            can_settle_payable: false,
+            can_settle_receivable: false,
+            can_view_payment_terms: true,
+            can_view_files: true,
+            can_delete_files: false,
+            hasChanged: false,
+          }
+        })
+        setModulesState(mapped)
+      } catch (err: any) {
+        console.error(err)
+        toast({
+          title: 'Erro ao carregar permissões do grupo',
+          description: err?.message || 'Falha ao buscar matriz do grupo.',
+          variant: 'destructive',
+        })
+      } finally {
+        setLoadingPerms(false)
+      }
     }
   }
 
   useEffect(() => {
-    if (selectedDeptId) {
-      loadDepartmentPermissions(selectedDeptId)
-    }
-  }, [selectedDeptId, departments])
+    loadTargetPermissions()
+  }, [targetType, selectedDeptId, selectedGroupId])
 
   // Alterna uma permissão específica de um módulo
   const handleToggle = (moduleKey: string, field: PermissionActionKey, nextVal: boolean) => {
@@ -314,6 +423,8 @@ export function Permissoes() {
         can_settle_payable: true,
         can_settle_receivable: true,
         can_view_payment_terms: true,
+        can_view_files: true,
+        can_delete_files: true,
         hasChanged: true,
       })),
     )
@@ -341,6 +452,8 @@ export function Permissoes() {
         can_settle_payable: false,
         can_settle_receivable: false,
         can_view_payment_terms: false,
+        can_view_files: false,
+        can_delete_files: false,
         hasChanged: true,
       })),
     )
@@ -353,60 +466,122 @@ export function Permissoes() {
 
   // Salvar no backend
   const handleSaveAll = async () => {
-    if (!selectedDeptId) {
-      toast({
-        title: 'Selecione um departamento',
-        description: 'É necessário escolher um departamento antes de salvar.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setSaving(true)
-    try {
-      for (const mod of modulesState) {
-        await saveDepartmentPermission({
-          department: selectedDeptId,
-          module_key: mod.module_key,
-          module_name: mod.module_name,
-          description: mod.description,
-          can_view: mod.can_view,
-          can_add: mod.can_add,
-          can_update: mod.can_update,
-          can_delete: mod.can_delete,
-          can_configure: mod.can_configure,
-          visible_in_sidebar: mod.visible_in_sidebar,
-          can_view_values: mod.can_view_values,
-          can_print_with_value: mod.can_print_with_value,
-          can_print_without_value: mod.can_print_without_value,
-          can_settle_payable: mod.can_settle_payable,
-          can_settle_receivable: mod.can_settle_receivable,
-          can_view_payment_terms: mod.can_view_payment_terms,
+    if (targetType === 'department') {
+      if (!selectedDeptId) {
+        toast({
+          title: 'Selecione um departamento',
+          description: 'É necessário escolher um departamento antes de salvar.',
+          variant: 'destructive',
         })
+        return
       }
 
-      const deptName = departments.find((d) => d.id === selectedDeptId)?.name || 'departamento'
+      setSaving(true)
+      try {
+        for (const mod of modulesState) {
+          await saveDepartmentPermission({
+            department: selectedDeptId,
+            module_key: mod.module_key,
+            module_name: mod.module_name,
+            description: mod.description,
+            can_view: mod.can_view,
+            can_add: mod.can_add,
+            can_update: mod.can_update,
+            can_delete: mod.can_delete,
+            can_configure: mod.can_configure,
+            visible_in_sidebar: mod.visible_in_sidebar,
+            can_view_values: mod.can_view_values,
+            can_print_with_value: mod.can_print_with_value,
+            can_print_without_value: mod.can_print_without_value,
+            can_settle_payable: mod.can_settle_payable,
+            can_settle_receivable: mod.can_settle_receivable,
+            can_view_payment_terms: mod.can_view_payment_terms,
+            can_view_files: mod.can_view_files,
+            can_delete_files: mod.can_delete_files,
+          })
+        }
 
-      toast({
-        title: 'Permissões salvas com sucesso!',
-        description: `As regras de acesso para o departamento "${deptName}" foram atualizadas.`,
-      })
+        const deptName = departments.find((d) => d.id === selectedDeptId)?.name || 'departamento'
 
-      // Recarrega do banco para confirmar estado salvo
-      await loadDepartmentPermissions(selectedDeptId)
-    } catch (err: any) {
-      console.error(err)
-      toast({
-        title: 'Erro ao salvar permissões',
-        description: err?.message || 'Falha ao persistir permissões no banco de dados.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSaving(false)
+        toast({
+          title: 'Permissões salvas com sucesso!',
+          description: `As regras de acesso para o departamento "${deptName}" foram atualizadas.`,
+        })
+
+        await loadTargetPermissions()
+      } catch (err: any) {
+        console.error(err)
+        toast({
+          title: 'Erro ao salvar permissões',
+          description: err?.message || 'Falha ao persistir permissões no banco de dados.',
+          variant: 'destructive',
+        })
+      } finally {
+        setSaving(false)
+      }
+    } else {
+      // Salvar permissões do grupo
+      if (!selectedGroupId) {
+        toast({
+          title: 'Selecione um grupo',
+          description: 'É necessário escolher um grupo antes de salvar.',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      setSaving(true)
+      try {
+        for (const mod of modulesState) {
+          await saveGroupPermission({
+            group: selectedGroupId,
+            module_key: mod.module_key,
+            module_name: mod.module_name,
+            description: mod.description,
+            can_view: mod.can_view,
+            can_add: mod.can_add,
+            can_update: mod.can_update,
+            can_delete: mod.can_delete,
+            can_configure: mod.can_configure,
+            visible_in_sidebar: mod.visible_in_sidebar,
+            can_view_values: mod.can_view_values,
+            can_print_with_value: mod.can_print_with_value,
+            can_print_without_value: mod.can_print_without_value,
+            can_settle_payable: mod.can_settle_payable,
+            can_settle_receivable: mod.can_settle_receivable,
+            can_view_payment_terms: mod.can_view_payment_terms,
+            can_view_files: mod.can_view_files,
+            can_delete_files: mod.can_delete_files,
+          })
+        }
+
+        const grpName = groups.find((g) => g.id === selectedGroupId)?.name || 'grupo'
+
+        toast({
+          title: 'Permissões do grupo salvas!',
+          description: `As regras de acesso para o grupo "${grpName}" foram atualizadas.`,
+        })
+
+        await loadTargetPermissions()
+      } catch (err: any) {
+        console.error(err)
+        toast({
+          title: 'Erro ao salvar permissões do grupo',
+          description: err?.message || 'Falha ao persistir permissões do grupo no banco de dados.',
+          variant: 'destructive',
+        })
+      } finally {
+        setSaving(false)
+      }
     }
   }
 
   const selectedDepartment = departments.find((d) => d.id === selectedDeptId)
+  const selectedGroup = groups.find((g) => g.id === selectedGroupId)
+  const targetDisplayName =
+    targetType === 'department'
+      ? selectedDepartment?.name || 'o Departamento'
+      : selectedGroup?.name || 'o Grupo'
   const hasPendingChanges = modulesState.some((m) => m.hasChanged)
 
   // Resumo dos controles globais para exibição rápida no painel de atalhos
@@ -467,45 +642,88 @@ export function Permissoes() {
 
       {/* Barra de Ações: Seleção de Departamento + Botões Ativar/Desativar Todos */}
       <div className="bg-white dark:bg-[#161D15] rounded-2xl p-4 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Seletor de Departamento */}
-        <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-2 shrink-0">
-            <Building2 className="h-4 w-4 text-[#5B8C51] dark:text-[#8FC982]" />
-            <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] whitespace-nowrap">
-              Departamento:
-            </Label>
+        {/* Seletor de Tipo (Departamento vs Grupo) + Seletor de Entidade */}
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Alternador Departamento / Grupo */}
+          <div className="flex items-center p-1 rounded-xl bg-[#EDF4E9] dark:bg-[#1E251C] border border-[#8FB887]/40 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTargetType('department')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                targetType === 'department'
+                  ? 'bg-[#5B8C51] text-white shadow-2xs'
+                  : 'text-[#6E7A68] hover:text-[#22301E]'
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              <span>Por Departamento</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTargetType('group')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                targetType === 'group'
+                  ? 'bg-[#5B8C51] text-white shadow-2xs'
+                  : 'text-[#6E7A68] hover:text-[#22301E]'
+              }`}
+            >
+              <Users2 className="h-3.5 w-3.5" />
+              <span>Por Grupo</span>
+            </button>
           </div>
 
-          {loadingDepts ? (
-            <div className="flex items-center gap-2 text-xs text-[#6E7A68]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-              <span>Carregando departamentos...</span>
+          {targetType === 'department' ? (
+            <div className="flex items-center gap-2">
+              {loadingDepts ? (
+                <div className="flex items-center gap-2 text-xs text-[#6E7A68]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                  <span>Carregando departamentos...</span>
+                </div>
+              ) : departments.length === 0 ? (
+                <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+                  Nenhum departamento cadastrado.
+                </span>
+              ) : (
+                <Select value={selectedDeptId} onValueChange={(val) => setSelectedDeptId(val)}>
+                  <SelectTrigger className="h-10 min-w-[220px] sm:w-64 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold bg-[#FAFCF9] dark:bg-[#1E251C]">
+                    <SelectValue placeholder="Selecione um departamento" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                    {departments.map((dept) => (
+                      <SelectItem key={dept.id} value={dept.id} className="text-xs">
+                        <span className="font-semibold">{dept.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
-          ) : departments.length === 0 ? (
-            <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-              Nenhum departamento cadastrado. Crie em Sistema &gt; Departamentos.
-            </span>
           ) : (
-            <Select value={selectedDeptId} onValueChange={(val) => setSelectedDeptId(val)}>
-              <SelectTrigger className="h-11 min-w-[220px] sm:w-72 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold bg-[#FAFCF9] dark:bg-[#1E251C]">
-                <SelectValue placeholder="Selecione um departamento" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                {departments.map((dept) => (
-                  <SelectItem key={dept.id} value={dept.id} className="text-xs">
-                    <span className="font-semibold">{dept.name}</span>
-                    {dept.description && (
-                      <span className="text-[11px] text-[#6E7A68] ml-2">— {dept.description}</span>
-                    )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2">
+              {groups.length === 0 ? (
+                <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+                  Nenhum grupo cadastrado em Sistema &gt; Grupos.
+                </span>
+              ) : (
+                <Select value={selectedGroupId} onValueChange={(val) => setSelectedGroupId(val)}>
+                  <SelectTrigger className="h-10 min-w-[220px] sm:w-64 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold bg-[#FAFCF9] dark:bg-[#1E251C]">
+                    <SelectValue placeholder="Selecione um grupo" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                    {groups.map((grp) => (
+                      <SelectItem key={grp.id} value={grp.id} className="text-xs">
+                        <span className="font-semibold">{grp.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
           )}
 
-          {selectedDepartment?.description && (
-            <span className="hidden xl:inline text-xs text-[#6E7A68] dark:text-[#9AAB96] italic max-w-sm truncate">
-              "{selectedDepartment.description}"
+          {targetType === 'group' && (
+            <span className="text-[11px] text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-medium">
+              Regra: O grupo concede permissão adicional aos seus colaboradores membros.
             </span>
           )}
         </div>
@@ -545,7 +763,7 @@ export function Permissoes() {
             </div>
             <div>
               <h2 className="text-sm font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                Controles Especiais para {selectedDepartment?.name || 'o Departamento'}
+                Controles Especiais para {targetDisplayName}
               </h2>
               <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
                 Ajuste rápido das permissões de valores financeiros, impressões técnicas, condições
