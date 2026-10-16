@@ -116,7 +116,7 @@ export default function Clientes() {
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
                     <th className="py-4 px-6 font-semibold">Razão Social / Nome</th>
                     <th className="py-4 px-4 font-semibold">CNPJ</th>
-                    <th className="py-4 px-4 font-semibold">Contato Principal</th>
+                    <th className="py-4 px-4 font-semibold">Vendedor / Local</th>
                     <th className="py-4 px-4 font-semibold">Compras / Financeiro</th>
                     <th className="py-4 px-6 font-semibold text-right">Ações</th>
                   </tr>
@@ -147,20 +147,19 @@ export default function Clientes() {
                       <td className="py-4 px-4 font-mono text-[#22301E]">{client.cnpj || '-'}</td>
 
                       <td className="py-4 px-4 text-[#6E7A68]">
-                        <div className="space-y-0.5">
-                          {client.phone && (
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#22301E]">
-                              <Phone className="h-3 w-3 text-[#5B8C51]" />
-                              <span>{client.phone}</span>
-                            </div>
+                        <div className="space-y-0.5 text-[11px]">
+                          {client.expand?.seller?.name && (
+                            <p className="font-semibold text-[#3F6B37]">
+                              {client.expand.seller.name}
+                            </p>
                           )}
-                          {client.email && (
-                            <div className="flex items-center gap-1.5 text-[11px]">
-                              <Mail className="h-3 w-3 text-[#5B8C51]" />
-                              <span className="truncate max-w-[160px]">{client.email}</span>
-                            </div>
+                          {client.city && (
+                            <p className="text-[#6E7A68]">
+                              {client.city}
+                              {client.state ? ` - ${client.state}` : ''}
+                            </p>
                           )}
-                          {!client.phone && !client.email && <span>-</span>}
+                          {!client.expand?.seller?.name && !client.city && <span>-</span>}
                         </div>
                       </td>
 

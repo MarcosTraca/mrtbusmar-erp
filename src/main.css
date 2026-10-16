@@ -158,3 +158,37 @@
     animation: accordion-up 0.2s ease-out;
   }
 }
+
+/* Regras de Impressão Limpa (@media print) para Ficha do Cliente */
+@media print {
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+  }
+
+  .print\:block {
+    display: block !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Remove sombras e margens desnecessárias em impressora */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}

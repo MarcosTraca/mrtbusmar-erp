@@ -13,6 +13,7 @@ import {
   Plus,
   Building2,
   FileText,
+  UserCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -30,6 +31,7 @@ export default function Layout() {
   const navItems = [
     { name: 'Painel', path: '/painel', icon: LayoutDashboard },
     { name: 'Clientes', path: '/clientes', icon: Users },
+    { name: 'Vendedores', path: '/vendedores', icon: UserCheck },
     { name: 'Itens', path: '/itens', icon: Package },
     { name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { name: 'Busca', path: '/busca', icon: Search },
@@ -42,6 +44,7 @@ export default function Layout() {
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
+    if (path.startsWith('/vendedores')) return 'Cadastro de Vendedores'
     if (path.startsWith('/itens/novo')) return 'Novo Item'
     if (path.startsWith('/itens/')) return 'Editar Item'
     if (path.startsWith('/itens')) return 'Cadastro de Itens'
@@ -51,6 +54,11 @@ export default function Layout() {
     if (path.startsWith('/busca')) return 'Busca & Filtros Globais'
     return 'MRT Busmar'
   }
+
+  // Verifica se a rota atual é de formulário de cliente (/clientes/novo ou /clientes/:id)
+  const isClienteFormPage =
+    location.pathname === '/clientes/novo' ||
+    (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes')
 
   return (
     <div className="min-h-screen flex bg-[#F4F8F2] text-[#22301E]">
@@ -169,7 +177,7 @@ export default function Layout() {
       {/* Área Principal de Conteúdo */}
       <div className="flex-1 flex flex-col md:pl-[260px] min-w-0">
         {/* Header Superior Fixo */}
-        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 backdrop-blur-md border-b border-[#DCE8D6] px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 backdrop-blur-md border-b border-[#DCE8D6] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -179,34 +187,38 @@ export default function Layout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
-              {getPageTitle()}
-            </h2>
+            {!isClienteFormPage && (
+              <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
+                {getPageTitle()}
+              </h2>
+            )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Item */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <Link to="/clientes/novo">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Novo</span> Cliente
-              </Button>
-            </Link>
+          {/* Atalhos Rápidos: Novo Cliente & Novo Item (ocultados em tela de cadastro/edição de cliente) */}
+          {!isClienteFormPage && (
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <Link to="/clientes/novo">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Novo</span> Cliente
+                </Button>
+              </Link>
 
-            <Link to="/itens/novo">
-              <Button
-                size="sm"
-                className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Novo</span> Item
-              </Button>
-            </Link>
-          </div>
+              <Link to="/itens/novo">
+                <Button
+                  size="sm"
+                  className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Novo</span> Item
+                </Button>
+              </Link>
+            </div>
+          )}
         </header>
 
         {/* Conteúdo da Página */}

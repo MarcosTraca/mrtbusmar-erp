@@ -1,6 +1,14 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 
+export type AttachmentCategory = 'Nota Fiscal' | 'XML' | 'Boleto' | 'Outro'
+
+export interface AttachmentMeta {
+  fileName: string
+  category: AttachmentCategory
+  uploadedAt?: string
+}
+
 export interface ClientModel extends RecordModel {
   name: string
   cnpj?: string
@@ -19,6 +27,26 @@ export interface ClientModel extends RecordModel {
   invoice_email?: string
   notes?: string
   attachments?: string[]
+  seller?: string
+  expand?: {
+    seller?: {
+      id: string
+      name: string
+      cpf?: string
+      phone?: string
+      whatsapp?: string
+      commission_rate?: number
+      email?: string
+    }
+  }
+  postal_code?: string
+  address?: string
+  number?: string
+  complement?: string
+  neighborhood?: string
+  city?: string
+  state?: string
+  attachments_meta?: AttachmentMeta[] | string
 }
 
 export type ClientInput = Omit<
@@ -29,29 +57,37 @@ export type ClientInput = Omit<
 }
 
 export async function getClients(search?: string): Promise<ClientModel[]> {
-  const options: { sort: string; filter?: string } = {
+  const options: { sort: string; filter?: string; expand?: string } = {
     sort: 'name',
+    expand: 'seller',
   }
 
   if (search && search.trim()) {
     const q = search.trim().replace(/'/g, "''")
-    options.filter = `name ~ '${q}' || cnpj ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}'`
+    options.filter = `name ~ '${q}' || cnpj ~ '${q}' || email ~ '${q}' || phone ~ '${q}' || whatsapp ~ '${q}' || city ~ '${q}'`
   }
 
   return await pb.collection('clients').getFullList<ClientModel>(options)
 }
 
 export async function getClientById(id: string): Promise<ClientModel> {
-  return await pb.collection('clients').getOne<ClientModel>(id)
+  return await pb.collection('clients').getOne<ClientModel>(id, {
+    expand: 'seller',
+  })
 }
 
 export async function createClient(
   data: Partial<ClientModel>,
   files?: File[],
 ): Promise<ClientModel> {
+  const payload: any = { ...data }
+  if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
+    payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+
   if (files && files.length > 0) {
     const formData = new FormData()
-    Object.entries(data).forEach(([key, val]) => {
+    Object.entries(payload).forEach(([key, val]) => {
       if (val !== undefined && val !== null && key !== 'attachments') {
         formData.append(key, String(val))
       }
@@ -59,9 +95,9 @@ export async function createClient(
     for (const f of files) {
       formData.append('attachments', f)
     }
-    return await pb.collection('clients').create<ClientModel>(formData)
+    return await pb.collection('clients').create<ClientModel>(formData, { expand: 'seller' })
   }
-  return await pb.collection('clients').create<ClientModel>(data)
+  return await pb.collection('clients').create<ClientModel>(payload, { expand: 'seller' })
 }
 
 export async function updateClient(
@@ -70,9 +106,14 @@ export async function updateClient(
   newFiles?: File[],
   keepOldAttachments?: string[],
 ): Promise<ClientModel> {
+  const payload: any = { ...data }
+  if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
+    payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+
   if (newFiles && newFiles.length > 0) {
     const formData = new FormData()
-    Object.entries(data).forEach(([key, val]) => {
+    Object.entries(payload).forEach(([key, val]) => {
       if (val !== undefined && val !== null && key !== 'attachments') {
         formData.append(key, String(val))
       }
@@ -85,9 +126,23 @@ export async function updateClient(
     for (const f of newFiles) {
       formData.append('attachments', f)
     }
-    return await pb.collection('clients').update<ClientModel>(id, formData)
+    return await pb.collection('clients').update<ClientModel>(id, formData, { expand: 'seller' })
   }
-  return await pb.collection('clients').update<ClientModel>(id, data)
+
+  if (keepOldAttachments !== undefined) {
+    const formData = new FormData()
+    Object.entries(payload).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && key !== 'attachments') {
+        formData.append(key, String(val))
+      }
+    })
+    for (const att of keepOldAttachments) {
+      formData.append('attachments', att)
+    }
+    return await pb.collection('clients').update<ClientModel>(id, formData, { expand: 'seller' })
+  }
+
+  return await pb.collection('clients').update<ClientModel>(id, payload, { expand: 'seller' })
 }
 
 export async function deleteClient(id: string): Promise<boolean> {
