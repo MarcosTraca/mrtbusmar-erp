@@ -28,6 +28,9 @@ import {
   ShieldAlert,
   Layers,
   Wrench,
+  MessageCircle,
+  Mail,
+  Send,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,6 +60,8 @@ import {
   getFinanceMetrics,
   getClientFinanceOverview,
   getFinanceAttachmentUrl,
+  buildFinanceAttachmentWhatsAppUrl,
+  buildFinanceAttachmentMailtoUrl,
   type FinanceEntryModel,
   type FinanceType,
   type FinanceStatus,
@@ -186,6 +191,14 @@ export default function Financeiro() {
     [],
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Modal de Envio de Anexo ao Cliente (WhatsApp / E-mail)
+  const [sendAttachmentModalOpen, setSendAttachmentModalOpen] = useState(false)
+  const [sendAttachmentTarget, setSendAttachmentTarget] = useState<{
+    entry: FinanceEntryModel
+    fileName: string
+    category: FinanceAttachmentCategory
+  } | null>(null)
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -1258,34 +1271,63 @@ export default function Financeiro() {
                         </div>
                       </td>
 
-                      {/* Anexos (Respeita canViewFiles) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      {/* Anexos por Categoria com Visualização e Envio (Respeita canViewFiles) */}
+                      <td className="py-4 px-4">
                         {canViewFiles ? (
                           attachments.length > 0 ? (
-                            <div className="flex flex-col gap-1">
-                              {attachments.slice(0, 2).map((attName, idx) => {
+                            <div className="flex flex-col gap-1.5 min-w-[130px]">
+                              {attachments.map((attName, idx) => {
                                 const meta = attachmentsMeta.find((m) => m.fileName === attName)
                                 const cat = meta?.category || 'Nota Fiscal'
                                 const url = getFinanceAttachmentUrl(entry, attName)
+                                const hasLinkedClient = Boolean(
+                                  entry.client || entry.expand?.client,
+                                )
+
                                 return (
-                                  <a
+                                  <div
                                     key={idx}
-                                    href={url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded-md"
-                                    title={`Abrir anexo: ${attName} (${cat})`}
+                                    className="flex items-center justify-between gap-1 p-1 px-1.5 rounded-lg bg-[#EDF4E9] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]"
                                   >
-                                    <Paperclip className="h-2.5 w-2.5" />
-                                    <span className="max-w-[90px] truncate">{cat}</span>
-                                  </a>
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline truncate max-w-[85px]"
+                                      title={`Abrir anexo: ${attName} (${cat})`}
+                                    >
+                                      <Paperclip className="h-2.5 w-2.5 shrink-0" />
+                                      <span className="truncate">{cat}</span>
+                                    </a>
+
+                                    {/* Botão de Envio para contatos cadastrados do cliente */}
+                                    <button
+                                      type="button"
+                                      disabled={!hasLinkedClient}
+                                      onClick={() => {
+                                        setSendAttachmentTarget({
+                                          entry,
+                                          fileName: attName,
+                                          category: cat,
+                                        })
+                                        setSendAttachmentModalOpen(true)
+                                      }}
+                                      title={
+                                        hasLinkedClient
+                                          ? `Enviar ${cat} para WhatsApp/E-mail do cliente cadastrado`
+                                          : 'Nenhum cliente vinculado a este lançamento'
+                                      }
+                                      className={`p-1 rounded transition-colors ${
+                                        hasLinkedClient
+                                          ? 'text-[#5B8C51] hover:bg-[#DCE8D6] dark:hover:bg-[#2D3C29]'
+                                          : 'text-[#A0ACA0] opacity-40 cursor-not-allowed'
+                                      }`}
+                                    >
+                                      <Send className="h-2.5 w-2.5" />
+                                    </button>
+                                  </div>
                                 )
                               })}
-                              {attachments.length > 2 && (
-                                <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96]">
-                                  +{attachments.length - 2} outro(s)
-                                </span>
-                              )}
                             </div>
                           ) : (
                             <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">
@@ -1856,6 +1898,190 @@ export default function Financeiro() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Envio de Anexo aos Cadastros do Cliente */}
+      <Dialog open={sendAttachmentModalOpen} onOpenChange={setSendAttachmentModalOpen}>
+        <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white flex items-center gap-2">
+              <Send className="h-5 w-5 text-[#5B8C51]" />
+              Enviar {sendAttachmentTarget?.category} ao Cliente
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              O envio é permitido apenas para os dados cadastrados na ficha do cliente (WhatsApp ou
+              E-mail).
+            </DialogDescription>
+          </DialogHeader>
+
+          {sendAttachmentTarget &&
+            (() => {
+              const entry = sendAttachmentTarget.entry
+              const client = entry.expand?.client || clients.find((c) => c.id === entry.client)
+              const clientName = client?.trade_name || client?.name || 'Cliente'
+
+              const whatsappContact =
+                client?.finance_whatsapp ||
+                client?.purchase_whatsapp ||
+                client?.whatsapp ||
+                client?.finance_phone ||
+                client?.phone ||
+                ''
+
+              const emailContact =
+                client?.finance_email ||
+                client?.invoice_email ||
+                client?.purchase_email ||
+                client?.email ||
+                ''
+
+              const whatsappUrl = client
+                ? buildFinanceAttachmentWhatsAppUrl(
+                    entry,
+                    sendAttachmentTarget.fileName,
+                    sendAttachmentTarget.category,
+                    client,
+                    user?.name || 'Financeiro MRT Busmar',
+                  )
+                : null
+
+              const mailtoUrl = client
+                ? buildFinanceAttachmentMailtoUrl(
+                    entry,
+                    sendAttachmentTarget.fileName,
+                    sendAttachmentTarget.category,
+                    client,
+                    user?.name || 'Financeiro MRT Busmar',
+                  )
+                : null
+
+              const hasWhatsApp = Boolean(whatsappContact)
+              const hasEmail = Boolean(emailContact)
+
+              return (
+                <div className="space-y-4 py-2 text-xs">
+                  {/* Resumo do Documento e Cliente */}
+                  <div className="p-3 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#22301E] dark:text-white">{clientName}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982]">
+                        {sendAttachmentTarget.category}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] space-y-1">
+                      <p>
+                        <strong>Arquivo:</strong> {sendAttachmentTarget.fileName}
+                      </p>
+                      <p>
+                        <strong>Lançamento:</strong> {entry.description} (Valor:{' '}
+                        {formatBRL(entry.amount)})
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Contatos Oficiais Cadastrados */}
+                  <div className="p-3.5 rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1E251B] space-y-2">
+                    <p className="font-semibold text-[#22301E] dark:text-white text-xs">
+                      Destinatários cadastrados na ficha:
+                    </p>
+                    <div className="space-y-1.5 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#6E7A68] dark:text-[#9AAB96]">
+                          WhatsApp (preferencial):
+                        </span>
+                        <strong
+                          className={
+                            hasWhatsApp ? 'text-[#22301E] dark:text-white' : 'text-[#C76A5A] italic'
+                          }
+                        >
+                          {whatsappContact || 'Não cadastrado'}
+                        </strong>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#6E7A68] dark:text-[#9AAB96]">
+                          E-mail de Faturamento:
+                        </span>
+                        <strong
+                          className={
+                            hasEmail ? 'text-[#22301E] dark:text-white' : 'text-[#C76A5A] italic'
+                          }
+                        >
+                          {emailContact || 'Não cadastrado'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Avisos */}
+                  {!hasWhatsApp && !hasEmail && (
+                    <div className="p-3 rounded-xl bg-[#FFF8E6] dark:bg-[#2A2315] border border-[#FCE19D] dark:border-[#52441D] text-[#8C6514] dark:text-[#FFD54F] flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <p className="text-[11px]">
+                        Este cliente não possui telefone/WhatsApp nem e-mail cadastrados na ficha.
+                        Não é possível realizar o envio direto pelo sistema sem um contato
+                        cadastrado.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Ações de envio */}
+                  <div className="flex flex-col sm:flex-row items-stretch gap-2 pt-2">
+                    {hasWhatsApp && whatsappUrl ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          window.open(whatsappUrl, '_blank')
+                          setSendAttachmentModalOpen(false)
+                          toast({
+                            title: 'WhatsApp aberto',
+                            description: `Link com o arquivo ${sendAttachmentTarget.category} pronto para envio.`,
+                          })
+                        }}
+                        className="flex-1 h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Enviar por WhatsApp
+                      </Button>
+                    ) : null}
+
+                    {hasEmail && mailtoUrl ? (
+                      <Button
+                        type="button"
+                        variant={hasWhatsApp ? 'outline' : 'default'}
+                        onClick={() => {
+                          window.location.href = mailtoUrl
+                          setSendAttachmentModalOpen(false)
+                          toast({
+                            title: 'E-mail preparado',
+                            description: `Link do anexo montado para envio por e-mail.`,
+                          })
+                        }}
+                        className={`flex-1 h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                          hasWhatsApp
+                            ? 'border-[#DCE8D6] text-[#22301E] dark:text-white hover:bg-[#F8FAF7]'
+                            : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
+                        }`}
+                      >
+                        <Mail className="h-4 w-4 text-[#5B8C51]" />
+                        Enviar por E-mail
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            })()}
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSendAttachmentModalOpen(false)}
+              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

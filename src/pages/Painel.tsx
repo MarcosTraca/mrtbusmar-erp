@@ -21,7 +21,10 @@ import { getItems, type ItemModel } from '@/services/items'
 import { getMovements, type MovementModel } from '@/services/movements'
 import { getFinanceMetrics, type FinanceSummaryMetrics } from '@/services/finance'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import { FileText, Truck, XCircle } from 'lucide-react'
 
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -36,32 +39,64 @@ export default function Painel() {
     totalReceivableOverdueCount: 0,
   })
   const [openServiceOrdersCount, setOpenServiceOrdersCount] = useState<number>(0)
+  const [rejectedProposals, setRejectedProposals] = useState<ServiceProposalModel[]>([])
+  const [readyServiceOrders, setReadyServiceOrders] = useState<ServiceOrderModel[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Permissão para visualizar valores nas propostas e ordens
+  const { canViewValues: canViewProposalValues } = useModulePermission('propostas')
+  const { canViewValues: canViewOrderValues } = useModulePermission('ordens_servico')
 
   const loadData = async () => {
     try {
-      const [allClients, allItems, allMovements, finMetrics, orders] = await Promise.all([
-        getClients(),
-        getItems(),
-        getMovements({ limit: 8 }),
-        getFinanceMetrics().catch(() => ({
-          totalReceivableOpen: 0,
-          totalReceivableOverdue: 0,
-          totalReceivablePaidThisMonth: 0,
-          totalPayableOpen: 0,
-          totalReceivableOpenCount: 0,
-          totalReceivableOverdueCount: 0,
-        })),
-        getServiceOrders().catch(() => []),
-      ])
+      const [allClients, allItems, allMovements, finMetrics, orders, proposals] = await Promise.all(
+        [
+          getClients(),
+          getItems(),
+          getMovements({ limit: 8 }),
+          getFinanceMetrics().catch(() => ({
+            totalReceivableOpen: 0,
+            totalReceivableOverdue: 0,
+            totalReceivablePaidThisMonth: 0,
+            totalPayableOpen: 0,
+            totalReceivableOpenCount: 0,
+            totalReceivableOverdueCount: 0,
+          })),
+          getServiceOrders().catch(() => []),
+          getServiceProposals().catch(() => []),
+        ],
+      )
+
       setClients(allClients)
       setItems(allItems)
       setMovements(allMovements)
       setFinanceMetrics(finMetrics)
+
       const openOrders = orders.filter(
         (o) => o.status === 'aberta' || o.status === 'em producao',
       ).length
       setOpenServiceOrdersCount(openOrders)
+
+      // (a) Relação das últimas Propostas de Serviço com status comercial "Não Aprovada"
+      const rejected = proposals
+        .filter((p) => {
+          const statusName = (p.commercial_status_name || p.expand?.commercial_status?.name || '')
+            .toLowerCase()
+            .trim()
+          return (
+            statusName.includes('não aprovad') ||
+            statusName.includes('nao aprovad') ||
+            p.status === 'rejeitada'
+          )
+        })
+        .slice(0, 6)
+      setRejectedProposals(rejected)
+
+      // (b) Ordens de Serviço em situação de entrega (status pronta / entregue)
+      const deliveryOrders = orders
+        .filter((o) => o.status === 'pronta' || o.status === 'entregue')
+        .slice(0, 6)
+      setReadyServiceOrders(deliveryOrders)
     } catch (err) {
       console.error('Erro ao carregar dados do painel:', err)
     } finally {
@@ -73,12 +108,13 @@ export default function Painel() {
     loadData()
   }, [])
 
-  // Atualização em tempo real para as três coleções
+  // Atualização em tempo real para as coleções
   useRealtime('clients', () => loadData())
   useRealtime('items', () => loadData())
   useRealtime('movements', () => loadData())
   useRealtime('finance_entries', () => loadData())
   useRealtime('service_orders', () => loadData())
+  useRealtime('service_proposals', () => loadData())
 
   // Cálculos de resumo
   const totalClients = clients.length
@@ -129,6 +165,15 @@ export default function Painel() {
         )
       default:
         return <Badge variant="secondary">{type}</Badge>
+    }
+  }
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return '-'
+    try {
+      return new Date(dateStr).toLocaleDateString('pt-BR')
+    } catch {
+      return dateStr
     }
   }
 
@@ -499,6 +544,203 @@ export default function Painel() {
               >
                 + Nova Movimentação
               </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* SEÇÃO COMERCIAL E EXPEDIÇÃO: Propostas Não Aprovadas & OS em Situação de Entrega */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Bloco (a): Últimas Propostas com Status Comercial "Não Aprovada" */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-[#C76A5A]" />
+                <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  Propostas Não Aprovadas
+                </h3>
+              </div>
+              <Link
+                to="/propostas"
+                className="text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-0.5"
+              >
+                Ver propostas <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <p className="text-xs text-[#6E7A68] mb-4">
+              Acompanhamento comercial das cotações que não foram fechadas para feedback ou
+              renegociação.
+            </p>
+
+            {rejectedProposals.length === 0 ? (
+              <div className="py-8 text-center bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6]">
+                <CheckCircle2 className="h-7 w-7 text-[#5B8C51] mx-auto mb-2" />
+                <p className="text-xs font-semibold text-[#3F6B37]">
+                  Nenhuma proposta marcada como não aprovada recentemente.
+                </p>
+                <p className="text-[11px] text-[#6E7A68] mt-0.5">
+                  Excelente índice de conversão comercial.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {rejectedProposals.map((prop) => {
+                  const clientName =
+                    prop.expand?.client?.trade_name || prop.expand?.client?.name || 'Cliente'
+                  const propDate = prop.proposal_date
+                    ? new Date(prop.proposal_date).toLocaleDateString('pt-BR')
+                    : formatDate(prop.created)
+
+                  return (
+                    <Link
+                      key={prop.id}
+                      to={`/propostas/${prop.id}`}
+                      className="flex items-center justify-between p-3 rounded-2xl bg-[#FFFDFD] border border-[#F6C6C0] hover:bg-[#FDF0EE] transition-colors group"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs text-[#22301E] group-hover:text-[#B83E2C] transition-colors">
+                            {prop.number}
+                          </span>
+                          <span className="text-[10px] text-[#6E7A68]">· {propDate}</span>
+                        </div>
+                        <p className="text-xs font-medium text-[#22301E] truncate mt-0.5">
+                          {clientName}
+                        </p>
+                        <p className="text-[10px] text-[#C76A5A] italic">
+                          Status: {prop.commercial_status_name || 'Não Aprovada'}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-bold text-[#22301E]">
+                          {canViewProposalValues
+                            ? Number(prop.total || 0).toLocaleString('pt-BR', {
+                                style: 'currency',
+                                currency: 'BRL',
+                              })
+                            : '—'}
+                        </span>
+                        <span className="block text-[10px] text-[#5B8C51] font-semibold mt-0.5 group-hover:underline">
+                          Abrir proposta →
+                        </span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 mt-4 border-t border-[#DCE8D6]">
+            <Link
+              to="/propostas"
+              className="text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center justify-center gap-1"
+            >
+              Consultar todas as propostas de serviço <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Bloco (b): Ordens de Serviço em Situação de Entrega (Pronta / Entregue) */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Truck className="h-4 w-4 text-[#5B8C51]" />
+                <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  Situação de Entrega (Pronta / Entregue)
+                </h3>
+              </div>
+              <Link
+                to="/ordens-servico"
+                className="text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-0.5"
+              >
+                Ver OS <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <p className="text-xs text-[#6E7A68] mb-4">
+              Ordens finalizadas aguardando retirada pelo cliente ou expedição para entrega.
+            </p>
+
+            {readyServiceOrders.length === 0 ? (
+              <div className="py-8 text-center bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6]">
+                <Clock className="h-7 w-7 text-[#6E7A68] mx-auto mb-2" />
+                <p className="text-xs font-semibold text-[#22301E]">
+                  Nenhuma OS pronta ou entregue no momento.
+                </p>
+                <p className="text-[11px] text-[#6E7A68] mt-0.5">
+                  Ordens em produção serão exibidas aqui ao serem concluídas.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {readyServiceOrders.map((so) => {
+                  const clientName =
+                    so.expand?.client?.trade_name || so.expand?.client?.name || 'Cliente'
+                  const prazoStr = so.due_date
+                    ? new Date(so.due_date).toLocaleDateString('pt-BR')
+                    : 'A combinar'
+                  const isDelivered = so.status === 'entregue'
+
+                  return (
+                    <Link
+                      key={so.id}
+                      to={`/ordens-servico/${so.id}`}
+                      className="flex items-center justify-between p-3 rounded-2xl bg-[#F9FCF8] border border-[#DCE8D6] hover:bg-white hover:border-[#8FB887] hover:shadow-[0_4px_14px_rgba(91,140,81,0.08)] transition-all group"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs text-[#22301E] group-hover:text-[#5B8C51] transition-colors">
+                            {so.number}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isDelivered
+                                ? 'bg-[#EDF4E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                : 'bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]'
+                            }`}
+                          >
+                            {isDelivered ? 'Entregue' : 'Pronta p/ Entrega'}
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-[#22301E] truncate mt-0.5">
+                          {clientName}
+                        </p>
+                        <p className="text-[10px] text-[#6E7A68]">
+                          Prazo / Entrega: <strong className="text-[#22301E]">{prazoStr}</strong>
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-bold text-[#22301E]">
+                          {canViewOrderValues
+                            ? Number(so.total || 0).toLocaleString('pt-BR', {
+                                style: 'currency',
+                                currency: 'BRL',
+                              })
+                            : '—'}
+                        </span>
+                        <span className="block text-[10px] text-[#5B8C51] font-semibold mt-0.5 group-hover:underline">
+                          Abrir OS →
+                        </span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 mt-4 border-t border-[#DCE8D6]">
+            <Link
+              to="/ordens-servico"
+              className="text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center justify-center gap-1"
+            >
+              Consultar todas as ordens de serviço <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>

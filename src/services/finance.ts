@@ -623,3 +623,102 @@ export async function getFinanceMetrics(): Promise<FinanceSummaryMetrics> {
     totalReceivableOverdueCount,
   }
 }
+
+/**
+ * Monta o texto de mensagem com link para envio de documento/anexo financeiro
+ * (Nota Fiscal, XML, Boleto ou Geral) exclusivamente para os contatos cadastrados do cliente.
+ */
+export function buildFinanceAttachmentMessage(
+  entry: FinanceEntryModel,
+  fileName: string,
+  category: FinanceAttachmentCategory,
+  client?: ClientModel,
+  collaboratorName: string = 'Financeiro MRT Busmar',
+): { subject: string; body: string; fileUrl: string } {
+  const c = client || entry.expand?.client
+  const clientName = c?.trade_name || c?.name || 'Cliente'
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+  const formattedAmount = Number(entry.amount || 0).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  })
+  const dueDateStr = entry.due_date
+    ? new Date(entry.due_date).toLocaleDateString('pt-BR')
+    : 'Conforme documento'
+
+  const subject = `Envio de Documento: ${category} - MRT Busmar (${entry.description || 'Financeiro'})`
+
+  const body =
+    `Olá, *${clientName}*! Tudo bem?\n\n` +
+    `Segue o arquivo referente ao documento financeiro da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+    `📄 *Documento:* ${category}\n` +
+    `📁 *Arquivo:* ${fileName}\n` +
+    `💼 *Descrição:* ${entry.description || 'Lançamento Financeiro'}\n` +
+    (entry.invoice_number ? `🧾 *NF nº:* ${entry.invoice_number}\n` : '') +
+    (entry.order_number ? `🛠️ *OS/Pedido:* ${entry.order_number}\n` : '') +
+    `💰 *Valor:* *${formattedAmount}*\n` +
+    `🗓️ *Vencimento:* ${dueDateStr}\n\n` +
+    `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n\n` +
+    `Permanecemos à disposição caso precise de mais informações.\n\n` +
+    `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+
+  return { subject, body, fileUrl }
+}
+
+/**
+ * Gera URL de WhatsApp (wa.me) para envio de anexo financeiro
+ * Usa SOMENTE os contatos cadastrados na ficha do cliente (finance_whatsapp -> purchase_whatsapp -> whatsapp -> telefone).
+ */
+export function buildFinanceAttachmentWhatsAppUrl(
+  entry: FinanceEntryModel,
+  fileName: string,
+  category: FinanceAttachmentCategory,
+  client?: ClientModel,
+  collaboratorName?: string,
+): string | null {
+  const c = client || entry.expand?.client
+  if (!c) return null
+
+  // Contatos estritamente cadastrados na ficha do cliente
+  const rawPhone =
+    c.finance_whatsapp || c.purchase_whatsapp || c.whatsapp || c.finance_phone || c.phone || ''
+  const cleanNumber = rawPhone.replace(/\D/g, '')
+  if (!cleanNumber) return null
+
+  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const { body } = buildFinanceAttachmentMessage(entry, fileName, category, c, collaboratorName)
+
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+}
+
+/**
+ * Gera URL mailto: para envio de anexo financeiro
+ * Usa SOMENTE os e-mails cadastrados na ficha do cliente (finance_email -> invoice_email -> purchase_email -> email).
+ */
+export function buildFinanceAttachmentMailtoUrl(
+  entry: FinanceEntryModel,
+  fileName: string,
+  category: FinanceAttachmentCategory,
+  client?: ClientModel,
+  collaboratorName?: string,
+): string | null {
+  const c = client || entry.expand?.client
+  if (!c) return null
+
+  // E-mails estritamente cadastrados na ficha do cliente
+  const targetEmail = c.finance_email || c.invoice_email || c.purchase_email || c.email || ''
+  if (!targetEmail) return null
+
+  const { subject, body } = buildFinanceAttachmentMessage(
+    entry,
+    fileName,
+    category,
+    c,
+    collaboratorName,
+  )
+  const emailBody = body.replace(/\*/g, '')
+
+  return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(
+    subject,
+  )}&body=${encodeURIComponent(emailBody)}`
+}

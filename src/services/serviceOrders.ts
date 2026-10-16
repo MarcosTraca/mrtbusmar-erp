@@ -410,11 +410,11 @@ export function buildOrderFinishedMessageBody(
   const c = client || order.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
   const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
-  const itemsCount = order.items?.length || 0
+  const normalizedItems = parseOrderItems(order.items)
 
   const itemsList =
-    order.items && order.items.length > 0
-      ? order.items
+    normalizedItems.length > 0
+      ? normalizedItems
           .map(
             (it, i) =>
               `  ${i + 1}. ${it.name || 'Item'} (${it.quantity || 1} un)${

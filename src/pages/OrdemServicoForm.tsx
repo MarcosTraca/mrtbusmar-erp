@@ -1924,6 +1924,176 @@ export function OrdemServicoForm() {
         </DialogContent>
       </Dialog>
 
+      {/* MODAL DE NOTIFICAÇÃO AO FINALIZAR OS */}
+      <Dialog open={finishNotificationModalOpen} onOpenChange={setFinishNotificationModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <MessageCircle className="h-5 w-5 text-[#5B8C51]" />
+              Notificar Cliente — OS Finalizada
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              A ordem de serviço <strong className="text-[#22301E]">{officialNumber}</strong> foi
+              definida como concluída. Deseja enviar a notificação automática ao cliente?
+            </DialogDescription>
+          </DialogHeader>
+
+          {(() => {
+            const client = selectedClient || notificationOrderRecord?.expand?.client
+            const clientName = client?.trade_name || client?.name || 'Cliente'
+            const hasWhatsApp = Boolean(
+              client?.purchase_whatsapp ||
+              client?.finance_whatsapp ||
+              client?.whatsapp ||
+              client?.purchase_phone ||
+              client?.phone,
+            )
+            const hasEmail = Boolean(
+              client?.purchase_email ||
+              client?.finance_email ||
+              client?.invoice_email ||
+              client?.email,
+            )
+
+            const whatsappUrl = notificationOrderRecord
+              ? buildOrderFinishedWhatsAppUrl(
+                  notificationOrderRecord,
+                  client,
+                  user?.name || 'Equipe MRT Busmar',
+                  customNotificationTemplate,
+                )
+              : null
+
+            const mailtoUrl = notificationOrderRecord
+              ? buildOrderFinishedMailtoUrl(
+                  notificationOrderRecord,
+                  client,
+                  user?.name || 'Equipe MRT Busmar',
+                  customNotificationTemplate,
+                )
+              : null
+
+            return (
+              <div className="space-y-4 py-2 text-xs">
+                {/* Resumo do Destinatário */}
+                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#22301E]">{clientName}</span>
+                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full">
+                      Status: {status === 'pronta' ? 'Pronta / Finalizada' : 'Entregue'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#6E7A68] space-y-0.5">
+                    <p>
+                      <strong>WhatsApp:</strong>{' '}
+                      {client?.purchase_whatsapp ||
+                        client?.finance_whatsapp ||
+                        client?.whatsapp ||
+                        client?.purchase_phone ||
+                        client?.phone || (
+                          <span className="text-[#C76A5A] italic">Não cadastrado</span>
+                        )}
+                    </p>
+                    <p>
+                      <strong>E-mail:</strong>{' '}
+                      {client?.purchase_email ||
+                        client?.finance_email ||
+                        client?.invoice_email ||
+                        client?.email || (
+                          <span className="text-[#C76A5A] italic">Não cadastrado</span>
+                        )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Aviso quando não tem nem WhatsApp nem e-mail */}
+                {!hasWhatsApp && !hasEmail && (
+                  <div className="p-3.5 rounded-2xl bg-[#FFF8E6] border border-[#FCE19D] text-[#8C6514] flex items-start gap-2.5">
+                    <AlertTriangle className="h-4 w-4 text-[#D9A441] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-xs text-[#8C6514]">Envio Manual Necessário!</p>
+                      <p className="text-[11px] leading-relaxed">
+                        Este cliente não possui WhatsApp nem e-mail cadastrados na ficha. Por favor,
+                        solicite o contato comercial do cliente ou realize o contato telefônico /
+                        manual com a expedição.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Informação sobre a prioridade de envio */}
+                {hasWhatsApp ? (
+                  <p className="text-[11px] text-[#6E7A68]">
+                    💡 <strong>Canal preferencial:</strong> WhatsApp. Você também pode enviar por
+                    e-mail caso prefira formalizar a comunicação.
+                  </p>
+                ) : hasEmail ? (
+                  <div className="p-3 rounded-xl bg-[#EFF5FC] border border-[#BFD9F5] text-[#245D9E] text-[11px]">
+                    ⚠️ Cliente sem WhatsApp cadastrado. O envio automático será direcionado para o{' '}
+                    <strong>E-mail</strong> do cliente.
+                  </div>
+                ) : null}
+
+                {/* Botões de Ação de Envio */}
+                <div className="flex flex-col sm:flex-row items-stretch gap-2 pt-2">
+                  {hasWhatsApp && whatsappUrl ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        window.open(whatsappUrl, '_blank')
+                        setFinishNotificationModalOpen(false)
+                        toast({
+                          title: 'WhatsApp aberto',
+                          description: 'Mensagem pronta para envio com dados da OS.',
+                        })
+                      }}
+                      className="flex-1 h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      Enviar por WhatsApp (Preferencial)
+                    </Button>
+                  ) : null}
+
+                  {hasEmail && mailtoUrl ? (
+                    <Button
+                      type="button"
+                      variant={hasWhatsApp ? 'outline' : 'default'}
+                      onClick={() => {
+                        window.location.href = mailtoUrl
+                        setFinishNotificationModalOpen(false)
+                        toast({
+                          title: 'E-mail preparado',
+                          description: 'Aplicativo de e-mail aberto com mensagem da OS.',
+                        })
+                      }}
+                      className={`flex-1 h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                        hasWhatsApp
+                          ? 'border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
+                          : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
+                      }`}
+                    >
+                      <Mail className="h-4 w-4 text-[#5B8C51]" />
+                      Enviar por E-mail
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            )
+          })()}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setFinishNotificationModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
