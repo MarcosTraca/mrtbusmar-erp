@@ -1017,7 +1017,7 @@ export default function ClienteForm() {
             </div>
           </div>
           <Link
-            to="/financeiro"
+            to={id ? `/financeiro?client=${id}` : '/financeiro'}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] border border-[#FFCDD2] shrink-0 transition-colors self-start sm:self-auto"
           >
             Ver no Financeiro →
@@ -1430,7 +1430,7 @@ export default function ClienteForm() {
 
               <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
                 <Link
-                  to="/financeiro"
+                  to={id ? `/financeiro?client=${id}` : '/financeiro'}
                   className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white hover:bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/60 shadow-xs transition-colors flex items-center gap-1"
                 >
                   {debtSummary.hasDebts ? 'Ver débitos no Financeiro →' : 'Abrir Financeiro'}

@@ -166,10 +166,18 @@ export default function Clientes() {
                                 </span>
                               )}
                               {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    navigate(`/financeiro?client=${client.id}`)
+                                  }}
+                                  title="Ver débitos deste cliente no Financeiro"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse hover:bg-[#FFCDD2] transition-colors"
+                                >
                                   <AlertTriangle className="h-3 w-3" />
                                   Cliente em atraso
-                                </span>
+                                </button>
                               )}
                             </div>
                             <p className="text-[11px] text-[#6E7A68] line-clamp-1">
@@ -270,10 +278,17 @@ export default function Clientes() {
                           </span>
                         )}
                         {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/financeiro?client=${client.id}`)
+                            }}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]"
+                          >
                             <AlertTriangle className="h-2.5 w-2.5" />
                             Cliente em atraso
-                          </span>
+                          </button>
                         )}
                       </div>
                     </div>

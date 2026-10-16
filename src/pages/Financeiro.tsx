@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import {
   DollarSign,
   Plus,
   Search,
   Filter,
+  ArrowLeft,
   ArrowUpRight,
   ArrowDownRight,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   Check,
   X,
   Loader2,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,10 +47,13 @@ import {
   deleteFinanceEntry,
   markFinanceEntryAsPaid,
   getFinanceMetrics,
+  getClientFinanceOverview,
   type FinanceEntryModel,
   type FinanceType,
   type FinanceStatus,
+  type FinanceStatusFilter,
   type FinanceSummaryMetrics,
+  type ClientFinanceOverview,
 } from '@/services/finance'
 import { getClients, type ClientModel } from '@/services/clients'
 import {
@@ -61,6 +66,10 @@ import { useRealtime } from '@/hooks/use-realtime'
 
 export default function Financeiro() {
   const { toast } = useToast()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const urlClientId = searchParams.get('client') || ''
 
   const [entries, setEntries] = useState<FinanceEntryModel[]>([])
   const [metrics, setMetrics] = useState<FinanceSummaryMetrics>({
@@ -77,9 +86,12 @@ export default function Financeiro() {
 
   // Filtros
   const [typeFilter, setTypeFilter] = useState<FinanceType | 'all'>('all')
-  const [statusFilter, setStatusFilter] = useState<FinanceStatus | 'all'>('all')
+  const [statusFilter, setStatusFilter] = useState<FinanceStatusFilter>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
+
+  // Overview financeiro do cliente quando em contexto de cliente filtrado
+  const [clientOverview, setClientOverview] = useState<ClientFinanceOverview | null>(null)
 
   // Modal Criar/Editar
   const [modalOpen, setModalOpen] = useState(false)
@@ -100,6 +112,53 @@ export default function Financeiro() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [entryToDelete, setEntryToDelete] = useState<FinanceEntryModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Sincroniza query param ?client=<id> com os filtros da tela
+  useEffect(() => {
+    if (urlClientId) {
+      setClientFilter(urlClientId)
+      // Quando vem da ficha de cliente para ver débitos/títulos, o foco padrão é nas contas a receber
+      setTypeFilter('receivable')
+    } else {
+      setClientFilter('all')
+    }
+  }, [urlClientId])
+
+  // Busca overview consolidado do cliente filtrado
+  useEffect(() => {
+    const activeClientId = clientFilter !== 'all' ? clientFilter : urlClientId
+    if (activeClientId) {
+      getClientFinanceOverview(activeClientId)
+        .then((res) => setClientOverview(res))
+        .catch(() => setClientOverview(null))
+    } else {
+      setClientOverview(null)
+    }
+  }, [clientFilter, urlClientId])
+
+  const selectedClient = clients.find(
+    (c) => c.id === (clientFilter !== 'all' ? clientFilter : urlClientId),
+  )
+
+  const handleClearClientFilter = () => {
+    setClientFilter('all')
+    setTypeFilter('all')
+    setStatusFilter('all')
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('client')
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const handleSelectClientFilter = (val: string) => {
+    setClientFilter(val)
+    const nextParams = new URLSearchParams(searchParams)
+    if (val === 'all') {
+      nextParams.delete('client')
+    } else {
+      nextParams.set('client', val)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
 
   const loadData = async () => {
     try {
@@ -302,6 +361,64 @@ export default function Financeiro() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* BARRA SUPERIOR DE RETORNO / NAVEGAÇÃO CONTEXTUAL */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl p-3 sm:px-5 sm:py-3.5 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)]">
+        <div className="flex items-center gap-2.5">
+          {selectedClient ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/clientes/${selectedClient.id}`)}
+              className="h-9 px-3.5 rounded-xl border-[#8FB887] bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-2 shadow-xs transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span>Voltar para Ficha de {selectedClient.name}</span>
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/painel')}
+              className="h-9 px-3 rounded-xl text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F8FAF7] text-xs font-semibold flex items-center gap-1.5"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Voltar ao Painel</span>
+            </Button>
+          )}
+
+          {selectedClient && (
+            <>
+              <span className="text-[#B5C9B0] hidden md:inline">|</span>
+              <span className="text-xs text-[#6E7A68] hidden md:inline truncate max-w-sm">
+                Exibindo títulos vinculados a{' '}
+                <strong className="text-[#22301E]">{selectedClient.name}</strong>
+              </span>
+            </>
+          )}
+        </div>
+
+        {selectedClient && (
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleClearClientFilter}
+              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F0F5EE]"
+            >
+              <X className="h-3.5 w-3.5 mr-1" />
+              Limpar filtro (ver todos)
+            </Button>
+            <Link
+              to={`/clientes/${selectedClient.id}`}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] hover:underline"
+            >
+              <ExternalLink className="h-3 w-3" />
+              Ver cadastro
+            </Link>
+          </div>
+        )}
+      </div>
+
       {/* Topo / Apresentação do Módulo */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
         <div>
@@ -312,11 +429,12 @@ export default function Financeiro() {
             <span className="text-xs text-[#6E7A68]">Gestão Financeira Integrada</span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Módulo Financeiro
+            {selectedClient ? `Financeiro · ${selectedClient.name}` : 'Módulo Financeiro'}
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Títulos a receber de serviços de corte e dobra, contas operacionais a pagar e
-            identificação automática de débitos em atraso por cliente.
+            {selectedClient
+              ? `Títulos a receber do cliente ${selectedClient.name}. Acompanhe os débitos em atraso (vencidos) e as faturas que ainda vão vencer.`
+              : 'Títulos a receber de serviços de corte e dobra, contas operacionais a pagar e identificação automática de débitos em atraso por cliente.'}
           </p>
         </div>
 
@@ -331,7 +449,12 @@ export default function Financeiro() {
           </Button>
 
           <Button
-            onClick={() => openNewEntryModal('receivable')}
+            onClick={() => {
+              openNewEntryModal('receivable')
+              if (selectedClient) {
+                setFormClientId(selectedClient.id)
+              }
+            }}
             className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
@@ -339,6 +462,150 @@ export default function Financeiro() {
           </Button>
         </div>
       </div>
+
+      {/* BANNER EM DESTAQUE QUANDO HÁ CLIENTE SELECIONADO: DUAS SITUAÇÕES VISÍVEIS (VENCIDOS/ATRASO E A VENCER) */}
+      {selectedClient && clientOverview && (
+        <div className="bg-[#FAFDF9] border border-[#8FB887] rounded-3xl p-5 shadow-[0_4px_24px_rgba(91,140,81,0.1)] space-y-4 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center shrink-0 border border-[#8FB887]/40">
+                <Building className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    {selectedClient.name}
+                  </h3>
+                  {selectedClient.cnpj && (
+                    <span className="font-mono text-xs text-[#6E7A68]">
+                      CNPJ: {selectedClient.cnpj}
+                    </span>
+                  )}
+                  {clientOverview.hasDebts ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] animate-pulse">
+                      <AlertTriangle className="h-3 w-3" /> Cliente em atraso
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                      <CheckCircle2 className="h-3 w-3" /> Situação regular
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#6E7A68] mt-0.5">
+                  Visualização restrita aos títulos deste cliente, destacando valores vencidos e a
+                  vencer.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/clientes/${selectedClient.id}`)}
+                className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Retornar à Ficha
+              </Button>
+            </div>
+          </div>
+
+          {/* DUAS SITUAÇÕES PRINCIPAIS EM DESTAQUE: 1. Vencidos em Atraso | 2. A Vencer / Em Aberto */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {/* Situação 1: Em Atraso / Vencidos */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'vencido' ? 'all' : 'vencido')}
+              className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                statusFilter === 'vencido'
+                  ? 'bg-[#FFEBEE] border-[#D32F2F] shadow-md ring-2 ring-[#D32F2F]/30'
+                  : clientOverview.hasDebts
+                    ? 'bg-[#FFF5F3] border-[#E57373] hover:border-[#D32F2F]'
+                    : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#B71C1C] flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-[#D32F2F]" />
+                  1. Títulos Vencidos (Em Atraso)
+                </span>
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
+                  {statusFilter === 'vencido' ? 'Filtro Ativo' : 'Clique para filtrar'}
+                </span>
+              </div>
+              <div className="mt-3">
+                <span className="font-serif italic font-bold text-2xl text-[#D32F2F]">
+                  {formatBRL(clientOverview.overdueTotal)}
+                </span>
+                <p className="text-xs text-[#880E4F] mt-1 font-medium">
+                  {clientOverview.overdueCount}{' '}
+                  {clientOverview.overdueCount === 1 ? 'título vencido' : 'títulos vencidos'}
+                  {clientOverview.overdueCount > 0 && ' que bloqueiam crédito para faturamento'}
+                </p>
+              </div>
+            </div>
+
+            {/* Situação 2: A Vencer / Em Aberto Regular */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'aberto' ? 'all' : 'aberto')}
+              className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                statusFilter === 'aberto'
+                  ? 'bg-[#EDF4E9] border-[#5B8C51] shadow-md ring-2 ring-[#5B8C51]/30'
+                  : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-[#5B8C51]" />
+                  2. Títulos a Vencer (No Prazo)
+                </span>
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
+                  {statusFilter === 'aberto' ? 'Filtro Ativo' : 'Clique para filtrar'}
+                </span>
+              </div>
+              <div className="mt-3">
+                <span className="font-serif italic font-bold text-2xl text-[#22301E]">
+                  {formatBRL(clientOverview.openTotal)}
+                </span>
+                <p className="text-xs text-[#6E7A68] mt-1 font-medium">
+                  {clientOverview.openCount}{' '}
+                  {clientOverview.openCount === 1 ? 'título a vencer' : 'títulos a vencer'}{' '}
+                  (faturamento em aberto)
+                </p>
+              </div>
+            </div>
+
+            {/* Total Consolidado Pendente (Vencidos + A Vencer) */}
+            <div
+              onClick={() => setStatusFilter(statusFilter === 'pendentes' ? 'all' : 'pendentes')}
+              className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                statusFilter === 'pendentes'
+                  ? 'bg-[#EDF4E9] border-[#3F6B37] shadow-md ring-2 ring-[#3F6B37]/30'
+                  : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#3F6B37] flex items-center gap-1.5">
+                  <ArrowUpRight className="h-4 w-4 text-[#5B8C51]" />
+                  Total a Receber do Cliente
+                </span>
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6]">
+                  {statusFilter === 'pendentes' ? 'Filtro: Pendentes' : 'Vencidos + A Vencer'}
+                </span>
+              </div>
+              <div className="mt-3">
+                <span className="font-serif italic font-bold text-2xl text-[#3F6B37]">
+                  {formatBRL(clientOverview.overdueTotal + clientOverview.openTotal)}
+                </span>
+                <p className="text-xs text-[#6E7A68] mt-1">
+                  {clientOverview.overdueCount + clientOverview.openCount} título(s) pendente(s) ·{' '}
+                  {clientOverview.paidCount} já quitado(s)
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cards de Resumo no Topo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -452,23 +719,24 @@ export default function Financeiro() {
           </div>
 
           {/* Filtro por Status */}
-          <div className="w-full md:w-44">
+          <div className="w-full md:w-48">
             <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
               <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent className="rounded-xl border-[#DCE8D6]">
                 <SelectItem value="all">Todos os status</SelectItem>
-                <SelectItem value="aberto">Em Aberto</SelectItem>
-                <SelectItem value="vencido">Vencidos (Atraso)</SelectItem>
+                <SelectItem value="pendentes">Pendentes (Vencidos + A Vencer)</SelectItem>
+                <SelectItem value="vencido">Vencidos (Em Atraso)</SelectItem>
+                <SelectItem value="aberto">A Vencer (Em Aberto)</SelectItem>
                 <SelectItem value="pago">Pagos</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {/* Filtro por Cliente */}
-          <div className="w-full md:w-56">
-            <Select value={clientFilter} onValueChange={setClientFilter}>
+          <div className="w-full md:w-60">
+            <Select value={clientFilter} onValueChange={handleSelectClientFilter}>
               <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs truncate">
                 <SelectValue placeholder="Filtrar por cliente" />
               </SelectTrigger>

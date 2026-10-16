@@ -6,6 +6,8 @@ import type { PaymentMethodModel } from './paymentMethods'
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
+export type FinanceStatusFilter = FinanceStatus | 'all' | 'pendentes'
+
 export interface FinanceEntryModel extends RecordModel {
   type: FinanceType
   client?: string
@@ -24,7 +26,7 @@ export interface FinanceEntryModel extends RecordModel {
 
 export interface FinanceFilterOptions {
   type?: FinanceType | 'all'
-  status?: FinanceStatus | 'all'
+  status?: FinanceStatusFilter
   clientId?: string
   search?: string
 }
@@ -88,6 +90,9 @@ export async function getFinanceEntries(
   })
 
   if (filters?.status && filters.status !== 'all') {
+    if (filters.status === 'pendentes') {
+      return resolved.filter((r) => r.status === 'aberto' || r.status === 'vencido')
+    }
     return resolved.filter((r) => r.status === filters.status)
   }
 
@@ -186,6 +191,87 @@ export interface ClientDebtSummary {
   overdueCount: number
   overdueTotal: number
   entries: FinanceEntryModel[]
+}
+
+export interface ClientFinanceOverview {
+  hasDebts: boolean
+  overdueCount: number
+  overdueTotal: number
+  openCount: number
+  openTotal: number
+  paidCount: number
+  paidTotal: number
+  totalReceivableCount: number
+  totalReceivableAmount: number
+}
+
+/**
+ * Retorna visão financeira consolidada de um cliente (títulos vencidos, a vencer e pagos).
+ */
+export async function getClientFinanceOverview(clientId: string): Promise<ClientFinanceOverview> {
+  if (!clientId || clientId === 'all') {
+    return {
+      hasDebts: false,
+      overdueCount: 0,
+      overdueTotal: 0,
+      openCount: 0,
+      openTotal: 0,
+      paidCount: 0,
+      paidTotal: 0,
+      totalReceivableCount: 0,
+      totalReceivableAmount: 0,
+    }
+  }
+
+  const entries = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
+    filter: `client = '${clientId}' && type = 'receivable'`,
+    sort: '-due_date',
+  })
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  let overdueCount = 0
+  let overdueTotal = 0
+  let openCount = 0
+  let openTotal = 0
+  let paidCount = 0
+  let paidTotal = 0
+
+  entries.forEach((e) => {
+    const amt = Number(e.amount) || 0
+    if (e.paid_at) {
+      paidCount += 1
+      paidTotal += amt
+      return
+    }
+    if (!e.due_date) {
+      openCount += 1
+      openTotal += amt
+      return
+    }
+    const due = new Date(e.due_date)
+    due.setHours(0, 0, 0, 0)
+    if (due.getTime() < today.getTime()) {
+      overdueCount += 1
+      overdueTotal += amt
+    } else {
+      openCount += 1
+      openTotal += amt
+    }
+  })
+
+  return {
+    hasDebts: overdueCount > 0,
+    overdueCount,
+    overdueTotal,
+    openCount,
+    openTotal,
+    paidCount,
+    paidTotal,
+    totalReceivableCount: entries.length,
+    totalReceivableAmount: overdueTotal + openTotal + paidTotal,
+  }
 }
 
 /**
