@@ -25,8 +25,10 @@ import {
 } from '@/components/ui/select'
 import { getMovements, type MovementModel, type MovementType } from '@/services/movements'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function Movimentacoes() {
+  const { canAdd } = useModulePermission('movimentacoes')
   const [movements, setMovements] = useState<MovementModel[]>([])
   const [typeFilter, setTypeFilter] = useState('Todas')
   const [periodFilter, setPeriodFilter] = useState('todos')
@@ -138,12 +140,14 @@ export default function Movimentacoes() {
           </p>
         </div>
 
-        <Link to="/movimentacoes/novo">
-          <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Nova Movimentação
-          </Button>
-        </Link>
+        {canAdd && (
+          <Link to="/movimentacoes/novo">
+            <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Nova Movimentação
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Barra de Filtros */}
@@ -222,11 +226,13 @@ export default function Movimentacoes() {
                 ? 'Nenhuma movimentação corresponde aos critérios filtrados.'
                 : 'Cadastre sua primeira entrada de chapas ou saída para a linha de corte.'}
             </p>
-            <Link to="/movimentacoes/novo">
-              <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
-                + Nova Movimentação
-              </Button>
-            </Link>
+            {canAdd && (
+              <Link to="/movimentacoes/novo">
+                <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
+                  + Nova Movimentação
+                </Button>
+              </Link>
+            )}
           </div>
         ) : (
           <>

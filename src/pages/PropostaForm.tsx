@@ -70,6 +70,7 @@ import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrde
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
@@ -77,6 +78,15 @@ export default function PropostaForm() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
+  const {
+    canAdd,
+    canUpdate,
+    canDelete,
+    canViewValues,
+    canPrintWithValue,
+    canPrintWithoutValue,
+    canViewPaymentTerms,
+  } = useModulePermission('propostas')
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -795,7 +805,8 @@ export default function PropostaForm() {
             installments_data: installments,
             expand: { client: selectedClient },
           }}
-          hidePrices={printHidePrices}
+          hidePrices={printHidePrices || !canViewValues}
+          hidePaymentTerms={!canViewPaymentTerms}
         />
       </div>
 
@@ -868,34 +879,52 @@ export default function PropostaForm() {
             </Button>
 
             {/* Imprimir COM valor */}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(false)}
-              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            >
-              <Printer className="h-4 w-4 text-[#5B8C51]" />
-              Imprimir c/ valor
-            </Button>
+            {canPrintWithValue && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(false)}
+                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              >
+                <Printer className="h-4 w-4 text-[#5B8C51]" />
+                Imprimir c/ valor
+              </Button>
+            )}
 
             {/* Imprimir SEM valor */}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(true)}
-              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            >
-              <Printer className="h-4 w-4 text-[#6E7A68]" />
-              Imprimir s/ valor
-            </Button>
+            {canPrintWithoutValue && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(true)}
+                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              >
+                <Printer className="h-4 w-4 text-[#6E7A68]" />
+                Imprimir s/ valor
+              </Button>
+            )}
 
             {/* Salvar */}
-            <Button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveProposal}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
-            >
+            {(isEditing ? canUpdate : canAdd) && (
+              <Button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveProposal}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Proposta
+                  </>
+                )}
+              </Button>
+            )}
               {saving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />

@@ -17,10 +17,11 @@ interface OrderPrintViewProps {
     }
   }
   hidePrices?: boolean
+  hidePaymentTerms?: boolean
 }
 
 export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
-  ({ order, hidePrices = false }, ref) => {
+  ({ order, hidePrices = false, hidePaymentTerms = false }, ref) => {
     const items = parseProposalItems(order.items)
     const installments = parseProposalInstallments(order.installments_data)
     const client = order.expand?.client
@@ -127,10 +128,12 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 <span className="font-semibold">Prazo de Execução:</span>{' '}
                 {order.execution_deadline || order.due_date || 'A combinar'}
               </p>
-              <p className="text-gray-700">
-                <span className="font-semibold">Condição de Pagamento:</span>{' '}
-                {order.payment_term || 'À vista'}
-              </p>
+              {!hidePaymentTerms && (
+                <p className="text-gray-700">
+                  <span className="font-semibold">Condição de Pagamento:</span>{' '}
+                  {order.payment_term || 'À vista'}
+                </p>
+              )}
               {order.invoice_number && (
                 <p className="text-gray-700">
                   <span className="font-semibold">Nota Fiscal:</span> {order.invoice_number} (
@@ -232,8 +235,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
           </table>
         </div>
 
-        {/* PARCELAMENTO / FATURAMENTO (se houver e não for versão técnica sem valor) */}
-        {!hidePrices && installments.length > 0 && order.payment_term && (
+        {/* PARCELAMENTO / FATURAMENTO (se houver, com valor e com permissão) */}
+        {!hidePrices && !hidePaymentTerms && installments.length > 0 && order.payment_term && (
           <div className="mb-5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
               Programação de Pagamento & Recibos

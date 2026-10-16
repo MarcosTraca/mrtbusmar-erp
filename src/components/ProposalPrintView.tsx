@@ -9,10 +9,11 @@ import {
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
   hidePrices?: boolean
+  hidePaymentTerms?: boolean
 }
 
 export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintViewProps>(
-  ({ proposal, hidePrices = false }, ref) => {
+  ({ proposal, hidePrices = false, hidePaymentTerms = false }, ref) => {
     const client = proposal.expand?.client
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
@@ -199,8 +200,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </table>
         </div>
 
-        {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor) */}
-        {!hidePrices && (
+        {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}
+        {!hidePrices && !hidePaymentTerms && (
           <div className="mb-5 bg-gray-50 p-4 rounded-xl border border-gray-200">
             <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-2">
               Condições Comerciais e Pagamento

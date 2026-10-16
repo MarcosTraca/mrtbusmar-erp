@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T16:23:23.894Z",
+  "generatedAt": "2026-10-16T16:36:05.794Z",
   "collections": [
     {
       "name": "users",
@@ -1718,6 +1718,42 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "can_view_values",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_with_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_without_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_payable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_receivable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_payment_terms",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_menu_perm_role_key ON menu_permissions (role, menu_key)"]
@@ -1807,6 +1843,42 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "can_view_values",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_with_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_print_without_value",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_payable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_settle_receivable",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_payment_terms",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

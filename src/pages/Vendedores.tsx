@@ -45,6 +45,7 @@ import { useToast } from '@/hooks/use-toast'
 
 export default function Vendedores() {
   const { toast } = useToast()
+  const { canAdd, canUpdate, canDelete } = useModulePermission('vendedores')
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [departments, setDepartments] = useState<DepartmentModel[]>([])
   const [loading, setLoading] = useState(true)
@@ -237,13 +238,15 @@ export default function Vendedores() {
           </p>
         </div>
 
-        <Button
-          onClick={openCreateModal}
-          className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Colaborador
-        </Button>
+        {canAdd && (
+          <Button
+            onClick={openCreateModal}
+            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Colaborador
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtro / Busca */}
@@ -286,13 +289,15 @@ export default function Vendedores() {
               ? 'Não encontramos nenhum colaborador com os termos pesquisados.'
               : 'Cadastre os colaboradores da empresa informando o departamento e dados de contato.'}
           </p>
-          <Button
-            onClick={openCreateModal}
-            className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            Cadastrar Colaborador
-          </Button>
+          {canAdd && (
+            <Button
+              onClick={openCreateModal}
+              className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              Cadastrar Colaborador
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -377,26 +382,30 @@ export default function Vendedores() {
                 </div>
 
                 <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openEditModal(collab)}
-                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                    Editar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => confirmDelete(collab)}
-                    className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Excluir
-                  </Button>
+                  {canUpdate && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditModal(collab)}
+                      className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                      Editar
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => confirmDelete(collab)}
+                      className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Excluir
+                    </Button>
+                  )}
                 </div>
               </div>
             )

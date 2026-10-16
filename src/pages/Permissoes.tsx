@@ -6,12 +6,11 @@ import {
   X,
   Loader2,
   Building2,
-  FolderTree,
-  CheckCircle2,
+  DollarSign,
+  Printer,
+  CreditCard,
+  FileCheck2,
   AlertCircle,
-  HelpCircle,
-  Layers,
-  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -28,7 +27,6 @@ import {
   MODULE_MENUS,
   getDepartmentPermissions,
   saveDepartmentPermission,
-  type ModuleDefinition,
 } from '@/services/menuPermissions'
 
 interface ModuleCardState {
@@ -41,6 +39,12 @@ interface ModuleCardState {
   can_delete: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
+  can_view_values: boolean
+  can_print_with_value: boolean
+  can_print_without_value: boolean
+  can_settle_payable: boolean
+  can_settle_receivable: boolean
+  can_view_payment_terms: boolean
   hasChanged?: boolean
 }
 
@@ -51,6 +55,12 @@ type PermissionActionKey =
   | 'can_delete'
   | 'can_configure'
   | 'visible_in_sidebar'
+  | 'can_view_values'
+  | 'can_print_with_value'
+  | 'can_print_without_value'
+  | 'can_settle_payable'
+  | 'can_settle_receivable'
+  | 'can_view_payment_terms'
 
 interface ActionRowDef {
   key: PermissionActionKey
@@ -58,7 +68,7 @@ interface ActionRowDef {
   description: string
 }
 
-const ACTION_ROWS: ActionRowDef[] = [
+const BASE_ACTION_ROWS: ActionRowDef[] = [
   {
     key: 'can_view',
     label: 'Permitir Visualizar',
@@ -66,18 +76,18 @@ const ACTION_ROWS: ActionRowDef[] = [
   },
   {
     key: 'can_add',
-    label: 'Permitir Adicionar',
+    label: 'Permitir Incluir',
     description: 'Permite criar novos registros no módulo',
   },
   {
     key: 'can_update',
-    label: 'Permitir Atualizar',
+    label: 'Permitir Alterar (Editar)',
     description: 'Permite editar registros existentes',
   },
   {
     key: 'can_delete',
-    label: 'Permitir Remover',
-    description: 'Permite excluir registros do módulo',
+    label: 'Permitir Excluir',
+    description: 'Permite remover registros do módulo',
   },
   {
     key: 'can_configure',
@@ -110,8 +120,10 @@ export function Permissoes() {
         const list = await getDepartments()
         setDepartments(list)
         if (list.length > 0) {
-          // Seleciona o primeiro departamento por padrão (ou o Comercial se houver)
-          const preferred = list.find((d) => d.name.toLowerCase().includes('comerc')) || list[0]
+          const preferred =
+            list.find((d) => d.name.toLowerCase().includes('comerc')) ||
+            list.find((d) => d.name.toLowerCase().includes('financ')) ||
+            list[0]
           setSelectedDeptId(preferred.id)
         }
       } catch (err: any) {
@@ -135,6 +147,12 @@ export function Permissoes() {
     try {
       const dbPerms = await getDepartmentPermissions(deptId)
 
+      const selectedDept = departments.find((d) => d.id === deptId)
+      const deptName = (selectedDept?.name || '').toLowerCase()
+      const isAdminDept = deptName.includes('admin')
+      const isFinanceDept = deptName.includes('financ')
+      const isProducaoDept = deptName.includes('prod')
+
       const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
         const found = dbPerms.find((p) => p.module_key === mod.key)
         if (found) {
@@ -148,16 +166,35 @@ export function Permissoes() {
             can_delete: Boolean(found.can_delete),
             can_configure: Boolean(found.can_configure),
             visible_in_sidebar: Boolean(found.visible_in_sidebar),
+            can_view_values:
+              found.can_view_values !== undefined
+                ? Boolean(found.can_view_values)
+                : !(isProducaoDept && (mod.key === 'ordens_servico' || mod.key === 'propostas')),
+            can_print_with_value:
+              found.can_print_with_value !== undefined
+                ? Boolean(found.can_print_with_value)
+                : !isProducaoDept,
+            can_print_without_value:
+              found.can_print_without_value !== undefined
+                ? Boolean(found.can_print_without_value)
+                : true,
+            can_settle_payable:
+              found.can_settle_payable !== undefined
+                ? Boolean(found.can_settle_payable)
+                : isAdminDept || isFinanceDept,
+            can_settle_receivable:
+              found.can_settle_receivable !== undefined
+                ? Boolean(found.can_settle_receivable)
+                : isAdminDept || isFinanceDept,
+            can_view_payment_terms:
+              found.can_view_payment_terms !== undefined
+                ? Boolean(found.can_view_payment_terms)
+                : !isProducaoDept,
             hasChanged: false,
           }
         }
 
         // Padrão amigável caso ainda não exista registro no banco
-        const selectedDept = departments.find((d) => d.id === deptId)
-        const deptName = (selectedDept?.name || '').toLowerCase()
-        const isAdminDept = deptName.includes('admin')
-        const isFinanceDept = deptName.includes('financ')
-
         let canView = true
         let canAdd = true
         let canUpdate = true
@@ -182,6 +219,12 @@ export function Permissoes() {
           can_delete: canDelete,
           can_configure: canConfigure,
           visible_in_sidebar: visibleInSidebar,
+          can_view_values: !isProducaoDept,
+          can_print_with_value: !isProducaoDept,
+          can_print_without_value: true,
+          can_settle_payable: isAdminDept || isFinanceDept,
+          can_settle_receivable: isAdminDept || isFinanceDept,
+          can_view_payment_terms: !isProducaoDept,
           hasChanged: false,
         }
       })
@@ -239,6 +282,21 @@ export function Permissoes() {
     )
   }
 
+  // Alterna uma permissão global para TODOS os módulos que possuem aquele controle
+  const handleToggleGlobal = (field: PermissionActionKey, nextVal: boolean) => {
+    setModulesState((prev) =>
+      prev.map((mod) => ({
+        ...mod,
+        [field]: nextVal,
+        hasChanged: true,
+      })),
+    )
+    toast({
+      title: 'Permissão atualizada em todos os módulos',
+      description: `Opção configurada como "${nextVal ? 'Sim' : 'Não'}" para o departamento. Clique em Salvar para persistir.`,
+    })
+  }
+
   // Ativar todos os botões de todos os módulos para o departamento selecionado
   const handleActivateAll = () => {
     setModulesState((prev) =>
@@ -250,6 +308,12 @@ export function Permissoes() {
         can_delete: true,
         can_configure: true,
         visible_in_sidebar: true,
+        can_view_values: true,
+        can_print_with_value: true,
+        can_print_without_value: true,
+        can_settle_payable: true,
+        can_settle_receivable: true,
+        can_view_payment_terms: true,
         hasChanged: true,
       })),
     )
@@ -271,6 +335,12 @@ export function Permissoes() {
         can_delete: false,
         can_configure: false,
         visible_in_sidebar: false,
+        can_view_values: false,
+        can_print_with_value: false,
+        can_print_without_value: false,
+        can_settle_payable: false,
+        can_settle_receivable: false,
+        can_view_payment_terms: false,
         hasChanged: true,
       })),
     )
@@ -306,6 +376,12 @@ export function Permissoes() {
           can_delete: mod.can_delete,
           can_configure: mod.can_configure,
           visible_in_sidebar: mod.visible_in_sidebar,
+          can_view_values: mod.can_view_values,
+          can_print_with_value: mod.can_print_with_value,
+          can_print_without_value: mod.can_print_without_value,
+          can_settle_payable: mod.can_settle_payable,
+          can_settle_receivable: mod.can_settle_receivable,
+          can_view_payment_terms: mod.can_view_payment_terms,
         })
       }
 
@@ -333,6 +409,13 @@ export function Permissoes() {
   const selectedDepartment = departments.find((d) => d.id === selectedDeptId)
   const hasPendingChanges = modulesState.some((m) => m.hasChanged)
 
+  // Resumo dos controles globais para exibição rápida no painel de atalhos
+  const allCanViewValues = modulesState.every((m) => m.can_view_values)
+  const allCanPrintWithValue = modulesState.every((m) => m.can_print_with_value)
+  const allCanPrintWithoutValue = modulesState.every((m) => m.can_print_without_value)
+  const finModule = modulesState.find((m) => m.module_key === 'financeiro')
+  const allCanViewPaymentTerms = modulesState.every((m) => m.can_view_payment_terms)
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in pb-16">
       {/* Topo / Banner Principal */}
@@ -350,9 +433,10 @@ export function Permissoes() {
             Permissões de Acesso por Departamento
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96] max-w-3xl leading-relaxed">
-            Configure as ações permitidas (visualizar, adicionar, atualizar, remover, configurar e
-            visibilidade no menu) para cada departamento da empresa. Colaboradores vinculados herdam
-            as regras automaticamente.
+            Configure as ações permitidas (visualizar, incluir, alterar/editar, excluir, configurar,
+            menu lateral) para todos os módulos, além das políticas de{' '}
+            <strong>Visualizar valores</strong>, <strong>Impressão com/sem valor</strong>,{' '}
+            <strong>Dar baixa em C.P./C.R.</strong> e <strong>Condição de pagamento</strong>.
           </p>
         </div>
 
@@ -426,7 +510,7 @@ export function Permissoes() {
           )}
         </div>
 
-        {/* Botões Ativar todos e Desativar todos (conforme imagem de referência) */}
+        {/* Botões Ativar todos e Desativar todos */}
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           <Button
             type="button"
@@ -452,7 +536,136 @@ export function Permissoes() {
         </div>
       </div>
 
-      {/* Grid de Cartões de Módulos (como na imagem anexada, no estilo MRT Busmar) */}
+      {/* PAINEL DE CONTROLES ESPECIAIS & GLOBAIS DO DEPARTAMENTO */}
+      <div className="bg-[#FAFDF9] dark:bg-[#182017] rounded-3xl p-5 sm:p-6 border border-[#8FB887]/60 dark:border-[#3D5237] shadow-[0_4px_20px_rgba(91,140,81,0.05)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center border border-[#8FB887]/40">
+              <DollarSign className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#22301E] dark:text-[#E2ECE0]">
+                Controles Especiais para {selectedDepartment?.name || 'o Departamento'}
+              </h2>
+              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+                Ajuste rápido das permissões de valores financeiros, impressões técnicas, condições
+                de pagamento e baixas.
+              </p>
+            </div>
+          </div>
+          {hasPendingChanges && (
+            <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-3 py-1 rounded-full border border-amber-300 dark:border-amber-700/50 self-start sm:self-auto">
+              Alterações pendentes de gravação
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Card Especial 1: Visualizar Valores */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <DollarSign className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Visualizar Valores
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Se Não, oculta preços e totais monetários em todas as telas e impressões.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={allCanViewValues}
+              onChange={(val) => handleToggleGlobal('can_view_values', val)}
+            />
+          </div>
+
+          {/* Card Especial 2: Impressão com Valor */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Impressão c/ Valor
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Permite emitir via impressa comercial com preços das PS e OS.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={allCanPrintWithValue}
+              onChange={(val) => handleToggleGlobal('can_print_with_value', val)}
+            />
+          </div>
+
+          {/* Card Especial 3: Impressão sem Valor */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
+                Impressão s/ Valor
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Permite emitir via impressa técnica fabril para corte e dobra.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={allCanPrintWithoutValue}
+              onChange={(val) => handleToggleGlobal('can_print_without_value', val)}
+            />
+          </div>
+
+          {/* Card Especial 4: Dar Baixa em Contas a Pagar */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Dar Baixa em Contas a Pagar
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Permite liquidar despesas, fornecedores e folhas no módulo financeiro.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={Boolean(finModule?.can_settle_payable)}
+              onChange={(val) => handleToggle('financeiro', 'can_settle_payable', val)}
+            />
+          </div>
+
+          {/* Card Especial 5: Dar Baixa em Contas a Receber */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Dar Baixa em Contas a Receber
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Permite liquidar e registrar pagamentos de faturas de clientes/OS.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={Boolean(finModule?.can_settle_receivable)}
+              onChange={(val) => handleToggle('financeiro', 'can_settle_receivable', val)}
+            />
+          </div>
+
+          {/* Card Especial 6: Condição de Pagamento */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0 pr-2">
+              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
+                <CreditCard className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Condição de Pagamento (Visualizar)
+              </span>
+              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
+                Se Não, oculta a forma/prazo de faturamento nas telas e impressos.
+              </p>
+            </div>
+            <SimNaoToggleButton
+              value={allCanViewPaymentTerms}
+              onChange={(val) => handleToggleGlobal('can_view_payment_terms', val)}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Grid de Cartões de Módulos */}
       {loadingPerms ? (
         <div className="bg-white dark:bg-[#161D15] rounded-3xl border border-[#DCE8D6] dark:border-[#2C3629] p-20 text-center shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
           <Loader2 className="h-10 w-10 animate-spin text-[#5B8C51] mx-auto mb-3" />
@@ -464,7 +677,7 @@ export function Permissoes() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-5">
           {modulesState.map((moduleItem) => (
             <ModuleCard
               key={moduleItem.module_key}
@@ -480,8 +693,8 @@ export function Permissoes() {
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#5B8C51] shrink-0" />
           <span>
-            <strong>Administradores</strong> mantêm acesso irrestrito a todos os módulos e
-            configurações, independente das opções acima.
+            <strong>Administradores</strong> mantêm acesso irrestrito a todos os módulos, valores,
+            impressões e configurações, independente das opções acima.
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -504,7 +717,7 @@ export function Permissoes() {
 }
 
 /**
- * Cartão de um Módulo Individual (conforme a imagem de referência do usuário)
+ * Cartão de um Módulo Individual com conjunto completo de permissões
  */
 interface ModuleCardProps {
   item: ModuleCardState
@@ -512,6 +725,10 @@ interface ModuleCardProps {
 }
 
 function ModuleCard({ item, onToggle }: ModuleCardProps) {
+  const isFinance = item.module_key === 'financeiro'
+  const isOrders = item.module_key === 'ordens_servico'
+  const isProposals = item.module_key === 'propostas'
+
   return (
     <div
       className={`bg-white dark:bg-[#161D15] rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-[0_2px_14px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.09)] ${
@@ -548,33 +765,128 @@ function ModuleCard({ item, onToggle }: ModuleCardProps) {
       </div>
 
       {/* Lista de Ações / Permissões com Botão Sim / Não */}
-      <div className="p-4 sm:p-5 space-y-3.5 flex-1 bg-white dark:bg-[#161D15]">
-        {ACTION_ROWS.map((action) => {
-          const isEnabled = item[action.key]
-          const isActionDisabled = action.key !== 'can_view' && !item.can_view
+      <div className="p-4 sm:p-5 space-y-3 flex-1 bg-white dark:bg-[#161D15]">
+        {/* Bloco Geral: Visualizar, Incluir, Editar/Alterar, Excluir, Configurar, Menu Lateral */}
+        <div className="space-y-3">
+          {BASE_ACTION_ROWS.map((action) => {
+            const isEnabled = item[action.key]
+            const isActionDisabled = action.key !== 'can_view' && !item.can_view
 
-          return (
-            <div
-              key={action.key}
-              className={`flex items-center justify-between gap-2 transition-opacity ${
-                isActionDisabled ? 'opacity-40 pointer-events-none' : ''
-              }`}
-            >
+            return (
+              <div
+                key={action.key}
+                className={`flex items-center justify-between gap-2 transition-opacity ${
+                  isActionDisabled ? 'opacity-40 pointer-events-none' : ''
+                }`}
+              >
+                <div className="min-w-0 pr-2">
+                  <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                    {action.label}:
+                  </span>
+                </div>
+
+                <SimNaoToggleButton
+                  value={isEnabled}
+                  disabled={isActionDisabled}
+                  onChange={(val) => onToggle(action.key, val)}
+                />
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Toggles Específicos por Módulo quando aplicável */}
+        {(isFinance || isOrders || isProposals) && (
+          <div className="mt-3 pt-3 border-t border-[#F0F5EE] dark:border-[#222B20] space-y-3">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51] dark:text-[#8FC982] block">
+              Regras Financeiras & Impressões:
+            </span>
+
+            {/* Visualizar Valores */}
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 pr-2">
                 <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                  {action.label}:
+                  Visualizar valores:
                 </span>
               </div>
-
-              {/* Botão Toggle Estilizado Sim / Não */}
               <SimNaoToggleButton
-                value={isEnabled}
-                disabled={isActionDisabled}
-                onChange={(val) => onToggle(action.key, val)}
+                value={item.can_view_values}
+                onChange={(val) => onToggle('can_view_values', val)}
               />
             </div>
-          )
-        })}
+
+            {/* Impressões para OS e Propostas */}
+            {(isOrders || isProposals) && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 pr-2">
+                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                      Impressão com valor:
+                    </span>
+                  </div>
+                  <SimNaoToggleButton
+                    value={item.can_print_with_value}
+                    onChange={(val) => onToggle('can_print_with_value', val)}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 pr-2">
+                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                      Impressão sem valor:
+                    </span>
+                  </div>
+                  <SimNaoToggleButton
+                    value={item.can_print_without_value}
+                    onChange={(val) => onToggle('can_print_without_value', val)}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Baixas para Financeiro */}
+            {isFinance && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 pr-2">
+                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                      Dar baixa em contas a pagar:
+                    </span>
+                  </div>
+                  <SimNaoToggleButton
+                    value={item.can_settle_payable}
+                    onChange={(val) => onToggle('can_settle_payable', val)}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 pr-2">
+                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                      Dar baixa em contas a receber:
+                    </span>
+                  </div>
+                  <SimNaoToggleButton
+                    value={item.can_settle_receivable}
+                    onChange={(val) => onToggle('can_settle_receivable', val)}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Condição de Pagamento */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 pr-2">
+                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
+                  Visualizar condição de pagamento:
+                </span>
+              </div>
+              <SimNaoToggleButton
+                value={item.can_view_payment_terms}
+                onChange={(val) => onToggle('can_view_payment_terms', val)}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

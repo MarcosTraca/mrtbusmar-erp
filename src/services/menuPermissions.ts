@@ -13,6 +13,12 @@ export interface DepartmentPermissionModel extends RecordModel {
   can_delete: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
+  can_view_values?: boolean
+  can_print_with_value?: boolean
+  can_print_without_value?: boolean
+  can_settle_payable?: boolean
+  can_settle_receivable?: boolean
+  can_view_payment_terms?: boolean
 }
 
 export interface MenuPermissionModel extends RecordModel {
@@ -29,6 +35,12 @@ export interface MenuPermissionModel extends RecordModel {
   can_configure?: boolean
   visible_in_sidebar: boolean
   custom_notes?: string
+  can_view_values?: boolean
+  can_print_with_value?: boolean
+  can_print_without_value?: boolean
+  can_settle_payable?: boolean
+  can_settle_receivable?: boolean
+  can_view_payment_terms?: boolean
 }
 
 export interface ModuleDefinition {
@@ -179,6 +191,12 @@ export async function saveDepartmentPermission(item: {
   can_delete: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
+  can_view_values?: boolean
+  can_print_with_value?: boolean
+  can_print_without_value?: boolean
+  can_settle_payable?: boolean
+  can_settle_receivable?: boolean
+  can_view_payment_terms?: boolean
 }): Promise<DepartmentPermissionModel> {
   const existing = await pb
     .collection('department_permissions')
@@ -211,6 +229,12 @@ export async function saveBatchDepartmentPermissions(
     can_delete: boolean
     can_configure: boolean
     visible_in_sidebar: boolean
+    can_view_values?: boolean
+    can_print_with_value?: boolean
+    can_print_without_value?: boolean
+    can_settle_payable?: boolean
+    can_settle_receivable?: boolean
+    can_view_payment_terms?: boolean
   }>,
 ): Promise<DepartmentPermissionModel[]> {
   const results: DepartmentPermissionModel[] = []
@@ -247,20 +271,32 @@ export async function getUserDepartmentId(user: User | null | undefined): Promis
   return null
 }
 
+export interface ModulePermissionRule {
+  can_view: boolean
+  can_add: boolean
+  can_update: boolean
+  can_delete: boolean
+  can_configure: boolean
+  visible_in_sidebar: boolean
+  can_view_values: boolean
+  can_print_with_value: boolean
+  can_print_without_value: boolean
+  can_settle_payable: boolean
+  can_settle_receivable: boolean
+  can_view_payment_terms: boolean
+}
+
 export interface ResolvedPermissions {
   isAdmin: boolean
   departmentId: string | null
-  modules: Record<
-    string,
-    {
-      can_view: boolean
-      can_add: boolean
-      can_update: boolean
-      can_delete: boolean
-      can_configure: boolean
-      visible_in_sidebar: boolean
-    }
-  >
+  modules: Record<string, ModulePermissionRule>
+  // Acesso rápido consolidado (se o usuário tem permissão para visualizar valores/termos no geral)
+  canViewValues: boolean
+  canPrintWithValue: boolean
+  canPrintWithoutValue: boolean
+  canSettlePayable: boolean
+  canSettleReceivable: boolean
+  canViewPaymentTerms: boolean
 }
 
 /**
@@ -276,12 +312,24 @@ export function getAdminFullPermissions(): ResolvedPermissions {
       can_delete: true,
       can_configure: true,
       visible_in_sidebar: true,
+      can_view_values: true,
+      can_print_with_value: true,
+      can_print_without_value: true,
+      can_settle_payable: true,
+      can_settle_receivable: true,
+      can_view_payment_terms: true,
     }
   }
   return {
     isAdmin: true,
     departmentId: null,
     modules,
+    canViewValues: true,
+    canPrintWithValue: true,
+    canPrintWithoutValue: true,
+    canSettlePayable: true,
+    canSettleReceivable: true,
+    canViewPaymentTerms: true,
   }
 }
 
@@ -321,6 +369,24 @@ export async function resolveUserPermissions(
           can_delete: Boolean(found.can_delete),
           can_configure: Boolean(found.can_configure),
           visible_in_sidebar: Boolean(found.visible_in_sidebar),
+          can_view_values:
+            found.can_view_values !== undefined ? Boolean(found.can_view_values) : true,
+          can_print_with_value:
+            found.can_print_with_value !== undefined ? Boolean(found.can_print_with_value) : true,
+          can_print_without_value:
+            found.can_print_without_value !== undefined
+              ? Boolean(found.can_print_without_value)
+              : true,
+          can_settle_payable:
+            found.can_settle_payable !== undefined ? Boolean(found.can_settle_payable) : false,
+          can_settle_receivable:
+            found.can_settle_receivable !== undefined
+              ? Boolean(found.can_settle_receivable)
+              : false,
+          can_view_payment_terms:
+            found.can_view_payment_terms !== undefined
+              ? Boolean(found.can_view_payment_terms)
+              : true,
         }
       } else {
         // Padrão permissivo se módulo não estiver cadastrado no depto ainda
@@ -331,14 +397,61 @@ export async function resolveUserPermissions(
           can_delete: m.key !== 'financeiro',
           can_configure: false,
           visible_in_sidebar: true,
+          can_view_values: true,
+          can_print_with_value: true,
+          can_print_without_value: true,
+          can_settle_payable: false,
+          can_settle_receivable: false,
+          can_view_payment_terms: true,
         }
       }
     }
+
+    // Calcula consolidados gerais (ex: se o usuário pode ver valores se pelo menos um módulo relevante permitir ou conforme financeiro/propostas/os)
+    const finMod = modules['financeiro']
+    const propMod = modules['propostas']
+    const osMod = modules['ordens_servico']
+
+    const canViewValues =
+      (finMod?.can_view_values ?? false) ||
+      (propMod?.can_view_values ?? false) ||
+      (osMod?.can_view_values ?? false) ||
+      Object.values(modules).some((m) => m.can_view_values)
+
+    const canPrintWithValue =
+      (propMod?.can_print_with_value ?? false) ||
+      (osMod?.can_print_with_value ?? false) ||
+      Object.values(modules).some((m) => m.can_print_with_value)
+
+    const canPrintWithoutValue =
+      (propMod?.can_print_without_value ?? false) ||
+      (osMod?.can_print_without_value ?? false) ||
+      Object.values(modules).some((m) => m.can_print_without_value)
+
+    const canSettlePayable =
+      (finMod?.can_settle_payable ?? false) ||
+      Object.values(modules).some((m) => m.can_settle_payable)
+
+    const canSettleReceivable =
+      (finMod?.can_settle_receivable ?? false) ||
+      Object.values(modules).some((m) => m.can_settle_receivable)
+
+    const canViewPaymentTerms =
+      (finMod?.can_view_payment_terms ?? false) ||
+      (propMod?.can_view_payment_terms ?? false) ||
+      (osMod?.can_view_payment_terms ?? false) ||
+      Object.values(modules).some((m) => m.can_view_payment_terms)
 
     return {
       isAdmin: false,
       departmentId: deptId,
       modules,
+      canViewValues,
+      canPrintWithValue,
+      canPrintWithoutValue,
+      canSettlePayable,
+      canSettleReceivable,
+      canViewPaymentTerms,
     }
   }
 
@@ -356,6 +469,24 @@ export async function resolveUserPermissions(
           can_delete: found.can_delete !== undefined ? Boolean(found.can_delete) : false,
           can_configure: found.can_configure !== undefined ? Boolean(found.can_configure) : false,
           visible_in_sidebar: Boolean(found.visible_in_sidebar),
+          can_view_values:
+            found.can_view_values !== undefined ? Boolean(found.can_view_values) : true,
+          can_print_with_value:
+            found.can_print_with_value !== undefined ? Boolean(found.can_print_with_value) : true,
+          can_print_without_value:
+            found.can_print_without_value !== undefined
+              ? Boolean(found.can_print_without_value)
+              : true,
+          can_settle_payable:
+            found.can_settle_payable !== undefined ? Boolean(found.can_settle_payable) : false,
+          can_settle_receivable:
+            found.can_settle_receivable !== undefined
+              ? Boolean(found.can_settle_receivable)
+              : false,
+          can_view_payment_terms:
+            found.can_view_payment_terms !== undefined
+              ? Boolean(found.can_view_payment_terms)
+              : true,
         }
       } else {
         modules[m.key] = {
@@ -365,6 +496,12 @@ export async function resolveUserPermissions(
           can_delete: false,
           can_configure: false,
           visible_in_sidebar: true,
+          can_view_values: true,
+          can_print_with_value: true,
+          can_print_without_value: true,
+          can_settle_payable: false,
+          can_settle_receivable: false,
+          can_view_payment_terms: true,
         }
       }
     }
@@ -378,14 +515,27 @@ export async function resolveUserPermissions(
         can_delete: false,
         can_configure: false,
         visible_in_sidebar: true,
+        can_view_values: true,
+        can_print_with_value: true,
+        can_print_without_value: true,
+        can_settle_payable: false,
+        can_settle_receivable: false,
+        can_view_payment_terms: true,
       }
     }
   }
 
+  const finMod = modules['financeiro']
   return {
     isAdmin: false,
     departmentId: null,
     modules,
+    canViewValues: Object.values(modules).some((m) => m.can_view_values),
+    canPrintWithValue: Object.values(modules).some((m) => m.can_print_with_value),
+    canPrintWithoutValue: Object.values(modules).some((m) => m.can_print_without_value),
+    canSettlePayable: finMod?.can_settle_payable ?? false,
+    canSettleReceivable: finMod?.can_settle_receivable ?? false,
+    canViewPaymentTerms: Object.values(modules).some((m) => m.can_view_payment_terms),
   }
 }
 

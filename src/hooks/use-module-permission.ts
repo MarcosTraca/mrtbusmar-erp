@@ -13,6 +13,12 @@ export interface ModulePermissionCheck {
   canDelete: boolean
   canConfigure: boolean
   visibleInSidebar: boolean
+  canViewValues: boolean
+  canPrintWithValue: boolean
+  canPrintWithoutValue: boolean
+  canSettlePayable: boolean
+  canSettleReceivable: boolean
+  canViewPaymentTerms: boolean
   isAdmin: boolean
   isLoading: boolean
 }
@@ -54,6 +60,12 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canDelete: true,
       canConfigure: true,
       visibleInSidebar: true,
+      canViewValues: true,
+      canPrintWithValue: true,
+      canPrintWithoutValue: true,
+      canSettlePayable: true,
+      canSettleReceivable: true,
+      canViewPaymentTerms: true,
       isAdmin: true,
       isLoading: false,
       permissions,
@@ -70,6 +82,22 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     canDelete: mod ? Boolean(mod.can_delete) : false,
     canConfigure: mod ? Boolean(mod.can_configure) : false,
     visibleInSidebar: mod ? Boolean(mod.visible_in_sidebar) : true,
+    canViewValues: mod ? Boolean(mod.can_view_values) : (permissions?.canViewValues ?? true),
+    canPrintWithValue: mod
+      ? Boolean(mod.can_print_with_value)
+      : (permissions?.canPrintWithValue ?? true),
+    canPrintWithoutValue: mod
+      ? Boolean(mod.can_print_without_value)
+      : (permissions?.canPrintWithoutValue ?? true),
+    canSettlePayable: mod
+      ? Boolean(mod.can_settle_payable)
+      : (permissions?.canSettlePayable ?? false),
+    canSettleReceivable: mod
+      ? Boolean(mod.can_settle_receivable)
+      : (permissions?.canSettleReceivable ?? false),
+    canViewPaymentTerms: mod
+      ? Boolean(mod.can_view_payment_terms)
+      : (permissions?.canViewPaymentTerms ?? true),
     isAdmin: false,
     isLoading,
     permissions,

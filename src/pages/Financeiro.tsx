@@ -84,6 +84,7 @@ import { checkBillingPermission, type BillingPermissionResult } from '@/services
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 const PAYABLE_CATEGORIES: PayableCategory[] = [
   'Fornecedor',
@@ -106,6 +107,16 @@ export default function Financeiro() {
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+
+  const {
+    canAdd,
+    canUpdate,
+    canDelete,
+    canViewValues,
+    canSettlePayable,
+    canSettleReceivable,
+    isAdmin,
+  } = useModulePermission('financeiro')
 
   const urlClientId = searchParams.get('client') || ''
 
@@ -179,8 +190,9 @@ export default function Financeiro() {
   const [entryToDelete, setEntryToDelete] = useState<FinanceEntryModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  // Permissões de exclusão
-  const canDeleteEntries = userPermission.isAdmin || userPermission.isFinanceRole
+  // Permissões de exclusão: respeita matriz de permissões canDelete + admin + regras de faturamento
+  const canDeleteEntries =
+    isAdmin || canDelete || userPermission.isAdmin || userPermission.isFinanceRole
 
   // Checa permissão do usuário
   useEffect(() => {
@@ -693,22 +705,26 @@ export default function Financeiro() {
 
         {!selectedClient && (
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              onClick={() => openNewEntryModal('payable')}
-              variant="outline"
-              className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-semibold flex items-center gap-2"
-            >
-              <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
-              Nova Conta a Pagar
-            </Button>
+            {canAdd && (
+              <>
+                <Button
+                  onClick={() => openNewEntryModal('payable')}
+                  variant="outline"
+                  className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-semibold flex items-center gap-2"
+                >
+                  <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
+                  Nova Conta a Pagar
+                </Button>
 
-            <Button
-              onClick={() => openNewEntryModal('receivable')}
-              className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              Nova Conta a Receber
-            </Button>
+                <Button
+                  onClick={() => openNewEntryModal('receivable')}
+                  className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+                >
+                  <Plus className="h-4 w-4" />
+                  Nova Conta a Receber
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -1314,7 +1330,7 @@ export default function Financeiro() {
                                 : 'text-[#22301E] dark:text-white'
                           }
                         >
-                          {formatBRL(entry.amount)}
+                          {canViewValues ? formatBRL(entry.amount) : '—'}
                         </span>
                       </td>
 
@@ -1347,28 +1363,31 @@ export default function Financeiro() {
                       {/* Ações */}
                       <td className="py-4 px-6 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {!isPaid && (
+                          {!isPaid &&
+                            (isReceivable ? canSettleReceivable : canSettlePayable) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Marcar como Quitado"
+                                onClick={() => handleQuickMarkAsPaid(entry)}
+                                className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
+                              >
+                                <Check className="h-3.5 w-3.5 mr-1" />
+                                Liquidar
+                              </Button>
+                            )}
+
+                          {canUpdate && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="Marcar como Quitado"
-                              onClick={() => handleQuickMarkAsPaid(entry)}
-                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
+                              title="Editar"
+                              onClick={() => openEditModal(entry)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
                             >
-                              <Check className="h-3.5 w-3.5 mr-1" />
-                              Liquidar
+                              <Edit2 className="h-3.5 w-3.5" />
                             </Button>
                           )}
-
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            title="Editar"
-                            onClick={() => openEditModal(entry)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </Button>
 
                           <Button
                             variant="ghost"

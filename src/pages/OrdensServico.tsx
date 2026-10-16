@@ -51,12 +51,14 @@ import { getItems, type ItemModel } from '@/services/items'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function OrdensServico() {
   const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { canAdd, canUpdate, canDelete, canViewValues } = useModulePermission('ordens_servico')
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -334,14 +336,15 @@ export default function OrdensServico() {
             de faturamento pelo Financeiro ou Administrador.
           </p>
         </div>
-
-        <Button
-          onClick={openNewOrderModal}
-          className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          Gerar Nova Ordem de Serviço
-        </Button>
+        {canAdd && (
+          <Button
+            onClick={openCreateModal}
+            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            Gerar Nova Ordem de Serviço
+          </Button>
+        )}{' '}
       </div>
 
       {/* Barra de Filtros */}
@@ -477,29 +480,33 @@ export default function OrdensServico() {
                     <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(ord.status)}</td>
 
                     <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap">
-                      {formatBRL(ord.total)}
+                      {canViewValues ? formatBRL(ord.total) : '—'}
                     </td>
 
                     <td className="py-4 px-6 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(ord)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
-                          title="Editar"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => confirmDelete(ord)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
-                          title="Excluir"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canUpdate && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditModal(ord)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
+                            title="Editar"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => confirmDelete(ord)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
+                            title="Excluir"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

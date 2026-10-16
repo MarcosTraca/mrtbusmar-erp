@@ -63,12 +63,22 @@ import {
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
+  const {
+    canAdd,
+    canUpdate,
+    canDelete,
+    canViewValues,
+    canPrintWithValue,
+    canPrintWithoutValue,
+    canViewPaymentTerms,
+  } = useModulePermission('ordens_servico')
 
   const isEditing = Boolean(id && id !== 'novo')
 
@@ -672,7 +682,8 @@ export function OrdemServicoForm() {
             installments_data: installments,
             expand: { client: selectedClient },
           }}
-          hidePrices={printHidePrices}
+          hidePrices={printHidePrices || !canViewValues}
+          hidePaymentTerms={!canViewPaymentTerms}
         />
       </div>
 
@@ -720,44 +731,48 @@ export function OrdemServicoForm() {
 
           {/* Botões de Ação no Topo: Imprimir c/ valor, Imprimir s/ valor, Salvar */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(false)}
-              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            >
-              <Printer className="h-4 w-4 text-[#5B8C51]" />
-              Imprimir c/ valor
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(true)}
-              className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            >
-              <Printer className="h-4 w-4 text-[#6E7A68]" />
-              Imprimir s/ valor
-            </Button>
-
-            <Button
-              type="button"
-              disabled={saving}
-              onClick={handleSaveOrder}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Salvando...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Salvar Ordem de Serviço
-                </>
-              )}
-            </Button>
+            {canPrintWithValue && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(false)}
+                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              >
+                <Printer className="h-4 w-4 text-[#5B8C51]" />
+                Imprimir c/ valor
+              </Button>
+            )}
+            {canPrintWithoutValue && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(true)}
+                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              >
+                <Printer className="h-4 w-4 text-[#6E7A68]" />
+                Imprimir s/ valor
+              </Button>
+            )}
+            {(isEditing ? canUpdate : canAdd) && (
+              <Button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveOrder}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Ordem de Serviço
+                  </>
+                )}
+              </Button>
+            )}{' '}
           </div>
         </div>
       </div>

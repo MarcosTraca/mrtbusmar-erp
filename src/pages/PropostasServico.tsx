@@ -55,11 +55,21 @@ import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function PropostasServico() {
   const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const {
+    canAdd,
+    canUpdate,
+    canDelete,
+    canViewValues,
+    canPrintWithValue,
+    canPrintWithoutValue,
+    canViewPaymentTerms,
+  } = useModulePermission('propostas')
 
   const [proposals, setProposals] = useState<ServiceProposalModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -264,13 +274,15 @@ export default function PropostasServico() {
           </p>
         </div>
 
-        <Button
-          onClick={() => navigate('/propostas/nova')}
-          className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          Nova Proposta de Serviço
-        </Button>
+        {canAdd && (
+          <Button
+            onClick={() => navigate('/propostas/nova')}
+            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            Nova Proposta de Serviço
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtros */}
@@ -343,12 +355,14 @@ export default function PropostasServico() {
             <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
               Crie orçamentos para cotações de corte a laser, plasma e dobra de chapas industriais.
             </p>
-            <Button
-              onClick={() => navigate('/propostas/nova')}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
-            >
-              + Criar Primeira Proposta
-            </Button>
+            {canAdd && (
+              <Button
+                onClick={() => navigate('/propostas/nova')}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+              >
+                + Criar Primeira Proposta
+              </Button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -437,7 +451,7 @@ export default function PropostasServico() {
                     <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(prop.status)}</td>
 
                     <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap">
-                      {formatBRL(prop.total)}
+                      {canViewValues ? formatBRL(prop.total) : '—'}
                     </td>
 
                     <td className="py-4 px-6 text-right whitespace-nowrap">
@@ -448,36 +462,40 @@ export default function PropostasServico() {
                             variant="outline"
                             size="sm"
                             className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title="Editar Proposta em Tela Cheia"
+                            title={canUpdate ? 'Editar Proposta' : 'Visualizar Proposta'}
                           >
                             <Edit2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            Editar
+                            {canUpdate ? 'Editar' : 'Visualizar'}
                           </Button>
                         </Link>
 
-                        {/* Imprimir com valor */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handlePrintProposalFromList(prop, false)}
-                          className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                          title="Imprimir com valor"
-                        >
-                          <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          Imprimir c/ valor
-                        </Button>
+                        {/* Imprimir com valor (exige permissão de imprimir com valor E permissão de ver valor) */}
+                        {canPrintWithValue && canViewValues && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handlePrintProposalFromList(prop, false)}
+                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                            title="Imprimir com valor"
+                          >
+                            <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            Imprimir c/ valor
+                          </Button>
+                        )}
 
                         {/* Imprimir sem valor */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handlePrintProposalFromList(prop, true)}
-                          className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#6E7A68] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                          title="Imprimir sem valor"
-                        >
-                          <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
-                          Imprimir s/ valor
-                        </Button>
+                        {canPrintWithoutValue && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handlePrintProposalFromList(prop, true)}
+                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#6E7A68] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                            title="Imprimir sem valor"
+                          >
+                            <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
+                            Imprimir s/ valor
+                          </Button>
+                        )}
 
                         {/* WhatsApp */}
                         <Button
@@ -503,15 +521,17 @@ export default function PropostasServico() {
                           E-mail
                         </Button>
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => confirmDelete(prop)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
-                          title="Excluir"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => confirmDelete(prop)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
+                            title="Excluir"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -525,7 +545,11 @@ export default function PropostasServico() {
       {/* Visualização de Impressão (oculta em tela, ativada no window.print) */}
       <div className="hidden print:block">
         {printingProposal && (
-          <ProposalPrintView proposal={printingProposal} hidePrices={printHidePrices} />
+          <ProposalPrintView
+            proposal={printingProposal}
+            hidePrices={printHidePrices || !canViewValues}
+            hidePaymentTerms={!canViewPaymentTerms}
+          />
         )}
       </div>
 
@@ -551,21 +575,23 @@ export default function PropostasServico() {
             >
               Não, apenas com valor
             </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                const targetProposal = printingProposal
-                setPostPrintDialogOpen(false)
-                if (targetProposal) {
-                  setTimeout(() => {
-                    handlePrintProposalFromList(targetProposal, true)
-                  }, 150)
-                }
-              }}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
-            >
-              Sim, Imprimir Sem Valor
-            </Button>
+            {canPrintWithoutValue && (
+              <Button
+                type="button"
+                onClick={() => {
+                  const targetProposal = printingProposal
+                  setPostPrintDialogOpen(false)
+                  if (targetProposal) {
+                    setTimeout(() => {
+                      handlePrintProposalFromList(targetProposal, true)
+                    }, 150)
+                  }
+                }}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              >
+                Sim, Imprimir Sem Valor
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
