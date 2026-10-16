@@ -60,12 +60,55 @@
     --chart-3: 39 67% 55%;
     --chart-4: 8 47% 57%;
     --chart-5: 107 33% 32%;
+
+    --mrt-primary-hex: #5b8c51;
+    --mrt-primary-hover-hex: #3f6b37;
+  }
+
+  .dark {
+    /* Modo Escuro MRT Busmar (tons escuros de grafite industrial e verde suave) */
+    --background: 120 7% 9%;
+    --foreground: 105 15% 92%;
+
+    --card: 120 7% 12%;
+    --card-foreground: 105 15% 92%;
+
+    --popover: 120 7% 12%;
+    --popover-foreground: 105 15% 92%;
+
+    --primary: 108 27% 45%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 120 7% 17%;
+    --secondary-foreground: 105 15% 92%;
+
+    --muted: 120 7% 18%;
+    --muted-foreground: 105 8% 65%;
+
+    --accent: 120 7% 17%;
+    --accent-foreground: 105 15% 92%;
+
+    --destructive: 8 55% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 120 7% 19%;
+    --input: 120 7% 19%;
+    --ring: 108 27% 45%;
+
+    --sidebar-background: 120 8% 10%;
+    --sidebar-foreground: 105 15% 92%;
+    --sidebar-primary: 108 27% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 120 7% 16%;
+    --sidebar-accent-foreground: 105 15% 92%;
+    --sidebar-border: 120 7% 17%;
+    --sidebar-ring: 108 27% 45%;
   }
 
   body {
     font-family: 'Inter', sans-serif;
-    background-color: #f4f8f2;
-    color: #22301e;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
   }
 
@@ -123,11 +166,9 @@
   @keyframes fade-in-up {
     from {
       transform: translateY(12px);
-      opacity: 0;
     }
     to {
       transform: translateY(0);
-      opacity: 1;
     }
   }
 

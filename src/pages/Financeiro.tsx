@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import {
   DollarSign,
@@ -20,6 +20,14 @@ import {
   X,
   Loader2,
   ExternalLink,
+  FileText,
+  FileSpreadsheet,
+  Paperclip,
+  Upload,
+  User,
+  ShieldAlert,
+  Layers,
+  Wrench,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -48,12 +56,16 @@ import {
   markFinanceEntryAsPaid,
   getFinanceMetrics,
   getClientFinanceOverview,
+  getFinanceAttachmentUrl,
   type FinanceEntryModel,
   type FinanceType,
   type FinanceStatus,
   type FinanceStatusFilter,
   type FinanceSummaryMetrics,
   type ClientFinanceOverview,
+  type PayableCategory,
+  type FinanceAttachmentCategory,
+  type FinanceAttachmentMeta,
 } from '@/services/finance'
 import { getClients, type ClientModel } from '@/services/clients'
 import {
@@ -61,15 +73,44 @@ import {
   type PaymentMethodModel,
   formatPaymentMethodLabel,
 } from '@/services/paymentMethods'
+import {
+  getServiceOrders,
+  type ServiceOrderModel,
+  isOrderAuthorized,
+  parseOrderItems,
+  parseOrderInstallments,
+} from '@/services/serviceOrders'
+import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
+import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 
+const PAYABLE_CATEGORIES: PayableCategory[] = [
+  'Fornecedor',
+  'Terceirizado',
+  'Custos Fixos',
+  'Custos Variáveis',
+  'Folha de Pagamento',
+  'Outros',
+]
+
+const ATTACHMENT_CATEGORIES: FinanceAttachmentCategory[] = [
+  'Nota Fiscal',
+  'XML',
+  'Boleto',
+  'Outros',
+]
+
 export default function Financeiro() {
+  const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const urlClientId = searchParams.get('client') || ''
+
+  // Aba ativa: 'all' | 'receivable' | 'payable'
+  const [activeTab, setActiveTab] = useState<'receivable' | 'payable' | 'all'>('receivable')
 
   const [entries, setEntries] = useState<FinanceEntryModel[]>([])
   const [metrics, setMetrics] = useState<FinanceSummaryMetrics>({
@@ -82,11 +123,17 @@ export default function Financeiro() {
   })
   const [clients, setClients] = useState<ClientModel[]>([])
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodModel[]>([])
+  const [serviceOrders, setServiceOrders] = useState<ServiceOrderModel[]>([])
+  const [userPermission, setUserPermission] = useState<BillingPermissionResult>({
+    canRelease: false,
+    isAdmin: false,
+    isFinanceRole: false,
+  })
   const [loading, setLoading] = useState(true)
 
   // Filtros
-  const [typeFilter, setTypeFilter] = useState<FinanceType | 'all'>('all')
   const [statusFilter, setStatusFilter] = useState<FinanceStatusFilter>('all')
+  const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
 
@@ -99,7 +146,10 @@ export default function Financeiro() {
   const [saving, setSaving] = useState(false)
 
   // Campos do formulário
-  const [formType, setFormType] = useState<FinanceType>('receivable')
+  const [formType, setFormType] = useState<FinanceType>('payable')
+  const [formCategory, setFormCategory] = useState<PayableCategory>('Fornecedor')
+  const [formProviderName, setFormProviderName] = useState<string>('')
+  const [formInvoiceNumber, setFormInvoiceNumber] = useState<string>('')
   const [formClientId, setFormClientId] = useState<string>('')
   const [formDescription, setFormDescription] = useState<string>('')
   const [formAmount, setFormAmount] = useState<string>('')
@@ -108,17 +158,40 @@ export default function Financeiro() {
   const [formPaymentMethodId, setFormPaymentMethodId] = useState<string>('')
   const [formNotes, setFormNotes] = useState<string>('')
 
+  // Vínculo com Ordem de Serviço (no Contas a Receber)
+  const [formServiceOrderId, setFormServiceOrderId] = useState<string>('')
+  const [formOrderNumber, setFormOrderNumber] = useState<string>('')
+
+  // Anexos do formulário
+  const [pendingFiles, setPendingFiles] = useState<
+    Array<{ file: File; category: FinanceAttachmentCategory }>
+  >([])
+  const [selectedFileCategory, setSelectedFileCategory] =
+    useState<FinanceAttachmentCategory>('Nota Fiscal')
+  const [existingAttachments, setExistingAttachments] = useState<string[]>([])
+  const [existingAttachmentsMeta, setExistingAttachmentsMeta] = useState<FinanceAttachmentMeta[]>(
+    [],
+  )
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [entryToDelete, setEntryToDelete] = useState<FinanceEntryModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Permissões de exclusão
+  const canDeleteEntries = userPermission.isAdmin || userPermission.isFinanceRole
+
+  // Checa permissão do usuário
+  useEffect(() => {
+    checkBillingPermission(user).then((res) => setUserPermission(res))
+  }, [user])
+
   // Sincroniza query param ?client=<id> com os filtros da tela
   useEffect(() => {
     if (urlClientId) {
       setClientFilter(urlClientId)
-      // Quando vem da ficha de cliente para ver débitos/títulos, o foco padrão é nas contas a receber
-      setTypeFilter('receivable')
+      setActiveTab('receivable')
       setSearch('')
       setStatusFilter('all')
     } else {
@@ -144,7 +217,7 @@ export default function Financeiro() {
 
   const handleClearClientFilter = () => {
     setClientFilter('all')
-    setTypeFilter('all')
+    setActiveTab('all')
     setStatusFilter('all')
     const nextParams = new URLSearchParams(searchParams)
     nextParams.delete('client')
@@ -166,22 +239,25 @@ export default function Financeiro() {
 
   const loadData = async () => {
     try {
-      const [entriesData, metricsData, clientsData, methodsData] = await Promise.all([
+      const [entriesData, metricsData, clientsData, methodsData, ordersData] = await Promise.all([
         getFinanceEntries({
-          type: typeFilter,
+          type: activeTab === 'all' ? 'all' : activeTab,
           status: statusFilter,
+          category: categoryFilter !== 'all' ? categoryFilter : undefined,
           clientId: activeClientId || undefined,
           search,
         }),
         getFinanceMetrics(),
         getClients(),
         getPaymentMethods().catch(() => []),
+        getServiceOrders().catch(() => []),
       ])
 
       setEntries(entriesData)
       setMetrics(metricsData)
       setClients(clientsData)
       setPaymentMethods(methodsData)
+      setServiceOrders(ordersData)
     } catch (err) {
       console.error('Erro ao carregar dados financeiros:', err)
       toast({
@@ -196,7 +272,7 @@ export default function Financeiro() {
 
   useEffect(() => {
     loadData()
-  }, [typeFilter, statusFilter, clientFilter])
+  }, [activeTab, statusFilter, categoryFilter, clientFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -207,10 +283,18 @@ export default function Financeiro() {
 
   useRealtime('finance_entries', () => loadData())
 
-  const openNewEntryModal = (initialType: FinanceType = 'receivable') => {
+  // Filtragem de OS autorizadas para vincular no contas a receber
+  const authorizedOrders = useMemo(() => {
+    return serviceOrders.filter((so) => isOrderAuthorized(so))
+  }, [serviceOrders])
+
+  const openNewEntryModal = (initialType: FinanceType = 'payable') => {
     setEditingEntry(null)
     setFormType(initialType)
-    setFormClientId('')
+    setFormCategory('Fornecedor')
+    setFormProviderName('')
+    setFormInvoiceNumber('')
+    setFormClientId(initialType === 'receivable' && activeClientId ? activeClientId : '')
     setFormDescription('')
     setFormAmount('')
     // Default data de vencimento: hoje + 15 dias
@@ -220,12 +304,22 @@ export default function Financeiro() {
     setFormPaidAt('')
     setFormPaymentMethodId('')
     setFormNotes('')
+    setFormServiceOrderId('')
+    setFormOrderNumber('')
+    setPendingFiles([])
+    setExistingAttachments([])
+    setExistingAttachmentsMeta([])
     setModalOpen(true)
   }
 
   const openEditModal = (entry: FinanceEntryModel) => {
     setEditingEntry(entry)
     setFormType(entry.type)
+    setFormCategory(
+      (entry.category as PayableCategory) || (entry.type === 'payable' ? 'Fornecedor' : 'Outros'),
+    )
+    setFormProviderName(entry.provider_name || '')
+    setFormInvoiceNumber(entry.invoice_number || '')
     setFormClientId(entry.client || '')
     setFormDescription(entry.description || '')
     setFormAmount(String(entry.amount || ''))
@@ -233,11 +327,116 @@ export default function Financeiro() {
     setFormPaidAt(entry.paid_at ? entry.paid_at.slice(0, 10) : '')
     setFormPaymentMethodId(entry.payment_method || '')
     setFormNotes(entry.notes || '')
+    setFormServiceOrderId(entry.service_order || '')
+    setFormOrderNumber(entry.order_number || '')
+    setPendingFiles([])
+    setExistingAttachments(entry.attachments || [])
+    setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
     setModalOpen(true)
+  }
+
+  // Ao selecionar uma OS autorizada para o Contas a Receber:
+  // "no contas a receber vai trazer os dados da ordem de serviço quando autorizado trazer todos os dados como forma de pagamento"
+  const handleSelectServiceOrder = (orderId: string) => {
+    setFormServiceOrderId(orderId)
+    if (!orderId) {
+      setFormOrderNumber('')
+      return
+    }
+
+    const order = serviceOrders.find((o) => o.id === orderId)
+    if (!order) return
+
+    setFormOrderNumber(order.number)
+
+    // Preenche cliente da OS
+    if (order.client) {
+      setFormClientId(order.client)
+    }
+
+    // Preenche valor total da OS se não digitado
+    if (order.total && (!formAmount || Number(formAmount) === 0)) {
+      setFormAmount(String(order.total))
+    }
+
+    // Descrição padrão com os itens e número da OS
+    const items = parseOrderItems(order.items)
+    const itemsSummary = items.map((it) => `${it.quantity}x ${it.name}`).join(', ')
+    setFormDescription(`Recebimento ${order.number}${itemsSummary ? ` · ${itemsSummary}` : ''}`)
+
+    // Nota fiscal se informada na OS
+    if (order.invoice_number) {
+      setFormInvoiceNumber(order.invoice_number)
+    }
+
+    // Data de vencimento
+    if (order.due_date) {
+      setFormDueDate(order.due_date.slice(0, 10))
+    }
+
+    // Forma e condição de pagamento da OS
+    if (order.payment_term) {
+      // Tenta mapear com método de pagamento cadastrado
+      const pm = paymentMethods.find(
+        (m) => m.name.toLowerCase().trim() === order.payment_term?.toLowerCase().trim(),
+      )
+      if (pm) {
+        setFormPaymentMethodId(pm.id)
+      }
+      setFormNotes((prev) => {
+        const line = `Condição de Pagamento da OS: ${order.payment_term}`
+        return prev ? `${prev}\n${line}` : line
+      })
+    }
+
+    toast({
+      title: 'Dados da OS importados',
+      description: `Cliente, itens, valor R$ ${order.total || 0} e condições de ${order.number} preenchidos.`,
+    })
+  }
+
+  // Upload de arquivos
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    const newPending = Array.from(files).map((f) => ({
+      file: f,
+      category: selectedFileCategory,
+    }))
+    setPendingFiles((prev) => [...prev, ...newPending])
+
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const handleRemovePendingFile = (idx: number) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleRemoveExistingAttachment = (fileName: string) => {
+    setExistingAttachments((prev) => prev.filter((f) => f !== fileName))
+    setExistingAttachmentsMeta((prev) => prev.filter((m) => m.fileName !== fileName))
   }
 
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    // Validações
+    const isSpecialCategory =
+      formType === 'payable' &&
+      (formCategory === 'Custos Fixos' ||
+        formCategory === 'Custos Variáveis' ||
+        formCategory === 'Folha de Pagamento')
+
+    if (isSpecialCategory && !formProviderName.trim()) {
+      toast({
+        title: 'Nome do prestador obrigatório',
+        description: `Para lançamentos de "${formCategory}", informe o nome do prestador/colaborador.`,
+        variant: 'destructive',
+      })
+      return
+    }
+
     if (!formDescription.trim()) {
       toast({
         title: 'Descrição obrigatória',
@@ -268,25 +467,47 @@ export default function Financeiro() {
 
     setSaving(true)
     try {
+      // Monta metadata dos anexos
+      const newMeta: FinanceAttachmentMeta[] = pendingFiles.map((p) => ({
+        fileName: p.file.name,
+        category: p.category,
+        uploadedAt: new Date().toISOString(),
+        size: p.file.size,
+      }))
+      const finalMeta = [...existingAttachmentsMeta, ...newMeta]
+
       const payload: Partial<FinanceEntryModel> = {
         type: formType,
+        category: formType === 'payable' ? formCategory : 'Recebimento Comercial',
+        provider_name: formProviderName.trim() || undefined,
+        invoice_number: formInvoiceNumber.trim() || undefined,
         client: formClientId || undefined,
         description: formDescription.trim(),
         amount: num,
         due_date: new Date(formDueDate).toISOString(),
         paid_at: formPaidAt ? new Date(formPaidAt).toISOString() : undefined,
         payment_method: formPaymentMethodId || undefined,
-        notes: formNotes.trim(),
+        notes: formNotes.trim() || undefined,
+        service_order: formServiceOrderId || undefined,
+        order_number: formOrderNumber.trim() || undefined,
+        attachments_meta: finalMeta,
       }
 
+      const filesToUpload = pendingFiles.map((p) => p.file)
+
       if (editingEntry) {
-        await updateFinanceEntry(editingEntry.id, payload)
+        await updateFinanceEntry(
+          editingEntry.id,
+          payload,
+          filesToUpload.length > 0 ? filesToUpload : undefined,
+          existingAttachments,
+        )
         toast({
           title: 'Lançamento atualizado',
           description: 'Registro financeiro salvo com sucesso.',
         })
       } else {
-        await createFinanceEntry(payload)
+        await createFinanceEntry(payload, filesToUpload.length > 0 ? filesToUpload : undefined)
         toast({
           title: 'Lançamento registrado',
           description: 'Nova entrada financeira criada com sucesso.',
@@ -311,7 +532,7 @@ export default function Financeiro() {
       await markFinanceEntryAsPaid(entry.id)
       toast({
         title: 'Título liquidado',
-        description: `Lançamento "${entry.description}" marcado como pago.`,
+        description: `Lançamento "${entry.description}" marcado como quitado.`,
       })
       loadData()
     } catch (err: any) {
@@ -324,6 +545,15 @@ export default function Financeiro() {
   }
 
   const confirmDelete = (entry: FinanceEntryModel) => {
+    if (!canDeleteEntries) {
+      toast({
+        title: 'Permissão negada',
+        description:
+          'A exclusão só pode ser realizada pelo administrador ou por colaboradores autorizados do departamento Financeiro.',
+        variant: 'destructive',
+      })
+      return
+    }
     setEntryToDelete(entry)
     setDeleteModalOpen(true)
   }
@@ -363,17 +593,34 @@ export default function Financeiro() {
     }
   }
 
+  const formatDateTime = (dateStr?: string) => {
+    if (!dateStr) return '-'
+    try {
+      const d = new Date(dateStr)
+      return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    } catch {
+      return dateStr
+    }
+  }
+
+  // Verifica se a categoria selecionada exige prestador/descrição
+  const isSpecialCategorySelected =
+    formType === 'payable' &&
+    (formCategory === 'Custos Fixos' ||
+      formCategory === 'Custos Variáveis' ||
+      formCategory === 'Folha de Pagamento')
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in pb-12">
       {/* BARRA SUPERIOR DE RETORNO / NAVEGAÇÃO CONTEXTUAL */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl p-3 sm:px-5 sm:py-3.5 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-[#1A2018] rounded-2xl p-3 sm:px-5 sm:py-3.5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_2px_12px_rgba(91,140,81,0.04)]">
         <div className="flex items-center gap-2.5">
           {selectedClient ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => navigate(`/clientes/${selectedClient.id}`)}
-              className="h-9 px-3.5 rounded-xl border-[#8FB887] bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-2 shadow-xs transition-colors"
+              className="h-9 px-3.5 rounded-xl border-[#8FB887] bg-[#EDF4E9] dark:bg-[#232E20] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-2 shadow-xs transition-colors"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" />
               <span>Voltar para Ficha de {selectedClient.name}</span>
@@ -383,7 +630,7 @@ export default function Financeiro() {
               variant="ghost"
               size="sm"
               onClick={() => navigate('/painel')}
-              className="h-9 px-3 rounded-xl text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F8FAF7] text-xs font-semibold flex items-center gap-1.5"
+              className="h-9 px-3 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-white hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-xs font-semibold flex items-center gap-1.5"
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Voltar ao Painel</span>
@@ -392,10 +639,10 @@ export default function Financeiro() {
 
           {selectedClient && (
             <>
-              <span className="text-[#B5C9B0] hidden md:inline">|</span>
-              <span className="text-xs text-[#6E7A68] hidden md:inline truncate max-w-sm">
+              <span className="text-[#B5C9B0] dark:text-[#3B4A37] hidden md:inline">|</span>
+              <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96] hidden md:inline truncate max-w-sm">
                 Exibindo títulos vinculados a{' '}
-                <strong className="text-[#22301E]">{selectedClient.name}</strong>
+                <strong className="text-[#22301E] dark:text-white">{selectedClient.name}</strong>
               </span>
             </>
           )}
@@ -407,14 +654,14 @@ export default function Financeiro() {
               variant="ghost"
               size="sm"
               onClick={handleClearClientFilter}
-              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F0F5EE]"
+              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-white hover:bg-[#F0F5EE] dark:hover:bg-[#232D20]"
             >
               <X className="h-3.5 w-3.5 mr-1" />
               Limpar filtro (ver todos)
             </Button>
             <Link
               to={`/clientes/${selectedClient.id}`}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] hover:underline"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline"
             >
               <ExternalLink className="h-3 w-3" />
               Ver cadastro
@@ -424,21 +671,23 @@ export default function Financeiro() {
       </div>
 
       {/* Topo / Apresentação do Módulo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#1A2018] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
-              Contas a Receber & Pagar
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#232E20] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40 dark:border-[#3E4F39]">
+              Contas a Pagar & Contas a Receber
             </span>
-            <span className="text-xs text-[#6E7A68]">Gestão Financeira Integrada</span>
+            <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              Versão 0.0.16 · Gestão Financeira
+            </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-white mt-1">
             {selectedClient ? `Financeiro · ${selectedClient.name}` : 'Módulo Financeiro'}
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96] mt-1 max-w-2xl">
             {selectedClient
               ? `Títulos a receber do cliente ${selectedClient.name}. Acompanhe os débitos em atraso (vencidos) e as faturas que ainda vão vencer.`
-              : 'Títulos a receber de serviços de corte e dobra, contas operacionais a pagar e identificação automática de débitos em atraso por cliente.'}
+              : 'Controle integrado de contas a pagar (fornecedores, terceirizados, custos e folha) e contas a receber vinculadas às Ordens de Serviço autorizadas.'}
           </p>
         </div>
 
@@ -447,7 +696,7 @@ export default function Financeiro() {
             <Button
               onClick={() => openNewEntryModal('payable')}
               variant="outline"
-              className="h-11 px-4 rounded-2xl border-[#DCE8D6] hover:bg-[#F8FAF7] text-[#22301E] text-xs font-semibold flex items-center gap-2"
+              className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-semibold flex items-center gap-2"
             >
               <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
               Nova Conta a Pagar
@@ -464,35 +713,79 @@ export default function Financeiro() {
         )}
       </div>
 
+      {/* NAVEGAÇÃO EM ABAS PRINCIPAIS: CONTAS A PAGAR / CONTAS A RECEBER / TODOS */}
+      {!selectedClient && (
+        <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#1A2018] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('receivable')}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'receivable'
+                ? 'bg-[#5B8C51] text-white shadow-xs'
+                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+            }`}
+          >
+            <ArrowUpRight className="h-4 w-4" />
+            <span>Contas a Receber (OS / Clientes)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('payable')}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'payable'
+                ? 'bg-[#5B8C51] text-white shadow-xs'
+                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+            }`}
+          >
+            <ArrowDownRight className="h-4 w-4" />
+            <span>Contas a Pagar (Despesas & Fornecedores)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('all')}
+            className={`py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'all'
+                ? 'bg-[#22301E] dark:bg-[#2E3B2A] text-white shadow-xs'
+                : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            <span>Visão Consolidada</span>
+          </button>
+        </div>
+      )}
+
       {/* BANNER EM DESTAQUE QUANDO HÁ CLIENTE SELECIONADO: DUAS SITUAÇÕES VISÍVEIS (VENCIDOS/ATRASO E A VENCER) */}
       {selectedClient && clientOverview && (
-        <div className="bg-[#FAFDF9] border border-[#8FB887] rounded-3xl p-5 shadow-[0_4px_24px_rgba(91,140,81,0.1)] space-y-4 animate-fade-in">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
+        <div className="bg-[#FAFDF9] dark:bg-[#161D14] border border-[#8FB887] dark:border-[#384A34] rounded-3xl p-5 shadow-[0_4px_24px_rgba(91,140,81,0.1)] space-y-4 animate-fade-in">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6] dark:border-[#2C3629]">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center shrink-0 border border-[#8FB887]/40">
+              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#222E1F] text-[#5B8C51] flex items-center justify-center shrink-0 border border-[#8FB887]/40">
                 <Building className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white">
                     {selectedClient.name}
                   </h3>
                   {selectedClient.cnpj && (
-                    <span className="font-mono text-xs text-[#6E7A68]">
+                    <span className="font-mono text-xs text-[#6E7A68] dark:text-[#9AAB96]">
                       CNPJ: {selectedClient.cnpj}
                     </span>
                   )}
                   {clientOverview.hasDebts ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] animate-pulse">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse">
                       <AlertTriangle className="h-3 w-3" /> Cliente em atraso
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538]">
                       <CheckCircle2 className="h-3 w-3" /> Situação regular
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#6E7A68] mt-0.5">
+                <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
                   Visualização restrita aos títulos deste cliente, destacando valores vencidos e a
                   vencer.
                 </p>
@@ -504,7 +797,7 @@ export default function Financeiro() {
                 variant="outline"
                 size="sm"
                 onClick={() => navigate(`/clientes/${selectedClient.id}`)}
-                className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5"
+                className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Retornar à Ficha
@@ -512,33 +805,32 @@ export default function Financeiro() {
             </div>
           </div>
 
-          {/* DUAS SITUAÇÕES PRINCIPAIS EM DESTAQUE: 1. Vencidos em Atraso | 2. A Vencer / Em Aberto */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {/* Situação 1: Em Atraso / Vencidos */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'vencido' ? 'all' : 'vencido')}
               className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
                 statusFilter === 'vencido'
-                  ? 'bg-[#FFEBEE] border-[#D32F2F] shadow-md ring-2 ring-[#D32F2F]/30'
+                  ? 'bg-[#FFEBEE] dark:bg-[#381B1B] border-[#D32F2F] shadow-md ring-2 ring-[#D32F2F]/30'
                   : clientOverview.hasDebts
-                    ? 'bg-[#FFF5F3] border-[#E57373] hover:border-[#D32F2F]'
-                    : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+                    ? 'bg-[#FFF5F3] dark:bg-[#2C1818] border-[#E57373] hover:border-[#D32F2F]'
+                    : 'bg-white dark:bg-[#1E251C] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="text-xs font-bold text-[#B71C1C] flex items-center gap-1.5 min-w-0 break-words leading-snug">
+                <span className="text-xs font-bold text-[#B71C1C] dark:text-[#FF8A80] flex items-center gap-1.5 min-w-0 break-words leading-snug">
                   <AlertTriangle className="h-4 w-4 text-[#D32F2F] shrink-0" />
                   1. Títulos Vencidos (Em Atraso)
                 </span>
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] whitespace-nowrap shrink-0">
-                  {statusFilter === 'vencido' ? 'Filtro Ativo' : 'Clique para filtrar'}
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FFEBEE] dark:bg-[#461F1F] text-[#C62828] dark:text-[#FF8A80] border border-[#FFCDD2] dark:border-[#5E2B2B] whitespace-nowrap shrink-0">
+                  {statusFilter === 'vencido' ? 'Filtro Ativo' : 'Filtrar'}
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-base text-[#D32F2F] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#D32F2F] dark:text-[#FF8A80] block break-words leading-tight">
                   {formatBRL(clientOverview.overdueTotal)}
-                </span>{' '}
-                <p className="text-xs text-[#880E4F] mt-1 font-medium">
+                </span>
+                <p className="text-xs text-[#880E4F] dark:text-[#F48FB1] mt-1 font-medium">
                   {clientOverview.overdueCount}{' '}
                   {clientOverview.overdueCount === 1 ? 'título vencido' : 'títulos vencidos'}
                   {clientOverview.overdueCount > 0 && ' que bloqueiam crédito para faturamento'}
@@ -551,54 +843,53 @@ export default function Financeiro() {
               onClick={() => setStatusFilter(statusFilter === 'aberto' ? 'all' : 'aberto')}
               className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
                 statusFilter === 'aberto'
-                  ? 'bg-[#EDF4E9] border-[#5B8C51] shadow-md ring-2 ring-[#5B8C51]/30'
-                  : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+                  ? 'bg-[#EDF4E9] dark:bg-[#22301E] border-[#5B8C51] shadow-md ring-2 ring-[#5B8C51]/30'
+                  : 'bg-white dark:bg-[#1E251C] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 min-w-0 break-words leading-snug">
+                <span className="text-xs font-bold text-[#22301E] dark:text-[#D4DFD2] flex items-center gap-1.5 min-w-0 break-words leading-snug">
                   <Clock className="h-4 w-4 text-[#5B8C51] shrink-0" />
                   2. Títulos a Vencer (No Prazo)
                 </span>
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40 whitespace-nowrap shrink-0">
-                  {statusFilter === 'aberto' ? 'Filtro Ativo' : 'Clique para filtrar'}
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40 dark:border-[#354332] whitespace-nowrap shrink-0">
+                  {statusFilter === 'aberto' ? 'Filtro Ativo' : 'Filtrar'}
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-base text-[#22301E] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#22301E] dark:text-white block break-words leading-tight">
                   {formatBRL(clientOverview.openTotal)}
                 </span>
-                <p className="text-xs text-[#6E7A68] mt-1 font-medium">
+                <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-1 font-medium">
                   {clientOverview.openCount}{' '}
-                  {clientOverview.openCount === 1 ? 'título a vencer' : 'títulos a vencer'}{' '}
-                  (faturamento em aberto)
+                  {clientOverview.openCount === 1 ? 'título a vencer' : 'títulos a vencer'}
                 </p>
               </div>
             </div>
 
-            {/* Total Consolidado Pendente (Vencidos + A Vencer) */}
+            {/* Total Consolidado Pendente */}
             <div
               onClick={() => setStatusFilter(statusFilter === 'pendentes' ? 'all' : 'pendentes')}
               className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
                 statusFilter === 'pendentes'
-                  ? 'bg-[#EDF4E9] border-[#3F6B37] shadow-md ring-2 ring-[#3F6B37]/30'
-                  : 'bg-white border-[#DCE8D6] hover:border-[#8FB887]'
+                  ? 'bg-[#EDF4E9] dark:bg-[#22301E] border-[#3F6B37] shadow-md ring-2 ring-[#3F6B37]/30'
+                  : 'bg-white dark:bg-[#1E251C] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="text-xs font-bold text-[#3F6B37] flex items-center gap-1.5 min-w-0 break-words leading-snug">
+                <span className="text-xs font-bold text-[#3F6B37] dark:text-[#8FC982] flex items-center gap-1.5 min-w-0 break-words leading-snug">
                   <ArrowUpRight className="h-4 w-4 text-[#5B8C51] shrink-0" />
                   Total a Receber do Cliente
                 </span>
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6] whitespace-nowrap shrink-0">
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#F8FAF7] dark:bg-[#242D21] text-[#6E7A68] dark:text-[#9AAB96] border border-[#DCE8D6] dark:border-[#2C3629] whitespace-nowrap shrink-0">
                   {statusFilter === 'pendentes' ? 'Filtro: Pendentes' : 'Vencidos + A Vencer'}
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-base text-[#3F6B37] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#3F6B37] dark:text-[#8FC982] block break-words leading-tight">
                   {formatBRL(clientOverview.overdueTotal + clientOverview.openTotal)}
                 </span>
-                <p className="text-xs text-[#6E7A68] mt-1">
+                <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-1">
                   {clientOverview.overdueCount + clientOverview.openCount} título(s) pendente(s) ·{' '}
                   {clientOverview.paidCount} já quitado(s)
                 </p>
@@ -611,121 +902,130 @@ export default function Financeiro() {
       {/* Cards de Resumo no Topo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total a Receber em Aberto */}
-        <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
+        <div className="bg-white dark:bg-[#1A2018] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-xs font-semibold text-[#6E7A68] min-w-0 break-words leading-snug">
-              A Receber em Aberto
+            <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] min-w-0 break-words leading-snug">
+              A Receber em Aberto (OS)
             </span>
-            <div className="h-9 w-9 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-2xl bg-[#EDF4E9] dark:bg-[#222E1F] text-[#5B8C51] flex items-center justify-center shrink-0">
               <ArrowUpRight className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-base text-[#22301E] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#22301E] dark:text-white block break-words leading-tight">
               {formatBRL(metrics.totalReceivableOpen)}
             </span>
-            <p className="text-[11px] text-[#6E7A68] mt-1">
+            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
               {metrics.totalReceivableOpenCount} título(s) pendente(s)
             </p>
           </div>
         </div>
 
         {/* Card 2: Total Vencido (Alerta) */}
-        <div className="bg-[#FFF5F3] rounded-3xl p-5 border-2 border-[#E57373] shadow-[0_4px_20px_rgba(229,115,115,0.12)] flex flex-col justify-between min-w-0">
+        <div className="bg-[#FFF5F3] dark:bg-[#2C1818] rounded-3xl p-5 border-2 border-[#E57373] dark:border-[#773333] shadow-[0_4px_20px_rgba(229,115,115,0.12)] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-xs font-bold text-[#B71C1C] flex items-center gap-1 min-w-0 break-words leading-snug">
+            <span className="text-xs font-bold text-[#B71C1C] dark:text-[#FF8A80] flex items-center gap-1 min-w-0 break-words leading-snug">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               Total Vencido em Atraso
             </span>
-            <div className="h-9 w-9 rounded-2xl bg-[#FFEBEE] text-[#D32F2F] flex items-center justify-center border border-[#FFCDD2] shrink-0">
+            <div className="h-9 w-9 rounded-2xl bg-[#FFEBEE] dark:bg-[#461F1F] text-[#D32F2F] dark:text-[#FF8A80] flex items-center justify-center border border-[#FFCDD2] dark:border-[#5E2B2B] shrink-0">
               <AlertTriangle className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-base text-[#D32F2F] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#D32F2F] dark:text-[#FF8A80] block break-words leading-tight">
               {formatBRL(metrics.totalReceivableOverdue)}
             </span>
-            <p className="text-[11px] text-[#880E4F] mt-1 font-medium">
+            <p className="text-[11px] text-[#880E4F] dark:text-[#F48FB1] mt-1 font-medium">
               {metrics.totalReceivableOverdueCount} título(s) com clientes em atraso
             </p>
           </div>
         </div>
 
         {/* Card 3: Total Recebido no Mês */}
-        <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
+        <div className="bg-white dark:bg-[#1A2018] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-xs font-semibold text-[#6E7A68] min-w-0 break-words leading-snug">
+            <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] min-w-0 break-words leading-snug">
               Recebido neste Mês
             </span>
-            <div className="h-9 w-9 rounded-2xl bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-2xl bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] flex items-center justify-center shrink-0">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-base text-[#2E7D32] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#2E7D32] dark:text-[#81C784] block break-words leading-tight">
               {formatBRL(metrics.totalReceivablePaidThisMonth)}
             </span>
-            <p className="text-[11px] text-[#6E7A68] mt-1">Valores liquidados no mês corrente</p>
+            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+              Valores liquidados no mês corrente
+            </p>
           </div>
         </div>
 
         {/* Card 4: Total a Pagar em Aberto */}
-        <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
+        <div className="bg-white dark:bg-[#1A2018] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-xs font-semibold text-[#6E7A68] min-w-0 break-words leading-snug">
-              A Pagar em Aberto
+            <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] min-w-0 break-words leading-snug">
+              A Pagar em Aberto (Despesas)
             </span>
-            <div className="h-9 w-9 rounded-2xl bg-[#FBE9E7] text-[#C76A5A] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-2xl bg-[#FBE9E7] dark:bg-[#341F1C] text-[#C76A5A] flex items-center justify-center shrink-0">
               <ArrowDownRight className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-base text-[#B85D19] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#B85D19] dark:text-[#FFAB91] block break-words leading-tight">
               {formatBRL(metrics.totalPayableOpen)}
             </span>
-            <p className="text-[11px] text-[#6E7A68] mt-1">Despesas e fornecedores a quitar</p>
+            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+              Despesas, fornecedores e folha a quitar
+            </p>
           </div>
         </div>
       </div>
 
       {/* Barra de Filtros e Busca */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] space-y-3">
+      <div className="bg-white dark:bg-[#1A2018] rounded-2xl p-4 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_2px_12px_rgba(91,140,81,0.04)] space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Busca textual */}
-          <div className="flex-1 min-w-0 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
-            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <div className="flex-1 min-w-0 flex items-center gap-2 bg-[#F8FAF7] dark:bg-[#161B14] px-3 py-2 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
+            <Search className="h-4 w-4 text-[#6E7A68] dark:text-[#9AAB96] shrink-0" />
             <Input
               type="text"
               placeholder={
                 selectedClient
-                  ? `Buscar nos títulos de ${selectedClient.name} (descrição ou observações)...`
-                  : 'Buscar por descrição, observações ou cliente...'
+                  ? `Buscar nos títulos de ${selectedClient.name} (descrição, NF, notas)...`
+                  : activeTab === 'payable'
+                    ? 'Buscar conta a pagar por prestador, descrição, NF ou fornecedor...'
+                    : 'Buscar por descrição, cliente, OS, prestador ou NF...'
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0"
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-[#22301E] dark:text-white"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="text-xs text-[#6E7A68] hover:text-[#22301E]"
+                className="text-xs text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-white"
               >
                 Limpar
               </button>
             )}
           </div>
 
-          {/* Filtro por Tipo (oculto na visão restrita do cliente: foco exclusivo nos títulos dele) */}
-          {!selectedClient && (
-            <div className="w-full md:w-44">
-              <Select value={typeFilter} onValueChange={(v: any) => setTypeFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-                  <SelectValue placeholder="Tipo de título" />
+          {/* Filtro por Categoria de Contas a Pagar (se na aba a pagar ou todos) */}
+          {(activeTab === 'payable' || activeTab === 'all') && (
+            <div className="w-full md:w-52">
+              <Select value={categoryFilter} onValueChange={(v: any) => setCategoryFilter(v)}>
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+                  <SelectValue placeholder="Categoria / Despesa" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  <SelectItem value="all">Todos os tipos</SelectItem>
-                  <SelectItem value="receivable">A Receber</SelectItem>
-                  <SelectItem value="payable">A Pagar</SelectItem>
+                <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                  <SelectItem value="all">Todas as categorias</SelectItem>
+                  {PAYABLE_CATEGORIES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -734,28 +1034,28 @@ export default function Financeiro() {
           {/* Filtro por Status */}
           <div className="w-full md:w-48">
             <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
+              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6]">
+              <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                 <SelectItem value="all">Todos os status</SelectItem>
                 <SelectItem value="pendentes">Pendentes (Vencidos + A Vencer)</SelectItem>
                 <SelectItem value="vencido">Vencidos (Em Atraso)</SelectItem>
-                <SelectItem value="aberto">A Vencer (Em Aberto)</SelectItem>
-                <SelectItem value="pago">Pagos</SelectItem>
+                <SelectItem value="aberto">A Vencer (No Prazo)</SelectItem>
+                <SelectItem value="pago">Quitados / Pagos</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {/* Filtro por Cliente (na visão restrita, fixo no cliente consultado) */}
+          {/* Filtro por Cliente */}
           {selectedClient ? (
-            <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[#EDF4E9] border border-[#8FB887]/50 md:w-72 min-w-0">
+            <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] border border-[#8FB887]/50 md:w-72 min-w-0">
               <Building className="h-4 w-4 text-[#5B8C51] shrink-0" />
               <div className="flex flex-col min-w-0 leading-tight">
-                <span className="text-[9px] font-bold uppercase tracking-wide text-[#6E7A68] truncate">
+                <span className="text-[9px] font-bold uppercase tracking-wide text-[#6E7A68] dark:text-[#9AAB96] truncate">
                   Consulta restrita
                 </span>
-                <span className="text-xs font-bold text-[#3F6B37] truncate">
+                <span className="text-xs font-bold text-[#3F6B37] dark:text-[#8FC982] truncate">
                   {selectedClient.name}
                 </span>
               </div>
@@ -763,10 +1063,10 @@ export default function Financeiro() {
           ) : (
             <div className="w-full md:w-60">
               <Select value={clientFilter} onValueChange={handleSelectClientFilter}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs truncate">
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs truncate">
                   <SelectValue placeholder="Filtrar por cliente" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+                <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-60">
                   <SelectItem value="all">Todos os clientes</SelectItem>
                   {clients.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
@@ -781,46 +1081,43 @@ export default function Financeiro() {
       </div>
 
       {/* Tabela de Lançamentos Financeiros */}
-      <div className="bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden min-w-0">
+      <div className="bg-white dark:bg-[#1A2018] rounded-3xl border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] overflow-hidden min-w-0">
         {selectedClient && (
           <div className="flex flex-wrap items-center gap-2 px-5 pt-4 pb-1">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40">
               <Building className="h-3 w-3" />
               Exibindo somente títulos de {selectedClient.name}
             </span>
-            {search && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6] min-w-0 max-w-full">
-                <Search className="h-3 w-3 shrink-0" />
-                <span className="truncate">
-                  busca aplicada dentro dos títulos deste cliente: “{search}”
-                </span>
-              </span>
-            )}
           </div>
         )}
+
         {loading ? (
           <div className="py-16 text-center">
             <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-            <p className="text-xs text-[#6E7A68]">Carregando lançamentos financeiros...</p>
+            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              Carregando lançamentos financeiros...
+            </p>
           </div>
         ) : entries.length === 0 ? (
           <div className="py-16 text-center px-4">
             <DollarSign className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
-            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+            <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white">
               {selectedClient
                 ? `Nenhum título de ${selectedClient.name} encontrado`
-                : 'Nenhum lançamento financeiro encontrado'}
+                : activeTab === 'payable'
+                  ? 'Nenhuma conta a pagar encontrada'
+                  : 'Nenhum lançamento financeiro encontrado'}
             </h3>
-            <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
-              {selectedClient
-                ? search
-                  ? 'Nenhum título deste cliente corresponde ao termo buscado. A consulta está restrita aos títulos dele.'
-                  : 'Este cliente não possui títulos financeiros registrados no módulo.'
-                : 'Crie uma conta a receber ou a pagar para manter o fluxo e o controle de crédito atualizados.'}
+            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-sm mx-auto mt-1 mb-4">
+              {activeTab === 'payable'
+                ? 'Cadastre despesas com fornecedores, custos fixos/variáveis ou folha para acompanhar o fluxo de caixa.'
+                : 'Crie uma conta a receber vinculada a uma OS ou uma conta a pagar para manter o controle atualizado.'}
             </p>
             {!selectedClient && (
               <Button
-                onClick={() => openNewEntryModal('receivable')}
+                onClick={() =>
+                  openNewEntryModal(activeTab === 'payable' ? 'payable' : 'receivable')
+                }
                 className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
               >
                 + Novo Lançamento
@@ -831,96 +1128,177 @@ export default function Financeiro() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Tipo</th>
-                  <th className="py-4 px-4 font-semibold">Cliente / Vinculado</th>
-                  <th className="py-4 px-4 font-semibold">Descrição / Detalhes</th>
+                <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96]">
+                  <th className="py-4 px-6 font-semibold">Tipo & Categoria</th>
+                  <th className="py-4 px-4 font-semibold">Favorecido / Cliente / OS</th>
+                  <th className="py-4 px-4 font-semibold">Descrição / NF</th>
+                  <th className="py-4 px-4 font-semibold">Anexos</th>
                   <th className="py-4 px-4 font-semibold">Vencimento</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
                   <th className="py-4 px-4 font-semibold text-right">Valor</th>
+                  <th className="py-4 px-4 font-semibold text-center">Responsável</th>
                   <th className="py-4 px-6 font-semibold text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F5EE]">
+              <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#232B20]">
                 {entries.map((entry) => {
                   const isReceivable = entry.type === 'receivable'
                   const isPaid = entry.status === 'pago'
                   const isOverdue = entry.status === 'vencido'
+                  const attachments = entry.attachments || []
+                  const attachmentsMeta = (entry.attachments_meta as FinanceAttachmentMeta[]) || []
 
                   return (
-                    <tr key={entry.id} className="hover:bg-[#F9FCF8] transition-colors">
-                      {/* Tipo */}
-                      <td className="py-4 px-6">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border ${
-                            isReceivable
-                              ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
-                              : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
-                          }`}
-                        >
-                          {isReceivable ? (
-                            <>
-                              <ArrowUpRight className="h-3 w-3" /> A Receber
-                            </>
-                          ) : (
-                            <>
-                              <ArrowDownRight className="h-3 w-3" /> A Pagar
-                            </>
+                    <tr
+                      key={entry.id}
+                      className="hover:bg-[#F9FCF8] dark:hover:bg-[#1E251B] transition-colors"
+                    >
+                      {/* Tipo & Categoria */}
+                      <td className="py-4 px-6 whitespace-nowrap">
+                        <div className="flex flex-col gap-1">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border w-fit ${
+                              isReceivable
+                                ? 'bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border-[#8FB887]/50'
+                                : 'bg-[#FFF7ED] dark:bg-[#341F1C] text-[#B85D19] dark:text-[#FFAB91] border-[#FED7AA]'
+                            }`}
+                          >
+                            {isReceivable ? (
+                              <>
+                                <ArrowUpRight className="h-3 w-3" /> A Receber
+                              </>
+                            ) : (
+                              <>
+                                <ArrowDownRight className="h-3 w-3" /> A Pagar
+                              </>
+                            )}
+                          </span>
+
+                          {entry.category && (
+                            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96]">
+                              {entry.category}
+                            </span>
                           )}
-                        </span>
+                        </div>
                       </td>
 
-                      {/* Cliente */}
-                      <td className="py-4 px-4 text-[#22301E]">
-                        {entry.expand?.client ? (
-                          <Link
-                            to={`/clientes/${entry.expand.client.id}`}
-                            className="font-semibold hover:text-[#3F6B37] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5"
-                          >
-                            <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                            <span className="truncate max-w-[180px]">
-                              {entry.expand.client.name}
-                            </span>
-                          </Link>
+                      {/* Favorecido / Cliente / OS */}
+                      <td className="py-4 px-4 text-[#22301E] dark:text-[#E2ECE0] max-w-[200px]">
+                        {isReceivable ? (
+                          <div className="space-y-0.5">
+                            {entry.expand?.client ? (
+                              <Link
+                                to={`/clientes/${entry.expand.client.id}`}
+                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate"
+                              >
+                                <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                                <span className="truncate">{entry.expand.client.name}</span>
+                              </Link>
+                            ) : (
+                              <span className="text-[#6E7A68] dark:text-[#9AAB96] italic">
+                                Sem cliente vinculado
+                              </span>
+                            )}
+
+                            {entry.order_number && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-1.5 py-0.5 rounded">
+                                <FileText className="h-2.5 w-2.5" />
+                                <span>{entry.order_number}</span>
+                              </div>
+                            )}
+                          </div>
                         ) : (
-                          <span className="text-[#6E7A68] italic">Despesa operacional geral</span>
+                          <div className="space-y-0.5">
+                            <span className="font-semibold block truncate">
+                              {entry.provider_name || 'Despesa Operacional'}
+                            </span>
+                            {entry.expand?.client && (
+                              <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] block truncate">
+                                Ref. Cliente: {entry.expand.client.name}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
-                      {/* Descrição */}
+                      {/* Descrição & NF */}
                       <td className="py-4 px-4 max-w-xs">
-                        <p className="font-medium text-[#22301E] truncate">{entry.description}</p>
-                        {entry.notes && (
-                          <p className="text-[11px] text-[#6E7A68] truncate">{entry.notes}</p>
+                        <p className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          {entry.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {entry.invoice_number && (
+                            <span className="font-mono text-[10px] bg-[#F0F5EE] dark:bg-[#242D21] text-[#3F6B37] dark:text-[#8FC982] px-1.5 py-0.5 rounded">
+                              NF: {entry.invoice_number}
+                            </span>
+                          )}
+                          {entry.notes && (
+                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[140px]">
+                              {entry.notes}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Anexos */}
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        {attachments.length > 0 ? (
+                          <div className="flex flex-col gap-1">
+                            {attachments.slice(0, 2).map((attName, idx) => {
+                              const meta = attachmentsMeta.find((m) => m.fileName === attName)
+                              const cat = meta?.category || 'Nota Fiscal'
+                              const url = getFinanceAttachmentUrl(entry, attName)
+                              return (
+                                <a
+                                  key={idx}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded-md"
+                                  title={`Abrir anexo: ${attName} (${cat})`}
+                                >
+                                  <Paperclip className="h-2.5 w-2.5" />
+                                  <span className="max-w-[90px] truncate">{cat}</span>
+                                </a>
+                              )
+                            })}
+                            {attachments.length > 2 && (
+                              <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96]">
+                                +{attachments.length - 2} outro(s)
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-[#A0ACA0] dark:text-[#556350]">—</span>
                         )}
                       </td>
 
                       {/* Vencimento */}
-                      <td className="py-4 px-4 text-[#6E7A68] whitespace-nowrap font-mono text-[11px]">
+                      <td className="py-4 px-4 text-[#6E7A68] dark:text-[#9AAB96] whitespace-nowrap font-mono text-[11px]">
                         <div className="flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
                           <span>{formatDate(entry.due_date)}</span>
                         </div>
                         {isPaid && entry.paid_at && (
-                          <span className="text-[10px] text-[#2E7D32]">
+                          <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-medium">
                             Pago em {formatDate(entry.paid_at)}
                           </span>
                         )}
                       </td>
 
                       {/* Status */}
-                      <td className="py-4 px-4">
+                      <td className="py-4 px-4 whitespace-nowrap">
                         {isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-                            <CheckCircle2 className="h-3 w-3" /> Pago
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538]">
+                            <CheckCircle2 className="h-3 w-3" /> Quitado
                           </span>
                         ) : isOverdue ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] animate-pulse">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse">
                             <AlertTriangle className="h-3 w-3" /> Vencido
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
-                            <Clock className="h-3 w-3" /> Em Aberto
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D]">
+                            <Clock className="h-3 w-3" /> A Vencer
                           </span>
                         )}
                       </td>
@@ -930,14 +1308,40 @@ export default function Financeiro() {
                         <span
                           className={
                             isOverdue
-                              ? 'text-[#C62828] font-bold'
+                              ? 'text-[#C62828] dark:text-[#EF9A9A] font-bold'
                               : isPaid
-                                ? 'text-[#2E7D32]'
-                                : 'text-[#22301E]'
+                                ? 'text-[#2E7D32] dark:text-[#81C784]'
+                                : 'text-[#22301E] dark:text-white'
                           }
                         >
                           {formatBRL(entry.amount)}
                         </span>
+                      </td>
+
+                      {/* Responsável e Rastreabilidade */}
+                      <td className="py-4 px-4 text-center whitespace-nowrap text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span
+                            className="font-medium text-[#22301E] dark:text-[#E2ECE0] max-w-[100px] truncate"
+                            title={`Incluído por: ${entry.created_by_name || 'Financeiro'}`}
+                          >
+                            {entry.created_by_name || 'Financeiro'}
+                          </span>
+                          <span
+                            className="text-[9px] text-[#8FB887]"
+                            title={`Criado em: ${formatDateTime(entry.created)}`}
+                          >
+                            {formatDate(entry.created)}
+                          </span>
+                          {entry.updated_by_name && entry.updated !== entry.created && (
+                            <span
+                              className="text-[9px] italic text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[90px]"
+                              title={`Última alteração por ${entry.updated_by_name} em ${formatDateTime(entry.updated)}`}
+                            >
+                              Alt: {entry.updated_by_name}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Ações */}
@@ -947,9 +1351,9 @@ export default function Financeiro() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="Marcar como Pago"
+                              title="Marcar como Quitado"
                               onClick={() => handleQuickMarkAsPaid(entry)}
-                              className="h-8 px-2 rounded-lg text-[#2E7D32] hover:bg-[#E8F5E9]"
+                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
                             >
                               <Check className="h-3.5 w-3.5 mr-1" />
                               Liquidar
@@ -961,7 +1365,7 @@ export default function Financeiro() {
                             size="sm"
                             title="Editar"
                             onClick={() => openEditModal(entry)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
+                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </Button>
@@ -969,9 +1373,17 @@ export default function Financeiro() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            title="Excluir"
+                            title={
+                              canDeleteEntries
+                                ? 'Excluir lançamento'
+                                : 'Exclusão permitida apenas para o Administrador ou Financeiro'
+                            }
                             onClick={() => confirmDelete(entry)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
+                            className={`h-8 w-8 p-0 rounded-lg transition-colors ${
+                              canDeleteEntries
+                                ? 'text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C]'
+                                : 'text-[#A0ACA0] dark:text-[#556350] opacity-50 cursor-not-allowed'
+                            }`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -988,41 +1400,55 @@ export default function Financeiro() {
 
       {/* Modal Criar / Editar Lançamento */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-xl rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
           <form onSubmit={handleSaveEntry} className="space-y-4">
             <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E]">
-                {editingEntry ? 'Editar Lançamento Financeiro' : 'Novo Lançamento Financeiro'}
+              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
+                {editingEntry
+                  ? formType === 'payable'
+                    ? 'Editar Conta a Pagar'
+                    : 'Editar Conta a Receber'
+                  : formType === 'payable'
+                    ? 'Nova Conta a Pagar'
+                    : 'Nova Conta a Receber'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Registre receitas de serviços de corte/dobra ou despesas operacionais da empresa.
+              <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+                {formType === 'payable'
+                  ? 'Cadastre despesas operacionais, fornecedores, terceirizados ou folha de pagamento.'
+                  : 'Cadastre recebimentos de clientes ou importe dados de uma Ordem de Serviço autorizada.'}
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-3.5 text-xs">
-              {/* Tipo de Título */}
+            <div className="space-y-4 text-xs">
+              {/* Tipo de Lançamento (Receber vs Pagar) */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">Tipo de Lançamento</Label>
+                <Label className="font-semibold text-[#22301E] dark:text-white">
+                  Tipo de Lançamento
+                </Label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setFormType('receivable')}
+                    onClick={() => {
+                      setFormType('receivable')
+                    }}
                     className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all ${
                       formType === 'receivable'
                         ? 'bg-[#5B8C51] text-white border-[#5B8C51] shadow-xs'
-                        : 'bg-white text-[#6E7A68] border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                        : 'bg-white dark:bg-[#161B14] text-[#6E7A68] dark:text-[#9AAB96] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
                     }`}
                   >
                     <ArrowUpRight className="h-4 w-4" />
-                    Conta a Receber (Cliente)
+                    Conta a Receber (Cliente / OS)
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFormType('payable')}
+                    onClick={() => {
+                      setFormType('payable')
+                    }}
                     className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all ${
                       formType === 'payable'
                         ? 'bg-[#C76A5A] text-white border-[#C76A5A] shadow-xs'
-                        : 'bg-white text-[#6E7A68] border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                        : 'bg-white dark:bg-[#161B14] text-[#6E7A68] dark:text-[#9AAB96] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
                     }`}
                   >
                     <ArrowDownRight className="h-4 w-4" />
@@ -1031,17 +1457,112 @@ export default function Financeiro() {
                 </div>
               </div>
 
-              {/* Cliente (obrigatório/opcional conforme tipo) */}
+              {/* BLOCO 2 ESPECÍFICO: TIPO / CATEGORIA DO CONTAS A PAGAR */}
+              {formType === 'payable' && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="font-semibold text-[#22301E] dark:text-white">
+                      Tipo / Categoria de Custo *
+                    </Label>
+                    <Select value={formCategory} onValueChange={(val: any) => setFormCategory(val)}>
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
+                        <SelectValue placeholder="Selecione a categoria..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                        {PAYABLE_CATEGORIES.map((cat) => (
+                          <SelectItem key={cat} value={cat}>
+                            {cat}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Campos específicos: quando Custos Fixos, Custos Variáveis ou Folha de Pagamento */}
+                  {isSpecialCategorySelected && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#DCE8D6]/70 dark:border-[#2C3629] animate-fade-in">
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1">
+                          <User className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          Nome do Prestador / Colaborador *
+                        </Label>
+                        <Input
+                          type="text"
+                          placeholder="Nome do prestador de serviço, funcionário ou empresa..."
+                          value={formProviderName}
+                          onChange={(e) => setFormProviderName(e.target.value)}
+                          className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                          required
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Se Fornecedor ou Terceirizado */}
+                  {!isSpecialCategorySelected && (
+                    <div className="space-y-1.5">
+                      <Label className="font-semibold text-[#22301E] dark:text-white">
+                        Nome do Fornecedor / Favorecido
+                      </Label>
+                      <Input
+                        type="text"
+                        placeholder="Razão social ou nome do fornecedor/terceirizado..."
+                        value={formProviderName}
+                        onChange={(e) => setFormProviderName(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* BLOCO 3 ESPECÍFICO: CONTAS A RECEBER COM VÍNCULO DE ORDEM DE SERVIÇO AUTORIZADA */}
+              {formType === 'receivable' && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
+                        <FileText className="h-4 w-4 text-[#5B8C51]" />
+                        Vincular a uma Ordem de Serviço (OS Autorizada)
+                      </Label>
+                      <span className="text-[10px] text-[#3F6B37] dark:text-[#8FC982] font-semibold">
+                        Pré-preenche dados & parcelas
+                      </span>
+                    </div>
+                    <Select value={formServiceOrderId} onValueChange={handleSelectServiceOrder}>
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
+                        <SelectValue placeholder="Selecione uma OS autorizada para puxar os dados..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-56">
+                        <SelectItem value="">Nenhuma OS vinculada (Lançamento avulso)</SelectItem>
+                        {authorizedOrders.map((so) => (
+                          <SelectItem key={so.id} value={so.id}>
+                            <span className="font-bold">{so.number}</span> ·{' '}
+                            {so.expand?.client?.name || 'Cliente'} · R${' '}
+                            {so.total?.toFixed(2) || '0.00'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                      Ao escolher uma OS autorizada, os dados do cliente, itens/valor total e
+                      condição/forma de pagamento são trazidos automaticamente.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Cliente Vinculado */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">
+                <Label className="font-semibold text-[#22301E] dark:text-white">
                   Cliente Vinculado {formType === 'receivable' ? '*' : '(Opcional)'}
                 </Label>
                 <Select value={formClientId} onValueChange={setFormClientId}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
                     <SelectValue placeholder="Selecione o cliente..." />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                    <SelectItem value="">Nenhum cliente (Despesa geral)</SelectItem>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-56">
+                    <SelectItem value="">Nenhum cliente selecionado</SelectItem>
                     {clients.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name} {c.cnpj ? `(${c.cnpj})` : ''}
@@ -1049,32 +1570,46 @@ export default function Financeiro() {
                     ))}
                   </SelectContent>
                 </Select>
-                {formType === 'receivable' && (
-                  <p className="text-[11px] text-[#5B8C51]">
-                    Vincular o cliente permite que títulos vencidos assinalem o alerta de atraso
-                    automaticamente.
-                  </p>
-                )}
               </div>
 
-              {/* Descrição */}
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">Descrição *</Label>
-                <Input
-                  type="text"
-                  placeholder="Ex.: NF-e 1050 · Corte a laser e dobra de calhas galvanizadas"
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6]"
-                />
+              {/* Descrição & Número da NF */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Descrição *
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="Ex.: Corte a laser de calhas / Manutenção preventiva..."
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Número da NF
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="Ex.: NF-e 14205"
+                    value={formInvoiceNumber}
+                    onChange={(e) => setFormInvoiceNumber(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-mono bg-white dark:bg-[#20271E]"
+                  />
+                </div>
               </div>
 
               {/* Valor e Data de Vencimento */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Valor (R$) *</Label>
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Valor (R$) *
+                  </Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#6E7A68] font-bold">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#6E7A68] dark:text-[#9AAB96] font-bold">
                       R$
                     </span>
                     <Input
@@ -1084,43 +1619,53 @@ export default function Financeiro() {
                       placeholder="0,00"
                       value={formAmount}
                       onChange={(e) => setFormAmount(e.target.value)}
-                      className="h-10 pl-9 rounded-xl border-[#DCE8D6] font-semibold"
+                      className="h-10 pl-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-semibold bg-white dark:bg-[#20271E]"
+                      required
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Data de Vencimento *</Label>
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Data de Vencimento *
+                  </Label>
                   <Input
                     type="date"
                     value={formDueDate}
                     onChange={(e) => setFormDueDate(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                    required
                   />
                 </div>
               </div>
 
-              {/* Data de Pagamento (opcional) & Forma de Pagamento */}
+              {/* Data de Pagamento & Forma de Pagamento */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">
-                    Data de Pagamento (se já quitado)
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Data de Pagamento (Quitação)
                   </Label>
                   <Input
                     type="date"
                     value={formPaidAt}
                     onChange={(e) => setFormPaidAt(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
                   />
+                  <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                    Regra automática: com data de pagamento preenchida → Quitado; sem data → a
+                    Vencer / Vencido.
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Forma de Pagamento</Label>
+                  <Label className="font-semibold text-[#22301E] dark:text-white">
+                    Forma de Pagamento
+                  </Label>
                   <Select value={formPaymentMethodId} onValueChange={setFormPaymentMethodId}>
-                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
+                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
                       <SelectValue placeholder="Selecione..." />
                     </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                       <SelectItem value="">Não informada</SelectItem>
                       {paymentMethods.map((pm) => (
                         <SelectItem key={pm.id} value={pm.id}>
@@ -1134,14 +1679,123 @@ export default function Financeiro() {
 
               {/* Observações */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">Observações / Detalhes</Label>
+                <Label className="font-semibold text-[#22301E] dark:text-white">Observações</Label>
                 <Textarea
                   rows={2}
-                  placeholder="Informações adicionais, número de boleto, banco ou chave Pix..."
+                  placeholder="Informações adicionais, banco, chave Pix, número do boleto ou instruções..."
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs resize-none"
+                  className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs resize-none bg-white dark:bg-[#20271E]"
                 />
+              </div>
+
+              {/* ANEXOS POR TIPO: NOTA FISCAL, XML, BOLETO, OUTROS */}
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
+                    <Paperclip className="h-4 w-4 text-[#5B8C51]" />
+                    Anexos por Tipo (Nota Fiscal, XML, Boleto, Outros)
+                  </Label>
+                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                    Formatos aceitos: PDF, XML, Imagens
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="w-full sm:w-44">
+                    <Select
+                      value={selectedFileCategory}
+                      onValueChange={(val: any) => setSelectedFileCategory(val)}
+                    >
+                      <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                        {ATTACHMENT_CATEGORIES.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Anexar como {selectedFileCategory}
+                  </Button>
+                </div>
+
+                {/* Lista de anexos existentes e pendentes */}
+                <div className="space-y-1.5 pt-1">
+                  {existingAttachments.map((attName, idx) => {
+                    const meta = existingAttachmentsMeta.find((m) => m.fileName === attName)
+                    const cat = meta?.category || 'Nota Fiscal'
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#293526] text-[#3F6B37] dark:text-[#8FC982]">
+                            {cat}
+                          </span>
+                          <span className="truncate max-w-xs">{attName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExistingAttachment(attName)}
+                          className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )
+                  })}
+
+                  {pendingFiles.map((item, idx) => (
+                    <div
+                      key={`pending-${idx}`}
+                      className="flex items-center justify-between p-2 rounded-xl bg-[#EDF4E9]/60 dark:bg-[#232F21] border border-[#8FB887]/40 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#5B8C51] text-white">
+                          {item.category}
+                        </span>
+                        <span className="truncate max-w-xs">{item.file.name}</span>
+                        <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                          ({Math.round(item.file.size / 1024)} KB)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePendingFile(idx)}
+                        className="p-1 text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {existingAttachments.length === 0 && pendingFiles.length === 0 && (
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
+                      Nenhum anexo inserido neste lançamento.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1150,7 +1804,7 @@ export default function Financeiro() {
                 type="button"
                 variant="outline"
                 onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6]"
+                className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
               >
                 Cancelar
               </Button>
@@ -1175,27 +1829,53 @@ export default function Financeiro() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal Confirmar Exclusão */}
+      {/* Modal Confirmar Exclusão com Regra de Permissão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5" />
               Excluir Lançamento Financeiro
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
+            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
               Tem certeza que deseja excluir o lançamento "
-              <strong className="text-[#22301E]">{entryToDelete?.description}</strong>"? Esta ação
-              não pode ser desfeita e recalculará os débitos do cliente vinculado.
+              <strong className="text-[#22301E] dark:text-white">
+                {entryToDelete?.description}
+              </strong>
+              "? Esta ação só pode ser realizada pelo Administrador ou por colaboradores autorizados
+              do Financeiro.
             </DialogDescription>
           </DialogHeader>
+
+          {entryToDelete && (
+            <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Valor:</span>
+                <strong className="text-[#22301E] dark:text-white">
+                  {formatBRL(entryToDelete.amount)}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Cadastrado por:</span>
+                <span className="text-[#22301E] dark:text-white font-medium">
+                  {entryToDelete.created_by_name || 'Financeiro'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Data do cadastro:</span>
+                <span className="text-[#22301E] dark:text-white">
+                  {formatDateTime(entryToDelete.created)}
+                </span>
+              </div>
+            </div>
+          )}
 
           <DialogFooter className="pt-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="h-9 rounded-xl border-[#DCE8D6]"
+              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
             >
               Cancelar
             </Button>

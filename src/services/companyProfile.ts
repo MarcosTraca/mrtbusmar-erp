@@ -21,6 +21,8 @@ export interface CompanyProfileModel extends RecordModel {
   email?: string
   website?: string
   logo?: string
+  primary_color?: string
+  color_source?: string
 }
 
 export async function getCompanyProfile(): Promise<CompanyProfileModel | null> {

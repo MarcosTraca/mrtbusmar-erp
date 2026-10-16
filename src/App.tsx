@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/hooks/use-auth'
+import { ThemeProvider } from '@/hooks/use-theme'
 import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute'
 import Layout from '@/components/Layout'
 
@@ -41,66 +42,68 @@ import NotFound from '@/pages/NotFound'
 const App = () => (
   <BrowserRouter>
     <AuthProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <Routes>
-          {/* Rota pública de avaliação do atendimento do cliente */}
-          <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
+      <ThemeProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <Routes>
+            {/* Rota pública de avaliação do atendimento do cliente */}
+            <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
 
-          {/* Rotas Públicas de Autenticação */}
-          <Route
-            path="/login"
-            element={
-              <PublicOnlyRoute>
-                <Login />
-              </PublicOnlyRoute>
-            }
-          />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/verify-email" element={<VerifyEmail />} />
+            {/* Rotas Públicas de Autenticação */}
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <Login />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
 
-          {/* Redirecionamento da raiz para /painel */}
-          <Route path="/" element={<Navigate to="/painel" replace />} />
+            {/* Redirecionamento da raiz para /painel */}
+            <Route path="/" element={<Navigate to="/painel" replace />} />
 
-          {/* Rotas Protegidas dentro do Layout Corporativo MRT Busmar */}
-          <Route element={<ProtectedRoute />}>
-            <Route element={<Layout />}>
-              <Route path="/painel" element={<Painel />} />
-              <Route path="/clientes" element={<Clientes />} />
-              <Route path="/clientes/novo" element={<ClienteForm />} />
-              <Route path="/clientes/:id" element={<ClienteForm />} />
-              <Route path="/colaboradores" element={<Vendedores />} />
-              <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
-              <Route path="/departamentos" element={<Departamentos />} />
-              <Route path="/formas-pagamento" element={<FormasPagamento />} />
-              <Route path="/financeiro" element={<Financeiro />} />
-              <Route path="/ordens-servico" element={<OrdensServico />} />
-              <Route path="/ordens-servico/novo" element={<OrdemServicoForm />} />
-              <Route path="/ordens-servico/:id" element={<OrdemServicoForm />} />
-              <Route path="/propostas" element={<PropostasServico />} />
-              <Route path="/propostas/nova" element={<PropostaForm />} />
-              <Route path="/propostas/:id" element={<PropostaForm />} />
-              <Route path="/tipos-producao" element={<TiposProducao />} />
-              <Route path="/status-comercial" element={<StatusComercial />} />
-              <Route path="/minha-empresa" element={<MinhaEmpresa />} />
-              <Route path="/permissoes" element={<Permissoes />} />
-              <Route path="/dizeres" element={<Dizeres />} />
-              <Route path="/itens" element={<Itens />} />
-              <Route path="/itens/novo" element={<ItemForm />} />
-              <Route path="/itens/:id" element={<ItemForm />} />
-              <Route path="/movimentacoes" element={<Movimentacoes />} />
-              <Route path="/movimentacoes/novo" element={<MovimentacaoForm />} />
-              <Route path="/movimentacoes/:id" element={<MovimentacaoForm />} />
-              <Route path="/busca" element={<Busca />} />
+            {/* Rotas Protegidas dentro do Layout Corporativo MRT Busmar */}
+            <Route element={<ProtectedRoute />}>
+              <Route element={<Layout />}>
+                <Route path="/painel" element={<Painel />} />
+                <Route path="/clientes" element={<Clientes />} />
+                <Route path="/clientes/novo" element={<ClienteForm />} />
+                <Route path="/clientes/:id" element={<ClienteForm />} />
+                <Route path="/colaboradores" element={<Vendedores />} />
+                <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
+                <Route path="/departamentos" element={<Departamentos />} />
+                <Route path="/formas-pagamento" element={<FormasPagamento />} />
+                <Route path="/financeiro" element={<Financeiro />} />
+                <Route path="/ordens-servico" element={<OrdensServico />} />
+                <Route path="/ordens-servico/novo" element={<OrdemServicoForm />} />
+                <Route path="/ordens-servico/:id" element={<OrdemServicoForm />} />
+                <Route path="/propostas" element={<PropostasServico />} />
+                <Route path="/propostas/nova" element={<PropostaForm />} />
+                <Route path="/propostas/:id" element={<PropostaForm />} />
+                <Route path="/tipos-producao" element={<TiposProducao />} />
+                <Route path="/status-comercial" element={<StatusComercial />} />
+                <Route path="/minha-empresa" element={<MinhaEmpresa />} />
+                <Route path="/permissoes" element={<Permissoes />} />
+                <Route path="/dizeres" element={<Dizeres />} />
+                <Route path="/itens" element={<Itens />} />
+                <Route path="/itens/novo" element={<ItemForm />} />
+                <Route path="/itens/:id" element={<ItemForm />} />
+                <Route path="/movimentacoes" element={<Movimentacoes />} />
+                <Route path="/movimentacoes/novo" element={<MovimentacaoForm />} />
+                <Route path="/movimentacoes/:id" element={<MovimentacaoForm />} />
+                <Route path="/busca" element={<Busca />} />
+              </Route>
             </Route>
-          </Route>
 
-          {/* Rota 404 */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </TooltipProvider>
+            {/* Rota 404 */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </TooltipProvider>
+      </ThemeProvider>
     </AuthProvider>
   </BrowserRouter>
 )

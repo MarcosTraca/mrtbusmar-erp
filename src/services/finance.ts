@@ -8,6 +8,24 @@ export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
 export type FinanceStatusFilter = FinanceStatus | 'all' | 'pendentes'
 
+export type PayableCategory =
+  | 'Fornecedor'
+  | 'Terceirizado'
+  | 'Custos Fixos'
+  | 'Custos Variáveis'
+  | 'Folha de Pagamento'
+  | 'Outros'
+
+export type FinanceAttachmentCategory = 'Nota Fiscal' | 'XML' | 'Boleto' | 'Outros'
+
+export interface FinanceAttachmentMeta {
+  id?: string
+  fileName: string
+  category: FinanceAttachmentCategory
+  uploadedAt?: string
+  size?: number
+}
+
 export interface FinanceEntryModel extends RecordModel {
   type: FinanceType
   client?: string
@@ -18,9 +36,40 @@ export interface FinanceEntryModel extends RecordModel {
   status?: FinanceStatus
   payment_method?: string
   notes?: string
+
+  // Novos campos Bloco 2 e 3
+  category?: string // Fornecedor, Terceirizado, Custos Fixos, Custos Variáveis, Folha de Pagamento
+  provider_name?: string // Prestador / Fornecedor / Colaborador
+  invoice_number?: string // Número da NF
+  attachments?: string[]
+  attachments_meta?: FinanceAttachmentMeta[] | string
+
+  // Vínculo com Ordem de Serviço (OS)
+  service_order?: string
+  order_number?: string
+  installment_number?: number
+  total_installments?: number
+
+  // Rastreabilidade Financeira (quem incluiu e quem alterou com data/hora)
+  created_by_name?: string
+  created_by_user?: string
+  updated_by_name?: string
+  updated_by_user?: string
+
   expand?: {
     client?: ClientModel
     payment_method?: PaymentMethodModel
+    service_order?: any
+    created_by_user?: {
+      id: string
+      name: string
+      email: string
+    }
+    updated_by_user?: {
+      id: string
+      name: string
+      email: string
+    }
   }
 }
 
@@ -29,18 +78,42 @@ export interface FinanceFilterOptions {
   status?: FinanceStatusFilter
   clientId?: string
   search?: string
+  category?: string
+  serviceOrderId?: string
+}
+
+export function parseFinanceAttachmentsMeta(meta: any): FinanceAttachmentMeta[] {
+  if (!meta) return []
+  if (Array.isArray(meta)) return meta
+  if (typeof meta === 'string') {
+    try {
+      const parsed = JSON.parse(meta)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export function getFinanceAttachmentUrl(entry: FinanceEntryModel, fileName: string): string {
+  return pb.files.getURL(entry, fileName)
 }
 
 /**
  * Deriva se uma entrada financeira está vencida com base na data de vencimento e pagamento.
+ * Regra solicitada:
+ * "assim que colocar a data do pagamento colocar com quitado, se não tiver a data a vencer" (ou vencido se due < hoje)
  */
 export function deriveFinanceStatus(entry: {
   paid_at?: string | null
   due_date: string
   status?: FinanceStatus
 }): FinanceStatus {
-  if (entry.paid_at) return 'pago'
-  if (!entry.due_date) return entry.status || 'aberto'
+  // Com data de pagamento preenchida -> Quitado (pago)
+  if (entry.paid_at && String(entry.paid_at).trim() !== '') return 'pago'
+  // Sem data de pagamento: a vencer ou vencido
+  if (!entry.due_date) return 'aberto'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const due = new Date(entry.due_date)
@@ -64,19 +137,31 @@ export async function getFinanceEntries(
     parts.push(`client = '${filters.clientId}'`)
   }
 
+  if (filters?.serviceOrderId) {
+    parts.push(`service_order = '${filters.serviceOrderId}'`)
+  }
+
+  if (filters?.category && filters.category !== 'all') {
+    parts.push(`category = '${filters.category}'`)
+  }
+
   if (filters?.search && filters.search.trim()) {
     const q = filters.search.trim().replace(/'/g, "''")
     if (filters?.clientId && filters.clientId !== 'all') {
       // Quando há cliente restrito, a busca textual busca estritamente na descrição ou notas deste cliente
-      parts.push(`(description ~ '${q}' || notes ~ '${q}')`)
+      parts.push(
+        `(description ~ '${q}' || notes ~ '${q}' || provider_name ~ '${q}' || invoice_number ~ '${q}' || order_number ~ '${q}')`,
+      )
     } else {
-      parts.push(`(description ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}')`)
+      parts.push(
+        `(description ~ '${q}' || notes ~ '${q}' || provider_name ~ '${q}' || invoice_number ~ '${q}' || order_number ~ '${q}' || client.name ~ '${q}')`,
+      )
     }
   }
 
   const options: { sort: string; filter?: string; expand: string } = {
     sort: '-due_date',
-    expand: 'client,payment_method',
+    expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
   }
 
   if (parts.length > 0) {
@@ -85,12 +170,13 @@ export async function getFinanceEntries(
 
   const records = await pb.collection('finance_entries').getFullList<FinanceEntryModel>(options)
 
-  // Atualiza em memória o status derivado
+  // Atualiza em memória o status derivado e parseia meta de anexos
   const resolved = records.map((r) => {
     const derived = deriveFinanceStatus(r)
     return {
       ...r,
       status: derived,
+      attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
     }
   })
 
@@ -106,21 +192,25 @@ export async function getFinanceEntries(
 
 export async function getFinanceEntryById(id: string): Promise<FinanceEntryModel> {
   const r = await pb.collection('finance_entries').getOne<FinanceEntryModel>(id, {
-    expand: 'client,payment_method',
+    expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
   })
   return {
     ...r,
     status: deriveFinanceStatus(r),
+    attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
   }
 }
 
 /**
- * Cria nova entrada financeira e sincroniza automaticamente o has_overdue_debts do cliente se for a receber.
+ * Cria nova entrada financeira com suporte a upload de arquivos, rastreabilidade do operador e sincronização de débitos.
  */
 export async function createFinanceEntry(
   data: Partial<FinanceEntryModel>,
+  files?: File[],
 ): Promise<FinanceEntryModel> {
+  const currentUser = pb.authStore.record as any
   const payload: any = { ...data }
+
   const derivedStatus = deriveFinanceStatus({
     paid_at: payload.paid_at,
     due_date: payload.due_date,
@@ -128,25 +218,67 @@ export async function createFinanceEntry(
   })
   payload.status = derivedStatus
 
-  const created = await pb.collection('finance_entries').create<FinanceEntryModel>(payload, {
-    expand: 'client,payment_method',
-  })
+  // Rastreabilidade de quem incluiu
+  if (!payload.created_by_user && currentUser?.id) {
+    payload.created_by_user = currentUser.id
+  }
+  if (!payload.created_by_name && (currentUser?.name || currentUser?.email)) {
+    payload.created_by_name = currentUser.name || currentUser.email
+  }
+  if (!payload.updated_by_name && (currentUser?.name || currentUser?.email)) {
+    payload.updated_by_name = currentUser.name || currentUser.email
+  }
+  if (!payload.updated_by_user && currentUser?.id) {
+    payload.updated_by_user = currentUser.id
+  }
+
+  if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
+    payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+
+  let created: FinanceEntryModel
+  if (files && files.length > 0) {
+    const formData = new FormData()
+    Object.entries(payload).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && key !== 'attachments') {
+        formData.append(key, String(val))
+      }
+    })
+    for (const f of files) {
+      formData.append('attachments', f)
+    }
+    created = await pb.collection('finance_entries').create<FinanceEntryModel>(formData, {
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    })
+  } else {
+    created = await pb.collection('finance_entries').create<FinanceEntryModel>(payload, {
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    })
+  }
 
   if (created.client && created.type === 'receivable') {
     await syncClientOverdueDebts(created.client)
   }
 
-  return created
+  return {
+    ...created,
+    status: deriveFinanceStatus(created),
+    attachments_meta: parseFinanceAttachmentsMeta(created.attachments_meta),
+  }
 }
 
 /**
- * Atualiza entrada financeira e recalcula débitos do cliente associado.
+ * Atualiza entrada financeira, grava autor da alteração e recalcula débitos do cliente associado.
  */
 export async function updateFinanceEntry(
   id: string,
   data: Partial<FinanceEntryModel>,
+  newFiles?: File[],
+  keepOldAttachments?: string[],
 ): Promise<FinanceEntryModel> {
+  const currentUser = pb.authStore.record as any
   const payload: any = { ...data }
+
   if (payload.due_date || payload.paid_at !== undefined) {
     payload.status = deriveFinanceStatus({
       paid_at: payload.paid_at,
@@ -155,15 +287,65 @@ export async function updateFinanceEntry(
     })
   }
 
-  const updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, payload, {
-    expand: 'client,payment_method',
-  })
+  // Grava quem alterou e quando (updated é automático do PB)
+  if (currentUser?.id) {
+    payload.updated_by_user = currentUser.id
+  }
+  if (currentUser?.name || currentUser?.email) {
+    payload.updated_by_name = currentUser.name || currentUser.email
+  }
+
+  if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
+    payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+
+  let updated: FinanceEntryModel
+  if (newFiles && newFiles.length > 0) {
+    const formData = new FormData()
+    Object.entries(payload).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && key !== 'attachments') {
+        formData.append(key, String(val))
+      }
+    })
+    if (keepOldAttachments) {
+      for (const att of keepOldAttachments) {
+        formData.append('attachments', att)
+      }
+    }
+    for (const f of newFiles) {
+      formData.append('attachments', f)
+    }
+    updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, formData, {
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    })
+  } else if (keepOldAttachments !== undefined) {
+    const formData = new FormData()
+    Object.entries(payload).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && key !== 'attachments') {
+        formData.append(key, String(val))
+      }
+    })
+    for (const att of keepOldAttachments) {
+      formData.append('attachments', att)
+    }
+    updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, formData, {
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    })
+  } else {
+    updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, payload, {
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    })
+  }
 
   if (updated.client && updated.type === 'receivable') {
     await syncClientOverdueDebts(updated.client)
   }
 
-  return updated
+  return {
+    ...updated,
+    status: deriveFinanceStatus(updated),
+    attachments_meta: parseFinanceAttachmentsMeta(updated.attachments_meta),
+  }
 }
 
 /**
@@ -180,7 +362,54 @@ export async function markFinanceEntryAsPaid(
   })
 }
 
+/**
+ * Regra de exclusão solicitada:
+ * "a exclusão só pode ser dada pelo administrador ou seja dada a permissão"
+ * Verifica se o usuário atual é administrador ou se tem permissão do Financeiro antes de excluir.
+ */
 export async function deleteFinanceEntry(id: string): Promise<boolean> {
+  const currentUser = pb.authStore.record as any
+  const email = (currentUser?.email || '').toLowerCase().trim()
+  const isAdmin =
+    email === 'marcostraca@icloud.com' ||
+    email.includes('admin') ||
+    currentUser?.is_admin === true ||
+    currentUser?.role === 'admin'
+
+  let canDelete = isAdmin
+
+  if (!canDelete && currentUser) {
+    // Checa se o colaborador pertence ao departamento financeiro ou tem permissão de faturamento/financeiro
+    try {
+      const sellers = await pb.collection('sellers').getFullList({
+        filter: `email = '${email}'`,
+        expand: 'department',
+      })
+      for (const s of sellers) {
+        const dept = (s.expand?.department?.name || '').toLowerCase()
+        const role = (s.role || '').toLowerCase()
+        if (
+          dept.includes('financ') ||
+          role.includes('financ') ||
+          role.includes('crédito') ||
+          role.includes('credito') ||
+          role.includes('fatur')
+        ) {
+          canDelete = true
+          break
+        }
+      }
+    } catch (e) {
+      console.warn('Erro ao verificar permissão do colaborador para exclusão:', e)
+    }
+  }
+
+  if (!canDelete) {
+    throw new Error(
+      'A exclusão de lançamentos financeiros é restrita ao Administrador ou a colaboradores com permissão do departamento Financeiro.',
+    )
+  }
+
   const entry = await pb.collection('finance_entries').getOne<FinanceEntryModel>(id)
   const clientId = entry.client
   const isReceivable = entry.type === 'receivable'

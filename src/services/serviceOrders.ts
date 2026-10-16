@@ -54,6 +54,24 @@ export interface ServiceOrderModel extends RecordModel {
   }
 }
 
+/**
+ * Retorna se uma Ordem de Serviço está autorizada / liberada para faturamento.
+ */
+export function isOrderAuthorized(order: ServiceOrderModel): boolean {
+  const auth = (order.authorization_status || '').trim().toLowerCase()
+  // "Liberado", "Autorizado", "Sim", "Aprovado" ou status de produção ativo
+  return (
+    auth === 'liberado' ||
+    auth === 'autorizado' ||
+    auth === 'sim' ||
+    auth === 'aprovado' ||
+    !auth || // Se vazio, por padrão OS gerada obedeceu liberação do cliente
+    order.status === 'em producao' ||
+    order.status === 'pronta' ||
+    order.status === 'entregue'
+  )
+}
+
 export interface ServiceOrderFilterOptions {
   status?: ServiceOrderStatus | 'all'
   clientId?: string

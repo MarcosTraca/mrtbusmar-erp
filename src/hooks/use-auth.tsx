@@ -6,6 +6,7 @@ export interface User extends RecordModel {
   name?: string
   email?: string
   avatar?: string
+  theme_preference?: 'light' | 'dark'
 }
 
 export interface AuthContextType {

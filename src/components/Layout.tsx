@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import { useTheme } from '@/hooks/use-theme'
 import {
   LayoutDashboard,
   Users,
@@ -26,12 +27,15 @@ import {
   MessageSquareQuote,
   ShieldCheck,
   Settings,
+  Sun,
+  Moon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getMenuPermissions, type MenuPermissionModel } from '@/services/menuPermissions'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
+  const { mode, setMode } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -149,24 +153,24 @@ export default function Layout() {
     new URLSearchParams(location.search).has('client')
 
   return (
-    <div className="min-h-screen flex bg-[#F4F8F2] text-[#22301E]">
+    <div className="min-h-screen flex bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]">
       {/* Overlay Mobile */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar Desktop & Drawer Mobile */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-[260px] bg-[#EDF4E9] border-r border-[#DCE8D6] flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[260px] bg-[#EDF4E9] dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
           {/* Logo & Marca */}
-          <div className="p-6 border-b border-[#DCE8D6] flex items-center justify-between">
+          <div className="p-6 border-b border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between">
             <Link
               to="/painel"
               onClick={() => setMobileMenuOpen(false)}
@@ -176,10 +180,10 @@ export default function Layout() {
                 <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
               </div>
               <div className="flex flex-col">
-                <span className="font-serif italic font-bold text-lg text-[#22301E] tracking-tight leading-tight">
+                <span className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight">
                   MRT Busmar
                 </span>
-                <span className="text-[10px] font-semibold text-[#5B8C51] uppercase tracking-wider">
+                <span className="text-[10px] font-semibold text-[#5B8C51] dark:text-[#8FC982] uppercase tracking-wider">
                   Corte & Dobra RJ
                 </span>
               </div>
@@ -188,7 +192,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-1 rounded-lg text-[#6E7A68] hover:text-[#22301E] md:hidden"
+              className="p-1 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
               aria-label="Fechar menu"
             >
               <X className="h-5 w-5" />
@@ -197,7 +201,7 @@ export default function Layout() {
 
           {/* Links de Navegação */}
           <nav className="p-4 space-y-1.5 flex-1">
-            <div className="px-3 py-2 text-[10px] font-bold text-[#6E7A68] uppercase tracking-wider">
+            <div className="px-3 py-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider">
               Navegação Principal
             </div>
 
@@ -213,7 +217,7 @@ export default function Layout() {
                     `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
                       isActive
                         ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                        : 'text-[#22301E] hover:bg-[#DCE8D6] hover:text-[#3F6B37]'
+                        : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
                     }`
                   }
                 >
@@ -228,16 +232,16 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setSistemaFolderOpen(!sistemaFolderOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider hover:bg-[#DCE8D6]/60 rounded-xl transition-colors"
+                className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors"
               >
                 <div className="flex items-center gap-2">
                   <Settings className="h-4 w-4 text-[#5B8C51]" />
                   <span>Sistema</span>
                 </div>
                 {sistemaFolderOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68]" />
+                  <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
                 )}
               </button>
 
@@ -254,7 +258,7 @@ export default function Layout() {
                           `flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                             isActive
                               ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                              : 'text-[#556350] hover:bg-[#DCE8D6] hover:text-[#22301E]'
+                              : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
                           }`
                         }
                       >
@@ -269,8 +273,8 @@ export default function Layout() {
           </nav>
 
           {/* Box de Informações Rápidas na Sidebar */}
-          <div className="p-4 mx-3 mb-4 rounded-2xl bg-white/70 border border-[#DCE8D6] text-xs text-[#6E7A68] space-y-1">
-            <div className="flex items-center gap-1.5 font-semibold text-[#3F6B37]">
+          <div className="p-4 mx-3 mb-4 rounded-2xl bg-white/70 dark:bg-[#1F271E] border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#6E7A68] dark:text-[#9AAB96] space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold text-[#3F6B37] dark:text-[#8FC982]">
               <Building2 className="h-3.5 w-3.5" />
               <span>Unidade Rio de Janeiro</span>
             </div>
@@ -280,29 +284,66 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Rodapé da Sidebar: Usuário + Logout */}
-        <div className="p-4 border-t border-[#DCE8D6] bg-[#E7F0E2]">
-          <div className="flex items-center justify-between gap-3">
+        {/* Rodapé da Sidebar: Usuário + Seletor Dark/Claro + Logout */}
+        <div className="p-4 border-t border-[#DCE8D6] dark:border-[#2C3629] bg-[#E7F0E2] dark:bg-[#1A2218] space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 text-[#3F6B37] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50">
+              <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46]">
                 {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-[#22301E] truncate">
+                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
                   {user?.name || user?.email || 'Operador'}
                 </span>
-                <span className="text-[10px] text-[#6E7A68] truncate">{user?.email}</span>
+                <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                  {user?.email}
+                </span>
               </div>
             </div>
 
             <button
               onClick={handleSignOut}
               title="Sair do sistema"
-              className="p-2 rounded-xl text-[#6E7A68] hover:text-[#C76A5A] hover:bg-white transition-all shrink-0"
+              className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all shrink-0"
               aria-label="Sair"
             >
               <LogOut className="h-4 w-4" />
             </button>
+          </div>
+
+          {/* Alternador Tema Dark / Claro no cartão do usuário */}
+          <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96]">
+              Aparência do Perfil
+            </span>
+            <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629]">
+              <button
+                type="button"
+                onClick={() => setMode('light')}
+                title="Modo Claro"
+                className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                  mode === 'light'
+                    ? 'bg-[#5B8C51] text-white shadow-2xs'
+                    : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" />
+                <span className="text-[10px] pr-0.5">Claro</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('dark')}
+                title="Modo Escuro"
+                className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                  mode === 'dark'
+                    ? 'bg-[#5B8C51] text-white shadow-2xs'
+                    : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" />
+                <span className="text-[10px] pr-0.5">Dark</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -310,12 +351,12 @@ export default function Layout() {
       {/* Área Principal de Conteúdo */}
       <div className="flex-1 flex flex-col md:pl-[260px] min-w-0">
         {/* Header Superior Fixo */}
-        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 backdrop-blur-md border-b border-[#DCE8D6] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
+        <header className="sticky top-0 z-30 h-16 bg-[#F4F8F2]/90 dark:bg-[#121611]/90 backdrop-blur-md border-b border-[#DCE8D6] dark:border-[#2C3629] px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="p-2 rounded-xl text-[#22301E] hover:bg-[#DCE8D6] md:hidden"
+              className="p-2 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#DCE8D6] dark:hover:bg-[#242D21] md:hidden"
               aria-label="Abrir menu lateral"
             >
               <Menu className="h-5 w-5" />
@@ -324,7 +365,7 @@ export default function Layout() {
               !isClientesListPage &&
               !isPropostasListPage &&
               !isOrdensListPage && (
-                <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
+                <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
                   {getPageTitle()}
                 </h2>
               )}
@@ -341,7 +382,7 @@ export default function Layout() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Novo</span> Cliente
@@ -367,7 +408,7 @@ export default function Layout() {
         </main>
 
         {/* Rodapé Institucional */}
-        <footer className="border-t border-[#DCE8D6] py-4 px-6 text-center text-xs text-[#6E7A68]">
+        <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
           <p>
             MRT Busmar — Corte e Dobra de Chapas Metálicas · Rio de Janeiro, RJ ·{' '}
             {new Date().getFullYear()}
