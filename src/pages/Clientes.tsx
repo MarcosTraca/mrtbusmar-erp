@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Users,
-  Plus,
   Search,
   Building,
   Phone,
@@ -57,23 +56,12 @@ export default function Clientes() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Topo / Ações */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
-        <div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-            Clientes
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
-            Empresas industriais, metalúrgicas e parceiros no Rio de Janeiro.
-          </p>
-        </div>
-
-        <Link to="/clientes/novo">
-          <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Cadastrar Novo Cliente
-          </Button>
-        </Link>
+      {/* Cabeçalho da página (o cabeçalho global com título + atalhos é ocultado pelo Layout nesta tela) */}
+      <div>
+        <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+          Cadastro de Cliente
+        </h1>
+        <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">Empresas e Parceiros.</p>
       </div>
 
       {/* Barra de Busca Rápida */}

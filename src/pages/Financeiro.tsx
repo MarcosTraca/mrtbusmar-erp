@@ -442,8 +442,8 @@ export default function Financeiro() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {!selectedClient && (
+        {!selectedClient && (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Button
               onClick={() => openNewEntryModal('payable')}
               variant="outline"
@@ -452,21 +452,16 @@ export default function Financeiro() {
               <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
               Nova Conta a Pagar
             </Button>
-          )}
 
-          <Button
-            onClick={() => {
-              openNewEntryModal('receivable')
-              if (selectedClient) {
-                setFormClientId(selectedClient.id)
-              }
-            }}
-            className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {selectedClient ? 'Novo Título deste Cliente' : 'Nova Conta a Receber'}
-          </Button>
-        </div>
+            <Button
+              onClick={() => openNewEntryModal('receivable')}
+              className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Nova Conta a Receber
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* BANNER EM DESTAQUE QUANDO HÁ CLIENTE SELECIONADO: DUAS SITUAÇÕES VISÍVEIS (VENCIDOS/ATRASO E A VENCER) */}
@@ -540,9 +535,9 @@ export default function Financeiro() {
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-xl sm:text-2xl text-[#D32F2F] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#D32F2F] block break-words leading-tight">
                   {formatBRL(clientOverview.overdueTotal)}
-                </span>
+                </span>{' '}
                 <p className="text-xs text-[#880E4F] mt-1 font-medium">
                   {clientOverview.overdueCount}{' '}
                   {clientOverview.overdueCount === 1 ? 'título vencido' : 'títulos vencidos'}
@@ -570,7 +565,7 @@ export default function Financeiro() {
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-xl sm:text-2xl text-[#22301E] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#22301E] block break-words leading-tight">
                   {formatBRL(clientOverview.openTotal)}
                 </span>
                 <p className="text-xs text-[#6E7A68] mt-1 font-medium">
@@ -600,7 +595,7 @@ export default function Financeiro() {
                 </span>
               </div>
               <div className="mt-3 min-w-0">
-                <span className="font-serif italic font-bold text-xl sm:text-2xl text-[#3F6B37] block break-words leading-tight">
+                <span className="font-serif italic font-bold text-base text-[#3F6B37] block break-words leading-tight">
                   {formatBRL(clientOverview.overdueTotal + clientOverview.openTotal)}
                 </span>
                 <p className="text-xs text-[#6E7A68] mt-1">
@@ -626,7 +621,7 @@ export default function Financeiro() {
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-xl sm:text-2xl lg:text-3xl text-[#22301E] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#22301E] block break-words leading-tight">
               {formatBRL(metrics.totalReceivableOpen)}
             </span>
             <p className="text-[11px] text-[#6E7A68] mt-1">
@@ -647,7 +642,7 @@ export default function Financeiro() {
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-xl sm:text-2xl lg:text-3xl text-[#D32F2F] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#D32F2F] block break-words leading-tight">
               {formatBRL(metrics.totalReceivableOverdue)}
             </span>
             <p className="text-[11px] text-[#880E4F] mt-1 font-medium">
@@ -667,7 +662,7 @@ export default function Financeiro() {
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-xl sm:text-2xl lg:text-3xl text-[#2E7D32] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#2E7D32] block break-words leading-tight">
               {formatBRL(metrics.totalReceivablePaidThisMonth)}
             </span>
             <p className="text-[11px] text-[#6E7A68] mt-1">Valores liquidados no mês corrente</p>
@@ -685,7 +680,7 @@ export default function Financeiro() {
             </div>
           </div>
           <div className="mt-3 min-w-0">
-            <span className="font-serif italic font-bold text-xl sm:text-2xl lg:text-3xl text-[#B85D19] block break-words leading-tight">
+            <span className="font-serif italic font-bold text-base text-[#B85D19] block break-words leading-tight">
               {formatBRL(metrics.totalPayableOpen)}
             </span>
             <p className="text-[11px] text-[#6E7A68] mt-1">Despesas e fornecedores a quitar</p>

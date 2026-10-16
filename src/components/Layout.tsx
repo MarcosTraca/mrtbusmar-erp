@@ -75,6 +75,16 @@ export default function Layout() {
     location.pathname === '/clientes/novo' ||
     (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes')
 
+  // Tela de listagem de clientes: o cabeçalho global (título + atalhos) não aparece,
+  // igual à ficha de cliente
+  const isClientesListPage = location.pathname === '/clientes'
+
+  // Financeiro filtrado por um cliente (/financeiro?client=<id>): oculta os atalhos
+  // "+ Novo Cliente" e "+ Novo Item" do cabeçalho global
+  const isFinanceiroClientView =
+    location.pathname.startsWith('/financeiro') &&
+    new URLSearchParams(location.search).has('client')
+
   return (
     <div className="min-h-screen flex bg-[#F4F8F2] text-[#22301E]">
       {/* Overlay Mobile */}
@@ -202,15 +212,16 @@ export default function Layout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            {!isClienteFormPage && (
+            {!isClienteFormPage && !isClientesListPage && (
               <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
                 {getPageTitle()}
               </h2>
             )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Item (ocultados em tela de cadastro/edição de cliente) */}
-          {!isClienteFormPage && (
+          {/* Atalhos Rápidos: Novo Cliente & Novo Item (ocultados em tela de cadastro/edição de cliente,
+              na listagem de clientes e no Financeiro filtrado por cliente) */}
+          {!isClienteFormPage && !isClientesListPage && !isFinanceiroClientView && (
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <Link to="/clientes/novo">
                 <Button
