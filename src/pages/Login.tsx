@@ -113,14 +113,18 @@ export default function Login() {
           </p>
           <div className="h-0.5 w-12 bg-[#8FB887] my-3 rounded-full opacity-60" />
           <p className="text-sm font-medium text-[#6E7A68]">
-            {mode === 'login' ? 'Bem-vindo(a) de volta' : 'Crie sua conta de acesso'}
+            {mode === 'login' ? 'Acesso de Colaboradores & Gestores' : 'Crie sua conta de acesso'}
           </p>
         </div>
 
         {/* Mensagem Institucional */}
-        <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-6 text-center">
+        <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-6 text-center space-y-1">
           <p className="text-xs text-[#3F6B37] font-medium italic font-serif">
             "Precisão e qualidade em cada corte."
+          </p>
+          <p className="text-[11px] text-[#556350]">
+            Entre com o seu <strong>e-mail corporativo</strong> e a{' '}
+            <strong>senha cadastrada</strong> pelo administrador.
           </p>
         </div>
 
@@ -152,12 +156,12 @@ export default function Login() {
 
           <div className="space-y-1.5">
             <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
-              E-mail
+              E-mail do Colaborador
             </Label>
             <Input
               id="email"
               type="email"
-              placeholder="seu.email@empresa.com.br"
+              placeholder="colaborador@mrtbusmar.com.br"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="h-11 rounded-xl border-[#DCE8D6] focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"

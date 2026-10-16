@@ -11,7 +11,15 @@ import {
   Edit2,
   BadgeCheck,
   Building2,
-  Briefcase,
+  KeyRound,
+  RefreshCw,
+  Send,
+  Eye,
+  EyeOff,
+  Copy,
+  Check,
+  Lock,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,19 +48,31 @@ import {
   type CollaboratorModel,
 } from '@/services/sellers'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
+import {
+  setCollaboratorPassword,
+  generateRandomPassword,
+  sendCollaboratorPasswordResetEmail,
+  getCollaboratorAuthInfo,
+  type CollaboratorAuthInfo,
+} from '@/services/sellerAccounts'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
 
 export default function Vendedores() {
   const { toast } = useToast()
-  const { canAdd, canUpdate, canDelete } = useModulePermission('vendedores')
+  const { user } = useAuth()
+  const isAdmin = isUserAdmin(user)
+  const { canAdd, canUpdate, canDelete } = useModulePermission('colaboradores')
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [departments, setDepartments] = useState<DepartmentModel[]>([])
+  const [authStatusMap, setAuthStatusMap] = useState<Record<string, CollaboratorAuthInfo>>({})
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
-  // Modal de criação / edição
+  // Modal de criação / edição de dados cadastrais
   const [formOpen, setFormOpen] = useState(false)
   const [editingCollaborator, setEditingCollaborator] = useState<CollaboratorModel | null>(null)
   const [saving, setSaving] = useState(false)
@@ -66,8 +86,20 @@ export default function Vendedores() {
   const [whatsapp, setWhatsapp] = useState('')
   const [commissionRate, setCommissionRate] = useState<number | string>('')
   const [email, setEmail] = useState('')
+  const [initialPassword, setInitialPassword] = useState('')
+  const [showInitialPassword, setShowInitialPassword] = useState(false)
   const [notes, setNotes] = useState('')
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
+
+  // Modal de gerenciamento de senha / credencial do colaborador
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false)
+  const [targetCollaborator, setTargetCollaborator] = useState<CollaboratorModel | null>(null)
+  const [targetAuthInfo, setTargetAuthInfo] = useState<CollaboratorAuthInfo | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [sendingResetEmail, setSendingResetEmail] = useState(false)
 
   // Modal de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -83,6 +115,20 @@ export default function Vendedores() {
       ])
       setCollaborators(collabsData)
       setDepartments(deptsData)
+
+      // Carrega em background o status de autenticação dos colaboradores
+      const statusEntries: Record<string, CollaboratorAuthInfo> = {}
+      for (const c of collabsData) {
+        if (c.email) {
+          try {
+            const info = await getCollaboratorAuthInfo(c)
+            statusEntries[c.id] = info
+          } catch {
+            /* intentionally ignored */
+          }
+        }
+      }
+      setAuthStatusMap(statusEntries)
     } catch (err: any) {
       toast({
         title: 'Erro ao carregar',
@@ -108,6 +154,8 @@ export default function Vendedores() {
     setWhatsapp('')
     setCommissionRate('')
     setEmail('')
+    setInitialPassword(generateRandomPassword(8))
+    setShowInitialPassword(false)
     setNotes('')
     setFormErrors({})
     setFormOpen(true)
@@ -123,9 +171,26 @@ export default function Vendedores() {
     setWhatsapp(collab.whatsapp ? formatPhone(collab.whatsapp) : '')
     setCommissionRate(collab.commission_rate ?? '')
     setEmail(collab.email || '')
+    setInitialPassword('')
+    setShowInitialPassword(false)
     setNotes(collab.notes || '')
     setFormErrors({})
     setFormOpen(true)
+  }
+
+  const openPasswordModal = async (collab: CollaboratorModel) => {
+    setTargetCollaborator(collab)
+    setNewPassword(generateRandomPassword(8))
+    setShowNewPassword(false)
+    setCopied(false)
+    setPasswordModalOpen(true)
+
+    try {
+      const info = await getCollaboratorAuthInfo(collab)
+      setTargetAuthInfo(info)
+    } catch {
+      setTargetAuthInfo(null)
+    }
   }
 
   const handleCpfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,6 +210,21 @@ export default function Vendedores() {
     if (!name.trim()) {
       errs.name = 'Nome do colaborador é obrigatório.'
     }
+
+    if (!editingCollaborator) {
+      if (!email.trim()) {
+        errs.email = 'E-mail é obrigatório para criar a conta de login do colaborador.'
+      } else if (!/\S+@\S+\.\S+/.test(email.trim())) {
+        errs.email = 'Formato de e-mail inválido.'
+      }
+
+      if (!initialPassword || initialPassword.length < 8) {
+        errs.initialPassword = 'A senha de login deve ter no mínimo 8 caracteres.'
+      }
+    } else if (email.trim() && !/\S+@\S+\.\S+/.test(email.trim())) {
+      errs.email = 'Formato de e-mail inválido.'
+    }
+
     setFormErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -174,11 +254,35 @@ export default function Vendedores() {
           description: `Os dados de ${payload.name} foram salvos com sucesso.`,
         })
       } else {
-        await createCollaborator(payload)
-        toast({
-          title: 'Colaborador cadastrado',
-          description: `${payload.name} foi adicionado à equipe da MRT Busmar.`,
-        })
+        // Criação de novo colaborador + criação automática de credencial de login
+        const created = await createCollaborator(payload)
+
+        if (payload.email && initialPassword) {
+          try {
+            await setCollaboratorPassword({
+              sellerId: created.id,
+              email: payload.email,
+              name: payload.name,
+              newPassword: initialPassword,
+            })
+            toast({
+              title: 'Colaborador cadastrado com login!',
+              description: `${payload.name} foi criado com acesso pelo e-mail ${payload.email}. Senha: ${initialPassword}`,
+            })
+          } catch (pwdErr: any) {
+            console.error('Falha ao criar credencial do colaborador:', pwdErr)
+            toast({
+              title: 'Colaborador salvo com alerta',
+              description: `Dados salvos, mas a senha precisará ser redefinida: ${pwdErr.message}`,
+              variant: 'destructive',
+            })
+          }
+        } else {
+          toast({
+            title: 'Colaborador cadastrado',
+            description: `${payload.name} foi adicionado à equipe.`,
+          })
+        }
       }
       setFormOpen(false)
       loadData(search)
@@ -191,6 +295,107 @@ export default function Vendedores() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleSavePassword = async () => {
+    if (!targetCollaborator) return
+    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
+
+    if (!targetEmail) {
+      toast({
+        title: 'E-mail não informado',
+        description:
+          'Cadastre um e-mail para este colaborador antes de definir ou alterar a senha de acesso.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      toast({
+        title: 'Senha muito curta',
+        description: 'A senha de acesso deve ter pelo menos 8 caracteres.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingPassword(true)
+    try {
+      await setCollaboratorPassword({
+        sellerId: targetCollaborator.id,
+        email: targetEmail,
+        name: targetCollaborator.name,
+        newPassword: newPassword,
+      })
+
+      toast({
+        title: 'Senha atualizada com sucesso!',
+        description: `Nova senha definida para ${targetCollaborator.name} (${targetEmail}).`,
+      })
+
+      // Atualiza o cache local
+      const updatedInfo = await getCollaboratorAuthInfo(targetCollaborator)
+      setTargetAuthInfo(updatedInfo)
+      setAuthStatusMap((prev) => ({
+        ...prev,
+        [targetCollaborator.id]: updatedInfo,
+      }))
+
+      setPasswordModalOpen(false)
+      loadData(search)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao definir senha',
+        description: err?.message || 'Não foi possível atualizar a senha de acesso do colaborador.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingPassword(false)
+    }
+  }
+
+  const handleSendResetEmail = async () => {
+    if (!targetCollaborator) return
+    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
+
+    if (!targetEmail) {
+      toast({
+        title: 'E-mail inexistente',
+        description: 'Este colaborador não possui e-mail cadastrado para receber instruções.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSendingResetEmail(true)
+    try {
+      const res = await sendCollaboratorPasswordResetEmail(targetEmail)
+      toast({
+        title: 'Recuperação enviada!',
+        description: res.message,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Envio de recuperação indisponível',
+        description:
+          err?.message ||
+          'O servidor de e-mail pode não estar configurado. Você pode definir a senha diretamente no campo acima.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingResetEmail(false)
+    }
+  }
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+    toast({
+      title: 'Copiado para a área de transferência',
+      description: text,
+    })
   }
 
   const confirmDelete = (collab: CollaboratorModel) => {
@@ -231,11 +436,11 @@ export default function Vendedores() {
             Equipe & Quadro de Pessoal MRT Busmar
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Cadastro de Colaboradores
+            Cadastro de Colaboradores & Acessos
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Gerencie os colaboradores da MRT Busmar com seus respectivos departamentos (Comercial,
-            Financeiro, Produção, etc.), dados de contato e atribuições.
+            Gerencie os colaboradores da MRT Busmar, departamentos, dados de contato e as{' '}
+            <strong>senhas de login de cada colaborador</strong> para acesso individual ao sistema.
           </p>
         </div>
 
@@ -288,7 +493,7 @@ export default function Vendedores() {
           <p className="text-xs text-[#6E7A68] mt-1 mb-4 max-w-md mx-auto">
             {search
               ? 'Não encontramos nenhum colaborador com os termos pesquisados.'
-              : 'Cadastre os colaboradores da empresa informando o departamento e dados de contato.'}
+              : 'Cadastre os colaboradores da empresa informando o e-mail e senha de login individual.'}
           </p>
           {canAdd && (
             <Button
@@ -308,6 +513,11 @@ export default function Vendedores() {
               departments.find((d) => d.id === collab.department)?.name ||
               'Geral'
 
+            const authInfo = authStatusMap[collab.id]
+            const hasAuthAccount = Boolean(
+              collab.has_login || collab.user_account || authInfo?.hasUserAccount,
+            )
+
             return (
               <div
                 key={collab.id}
@@ -323,7 +533,7 @@ export default function Vendedores() {
                         <h3 className="font-semibold text-sm text-[#22301E] truncate">
                           {collab.name}
                         </h3>
-                        <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30">
                             <Building2 className="h-2.5 w-2.5" />
                             {deptName}
@@ -350,6 +560,51 @@ export default function Vendedores() {
                       )}
                   </div>
 
+                  {/* Status do Acesso e Credencial de Login */}
+                  <div className="mt-3 p-2.5 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className={`h-7 w-7 rounded-xl flex items-center justify-center shrink-0 ${
+                          hasAuthAccount
+                            ? 'bg-[#E3EFE0] text-[#3F6B37]'
+                            : 'bg-[#FDF2F0] text-[#C76A5A]'
+                        }`}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
+                          <span>Login no Sistema:</span>
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                              hasAuthAccount
+                                ? 'bg-[#5B8C51]/10 text-[#3F6B37]'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {hasAuthAccount ? 'Conta Ativa' : 'Sem Senha'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-[#6E7A68] truncate">
+                          {collab.email ? `E-mail: ${collab.email}` : 'E-mail não cadastrado'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {(isAdmin || canUpdate) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => openPasswordModal(collab)}
+                        className="h-7 px-2.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold shrink-0 flex items-center gap-1 shadow-2xs"
+                        title="Gerenciar senha e credencial de login"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        <span>{hasAuthAccount ? 'Senha' : 'Definir'}</span>
+                      </Button>
+                    )}
+                  </div>
+
                   <div className="py-3 space-y-2 text-xs text-[#4A5545]">
                     {collab.cpf && (
                       <p className="text-[11px] text-[#6E7A68] font-mono">
@@ -371,7 +626,7 @@ export default function Vendedores() {
                     {collab.email && (
                       <div className="flex items-center gap-2">
                         <Mail className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                        <span className="truncate">{collab.email}</span>
+                        <span className="truncate font-mono text-[11px]">{collab.email}</span>
                       </div>
                     )}
                     {collab.notes && (
@@ -382,31 +637,42 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
-                  {canUpdate && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditModal(collab)}
-                      className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                      Editar
-                    </Button>
-                  )}
-                  {canDelete && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => confirmDelete(collab)}
-                      className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Excluir
-                    </Button>
-                  )}
+                <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openPasswordModal(collab)}
+                    className="text-[11px] text-[#5B8C51] hover:text-[#3F6B37] font-semibold flex items-center gap-1"
+                  >
+                    <KeyRound className="h-3 w-3" />
+                    Gerenciar Acesso
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {canUpdate && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditModal(collab)}
+                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                        Editar
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => confirmDelete(collab)}
+                        className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Excluir
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             )
@@ -416,15 +682,15 @@ export default function Vendedores() {
 
       {/* Modal de Formulário (Criar / Editar) */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle className="font-serif italic text-xl text-[#22301E]">
                 {editingCollaborator ? 'Editar Colaborador' : 'Cadastrar Novo Colaborador'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68]">
-                Informe o nome, departamento (Depto.) e dados de contato do colaborador da MRT
-                Busmar.
+                Informe o nome, departamento, dados de contato e credenciais de acesso para a equipe
+                MRT Busmar.
               </DialogDescription>
             </DialogHeader>
 
@@ -481,6 +747,95 @@ export default function Vendedores() {
                     className="h-11 rounded-xl border-[#DCE8D6]"
                   />
                 </div>
+              </div>
+
+              {/* Bloco de Login & Senha de acesso */}
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-[#5B8C51]" />
+                    <span className="text-xs font-bold text-[#22301E]">
+                      Credenciais de Acesso ao Sistema
+                    </span>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-[#5B8C51] bg-[#EAF2E8] px-2 py-0.5 rounded-full">
+                    Login Individual
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="collabEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail (Utilizado como Login) {!editingCollaborator && '*'}
+                  </Label>
+                  <Input
+                    id="collabEmail"
+                    type="email"
+                    placeholder="colaborador@mrtbusmar.com.br"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] bg-white ${
+                      formErrors.email ? 'border-[#C76A5A]' : ''
+                    }`}
+                  />
+                  {formErrors.email && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">{formErrors.email}</p>
+                  )}
+                  <p className="text-[11px] text-[#6E7A68]">
+                    O colaborador usará este endereço de e-mail na tela de login.
+                  </p>
+                </div>
+
+                {!editingCollaborator && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor="collabPassword"
+                        className="text-xs font-semibold text-[#22301E]"
+                      >
+                        Senha Inicial de Acesso *
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() => setInitialPassword(generateRandomPassword(8))}
+                        className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Gerar Senha
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        id="collabPassword"
+                        type={showInitialPassword ? 'text' : 'password'}
+                        placeholder="Mínimo 8 caracteres"
+                        value={initialPassword}
+                        onChange={(e) => setInitialPassword(e.target.value)}
+                        className={`h-11 rounded-xl border-[#DCE8D6] bg-white pr-10 font-mono ${
+                          formErrors.initialPassword ? 'border-[#C76A5A]' : ''
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowInitialPassword(!showInitialPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                      >
+                        {showInitialPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    {formErrors.initialPassword && (
+                      <p className="text-[11px] text-[#C76A5A] font-medium">
+                        {formErrors.initialPassword}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#6E7A68]">
+                      A conta será criada automaticamente no backend PocketBase com esta senha.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -555,27 +910,13 @@ export default function Vendedores() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="collabEmail" className="text-xs font-semibold text-[#22301E]">
-                  E-mail Corporativo
-                </Label>
-                <Input
-                  id="collabEmail"
-                  type="email"
-                  placeholder="colaborador@mrtbusmar.com.br"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
                 <Label htmlFor="collabNotes" className="text-xs font-semibold text-[#22301E]">
-                  Observações / Área de Atuação
+                  Observações / Ramal / Área de Atuação
                 </Label>
                 <Textarea
                   id="collabNotes"
                   rows={3}
-                  placeholder="Ex.: Responsável pelo atendimento a construtoras e corte a laser no Grande Rio."
+                  placeholder="Ex.: Ramal: 205. Responsável pelo atendimento a construtoras e corte a laser no Grande Rio."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="rounded-2xl border-[#DCE8D6]"
@@ -601,6 +942,150 @@ export default function Vendedores() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Gerenciamento / Redefinição de Senha do Colaborador */}
+      <Dialog open={passwordModalOpen} onOpenChange={setPasswordModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center mb-2 border border-[#8FB887]/40">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Definir / Redefinir Senha de Acesso
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Gerencie a credencial de login de <strong>{targetCollaborator?.name}</strong>. O login
+              é efetuado com o e-mail:
+              <span className="block mt-1 font-mono font-semibold text-[#22301E]">
+                {targetCollaborator?.email || 'Nenhum e-mail cadastrado'}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+
+          {!targetCollaborator?.email ? (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-2">
+              <p className="font-semibold">Colaborador sem e-mail cadastrado!</p>
+              <p>
+                Para habilitar o login deste colaborador, feche esta janela, edite o cadastro e
+                adicione o e-mail corporativo.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4 py-2">
+              {/* Campo de Senha Nova com Gerador */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="adminNewPassword"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Nova Senha de Acesso
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setNewPassword(generateRandomPassword(8))}
+                    className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Gerar Outra Senha
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Input
+                    id="adminNewPassword"
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-sm pr-20"
+                    placeholder="Mínimo 8 caracteres"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(newPassword)}
+                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9]"
+                      title="Copiar senha"
+                    >
+                      {copied ? (
+                        <Check className="h-4 w-4 text-[#5B8C51]" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9]"
+                      title={showNewPassword ? 'Ocultar' : 'Exibir'}
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#6E7A68]">
+                  Ao clicar em <strong>Salvar Senha</strong>, a nova senha é gravada no sistema e o
+                  colaborador poderá entrar imediatamente.
+                </p>
+              </div>
+
+              {/* Botão de Enviar Recuperação por E-mail (se suportado) */}
+              <div className="pt-3 border-t border-[#EDF4E9] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#22301E]">
+                    Recuperação automática por e-mail:
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingResetEmail}
+                  onClick={handleSendResetEmail}
+                  className="w-full h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2"
+                >
+                  {sendingResetEmail ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span>Enviar link de recuperação para o e-mail</span>
+                </Button>
+                <p className="text-[10px] text-[#6E7A68]">
+                  Dispara instruções de redefinição para{' '}
+                  <span className="font-mono">{targetCollaborator?.email}</span> caso o serviço de
+                  SMTP esteja configurado.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPasswordModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Fechar
+            </Button>
+            {targetCollaborator?.email && (
+              <Button
+                type="button"
+                disabled={savingPassword || !newPassword || newPassword.length < 8}
+                onClick={handleSavePassword}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              >
+                {savingPassword ? 'Gravando...' : 'Salvar Senha'}
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

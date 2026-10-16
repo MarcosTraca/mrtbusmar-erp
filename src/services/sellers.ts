@@ -12,8 +12,11 @@ export interface SellerModel extends RecordModel {
   notes?: string
   department?: string
   role?: string
+  user_account?: string
+  has_login?: boolean
   expand?: {
     department?: DepartmentModel
+    user_account?: RecordModel
   }
 }
 
