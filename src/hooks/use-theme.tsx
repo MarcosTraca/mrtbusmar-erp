@@ -1,7 +1,11 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import pb from '@/lib/pocketbase/client'
 import { getCompanyProfile, getCompanyLogoUrl } from '@/services/companyProfile'
-import { applyThemePrimaryColor, extractDominantColorFromImage } from '@/lib/themeColors'
+import {
+  applyThemePrimaryColor,
+  clearDynamicThemeStyle,
+  extractDominantColorFromImage,
+} from '@/lib/themeColors'
 
 export type ThemeMode = 'light' | 'dark'
 
@@ -10,12 +14,16 @@ export interface ThemeContextType {
   setMode: (mode: ThemeMode) => Promise<void>
   primaryColor: string
   colorSource: 'default' | 'logo' | 'palette' | 'custom'
-  setPrimaryColor: (color: string, source: 'palette' | 'custom' | 'logo') => Promise<void>
+  setPrimaryColor: (
+    color: string,
+    source: 'palette' | 'custom' | 'logo' | 'default',
+  ) => Promise<void>
   applyLogoDominantColor: (logoUrlOrData?: string) => Promise<string | null>
+  resetToDefaultColor: () => Promise<void>
   isExtractingLogoColor: boolean
 }
 
-const DEFAULT_PRIMARY = '#5B8C51'
+export const DEFAULT_PRIMARY_COLOR = '#5B8C51'
 const LOCAL_STORAGE_THEME_KEY = 'mrt_busmar_theme_mode'
 const LOCAL_STORAGE_COLOR_KEY = 'mrt_busmar_primary_color'
 
@@ -32,12 +40,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   })
 
   const [primaryColor, setPrimaryColorState] = useState<string>(() => {
-    return localStorage.getItem(LOCAL_STORAGE_COLOR_KEY) || DEFAULT_PRIMARY
+    return localStorage.getItem(LOCAL_STORAGE_COLOR_KEY) || DEFAULT_PRIMARY_COLOR
   })
   const [colorSource, setColorSource] = useState<'default' | 'logo' | 'palette' | 'custom'>(
     'default',
   )
   const [isExtractingLogoColor, setIsExtractingLogoColor] = useState(false)
+
+  // Guarda o ID do usuário para detectar trocas imediatas de login/logout
+  const currentUserIdRef = useRef<string | null>(pb.authStore.record?.id || null)
 
   // Sincroniza classe .dark no HTML root
   useEffect(() => {
@@ -50,70 +61,109 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(LOCAL_STORAGE_THEME_KEY, mode)
   }, [mode])
 
-  // Aplica a cor primária em CSS Vars
+  // Aplica a cor primária dinâmica com remoção de qualquer estilo anterior
   useEffect(() => {
     applyThemePrimaryColor(primaryColor)
     localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, primaryColor)
   }, [primaryColor])
 
-  // Carrega configuração de cor da empresa e preferência do usuário logado, além de ouvir realtime
-  useEffect(() => {
-    let mounted = true
-    async function initSettings() {
-      try {
-        // 1. Preferência de tema do usuário logado (se autenticado no PB)
-        const user = pb.authStore.record as any
-        if (
-          user?.theme_preference &&
-          (user.theme_preference === 'dark' || user.theme_preference === 'light')
-        ) {
-          if (mounted) setModeState(user.theme_preference)
-        }
+  // Resolve e aplica o tema para o usuário atual com fallback para Minha Empresa -> verde padrão
+  const resolveAndApplySettings = useCallback(async () => {
+    try {
+      const user = pb.authStore.record as any
 
-        // 2. Cor configurada na Minha Empresa
-        const profile = await getCompanyProfile()
-        if (!mounted || !profile) return
+      // 1. Modo escuro / claro: prioridade do usuário logado
+      if (
+        user?.theme_preference &&
+        (user.theme_preference === 'dark' || user.theme_preference === 'light')
+      ) {
+        setModeState(user.theme_preference)
+      }
 
-        if (profile.primary_color) {
-          setPrimaryColorState(profile.primary_color)
-          setColorSource((profile.color_source as any) || 'custom')
-          applyThemePrimaryColor(profile.primary_color)
-        } else if (profile.logo) {
-          // Se não há cor explícita salva mas existe logo, extrai a cor predominante
-          const logoUrl = getCompanyLogoUrl(profile)
-          if (logoUrl) {
-            const extracted = await extractDominantColorFromImage(logoUrl)
-            if (extracted && mounted) {
-              setPrimaryColorState(extracted)
-              setColorSource('logo')
-              applyThemePrimaryColor(extracted)
-            }
+      // 2. Cor do tema:
+      // - Se o usuário logado tem cor salva, usa a dele
+      if (user?.primary_color) {
+        setPrimaryColorState(user.primary_color)
+        setColorSource(user.color_source || 'custom')
+        applyThemePrimaryColor(user.primary_color)
+        return
+      }
+
+      // - Fallback: configurações da empresa (Minha Empresa)
+      const profile = await getCompanyProfile()
+      if (profile?.primary_color) {
+        setPrimaryColorState(profile.primary_color)
+        setColorSource((profile.color_source as any) || 'custom')
+        applyThemePrimaryColor(profile.primary_color)
+        return
+      }
+
+      // - Se a empresa tem logo mas não cor explícita, tenta extrair da logo
+      if (profile?.logo) {
+        const logoUrl = getCompanyLogoUrl(profile)
+        if (logoUrl) {
+          const extracted = await extractDominantColorFromImage(logoUrl)
+          if (extracted) {
+            setPrimaryColorState(extracted)
+            setColorSource('logo')
+            applyThemePrimaryColor(extracted)
+            return
           }
         }
-      } catch (err) {
-        console.warn('Falha ao inicializar configurações de tema:', err)
       }
+
+      // - Fallback final: verde padrão MRT Busmar
+      setPrimaryColorState(DEFAULT_PRIMARY_COLOR)
+      setColorSource('default')
+      applyThemePrimaryColor(DEFAULT_PRIMARY_COLOR)
+    } catch (err) {
+      console.warn('Falha ao resolver configurações de tema:', err)
     }
+  }, [])
 
-    initSettings()
+  // Inicializa na montagem e ouve trocas de usuário no PocketBase authStore
+  useEffect(() => {
+    resolveAndApplySettings()
 
-    // Subscrição em tempo real para mudanças na empresa (troca de cor ou logo por outros usuários/abas)
-    const unsubscribePromise = pb.collection('company_profile').subscribe('*', (e) => {
+    const unsubAuth = pb.authStore.onChange((_token, model) => {
+      const newUserId = model?.id || null
+      if (newUserId !== currentUserIdRef.current) {
+        currentUserIdRef.current = newUserId
+        // Limpa a folha de estilo anterior antes de aplicar a nova do usuário que entrou
+        clearDynamicThemeStyle()
+        resolveAndApplySettings()
+      }
+    })
+
+    return () => {
+      unsubAuth()
+    }
+  }, [resolveAndApplySettings])
+
+  // Ouve atualizações em tempo real no usuário logado
+  useEffect(() => {
+    const currentUserId = pb.authStore.record?.id
+    if (!currentUserId) return
+
+    let mounted = true
+    const unsubPromise = pb.collection('users').subscribe(currentUserId, (e) => {
       if (!mounted) return
-      if (e.action === 'create' || e.action === 'update') {
+      if (e.action === 'update') {
         const rec = e.record as any
+        if (rec.theme_preference === 'dark' || rec.theme_preference === 'light') {
+          setModeState(rec.theme_preference)
+        }
         if (rec.primary_color) {
           setPrimaryColorState(rec.primary_color)
           setColorSource(rec.color_source || 'custom')
           applyThemePrimaryColor(rec.primary_color)
-          localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, rec.primary_color)
         }
       }
     })
 
     return () => {
       mounted = false
-      unsubscribePromise.then((unsub) => unsub()).catch(() => {})
+      unsubPromise.then((unsub) => unsub()).catch(() => {})
     }
   }, [])
 
@@ -134,30 +184,41 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  // Altera a cor primária e salva nas configs da empresa
+  // Altera a cor primária e salva na personalização do usuário logado (com fallback seguro)
   const setPrimaryColor = useCallback(
-    async (color: string, source: 'palette' | 'custom' | 'logo') => {
+    async (color: string, source: 'palette' | 'custom' | 'logo' | 'default') => {
       setPrimaryColorState(color)
       setColorSource(source)
       applyThemePrimaryColor(color)
       localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, color)
 
-      try {
-        const profile = await getCompanyProfile()
-        if (profile) {
-          await pb.collection('company_profile').update(profile.id, {
+      const user = pb.authStore.record
+      if (user?.id) {
+        try {
+          await pb.collection('users').update(user.id, {
             primary_color: color,
             color_source: source,
           })
+        } catch (err) {
+          console.warn('Erro ao salvar personalização de cor no usuário:', err)
         }
-      } catch (err) {
-        console.warn('Erro ao salvar cor primária no company_profile:', err)
       }
     },
     [],
   )
 
-  // Extrai e aplica a cor predominante da logo salva ou de uma imagem base64/url
+  // Redefine a cor para o padrão do sistema / empresa
+  const resetToDefaultColor = useCallback(async () => {
+    try {
+      const profile = await getCompanyProfile()
+      const fallbackColor = profile?.primary_color || DEFAULT_PRIMARY_COLOR
+      await setPrimaryColor(fallbackColor, 'default')
+    } catch {
+      await setPrimaryColor(DEFAULT_PRIMARY_COLOR, 'default')
+    }
+  }, [setPrimaryColor])
+
+  // Extrai e aplica a cor predominante da logo salva na empresa ou imagem fornecida
   const applyLogoDominantColor = useCallback(
     async (logoUrlOrData?: string): Promise<string | null> => {
       setIsExtractingLogoColor(true)
@@ -192,6 +253,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         colorSource,
         setPrimaryColor,
         applyLogoDominantColor,
+        resetToDefaultColor,
         isExtractingLogoColor,
       }}
     >

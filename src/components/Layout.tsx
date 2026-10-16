@@ -4,6 +4,7 @@ import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
 import { useRealtime } from '@/hooks/use-realtime'
 import { NotificationBell } from '@/components/NotificationBell'
+import { UserCustomizationModal } from '@/components/UserCustomizationModal'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -58,6 +59,7 @@ export default function Layout() {
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -398,22 +400,35 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Rodapé da Sidebar: Usuário + Seletor Dark/Claro + Logout */}
+        {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
         <div className="p-4 border-t border-[#DCE8D6] dark:border-[#2C3629] bg-[#E7F0E2] dark:bg-[#1A2218] space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46]">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+            {/* Cartão do Usuário Clicável para abrir Personalização */}
+            <button
+              type="button"
+              onClick={() => setCustomizationModalOpen(true)}
+              className="flex items-center gap-2.5 min-w-0 text-left p-1 -m-1 rounded-xl hover:bg-white/60 dark:hover:bg-[#242D21]/60 transition-colors group flex-1"
+              title="Clique para personalizar cores e tema do seu perfil"
+            >
+              <div className="relative">
+                <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] group-hover:border-[#5B8C51] transition-colors">
+                  {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <div
+                  className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-[#1A2218] shadow-2xs"
+                  style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                  title="Cor ativa do perfil"
+                />
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982]">
                   {formatDisplayName(user)}
                 </span>
                 <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
                   {user?.email}
                 </span>
               </div>
-            </div>
+            </button>
 
             <button
               onClick={handleSignOut}
@@ -425,12 +440,21 @@ export default function Layout() {
             </button>
           </div>
 
-          {/* Alternador Tema Dark / Claro no cartão do usuário */}
-          <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between">
-            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96]">
-              Aparência do Perfil
-            </span>
-            <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629]">
+          {/* Atalho de Personalização e Alternador Tema Dark / Claro no cartão do usuário */}
+          <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCustomizationModalOpen(true)}
+              className="text-[11px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline flex items-center gap-1 py-1"
+              title="Abrir painel completo de personalização de cores e tema"
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+              />
+              <span>Cores & Tema</span>
+            </button>
+            <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
               <button
                 type="button"
                 onClick={() => setMode('light')}
@@ -461,6 +485,12 @@ export default function Layout() {
           </div>
         </div>
       </aside>
+
+      {/* Modal de Personalização de Cores e Tema do Usuário Logado */}
+      <UserCustomizationModal
+        open={customizationModalOpen}
+        onOpenChange={setCustomizationModalOpen}
+      />
 
       {/* Área Principal de Conteúdo */}
       <div className="flex-1 flex flex-col md:pl-[260px] min-w-0">

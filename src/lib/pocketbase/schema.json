@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T18:54:46.672Z",
+  "generatedAt": "2026-10-16T19:18:29.535Z",
   "collections": [
     {
       "name": "users",
@@ -40,6 +40,18 @@
         },
         {
           "name": "theme_preference",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "primary_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "color_source",
           "type": "text",
           "required": false,
           "system": false

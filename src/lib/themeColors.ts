@@ -194,21 +194,16 @@ export async function extractDominantColorFromImage(
         }
 
         if (bucketMap.size === 0) {
-          // Fallback se a imagem inteira for branca ou transparente
           resolve(null)
           return
         }
 
-        // Encontra o bucket com maior saturação e frequência
         let bestColor: { r: number; g: number; b: number } | null = null
         let highestScore = -1
 
         for (const bucket of bucketMap.values()) {
           const hsl = rgbToHsl(bucket.r, bucket.g, bucket.b)
-          // Dá preferência a cores com boa saturação (evita cinzas mortos de fundo)
-          // Score = contagem * (saturação ponderada)
           const satFactor = Math.max(0.2, hsl.s / 100)
-          // Penaliza se for muito claro (> 90%) ou muito escuro (< 10%)
           const lightFactor = hsl.l > 15 && hsl.l < 85 ? 1 : 0.4
           const score = bucket.count * satFactor * lightFactor
 
@@ -238,6 +233,17 @@ export async function extractDominantColorFromImage(
 }
 
 /**
+ * Remove a folha de estilo dinâmica e redefine as variáveis CSS do elemento raiz.
+ * Chamado ao trocar de usuário logado ou redefinir tema.
+ */
+export function clearDynamicThemeStyle() {
+  const existing = document.getElementById('mrt-dynamic-theme-style')
+  if (existing) {
+    existing.textContent = ''
+  }
+}
+
+/**
  * Aplica as variáveis CSS dinâmicas baseadas na cor primária hex
  */
 export function applyThemePrimaryColor(hex: string) {
@@ -246,6 +252,9 @@ export function applyThemePrimaryColor(hex: string) {
 
   const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
   const root = document.documentElement
+
+  // Limpa imediatamente stylesheet anterior para garantir que não restem regras residuais
+  clearDynamicThemeStyle()
 
   // Cor primária base
   root.style.setProperty('--primary', `${hsl.h} ${hsl.s}% ${hsl.l}%`)
@@ -257,13 +266,13 @@ export function applyThemePrimaryColor(hex: string) {
   const hoverHsl = { ...hsl, l: Math.max(15, hsl.l - 8) }
   root.style.setProperty('--primary-hover', `${hoverHsl.h} ${hoverHsl.s}% ${hoverHsl.l}%`)
 
-  // Cores de acento suave (fundos de badges, hover de dropdowns/selects/menus, botões secundários)
+  // Cores de acento suave
   const softHsl = { ...hsl, s: Math.min(hsl.s, 35), l: 94 }
   const softDarkHsl = { ...hsl, s: Math.min(hsl.s, 30), l: 22 }
   const borderHsl = { ...hsl, s: Math.min(hsl.s, 25), l: 86 }
   const borderDarkHsl = { ...hsl, s: Math.min(hsl.s, 20), l: 28 }
 
-  // Atualiza as variáveis shadcn --accent e --sidebar-accent para acompanhar estritamente a cor da empresa
+  // Variáveis shadcn --accent e --sidebar-accent
   root.style.setProperty('--accent', `${softHsl.h} ${softHsl.s}% 93%`)
   root.style.setProperty('--accent-foreground', `${hsl.h} ${hsl.s}% ${Math.min(hsl.l, 40)}%`)
   root.style.setProperty('--sidebar-accent', `${softHsl.h} ${softHsl.s}% 90%`)
@@ -280,7 +289,7 @@ export function applyThemePrimaryColor(hex: string) {
     `${borderDarkHsl.h} ${borderDarkHsl.s}% ${borderDarkHsl.l}%`,
   )
 
-  // Armazena valor raw hex no CSS var para inline styles se necessário
+  // Armazena valor raw hex no CSS var para inline styles
   root.style.setProperty('--mrt-primary-hex', hex)
   const hoverHex = rgbToHex(
     Math.max(0, rgb.r - 28),
@@ -302,10 +311,6 @@ export function applyThemePrimaryColor(hex: string) {
   const borderLight = `hsl(${borderHsl.h} ${borderHsl.s}% 85%)`
   const borderDark = `hsl(${borderDarkHsl.h} ${borderDarkHsl.s}% 28%)`
 
-  // Sobrescreve as classes com a cor primária dinâmica com especificidade adequada
-  // Abrange primário (#5B8C51), escuro (#3F6B37), suave/fundo (#EDF4E9, #E7F0E2, #E5F2E1),
-  // e bordas (#8FB887) para que qualquer cor escolhida (verde, azul, grafite, cobre, etc.)
-  // domine todo o layout tanto no modo claro quanto no modo escuro sem remanescentes.
   dynamicStyleEl.textContent = `
     /* Sobrescrita dinâmica da cor primária do sistema */
     :root {
@@ -385,6 +390,12 @@ export function applyThemePrimaryColor(hex: string) {
     .focus\\:ring-\\[\\#5B8C51\\]:focus {
       --tw-ring-color: ${hex} !important;
     }
+    .focus-visible\\:ring-\\[\\#5B8C51\\]:focus-visible {
+      --tw-ring-color: ${hex} !important;
+    }
+    .focus-visible\\:border-\\[\\#5B8C51\\]:focus-visible {
+      border-color: ${hex} !important;
+    }
 
     /* Cores variantes de destaque escuro */
     .bg-\\[\\#3F6B37\\] {
@@ -392,6 +403,9 @@ export function applyThemePrimaryColor(hex: string) {
     }
     .text-\\[\\#3F6B37\\] {
       color: ${hoverHex} !important;
+    }
+    .border-\\[\\#3F6B37\\] {
+      border-color: ${hoverHex} !important;
     }
     .dark .text-\\[\\#8FC982\\],
     .dark .text-\\[\\#9AD88F\\],
@@ -418,6 +432,12 @@ export function applyThemePrimaryColor(hex: string) {
     .dark .bg-\\[\\#E7F0E2\\] {
       background-color: hsl(${softDarkHsl.h} ${softDarkHsl.s}% 16%) !important;
     }
+    .bg-\\[\\#E5F2E1\\] {
+      background-color: ${softLightBg} !important;
+    }
+    .dark .bg-\\[\\#E5F2E1\\] {
+      background-color: ${softDarkBg} !important;
+    }
 
     /* Tons de fundo do layout (painel e página) */
     body,
@@ -436,19 +456,51 @@ export function applyThemePrimaryColor(hex: string) {
     .dark .border-\\[\\#8FB887\\] {
       border-color: ${borderDark} !important;
     }
+    .hover\\:border-\\[\\#8FB887\\]:hover {
+      border-color: ${borderLight} !important;
+    }
     .border-\\[\\#DCE8D6\\] {
       border-color: hsl(${hsl.h} ${Math.min(hsl.s, 20)}% 88%) !important;
     }
     .dark .border-\\[\\#2C3629\\] {
       border-color: hsl(${hsl.h} 12% 20%) !important;
     }
+    .border-\\[\\#C8DBC0\\] {
+      border-color: hsl(${hsl.h} ${Math.min(hsl.s, 20)}% 82%) !important;
+    }
 
     /* Badge ativa / elementos com borda de acento */
     .border-\\[\\#8FB887\\]\\/50 {
       border-color: hsl(${borderHsl.h} ${borderHsl.s}% 85% / 0.5) !important;
     }
+    .border-\\[\\#8FB887\\]\\/40 {
+      border-color: hsl(${borderHsl.h} ${borderHsl.s}% 85% / 0.4) !important;
+    }
     .dark .border-\\[\\#4B5E46\\] {
       border-color: hsl(${borderDarkHsl.h} ${borderDarkHsl.s}% 30%) !important;
+    }
+
+    /* Focos e anéis */
+    .focus-visible\\:ring-\\[\\#8FB887\\]:focus-visible {
+      --tw-ring-color: ${borderLight} !important;
+    }
+    .ring-\\[\\#5B8C51\\]\\/20 {
+      --tw-ring-color: hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.2) !important;
+    }
+    .shadow-\\[0_4px_12px_rgba\\(91\\,140\\,81\\,0\\.25\\)\\] {
+      box-shadow: 0 4px 12px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.25) !important;
+    }
+    .shadow-\\[0_4px_12px_rgba\\(91\\,140\\,81\\,0\\.2\\)\\] {
+      box-shadow: 0 4px 12px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.2) !important;
+    }
+    .shadow-\\[0_4px_14px_rgba\\(91\\,140\\,81\\,0\\.25\\)\\] {
+      box-shadow: 0 4px 14px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.25) !important;
+    }
+    .shadow-\\[0_2px_8px_rgba\\(91\\,140\\,81\\,0\\.25\\)\\] {
+      box-shadow: 0 2px 8px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.25) !important;
+    }
+    .shadow-\\[0_8px_20px_rgba\\(91\\,140\\,81\\,0\\.3\\)\\] {
+      box-shadow: 0 8px 20px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.3) !important;
     }
   `
 }

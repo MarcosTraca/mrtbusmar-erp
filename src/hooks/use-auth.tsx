@@ -7,6 +7,8 @@ export interface User extends RecordModel {
   email?: string
   avatar?: string
   theme_preference?: 'light' | 'dark'
+  primary_color?: string
+  color_source?: 'default' | 'logo' | 'palette' | 'custom'
 }
 
 export function formatDisplayName(user: User | null | undefined): string {

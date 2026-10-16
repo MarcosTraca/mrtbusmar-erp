@@ -1,28 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
-import {
-  Building2,
-  Save,
-  Search,
-  Upload,
-  Image as ImageIcon,
-  Loader2,
-  CheckCircle2,
-  MapPin,
-  Calendar,
-  Phone,
-  Mail,
-  Globe,
-  Trash2,
-  Palette,
-  Sparkles,
-  Check,
-} from 'lucide-react'
+import { Save, Search, Upload, Image as ImageIcon, Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { useTheme } from '@/hooks/use-theme'
-import { PRESET_COLOR_PALETTES } from '@/lib/themeColors'
 import {
   getCompanyProfile,
   saveCompanyProfile,
@@ -195,21 +176,7 @@ export function MinhaEmpresa() {
     }
   }
 
-  const {
-    primaryColor,
-    colorSource,
-    setPrimaryColor,
-    applyLogoDominantColor,
-    isExtractingLogoColor,
-  } = useTheme()
-
-  const [customHex, setCustomHex] = useState(primaryColor)
-
-  useEffect(() => {
-    setCustomHex(primaryColor)
-  }, [primaryColor])
-
-  // Manipulação de arquivo da logo com extração opcional automática da cor predominante
+  // Manipulação de arquivo da logo
   const handleLogoFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast({
@@ -226,66 +193,6 @@ export function MinhaEmpresa() {
       setLogoPreview(dataUrl)
     }
     reader.readAsDataURL(file)
-  }
-
-  const handleExtractFromCurrentLogo = async () => {
-    const target = logoPreview || (profile ? getCompanyLogoUrl(profile) : null)
-    if (!target) {
-      toast({
-        title: 'Nenhuma logo encontrada',
-        description: 'Envie ou salve uma imagem de logotipo para extrair a cor.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    try {
-      const color = await applyLogoDominantColor(target)
-      if (color) {
-        setCustomHex(color)
-        toast({
-          title: 'Cor predominante extraída!',
-          description: `Cor ${color} aplicada como cor primária do tema do sistema.`,
-        })
-      } else {
-        toast({
-          title: 'Não foi possível extrair a cor',
-          description: 'A imagem possui muitas cores neutras ou transparentes.',
-          variant: 'destructive',
-        })
-      }
-    } catch (err: any) {
-      toast({
-        title: 'Erro na extração',
-        description: err?.message || 'Falha ao processar imagem.',
-        variant: 'destructive',
-      })
-    }
-  }
-
-  const handleSelectPreset = async (hex: string) => {
-    setCustomHex(hex)
-    await setPrimaryColor(hex, 'palette')
-    toast({
-      title: 'Paleta aplicada!',
-      description: 'A nova cor foi aplicada aos botões, menus e elementos do sistema.',
-    })
-  }
-
-  const handleApplyCustomHex = async () => {
-    if (!/^#([0-9A-F]{3}){1,2}$/i.test(customHex)) {
-      toast({
-        title: 'Código hexadecimal inválido',
-        description: 'Digite um código no formato #RRGGBB ou #RGB.',
-        variant: 'destructive',
-      })
-      return
-    }
-    await setPrimaryColor(customHex.toUpperCase(), 'custom')
-    toast({
-      title: 'Cor personalizada aplicada!',
-      description: `Cor ${customHex.toUpperCase()} salva no tema do sistema.`,
-    })
   }
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -411,35 +318,16 @@ export function MinhaEmpresa() {
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
-        {/* CARD 1: LOGOTIPO DA EMPRESA (Upload + Extração da Cor Predominante) */}
+        {/* CARD 1: LOGOTIPO DA EMPRESA (Upload e Remoção) */}
         <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-          <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
-                1. Logotipo da Empresa
-              </h2>
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-                Escolha a logo da empresa. O logotipo é usado nos cabeçalhos impressos de propostas
-                e OS.
-              </p>
-            </div>
-            {logoPreview && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExtractFromCurrentLogo}
-                disabled={isExtractingLogoColor}
-                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#283625] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
-              >
-                {isExtractingLogoColor ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-[#5B8C51]" />
-                )}
-                <span>Usar cor predominante da logo no tema</span>
-              </Button>
-            )}
+          <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3">
+            <h2 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+              1. Logotipo da Empresa
+            </h2>
+            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              Escolha a logo da empresa. O logotipo é exibido no topo do menu lateral e impresso nos
+              cabeçalhos oficiais de Propostas e Ordens de Serviço (OS).
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
@@ -501,16 +389,6 @@ export function MinhaEmpresa() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={handleExtractFromCurrentLogo}
-                      disabled={isExtractingLogoColor}
-                      className="h-7 px-2 text-[10px] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] rounded-lg"
-                    >
-                      <Sparkles className="h-3 w-3 mr-1" /> Extrair cor
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
                       onClick={handleRemoveLogo}
                       className="h-7 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded-lg"
                     >
@@ -524,111 +402,6 @@ export function MinhaEmpresa() {
                   <span className="text-[11px]">Nenhuma logo cadastrada</span>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 1.1: PALETA DE CORES E TEMA VISUAL */}
-        <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5">
-          <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3">
-            <div className="flex items-center gap-2">
-              <Palette className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
-                Paleta de Cores do Sistema
-              </h2>
-            </div>
-            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
-              Escolha uma cor predominante para o tema da aplicação (botões, badges, cabeçalhos e
-              destaques). Você pode selecionar entre paletas pré-definidas, extrair automaticamente
-              da logo da empresa ou definir uma cor personalizada.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                Paletas Sugeridas (Tons Naturais & Industriais)
-              </Label>
-              <span className="text-[11px] font-mono font-bold text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D] px-2.5 py-0.5 rounded-md">
-                Cor Ativa: {primaryColor}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {PRESET_COLOR_PALETTES.map((preset) => {
-                const isSelected = primaryColor.toUpperCase() === preset.hex.toUpperCase()
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.hex)}
-                    className={`p-3 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-2.5 ${
-                      isSelected
-                        ? 'border-[#5B8C51] bg-[#EDF4E9]/60 dark:bg-[#222E1F] ring-2 ring-[#5B8C51]/20 shadow-xs'
-                        : 'border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#161B14] hover:border-[#8FB887] dark:hover:border-[#4B5E46]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-6 w-6 rounded-full shadow-2xs border border-white/50 shrink-0 flex items-center justify-center"
-                          style={{ backgroundColor: preset.hex }}
-                        >
-                          {isSelected && <Check className="h-3.5 w-3.5 text-white stroke-[3]" />}
-                        </span>
-                        <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
-                          {preset.name}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] line-clamp-2 leading-relaxed">
-                      {preset.description}
-                    </p>
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Seletor Customizado / Hex Picker */}
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629]">
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={
-                    customHex.startsWith('#') && customHex.length === 7 ? customHex : '#5B8C51'
-                  }
-                  onChange={(e) => setCustomHex(e.target.value.toUpperCase())}
-                  className="h-10 w-12 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] cursor-pointer bg-white dark:bg-[#242D21] p-1"
-                  title="Selecionar cor personalizada"
-                />
-                <div>
-                  <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                    Cor Personalizada (Hexadecimal)
-                  </Label>
-                  <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                    Digite o código hexadecimal da sua identidade visual (ex.: #5B8C51)
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 sm:ml-auto">
-                <Input
-                  type="text"
-                  maxLength={7}
-                  placeholder="#5B8C51"
-                  value={customHex}
-                  onChange={(e) => setCustomHex(e.target.value.toUpperCase())}
-                  className="h-10 w-28 font-mono text-xs font-bold uppercase rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#242D21]"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleApplyCustomHex}
-                  className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold"
-                >
-                  Aplicar Cor
-                </Button>
-              </div>
             </div>
           </div>
         </div>
