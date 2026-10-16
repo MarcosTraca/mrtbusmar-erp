@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ExternalLink,
   Edit2,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -148,8 +149,14 @@ export default function Clientes() {
                                   Faturamento OK
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#FDF2F0] text-[#C76A5A]">
-                                  Bloqueado
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#B85D19] border border-[#FED7AA]">
+                                  Somente à vista
+                                </span>
+                              )}
+                              {client.has_overdue_debts && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Cliente em atraso
                                 </span>
                               )}
                             </div>
@@ -240,11 +247,23 @@ export default function Clientes() {
                             ? `CPF: ${client.cpf}`
                             : 'Sem documento'}
                       </p>
-                      {client.billing_released && (
-                        <span className="text-[10px] font-semibold text-[#5B8C51]">
-                          ✓ Liberado para faturamento
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {client.billing_released ? (
+                          <span className="text-[10px] font-semibold text-[#5B8C51]">
+                            ✓ Liberado para faturamento
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-[#B85D19]">
+                            • Somente à vista
+                          </span>
+                        )}
+                        {client.has_overdue_debts && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
+                            <AlertTriangle className="h-2.5 w-2.5" />
+                            Cliente em atraso
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
                   </div>

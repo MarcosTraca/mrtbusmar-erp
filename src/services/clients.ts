@@ -62,6 +62,7 @@ export interface ClientModel extends RecordModel {
   responsible_user?: string
   payment_term?: string
   approved_credit?: number
+  has_overdue_debts?: boolean
   expand?: {
     seller?: {
       id: string

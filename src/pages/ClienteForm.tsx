@@ -25,6 +25,7 @@ import {
   CreditCard,
   Edit2,
   Plus,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -133,6 +134,9 @@ export default function ClienteForm() {
   const [billingReleased, setBillingReleased] = useState<boolean>(false)
   const [releaseResponsible, setReleaseResponsible] = useState<string>('')
   const [releaseDate, setReleaseDate] = useState<string>('')
+
+  // Débitos em Atraso (aviso manual na ficha do cliente)
+  const [hasOverdueDebts, setHasOverdueDebts] = useState<boolean>(false)
 
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
   const [responsibleName, setResponsibleName] = useState<string>('')
@@ -270,6 +274,9 @@ export default function ClienteForm() {
             : '',
         )
 
+        // Débitos em atraso
+        setHasOverdueDebts(Boolean(c.has_overdue_debts))
+
         // Responsável pelo cadastro
         const initialResp =
           c.responsible_name || c.expand?.responsible_user?.name || c.expand?.seller?.name || ''
@@ -352,8 +359,8 @@ export default function ClienteForm() {
       setReleaseResponsible('')
       setReleaseDate('')
       toast({
-        title: 'Faturamento Bloqueado',
-        description: 'Cliente marcado como não liberado para faturamento.',
+        title: 'Somente à vista',
+        description: 'Faturamento não liberado. Condição definida como somente à vista.',
       })
     }
   }
@@ -692,6 +699,9 @@ export default function ClienteForm() {
       release_responsible: releaseResponsible.trim(),
       release_date: releaseDate ? releaseDate.trim() : undefined,
 
+      // Débitos em atraso
+      has_overdue_debts: hasOverdueDebts,
+
       // Condições de pagamento e crédito aprovado (PJ com faturamento liberado)
       payment_term: personType === 'PJ' && billingReleased ? paymentTerm : '',
       approved_credit: personType === 'PJ' && billingReleased && !isNaN(creditNum) ? creditNum : 0,
@@ -838,10 +848,16 @@ export default function ClienteForm() {
               <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
               Liberado para faturamento:
             </span>
-            {billingReleased && releaseResponsible && (
-              <span className="text-[10px] text-[#5B8C51] truncate max-w-[200px]">
-                Por {releaseResponsible} {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
-              </span>
+            {billingReleased ? (
+              releaseResponsible ? (
+                <span className="text-[10px] text-[#5B8C51] truncate max-w-[200px]">
+                  Por {releaseResponsible} {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
+                </span>
+              ) : (
+                <span className="text-[10px] text-[#5B8C51] font-medium">Liberado</span>
+              )
+            ) : (
+              <span className="text-[10px] text-[#B85D19] font-semibold">Somente à vista</span>
             )}
           </div>
 
@@ -874,6 +890,34 @@ export default function ClienteForm() {
         </div>
       </div>
 
+      {/* ALERTA EM DESTAQUE NA FICHA: Cliente em atraso */}
+      {hasOverdueDebts && (
+        <div className="bg-[#FFF5F3] border-2 border-[#E57373] text-[#B71C1C] rounded-2xl p-4 sm:p-4.5 flex items-center justify-between gap-3 shadow-[0_4px_16px_rgba(229,115,115,0.15)] animate-fade-in print:hidden">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-[#FFEBEE] flex items-center justify-center shrink-0 border border-[#FFCDD2]">
+              <AlertTriangle className="h-5 w-5 text-[#D32F2F]" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-[#D32F2F] text-white">
+                  Atenção
+                </span>
+                <h4 className="font-serif italic font-bold text-base text-[#B71C1C]">
+                  Cliente em atraso
+                </h4>
+              </div>
+              <p className="text-xs text-[#880E4F]/90 mt-0.5">
+                Este cliente possui débitos ou títulos financeiros pendentes em atraso. Cobrança e
+                liberação condicionadas.
+              </p>
+            </div>
+          </div>
+          <span className="hidden sm:inline-flex px-3 py-1 rounded-xl text-xs font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shrink-0">
+            Pendência Financeira
+          </span>
+        </div>
+      )}
+
       {/* ÁREA DE IMPRESSÃO EXCLUSIVA (@media print) */}
       <div className="hidden print:block print:bg-white print:text-black p-6 font-sans">
         <div className="border-b-2 border-black pb-4 mb-6 flex justify-between items-start">
@@ -890,8 +934,14 @@ export default function ClienteForm() {
             <p>Data de emissão: {new Date().toLocaleDateString('pt-BR')}</p>
             <p>ID: {id || 'NOVO'}</p>
             <p>
-              Status: <strong>{billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'BLOQUEADO'}</strong>
+              Status:{' '}
+              <strong>{billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'SOMENTE À VISTA'}</strong>
             </p>
+            {hasOverdueDebts && (
+              <p className="font-bold text-red-600">
+                ⚠ CLIENTE EM ATRASO (Possui débitos pendentes)
+              </p>
+            )}
             {releaseResponsible && (
               <p>
                 Liberado por: {releaseResponsible} em {formattedReleaseDate || '-'}
@@ -939,7 +989,14 @@ export default function ClienteForm() {
                 <strong>Vendedor / Responsável:</strong> {responsibleName || '-'}
               </p>
               <p>
-                <strong>Liberado para Faturamento:</strong> {billingReleased ? 'Sim' : 'Não'}
+                <strong>Liberado para Faturamento:</strong>{' '}
+                {billingReleased ? 'Sim' : 'Não (Somente à vista)'}
+              </p>
+              <p>
+                <strong>Possui Débitos em Atraso:</strong>{' '}
+                <strong className={hasOverdueDebts ? 'text-red-600' : ''}>
+                  {hasOverdueDebts ? 'Sim (Cliente em atraso)' : 'Não'}
+                </strong>
               </p>
               {billingReleased && personType === 'PJ' && (
                 <>
@@ -1042,7 +1099,7 @@ export default function ClienteForm() {
                   <p className="text-[11px] text-[#6E7A68]">
                     {billingReleased
                       ? 'Faturamento liberado: selecione a condição de pagamento autorizada e o valor de crédito aprovado.'
-                      : 'Libere o faturamento no botão superior para preencher a condição de pagamento e o limite de crédito aprovado.'}
+                      : 'Faturamento não liberado: compras somente à vista. Libere no botão superior para habilitar pagamento a prazo.'}
                   </p>
                 </div>
               </div>
@@ -1051,7 +1108,7 @@ export default function ClienteForm() {
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shrink-0 ${
                   billingReleased
                     ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
-                    : 'bg-[#F2F4F1] text-[#6E7A68] border-[#DCE8D6]'
+                    : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
                 }`}
               >
                 {billingReleased ? (
@@ -1061,8 +1118,8 @@ export default function ClienteForm() {
                   </>
                 ) : (
                   <>
-                    <XCircle className="h-3.5 w-3.5 text-[#C76A5A]" />
-                    Faturamento Bloqueado
+                    <XCircle className="h-3.5 w-3.5 text-[#B85D19]" />
+                    Somente à vista
                   </>
                 )}
               </span>
@@ -1096,15 +1153,15 @@ export default function ClienteForm() {
                 ) : (
                   <Input
                     disabled
-                    placeholder="Disponível quando o faturamento estiver liberado"
+                    placeholder="Somente à vista (faturamento não liberado)"
                     className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed"
                   />
                 )}
                 <p className="text-[11px] text-[#6E7A68]">
                   {billingReleased
                     ? 'Opções cadastradas em "Formas de Pagamento" no menu lateral.'
-                    : 'Clique em "Liberado para faturamento: Sim" no topo da página para ativar.'}
-                </p>
+                    : 'Somente à vista. Clique em "Liberado para faturamento: Sim" no topo da página para autorizar faturamento a prazo.'}
+                </p>{' '}
               </div>
 
               {/* Valor de Crédito Aprovado */}
@@ -1237,8 +1294,8 @@ export default function ClienteForm() {
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-4 w-4 text-[#C76A5A]" />
-                      <span className="text-[#C76A5A]">Aguardando liberação de faturamento</span>
+                      <XCircle className="h-4 w-4 text-[#B85D19]" />
+                      <span className="text-[#B85D19]">Somente à vista</span>
                     </>
                   )}
                 </span>
@@ -1253,8 +1310,59 @@ export default function ClienteForm() {
               </p>
             </div>
           </div>
-        </div>
 
+          {/* NOVO CAMPO MANUAL: Possui débitos em atraso? (Sim / Não) */}
+          <div className="mt-4 pt-4 border-t border-[#EDF4E9]">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6]">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle
+                    className={`h-4 w-4 ${hasOverdueDebts ? 'text-[#D32F2F]' : 'text-[#6E7A68]'}`}
+                  />
+                  <Label className="text-xs font-bold text-[#22301E]">
+                    Possui débitos em atraso?
+                  </Label>
+                  {hasOverdueDebts && (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
+                      Cliente em atraso
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Marque "Sim" se o cliente possuir títulos ou faturas vencidas em aberto. Exibirá
+                  alerta na ficha, listagem e impressão.
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setHasOverdueDebts(true)}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                    hasOverdueDebts
+                      ? 'bg-[#C76A5A] text-white shadow-xs'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Sim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHasOverdueDebts(false)}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                    !hasOverdueDebts
+                      ? 'bg-[#5B8C51] text-white shadow-xs'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Não
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
         {/* SEÇÃO 1: DADOS DA EMPRESA (PJ) ou DADOS PESSOAIS (PF) - REORGANIZADO PARA NÃO CORTAR */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">

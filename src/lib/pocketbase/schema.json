@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T12:04:38.308Z",
+  "generatedAt": "2026-10-16T12:20:05.505Z",
   "collections": [
     {
       "name": "users",
@@ -285,6 +285,12 @@
         {
           "name": "approved_credit",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "has_overdue_debts",
+          "type": "bool",
           "required": false,
           "system": false
         }
