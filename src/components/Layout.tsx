@@ -30,9 +30,9 @@ import {
   FileText,
   Wrench,
   Tag,
-  Folder,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   MessageSquareQuote,
   ShieldCheck,
   Settings,
@@ -44,8 +44,10 @@ import {
   Lightbulb,
   Phone,
   Mail,
-  FileSpreadsheet,
+  MessageCircle,
 } from 'lucide-react'
+import { formatWhatsAppNumberForLink } from '@/services/authAttempts'
+import { formatPhone, cleanDigits } from '@/services/externalLookup'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import {
@@ -66,6 +68,26 @@ export default function Layout() {
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
   const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false)
+  const [companyBannerExpanded, setCompanyBannerExpanded] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('mrt_company_banner_expanded')
+      return saved !== null ? saved === 'true' : true
+    } catch {
+      return true
+    }
+  })
+
+  const toggleCompanyBanner = () => {
+    setCompanyBannerExpanded((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('mrt_company_banner_expanded', String(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -574,66 +596,179 @@ export default function Layout() {
             </div>
           </div>
 
-          {/* Faixa Fina e Discreta com Dados da Empresa em todas as páginas */}
-          <div className="border-t border-[#E4ECE1] dark:border-[#242D21] bg-[#EDF4E9]/75 dark:bg-[#161D15]/80 px-4 sm:px-6 py-1 text-[11px] text-[#556350] dark:text-[#9AAB96] overflow-x-auto">
-            <div className="flex items-center gap-x-4 gap-y-0.5 flex-wrap whitespace-nowrap min-w-max">
-              {/* Razão Social */}
-              <div className="flex items-center gap-1 font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                <Building2 className="h-3 w-3 text-[#5B8C51] shrink-0" />
-                <span>
-                  {companyProfile?.legal_name?.trim() ||
-                    companyProfile?.trade_name?.trim() ||
-                    'MRT Busmar Indústria'}
-                </span>
-              </div>
+          {/* Cabeçalho Institucional Visível e Interativo com Dados da Minha Empresa */}
+          {(() => {
+            const rawPhone = companyProfile?.phone?.trim() || ''
+            const rawWhatsapp = companyProfile?.whatsapp?.trim() || ''
+            const waDigits = formatWhatsAppNumberForLink(rawWhatsapp || rawPhone)
+            const telDigits = cleanDigits(rawPhone || rawWhatsapp)
+            const emailAddress = companyProfile?.email?.trim() || ''
+            const companyName =
+              companyProfile?.legal_name?.trim() ||
+              companyProfile?.trade_name?.trim() ||
+              'MRT Busmar Indústria'
 
-              {/* CNPJ */}
-              {companyProfile?.cnpj && (
-                <div className="flex items-center gap-1">
-                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">CNPJ:</span>
-                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
-                    {companyProfile.cnpj}
-                  </span>
-                </div>
-              )}
+            return (
+              <section
+                aria-label="Dados institucionais da empresa"
+                className="border-t border-[#DCE8D6] dark:border-[#2C3629] bg-gradient-to-r from-[#EDF4E9]/95 via-[#E5EFE0]/90 to-[#EDF4E9]/95 dark:from-[#161D15]/95 dark:via-[#1A2218]/90 dark:to-[#161D15]/95 px-4 sm:px-6 py-2 text-[#3D4A39] dark:text-[#B6C5B3] transition-all"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  {/* Bloco Esquerdo: Razão Social no topo + dados cadastrais e contatos logo abaixo */}
+                  <div className="flex-1 min-w-0">
+                    {/* Linha Superior Esquerda: Razão Social com tipografia aumentada e marcante */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="p-1 rounded-md bg-[#5B8C51]/15 dark:bg-[#5B8C51]/25 text-[#3F6B37] dark:text-[#9AD88F] shrink-0">
+                          <Building2 className="h-4 w-4" />
+                        </span>
+                        <h1 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#1E291B] dark:text-[#F0F6EE] tracking-tight leading-snug break-words">
+                          {companyName}
+                        </h1>
+                      </div>
 
-              {/* Inscrição Estadual */}
-              {companyProfile?.state_registration && (
-                <div className="flex items-center gap-1 hidden sm:flex">
-                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">IE:</span>
-                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
-                    {companyProfile.state_registration}
-                  </span>
-                </div>
-              )}
+                      {/* Mini-resumo exibido apenas quando colapsado */}
+                      {!companyBannerExpanded && (
+                        <div className="flex items-center gap-2 text-xs text-[#556350] dark:text-[#9AAB96] font-mono">
+                          {companyProfile?.cnpj && (
+                            <span className="inline-flex items-center gap-1 bg-white/70 dark:bg-[#20291E]/70 px-2 py-0.5 rounded-md border border-[#DCE8D6] dark:border-[#2C3629]">
+                              <strong className="font-semibold not-italic">CNPJ</strong>{' '}
+                              {companyProfile.cnpj}
+                            </span>
+                          )}
+                          {(rawWhatsapp || rawPhone) && (
+                            <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 dark:bg-[#20291E]/70 px-2 py-0.5 rounded-md border border-[#DCE8D6] dark:border-[#2C3629]">
+                              <Phone className="h-3 w-3 text-[#5B8C51]" />
+                              {formatPhone(rawWhatsapp || rawPhone)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
 
-              {/* Inscrição Municipal */}
-              {companyProfile?.municipal_registration && (
-                <div className="flex items-center gap-1 hidden md:flex">
-                  <span className="font-medium text-[#6E7A68] dark:text-[#889984]">IM:</span>
-                  <span className="font-mono text-[#22301E] dark:text-[#E2ECE0]">
-                    {companyProfile.municipal_registration}
-                  </span>
-                </div>
-              )}
+                    {/* Linha Inferior: CNPJ, Inscrição Estadual, Inscrição Municipal, Telefone/WhatsApp e E-mail (colapsável) */}
+                    {companyBannerExpanded && (
+                      <div className="mt-1.5 flex items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 flex-wrap text-xs sm:text-[13px] leading-relaxed text-[#4A5746] dark:text-[#C2D1BF]">
+                        {/* CNPJ */}
+                        {companyProfile?.cnpj && (
+                          <div className="inline-flex items-center gap-1 font-medium bg-white/80 dark:bg-[#1E261D]/80 px-2 py-0.5 rounded-md border border-[#D8E4D3] dark:border-[#2D382A] shadow-2xs">
+                            <span className="font-bold text-[#2A3826] dark:text-[#E2ECE0]">
+                              CNPJ
+                            </span>
+                            <span className="font-mono text-[#1E291B] dark:text-[#EDF4EB]">
+                              {companyProfile.cnpj}
+                            </span>
+                          </div>
+                        )}
 
-              {/* Tel / WhatsApp */}
-              {(companyProfile?.phone || companyProfile?.whatsapp) && (
-                <div className="flex items-center gap-1">
-                  <Phone className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
-                  <span>{companyProfile?.whatsapp || companyProfile?.phone}</span>
-                </div>
-              )}
+                        {/* Inscrição Estadual */}
+                        {companyProfile?.state_registration && (
+                          <div className="inline-flex items-center gap-1 bg-white/80 dark:bg-[#1E261D]/80 px-2 py-0.5 rounded-md border border-[#D8E4D3] dark:border-[#2D382A] shadow-2xs">
+                            <span className="font-bold text-[#2A3826] dark:text-[#E2ECE0]">
+                              Insc. Estadual
+                            </span>
+                            <span className="font-mono text-[#1E291B] dark:text-[#EDF4EB]">
+                              {companyProfile.state_registration}
+                            </span>
+                          </div>
+                        )}
 
-              {/* E-mail */}
-              {companyProfile?.email && (
-                <div className="flex items-center gap-1 hidden lg:flex">
-                  <Mail className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
-                  <span className="truncate max-w-[220px]">{companyProfile.email}</span>
+                        {/* Inscrição Municipal */}
+                        {companyProfile?.municipal_registration && (
+                          <div className="inline-flex items-center gap-1 bg-white/80 dark:bg-[#1E261D]/80 px-2 py-0.5 rounded-md border border-[#D8E4D3] dark:border-[#2D382A] shadow-2xs">
+                            <span className="font-bold text-[#2A3826] dark:text-[#E2ECE0]">
+                              Insc. Municipal
+                            </span>
+                            <span className="font-mono text-[#1E291B] dark:text-[#EDF4EB]">
+                              {companyProfile.municipal_registration}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Telefone / WhatsApp Interativo */}
+                        {(rawWhatsapp || rawPhone) && (
+                          <div className="inline-flex items-center gap-1.5 bg-white/80 dark:bg-[#1E261D]/80 px-2 py-0.5 rounded-md border border-[#D8E4D3] dark:border-[#2D382A] shadow-2xs">
+                            <span className="font-bold text-[#2A3826] dark:text-[#E2ECE0]">
+                              Tel/WhatsApp
+                            </span>
+
+                            {/* Link de ligação padrão tel: */}
+                            {telDigits && (
+                              <a
+                                href={`tel:${telDigits}`}
+                                className="inline-flex items-center gap-1 text-[#256338] dark:text-[#82C979] hover:underline font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#5B8C51] rounded"
+                                title="Ligar para o telefone da empresa"
+                              >
+                                <Phone className="h-3 w-3 shrink-0" />
+                                <span>{formatPhone(rawPhone || rawWhatsapp)}</span>
+                              </a>
+                            )}
+
+                            {/* Atalho direto para WhatsApp se houver número */}
+                            {waDigits && (
+                              <a
+                                href={`https://wa.me/${waDigits}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[#1B7837] dark:text-[#67D472] hover:text-[#135A28] dark:hover:text-[#88E691] font-semibold hover:underline ml-0.5 pl-1 border-l border-[#CFDDCB] dark:border-[#384635]"
+                                title="Abrir conversa no WhatsApp"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span className="hidden sm:inline text-[11px] font-medium">
+                                  WhatsApp
+                                </span>
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {/* E-mail Interativo mailto: */}
+                        {emailAddress && (
+                          <div className="inline-flex items-center gap-1 bg-white/80 dark:bg-[#1E261D]/80 px-2 py-0.5 rounded-md border border-[#D8E4D3] dark:border-[#2D382A] shadow-2xs">
+                            <span className="font-bold text-[#2A3826] dark:text-[#E2ECE0]">
+                              E-mail
+                            </span>
+                            <a
+                              href={`mailto:${emailAddress}`}
+                              className="inline-flex items-center gap-1 text-[#205A85] dark:text-[#78B3DE] hover:underline font-semibold max-w-[240px] truncate focus:outline-hidden focus:ring-1 focus:ring-[#5B8C51] rounded"
+                              title={`Enviar e-mail para ${emailAddress}`}
+                            >
+                              <Mail className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{emailAddress}</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Botão Discreto de Expandir / Colapsar a Faixa */}
+                  <button
+                    type="button"
+                    onClick={toggleCompanyBanner}
+                    className="p-1 sm:p-1.5 rounded-lg text-[#556350] dark:text-[#9AAB96] hover:text-[#1E291B] dark:hover:text-[#F0F6EE] hover:bg-white/80 dark:hover:bg-[#20291E] border border-[#D8E4D3] dark:border-[#2D382A] transition-all shrink-0 shadow-2xs"
+                    title={
+                      companyBannerExpanded
+                        ? 'Recolher dados institucionais do cabeçalho para ganhar espaço'
+                        : 'Expandir dados institucionais da empresa'
+                    }
+                    aria-label={
+                      companyBannerExpanded
+                        ? 'Recolher cabeçalho institucional'
+                        : 'Expandir cabeçalho institucional'
+                    }
+                    aria-expanded={companyBannerExpanded}
+                  >
+                    {companyBannerExpanded ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </button>
                 </div>
-              )}
-            </div>
-          </div>
+              </section>
+            )
+          })()}
         </header>
 
         {/* Conteúdo da Página */}
