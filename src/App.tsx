@@ -26,10 +26,14 @@ import Departamentos from '@/pages/Departamentos'
 import FormasPagamento from '@/pages/FormasPagamento'
 import Financeiro from '@/pages/Financeiro'
 import OrdensServico from '@/pages/OrdensServico'
+import { OrdemServicoForm } from '@/pages/OrdemServicoForm'
 import PropostasServico from '@/pages/PropostasServico'
 import PropostaForm from '@/pages/PropostaForm'
 import TiposProducao from '@/pages/TiposProducao'
 import StatusComercial from '@/pages/StatusComercial'
+import { MinhaEmpresa } from '@/pages/MinhaEmpresa'
+import { Permissoes } from '@/pages/Permissoes'
+import { Dizeres } from '@/pages/Dizeres'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
@@ -73,11 +77,16 @@ const App = () => (
               <Route path="/formas-pagamento" element={<FormasPagamento />} />
               <Route path="/financeiro" element={<Financeiro />} />
               <Route path="/ordens-servico" element={<OrdensServico />} />
+              <Route path="/ordens-servico/novo" element={<OrdemServicoForm />} />
+              <Route path="/ordens-servico/:id" element={<OrdemServicoForm />} />
               <Route path="/propostas" element={<PropostasServico />} />
               <Route path="/propostas/nova" element={<PropostaForm />} />
               <Route path="/propostas/:id" element={<PropostaForm />} />
               <Route path="/tipos-producao" element={<TiposProducao />} />
               <Route path="/status-comercial" element={<StatusComercial />} />
+              <Route path="/minha-empresa" element={<MinhaEmpresa />} />
+              <Route path="/permissoes" element={<Permissoes />} />
+              <Route path="/dizeres" element={<Dizeres />} />
               <Route path="/itens" element={<Itens />} />
               <Route path="/itens/novo" element={<ItemForm />} />
               <Route path="/itens/:id" element={<ItemForm />} />

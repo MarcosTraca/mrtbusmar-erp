@@ -25,6 +25,7 @@ import {
   ChevronRight,
   MessageSquareQuote,
   ShieldCheck,
+  Settings,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getMenuPermissions, type MenuPermissionModel } from '@/services/menuPermissions'
@@ -75,18 +76,23 @@ export default function Layout() {
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
-    { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
   ].filter((item) => isMenuVisible(item.key))
 
   // Pasta Sistema (itens administrativos agrupados)
   const sistemaNavItems = [
-    { name: 'Tipo de Produção', path: '/tipos-producao', icon: Wrench },
-    { name: 'Status Comercial', path: '/status-comercial', icon: Tag },
-    { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
-    { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
-    { name: 'Formas de Pagamento', path: '/formas-pagamento', icon: CreditCard },
-    { name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
-  ]
+    { key: 'tipos_producao', name: 'Tipo de Produção', path: '/tipos-producao', icon: Wrench },
+    { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
+    { key: 'colaboradores', name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
+    { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
+    {
+      key: 'formas_pagamento',
+      name: 'Formas de Pagamento',
+      path: '/formas-pagamento',
+      icon: CreditCard,
+    },
+    { key: 'minha_empresa', name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
+    { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
+  ].filter((item) => isMenuVisible(item.key))
 
   // Título dinâmico da página atual
   const getPageTitle = () => {
@@ -96,7 +102,12 @@ export default function Layout() {
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
     if (path.startsWith('/financeiro')) return 'Módulo Financeiro'
+    if (path.startsWith('/ordens-servico/novo')) return 'Nova Ordem de Serviço'
+    if (path.startsWith('/ordens-servico/')) return 'Ordem de Serviço (OS)'
     if (path.startsWith('/ordens-servico')) return 'Ordens de Serviço (OS)'
+    if (path.startsWith('/propostas/nova') || path.startsWith('/propostas/novo'))
+      return 'Nova Proposta de Serviço'
+    if (path.startsWith('/propostas/')) return 'Editar Proposta de Serviço'
     if (path.startsWith('/propostas')) return 'Propostas de Serviço'
     if (path.startsWith('/tipos-producao')) return 'Tipos de Produção'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
@@ -117,18 +128,20 @@ export default function Layout() {
     return 'MRT Busmar'
   }
 
-  // Verifica se a rota atual é de formulário de cliente ou proposta em tela cheia
+  // Verifica se a rota atual é de formulário de cliente, proposta ou OS em tela cheia
   const isClienteFormPage =
     location.pathname === '/clientes/novo' ||
     (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes') ||
     location.pathname === '/propostas/nova' ||
     location.pathname === '/propostas/novo' ||
-    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas')
+    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas') ||
+    location.pathname === '/ordens-servico/novo' ||
+    (location.pathname.startsWith('/ordens-servico/') && location.pathname !== '/ordens-servico')
 
-  // Tela de listagem de clientes e propostas: o cabeçalho global (título + atalhos) não aparece
+  // Tela de listagem de clientes, propostas e OS: o cabeçalho global não sobrepõe seus headers
   const isClientesListPage = location.pathname === '/clientes'
   const isPropostasListPage = location.pathname === '/propostas'
-
+  const isOrdensListPage = location.pathname === '/ordens-servico'
   // Financeiro filtrado por um cliente (/financeiro?client=<id>): oculta os atalhos
   // "+ Novo Cliente" e "+ Novo Item" do cabeçalho global
   const isFinanceiroClientView =
@@ -218,7 +231,7 @@ export default function Layout() {
                 className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider hover:bg-[#DCE8D6]/60 rounded-xl transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <Folder className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  <Settings className="h-4 w-4 text-[#5B8C51]" />
                   <span>Sistema</span>
                 </div>
                 {sistemaFolderOpen ? (
@@ -307,18 +320,21 @@ export default function Layout() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            {!isClienteFormPage && !isClientesListPage && !isPropostasListPage && (
-              <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
-                {getPageTitle()}
-              </h2>
-            )}
+            {!isClienteFormPage &&
+              !isClientesListPage &&
+              !isPropostasListPage &&
+              !isOrdensListPage && (
+                <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] truncate">
+                  {getPageTitle()}
+                </h2>
+              )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Item (ocultados em tela de cadastro/edição de cliente,
-              na listagem de clientes, na listagem de propostas e no Financeiro filtrado por cliente) */}
+          {/* Atalhos Rápidos: Novo Cliente & Novo Item */}
           {!isClienteFormPage &&
             !isClientesListPage &&
             !isPropostasListPage &&
+            !isOrdensListPage &&
             !isFinanceiroClientView && (
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 <Link to="/clientes/novo">

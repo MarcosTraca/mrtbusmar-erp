@@ -22,7 +22,13 @@ export const APP_MENUS = [
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'dizeres', name: 'Dizeres dos Documentos', path: '/dizeres' },
-  { key: 'permissoes', name: 'Permissões de Acesso', path: '/permissoes' },
+  { key: 'tipos_producao', name: 'Tipo de Produção (Sistema)', path: '/tipos-producao' },
+  { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
+  { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
+  { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },
+  { key: 'formas_pagamento', name: 'Formas de Pagamento (Sistema)', path: '/formas-pagamento' },
+  { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
+  { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
 ] as const
 
 export async function getMenuPermissions(role = 'operador'): Promise<MenuPermissionModel[]> {

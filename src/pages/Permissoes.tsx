@@ -165,8 +165,8 @@ export function Permissoes() {
             Permissões de Menus e Telas
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Defina por menu/página fora da pasta Sistema: o que vê, o que edita e o que é exibido no
-            menu lateral. Itens administrativos da pasta Sistema são restritos à administração.
+            Defina por menu/página (inclusive módulos da pasta Sistema): o que vê, o que edita e o
+            que é exibido no menu lateral para cada perfil de usuário.
           </p>
         </div>
 
@@ -209,8 +209,8 @@ export function Permissoes() {
         <div className="flex items-center gap-2 text-xs text-[#6E7A68]">
           <FolderLock className="h-4 w-4 text-[#5B8C51]" />
           <span>
-            Itens da <strong>Pasta Sistema</strong> não são configuráveis aqui (exclusivos para
-            administradores).
+            Configuração granular de visibilidade e edição para operadores, vendedores e
+            administradores.
           </span>
         </div>
       </div>
