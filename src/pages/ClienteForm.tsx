@@ -70,6 +70,11 @@ import {
   type ClientNoteModel,
 } from '@/services/clientNotes'
 import {
+  getBillingReleaseHistory,
+  createBillingReleaseHistory,
+  type BillingReleaseHistoryModel,
+} from '@/services/billingReleaseHistory'
+import {
   formatCnpj,
   formatCep,
   formatPhone,
@@ -134,6 +139,12 @@ export default function ClienteForm() {
   const [billingReleased, setBillingReleased] = useState<boolean>(false)
   const [releaseResponsible, setReleaseResponsible] = useState<string>('')
   const [releaseDate, setReleaseDate] = useState<string>('')
+
+  // Histórico das 5 últimas alterações na liberação para faturamento
+  const [billingHistory, setBillingHistory] = useState<BillingReleaseHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(false)
+  // Guarda o valor original persistido no banco para detectar mudança
+  const [initialBillingReleased, setInitialBillingReleased] = useState<boolean>(false)
 
   // Débitos em Atraso (aviso manual na ficha do cliente)
   const [hasOverdueDebts, setHasOverdueDebts] = useState<boolean>(false)
@@ -232,6 +243,20 @@ export default function ClienteForm() {
       })
   }, [])
 
+  // Carregar histórico de liberação para faturamento (5 últimas)
+  const refreshBillingHistory = (clientId: string) => {
+    if (!clientId || clientId === 'novo') return
+    setLoadingHistory(true)
+    getBillingReleaseHistory(clientId, 5)
+      .then((items) => {
+        setBillingHistory(items)
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar histórico de liberação:', err)
+      })
+      .finally(() => setLoadingHistory(false))
+  }
+
   // Carregar observações internas do cliente (se já salvo)
   const refreshNotes = (clientId: string) => {
     if (!clientId) return
@@ -264,7 +289,9 @@ export default function ClienteForm() {
         setNire(c.nire || '')
 
         // Faturamento liberado e auditoria
-        setBillingReleased(Boolean(c.billing_released))
+        const isRel = Boolean(c.billing_released)
+        setBillingReleased(isRel)
+        setInitialBillingReleased(isRel)
         setReleaseResponsible(c.release_responsible || '')
         setReleaseDate(c.release_date || '')
         setPaymentTerm(c.payment_term || '')
@@ -328,8 +355,9 @@ export default function ClienteForm() {
         }))
         setAttachmentsMeta(parsedMeta)
 
-        // Carrega observações vinculadas
+        // Carrega observações vinculadas e histórico de liberação
         refreshNotes(c.id)
+        refreshBillingHistory(c.id)
       })
       .catch((err) => {
         console.error('Erro ao carregar cliente:', err)
@@ -344,7 +372,9 @@ export default function ClienteForm() {
   }, [id, isEditing])
 
   // Manipulador da troca de Liberação para Faturamento (Sim / Não)
-  const handleToggleBillingReleased = (released: boolean) => {
+  const handleToggleBillingReleased = async (released: boolean) => {
+    if (released === billingReleased) return
+
     setBillingReleased(released)
     if (released) {
       // Preencher automaticamente com usuário logado e data/hora atual
@@ -362,6 +392,29 @@ export default function ClienteForm() {
         title: 'Somente à vista',
         description: 'Faturamento não liberado. Condição definida como somente à vista.',
       })
+    }
+
+    // Se já estiver editando um cliente existente, grava imediatamente no histórico
+    // e atualiza a lista de 5 últimas alterações no card
+    if (isEditing && id && id !== 'novo') {
+      try {
+        await createBillingReleaseHistory({
+          client: id,
+          billing_released: released,
+          status_label: released ? 'Liberado para faturamento' : 'Somente à vista',
+          responsible_name: currentLoggedUserName,
+          responsible_user: user?.id,
+          notes: released
+            ? 'Liberação alterada para Sim pelo operador'
+            : 'Liberação alterada para Não (Somente à vista) pelo operador',
+        })
+        // Atualiza a lista exibida no card do cliente
+        refreshBillingHistory(id)
+        // Atualiza initialBillingReleased para evitar gravação duplicada no handleSubmit
+        setInitialBillingReleased(released)
+      } catch (err) {
+        console.error('Erro ao registrar histórico imediato de liberação:', err)
+      }
     }
   }
 
@@ -735,14 +788,52 @@ export default function ClienteForm() {
     }
 
     try {
+      let savedClientId = id
       if (isEditing && id) {
         await updateClient(id, payload, newRawFiles, existingAttachments)
+
+        // Se o valor de billing_released mudou em relação ao que veio do banco, registra no histórico
+        if (billingReleased !== initialBillingReleased) {
+          try {
+            await createBillingReleaseHistory({
+              client: id,
+              billing_released: billingReleased,
+              status_label: billingReleased ? 'Liberado para faturamento' : 'Somente à vista',
+              responsible_name: currentLoggedUserName,
+              responsible_user: user?.id,
+              notes: billingReleased
+                ? 'Liberação autorizada na atualização do cadastro'
+                : 'Alterado para somente à vista na atualização do cadastro',
+            })
+          } catch (hErr) {
+            console.error('Erro ao gravar histórico de liberação:', hErr)
+          }
+        }
+
         toast({
           title: 'Cliente atualizado',
           description: `Os dados de "${payload.name}" foram salvos com sucesso.`,
         })
       } else {
         const createdRec = await createClient(payload, newRawFiles)
+        savedClientId = createdRec?.id
+
+        // Se foi criado com faturamento liberado (ou foi explicitamente definido), registra no histórico
+        if (createdRec?.id && billingReleased) {
+          try {
+            await createBillingReleaseHistory({
+              client: createdRec.id,
+              billing_released: true,
+              status_label: 'Liberado para faturamento',
+              responsible_name: currentLoggedUserName,
+              responsible_user: user?.id,
+              notes: 'Liberação autorizada no momento do cadastro inicial',
+            })
+          } catch (hErr) {
+            console.error('Erro ao gravar histórico inicial de liberação:', hErr)
+          }
+        }
+
         // Se tinha anotação digitada em novo cliente, persiste na tabela client_notes também
         if (notes && notes.trim() && createdRec?.id) {
           try {
@@ -825,7 +916,7 @@ export default function ClienteForm() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-fade-in pb-16">
-      {/* BARRA SUPERIOR: Voltar (esquerda) + LIBERADO PARA FATURAMENTO (direita no topo) */}
+      {/* BARRA SUPERIOR: Voltar (esquerda) + Indicador de Ficha */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white rounded-3xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.05)] print:hidden">
         <div className="flex items-center gap-3">
           <Link
@@ -841,52 +932,27 @@ export default function ClienteForm() {
           </span>
         </div>
 
-        {/* CONTROLE NO TOPO DIREITO: Liberado para faturamento (Sim, Não) */}
-        <div className="flex items-center gap-3 self-end sm:self-auto bg-[#F4F8F2] p-2 sm:px-4 sm:py-2 rounded-2xl border border-[#DCE8D6]">
-          <div className="flex flex-col">
-            <span className="text-[11px] font-bold text-[#22301E] flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
-              Liberado para faturamento:
-            </span>
+        {/* Indicador sutil de status na barra superior */}
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${
+              billingReleased
+                ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
+                : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
+            }`}
+          >
             {billingReleased ? (
-              releaseResponsible ? (
-                <span className="text-[10px] text-[#5B8C51] truncate max-w-[200px]">
-                  Por {releaseResponsible} {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
-                </span>
-              ) : (
-                <span className="text-[10px] text-[#5B8C51] font-medium">Liberado</span>
-              )
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Liberado para faturamento
+              </>
             ) : (
-              <span className="text-[10px] text-[#B85D19] font-semibold">Somente à vista</span>
+              <>
+                <XCircle className="h-3.5 w-3.5 text-[#B85D19]" />
+                Somente à vista
+              </>
             )}
-          </div>
-
-          <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0">
-            <button
-              type="button"
-              onClick={() => handleToggleBillingReleased(true)}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                billingReleased
-                  ? 'bg-[#5B8C51] text-white shadow-xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Sim
-            </button>
-            <button
-              type="button"
-              onClick={() => handleToggleBillingReleased(false)}
-              className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                !billingReleased
-                  ? 'bg-[#C76A5A] text-white shadow-xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              <XCircle className="h-3.5 w-3.5" />
-              Não
-            </button>
-          </div>
+          </span>
         </div>
       </div>
 
@@ -1080,7 +1146,260 @@ export default function ClienteForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 print:hidden">
-        {/* REQUISITO: EM PESSOA JURÍDICA COLOCAR CONDIÇÃO DE PAGAMENTO SE O FATURAMENTO FOR LIBERADO E VALOR DE CRÉDITO APROVADO, ACIMA DA CLASSIFICAÇÃO CADASTRAL */}
+        {/* SEÇÃO: RESPONSÁVEL PELO CADASTRO (COM CONTROLE DE LIBERAÇÃO PARA FATURAMENTO E HISTÓRICO DAS 5 ÚLTIMAS ALTERAÇÕES) */}
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+            <div className="flex items-center gap-2.5">
+              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
+              <div>
+                <h3 className="font-serif italic font-bold text-base text-[#22301E]">
+                  Responsável pelo Cadastro
+                </h3>
+                <p className="text-[11px] text-[#6E7A68]">
+                  O responsável é preenchido automaticamente com o usuário que está logado no
+                  sistema no momento do cadastro.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] text-xs font-semibold border border-[#8FB887]/30 shrink-0">
+              Operador Vinculado
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Nome do Responsável (somente leitura) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="responsibleDisplay" className="text-xs font-semibold text-[#22301E]">
+                Nome do Responsável
+              </Label>
+              <Input
+                id="responsibleDisplay"
+                type="text"
+                readOnly
+                value={responsibleName || currentLoggedUserName}
+                className="h-11 rounded-xl bg-[#F8FAF7] border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] cursor-not-allowed"
+              />
+              <p className="text-[11px] text-[#6E7A68]">
+                Usuário logado responsável pelo atendimento e lançamento.
+              </p>
+            </div>
+
+            {/* CONTROLE FÍSICO DE LIBERAÇÃO PARA FATURAMENTO (MOVIDO DO TOPO PARA DENTRO DESTA SEÇÃO) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
+                  Liberado para faturamento (Sim/Não)
+                </Label>
+                {billingReleased ? (
+                  <span className="text-[10px] font-bold text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#8FB887]/40">
+                    Liberado
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold text-[#B85D19] bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]">
+                    Somente à vista
+                  </span>
+                )}
+              </div>
+
+              <div className="min-h-11 rounded-2xl p-2 bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+                <div className="flex flex-col pl-1">
+                  <span className="text-xs font-bold text-[#22301E]">
+                    {billingReleased ? 'Liberado para faturamento' : 'Somente à vista'}
+                  </span>
+                  {billingReleased ? (
+                    releaseResponsible ? (
+                      <span className="text-[10px] text-[#5B8C51] font-medium">
+                        Por {releaseResponsible}{' '}
+                        {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-[#5B8C51] font-medium">
+                        Autorizado para compras a prazo
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Vendas faturadas a prazo não autorizadas
+                    </span>
+                  )}
+                </div>
+
+                <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-end sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBillingReleased(true)}
+                    className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                      billingReleased
+                        ? 'bg-[#5B8C51] text-white shadow-xs'
+                        : 'text-[#6E7A68] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Sim
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBillingReleased(false)}
+                    className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                      !billingReleased
+                        ? 'bg-[#C76A5A] text-white shadow-xs'
+                        : 'text-[#6E7A68] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Não
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#6E7A68]">
+                Ao marcar "Sim", grava automaticamente o usuário logado e a data/hora da liberação.
+              </p>
+            </div>
+          </div>
+
+          {/* HISTÓRICO DE LIBERAÇÃO: 5 ÚLTIMAS ALTERAÇÕES */}
+          <div className="pt-3 border-t border-[#EDF4E9] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Histórico de Liberação para Faturamento (últimas 5 alterações)
+              </span>
+              {billingHistory.length > 0 && (
+                <span className="text-[10px] text-[#6E7A68]">
+                  {billingHistory.length} {billingHistory.length === 1 ? 'registro' : 'registros'}
+                </span>
+              )}
+            </div>
+
+            {loadingHistory ? (
+              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                Carregando histórico de liberação...
+              </div>
+            ) : billingHistory.length > 0 ? (
+              <div className="space-y-2">
+                {billingHistory.map((item) => {
+                  const itemDate = item.created
+                    ? new Date(item.created).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '-'
+                  const isSim = Boolean(item.billing_released)
+                  const respDisplay =
+                    item.responsible_name ||
+                    item.expand?.responsible_user?.name ||
+                    item.expand?.responsible_user?.email ||
+                    'Operador'
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 ${
+                            isSim
+                              ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
+                              : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
+                          }`}
+                        >
+                          {isSim ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3 text-[#5B8C51]" />
+                              Liberado para faturamento
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="h-3 w-3 text-[#B85D19]" />
+                              Somente à vista
+                            </>
+                          )}
+                        </span>
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-[#22301E]">
+                            Alterado por: <strong className="text-[#3F6B37]">{respDisplay}</strong>
+                          </span>
+                          {item.notes && (
+                            <span className="text-[10px] text-[#6E7A68] italic">{item.notes}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6]">
+                        {itemDate}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+                Nenhuma alteração registrada ainda.
+              </div>
+            )}
+          </div>
+
+          {/* CONTROLE MANUAL: Possui débitos em atraso? (Sim / Não) */}
+          <div className="pt-3 border-t border-[#EDF4E9]">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6]">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle
+                    className={`h-4 w-4 ${hasOverdueDebts ? 'text-[#D32F2F]' : 'text-[#6E7A68]'}`}
+                  />
+                  <Label className="text-xs font-bold text-[#22301E]">
+                    Possui débitos em atraso?
+                  </Label>
+                  {hasOverdueDebts && (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
+                      Cliente em atraso
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Marque "Sim" se o cliente possuir títulos ou faturas vencidas em aberto. Exibirá
+                  alerta na ficha, listagem e impressão.
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setHasOverdueDebts(true)}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                    hasOverdueDebts
+                      ? 'bg-[#C76A5A] text-white shadow-xs'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Sim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHasOverdueDebts(false)}
+                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
+                    !hasOverdueDebts
+                      ? 'bg-[#5B8C51] text-white shadow-xs'
+                      : 'text-[#6E7A68] hover:text-[#22301E]'
+                  }`}
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Não
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* REQUISITO ITEM 3: CONDIÇÕES COMERCIAIS & CRÉDITO APROVADO LOGO ABAIXO DA SEÇÃO RESPONSÁVEL PELO CADASTRO */}
         {personType === 'PJ' && (
           <div
             className={`rounded-3xl p-5 sm:p-6 border transition-all ${
@@ -1099,7 +1418,7 @@ export default function ClienteForm() {
                   <p className="text-[11px] text-[#6E7A68]">
                     {billingReleased
                       ? 'Faturamento liberado: selecione a condição de pagamento autorizada e o valor de crédito aprovado.'
-                      : 'Faturamento não liberado: compras somente à vista. Libere no botão superior para habilitar pagamento a prazo.'}
+                      : 'Faturamento não liberado: compras somente à vista. Libere o faturamento na seção acima para habilitar pagamento a prazo.'}
                   </p>
                 </div>
               </div>
@@ -1160,7 +1479,7 @@ export default function ClienteForm() {
                 <p className="text-[11px] text-[#6E7A68]">
                   {billingReleased
                     ? 'Opções cadastradas em "Formas de Pagamento" no menu lateral.'
-                    : 'Somente à vista. Clique em "Liberado para faturamento: Sim" no topo da página para autorizar faturamento a prazo.'}
+                    : 'Somente à vista. Alterne "Liberado para faturamento: Sim" no card acima para autorizar faturamento a prazo.'}
                 </p>{' '}
               </div>
 
@@ -1200,7 +1519,7 @@ export default function ClienteForm() {
           </div>
         )}
 
-        {/* PARTE SUPERIOR: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA */}
+        {/* PARTE SEGUINTE: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA (CLASSIFICAÇÃO CADASTRAL) */}
         <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
@@ -1240,127 +1559,6 @@ export default function ClienteForm() {
               <User className="h-4 w-4" />
               Pessoa Física
             </button>
-          </div>
-        </div>
-
-        {/* BOX DE RESPONSÁVEL COMERCIAL PELO CADASTRO (AUTOMÁTICO USUÁRIO LOGADO, SEM COMISSÃO) */}
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-            <div className="flex items-center gap-2.5">
-              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
-              <div>
-                <h3 className="font-serif italic font-bold text-base text-[#22301E]">
-                  Responsável pelo Cadastro
-                </h3>
-                <p className="text-[11px] text-[#6E7A68]">
-                  O responsável é preenchido automaticamente com o usuário que está logado no
-                  sistema no momento do cadastro.
-                </p>
-              </div>
-            </div>
-            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] text-xs font-semibold border border-[#8FB887]/30 shrink-0">
-              Operador Vinculado
-            </span>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="responsibleDisplay" className="text-xs font-semibold text-[#22301E]">
-                Nome do Responsável
-              </Label>
-              <Input
-                id="responsibleDisplay"
-                type="text"
-                readOnly
-                value={responsibleName || currentLoggedUserName}
-                className="h-11 rounded-xl bg-[#F8FAF7] border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] cursor-not-allowed"
-              />
-              <p className="text-[11px] text-[#6E7A68]">
-                Usuário logado responsável pelo atendimento e lançamento.
-              </p>
-            </div>
-
-            {/* Informações de Liberação para Faturamento (quando ativado) */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                Status de Faturamento & Liberação
-              </Label>
-              <div className="h-11 rounded-xl px-3.5 bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  {billingReleased ? (
-                    <>
-                      <CheckCircle2 className="h-4 w-4 text-[#5B8C51]" />
-                      <span className="text-[#3F6B37]">Liberado para faturamento</span>
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="h-4 w-4 text-[#B85D19]" />
-                      <span className="text-[#B85D19]">Somente à vista</span>
-                    </>
-                  )}
-                </span>
-                {releaseResponsible && formattedReleaseDate && (
-                  <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
-                    Por {releaseResponsible} · {formattedReleaseDate}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[#6E7A68]">
-                Use o botão no canto superior direito para alternar entre Sim e Não.
-              </p>
-            </div>
-          </div>
-
-          {/* NOVO CAMPO MANUAL: Possui débitos em atraso? (Sim / Não) */}
-          <div className="mt-4 pt-4 border-t border-[#EDF4E9]">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6]">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle
-                    className={`h-4 w-4 ${hasOverdueDebts ? 'text-[#D32F2F]' : 'text-[#6E7A68]'}`}
-                  />
-                  <Label className="text-xs font-bold text-[#22301E]">
-                    Possui débitos em atraso?
-                  </Label>
-                  {hasOverdueDebts && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
-                      Cliente em atraso
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Marque "Sim" se o cliente possuir títulos ou faturas vencidas em aberto. Exibirá
-                  alerta na ficha, listagem e impressão.
-                </p>
-              </div>
-
-              <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setHasOverdueDebts(true)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                    hasOverdueDebts
-                      ? 'bg-[#C76A5A] text-white shadow-xs'
-                      : 'text-[#6E7A68] hover:text-[#22301E]'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Sim
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHasOverdueDebts(false)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                    !hasOverdueDebts
-                      ? 'bg-[#5B8C51] text-white shadow-xs'
-                      : 'text-[#6E7A68] hover:text-[#22301E]'
-                  }`}
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  Não
-                </button>
-              </div>
-            </div>
           </div>
         </div>
         {/* SEÇÃO 1: DADOS DA EMPRESA (PJ) ou DADOS PESSOAIS (PF) - REORGANIZADO PARA NÃO CORTAR */}
