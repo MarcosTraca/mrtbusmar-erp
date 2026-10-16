@@ -29,7 +29,7 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DraggableWidget, useDraggablePositions } from '@/components/DraggableWidget'
-import { Truck, XCircle } from 'lucide-react'
+import { Truck, XCircle, Scaling } from 'lucide-react'
 
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -55,9 +55,8 @@ export default function Painel() {
   // Controle de Widgets Flutuantes e Posições Persistidas por Usuário
   const { user } = useAuth()
   const isMobile = useIsMobile()
-  const { positions, updatePosition, resetPositions, hasCustomPositions } = useDraggablePositions(
-    user?.id,
-  )
+  const { positions, updatePosition, resetModule, resetPositions, hasCustomPositions } =
+    useDraggablePositions(user?.id)
 
   const loadData = async () => {
     try {
@@ -221,7 +220,7 @@ export default function Painel() {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {/* Botão de Redefinir Posições dos Módulos Flutuantes */}
+          {/* Botão de Redefinir Posições e Tamanhos dos Módulos Flutuantes */}
           {hasCustomPositions && (
             <Button
               type="button"
@@ -229,16 +228,19 @@ export default function Painel() {
               size="sm"
               onClick={resetPositions}
               className="h-10 px-3.5 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] hover:bg-white dark:hover:bg-[#1A2218] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
-              title="Voltar todos os módulos para a ordem e posição padrão"
+              title="Voltar todos os módulos para a posição e tamanho padrão"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Redefinir posições</span>
             </Button>
           )}
 
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#EDF4E9]/60 dark:bg-[#1A2218] border border-[#DCE8D6]/80 dark:border-[#2C3629] text-[11px] text-[#556350] dark:text-[#A7B6A4]">
-            <GripHorizontal className="h-3.5 w-3.5 text-[#5B8C51]" />
-            <span>Módulos flutuantes arrastáveis</span>
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#EDF4E9]/60 dark:bg-[#1A2218] border border-[#DCE8D6]/80 dark:border-[#2C3629] text-[11px] text-[#556350] dark:text-[#A7B6A4]">
+            <div className="flex items-center gap-1">
+              <GripHorizontal className="h-3.5 w-3.5 text-[#5B8C51]" />
+              <Scaling className="h-3 w-3 text-[#5B8C51]" />
+            </div>
+            <span>Módulos arrastáveis e redimensionáveis</span>
           </div>
 
           <Link to="/movimentacoes/novo">
@@ -255,14 +257,17 @@ export default function Painel() {
         {/* Card 1: Total Clientes */}
         <DraggableWidget
           id="widget_clientes"
-          title="Total Clientes"
+          title="Total de Clientes"
           disabled={isMobile}
           position={positions['widget_clientes']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={190}
+          minHeight={130}
         >
           <Link
             to="/clientes"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
@@ -289,14 +294,17 @@ export default function Painel() {
         {/* Card 2: Total Itens */}
         <DraggableWidget
           id="widget_produtos"
-          title="Produtos & Serviços"
+          title="Produtos e Serviços"
           disabled={isMobile}
           position={positions['widget_produtos']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={190}
+          minHeight={130}
         >
           <Link
             to="/itens"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
@@ -327,10 +335,13 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_falta_estoque']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={190}
+          minHeight={130}
         >
           <Link
             to="/itens"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#F3E3B6] dark:border-[#524422] shadow-[0_4px_20px_rgba(217,164,65,0.08)] hover:shadow-[0_8px_30px_rgba(217,164,65,0.16)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#F3E3B6] dark:border-[#524422] shadow-[0_4px_20px_rgba(217,164,65,0.08)] hover:shadow-[0_8px_30px_rgba(217,164,65,0.16)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#8C6514] dark:text-[#DDB35A]">
@@ -361,10 +372,13 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_mov_hoje']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={190}
+          minHeight={130}
         >
           <Link
             to="/movimentacoes"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
@@ -398,10 +412,13 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_fin_receber']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={240}
+          minHeight={140}
         >
           <Link
             to="/financeiro"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all h-full flex flex-col justify-between"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
@@ -437,10 +454,13 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_fin_vencidos']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={240}
+          minHeight={140}
         >
           <Link
             to="/financeiro"
-            className="group block bg-[#FFF5F3] dark:bg-[#281816] rounded-3xl p-5 border-2 border-[#E57373] dark:border-[#8E3434] shadow-[0_4px_20px_rgba(229,115,115,0.1)] hover:shadow-[0_8px_30px_rgba(229,115,115,0.18)] hover:-translate-y-0.5 transition-all h-full flex flex-col justify-between"
+            className="group flex flex-col justify-between h-full bg-[#FFF5F3] dark:bg-[#281816] rounded-3xl p-5 border-2 border-[#E57373] dark:border-[#8E3434] shadow-[0_4px_20px_rgba(229,115,115,0.1)] hover:shadow-[0_8px_30px_rgba(229,115,115,0.18)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#B71C1C] dark:text-[#FF8A80] flex items-center gap-1">
@@ -477,10 +497,13 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_ordens_abertas']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={240}
+          minHeight={140}
         >
           <Link
             to="/ordens-servico"
-            className="group block bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all h-full flex flex-col justify-between"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
@@ -514,6 +537,9 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_atencao_estoque']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={280}
+          minHeight={250}
           className="lg:col-span-1"
         >
           <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
@@ -591,6 +617,9 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_ultimas_mov']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={320}
+          minHeight={250}
           className="lg:col-span-2"
         >
           <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
@@ -687,6 +716,9 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_propostas_rejeitadas']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={280}
+          minHeight={250}
         >
           <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
             <div>
@@ -790,6 +822,9 @@ export default function Painel() {
           disabled={isMobile}
           position={positions['widget_os_entrega']}
           onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={280}
+          minHeight={250}
         >
           <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
             <div>
@@ -903,6 +938,9 @@ export default function Painel() {
         disabled={isMobile}
         position={positions['widget_clientes_destaque']}
         onPositionChange={updatePosition}
+        onResetModule={resetModule}
+        minWidth={320}
+        minHeight={200}
       >
         <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
           <div className="flex items-center justify-between mb-4">

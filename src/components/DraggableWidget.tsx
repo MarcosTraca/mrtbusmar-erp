@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 export interface DragPosition {
   x: number
   y: number
+  width?: number
+  height?: number
 }
 
 export type ModulePositionsMap = Record<string, DragPosition>
@@ -53,6 +55,23 @@ export function useDraggablePositions(userId?: string) {
     [storageKey],
   )
 
+  const resetModule = useCallback(
+    (moduleId: string) => {
+      setPositions((prev) => {
+        if (!prev[moduleId]) return prev
+        const next = { ...prev }
+        delete next[moduleId]
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next))
+        } catch {
+          /* ignore */
+        }
+        return next
+      })
+    },
+    [storageKey],
+  )
+
   const resetPositions = useCallback(() => {
     try {
       localStorage.removeItem(storageKey)
@@ -64,12 +83,13 @@ export function useDraggablePositions(userId?: string) {
 
   const hasCustomPositions = Object.keys(positions).some((k) => {
     const p = positions[k]
-    return p && (p.x !== 0 || p.y !== 0)
+    return p && (p.x !== 0 || p.y !== 0 || Boolean(p.width) || Boolean(p.height))
   })
 
   return {
     positions,
     updatePosition,
+    resetModule,
     resetPositions,
     hasCustomPositions,
   }
@@ -80,10 +100,15 @@ interface DraggableWidgetProps {
   title: string
   position?: DragPosition
   onPositionChange: (id: string, pos: DragPosition) => void
+  onResetModule?: (id: string) => void
   disabled?: boolean
   className?: string
   children: React.ReactNode
   badgeText?: string
+  minWidth?: number
+  minHeight?: number
+  maxWidth?: number
+  maxHeight?: number
 }
 
 export function DraggableWidget({
@@ -91,23 +116,45 @@ export function DraggableWidget({
   title,
   position = { x: 0, y: 0 },
   onPositionChange,
+  onResetModule,
   disabled = false,
   className = '',
   children,
   badgeText,
+  minWidth = 220,
+  minHeight = 120,
+  maxWidth = 1600,
+  maxHeight = 1200,
 }: DraggableWidgetProps) {
   const [isDragging, setIsDragging] = useState(false)
+  const [isResizing, setIsResizing] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+
   const dragStartRef = useRef<{ mouseX: number; mouseY: number; startX: number; startY: number }>({
     mouseX: 0,
     mouseY: 0,
     startX: 0,
     startY: 0,
   })
-  const currentPosRef = useRef<DragPosition>(position)
-  currentPosRef.current = position
 
+  const resizeStartRef = useRef<{
+    mouseX: number
+    mouseY: number
+    startWidth: number
+    startHeight: number
+  }>({
+    mouseX: 0,
+    mouseY: 0,
+    startWidth: 0,
+    startHeight: 0,
+  })
+
+  const positionRef = useRef<DragPosition>(position)
+  positionRef.current = position
+
+  // Handlers de Arraste
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (disabled || e.button !== 0) return
+    if (disabled || e.button !== 0 || isResizing) return
     // Evita conflito com cliques em links, botões ou inputs dentro do handle
     const target = e.target as HTMLElement
     if (target.closest('button') || target.closest('a') || target.closest('input')) {
@@ -129,7 +176,11 @@ export function DraggableWidget({
       const newX = Math.round(dragStartRef.current.startX + deltaX)
       const newY = Math.round(dragStartRef.current.startY + deltaY)
 
-      onPositionChange(id, { x: newX, y: newY })
+      onPositionChange(id, {
+        ...positionRef.current,
+        x: newX,
+        y: newY,
+      })
     }
 
     const handleMouseUp = () => {
@@ -144,7 +195,7 @@ export function DraggableWidget({
 
   // Suporte a toque (touch) opcional caso o usuário queira arrastar no tablet
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (disabled || e.touches.length !== 1) return
+    if (disabled || e.touches.length !== 1 || isResizing) return
     const touch = e.touches[0]
     const target = e.target as HTMLElement
     if (target.closest('button') || target.closest('a') || target.closest('input')) {
@@ -167,7 +218,11 @@ export function DraggableWidget({
       const newX = Math.round(dragStartRef.current.startX + deltaX)
       const newY = Math.round(dragStartRef.current.startY + deltaY)
 
-      onPositionChange(id, { x: newX, y: newY })
+      onPositionChange(id, {
+        ...positionRef.current,
+        x: newX,
+        y: newY,
+      })
     }
 
     const handleTouchEnd = () => {
@@ -180,21 +235,89 @@ export function DraggableWidget({
     window.addEventListener('touchend', handleTouchEnd)
   }
 
-  const isMoved = !disabled && (position.x !== 0 || position.y !== 0)
+  // Handlers de Redimensionamento (Resize Handle)
+  const handleResizeMouseDown = (e: React.MouseEvent) => {
+    if (disabled || e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
 
-  // Em mobile ou disabled: não aplica transform
-  const transformStyle =
-    !disabled && (position.x !== 0 || position.y !== 0)
-      ? {
-          transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
-        }
-      : undefined
+    const el = containerRef.current
+    const rect = el ? el.getBoundingClientRect() : { width: minWidth, height: minHeight }
+    const startW = position.width || Math.round(rect.width)
+    const startH = position.height || Math.round(rect.height)
+
+    setIsResizing(true)
+    resizeStartRef.current = {
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      startWidth: startW,
+      startHeight: startH,
+    }
+
+    const handleResizeMouseMove = (moveEvt: MouseEvent) => {
+      const deltaX = moveEvt.clientX - resizeStartRef.current.mouseX
+      const deltaY = moveEvt.clientY - resizeStartRef.current.mouseY
+
+      const rawWidth = Math.round(resizeStartRef.current.startWidth + deltaX)
+      const rawHeight = Math.round(resizeStartRef.current.startHeight + deltaY)
+
+      const clampedWidth = Math.min(Math.max(rawWidth, minWidth), maxWidth)
+      const clampedHeight = Math.min(Math.max(rawHeight, minHeight), maxHeight)
+
+      onPositionChange(id, {
+        ...positionRef.current,
+        width: clampedWidth,
+        height: clampedHeight,
+      })
+    }
+
+    const handleResizeMouseUp = () => {
+      setIsResizing(false)
+      window.removeEventListener('mousemove', handleResizeMouseMove)
+      window.removeEventListener('mouseup', handleResizeMouseUp)
+    }
+
+    window.addEventListener('mousemove', handleResizeMouseMove)
+    window.addEventListener('mouseup', handleResizeMouseUp)
+  }
+
+  const handleReset = () => {
+    if (onResetModule) {
+      onResetModule(id)
+    } else {
+      onPositionChange(id, { x: 0, y: 0 })
+    }
+  }
+
+  const isMoved = !disabled && (position.x !== 0 || position.y !== 0)
+  const isResized = !disabled && Boolean(position.width || position.height)
+  const isCustomized = isMoved || isResized
+
+  // Estilo aplicado ao container: posição livre e tamanho customizado
+  const containerStyle: React.CSSProperties = {}
+  if (!disabled) {
+    if (position.x !== 0 || position.y !== 0) {
+      containerStyle.transform = `translate3d(${position.x}px, ${position.y}px, 0)`
+    }
+    if (position.width) {
+      containerStyle.width = `${position.width}px`
+      containerStyle.maxWidth = '100vw'
+    }
+    if (position.height) {
+      containerStyle.height = `${position.height}px`
+    }
+  }
 
   return (
     <div
-      style={transformStyle}
-      className={`relative transition-[box-shadow,border-color] duration-150 ${
-        isDragging ? 'z-50 select-none cursor-grabbing shadow-2xl scale-[1.01]' : 'z-10'
+      ref={containerRef}
+      style={containerStyle}
+      className={`relative transition-[box-shadow,border-color] duration-150 flex flex-col ${
+        isDragging
+          ? 'z-50 select-none cursor-grabbing shadow-2xl scale-[1.01]'
+          : isResizing
+            ? 'z-50 select-none shadow-2xl ring-2 ring-[#5B8C51]/50'
+            : 'z-10'
       } ${className}`}
     >
       {/* Alça de Arraste / Barra Superior Flutuante (apenas visível em telas md+) */}
@@ -203,10 +326,10 @@ export function DraggableWidget({
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
           title="Clique e arraste para reposicionar livremente este módulo no painel"
-          className={`hidden md:flex items-center justify-between px-3.5 py-1.5 mb-1.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing text-xs select-none ${
+          className={`hidden md:flex items-center justify-between px-3.5 py-1.5 mb-1.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing text-xs select-none shrink-0 ${
             isDragging
               ? 'bg-[#5B8C51] text-white border-[#5B8C51] shadow-md'
-              : isMoved
+              : isCustomized
                 ? 'bg-[#EDF4E9] dark:bg-[#1C251B] border-[#8FB887]/60 text-[#3F6B37] dark:text-[#9AD88F]'
                 : 'bg-white/80 dark:bg-[#1A2218]/80 border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F4F8F2] dark:hover:bg-[#20291D] hover:text-[#22301E]'
           }`}
@@ -232,28 +355,65 @@ export function DraggableWidget({
                 {badgeText}
               </span>
             )}
+            {isResized && (
+              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#5B8C51]/10 text-[#3F6B37] dark:text-[#9AD88F] font-mono">
+                {position.width ? `${position.width}px` : 'auto'} ×{' '}
+                {position.height ? `${position.height}px` : 'auto'}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-1 text-[10px] opacity-75 shrink-0">
-            {isMoved && (
+          <div className="flex items-center gap-1.5 text-[10px] opacity-75 shrink-0">
+            {isCustomized && (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  onPositionChange(id, { x: 0, y: 0 })
+                  handleReset()
                 }}
-                className="hover:underline px-1 py-0.5 rounded text-[10px] font-medium"
-                title="Voltar este módulo à posição original"
+                className="hover:underline px-1 py-0.5 rounded text-[10px] font-semibold text-[#B83E2C] dark:text-[#FF8A80]"
+                title="Voltar este módulo à posição e tamanho originais"
               >
                 Resetar módulo
               </button>
             )}
-            <span className="text-[10px]">Arrastar</span>
+            <span className="text-[10px] hidden lg:inline">Mover / Redimensionar</span>
+            <span className="text-[10px] lg:hidden">Arrastar</span>
           </div>
         </div>
       )}
 
-      {/* Conteúdo do Módulo / Card */}
-      <div className="h-full">{children}</div>
+      {/* Conteúdo do Módulo / Card: flex-1, overflow interno inteligente para quando o usuário diminuir o card */}
+      <div className="flex-1 min-h-0 min-w-0 overflow-auto rounded-3xl">{children}</div>
+
+      {/* Alça de Redimensionamento no canto inferior direito (visível apenas em md+) */}
+      {!disabled && (
+        <div
+          onMouseDown={handleResizeMouseDown}
+          role="separator"
+          tabIndex={0}
+          aria-label={`Redimensionar módulo ${title}`}
+          title="Clique e arraste para redimensionar (largura e altura)"
+          className={`hidden md:flex absolute bottom-1 right-1 z-20 w-5 h-5 items-center justify-center cursor-nwse-resize select-none rounded-br-2xl transition-all group ${
+            isResizing
+              ? 'text-[#5B8C51] scale-110'
+              : 'text-[#6E7A68]/40 hover:text-[#5B8C51] dark:text-[#9AAB96]/40 dark:hover:text-[#9AD88F]'
+          }`}
+        >
+          {/* Alça diagonal clássica (3 traços em ângulo) */}
+          <svg
+            className="w-3.5 h-3.5 transition-transform group-hover:scale-110"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+          >
+            <line x1="13" y1="5" x2="5" y2="13" />
+            <line x1="13" y1="9" x2="9" y2="13" />
+            <line x1="13" y1="13" x2="13" y2="13" />
+          </svg>
+        </div>
+      )}
     </div>
   )
 }
