@@ -33,7 +33,7 @@ import {
   Users2,
   FileCode2,
 } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import {
   isUserAdmin,

@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
@@ -74,7 +75,8 @@ const STATUSES: TicketStatus[] = [
 ]
 
 export default function Webdesk() {
-  const { user, isAdmin } = useAuth()
+  const { user } = useAuth()
+  const isAdmin = isUserAdmin(user)
   const { toast } = useToast()
   const { canAdd, canUpdate } = useModulePermission('webdesk')
 

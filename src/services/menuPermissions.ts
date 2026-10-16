@@ -403,6 +403,8 @@ export async function resolveUserPermissions(
       canSettlePayable: false,
       canSettleReceivable: false,
       canViewPaymentTerms: false,
+      canViewFiles: false,
+      canDeleteFiles: false,
     }
   }
 
