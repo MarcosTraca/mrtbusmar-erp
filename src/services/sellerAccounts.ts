@@ -27,6 +27,9 @@ export interface CollaboratorAuthInfo {
   userId?: string
   hasUserAccount: boolean
   lastPasswordReset?: string
+  whatsapp?: string
+  phone?: string
+  name?: string
 }
 
 /**
@@ -94,6 +97,9 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
     userId,
     hasUserAccount: Boolean(userId),
     lastPasswordReset,
+    whatsapp: seller.whatsapp,
+    phone: seller.phone,
+    name: seller.name,
   }
 }
 

@@ -57,6 +57,7 @@ import {
   getCollaboratorAuthInfo,
   type CollaboratorAuthInfo,
 } from '@/services/sellerAccounts'
+import { buildPasswordResetWhatsAppUrl } from '@/services/authAttempts'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -368,7 +369,7 @@ export default function Vendedores() {
 
     if (!targetEmail) {
       toast({
-        title: 'E-mail inexistente',
+        title: 'E-mail não informado',
         description: 'Este colaborador não possui e-mail cadastrado para receber instruções.',
         variant: 'destructive',
       })
@@ -387,7 +388,7 @@ export default function Vendedores() {
         title: 'Envio de recuperação indisponível',
         description:
           err?.message ||
-          'O servidor de e-mail pode não estar configurado. Você pode definir a senha diretamente no campo acima.',
+          'O servidor de e-mail pode não estar configurado. Você pode enviar por WhatsApp ou definir a senha diretamente.',
         variant: 'destructive',
       })
     } finally {
@@ -395,6 +396,37 @@ export default function Vendedores() {
     }
   }
 
+  const handleSendResetWhatsApp = () => {
+    if (!targetCollaborator) return
+    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
+    const targetPhone = targetCollaborator.whatsapp || targetCollaborator.phone
+
+    if (!targetPhone) {
+      toast({
+        title: 'WhatsApp não cadastrado',
+        description:
+          'Este colaborador não possui número de WhatsApp ou celular cadastrado. Use o envio por E-mail ou defina a senha acima.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const { url, phoneFormatted } = buildPasswordResetWhatsAppUrl({
+      phoneOrWa: targetPhone,
+      name: targetCollaborator.name,
+      email: targetEmail,
+      source: 'admin_collaborator',
+    })
+
+    toast({
+      title: 'Abrindo WhatsApp...',
+      description: `Iniciando contato para ${phoneFormatted || targetPhone}.`,
+    })
+
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
     setCopied(true)
@@ -1149,31 +1181,61 @@ export default function Vendedores() {
                 </p>
               </div>
 
-              {/* Botão de Enviar Recuperação por E-mail (se suportado) */}
-              <div className="pt-3 border-t border-[#EDF4E9] space-y-2">
+              {/* Seção de Escolha de Canal: E-mail ou WhatsApp */}
+              <div className="pt-3 border-t border-[#EDF4E9] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#22301E]">
-                    Recuperação automática por e-mail:
+                    Enviar redefinição ao colaborador:
+                  </span>
+                  <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full">
+                    Escolha o canal
                   </span>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={sendingResetEmail}
-                  onClick={handleSendResetEmail}
-                  className="w-full h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2"
-                >
-                  {sendingResetEmail ? (
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" />
-                  )}
-                  <span>Enviar link de recuperação para o e-mail</span>
-                </Button>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* Opção 1: Enviar por E-mail */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={sendingResetEmail}
+                    onClick={handleSendResetEmail}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2"
+                  >
+                    {sendingResetEmail ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    )}
+                    <span>Por E-mail</span>
+                  </Button>
+
+                  {/* Opção 2: Enviar por WhatsApp */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSendResetWhatsApp}
+                    className="h-10 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-900 flex items-center justify-center gap-2"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Por WhatsApp</span>
+                  </Button>
+                </div>
+
                 <p className="text-[10px] text-[#6E7A68]">
-                  Dispara instruções de redefinição para{' '}
-                  <span className="font-mono">{targetCollaborator?.email}</span> caso o serviço de
-                  SMTP esteja configurado.
+                  {targetCollaborator?.whatsapp || targetCollaborator?.phone ? (
+                    <>
+                      E-mail: <span className="font-mono">{targetCollaborator?.email}</span> ·
+                      WhatsApp:{' '}
+                      <span className="font-mono">
+                        {targetCollaborator?.whatsapp || targetCollaborator?.phone}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      E-mail: <span className="font-mono">{targetCollaborator?.email}</span>{' '}
+                      (WhatsApp não cadastrado na ficha do colaborador)
+                    </>
+                  )}
                 </p>
               </div>
             </div>

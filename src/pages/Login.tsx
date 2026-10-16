@@ -1,14 +1,35 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
-import { Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react'
+import {
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ArrowRight,
+  AlertTriangle,
+  Mail,
+  MessageSquare,
+  ShieldAlert,
+  RotateCcw,
+  ExternalLink,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import {
+  getLoginAttempts,
+  recordFailedLoginAttempt,
+  resetLoginAttempts,
+  MAX_ALLOWED_ATTEMPTS,
+  WARNING_ATTEMPT_THRESHOLD,
+  buildPasswordResetWhatsAppUrl,
+  findCollaboratorByEmail,
+  normalizeEmail,
+} from '@/services/authAttempts'
 
 export default function Login() {
-  const { signIn, signUp } = useAuth()
+  const { signIn, signUp, requestPasswordReset } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const { toast } = useToast()
@@ -26,6 +47,37 @@ export default function Login() {
     general?: string
   }>({})
 
+  // Estado das tentativas de login por e-mail
+  const [attemptsState, setAttemptsState] = useState(() => getLoginAttempts(email))
+  const [sendingResetEmail, setSendingResetEmail] = useState(false)
+  const [resetEmailSent, setResetEmailSent] = useState(false)
+  const [collaboratorWhatsapp, setCollaboratorWhatsapp] = useState<string | null>(null)
+  const [collaboratorName, setCollaboratorName] = useState<string | null>(null)
+
+  // Atualiza estado de tentativas sempre que o e-mail mudar
+  useEffect(() => {
+    const clean = normalizeEmail(email)
+    const state = getLoginAttempts(clean)
+    setAttemptsState(state)
+    setResetEmailSent(false)
+
+    // Se estiver bloqueado ou com tentativas elevadas, tenta localizar dados do colaborador
+    if (clean && state.attempts >= WARNING_ATTEMPT_THRESHOLD) {
+      findCollaboratorByEmail(clean).then((collab) => {
+        if (collab) {
+          setCollaboratorWhatsapp(collab.whatsapp || collab.phone || null)
+          setCollaboratorName(collab.name || null)
+        } else {
+          setCollaboratorWhatsapp(null)
+          setCollaboratorName(null)
+        }
+      })
+    } else {
+      setCollaboratorWhatsapp(null)
+      setCollaboratorName(null)
+    }
+  }, [email])
+
   const validate = () => {
     const errs: typeof errors = {}
     if (!email) {
@@ -34,14 +86,14 @@ export default function Login() {
       errs.email = 'E-mail inválido'
     }
 
+    if (mode === 'signup' && !name.trim()) {
+      errs.name = 'Nome completo é obrigatório'
+    }
+
     if (!password) {
       errs.password = 'Senha é obrigatória'
     } else if (password.length < 8) {
       errs.password = 'A senha deve ter no mínimo 8 caracteres'
-    }
-
-    if (mode === 'signup' && !name.trim()) {
-      errs.name = 'Nome completo é obrigatório'
     }
 
     setErrors(errs)
@@ -52,20 +104,94 @@ export default function Login() {
     e.preventDefault()
     if (!validate()) return
 
+    const cleanEmail = normalizeEmail(email)
+
+    // Se a conta estiver bloqueada na tela por excesso de tentativas, barra a tentativa
+    if (mode === 'login' && attemptsState.isLocked) {
+      toast({
+        title: 'Limite de tentativas atingido',
+        description:
+          'Esta conta atingiu 5 erros consecutivos de senha. Solicite a recuperação por e-mail ou WhatsApp.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setLoading(true)
     setErrors({})
 
     if (mode === 'login') {
-      const { error } = await signIn(email.trim(), password)
+      const { error } = await signIn(cleanEmail, password)
       setLoading(false)
+
       if (error) {
-        setErrors({ general: 'E-mail ou senha incorretos' })
-        toast({
-          title: 'Falha no login',
-          description: 'E-mail ou senha incorretos. Verifique suas credenciais.',
-          variant: 'destructive',
+        // Incrementa o contador de erros no dispositivo para este e-mail
+        const updated = recordFailedLoginAttempt(cleanEmail)
+        setAttemptsState(updated)
+
+        // Busca dados adicionais do colaborador para suporte via WhatsApp se necessário
+        findCollaboratorByEmail(cleanEmail).then((collab) => {
+          if (collab) {
+            setCollaboratorWhatsapp(collab.whatsapp || collab.phone || null)
+            setCollaboratorName(collab.name || null)
+          }
         })
+
+        // Mensagens conforme regra de negócio:
+        // 1º e 2º erros: mensagem genérica de credenciais inválidas.
+        // 3º erro: "Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha."
+        // 4º erro: credenciais inválidas + contador restante ("Resta apenas 1 tentativa").
+        // 5º erro (ou posterior): bloqueio obrigatório com instrução de recuperação.
+        if (updated.isLocked) {
+          setErrors({
+            general:
+              'Você errou a senha 5 vezes. Por segurança, é obrigatório solicitar a recuperação da senha abaixo.',
+          })
+          toast({
+            title: 'Tentativas esgotadas',
+            description:
+              'Limite de 5 tentativas atingido. Escolha receber por E-mail ou WhatsApp para redefinir.',
+            variant: 'destructive',
+          })
+        } else if (updated.attempts === 3) {
+          setErrors({
+            general:
+              'Credenciais inválidas. Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.',
+          })
+          toast({
+            title: 'Atenção às tentativas',
+            description:
+              'Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.',
+            variant: 'destructive',
+          })
+        } else if (updated.attempts === 4) {
+          setErrors({
+            general:
+              'Credenciais inválidas. Resta apenas 1 tentativa antes do bloqueio para recuperação.',
+          })
+          toast({
+            title: 'Última tentativa!',
+            description: 'Resta apenas mais 1 tentativa antes da recuperação obrigatória.',
+            variant: 'destructive',
+          })
+        } else {
+          setErrors({ general: 'E-mail ou senha incorretos' })
+          toast({
+            title: 'Falha no login',
+            description: 'E-mail ou senha incorretos. Verifique suas credenciais.',
+            variant: 'destructive',
+          })
+        }
       } else {
+        // Sucesso: zera o contador de tentativas
+        resetLoginAttempts(cleanEmail)
+        setAttemptsState({
+          email: cleanEmail,
+          attempts: 0,
+          isLocked: false,
+          remainingAttempts: MAX_ALLOWED_ATTEMPTS,
+        })
+
         toast({
           title: 'Bem-vindo(a)!',
           description: 'Acesso realizado com sucesso.',
@@ -74,7 +200,7 @@ export default function Login() {
         navigate(from, { replace: true })
       }
     } else {
-      const { error } = await signUp(email.trim(), password, name.trim())
+      const { error } = await signUp(cleanEmail, password, name.trim())
       setLoading(false)
       if (error) {
         setErrors({ general: error.message || 'Erro ao criar conta. Tente outro e-mail.' })
@@ -93,10 +219,104 @@ export default function Login() {
     }
   }
 
+  // Envio de redefinição por E-mail
+  const handleRecoverViaEmail = async () => {
+    const cleanEmail = normalizeEmail(email)
+    if (!cleanEmail) {
+      toast({
+        title: 'Informe seu e-mail',
+        description: 'Digite o e-mail no campo acima para solicitar a recuperação.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSendingResetEmail(true)
+    try {
+      const { error } = await requestPasswordReset(cleanEmail)
+      if (error) {
+        toast({
+          title: 'Erro ao enviar e-mail',
+          description:
+            'Não foi possível enviar o e-mail de redefinição. Verifique seu e-mail ou use o canal WhatsApp.',
+          variant: 'destructive',
+        })
+      } else {
+        setResetEmailSent(true)
+        toast({
+          title: 'E-mail enviado!',
+          description: `Instruções de redefinição foram encaminhadas para ${cleanEmail}.`,
+        })
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro no serviço de e-mail',
+        description: err?.message || 'Falha ao solicitar redefinição.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingResetEmail(false)
+    }
+  }
+
+  // Envio / Abertura de recuperação via WhatsApp
+  const handleRecoverViaWhatsApp = () => {
+    const cleanEmail = normalizeEmail(email)
+    if (!cleanEmail) {
+      toast({
+        title: 'Informe seu e-mail',
+        description: 'Digite seu e-mail para identificação no suporte.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const { url, phoneFormatted } = buildPasswordResetWhatsAppUrl({
+      phoneOrWa: collaboratorWhatsapp || undefined,
+      name: collaboratorName || undefined,
+      email: cleanEmail,
+      source: 'login_blocked',
+    })
+
+    if (!collaboratorWhatsapp) {
+      toast({
+        title: 'WhatsApp não vinculado',
+        description:
+          'Seu número direto não foi localizado no cadastro. O WhatsApp abrirá para você enviar ao suporte ou administrador.',
+      })
+    } else {
+      toast({
+        title: 'Abrindo WhatsApp...',
+        description: `Conversa iniciada para o número ${phoneFormatted}.`,
+      })
+    }
+
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   const fillDemoCredentials = () => {
     setEmail('marcostraca@icloud.com')
     setPassword('Skip@Pass')
     setMode('login')
+  }
+
+  // Permite ao usuário tentar novamente limpando a trava do dispositivo
+  const handleManualResetAttempts = () => {
+    const clean = normalizeEmail(email)
+    resetLoginAttempts(clean)
+    setAttemptsState({
+      email: clean,
+      attempts: 0,
+      isLocked: false,
+      remainingAttempts: MAX_ALLOWED_ATTEMPTS,
+    })
+    setErrors({})
+    toast({
+      title: 'Contador reiniciado',
+      description: 'Você pode tentar realizar o login novamente.',
+    })
   }
 
   return (
@@ -118,7 +338,7 @@ export default function Login() {
         </div>
 
         {/* Mensagem Institucional */}
-        <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-6 text-center space-y-1">
+        <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-5 text-center space-y-1">
           <p className="text-xs text-[#3F6B37] font-medium italic font-serif">
             "Precisão e qualidade em cada corte."
           </p>
@@ -128,7 +348,127 @@ export default function Login() {
           </p>
         </div>
 
-        {errors.general && (
+        {/* ALERTA PROGRESSIVO DE TENTATIVAS (a partir da 3ª tentativa errada) */}
+        {mode === 'login' &&
+          attemptsState.attempts >= WARNING_ATTEMPT_THRESHOLD &&
+          !attemptsState.isLocked && (
+            <div className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-900 space-y-1">
+              <div className="flex items-center gap-2 font-bold text-amber-950">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  {attemptsState.attempts === 3
+                    ? 'Faltam mais duas tentativas!'
+                    : 'Atenção: Resta apenas 1 tentativa!'}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-800 leading-relaxed">
+                {attemptsState.attempts === 3
+                  ? 'Você realizou 3 tentativas incorretas. Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.'
+                  : 'Restam apenas 1 tentativa. Na próxima tentativa incorreta, a tela exigirá a recuperação de senha.'}
+              </p>
+              <div className="pt-1 flex items-center justify-between text-[10px] font-semibold text-amber-900">
+                <span>
+                  Tentativas: {attemptsState.attempts} de {MAX_ALLOWED_ATTEMPTS}
+                </span>
+                <span className="text-[#5B8C51] font-bold">
+                  Restam {attemptsState.remainingAttempts}{' '}
+                  {attemptsState.remainingAttempts === 1 ? 'tentativa' : 'tentativas'}
+                </span>
+              </div>
+            </div>
+          )}
+
+        {/* PAINEL DE BLOQUEIO E RECUPERAÇÃO OBRIGATÓRIA (5ª tentativa ou mais) */}
+        {mode === 'login' && attemptsState.isLocked && (
+          <div className="mb-5 rounded-2xl bg-[#FFF5F3] border-2 border-[#F5C2BC] p-4 text-xs text-[#22301E] space-y-3 shadow-xs">
+            <div className="flex items-start gap-2.5">
+              <div className="h-8 w-8 rounded-xl bg-[#FDE8E5] text-[#C76A5A] flex items-center justify-center shrink-0">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="font-bold text-sm text-[#C76A5A]">
+                  Recuperação de Senha Obrigatória
+                </h4>
+                <p className="text-[11px] text-[#6E7A68] mt-0.5 leading-relaxed">
+                  Limite de <strong>5 tentativas consecutivas</strong> atingido para o e-mail{' '}
+                  <span className="font-mono font-semibold text-[#22301E]">
+                    {normalizeEmail(email)}
+                  </span>
+                  . Por segurança, escolha o canal para redefinir sua senha:
+                </p>
+              </div>
+            </div>
+
+            {resetEmailSent && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-2">
+                <Mail className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>E-mail de redefinição enviado! Verifique sua caixa de entrada e spam.</span>
+              </div>
+            )}
+
+            {/* ESCOLHA DO CANAL DE REENVIO DE SENHA */}
+            <div className="pt-1 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556350]">
+                Escolha o canal de reenvio:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Opção 1: E-mail */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingResetEmail}
+                  onClick={handleRecoverViaEmail}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2 shadow-2xs"
+                >
+                  <Mail className="h-4 w-4 text-[#5B8C51]" />
+                  <span>{sendingResetEmail ? 'Enviando...' : 'Por E-mail'}</span>
+                </Button>
+
+                {/* Opção 2: WhatsApp */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleRecoverViaWhatsApp}
+                  className="h-10 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-900 flex items-center justify-center gap-2 shadow-2xs"
+                >
+                  <MessageSquare className="h-4 w-4 text-emerald-600" />
+                  <span>Por WhatsApp</span>
+                  <ExternalLink className="h-3 w-3 opacity-60" />
+                </Button>
+              </div>
+
+              {collaboratorWhatsapp ? (
+                <p className="text-[10px] text-[#6E7A68]">
+                  WhatsApp vinculado: <span className="font-mono">{collaboratorWhatsapp}</span>
+                </p>
+              ) : (
+                <p className="text-[10px] text-[#6E7A68]">
+                  O link de WhatsApp abrirá com mensagem pré-configurada para envio ao suporte.
+                </p>
+              )}
+
+              <div className="pt-2 border-t border-[#F5C2BC]/50 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={handleManualResetAttempts}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#6E7A68] hover:text-[#22301E] underline"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Lembrei minha senha, tentar de novo
+                </button>
+                <Link
+                  to="/forgot-password"
+                  className="text-[11px] font-semibold text-[#5B8C51] hover:underline"
+                >
+                  Página de recuperação
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mensagem Geral de Erro */}
+        {errors.general && !attemptsState.isLocked && (
           <div className="mb-4 rounded-xl bg-[#FDF2F0] border border-[#F5C2BC] p-3 text-xs text-[#C76A5A] font-medium text-center">
             {errors.general}
           </div>
@@ -155,9 +495,16 @@ export default function Login() {
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
-              E-mail do Colaborador
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
+                E-mail do Colaborador
+              </Label>
+              {attemptsState.attempts > 0 && !attemptsState.isLocked && (
+                <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  {attemptsState.attempts} de {MAX_ALLOWED_ATTEMPTS} erros
+                </span>
+              )}
+            </div>
             <Input
               id="email"
               type="email"
@@ -191,13 +538,19 @@ export default function Login() {
                 type={showPassword ? 'text' : 'password'}
                 placeholder="••••••••"
                 value={password}
+                disabled={attemptsState.isLocked && mode === 'login'}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] pr-10 focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+                className={`h-11 rounded-xl border-[#DCE8D6] pr-10 focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51] ${
+                  attemptsState.isLocked && mode === 'login'
+                    ? 'bg-neutral-100 opacity-60 cursor-not-allowed'
+                    : ''
+                }`}
               />
               <button
                 type="button"
+                disabled={attemptsState.isLocked && mode === 'login'}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E] disabled:opacity-40"
                 aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -206,12 +559,17 @@ export default function Login() {
             {errors.password && (
               <p className="text-[11px] text-[#C76A5A] font-medium">{errors.password}</p>
             )}
+            {attemptsState.isLocked && mode === 'login' && (
+              <p className="text-[11px] text-[#C76A5A] font-medium">
+                Digitação de senha bloqueada após 5 tentativas. Utilize a recuperação acima.
+              </p>
+            )}
           </div>
 
           <Button
             type="submit"
-            disabled={loading}
-            className="w-full h-11 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold transition-all shadow-[0_4px_14px_rgba(91,140,81,0.3)] mt-2"
+            disabled={loading || (attemptsState.isLocked && mode === 'login')}
+            className="w-full h-11 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold transition-all shadow-[0_4px_14px_rgba(91,140,81,0.3)] mt-2 disabled:opacity-50"
           >
             {loading ? (
               <span className="flex items-center gap-2">
@@ -219,10 +577,14 @@ export default function Login() {
                 Processando...
               </span>
             ) : mode === 'login' ? (
-              <span className="flex items-center justify-center gap-2">
-                Entrar no Sistema
-                <ArrowRight className="h-4 w-4" />
-              </span>
+              attemptsState.isLocked ? (
+                'Recuperação de Senha Necessária'
+              ) : (
+                <span className="flex items-center justify-center gap-2">
+                  Entrar no Sistema
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              )
             ) : (
               'Criar Conta'
             )}
