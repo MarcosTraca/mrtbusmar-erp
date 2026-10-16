@@ -284,7 +284,7 @@ export default function Layout() {
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 ${
           isCompactSidebar ? 'w-[72px]' : 'w-[260px]'
-        } bg-[#EDF4E9] dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 ${
+        } bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 ${
           isTopNav ? 'hidden md:hidden' : ''
         } ${mobileMenuOpen ? '!flex translate-x-0 shadow-2xl !w-[260px]' : '-translate-x-full'}`}
       >
@@ -427,7 +427,7 @@ export default function Layout() {
 
         {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
         <div
-          className={`border-t border-[#DCE8D6] dark:border-[#2C3629] bg-[#E7F0E2] dark:bg-[#1A2218] ${isCompactSidebar ? 'p-2 space-y-2' : 'p-4 space-y-3'}`}
+          className={`border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1A2218] ${isCompactSidebar ? 'p-2 space-y-2' : 'p-4 space-y-3'}`}
         >
           <div className="flex items-center justify-between gap-2">
             {/* Cartão do Usuário Clicável para abrir Personalização */}

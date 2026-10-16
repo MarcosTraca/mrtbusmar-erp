@@ -520,7 +520,7 @@ export function applyThemePrimaryColor(hex: string) {
       color: hsl(${hsl.h} ${hsl.s}% 70%) !important;
     }
 
-    /* Tons suaves de fundo (sidebar, badges, hover de itens) */
+    /* Tons suaves de fundo (badges, hover de itens) */
     .bg-\\[\\#EDF4E9\\] {
       background-color: ${softLightBg} !important;
     }

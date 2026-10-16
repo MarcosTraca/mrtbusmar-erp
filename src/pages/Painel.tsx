@@ -239,13 +239,6 @@ export default function Painel() {
             </div>
             <span>Módulos arrastáveis e redimensionáveis</span>
           </div>
-
-          <Link to="/movimentacoes/novo">
-            <Button className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5">
-              <Plus className="h-4 w-4" />
-              Lançar Movimentação
-            </Button>
-          </Link>
         </div>
       </div>
 
