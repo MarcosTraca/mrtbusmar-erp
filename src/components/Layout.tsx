@@ -276,11 +276,11 @@ export default function Layout() {
               className="flex items-center gap-3 group min-w-0"
             >
               {companyProfile?.logo ? (
-                <div className="h-11 w-11 rounded-2xl overflow-hidden bg-white dark:bg-[#1C241B] flex items-center justify-center p-1 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm shrink-0">
+                <div className="h-11 max-w-[120px] rounded-xl overflow-hidden bg-white dark:bg-[#1C241B] flex items-center justify-center p-1 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm shrink-0">
                   <img
-                    src={getCompanyLogoUrl(companyProfile)}
-                    alt={companyProfile.trade_name || companyProfile.corporate_name || 'Logo'}
-                    className="h-full w-full object-contain"
+                    src={getCompanyLogoUrl(companyProfile) || ''}
+                    alt={companyProfile.trade_name || companyProfile.legal_name || 'Logo'}
+                    className="max-h-9 max-w-full w-auto h-auto object-contain"
                   />
                 </div>
               ) : (
@@ -288,12 +288,9 @@ export default function Layout() {
                   <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
                 </div>
               )}
-              <div className="flex flex-col min-w-0">
-                <span className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight truncate">
-                  {companyProfile?.trade_name || 'MRT Busmar'}
-                </span>
-                <span className="text-[10px] font-semibold text-[#5B8C51] dark:text-[#8FC982] uppercase tracking-wider truncate">
-                  {companyProfile?.state_reg || 'Corte & Dobra RJ'}
+              <div className="flex flex-col min-w-0 justify-center">
+                <span className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight truncate">
+                  {companyProfile?.trade_name || companyProfile?.legal_name || 'MRT Busmar'}
                 </span>
               </div>
             </Link>

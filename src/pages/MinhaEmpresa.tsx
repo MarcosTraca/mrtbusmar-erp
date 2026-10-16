@@ -114,6 +114,7 @@ export function MinhaEmpresa() {
       const res = await lookupCnpj(raw)
       setLegalName(res.razao_social || legalName)
       if (res.nome_fantasia) setTradeName(res.nome_fantasia)
+      else if (res.razao_social) setTradeName(res.razao_social)
       if (res.cep) setPostalCode(formatCep(res.cep))
       if (res.logradouro) setAddress(res.logradouro)
       if (res.numero) setNumber(res.numero)
@@ -232,9 +233,12 @@ export function MinhaEmpresa() {
 
     setSaving(true)
     try {
+      const currentLegalName = legalName.trim()
+      const currentTradeName = tradeName.trim() || currentLegalName
+
       const payload: Partial<CompanyProfileModel> = {
-        trade_name: tradeName.trim(),
-        legal_name: legalName.trim(),
+        trade_name: currentTradeName,
+        legal_name: currentLegalName,
         cnpj: cnpj.trim(),
         state_registration: stateRegistration.trim(),
         municipal_registration: municipalRegistration.trim(),
@@ -452,7 +456,7 @@ export function MinhaEmpresa() {
             </div>
 
             {/* Razão Social */}
-            <div className="md:col-span-5 space-y-1.5">
+            <div className="md:col-span-8 space-y-1.5">
               <Label htmlFor="comp_legal" className="text-xs font-semibold text-[#22301E]">
                 Razão Social *
               </Label>
@@ -464,21 +468,6 @@ export function MinhaEmpresa() {
                 onChange={(e) => setLegalName(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-bold text-[#22301E]"
                 required
-              />
-            </div>
-
-            {/* Nome Fantasia */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="comp_trade" className="text-xs font-semibold text-[#22301E]">
-                Nome Fantasia
-              </Label>
-              <Input
-                id="comp_trade"
-                type="text"
-                placeholder="Ex.: MRT Busmar"
-                value={tradeName}
-                onChange={(e) => setTradeName(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs"
               />
             </div>
           </div>
