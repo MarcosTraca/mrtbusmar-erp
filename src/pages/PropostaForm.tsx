@@ -49,18 +49,20 @@ import {
   createServiceProposal,
   updateServiceProposal,
   deleteServiceProposal,
-  getNextProposalNumber,
   formatProposalOfficialNumber,
+  parseProposalNumberParts,
+  getNextProposalNumber,
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
   getProposalReviewUrl,
   INVOICE_TYPES,
   type ServiceProposalModel,
+  type ServiceProposalStatus,
   type ProposalItem,
   type ProposalInstallment,
   type ProposalAttachmentItem,
-  type ServiceProposalStatus,
 } from '@/services/serviceProposals'
+import { createNotification } from '@/services/notifications'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
@@ -738,6 +740,18 @@ export default function PropostaForm() {
       })
       return
     }
+
+    // Registra notificação para o vendedor sobre o envio via WhatsApp
+    const clientName = selectedClient?.name || 'Cliente'
+    createNotification({
+      title: `Proposta ${officialNumber} enviada por WhatsApp`,
+      message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
+      type: 'proposal_sent_whatsapp',
+      service_proposal: id && id !== 'nova' ? id : undefined,
+      link: id && id !== 'nova' ? `/propostas/${id}` : undefined,
+      metadata: { proposalNumber: officialNumber, clientName },
+    }).catch(() => null)
+
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
@@ -772,6 +786,18 @@ export default function PropostaForm() {
       })
       return
     }
+
+    // Registra notificação para o vendedor sobre o envio via E-mail
+    const clientName = selectedClient?.name || 'Cliente'
+    createNotification({
+      title: `Proposta ${officialNumber} enviada por E-mail`,
+      message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
+      type: 'proposal_sent_email',
+      service_proposal: id && id !== 'nova' ? id : undefined,
+      link: id && id !== 'nova' ? `/propostas/${id}` : undefined,
+      metadata: { proposalNumber: officialNumber, clientName },
+    }).catch(() => null)
+
     window.location.href = mailUrl
   }
 

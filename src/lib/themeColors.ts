@@ -257,11 +257,20 @@ export function applyThemePrimaryColor(hex: string) {
   const hoverHsl = { ...hsl, l: Math.max(15, hsl.l - 8) }
   root.style.setProperty('--primary-hover', `${hoverHsl.h} ${hoverHsl.s}% ${hoverHsl.l}%`)
 
-  // Cores de acento suave (fundos de badges, botões secundários)
+  // Cores de acento suave (fundos de badges, hover de dropdowns/selects/menus, botões secundários)
   const softHsl = { ...hsl, s: Math.min(hsl.s, 35), l: 94 }
   const softDarkHsl = { ...hsl, s: Math.min(hsl.s, 30), l: 22 }
   const borderHsl = { ...hsl, s: Math.min(hsl.s, 25), l: 86 }
   const borderDarkHsl = { ...hsl, s: Math.min(hsl.s, 20), l: 28 }
+
+  // Atualiza as variáveis shadcn --accent e --sidebar-accent para acompanhar estritamente a cor da empresa
+  root.style.setProperty('--accent', `${softHsl.h} ${softHsl.s}% 93%`)
+  root.style.setProperty('--accent-foreground', `${hsl.h} ${hsl.s}% ${Math.min(hsl.l, 40)}%`)
+  root.style.setProperty('--sidebar-accent', `${softHsl.h} ${softHsl.s}% 90%`)
+  root.style.setProperty(
+    '--sidebar-accent-foreground',
+    `${hsl.h} ${hsl.s}% ${Math.min(hsl.l, 40)}%`,
+  )
 
   root.style.setProperty('--mrt-soft', `${softHsl.h} ${softHsl.s}% ${softHsl.l}%`)
   root.style.setProperty('--mrt-soft-dark', `${softDarkHsl.h} ${softDarkHsl.s}% ${softDarkHsl.l}%`)
@@ -304,10 +313,48 @@ export function applyThemePrimaryColor(hex: string) {
       --mrt-theme-hover: ${hoverHex};
       --mrt-theme-soft: ${softLightBg};
       --mrt-theme-border: ${borderLight};
+      --accent: ${softHsl.h} ${softHsl.s}% 93% !important;
+      --accent-foreground: ${hsl.h} ${hsl.s}% 35% !important;
+      --sidebar-accent: ${softHsl.h} ${softHsl.s}% 90% !important;
+      --sidebar-accent-foreground: ${hsl.h} ${hsl.s}% 35% !important;
     }
     .dark {
       --mrt-theme-soft: ${softDarkBg};
       --mrt-theme-border: ${borderDark};
+      --accent: ${softDarkHsl.h} ${softDarkHsl.s}% 20% !important;
+      --accent-foreground: hsl(${hsl.h} ${hsl.s}% 85%) !important;
+      --sidebar-accent: ${softDarkHsl.h} ${softDarkHsl.s}% 18% !important;
+      --sidebar-accent-foreground: hsl(${hsl.h} ${hsl.s}% 85%) !important;
+    }
+
+    /* Estados interativos em Menus, Dropdowns, Selects, Popovers e Commands */
+    [data-radix-collection-item]:hover,
+    [data-radix-collection-item]:focus,
+    [data-radix-collection-item][data-highlighted],
+    [data-radix-collection-item][data-state=open],
+    [role="option"]:hover,
+    [role="option"]:focus,
+    [role="option"][data-highlighted],
+    [role="menuitem"]:hover,
+    [role="menuitem"]:focus,
+    [role="menuitem"][data-highlighted],
+    [data-selected="true"] {
+      background-color: ${softLightBg} !important;
+      color: ${hex} !important;
+    }
+    .dark [data-radix-collection-item]:hover,
+    .dark [data-radix-collection-item]:focus,
+    .dark [data-radix-collection-item][data-highlighted],
+    .dark [data-radix-collection-item][data-state=open],
+    .dark [role="option"]:hover,
+    .dark [role="option"]:focus,
+    .dark [role="option"][data-highlighted],
+    .dark [role="menuitem"]:hover,
+    .dark [role="menuitem"]:focus,
+    .dark [role="menuitem"][data-highlighted],
+    .dark [data-selected="true"] {
+      background-color: ${softDarkBg} !important;
+      color: hsl(${hsl.h} ${hsl.s}% 80%) !important;
     }
 
     /* Cores principais */

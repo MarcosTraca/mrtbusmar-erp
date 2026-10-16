@@ -3,6 +3,12 @@ import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-do
 import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
 import { useRealtime } from '@/hooks/use-realtime'
+import { NotificationBell } from '@/components/NotificationBell'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import {
   LayoutDashboard,
   Users,
@@ -51,6 +57,23 @@ export default function Layout() {
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+
+  // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
+  const fetchProfile = async () => {
+    try {
+      const p = await getCompanyProfile()
+      setCompanyProfile(p)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    fetchProfile()
+  }, [])
+
+  useRealtime('company_profile', () => fetchProfile(), true)
 
   // Badge de chamados do Webdesk
   const fetchBadge = async () => {
@@ -248,17 +271,27 @@ export default function Layout() {
             <Link
               to="/painel"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 group"
+              className="flex items-center gap-3 group min-w-0"
             >
-              <div className="h-11 w-11 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(91,140,81,0.25)] border border-[#8FB887] group-hover:bg-[#3F6B37] transition-all">
-                <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight">
-                  MRT Busmar
+              {companyProfile?.logo ? (
+                <div className="h-11 w-11 rounded-2xl overflow-hidden bg-white dark:bg-[#1C241B] flex items-center justify-center p-1 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm shrink-0">
+                  <img
+                    src={getCompanyLogoUrl(companyProfile)}
+                    alt={companyProfile.trade_name || companyProfile.corporate_name || 'Logo'}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="h-11 w-11 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(91,140,81,0.25)] border border-[#8FB887] group-hover:bg-[#3F6B37] transition-all shrink-0">
+                  <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
+                </div>
+              )}
+              <div className="flex flex-col min-w-0">
+                <span className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0] tracking-tight leading-tight truncate">
+                  {companyProfile?.trade_name || 'MRT Busmar'}
                 </span>
-                <span className="text-[10px] font-semibold text-[#5B8C51] dark:text-[#8FC982] uppercase tracking-wider">
-                  Corte & Dobra RJ
+                <span className="text-[10px] font-semibold text-[#5B8C51] dark:text-[#8FC982] uppercase tracking-wider truncate">
+                  {companyProfile?.state_reg || 'Corte & Dobra RJ'}
                 </span>
               </div>
             </Link>
@@ -452,35 +485,40 @@ export default function Layout() {
               )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Produto/Serviço (apenas onde apropriado) */}
-          {!hideGlobalHeaderActions && (
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
-                <Link to="/clientes/novo">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Novo</span> Cliente
-                  </Button>
-                </Link>
-              )}
+          {/* Lado Direito do Header: Sino de Notificações + Atalhos Rápidos */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Sino de Notificações */}
+            <NotificationBell />
 
-              {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
-                <Link to="/itens/novo">
-                  <Button
-                    size="sm"
-                    className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Novo</span> Produto/Serviço
-                  </Button>
-                </Link>
-              )}
-            </div>
-          )}
+            {!hideGlobalHeaderActions && (
+              <>
+                {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
+                  <Link to="/clientes/novo">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Novo</span> Cliente
+                    </Button>
+                  </Link>
+                )}
+
+                {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
+                  <Link to="/itens/novo">
+                    <Button
+                      size="sm"
+                      className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Novo</span> Produto/Serviço
+                    </Button>
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
         </header>
 
         {/* Conteúdo da Página */}

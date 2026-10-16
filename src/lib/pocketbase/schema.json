@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T18:35:32.147Z",
+  "generatedAt": "2026-10-16T18:54:46.672Z",
   "collections": [
     {
       "name": "users",
@@ -2457,6 +2457,111 @@
       "indexes": [
         "CREATE INDEX idx_syschanges_status ON system_changes (status)",
         "CREATE INDEX idx_syschanges_created ON system_changes (created DESC)"
+      ]
+    },
+    {
+      "name": "notifications",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "",
+        "delete": ""
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "proposal_viewed",
+            "proposal_rated",
+            "proposal_sent_whatsapp",
+            "proposal_sent_email",
+            "order_sent_whatsapp",
+            "order_sent_email",
+            "system"
+          ]
+        },
+        {
+          "name": "target_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "target_collaborator",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "service_proposal",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "service_proposals"
+        },
+        {
+          "name": "service_order",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "service_orders"
+        },
+        {
+          "name": "link",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "read",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_notifications_target_user ON notifications (target_user, read, created DESC)",
+        "CREATE INDEX idx_notifications_target_collab ON notifications (target_collaborator, read, created DESC)",
+        "CREATE INDEX idx_notifications_created ON notifications (created DESC)"
       ]
     }
   ]

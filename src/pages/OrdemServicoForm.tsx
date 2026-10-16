@@ -67,6 +67,7 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { createNotification } from '@/services/notifications'
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
@@ -2040,6 +2041,16 @@ export function OrdemServicoForm() {
                     <Button
                       type="button"
                       onClick={() => {
+                        const targetClientName = client?.name || 'Cliente'
+                        createNotification({
+                          title: `OS ${officialNumber} enviada por WhatsApp`,
+                          message: `Notificação de OS ${officialNumber} enviada via WhatsApp para ${targetClientName}.`,
+                          type: 'order_sent_whatsapp',
+                          service_order: id && id !== 'novo' ? id : undefined,
+                          link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                          metadata: { orderNumber: officialNumber, clientName: targetClientName },
+                        }).catch(() => null)
+
                         window.open(whatsappUrl, '_blank')
                         setFinishNotificationModalOpen(false)
                         toast({
@@ -2059,6 +2070,16 @@ export function OrdemServicoForm() {
                       type="button"
                       variant={hasWhatsApp ? 'outline' : 'default'}
                       onClick={() => {
+                        const targetClientName = client?.name || 'Cliente'
+                        createNotification({
+                          title: `OS ${officialNumber} enviada por E-mail`,
+                          message: `Notificação de OS ${officialNumber} enviada por e-mail para ${targetClientName}.`,
+                          type: 'order_sent_email',
+                          service_order: id && id !== 'novo' ? id : undefined,
+                          link: id && id !== 'novo' ? `/ordens-servico/${id}` : undefined,
+                          metadata: { orderNumber: officialNumber, clientName: targetClientName },
+                        }).catch(() => null)
+
                         window.location.href = mailtoUrl
                         setFinishNotificationModalOpen(false)
                         toast({

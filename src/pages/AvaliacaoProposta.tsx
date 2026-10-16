@@ -9,6 +9,7 @@ import {
   formatProposalOfficialNumber,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
+import { createNotification } from '@/services/notifications'
 
 export default function AvaliacaoProposta() {
   const { id } = useParams<{ id: string }>()
@@ -35,6 +36,26 @@ export default function AvaliacaoProposta() {
           setRating(prop.rating)
           setComment(prop.rating_comment || '')
           setSubmitted(true)
+        } else {
+          // Registra notificação de visualização pública pelo cliente (apenas 1x por sessão de navegador)
+          const sessionKey = `viewed_prop_${id}`
+          if (!sessionStorage.getItem(sessionKey)) {
+            sessionStorage.setItem(sessionKey, 'true')
+            const officialNum = formatProposalOfficialNumber(
+              prop.number,
+              prop.proposal_seq,
+              prop.proposal_year,
+            )
+            const clientName = prop.expand?.client?.name || 'Cliente'
+            createNotification({
+              title: `Proposta ${officialNum} visualizada`,
+              message: `O cliente ${clientName} acessou a proposta/link de avaliação.`,
+              type: 'proposal_viewed',
+              service_proposal: prop.id,
+              link: `/propostas/${prop.id}`,
+              metadata: { proposalNumber: officialNum, clientName },
+            }).catch(() => null)
+          }
         }
       })
       .catch((err) => {
@@ -53,6 +74,24 @@ export default function AvaliacaoProposta() {
     try {
       await submitProposalReview(id, rating, comment.trim())
       setSubmitted(true)
+
+      // Notificação para o vendedor/comercial sobre a avaliação recebida
+      if (proposal) {
+        const officialNum = formatProposalOfficialNumber(
+          proposal.number,
+          proposal.proposal_seq,
+          proposal.proposal_year,
+        )
+        const clientName = proposal.expand?.client?.name || 'Cliente'
+        await createNotification({
+          title: `Avaliação recebida: Proposta ${officialNum}`,
+          message: `${clientName} avaliou o atendimento com ${rating} estrela${rating > 1 ? 's' : ''}${comment.trim() ? `: "${comment.trim()}"` : '.'}`,
+          type: 'proposal_rated',
+          service_proposal: proposal.id,
+          link: `/propostas/${proposal.id}`,
+          metadata: { rating, comment: comment.trim(), proposalNumber: officialNum, clientName },
+        }).catch(() => null)
+      }
     } catch (err: any) {
       console.error('Erro ao enviar avaliação:', err)
       setError(err?.message || 'Falha ao salvar sua avaliação. Tente novamente.')
