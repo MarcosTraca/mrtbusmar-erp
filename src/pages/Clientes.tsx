@@ -15,17 +15,28 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getClients, type ClientModel } from '@/services/clients'
+import { getFinanceEntries } from '@/services/finance'
 import { useRealtime } from '@/hooks/use-realtime'
 
 export default function Clientes() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
+  const [overdueClientsMap, setOverdueClientsMap] = useState<{ [clientId: string]: boolean }>({})
   const navigate = useNavigate()
 
   const fetchClients = async () => {
     try {
-      const data = await getClients(search)
+      const [data, financeData] = await Promise.all([
+        getClients(search),
+        getFinanceEntries({ type: 'receivable', status: 'vencido' }).catch(() => []),
+      ])
+
+      const map: { [clientId: string]: boolean } = {}
+      financeData.forEach((fe) => {
+        if (fe.client) map[fe.client] = true
+      })
+      setOverdueClientsMap(map)
       setClients(data)
     } catch (err) {
       console.error('Erro ao buscar clientes:', err)
@@ -42,6 +53,7 @@ export default function Clientes() {
   }, [search])
 
   useRealtime('clients', () => fetchClients())
+  useRealtime('finance_entries', () => fetchClients())
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -153,7 +165,7 @@ export default function Clientes() {
                                   Somente à vista
                                 </span>
                               )}
-                              {client.has_overdue_debts && (
+                              {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shadow-xs animate-pulse">
                                   <AlertTriangle className="h-3 w-3" />
                                   Cliente em atraso
@@ -257,7 +269,7 @@ export default function Clientes() {
                             • Somente à vista
                           </span>
                         )}
-                        {client.has_overdue_debts && (
+                        {(client.has_overdue_debts || overdueClientsMap[client.id]) && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
                             <AlertTriangle className="h-2.5 w-2.5" />
                             Cliente em atraso

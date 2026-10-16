@@ -15,6 +15,9 @@ import {
   UserCheck,
   FolderTree,
   CreditCard,
+  DollarSign,
+  FileCheck2,
+  FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -32,6 +35,9 @@ export default function Layout() {
   const navItems = [
     { name: 'Painel', path: '/painel', icon: LayoutDashboard },
     { name: 'Clientes', path: '/clientes', icon: Users },
+    { name: 'Financeiro', path: '/financeiro', icon: DollarSign },
+    { name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
+    { name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { name: 'Formas de Pagamento', path: '/formas-pagamento', icon: CreditCard },
@@ -47,6 +53,9 @@ export default function Layout() {
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
+    if (path.startsWith('/financeiro')) return 'Módulo Financeiro'
+    if (path.startsWith('/ordens-servico')) return 'Ordens de Serviço (OS)'
+    if (path.startsWith('/propostas')) return 'Propostas de Serviço'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
       return 'Cadastro de Colaboradores'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'

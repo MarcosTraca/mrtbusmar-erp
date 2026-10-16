@@ -82,6 +82,8 @@ import {
   lookupCnpj,
   lookupCep,
 } from '@/services/externalLookup'
+import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance'
+import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 
@@ -146,8 +148,20 @@ export default function ClienteForm() {
   // Guarda o valor original persistido no banco para detectar mudança
   const [initialBillingReleased, setInitialBillingReleased] = useState<boolean>(false)
 
-  // Débitos em Atraso (aviso manual na ficha do cliente)
-  const [hasOverdueDebts, setHasOverdueDebts] = useState<boolean>(false)
+  // Débitos em Atraso (identificado automaticamente pelo Módulo Financeiro)
+  const [debtSummary, setDebtSummary] = useState<ClientDebtSummary>({
+    hasDebts: false,
+    overdueCount: 0,
+    overdueTotal: 0,
+    entries: [],
+  })
+
+  // Permissão restrita para Liberação para Faturamento e Condições de Crédito
+  const [permission, setPermission] = useState<BillingPermissionResult>({
+    canRelease: false,
+    isAdmin: false,
+    isFinanceRole: false,
+  })
 
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
   const [responsibleName, setResponsibleName] = useState<string>('')
@@ -221,6 +235,13 @@ export default function ClienteForm() {
 
   // Nome do usuário logado atual formatado
   const currentLoggedUserName = user?.name || user?.email || 'Operador Logado'
+
+  // Verifica permissão do usuário logado (Admin ou Financeiro)
+  useEffect(() => {
+    checkBillingPermission(user).then((res) => {
+      setPermission(res)
+    })
+  }, [user])
 
   // Ao criar novo cliente, preenche o Responsável automaticamente com o usuário logado
   useEffect(() => {
@@ -301,9 +322,6 @@ export default function ClienteForm() {
             : '',
         )
 
-        // Débitos em atraso
-        setHasOverdueDebts(Boolean(c.has_overdue_debts))
-
         // Responsável pelo cadastro
         const initialResp =
           c.responsible_name || c.expand?.responsible_user?.name || c.expand?.seller?.name || ''
@@ -358,6 +376,11 @@ export default function ClienteForm() {
         // Carrega observações vinculadas e histórico de liberação
         refreshNotes(c.id)
         refreshBillingHistory(c.id)
+
+        // Busca débitos reais via módulo financeiro
+        getClientDebtSummary(c.id).then((summary) => {
+          setDebtSummary(summary)
+        })
       })
       .catch((err) => {
         console.error('Erro ao carregar cliente:', err)
@@ -371,8 +394,18 @@ export default function ClienteForm() {
       .finally(() => setLoading(false))
   }, [id, isEditing])
 
-  // Manipulador da troca de Liberação para Faturamento (Sim / Não)
+  // Manipulador da troca de Liberação para Faturamento (Sim / Não) - Restrito
   const handleToggleBillingReleased = async (released: boolean) => {
+    if (!permission.canRelease) {
+      toast({
+        title: 'Acesso Restrito',
+        description:
+          'A liberação pode ser feita apenas pelo responsável do Financeiro ou administrador.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     if (released === billingReleased) return
 
     setBillingReleased(released)
@@ -405,8 +438,8 @@ export default function ClienteForm() {
           responsible_name: currentLoggedUserName,
           responsible_user: user?.id,
           notes: released
-            ? 'Liberação alterada para Sim pelo operador'
-            : 'Liberação alterada para Não (Somente à vista) pelo operador',
+            ? 'Liberação alterada para Sim pelo Financeiro/Administrador'
+            : 'Liberação alterada para Não (Somente à vista) pelo Financeiro/Administrador',
         })
         // Atualiza a lista exibida no card do cliente
         refreshBillingHistory(id)
@@ -747,18 +780,6 @@ export default function ClienteForm() {
       municipal_registration: personType === 'PJ' ? municipalRegistration.trim() : '',
       nire: personType === 'PJ' ? nire.trim() : '',
 
-      // Faturamento e auditoria
-      billing_released: billingReleased,
-      release_responsible: releaseResponsible.trim(),
-      release_date: releaseDate ? releaseDate.trim() : undefined,
-
-      // Débitos em atraso
-      has_overdue_debts: hasOverdueDebts,
-
-      // Condições de pagamento e crédito aprovado (PJ com faturamento liberado)
-      payment_term: personType === 'PJ' && billingReleased ? paymentTerm : '',
-      approved_credit: personType === 'PJ' && billingReleased && !isNaN(creditNum) ? creditNum : 0,
-
       // Responsável comercial pelo cadastro (sem comissão)
       responsible_name: finalResponsibleName.trim(),
       responsible_user: finalResponsibleUserId,
@@ -787,13 +808,23 @@ export default function ClienteForm() {
       attachments_meta: updatedMeta,
     }
 
+    // Se o usuário tem permissão para liberar faturamento, inclui as alterações de liberação e crédito
+    if (permission.canRelease) {
+      payload.billing_released = billingReleased
+      payload.release_responsible = releaseResponsible.trim()
+      payload.release_date = releaseDate ? releaseDate.trim() : undefined
+      payload.payment_term = personType === 'PJ' && billingReleased ? paymentTerm : ''
+      payload.approved_credit =
+        personType === 'PJ' && billingReleased && !isNaN(creditNum) ? creditNum : 0
+    }
+
     try {
       let savedClientId = id
       if (isEditing && id) {
         await updateClient(id, payload, newRawFiles, existingAttachments)
 
         // Se o valor de billing_released mudou em relação ao que veio do banco, registra no histórico
-        if (billingReleased !== initialBillingReleased) {
+        if (permission.canRelease && billingReleased !== initialBillingReleased) {
           try {
             await createBillingReleaseHistory({
               client: id,
@@ -956,9 +987,9 @@ export default function ClienteForm() {
         </div>
       </div>
 
-      {/* ALERTA EM DESTAQUE NA FICHA: Cliente em atraso */}
-      {hasOverdueDebts && (
-        <div className="bg-[#FFF5F3] border-2 border-[#E57373] text-[#B71C1C] rounded-2xl p-4 sm:p-4.5 flex items-center justify-between gap-3 shadow-[0_4px_16px_rgba(229,115,115,0.15)] animate-fade-in print:hidden">
+      {/* ALERTA EM DESTAQUE NA FICHA: Cliente em atraso (Automático do Módulo Financeiro) */}
+      {debtSummary.hasDebts && (
+        <div className="bg-[#FFF5F3] border-2 border-[#E57373] text-[#B71C1C] rounded-2xl p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_4px_16px_rgba(229,115,115,0.15)] animate-fade-in print:hidden">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-[#FFEBEE] flex items-center justify-center shrink-0 border border-[#FFCDD2]">
               <AlertTriangle className="h-5 w-5 text-[#D32F2F]" />
@@ -969,18 +1000,28 @@ export default function ClienteForm() {
                   Atenção
                 </span>
                 <h4 className="font-serif italic font-bold text-base text-[#B71C1C]">
-                  Cliente em atraso
+                  Cliente em atraso (Módulo Financeiro)
                 </h4>
               </div>
               <p className="text-xs text-[#880E4F]/90 mt-0.5">
-                Este cliente possui débitos ou títulos financeiros pendentes em atraso. Cobrança e
-                liberação condicionadas.
+                Identificado automaticamente pelo Financeiro: {debtSummary.overdueCount}{' '}
+                {debtSummary.overdueCount === 1 ? 'título vencido' : 'títulos vencidos'} totalizando{' '}
+                <strong className="underline">
+                  {debtSummary.overdueTotal.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  })}
+                </strong>
+                .
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline-flex px-3 py-1 rounded-xl text-xs font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] shrink-0">
-            Pendência Financeira
-          </span>
+          <Link
+            to="/financeiro"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] border border-[#FFCDD2] shrink-0 transition-colors self-start sm:self-auto"
+          >
+            Ver no Financeiro →
+          </Link>
         </div>
       )}
 
@@ -1003,9 +1044,10 @@ export default function ClienteForm() {
               Status:{' '}
               <strong>{billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'SOMENTE À VISTA'}</strong>
             </p>
-            {hasOverdueDebts && (
+            {debtSummary.hasDebts && (
               <p className="font-bold text-red-600">
-                ⚠ CLIENTE EM ATRASO (Possui débitos pendentes)
+                ⚠ CLIENTE EM ATRASO ({debtSummary.overdueCount} título(s) vencido(s) — R${' '}
+                {debtSummary.overdueTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
               </p>
             )}
             {releaseResponsible && (
@@ -1060,8 +1102,10 @@ export default function ClienteForm() {
               </p>
               <p>
                 <strong>Possui Débitos em Atraso:</strong>{' '}
-                <strong className={hasOverdueDebts ? 'text-red-600' : ''}>
-                  {hasOverdueDebts ? 'Sim (Cliente em atraso)' : 'Não'}
+                <strong className={debtSummary.hasDebts ? 'text-red-600' : ''}>
+                  {debtSummary.hasDebts
+                    ? `Sim (${debtSummary.overdueCount} título(s) vencido(s) no Financeiro — R$ ${debtSummary.overdueTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})`
+                    : 'Não (Nenhum débito em aberto)'}
                 </strong>
               </p>
               {billingReleased && personType === 'PJ' && (
@@ -1225,36 +1269,46 @@ export default function ClienteForm() {
                   )}
                 </div>
 
-                <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-end sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBillingReleased(true)}
-                    className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                      billingReleased
-                        ? 'bg-[#5B8C51] text-white shadow-xs'
-                        : 'text-[#6E7A68] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Sim
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBillingReleased(false)}
-                    className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                      !billingReleased
-                        ? 'bg-[#C76A5A] text-white shadow-xs'
-                        : 'text-[#6E7A68] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Não
-                  </button>
-                </div>
+                {permission.canRelease ? (
+                  <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBillingReleased(true)}
+                      className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                        billingReleased
+                          ? 'bg-[#5B8C51] text-white shadow-xs'
+                          : 'text-[#6E7A68] hover:text-[#22301E]'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Sim
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBillingReleased(false)}
+                      className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                        !billingReleased
+                          ? 'bg-[#C76A5A] text-white shadow-xs'
+                          : 'text-[#6E7A68] hover:text-[#22301E]'
+                      }`}
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Não
+                    </button>
+                  </div>
+                ) : (
+                  <div className="px-3 py-1.5 rounded-xl bg-white border border-[#DCE8D6] text-xs font-semibold text-[#6E7A68] self-end sm:self-auto">
+                    {billingReleased
+                      ? 'Liberado (Somente Leitura)'
+                      : 'Somente à vista (Somente Leitura)'}
+                  </div>
+                )}
               </div>
 
               <p className="text-[11px] text-[#6E7A68]">
-                Ao marcar "Sim", grava automaticamente o usuário logado e a data/hora da liberação.
+                {permission.canRelease
+                  ? 'Liberação restrita: ao marcar "Sim", grava automaticamente o usuário logado e a data/hora da liberação.'
+                  : 'A liberação pode ser feita apenas pelo responsável do Financeiro ou administrador.'}
               </p>
             </div>
           </div>
@@ -1346,54 +1400,41 @@ export default function ClienteForm() {
             )}
           </div>
 
-          {/* CONTROLE MANUAL: Possui débitos em atraso? (Sim / Não) */}
+          {/* STATUS DE DÉBITOS AUTOMÁTICO (MÓDULO FINANCEIRO) - SOMENTE LEITURA */}
           <div className="pt-3 border-t border-[#EDF4E9]">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6]">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <AlertTriangle
-                    className={`h-4 w-4 ${hasOverdueDebts ? 'text-[#D32F2F]' : 'text-[#6E7A68]'}`}
+                    className={`h-4 w-4 ${debtSummary.hasDebts ? 'text-[#D32F2F]' : 'text-[#5B8C51]'}`}
                   />
                   <Label className="text-xs font-bold text-[#22301E]">
-                    Possui débitos em atraso?
+                    Status de Débitos (Módulo Financeiro)
                   </Label>
-                  {hasOverdueDebts && (
+                  {debtSummary.hasDebts ? (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
-                      Cliente em atraso
+                      Possui débitos em atraso
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
+                      Regular
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] text-[#6E7A68]">
-                  Marque "Sim" se o cliente possuir títulos ou faturas vencidas em aberto. Exibirá
-                  alerta na ficha, listagem e impressão.
+                  {debtSummary.hasDebts
+                    ? `O sistema identificou automaticamente ${debtSummary.overdueCount} título(s) vencido(s) no valor total de ${debtSummary.overdueTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`
+                    : 'Nenhum débito em atraso identificado pelo Financeiro para este cliente.'}
                 </p>
               </div>
 
-              <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setHasOverdueDebts(true)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                    hasOverdueDebts
-                      ? 'bg-[#C76A5A] text-white shadow-xs'
-                      : 'text-[#6E7A68] hover:text-[#22301E]'
-                  }`}
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                <Link
+                  to="/financeiro"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white hover:bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/60 shadow-xs transition-colors flex items-center gap-1"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Sim
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHasOverdueDebts(false)}
-                  className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 ${
-                    !hasOverdueDebts
-                      ? 'bg-[#5B8C51] text-white shadow-xs'
-                      : 'text-[#6E7A68] hover:text-[#22301E]'
-                  }`}
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  Não
-                </button>
+                  {debtSummary.hasDebts ? 'Ver débitos no Financeiro →' : 'Abrir Financeiro'}
+                </Link>
               </div>
             </div>
           </div>
@@ -1450,7 +1491,7 @@ export default function ClienteForm() {
                 <Label htmlFor="paymentTermSelect" className="text-xs font-semibold text-[#22301E]">
                   Condição de Pagamento
                 </Label>
-                {billingReleased ? (
+                {billingReleased && permission.canRelease ? (
                   <Select value={paymentTerm} onValueChange={setPaymentTerm}>
                     <SelectTrigger
                       id="paymentTermSelect"
@@ -1472,8 +1513,13 @@ export default function ClienteForm() {
                 ) : (
                   <Input
                     disabled
-                    placeholder="Somente à vista (faturamento não liberado)"
-                    className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed"
+                    value={
+                      paymentTerm ||
+                      (billingReleased
+                        ? 'Condição padrão'
+                        : 'Somente à vista (faturamento não liberado)')
+                    }
+                    className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed font-medium"
                   />
                 )}
                 <p className="text-[11px] text-[#6E7A68]">
@@ -1501,11 +1547,11 @@ export default function ClienteForm() {
                     step="0.01"
                     min="0"
                     placeholder="0,00"
-                    disabled={!billingReleased}
+                    disabled={!billingReleased || !permission.canRelease}
                     value={approvedCredit}
                     onChange={(e) => setApprovedCredit(e.target.value)}
                     className={`h-11 rounded-xl pl-10 text-xs sm:text-sm font-semibold ${
-                      billingReleased
+                      billingReleased && permission.canRelease
                         ? 'bg-white border-[#8FB887] text-[#22301E]'
                         : 'bg-[#F0F4EE] border-[#DCE8D6] text-[#6E7A68] cursor-not-allowed'
                     }`}

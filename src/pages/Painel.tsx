@@ -19,24 +19,49 @@ import { Badge } from '@/components/ui/badge'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getMovements, type MovementModel } from '@/services/movements'
+import { getFinanceMetrics, type FinanceSummaryMetrics } from '@/services/finance'
+import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import { useRealtime } from '@/hooks/use-realtime'
 
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [items, setItems] = useState<ItemModel[]>([])
   const [movements, setMovements] = useState<MovementModel[]>([])
+  const [financeMetrics, setFinanceMetrics] = useState<FinanceSummaryMetrics>({
+    totalReceivableOpen: 0,
+    totalReceivableOverdue: 0,
+    totalReceivablePaidThisMonth: 0,
+    totalPayableOpen: 0,
+    totalReceivableOpenCount: 0,
+    totalReceivableOverdueCount: 0,
+  })
+  const [openServiceOrdersCount, setOpenServiceOrdersCount] = useState<number>(0)
   const [loading, setLoading] = useState(true)
 
   const loadData = async () => {
     try {
-      const [allClients, allItems, allMovements] = await Promise.all([
+      const [allClients, allItems, allMovements, finMetrics, orders] = await Promise.all([
         getClients(),
         getItems(),
         getMovements({ limit: 8 }),
+        getFinanceMetrics().catch(() => ({
+          totalReceivableOpen: 0,
+          totalReceivableOverdue: 0,
+          totalReceivablePaidThisMonth: 0,
+          totalPayableOpen: 0,
+          totalReceivableOpenCount: 0,
+          totalReceivableOverdueCount: 0,
+        })),
+        getServiceOrders().catch(() => []),
       ])
       setClients(allClients)
       setItems(allItems)
       setMovements(allMovements)
+      setFinanceMetrics(finMetrics)
+      const openOrders = orders.filter(
+        (o) => o.status === 'aberta' || o.status === 'em producao',
+      ).length
+      setOpenServiceOrdersCount(openOrders)
     } catch (err) {
       console.error('Erro ao carregar dados do painel:', err)
     } finally {
@@ -52,6 +77,8 @@ export default function Painel() {
   useRealtime('clients', () => loadData())
   useRealtime('items', () => loadData())
   useRealtime('movements', () => loadData())
+  useRealtime('finance_entries', () => loadData())
+  useRealtime('service_orders', () => loadData())
 
   // Cálculos de resumo
   const totalClients = clients.length
@@ -234,6 +261,94 @@ export default function Painel() {
             </span>
           </div>
           <p className="text-[11px] text-[#6E7A68] mt-1">Entradas, saídas e contatos</p>
+        </Link>
+      </div>
+
+      {/* NOVO BLOCO: Resumo Financeiro & Ordens de Produção */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        {/* Financeiro: A Receber em Aberto */}
+        <Link
+          to="/financeiro"
+          className="group bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#6E7A68]">Financeiro · A Receber</span>
+            <div className="h-9 w-9 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
+              <ArrowUpRight className="h-4.5 w-4.5" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+              {loading
+                ? '-'
+                : financeMetrics.totalReceivableOpen.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  })}
+            </span>
+            <span className="text-xs text-[#5B8C51] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              Fluxo <ChevronRight className="h-3 w-3" />
+            </span>
+          </div>
+          <p className="text-[11px] text-[#6E7A68] mt-1">
+            {financeMetrics.totalReceivableOpenCount} títulos faturados em aberto
+          </p>
+        </Link>
+
+        {/* Financeiro: Títulos Vencidos (Alerta de Inadimplência) */}
+        <Link
+          to="/financeiro"
+          className="group bg-[#FFF5F3] rounded-3xl p-5 border-2 border-[#E57373] shadow-[0_4px_20px_rgba(229,115,115,0.1)] hover:shadow-[0_8px_30px_rgba(229,115,115,0.18)] hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-[#B71C1C] flex items-center gap-1">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Títulos Vencidos em Atraso
+            </span>
+            <div className="h-9 w-9 rounded-2xl bg-[#FFEBEE] text-[#D32F2F] flex items-center justify-center border border-[#FFCDD2] group-hover:bg-[#D32F2F] group-hover:text-white transition-all">
+              <AlertTriangle className="h-4.5 w-4.5" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#D32F2F]">
+              {loading
+                ? '-'
+                : financeMetrics.totalReceivableOverdue.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  })}
+            </span>
+            <span className="text-xs text-[#B71C1C] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              Cobrança <ChevronRight className="h-3 w-3" />
+            </span>
+          </div>
+          <p className="text-[11px] text-[#880E4F] mt-1 font-medium">
+            {financeMetrics.totalReceivableOverdueCount} cliente(s) com débitos assinalados
+          </p>
+        </Link>
+
+        {/* Ordens de Serviço: Produção Aberta */}
+        <Link
+          to="/ordens-servico"
+          className="group bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#6E7A68]">Ordens de Serviço</span>
+            <div className="h-9 w-9 rounded-2xl bg-[#EFF5FC] text-[#245D9E] flex items-center justify-center group-hover:bg-[#245D9E] group-hover:text-white transition-all">
+              <TrendingUp className="h-4.5 w-4.5" />
+            </div>
+          </div>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
+              {loading ? '-' : openServiceOrdersCount}
+            </span>
+            <span className="text-xs text-[#245D9E] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              Fábrica <ChevronRight className="h-3 w-3" />
+            </span>
+          </div>
+          <p className="text-[11px] text-[#6E7A68] mt-1">
+            Ordens em aberto ou na linha de produção CNC
+          </p>
         </Link>
       </div>
 
