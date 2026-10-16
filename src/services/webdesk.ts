@@ -65,7 +65,10 @@ export interface WebdeskTicketInput {
   target_collaborator?: string
   target_department?: string
   target_group?: string
+  assigned_collaborator?: string
+  assigned_user?: string
   assigned_name?: string
+  created_by_user?: string
   created_by_name?: string
   created_by_email?: string
 }
@@ -122,7 +125,10 @@ export async function createWebdeskTicket(input: WebdeskTicketInput): Promise<We
     target_collaborator: input.target_collaborator || null,
     target_department: input.target_department || null,
     target_group: input.target_group || null,
+    assigned_collaborator: input.assigned_collaborator || null,
+    assigned_user: input.assigned_user || null,
     assigned_name: input.assigned_name || '',
+    created_by_user: input.created_by_user || null,
     created_by_name: input.created_by_name || '',
     created_by_email: input.created_by_email || '',
   }
@@ -153,21 +159,41 @@ export async function addTicketReply(data: {
   message: string
   author_name: string
   author_email?: string
+  author_user?: string
   status_changed_to?: string
   is_internal_note?: boolean
 }): Promise<WebdeskReplyModel> {
   const reply = await pb.collection('webdesk_replies').create<WebdeskReplyModel>(data)
+
+  // Atualiza timestamp ou status do ticket
+  const updatePayload: Record<string, any> = {
+    updated_by_name: data.author_name,
+    ...(data.author_user ? { updated_by_user: data.author_user } : {}),
+  }
   if (data.status_changed_to) {
-    const updatePayload: Record<string, any> = {
-      status: data.status_changed_to,
-      updated_by_name: data.author_name,
-    }
+    updatePayload.status = data.status_changed_to
     if (data.status_changed_to === 'Resolvido') {
       updatePayload.resolved_at = new Date().toISOString()
     } else if (data.status_changed_to === 'Fechado') {
       updatePayload.closed_at = new Date().toISOString()
     }
+  }
+  try {
     await pb.collection('webdesk_tickets').update(data.ticket, updatePayload)
+  } catch (err) {
+    console.error('Erro ao atualizar ticket com status da resposta:', err)
   }
   return reply
+}
+
+export async function getAllRecentReplies(): Promise<WebdeskReplyModel[]> {
+  try {
+    return await pb.collection('webdesk_replies').getFullList<WebdeskReplyModel>({
+      sort: '-created',
+      requestKey: null,
+    })
+  } catch (err) {
+    console.error('Erro ao buscar respostas gerais:', err)
+    return []
+  }
 }

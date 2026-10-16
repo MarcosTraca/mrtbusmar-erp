@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo, useRef } from 'react'
 import {
   LifeBuoy,
   Plus,
@@ -16,11 +16,24 @@ import {
   Tag,
   ArrowRight,
   ShieldCheck,
+  ChevronLeft,
+  Filter,
+  Check,
+  CheckCheck,
+  MoreVertical,
+  Paperclip,
+  Info,
+  Layers,
+  Sparkles,
+  ArrowDownCircle,
+  HelpCircle,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -36,8 +49,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
+import { useRealtime } from '@/hooks/use-realtime'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
@@ -46,6 +68,7 @@ import { getCollaboratorGroups, type CollaboratorGroupModel } from '@/services/c
 import {
   getWebdeskTickets,
   getTicketReplies,
+  getAllRecentReplies,
   createWebdeskTicket,
   updateWebdeskTicket,
   addTicketReply,
@@ -74,6 +97,91 @@ const STATUSES: TicketStatus[] = [
   'Fechado',
 ]
 
+// Formata data amigável estilo chat: "Hoje", "Ontem" ou data completa
+function formatChatDayDivider(dateStr: string): string {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+
+  const isSameDay = (d1: Date, d2: Date) =>
+    d1.getDate() === d2.getDate() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getFullYear() === d2.getFullYear()
+
+  if (isSameDay(date, today)) return 'Hoje'
+  if (isSameDay(date, yesterday)) return 'Ontem'
+
+  return date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: 'long',
+    year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,
+  })
+}
+
+// Formata hora no estilo HH:MM
+function formatChatTime(dateStr: string): string {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+// Formatação para lista de conversas: "14:32", "Ontem", ou "16/04"
+function formatConversationListTime(dateStr?: string): string {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  const now = new Date()
+
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear()
+
+  if (isToday) {
+    return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  }
+
+  const yesterday = new Date()
+  yesterday.setDate(now.getDate() - 1)
+  const isYesterday =
+    date.getDate() === yesterday.getDate() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getFullYear() === yesterday.getFullYear()
+
+  if (isYesterday) return 'Ontem'
+
+  return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+}
+
+// Obter iniciais / monograma
+function getInitials(name?: string, fallback = 'WD'): string {
+  if (!name) return fallback
+  const parts = name.trim().split(/\s+/)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+// Cor consistente do avatar por nome
+function getAvatarBgColor(str?: string): string {
+  if (!str) return 'bg-[#5B8C51]'
+  const colors = [
+    'bg-[#5B8C51]',
+    'bg-[#3F6B37]',
+    'bg-[#2A6F97]',
+    'bg-[#8F5B34]',
+    'bg-[#6B4E71]',
+    'bg-[#406E8E]',
+    'bg-[#4F772D]',
+    'bg-[#7F4F24]',
+  ]
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash + str.charCodeAt(i)) % colors.length
+  }
+  return colors[hash]
+}
+
 export default function Webdesk() {
   const { user } = useAuth()
   const isAdmin = isUserAdmin(user)
@@ -81,21 +189,26 @@ export default function Webdesk() {
   const { canAdd, canUpdate } = useModulePermission('webdesk')
 
   const [tickets, setTickets] = useState<WebdeskTicketModel[]>([])
+  const [repliesMap, setRepliesMap] = useState<Record<string, WebdeskReplyModel>>({}) // último reply de cada ticket
   const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
   const [search, setSearch] = useState('')
 
   // Filtros
+  const [filterMine, setFilterMine] = useState<'all' | 'created_by_me' | 'assigned_to_me'>('all')
   const [filterStatus, setFilterStatus] = useState<string>('todos')
   const [filterPriority, setFilterPriority] = useState<string>('todos')
-  const [filterMine, setFilterMine] = useState<'all' | 'created_by_me' | 'assigned_to_me'>('all')
 
-  // Listas auxiliares para abertura de chamado
-  const [departments, setDepartments] = useState<DepartmentModel[]>([])
-  const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
-  const [groups, setGroups] = useState<CollaboratorGroupModel[]>([])
+  // Chat ativo
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
+  const [activeTicket, setActiveTicket] = useState<WebdeskTicketModel | null>(null)
+  const [chatReplies, setChatReplies] = useState<WebdeskReplyModel[]>([])
+  const [loadingChat, setLoadingChat] = useState(false)
+  const [replyMessage, setReplyMessage] = useState('')
+  const [sendingReply, setSendingReply] = useState(false)
+  const [mobileShowChat, setMobileShowChat] = useState(false)
+  const [showTicketInfoPanel, setShowTicketInfoPanel] = useState(false)
 
-  // Modal Novo Chamado
+  // Modal Novo Chamado (Nova Conversa)
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newDesc, setNewDesc] = useState('')
@@ -107,73 +220,331 @@ export default function Webdesk() {
   const [targetCollaborator, setTargetCollaborator] = useState<string>('')
   const [targetDepartment, setTargetDepartment] = useState<string>('')
   const [targetGroup, setTargetGroup] = useState<string>('')
+  const [submittingNew, setSubmittingNew] = useState(false)
 
-  // Modal Detalhes & Acompanhamento
-  const [selectedTicket, setSelectedTicket] = useState<WebdeskTicketModel | null>(null)
-  const [replies, setReplies] = useState<WebdeskReplyModel[]>([])
-  const [loadingReplies, setLoadingReplies] = useState(false)
-  const [newReplyMessage, setNewReplyMessage] = useState('')
-  const [newReplyStatus, setNewReplyStatus] = useState<string>('')
-  const [sendingReply, setSendingReply] = useState(false)
+  // Dados auxiliares de destinatários
+  const [departments, setDepartments] = useState<DepartmentModel[]>([])
+  const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
+  const [groups, setGroups] = useState<CollaboratorGroupModel[]>([])
 
-  const loadData = async () => {
+  // Ref para auto-scroll no chat
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const scrollToBottom = (smooth = true) => {
+    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' })
+  }
+
+  // Carrega listagem principal e último reply de cada ticket
+  const loadTicketsAndLatestReplies = async (silent = false) => {
     try {
-      setLoading(true)
-      const [ticketsList, depts, collabs, grps] = await Promise.all([
+      if (!silent) setLoading(true)
+      const [ticketsList, allReplies] = await Promise.all([
         getWebdeskTickets(),
+        getAllRecentReplies(),
+      ])
+      setTickets(ticketsList)
+
+      // Monta mapa do último reply por ticket
+      const map: Record<string, WebdeskReplyModel> = {}
+      for (const rep of allReplies) {
+        if (!map[rep.ticket]) {
+          map[rep.ticket] = rep // ordenados por -created, o primeiro é o mais recente
+        }
+      }
+      setRepliesMap(map)
+
+      // Mantém activeTicket sincronizado se já houver um selecionado
+      if (selectedTicketId) {
+        const found = ticketsList.find((t) => t.id === selectedTicketId)
+        if (found) {
+          setActiveTicket(found)
+        }
+      }
+    } catch (err: any) {
+      if (!silent) {
+        toast({
+          title: 'Erro ao carregar chamados',
+          description: err.message || 'Falha ao buscar dados do Webdesk.',
+          variant: 'destructive',
+        })
+      }
+    } finally {
+      if (!silent) setLoading(false)
+    }
+  }
+
+  // Carrega departamentos, colaboradores e grupos para a abertura
+  const loadAuxData = async () => {
+    try {
+      const [depts, collabs, grps] = await Promise.all([
         getDepartments(),
         getCollaborators(),
         getCollaboratorGroups(),
       ])
-      setTickets(ticketsList)
       setDepartments(depts)
       setCollaborators(collabs)
       setGroups(grps)
-      if (depts.length > 0) setTargetDepartment(depts[0].id)
-      if (collabs.length > 0) setTargetCollaborator(collabs[0].id)
-      if (grps.length > 0) setTargetGroup(grps[0].id)
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao carregar dados do Webdesk',
-        description: err.message || 'Falha ao conectar com o servidor.',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
+      if (depts.length > 0 && !targetDepartment) setTargetDepartment(depts[0].id)
+      if (collabs.length > 0 && !targetCollaborator) setTargetCollaborator(collabs[0].id)
+      if (grps.length > 0 && !targetGroup) setTargetGroup(grps[0].id)
+    } catch {
+      /* ignore */
     }
   }
 
   useEffect(() => {
-    loadData()
+    loadTicketsAndLatestReplies()
+    loadAuxData()
   }, [])
 
-  // Carrega respostas ao abrir um chamado
-  const handleOpenTicket = async (ticket: WebdeskTicketModel) => {
-    setSelectedTicket(ticket)
-    setNewReplyStatus(ticket.status)
-    setNewReplyMessage('')
-    setLoadingReplies(true)
+  // Inscrições Realtime no PocketBase
+  useRealtime('webdesk_tickets', () => {
+    loadTicketsAndLatestReplies(true)
+  })
+
+  useRealtime('webdesk_replies', (event) => {
+    loadTicketsAndLatestReplies(true)
+    if (selectedTicketId && (event.record as any)?.ticket === selectedTicketId) {
+      loadChatReplies(selectedTicketId, true)
+    }
+  })
+
+  // Polling leve a cada 10s como fallback de segurança
+  useEffect(() => {
+    const timer = setInterval(() => {
+      loadTicketsAndLatestReplies(true)
+      if (selectedTicketId) {
+        loadChatReplies(selectedTicketId, true)
+      }
+    }, 10000)
+    return () => clearInterval(timer)
+  }, [selectedTicketId])
+
+  // Carrega mensagens do chamado selecionado
+  const loadChatReplies = async (ticketId: string, silent = false) => {
+    if (!silent) setLoadingChat(true)
     try {
-      const repList = await getTicketReplies(ticket.id)
-      setReplies(repList)
-    } catch (_) {
-      setReplies([])
+      const list = await getTicketReplies(ticketId)
+      setChatReplies(list)
+      setTimeout(() => scrollToBottom(!silent), 80)
+    } catch (err) {
+      console.error('Erro ao buscar mensagens do chat:', err)
     } finally {
-      setLoadingReplies(false)
+      if (!silent) setLoadingChat(false)
     }
   }
 
-  // Filtragem dos chamados
+  // Seleciona chamado para abrir no chat
+  const handleSelectTicket = (ticket: WebdeskTicketModel) => {
+    setSelectedTicketId(ticket.id)
+    setActiveTicket(ticket)
+    setMobileShowChat(true)
+    loadChatReplies(ticket.id)
+
+    // Se o usuário atual for o destinatário e o chamado estiver "Aberto",
+    // sugerir/atualizar transição sutil para "Em atendimento"
+    const userName = (user?.name || '').toLowerCase()
+    const isAssignedToUser =
+      ticket.assigned_name && userName && ticket.assigned_name.toLowerCase().includes(userName)
+    if (isAssignedToUser && ticket.status === 'Aberto') {
+      updateWebdeskTicket(ticket.id, {
+        status: 'Em atendimento',
+        updated_by_name: user?.name || user?.email || 'Colaborador',
+      })
+        .then(() => {
+          loadTicketsAndLatestReplies(true)
+        })
+        .catch(() => {})
+    }
+  }
+
+  // Ajusta altura do textarea dinamicamente (1 a 3 linhas)
+  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setReplyMessage(e.target.value)
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`
+    }
+  }
+
+  // Enviar mensagem no chat
+  const handleSendMessage = async (customMessage?: string, statusChange?: string) => {
+    const textToSend = (customMessage !== undefined ? customMessage : replyMessage).trim()
+    if (!activeTicket) return
+
+    if (!textToSend && !statusChange) return
+
+    try {
+      setSendingReply(true)
+      const authorName = user?.name || user?.email || 'Colaborador'
+      const authorEmail = user?.email || ''
+      const authorUser = user?.id
+
+      const createdReply = await addTicketReply({
+        ticket: activeTicket.id,
+        message: textToSend || `Status alterado para "${statusChange}".`,
+        author_name: authorName,
+        author_email: authorEmail,
+        author_user: authorUser,
+        status_changed_to: statusChange,
+      })
+
+      // Atualização otimista imediata na conversa
+      setChatReplies((prev) => [...prev, createdReply])
+      setReplyMessage('')
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto'
+      }
+
+      if (statusChange) {
+        setActiveTicket((prev) => (prev ? { ...prev, status: statusChange as TicketStatus } : null))
+      }
+
+      setTimeout(() => scrollToBottom(true), 60)
+      loadTicketsAndLatestReplies(true)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao enviar mensagem',
+        description: err.message || 'Falha ao registrar mensagem no chat.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingReply(false)
+    }
+  }
+
+  // Envio com tecla Enter (Shift+Enter quebra linha)
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      if (!sendingReply && replyMessage.trim()) {
+        handleSendMessage()
+      }
+    }
+  }
+
+  // Mudança rápida de status do chamado no header do chat
+  const handleQuickStatusChange = async (newStatus: TicketStatus) => {
+    if (!activeTicket || activeTicket.status === newStatus) return
+    const authorName = user?.name || user?.email || 'Colaborador'
+    try {
+      await addTicketReply({
+        ticket: activeTicket.id,
+        message: `Status do chamado alterado para "${newStatus}".`,
+        author_name: authorName,
+        author_email: user?.email || '',
+        author_user: user?.id,
+        status_changed_to: newStatus,
+      })
+      setActiveTicket({ ...activeTicket, status: newStatus })
+      loadChatReplies(activeTicket.id, true)
+      loadTicketsAndLatestReplies(true)
+      toast({
+        title: 'Status atualizado',
+        description: `Chamado ${activeTicket.ticket_number} agora está como "${newStatus}".`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao alterar status',
+        description: err.message || 'Não foi possível atualizar o status.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Criar nova conversa (novo chamado) e entrar no chat imediatamente
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTitle.trim()) {
+      toast({
+        title: 'Assunto obrigatório',
+        description: 'Informe o assunto / título da conversa.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      setSubmittingNew(true)
+      let assignedName = ''
+      let assignedCollabId: string | undefined
+      if (targetType === 'collaborator') {
+        const c = collaborators.find((col) => col.id === targetCollaborator)
+        assignedName = c ? c.name : ''
+        assignedCollabId = c ? c.id : undefined
+      } else if (targetType === 'department') {
+        const d = departments.find((dep) => dep.id === targetDepartment)
+        assignedName = d ? `Depto ${d.name}` : ''
+      } else if (targetType === 'group') {
+        const g = groups.find((grp) => grp.id === targetGroup)
+        assignedName = g ? `Grupo ${g.name}` : ''
+      }
+
+      const created = await createWebdeskTicket({
+        title: newTitle.trim(),
+        description: newDesc.trim(),
+        priority: newPriority,
+        category: newCategory,
+        target_type: targetType,
+        target_collaborator: targetType === 'collaborator' ? targetCollaborator : undefined,
+        target_department: targetType === 'department' ? targetDepartment : undefined,
+        target_group: targetType === 'group' ? targetGroup : undefined,
+        assigned_collaborator: assignedCollabId,
+        assigned_name: assignedName,
+        created_by_user: user?.id,
+        created_by_name: user?.name || user?.email || 'Colaborador',
+        created_by_email: user?.email || '',
+      })
+
+      // Se havia mensagem inicial, cria como primeiro reply ou usa a descrição
+      if (newDesc.trim()) {
+        await addTicketReply({
+          ticket: created.id,
+          message: newDesc.trim(),
+          author_name: user?.name || user?.email || 'Colaborador',
+          author_email: user?.email || '',
+          author_user: user?.id,
+        })
+      }
+
+      toast({
+        title: 'Conversa iniciada!',
+        description: `Chamado ${created.ticket_number} criado com sucesso.`,
+      })
+
+      setIsNewTicketOpen(false)
+      setNewTitle('')
+      setNewDesc('')
+
+      // Recarrega lista e entra no chat imediatamente
+      await loadTicketsAndLatestReplies(true)
+      handleSelectTicket(created)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao abrir conversa',
+        description: err.message || 'Falha ao registrar chamado.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingNew(false)
+    }
+  }
+
+  // Filtragem dos chamados / conversas
   const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
-      // Busca texto
+      // Busca textual
       if (search.trim()) {
         const q = search.trim().toLowerCase()
+        const lastReply = repliesMap[t.id]?.message?.toLowerCase() || ''
         const matches =
           t.ticket_number.toLowerCase().includes(q) ||
           t.title.toLowerCase().includes(q) ||
           (t.description && t.description.toLowerCase().includes(q)) ||
-          (t.created_by_name && t.created_by_name.toLowerCase().includes(q))
+          (t.created_by_name && t.created_by_name.toLowerCase().includes(q)) ||
+          (t.assigned_name && t.assigned_name.toLowerCase().includes(q)) ||
+          lastReply.includes(q)
         if (!matches) return false
       }
 
@@ -202,10 +573,22 @@ export default function Webdesk() {
 
       return true
     })
-  }, [tickets, search, filterStatus, filterPriority, filterMine, user])
+  }, [tickets, search, filterStatus, filterPriority, filterMine, user, repliesMap])
 
-  // Contagem para badges
-  const myAssignedCount = useMemo(() => {
+  // Contadores para as abas rápidas
+  const countMine = useMemo(() => {
+    const userEmail = user?.email?.toLowerCase() || ''
+    const userName = user?.name?.toLowerCase() || ''
+    return tickets.filter(
+      (t) =>
+        t.status !== 'Fechado' &&
+        t.status !== 'Resolvido' &&
+        (t.created_by_email?.toLowerCase() === userEmail ||
+          t.created_by_name?.toLowerCase().includes(userName)),
+    ).length
+  }, [tickets, user])
+
+  const countAssigned = useMemo(() => {
     const userName = user?.name?.toLowerCase() || ''
     if (!userName) return 0
     return tickets.filter(
@@ -216,401 +599,843 @@ export default function Webdesk() {
     ).length
   }, [tickets, user])
 
-  // Submeter novo chamado
-  const handleCreateTicket = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newTitle.trim()) {
-      toast({
-        title: 'Título obrigatório',
-        description: 'Informe o título do chamado.',
-        variant: 'destructive',
-      })
-      return
+  // Se nada foi selecionado e estamos em desktop, auto-seleciona a primeira conversa
+  useEffect(() => {
+    if (!selectedTicketId && filteredTickets.length > 0 && window.innerWidth >= 768) {
+      handleSelectTicket(filteredTickets[0])
     }
+  }, [filteredTickets.length, selectedTicketId])
 
-    try {
-      setSubmitting(true)
-      let assignedName = ''
-      if (targetType === 'collaborator') {
-        const c = collaborators.find((col) => col.id === targetCollaborator)
-        assignedName = c ? c.name : ''
-      } else if (targetType === 'department') {
-        const d = departments.find((dep) => dep.id === targetDepartment)
-        assignedName = d ? `Depto ${d.name}` : ''
-      } else if (targetType === 'group') {
-        const g = groups.find((grp) => grp.id === targetGroup)
-        assignedName = g ? `Grupo ${g.name}` : ''
-      }
-
-      const created = await createWebdeskTicket({
-        title: newTitle.trim(),
-        description: newDesc.trim(),
-        priority: newPriority,
-        category: newCategory,
-        target_type: targetType,
-        target_collaborator: targetType === 'collaborator' ? targetCollaborator : undefined,
-        target_department: targetType === 'department' ? targetDepartment : undefined,
-        target_group: targetType === 'group' ? targetGroup : undefined,
-        assigned_name: assignedName,
-        created_by_name: user?.name || user?.email || 'Colaborador',
-        created_by_email: user?.email || '',
-      })
-
-      toast({
-        title: 'Chamado aberto!',
-        description: `Ticket ${created.ticket_number} registrado com sucesso.`,
-      })
-      setIsNewTicketOpen(false)
-      setNewTitle('')
-      setNewDesc('')
-      loadData()
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao criar chamado',
-        description: err.message || 'Falha ao salvar ticket.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSubmitting(false)
+  // Verifica se a mensagem foi enviada pelo usuário logado
+  const isMessageFromCurrentUser = (rep: WebdeskReplyModel) => {
+    if (user?.id && rep.author_user && rep.author_user === user.id) return true
+    if (
+      user?.email &&
+      rep.author_email &&
+      rep.author_email.toLowerCase() === user.email.toLowerCase()
+    ) {
+      return true
     }
+    if (
+      user?.name &&
+      rep.author_name &&
+      rep.author_name.trim().toLowerCase() === user.name.trim().toLowerCase()
+    ) {
+      return true
+    }
+    return false
   }
 
-  // Enviar resposta / atualizar status
-  const handleSendReply = async () => {
-    if (!selectedTicket) return
-    if (!newReplyMessage.trim() && newReplyStatus === selectedTicket.status) {
-      toast({
-        title: 'Mensagem vazia',
-        description: 'Digite uma resposta ou altere o status do chamado.',
-        variant: 'destructive',
-      })
-      return
-    }
+  // Agrupa mensagens com divisores de dia estilo WhatsApp
+  const timelineWithDividers = useMemo(() => {
+    const items: Array<
+      | { type: 'divider'; label: string; key: string }
+      | { type: 'system'; reply: WebdeskReplyModel; key: string }
+      | { type: 'message'; reply: WebdeskReplyModel; isMe: boolean; key: string }
+    > = []
 
-    try {
-      setSendingReply(true)
-      const authorName = user?.name || user?.email || 'Colaborador'
-      await addTicketReply({
-        ticket: selectedTicket.id,
-        message: newReplyMessage.trim() || `Status alterado para "${newReplyStatus}".`,
-        author_name: authorName,
-        author_email: user?.email || '',
-        status_changed_to: newReplyStatus !== selectedTicket.status ? newReplyStatus : undefined,
-      })
+    let lastDay = ''
 
-      // Atualiza estado local
-      const repList = await getTicketReplies(selectedTicket.id)
-      setReplies(repList)
-      setNewReplyMessage('')
-
-      const updated = {
-        ...selectedTicket,
-        status: (newReplyStatus as TicketStatus) || selectedTicket.status,
+    chatReplies.forEach((rep, index) => {
+      const day = formatChatDayDivider(rep.created)
+      if (day && day !== lastDay) {
+        items.push({
+          type: 'divider',
+          label: day,
+          key: `div-${day}-${index}`,
+        })
+        lastDay = day
       }
-      setSelectedTicket(updated)
 
-      toast({
-        title: 'Interação registrada',
-        description: 'Sua resposta foi enviada com sucesso.',
-      })
-      loadData()
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao enviar resposta',
-        description: err.message || 'Falha ao registrar comentário.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSendingReply(false)
-    }
-  }
+      // Se a mensagem for puramente alteração de status ou nota de sistema
+      const isSystemStatusMessage =
+        Boolean(rep.status_changed_to) &&
+        (rep.message.startsWith('Status alterado para') ||
+          rep.message.startsWith('Status do chamado alterado') ||
+          rep.message.includes('alterou o status para'))
+
+      if (isSystemStatusMessage) {
+        items.push({
+          type: 'system',
+          reply: rep,
+          key: rep.id,
+        })
+      } else {
+        items.push({
+          type: 'message',
+          reply: rep,
+          isMe: isMessageFromCurrentUser(rep),
+          key: rep.id,
+        })
+      }
+    })
+
+    return items
+  }, [chatReplies, user])
 
   const getPriorityBadgeClass = (p: TicketPriority) => {
     switch (p) {
       case 'Urgente':
-        return 'bg-red-100 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-400'
+        return 'bg-red-100 text-red-700 border-red-300 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800'
       case 'Alta':
-        return 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400'
+        return 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
       case 'Média':
-        return 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400'
+        return 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800'
       default:
-        return 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400'
+        return 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
     }
   }
 
   const getStatusBadgeClass = (s: TicketStatus) => {
     switch (s) {
       case 'Aberto':
-        return 'bg-[#FEF3D6] text-[#8F6306] border-[#F2D786]'
+        return 'bg-[#FEF3D6] text-[#8F6306] border-[#F2D786] dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700'
       case 'Em atendimento':
-        return 'bg-[#E8EFFB] text-[#2952A3] border-[#B6D0F7]'
+        return 'bg-[#E8EFFB] text-[#2952A3] border-[#B6D0F7] dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-700'
       case 'Aguardando solicitante':
-        return 'bg-[#F2EDFB] text-[#6938B8] border-[#D4C3F3]'
+        return 'bg-[#F2EDFB] text-[#6938B8] border-[#D4C3F3] dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-700'
       case 'Resolvido':
-        return 'bg-[#E5F2E1] text-[#3F6B37] border-[#8FB887]'
+        return 'bg-[#E5F2E1] text-[#3F6B37] border-[#8FB887] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700'
       case 'Fechado':
-        return 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-zinc-800 dark:text-zinc-300'
+        return 'bg-gray-100 text-gray-700 border-gray-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700'
       default:
         return 'bg-gray-100 text-gray-700 border-gray-300'
     }
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-[#161D15] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.04)]">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <LifeBuoy className="h-6 w-6 text-[#5B8C51]" />
-            <h1 className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
-              Webdesk — Central de Chamados Internos
-            </h1>
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] max-h-[920px] bg-white dark:bg-[#151B14] rounded-3xl border border-[#DCE8D6] dark:border-[#2C3629] overflow-hidden shadow-[0_8px_30px_rgba(91,140,81,0.06)]">
+      {/* ========================================================
+          LAYOUT DE 2 COLUNAS (ESTILO WHATSAPP WEB)
+          Coluna Esquerda: Lista de Conversas
+          Coluna Direita: Área de Chat
+      ======================================================== */}
+      <div className="flex-1 flex overflow-hidden min-h-0">
+        {/* ====================================================
+            COLUNA ESQUERDA: LISTA DE CONVERSAS (CHATS)
+        ==================================================== */}
+        <div
+          className={`w-full md:w-[380px] lg:w-[420px] flex flex-col border-r border-[#DCE8D6] dark:border-[#2C3629] bg-[#F9FAF8] dark:bg-[#161D15] shrink-0 transition-all ${
+            mobileShowChat ? 'hidden md:flex' : 'flex'
+          }`}
+        >
+          {/* Header da Lista de Conversas */}
+          <div className="p-3.5 bg-white dark:bg-[#1A2218] border-b border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center font-bold shadow-xs">
+                <LifeBuoy className="h-5 w-5" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-serif italic font-bold text-base text-[#22301E] dark:text-[#E2ECE0] leading-tight">
+                  Webdesk Chat
+                </span>
+                <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  WhatsApp Interno da Fábrica
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {(isAdmin || canAdd) && (
+                <Button
+                  size="sm"
+                  onClick={() => setIsNewTicketOpen(true)}
+                  className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+                  title="Abrir nova conversa ou chamado interno"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Nova Conversa</span>
+                </Button>
+              )}
+            </div>
           </div>
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-1">
-            Abra e acompanhe solicitações técnicas, de manutenção, faturamento, TI e suporte entre
-            colaboradores, departamentos e grupos da fábrica.
-          </p>
+
+          {/* Campo de Busca */}
+          <div className="p-2.5 bg-white/70 dark:bg-[#1A2218]/70 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Pesquisar conversa ou mensagem..."
+                className="pl-9 h-9 text-xs rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Abas Rápidas estilo WhatsApp (Todos / Meus / Atribuídos) */}
+            <div className="flex items-center gap-1 mt-2 overflow-x-auto pb-0.5 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setFilterMine('all')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-all ${
+                  filterMine === 'all'
+                    ? 'bg-[#5B8C51] text-white shadow-2xs'
+                    : 'bg-[#EDF4E9] dark:bg-[#202C1E] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                }`}
+              >
+                Todas ({tickets.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMine('created_by_me')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-all ${
+                  filterMine === 'created_by_me'
+                    ? 'bg-[#5B8C51] text-white shadow-2xs'
+                    : 'bg-[#EDF4E9] dark:bg-[#202C1E] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                }`}
+              >
+                Abertas por mim {countMine > 0 && `(${countMine})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterMine('assigned_to_me')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-all flex items-center gap-1 ${
+                  filterMine === 'assigned_to_me'
+                    ? 'bg-[#5B8C51] text-white shadow-2xs'
+                    : 'bg-[#EDF4E9] dark:bg-[#202C1E] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                }`}
+              >
+                <span>Para mim</span>
+                {countAssigned > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-[#C76A5A] text-white font-bold">
+                    {countAssigned}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Filtros compactos adicionais (Status e Prioridade) */}
+            <div className="flex items-center gap-1.5 mt-2">
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="h-7 rounded-lg border-[#DCE8D6] dark:border-[#2C3629] text-[10px] bg-white dark:bg-[#20271E] flex-1">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6] text-xs">
+                  <SelectItem value="todos">Status: Todos</SelectItem>
+                  {STATUSES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {st}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterPriority} onValueChange={setFilterPriority}>
+                <SelectTrigger className="h-7 rounded-lg border-[#DCE8D6] dark:border-[#2C3629] text-[10px] bg-white dark:bg-[#20271E] flex-1">
+                  <SelectValue placeholder="Prioridade" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6] text-xs">
+                  <SelectItem value="todos">Prioridade: Todas</SelectItem>
+                  {PRIORITIES.map((pr) => (
+                    <SelectItem key={pr} value={pr}>
+                      {pr}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Lista de Chamados / Conversas */}
+          <div className="flex-1 overflow-y-auto divide-y divide-[#EDF4E9] dark:divide-[#20271E]">
+            {loading ? (
+              <div className="p-8 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                Carregando conversas...
+              </div>
+            ) : filteredTickets.length === 0 ? (
+              <div className="p-8 text-center space-y-2">
+                <MessageSquare className="h-8 w-8 text-[#8FB887] mx-auto opacity-70" />
+                <p className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                  Nenhuma conversa encontrada
+                </p>
+                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  {search
+                    ? 'Tente outros termos de busca.'
+                    : 'Inicie uma nova conversa clicando acima.'}
+                </p>
+              </div>
+            ) : (
+              filteredTickets.map((ticket) => {
+                const isSelected = selectedTicketId === ticket.id
+                const latestReply = repliesMap[ticket.id]
+                const lastTime = formatConversationListTime(latestReply?.created || ticket.created)
+                const lastPreview =
+                  latestReply?.message || ticket.description || 'Nenhuma mensagem recente'
+
+                // Destinatário ou Solicitante para avatar
+                const displayName = ticket.assigned_name || ticket.created_by_name || 'MRT'
+                const initials = getInitials(displayName)
+                const avatarBg = getAvatarBgColor(displayName)
+
+                const isResolved = ticket.status === 'Resolvido' || ticket.status === 'Fechado'
+
+                return (
+                  <div
+                    key={ticket.id}
+                    onClick={() => handleSelectTicket(ticket)}
+                    className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors relative ${
+                      isSelected
+                        ? 'bg-[#EBF4E7] dark:bg-[#1E291B] border-l-4 border-l-[#5B8C51]'
+                        : 'hover:bg-white/80 dark:hover:bg-[#1A2218]'
+                    }`}
+                  >
+                    {/* Monograma / Foto de Perfil */}
+                    <div
+                      className={`h-11 w-11 rounded-full ${avatarBg} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ring-2 ring-white dark:ring-[#161D15]`}
+                    >
+                      {initials}
+                    </div>
+
+                    {/* Conteúdo do Card estilo WhatsApp */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 mb-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-black/5 dark:bg-white/10 text-[#3F6B37] dark:text-[#8FC982] shrink-0">
+                            {ticket.ticket_number}
+                          </span>
+                          <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                            {ticket.title}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-[#8C9888] dark:text-[#7A8A77] shrink-0 whitespace-nowrap">
+                          {lastTime}
+                        </span>
+                      </div>
+
+                      {/* Destinatário & Categoria */}
+                      <div className="flex items-center gap-1 text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate mb-1">
+                        <span className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          {ticket.assigned_name || 'Geral'}
+                        </span>
+                        <span>•</span>
+                        <span className="truncate">{ticket.category}</span>
+                      </div>
+
+                      {/* Prévia da última mensagem com ícone de status */}
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] text-[#7A8874] dark:text-[#9AAB96] truncate flex items-center gap-1">
+                          {latestReply && isMessageFromCurrentUser(latestReply) && (
+                            <CheckCheck className="h-3 w-3 text-[#5B8C51] shrink-0 inline" />
+                          )}
+                          <span className="truncate">{lastPreview}</span>
+                        </p>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${getStatusBadgeClass(
+                              ticket.status,
+                            )}`}
+                          >
+                            {ticket.status}
+                          </span>
+                          {!isResolved && (
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${getPriorityBadgeClass(
+                                ticket.priority,
+                              )}`}
+                            >
+                              {ticket.priority[0]}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          {(isAdmin || canAdd) && (
-            <Button
-              onClick={() => setIsNewTicketOpen(true)}
-              className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-2 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-            >
-              <Plus className="h-4 w-4" />+ Novo Chamado
-            </Button>
+        {/* ====================================================
+            COLUNA DIREITA: TELA DE CONVERSA (CHAT ATIVO)
+        ==================================================== */}
+        <div
+          className={`flex-1 flex flex-col bg-[#EFEAE2] dark:bg-[#0D130C] relative overflow-hidden ${
+            !mobileShowChat ? 'hidden md:flex' : 'flex'
+          }`}
+          style={{
+            // Padrão de fundo estilo WhatsApp sutil
+            backgroundImage: `radial-gradient(currentColor 0.75px, transparent 0.75px)`,
+            backgroundSize: '16px 16px',
+            color: 'rgba(91, 140, 81, 0.08)',
+          }}
+        >
+          {activeTicket ? (
+            <>
+              {/* Header do Chat (Barra de Topo com Contato, Status e Ações) */}
+              <div className="h-16 px-4 bg-white/95 dark:bg-[#161D15]/95 backdrop-blur-md border-b border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3 shrink-0 z-10 shadow-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Botão Voltar no Mobile */}
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowChat(false)}
+                    className="p-1.5 -ml-1 rounded-xl text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#202C1E] md:hidden"
+                    aria-label="Voltar para lista de conversas"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+
+                  {/* Avatar do Chamado / Destinatário */}
+                  <div
+                    className={`h-10 w-10 rounded-full ${getAvatarBgColor(
+                      activeTicket.assigned_name || activeTicket.created_by_name,
+                    )} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}
+                  >
+                    {getInitials(activeTicket.assigned_name || activeTicket.created_by_name)}
+                  </div>
+
+                  {/* Informações Principais */}
+                  <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs sm:text-sm text-[#22301E] dark:text-[#E2ECE0] truncate">
+                        {activeTicket.title}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#8FC982] shrink-0">
+                        {activeTicket.ticket_number}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                      <span>Destinatário: </span>
+                      <strong className="text-[#22301E] dark:text-[#E2ECE0] truncate font-medium">
+                        {activeTicket.assigned_name || 'Geral'}
+                      </strong>
+                      <span>•</span>
+                      <span>Solicitado por: {activeTicket.created_by_name}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Status + Ações Rápidas */}
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Dropdown de Mudança Rápida de Status */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={`text-xs font-bold px-2.5 py-1 rounded-xl border flex items-center gap-1.5 transition-all ${getStatusBadgeClass(
+                          activeTicket.status,
+                        )} hover:opacity-90`}
+                      >
+                        <span>{activeTicket.status}</span>
+                        <ChevronLeft className="h-3 w-3 -rotate-90 opacity-60" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs w-48"
+                    >
+                      <DropdownMenuLabel className="text-[10px] uppercase font-bold text-[#6E7A68]">
+                        Mudar Status do Chamado
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {STATUSES.map((st) => (
+                        <DropdownMenuItem
+                          key={st}
+                          onClick={() => handleQuickStatusChange(st)}
+                          className="flex items-center justify-between text-xs cursor-pointer"
+                        >
+                          <span>{st}</span>
+                          {activeTicket.status === st && (
+                            <Check className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {/* Botão de Informações do Chamado */}
+                  <button
+                    type="button"
+                    onClick={() => setShowTicketInfoPanel(!showTicketInfoPanel)}
+                    title="Detalhes do Chamado"
+                    className={`p-2 rounded-xl border transition-all ${
+                      showTicketInfoPanel
+                        ? 'bg-[#5B8C51] text-white border-[#5B8C51]'
+                        : 'bg-white dark:bg-[#20271E] border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Painel Retrátil de Detalhes do Chamado (Drawer no topo da conversa) */}
+              {showTicketInfoPanel && (
+                <div className="bg-white/95 dark:bg-[#1A2218]/95 border-b border-[#DCE8D6] dark:border-[#2C3629] p-4 text-xs animate-fade-in z-10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-xs uppercase text-[#5B8C51] tracking-wider flex items-center gap-1.5">
+                      <Tag className="h-3.5 w-3.5" /> Detalhes da Solicitação
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowTicketInfoPanel(false)}
+                      className="text-[#6E7A68] hover:text-[#22301E]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                    <div className="p-2 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
+                      <span className="text-[10px] text-[#6E7A68] block">Categoria</span>
+                      <strong className="text-xs text-[#22301E] dark:text-[#E2ECE0]">
+                        {activeTicket.category}
+                      </strong>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
+                      <span className="text-[10px] text-[#6E7A68] block">Prioridade</span>
+                      <strong className="text-xs text-[#22301E] dark:text-[#E2ECE0]">
+                        {activeTicket.priority}
+                      </strong>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
+                      <span className="text-[10px] text-[#6E7A68] block">Aberto em</span>
+                      <strong className="text-xs text-[#22301E] dark:text-[#E2ECE0]">
+                        {new Date(activeTicket.created).toLocaleDateString('pt-BR')}
+                      </strong>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
+                      <span className="text-[10px] text-[#6E7A68] block">Destinatário</span>
+                      <strong className="text-xs text-[#22301E] dark:text-[#E2ECE0] truncate block">
+                        {activeTicket.assigned_name || 'Geral'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {activeTicket.description && (
+                    <div className="p-2.5 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
+                      <span className="text-[10px] font-bold uppercase text-[#5B8C51] block mb-0.5">
+                        Descrição Inicial:
+                      </span>
+                      <p className="text-xs text-[#22301E] dark:text-[#E2ECE0] whitespace-pre-wrap leading-relaxed">
+                        {activeTicket.description}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ====================================================
+                  ÁREA DE MENSAGENS / BOLHAS DE CHAT
+              ==================================================== */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+                {/* Banner de início do chamado */}
+                <div className="flex justify-center my-2">
+                  <div className="bg-[#FFF4D4] dark:bg-[#2A2315] text-[#855B09] dark:text-[#E6C687] text-[11px] px-3.5 py-1.5 rounded-xl border border-[#F2DE9C] dark:border-[#4A3B20] text-center shadow-2xs max-w-md">
+                    🔒 Conversa interna iniciada para <strong>{activeTicket.ticket_number}</strong>.
+                    Todas as mensagens ficam registradas no histórico de atendimento da fábrica.
+                  </div>
+                </div>
+
+                {/* Descrição inicial como mensagem pinada caso não haja replies */}
+                {chatReplies.length === 0 && activeTicket.description && (
+                  <div className="flex justify-start">
+                    <div className="max-w-[85%] sm:max-w-[70%] bg-white dark:bg-[#1E251C] text-[#22301E] dark:text-[#E2ECE0] rounded-2xl rounded-tl-xs p-3.5 shadow-xs border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                      <div className="flex items-center justify-between gap-3 text-[11px]">
+                        <span className="font-bold text-[#5B8C51]">
+                          {activeTicket.created_by_name || 'Solicitante'}
+                        </span>
+                        <span className="text-[10px] text-[#8C9888]">
+                          {formatChatTime(activeTicket.created)}
+                        </span>
+                      </div>
+                      <p className="text-xs whitespace-pre-wrap leading-relaxed">
+                        {activeTicket.description}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Linha do Tempo com Divisores e Mensagens */}
+                {loadingChat ? (
+                  <div className="p-8 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                    Carregando mensagens...
+                  </div>
+                ) : (
+                  timelineWithDividers.map((item) => {
+                    // Divisor de Dia estilo WhatsApp ("Hoje", "Ontem", "15 de abril")
+                    if (item.type === 'divider') {
+                      return (
+                        <div key={item.key} className="flex justify-center my-3">
+                          <span className="bg-white/90 dark:bg-[#20271E]/90 text-[#6E7A68] dark:text-[#9AAB96] text-[10px] font-semibold px-3 py-1 rounded-full uppercase tracking-wider shadow-2xs border border-[#DCE8D6]/60 dark:border-[#2C3629]/60">
+                            {item.label}
+                          </span>
+                        </div>
+                      )
+                    }
+
+                    // Mensagem de Sistema Centralizada (ex.: Status alterado para Em atendimento)
+                    if (item.type === 'system') {
+                      return (
+                        <div key={item.key} className="flex justify-center my-2">
+                          <div className="bg-[#E8EFFB] dark:bg-[#1B2533] text-[#2952A3] dark:text-[#9EC0F7] text-[11px] px-3.5 py-1 rounded-full border border-[#B6D0F7] dark:border-[#2C3E5A] text-center shadow-2xs flex items-center gap-1.5">
+                            <Sparkles className="h-3 w-3 shrink-0" />
+                            <span>{item.reply.message}</span>
+                            <span className="text-[9px] opacity-70 ml-1">
+                              {formatChatTime(item.reply.created)}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    // Bolha de Mensagem Padrão
+                    const { reply, isMe } = item
+
+                    return (
+                      <div
+                        key={item.key}
+                        className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3 shadow-xs transition-all relative ${
+                            isMe
+                              ? 'bg-[#5B8C51] text-white rounded-tr-xs shadow-[0_2px_8px_rgba(91,140,81,0.2)]'
+                              : 'bg-white dark:bg-[#1E251C] text-[#22301E] dark:text-[#E2ECE0] rounded-tl-xs border border-[#DCE8D6] dark:border-[#2C3629]'
+                          }`}
+                        >
+                          {/* Autor da mensagem (exibe para outros usuários ou em grupo) */}
+                          {!isMe && (
+                            <div className="text-[11px] font-bold text-[#5B8C51] dark:text-[#8FC982] mb-0.5">
+                              {reply.author_name}
+                            </div>
+                          )}
+
+                          {/* Conteúdo da mensagem */}
+                          <p className="text-xs sm:text-[13px] whitespace-pre-wrap leading-relaxed break-words">
+                            {reply.message}
+                          </p>
+
+                          {/* Se houve mudança de status associada */}
+                          {reply.status_changed_to && (
+                            <div
+                              className={`mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md inline-block ${
+                                isMe
+                                  ? 'bg-black/15 text-white/90'
+                                  : 'bg-[#EDF4E9] dark:bg-[#253022] text-[#3F6B37] dark:text-[#8FC982]'
+                              }`}
+                            >
+                              Status: {reply.status_changed_to}
+                            </div>
+                          )}
+
+                          {/* Rodapé da bolha: Hora + Ticks estilo WhatsApp */}
+                          <div
+                            className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${
+                              isMe ? 'text-white/80' : 'text-[#8C9888] dark:text-[#7A8A77]'
+                            }`}
+                          >
+                            <span>{formatChatTime(reply.created)}</span>
+                            {isMe && <CheckCheck className="h-3.5 w-3.5 text-white/90 inline" />}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* ====================================================
+                  BARRA FIXA EMBAIXO: CAMPO DE MENSAGEM ESTILO WHATSAPP
+              ==================================================== */}
+              <div className="p-3 bg-white/95 dark:bg-[#161D15]/95 backdrop-blur-md border-t border-[#DCE8D6] dark:border-[#2C3629] shrink-0 z-10">
+                <div className="flex items-end gap-2 max-w-5xl mx-auto">
+                  {/* Textarea que cresce de 1 a 3 linhas */}
+                  <div className="flex-1 relative bg-[#F4F8F2] dark:bg-[#20271E] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] focus-within:border-[#5B8C51] focus-within:ring-2 focus-within:ring-[#5B8C51]/20 transition-all p-1.5 flex items-end">
+                    <textarea
+                      ref={textareaRef}
+                      value={replyMessage}
+                      onChange={handleTextareaChange}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Mensagem (Enter para enviar, Shift+Enter quebra linha)..."
+                      rows={1}
+                      disabled={sendingReply}
+                      className="w-full bg-transparent border-none focus:outline-none resize-none text-xs sm:text-[13px] text-[#22301E] dark:text-[#E2ECE0] max-h-28 px-2 py-1 leading-relaxed placeholder:text-[#8C9888]"
+                    />
+                  </div>
+
+                  {/* Botão de Enviar com Ícone de Avião / Paper Plane */}
+                  <Button
+                    type="button"
+                    onClick={() => handleSendMessage()}
+                    disabled={sendingReply || !replyMessage.trim()}
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center justify-center shrink-0 shadow-[0_2px_10px_rgba(91,140,81,0.3)] transition-all disabled:opacity-40 disabled:shadow-none"
+                    title="Enviar mensagem (Enter)"
+                  >
+                    {sendingReply ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4 fill-white" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            // Nenhum chamado selecionado (Placeholder de boas-vindas estilo WhatsApp Web)
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
+              <div className="h-20 w-20 rounded-full bg-[#5B8C51]/15 text-[#5B8C51] flex items-center justify-center shadow-inner">
+                <LifeBuoy className="h-10 w-10 stroke-[1.75]" />
+              </div>
+              <div className="max-w-md space-y-1">
+                <h2 className="font-serif italic font-bold text-xl text-[#22301E] dark:text-[#E2ECE0]">
+                  Webdesk — WhatsApp Interno MRT Busmar
+                </h2>
+                <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] leading-relaxed">
+                  Envie mensagens instantâneas e acompanhe chamados técnicos, manutenção,
+                  faturamento e demandas operacionais com colaboradores e departamentos.
+                </p>
+              </div>
+
+              {(isAdmin || canAdd) && (
+                <Button
+                  onClick={() => setIsNewTicketOpen(true)}
+                  className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 shadow-xs"
+                >
+                  <Plus className="h-4 w-4" /> Iniciar Nova Conversa
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </div>
 
-      {/* Barra de Filtros & Busca */}
-      <div className="bg-white dark:bg-[#161D15] rounded-2xl p-4 border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Campo Busca */}
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E7A68]" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por número, título ou solicitante..."
-            className="pl-10 h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs"
-          />
-        </div>
-
-        {/* Filtros em Linha */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Meus chamados vs Atribuídos */}
-          <div className="flex items-center p-1 rounded-xl bg-[#EDF4E9] dark:bg-[#202C1E] border border-[#8FB887]/40 text-xs">
-            <button
-              type="button"
-              onClick={() => setFilterMine('all')}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
-                filterMine === 'all'
-                  ? 'bg-[#5B8C51] text-white shadow-2xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMine('created_by_me')}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
-                filterMine === 'created_by_me'
-                  ? 'bg-[#5B8C51] text-white shadow-2xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              Abertos por mim
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMine('assigned_to_me')}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition-all flex items-center gap-1.5 ${
-                filterMine === 'assigned_to_me'
-                  ? 'bg-[#5B8C51] text-white shadow-2xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              <span>Atribuídos a mim</span>
-              {myAssignedCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#C76A5A] text-white font-bold">
-                  {myAssignedCount}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Filtro Status */}
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="h-9 w-36 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="todos">Status: Todos</SelectItem>
-              {STATUSES.map((st) => (
-                <SelectItem key={st} value={st}>
-                  {st}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* Filtro Prioridade */}
-          <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="h-9 w-36 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
-              <SelectValue placeholder="Prioridade" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="todos">Prioridade: Todas</SelectItem>
-              {PRIORITIES.map((pr) => (
-                <SelectItem key={pr} value={pr}>
-                  {pr}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Lista de Chamados */}
-      {loading ? (
-        <div className="p-16 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-[#5B8C51]" />
-          Carregando chamados...
-        </div>
-      ) : filteredTickets.length === 0 ? (
-        <div className="bg-white dark:bg-[#161D15] rounded-3xl p-12 border border-[#DCE8D6] dark:border-[#2C3629] text-center space-y-3">
-          <LifeBuoy className="h-10 w-10 text-[#8FB887] mx-auto" />
-          <h3 className="font-semibold text-sm text-[#22301E] dark:text-[#E2ECE0]">
-            Nenhum chamado encontrado
-          </h3>
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-md mx-auto">
-            {search || filterStatus !== 'todos' || filterPriority !== 'todos'
-              ? 'Tente remover os filtros ou mudar os termos de busca.'
-              : 'Clique em "+ Novo Chamado" para abrir uma solicitação interna.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredTickets.map((ticket) => {
-            const createdDate = ticket.created
-              ? new Date(ticket.created).toLocaleDateString('pt-BR', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-              : ''
-
-            return (
-              <div
-                key={ticket.id}
-                onClick={() => handleOpenTicket(ticket)}
-                className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.04)] hover:shadow-md hover:border-[#8FB887] cursor-pointer transition-all flex flex-col justify-between space-y-4 group"
-              >
-                <div>
-                  {/* Cabeçalho do Card */}
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#232B21]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-lg bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#8FC982]">
-                        {ticket.ticket_number}
-                      </span>
-                      <span className="text-[10px] font-semibold text-[#6E7A68] dark:text-[#9AAB96] truncate">
-                        {ticket.category}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getPriorityBadgeClass(
-                        ticket.priority,
-                      )}`}
-                    >
-                      {ticket.priority}
-                    </span>
-                  </div>
-
-                  {/* Título & Descrição */}
-                  <div className="mt-3">
-                    <h3
-                      className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] group-hover:text-[#3F6B37] transition-colors line-clamp-1"
-                      title={ticket.title}
-                    >
-                      {ticket.title}
-                    </h3>
-                    <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-1 line-clamp-2 min-h-[32px]">
-                      {ticket.description || 'Sem descrição detalhada.'}
-                    </p>
-                  </div>
-
-                  {/* Destinatário & Solicitante */}
-                  <div className="mt-3 pt-3 border-t border-[#EDF4E9] dark:border-[#232B21] space-y-1 text-xs">
-                    <div className="flex items-center justify-between text-[#6E7A68] dark:text-[#9AAB96]">
-                      <span className="flex items-center gap-1.5">
-                        <User className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        Solicitante:
-                      </span>
-                      <strong className="text-[#22301E] dark:text-[#E2ECE0] truncate max-w-[130px]">
-                        {ticket.created_by_name || 'Desconhecido'}
-                      </strong>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[#6E7A68] dark:text-[#9AAB96]">
-                      <span className="flex items-center gap-1.5">
-                        <ArrowRight className="h-3.5 w-3.5 text-[#2952A3]" />
-                        Destinatário:
-                      </span>
-                      <span className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate max-w-[130px]">
-                        {ticket.assigned_name || 'Geral'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rodapé: Status + Data */}
-                <div className="pt-3 border-t border-[#EDF4E9] dark:border-[#232B21] flex items-center justify-between text-xs">
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(
-                      ticket.status,
-                    )}`}
-                  >
-                    {ticket.status}
-                  </span>
-
-                  <span className="text-[10px] text-[#A0ACA0] dark:text-[#6E7A68] flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {createdDate}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Modal Novo Chamado */}
+      {/* ========================================================
+          MODAL DE NOVA CONVERSA / ABERTURA DE CHAMADO
+      ======================================================== */}
       <Dialog open={isNewTicketOpen} onOpenChange={setIsNewTicketOpen}>
         <DialogContent className="max-w-lg rounded-3xl p-6 border-[#DCE8D6] dark:border-[#2C3629]">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-2">
               <LifeBuoy className="h-5 w-5 text-[#5B8C51]" />
-              Abertura de Chamado Interno
+              Nova Conversa / Chamado Interno
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-              Preencha os detalhes da solicitação e direcione ao colaborador, departamento ou grupo
-              responsável.
+              Escolha para quem deseja direcionar a conversa, defina o assunto e já entre no chat.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateTicket} className="space-y-4 pt-2">
+            {/* Destinatário (Tipo + Seletor) */}
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                Para quem é esta conversa?
+              </Label>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTargetType('department')}
+                  className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
+                    targetType === 'department'
+                      ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#8FC982]'
+                      : 'border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  Departamento
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTargetType('collaborator')}
+                  className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
+                    targetType === 'collaborator'
+                      ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#8FC982]'
+                      : 'border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  Colaborador
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTargetType('group')}
+                  className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
+                    targetType === 'group'
+                      ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#8FC982]'
+                      : 'border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <Users2 className="h-3.5 w-3.5" />
+                  Grupo
+                </button>
+              </div>
+
+              {/* Seletor do destinatário */}
+              {targetType === 'department' && (
+                <Select value={targetDepartment} onValueChange={setTargetDepartment}>
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+                    <SelectValue placeholder="Selecione o departamento" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {targetType === 'collaborator' && (
+                <Select value={targetCollaborator} onValueChange={setTargetCollaborator}>
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+                    <SelectValue placeholder="Selecione o colaborador" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {collaborators.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} {c.department ? `(${c.department})` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {targetType === 'group' && (
+                <Select value={targetGroup} onValueChange={setTargetGroup}>
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
+                    <SelectValue placeholder="Selecione o grupo" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {groups.map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            {/* Assunto / Título */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                Título da Solicitação *
+                Assunto da Conversa *
               </Label>
               <Input
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Ex.: Troca de consumíveis laser, liberação de crédito OS-102..."
+                placeholder="Ex.: Liberação de crédito OS-104, troca de bico laser, manutenção..."
                 className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs"
                 required
               />
@@ -625,7 +1450,7 @@ export default function Webdesk() {
                   value={newCategory}
                   onValueChange={(val: TicketCategory) => setNewCategory(val)}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -646,7 +1471,7 @@ export default function Webdesk() {
                   value={newPriority}
                   onValueChange={(val: TicketPriority) => setNewPriority(val)}
                 >
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -660,296 +1485,44 @@ export default function Webdesk() {
               </div>
             </div>
 
-            {/* Destinatário (Tipo + Seletor) */}
-            <div className="space-y-2 pt-2 border-t border-[#EDF4E9] dark:border-[#232B21]">
-              <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                Destinatário do Chamado
-              </Label>
-
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTargetType('department')}
-                  className={`p-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
-                    targetType === 'department'
-                      ? 'bg-[#EDF4E9] border-[#8FB887] text-[#3F6B37]'
-                      : 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
-                  }`}
-                >
-                  <Building2 className="h-3.5 w-3.5" />
-                  Departamento
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTargetType('collaborator')}
-                  className={`p-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
-                    targetType === 'collaborator'
-                      ? 'bg-[#EDF4E9] border-[#8FB887] text-[#3F6B37]'
-                      : 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
-                  }`}
-                >
-                  <User className="h-3.5 w-3.5" />
-                  Colaborador
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTargetType('group')}
-                  className={`p-2 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all ${
-                    targetType === 'group'
-                      ? 'bg-[#EDF4E9] border-[#8FB887] text-[#3F6B37]'
-                      : 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
-                  }`}
-                >
-                  <Users2 className="h-3.5 w-3.5" />
-                  Grupo
-                </button>
-              </div>
-
-              {/* Seletor específico com base no tipo */}
-              {targetType === 'department' && (
-                <Select value={targetDepartment} onValueChange={setTargetDepartment}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-                    <SelectValue placeholder="Selecione o departamento" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {departments.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-
-              {targetType === 'collaborator' && (
-                <Select value={targetCollaborator} onValueChange={setTargetCollaborator}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-                    <SelectValue placeholder="Selecione o colaborador" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {collaborators.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} {c.department ? `(${c.department})` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-
-              {targetType === 'group' && (
-                <Select value={targetGroup} onValueChange={setTargetGroup}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-                    <SelectValue placeholder="Selecione o grupo" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {groups.map((g) => (
-                      <SelectItem key={g.id} value={g.id}>
-                        {g.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-
+            {/* Primeira mensagem da conversa */}
             <div className="space-y-1.5 pt-2 border-t border-[#EDF4E9] dark:border-[#232B21]">
               <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                Descrição Detalhada
+                Primeira Mensagem / Descrição
               </Label>
               <Textarea
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="Descreva o problema, necessidade ou dúvida com o máximo de informações..."
-                rows={4}
-                className="rounded-xl border-[#DCE8D6] text-xs"
+                placeholder="Digite a mensagem inicial para já abrir a conversa..."
+                rows={3}
+                className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs"
               />
             </div>
 
-            <DialogFooter className="pt-3 border-t border-[#EDF4E9]">
+            <DialogFooter className="pt-3 border-t border-[#EDF4E9] dark:border-[#232B21]">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setIsNewTicketOpen(false)}
                 className="h-9 px-4 rounded-xl text-xs"
-                disabled={submitting}
+                disabled={submittingNew}
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs"
-                disabled={submitting}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex items-center gap-1.5"
+                disabled={submittingNew}
               >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-                Abrir Chamado
+                {submittingNew ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                Iniciar Conversa
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal Detalhes & Timeline de Respostas */}
-      <Dialog
-        open={Boolean(selectedTicket)}
-        onOpenChange={(open) => !open && setSelectedTicket(null)}
-      >
-        <DialogContent className="max-w-2xl rounded-3xl p-6 border-[#DCE8D6] dark:border-[#2C3629] max-h-[90vh] flex flex-col">
-          {selectedTicket && (
-            <>
-              <DialogHeader className="pb-3 border-b border-[#EDF4E9] dark:border-[#232B21]">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-sm px-2.5 py-0.5 rounded-lg bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#8FC982]">
-                      {selectedTicket.ticket_number}
-                    </span>
-                    <span
-                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeClass(
-                        selectedTicket.status,
-                      )}`}
-                    >
-                      {selectedTicket.status}
-                    </span>
-                  </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${getPriorityBadgeClass(
-                      selectedTicket.priority,
-                    )}`}
-                  >
-                    Prioridade {selectedTicket.priority}
-                  </span>
-                </div>
-
-                <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-[#E2ECE0] text-left mt-2">
-                  {selectedTicket.title}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-[#6E7A68] text-left">
-                  Aberto em{' '}
-                  {new Date(selectedTicket.created).toLocaleDateString('pt-BR', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}{' '}
-                  por <strong>{selectedTicket.created_by_name}</strong> · Destinatário:{' '}
-                  <strong>{selectedTicket.assigned_name || 'Geral'}</strong>
-                </DialogDescription>
-              </DialogHeader>
-
-              {/* Corpo de Mensagens & Timeline */}
-              <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
-                {/* Mensagem Inicial da Abertura */}
-                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1E251C] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
-                    Descrição Inicial do Solicitante:
-                  </span>
-                  <p className="text-xs text-[#22301E] dark:text-[#E2ECE0] whitespace-pre-wrap leading-relaxed">
-                    {selectedTicket.description || 'Sem detalhes fornecidos na abertura.'}
-                  </p>
-                </div>
-
-                {/* Respostas Anteriores */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-[#6E7A68] uppercase tracking-wider">
-                    Histórico de Interações ({replies.length})
-                  </h4>
-
-                  {loadingReplies ? (
-                    <div className="p-4 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                      Carregando histórico...
-                    </div>
-                  ) : replies.length === 0 ? (
-                    <p className="text-xs text-[#A0ACA0] italic text-center py-2">
-                      Nenhuma resposta registrada ainda.
-                    </p>
-                  ) : (
-                    replies.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="p-3.5 rounded-2xl bg-white dark:bg-[#182017] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                            {rep.author_name}
-                          </span>
-                          <span className="text-[#A0ACA0] text-[10px]">
-                            {new Date(rep.created).toLocaleDateString('pt-BR', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#556350] dark:text-[#A7B6A4] whitespace-pre-wrap leading-relaxed">
-                          {rep.message}
-                        </p>
-                        {rep.status_changed_to && (
-                          <span className="inline-block text-[10px] font-medium text-[#2952A3] bg-[#E8EFFB] px-2 py-0.5 rounded-md">
-                            Alterou o status para: {rep.status_changed_to}
-                          </span>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Formulário de Resposta / Mudança de Status */}
-              <div className="pt-3 border-t border-[#EDF4E9] dark:border-[#232B21] space-y-3">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-                  <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                    Adicionar Resposta / Alterar Status
-                  </Label>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-[#6E7A68]">Status do Chamado:</span>
-                    <Select value={newReplyStatus} onValueChange={setNewReplyStatus}>
-                      <SelectTrigger className="h-8 w-44 rounded-xl border-[#DCE8D6] text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {STATUSES.map((st) => (
-                          <SelectItem key={st} value={st}>
-                            {st}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <Textarea
-                    value={newReplyMessage}
-                    onChange={(e) => setNewReplyMessage(e.target.value)}
-                    placeholder="Digite sua resposta ou atualização de atendimento..."
-                    rows={2}
-                    className="rounded-xl border-[#DCE8D6] text-xs flex-1"
-                  />
-                  <Button
-                    type="button"
-                    onClick={handleSendReply}
-                    disabled={sendingReply}
-                    className="h-auto px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs flex flex-col items-center justify-center gap-1"
-                  >
-                    {sendingReply ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Send className="h-4 w-4" />
-                        <span>Enviar</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
         </DialogContent>
       </Dialog>
     </div>

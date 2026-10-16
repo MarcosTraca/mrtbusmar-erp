@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth, formatDisplayName } from '@/hooks/use-auth'
 import { useTheme } from '@/hooks/use-theme'
+import { useRealtime } from '@/hooks/use-realtime'
 import {
   LayoutDashboard,
   Users,
@@ -52,32 +53,34 @@ export default function Layout() {
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
 
   // Badge de chamados do Webdesk
-  useEffect(() => {
-    let active = true
-    const fetchBadge = async () => {
-      try {
-        const email = user?.email || ''
-        const filter = email
-          ? `(status = 'Aberto' || status = 'Em atendimento' || status = 'Aguardando solicitante') && (created_by_email = '${email}' || assigned_name ~ '${user?.name || ''}')`
-          : `(status = 'Aberto' || status = 'Em atendimento')`
-        const list = await pb.collection('webdesk_tickets').getList(1, 1, {
-          filter,
-          fields: 'id',
-        })
-        if (active) {
-          setPendingWebdeskCount(list.totalItems)
-        }
-      } catch {
-        /* intentionally ignored */
-      }
+  const fetchBadge = async () => {
+    try {
+      const email = user?.email || ''
+      const filter = email
+        ? `(status = 'Aberto' || status = 'Em atendimento' || status = 'Aguardando solicitante') && (created_by_email = '${email}' || assigned_name ~ '${user?.name || ''}')`
+        : `(status = 'Aberto' || status = 'Em atendimento')`
+      const list = await pb.collection('webdesk_tickets').getList(1, 1, {
+        filter,
+        fields: 'id',
+        requestKey: null,
+      })
+      setPendingWebdeskCount(list.totalItems)
+    } catch {
+      /* intentionally ignored */
     }
+  }
+
+  useEffect(() => {
     fetchBadge()
     const timer = setInterval(fetchBadge, 30000)
     return () => {
-      active = false
       clearInterval(timer)
     }
   }, [user?.email, user?.name])
+
+  // Realtime para badge refletir novas mensagens e chamados na hora
+  useRealtime('webdesk_tickets', () => fetchBadge(), Boolean(user))
+  useRealtime('webdesk_replies', () => fetchBadge(), Boolean(user))
 
   const handleSignOut = () => {
     signOut()
