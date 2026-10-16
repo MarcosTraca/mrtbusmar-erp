@@ -131,6 +131,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {proposal.order_responsible}
               </p>
             )}
+            <p className="text-[11px] text-gray-700">
+              <strong className="text-gray-900">Condição de Frete:</strong>{' '}
+              {proposal.frete === 'CIF'
+                ? 'CIF — Por conta da contratada'
+                : 'FOB — Por conta do contratante (cliente)'}
+            </p>
           </div>
         </div>
 

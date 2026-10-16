@@ -126,6 +126,7 @@ export function OrdemServicoForm() {
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState<string>('')
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
   const [invoiceType, setInvoiceType] = useState<string>('Beneficiamento de Material')
+  const [frete, setFrete] = useState<'FOB' | 'CIF' | string>('FOB')
   const [notes, setNotes] = useState<string>('')
 
   // Itens da OS
@@ -207,6 +208,7 @@ export function OrdemServicoForm() {
           setPurchaseOrderNumber(rec.purchase_order_number || '')
           setInvoiceNumber(rec.invoice_number || '')
           setInvoiceType(rec.invoice_type || 'Beneficiamento de Material')
+          setFrete(rec.frete || 'FOB')
           setNotes(rec.notes || rec.description || '')
 
           if (rec.items && Array.isArray(rec.items) && rec.items.length > 0) {
@@ -233,6 +235,7 @@ export function OrdemServicoForm() {
           setOfficialNumber(nextInfo.number)
           setOrderSeq(nextInfo.seq)
           setOrderYear(nextInfo.year)
+          setFrete('FOB')
           setOrderResponsible(user?.name || user?.email || 'MRT Busmar')
         }
       } catch (err: any) {
@@ -286,6 +289,7 @@ export function OrdemServicoForm() {
       if (found.purchase_order_number) setPurchaseOrderNumber(found.purchase_order_number)
       if (found.invoice_number) setInvoiceNumber(found.invoice_number)
       if (found.invoice_type) setInvoiceType(found.invoice_type)
+      if (found.frete) setFrete(found.frete)
       if (found.notes) setNotes(found.notes)
       if (Array.isArray(found.items) && found.items.length > 0) {
         setItems(found.items as ProposalItem[])
@@ -575,6 +579,7 @@ export function OrdemServicoForm() {
         purchase_order_number: purchaseOrderNumber.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
+        frete,
         items,
         total: totalAmount,
         installments_data: installments,
@@ -679,6 +684,7 @@ export function OrdemServicoForm() {
             order_responsible: orderResponsible,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
+            frete,
             notes,
             items,
             installments_data: installments,
@@ -1027,6 +1033,63 @@ export function OrdemServicoForm() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Campo de Frete CIF / FOB com descrições ao lado */}
+          <div className="pt-2 border-t border-[#EDF4E9]">
+            <Label className="text-xs font-semibold text-[#22301E] block mb-2">
+              Condição de Frete (Transporte) *
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label
+                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                  frete === 'FOB'
+                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="order_frete"
+                  value="FOB"
+                  checked={frete === 'FOB'}
+                  onChange={() => setFrete('FOB')}
+                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                    FOB
+                    <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
+                      Padrão
+                    </span>
+                  </span>
+                  <p className="text-xs text-[#556350]">
+                    Transporte por conta do contratante (cliente)
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                  frete === 'CIF'
+                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="order_frete"
+                  value="CIF"
+                  checked={frete === 'CIF'}
+                  onChange={() => setFrete('CIF')}
+                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#22301E]">CIF</span>
+                  <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
+                </div>
+              </label>
             </div>
           </div>
         </div>

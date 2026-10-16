@@ -144,6 +144,12 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 <span className="font-semibold">Responsável:</span>{' '}
                 {order.order_responsible || order.responsible || 'MRT Busmar'}
               </p>
+              <p className="text-gray-700">
+                <span className="font-semibold">Frete:</span>{' '}
+                {order.frete === 'CIF'
+                  ? 'CIF — Por conta da contratada'
+                  : 'FOB — Por conta do contratante (cliente)'}
+              </p>
             </div>
           </div>
         </div>

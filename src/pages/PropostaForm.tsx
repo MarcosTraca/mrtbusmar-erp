@@ -138,6 +138,7 @@ export default function PropostaForm() {
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceType, setInvoiceType] = useState('Venda de Mercadoria')
+  const [frete, setFrete] = useState<'FOB' | 'CIF' | string>('FOB')
 
   // 3. Itens discriminados
   const [items, setItems] = useState<ProposalItem[]>([])
@@ -222,6 +223,7 @@ export default function PropostaForm() {
             setPurchaseOrderNumber(prop.purchase_order_number || '')
             setInvoiceNumber(prop.invoice_number || '')
             setInvoiceType(prop.invoice_type || 'Venda de Mercadoria')
+            setFrete(prop.frete || 'FOB')
             setNotes(prop.notes || '')
 
             // Avaliação
@@ -276,6 +278,7 @@ export default function PropostaForm() {
         setCommercialStatus('Em Elaboração')
         setAuthorizationStatus('Autorizado à Vista')
         setInvoiceType('Venda de Mercadoria')
+        setFrete('FOB')
         setOrderResponsible(user?.name || '')
 
         if (deps?.pms && deps.pms.length > 0) {
@@ -621,6 +624,7 @@ export default function PropostaForm() {
         purchase_order_number: purchaseOrderNumber.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
+        frete,
         items,
         total: totalAmount,
         installments_data: installments,
@@ -718,6 +722,7 @@ export default function PropostaForm() {
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
+      frete,
       notes,
       items,
       id: id || proposalRecord?.id || 'nova',
@@ -751,6 +756,7 @@ export default function PropostaForm() {
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
+      frete,
       notes,
       items,
       id: id || proposalRecord?.id || 'nova',
@@ -802,6 +808,7 @@ export default function PropostaForm() {
             order_responsible: orderResponsible,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
+            frete,
             notes,
             items,
             installments_data: installments,
@@ -1288,6 +1295,63 @@ export default function PropostaForm() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Campo de Frete CIF / FOB com descrições explicativas */}
+          <div className="pt-2 border-t border-[#EDF4E9]">
+            <Label className="text-xs font-semibold text-[#22301E] block mb-2">
+              Condição de Frete (Transporte) *
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label
+                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                  frete === 'FOB'
+                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="frete"
+                  value="FOB"
+                  checked={frete === 'FOB'}
+                  onChange={() => setFrete('FOB')}
+                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                    FOB
+                    <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
+                      Padrão
+                    </span>
+                  </span>
+                  <p className="text-xs text-[#556350]">
+                    Transporte por conta do contratante (cliente)
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                  frete === 'CIF'
+                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="frete"
+                  value="CIF"
+                  checked={frete === 'CIF'}
+                  onChange={() => setFrete('CIF')}
+                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#22301E]">CIF</span>
+                  <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
+                </div>
+              </label>
             </div>
           </div>
         </div>

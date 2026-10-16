@@ -62,6 +62,7 @@ export interface ServiceProposalModel extends RecordModel {
   purchase_order_number?: string
   invoice_number?: string
   invoice_type?: string
+  frete?: 'FOB' | 'CIF' | string
   proposal_seq?: number
   proposal_year?: number
   rating?: number
@@ -504,6 +505,7 @@ export function buildProposalMessageBody(
       (proposal.order_responsible
         ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
         : '') +
+      `🚚 *Frete:* ${proposal.frete === 'CIF' ? 'CIF — Por conta da contratada' : 'FOB — Por conta do cliente'}\n` +
       `\n*Itens e Serviços:*\n${itemsText}\n\n` +
       `💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +

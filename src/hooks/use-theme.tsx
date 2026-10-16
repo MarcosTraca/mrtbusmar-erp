@@ -56,7 +56,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, primaryColor)
   }, [primaryColor])
 
-  // Carrega configuração de cor da empresa e preferência do usuário logado
+  // Carrega configuração de cor da empresa e preferência do usuário logado, além de ouvir realtime
   useEffect(() => {
     let mounted = true
     async function initSettings() {
@@ -96,8 +96,24 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     initSettings()
+
+    // Subscrição em tempo real para mudanças na empresa (troca de cor ou logo por outros usuários/abas)
+    const unsubscribePromise = pb.collection('company_profile').subscribe('*', (e) => {
+      if (!mounted) return
+      if (e.action === 'create' || e.action === 'update') {
+        const rec = e.record as any
+        if (rec.primary_color) {
+          setPrimaryColorState(rec.primary_color)
+          setColorSource(rec.color_source || 'custom')
+          applyThemePrimaryColor(rec.primary_color)
+          localStorage.setItem(LOCAL_STORAGE_COLOR_KEY, rec.primary_color)
+        }
+      }
+    })
+
     return () => {
       mounted = false
+      unsubscribePromise.then((unsub) => unsub()).catch(() => {})
     }
   }, [])
 

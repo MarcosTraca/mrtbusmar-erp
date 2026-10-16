@@ -40,6 +40,7 @@ export interface ServiceOrderModel extends RecordModel {
   purchase_order_number?: string
   invoice_number?: string
   invoice_type?: string
+  frete?: 'FOB' | 'CIF' | string
   order_seq?: number
   order_year?: number
   ref_proposal_number?: string

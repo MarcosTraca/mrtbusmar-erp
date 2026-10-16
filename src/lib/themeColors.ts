@@ -258,13 +258,59 @@ export function applyThemePrimaryColor(hex: string) {
   root.style.setProperty('--primary-hover', `${hoverHsl.h} ${hoverHsl.s}% ${hoverHsl.l}%`)
 
   // Cores de acento suave (fundos de badges, botões secundários)
-  const softHsl = { ...hsl, s: Math.min(hsl.s, 40), l: 94 }
-  const softDarkHsl = { ...hsl, s: Math.min(hsl.s, 30), l: 20 }
+  const softHsl = { ...hsl, s: Math.min(hsl.s, 35), l: 94 }
+  const softDarkHsl = { ...hsl, s: Math.min(hsl.s, 30), l: 22 }
+  const borderHsl = { ...hsl, s: Math.min(hsl.s, 25), l: 86 }
+  const borderDarkHsl = { ...hsl, s: Math.min(hsl.s, 20), l: 28 }
+
+  root.style.setProperty('--mrt-soft', `${softHsl.h} ${softHsl.s}% ${softHsl.l}%`)
+  root.style.setProperty('--mrt-soft-dark', `${softDarkHsl.h} ${softDarkHsl.s}% ${softDarkHsl.l}%`)
+  root.style.setProperty('--mrt-border', `${borderHsl.h} ${borderHsl.s}% ${borderHsl.l}%`)
+  root.style.setProperty(
+    '--mrt-border-dark',
+    `${borderDarkHsl.h} ${borderDarkHsl.s}% ${borderDarkHsl.l}%`,
+  )
 
   // Armazena valor raw hex no CSS var para inline styles se necessário
   root.style.setProperty('--mrt-primary-hex', hex)
-  root.style.setProperty(
-    '--mrt-primary-hover-hex',
-    rgbToHex(Math.max(0, rgb.r - 20), Math.max(0, rgb.g - 20), Math.max(0, rgb.b - 20)),
+  const hoverHex = rgbToHex(
+    Math.max(0, rgb.r - 28),
+    Math.max(0, rgb.g - 28),
+    Math.max(0, rgb.b - 28),
   )
+  root.style.setProperty('--mrt-primary-hover-hex', hoverHex)
+
+  // Injeta ou atualiza folha de estilos dinâmica para cobrir regras de classes arbitrárias
+  let dynamicStyleEl = document.getElementById('mrt-dynamic-theme-style') as HTMLStyleElement | null
+  if (!dynamicStyleEl) {
+    dynamicStyleEl = document.createElement('style')
+    dynamicStyleEl.id = 'mrt-dynamic-theme-style'
+    document.head.appendChild(dynamicStyleEl)
+  }
+
+  // Sobrescreve as classes com a cor primária dinâmica com especificidade adequada
+  dynamicStyleEl.textContent = `
+    /* Sobrescrita dinâmica da cor primária do sistema */
+    .bg-\\[\\#5B8C51\\] {
+      background-color: ${hex} !important;
+    }
+    .hover\\:bg-\\[\\#3F6B37\\]:hover {
+      background-color: ${hoverHex} !important;
+    }
+    .text-\\[\\#5B8C51\\] {
+      color: ${hex} !important;
+    }
+    .hover\\:text-\\[\\#3F6B37\\]:hover {
+      color: ${hoverHex} !important;
+    }
+    .border-\\[\\#5B8C51\\] {
+      border-color: ${hex} !important;
+    }
+    .ring-\\[\\#5B8C51\\] {
+      --tw-ring-color: ${hex} !important;
+    }
+    .focus\\:ring-\\[\\#5B8C51\\]:focus {
+      --tw-ring-color: ${hex} !important;
+    }
+  `
 }
