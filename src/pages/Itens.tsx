@@ -49,11 +49,11 @@ export default function Itens() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
         <div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-            Itens, Peças e Serviços
+            Produtos e Serviços
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">
-            Controle de estoque de matérias-primas (chapas, tubos) e catálogo de serviços de corte &
-            dobra.
+            Controle de estoque de matérias-primas (chapas, tubos), produtos e catálogo de serviços
+            de corte & dobra.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export default function Itens() {
           <Link to="/itens/novo">
             <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
               <Plus className="h-4 w-4" />
-              Cadastrar Novo Item
+              Cadastrar Novo Produto/Serviço
             </Button>
           </Link>
         )}
@@ -73,7 +73,7 @@ export default function Itens() {
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="Buscar por nome do item ou observações..."
+            placeholder="Buscar por nome do produto/serviço ou observações..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-sm placeholder:text-[#6E7A68]"
@@ -117,16 +117,16 @@ export default function Itens() {
           <div className="py-16 text-center px-4">
             <Package className="h-10 w-10 text-[#8FB887] mx-auto mb-3" />
             <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
-              Nenhum item encontrado
+              Nenhum produto ou serviço encontrado
             </h3>
             <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
               {search || categoryFilter !== 'Todos'
-                ? 'Nenhum item corresponde aos filtros selecionados.'
+                ? 'Nenhum produto ou serviço corresponde aos filtros selecionados.'
                 : 'Cadastre sua primeira chapa, tubo, produto ou serviço de corte & dobra.'}
             </p>
             <Link to="/itens/novo">
               <Button className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold">
-                + Cadastrar Primeiro Item
+                + Cadastrar Primeiro Produto/Serviço
               </Button>
             </Link>
           </div>
@@ -137,7 +137,7 @@ export default function Itens() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                    <th className="py-4 px-6 font-semibold">Nome do Item</th>
+                    <th className="py-4 px-6 font-semibold">Nome do Produto/Serviço</th>
                     <th className="py-4 px-4 font-semibold">Categoria</th>
                     <th className="py-4 px-4 font-semibold">Estoque Atual</th>
                     <th className="py-4 px-4 font-semibold">Preço Unitário</th>

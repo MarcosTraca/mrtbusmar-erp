@@ -265,7 +265,7 @@ export default function Webdesk() {
       if (!silent) {
         toast({
           title: 'Erro ao carregar chamados',
-          description: err.message || 'Falha ao buscar dados do Webdesk.',
+          description: err.message || 'Falha ao buscar dados do Webchat MRT.',
           variant: 'destructive',
         })
       }
@@ -727,10 +727,10 @@ export default function Webdesk() {
               </div>
               <div className="flex flex-col">
                 <span className="font-serif italic font-bold text-base text-[#22301E] dark:text-[#E2ECE0] leading-tight">
-                  Webdesk Chat
+                  Webchat MRT
                 </span>
                 <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
-                  WhatsApp Interno da Fábrica
+                  Central de Chamadas Internas
                 </span>
               </div>
             </div>
@@ -1296,7 +1296,7 @@ export default function Webdesk() {
               </div>
               <div className="max-w-md space-y-1">
                 <h2 className="font-serif italic font-bold text-xl text-[#22301E] dark:text-[#E2ECE0]">
-                  Webdesk — WhatsApp Interno MRT Busmar
+                  Webchat MRT — Central de Chamadas Internas
                 </h2>
                 <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] leading-relaxed">
                   Envie mensagens instantâneas e acompanhe chamados técnicos, manutenção,

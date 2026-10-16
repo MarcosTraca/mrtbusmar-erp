@@ -111,8 +111,8 @@ export default function Busca() {
             Digite para pesquisar em toda a empresa
           </h3>
           <p className="text-xs text-[#6E7A68] max-w-sm mx-auto">
-            A busca consulta simultaneamente a base de clientes industriais e o catálogo de itens e
-            estoque.
+            A busca consulta simultaneamente a base de clientes industriais e o catálogo de
+            produtos, serviços e estoque.
           </p>
         </div>
       ) : loading ? (
@@ -139,7 +139,7 @@ export default function Busca() {
               className="rounded-xl px-5 text-xs font-semibold data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white"
             >
               <Package className="h-4 w-4 mr-1.5" />
-              Itens & Serviços ({items.length})
+              Produtos e Serviços ({items.length})
             </TabsTrigger>
           </TabsList>
 
@@ -208,11 +208,11 @@ export default function Busca() {
             )}
           </TabsContent>
 
-          {/* Aba Itens */}
+          {/* Aba Produtos e Serviços */}
           <TabsContent value="itens" className="space-y-3 mt-0">
             {items.length === 0 ? (
               <div className="bg-white rounded-3xl p-8 border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
-                Nenhum item ou serviço encontrado para "{query}".
+                Nenhum produto ou serviço encontrado para "{query}".
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

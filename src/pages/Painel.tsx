@@ -203,7 +203,7 @@ export default function Painel() {
           className="group bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#6E7A68]">Itens Cadastrados</span>
+            <span className="text-xs font-semibold text-[#6E7A68]">Produtos e Serviços</span>
             <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
               <Package className="h-5 w-5" />
             </div>
@@ -414,7 +414,7 @@ export default function Painel() {
               to="/itens"
               className="text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center justify-center gap-1"
             >
-              Ver todos os itens em estoque <ChevronRight className="h-3.5 w-3.5" />
+              Ver todos os produtos e serviços em estoque <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>

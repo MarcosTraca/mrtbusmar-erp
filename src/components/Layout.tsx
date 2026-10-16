@@ -113,12 +113,12 @@ export default function Layout() {
     { key: 'financeiro', name: 'Financeiro', path: '/financeiro', icon: DollarSign },
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
-    { key: 'itens', name: 'Itens', path: '/itens', icon: Package },
+    { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
       key: 'webdesk',
-      name: 'Webdesk',
+      name: 'Webchat MRT',
       path: '/webdesk',
       icon: LifeBuoy,
       badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
@@ -171,9 +171,9 @@ export default function Layout() {
       return 'Cadastro de Colaboradores'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
     if (path.startsWith('/formas-pagamento')) return 'Cadastro de Formas de Pagamento'
-    if (path.startsWith('/itens/novo')) return 'Novo Item'
-    if (path.startsWith('/itens/')) return 'Editar Item'
-    if (path.startsWith('/itens')) return 'Cadastro de Itens'
+    if (path.startsWith('/itens/novo')) return 'Novo Produto/Serviço'
+    if (path.startsWith('/itens/')) return 'Editar Produto/Serviço'
+    if (path.startsWith('/itens')) return 'Cadastro de Produtos e Serviços'
     if (path.startsWith('/movimentacoes/novo')) return 'Nova Movimentação'
     if (path.startsWith('/movimentacoes/')) return 'Detalhe da Movimentação'
     if (path.startsWith('/movimentacoes')) return 'Movimentações de Estoque & Atendimento'
@@ -181,7 +181,7 @@ export default function Layout() {
     if (path.startsWith('/minha-empresa')) return 'Minha Empresa'
     if (path.startsWith('/dizeres')) return 'Dizeres dos Documentos'
     if (path.startsWith('/grupos')) return 'Grupos de Colaboradores'
-    if (path.startsWith('/webdesk')) return 'Webdesk — Central de Chamados Internos'
+    if (path.startsWith('/webdesk')) return 'Webchat MRT — Central de Chamadas Internas'
     if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
     if (path.startsWith('/permissoes')) return 'Permissões de Acesso'
     return 'MRT Busmar'
@@ -206,6 +206,8 @@ export default function Layout() {
   const isFinanceiroClientView =
     location.pathname.startsWith('/financeiro') &&
     new URLSearchParams(location.search).has('client')
+  // Webchat MRT: oculta os atalhos "+ Novo Cliente" e "+ Novo Produto/Serviço" do cabeçalho global
+  const isWebdeskPage = location.pathname.startsWith('/webdesk')
 
   return (
     <div className="min-h-screen flex bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]">
@@ -433,12 +435,13 @@ export default function Layout() {
               )}
           </div>
 
-          {/* Atalhos Rápidos: Novo Cliente & Novo Item */}
+          {/* Atalhos Rápidos: Novo Cliente & Novo Produto/Serviço */}
           {!isClienteFormPage &&
             !isClientesListPage &&
             !isPropostasListPage &&
             !isOrdensListPage &&
-            !isFinanceiroClientView && (
+            !isFinanceiroClientView &&
+            !isWebdeskPage && (
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                 {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
                   <Link to="/clientes/novo">
@@ -460,7 +463,7 @@ export default function Layout() {
                       className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Novo</span> Item
+                      <span className="hidden sm:inline">Novo</span> Produto/Serviço
                     </Button>
                   </Link>
                 )}

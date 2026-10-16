@@ -222,7 +222,7 @@ export default function Grupos() {
           </div>
           <p className="text-xs text-[#6E7A68] mt-1">
             Organize colaboradores em comitês, squads ou equipes transversais para concessão de
-            permissões e direcionamento de chamados no Webdesk.
+            permissões e direcionamento de chamados no Webchat MRT.
           </p>
         </div>
 

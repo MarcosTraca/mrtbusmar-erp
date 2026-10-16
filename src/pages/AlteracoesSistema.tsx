@@ -61,11 +61,11 @@ const MODULE_OPTIONS = [
   'Financeiro',
   'Ordens de Serviço',
   'Propostas de Serviço',
-  'Itens',
+  'Produtos e Serviços',
   'Movimentações',
   'Busca',
   'Permissões',
-  'Webdesk',
+  'Webchat MRT',
   'Minha Empresa',
 ]
 

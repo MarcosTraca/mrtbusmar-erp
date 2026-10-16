@@ -95,7 +95,7 @@ export const MODULE_MENUS: ModuleDefinition[] = [
   },
   {
     key: 'itens',
-    name: 'Itens',
+    name: 'Produtos e Serviços',
     path: '/itens',
     description:
       'Permite gerenciar catálogo de produtos, matérias-primas, insumos, serviços e estoque.',
@@ -144,10 +144,10 @@ export const MODULE_MENUS: ModuleDefinition[] = [
   },
   {
     key: 'webdesk',
-    name: 'Webdesk',
+    name: 'Webchat MRT',
     path: '/webdesk',
     description:
-      'Central de chamados e solicitações internas entre colaboradores, departamentos e grupos.',
+      'Central de chamadas e solicitações internas entre colaboradores, departamentos e grupos.',
   },
 ]
 
@@ -157,11 +157,11 @@ export const APP_MENUS = [
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },
   { key: 'propostas', name: 'Propostas de Serviço (PS)', path: '/propostas' },
-  { key: 'itens', name: 'Itens de Catálogo / Estoque', path: '/itens' },
+  { key: 'itens', name: 'Produtos e Serviços (Catálogo / Estoque)', path: '/itens' },
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'dizeres', name: 'Dizeres dos Documentos', path: '/dizeres' },
-  { key: 'webdesk', name: 'Webdesk (Chamados Internos)', path: '/webdesk' },
+  { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Produção (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
