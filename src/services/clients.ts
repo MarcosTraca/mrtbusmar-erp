@@ -1,12 +1,36 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 
-export type AttachmentCategory = 'Nota Fiscal' | 'XML' | 'Boleto' | 'Outro'
+export type AttachmentCategory =
+  | 'Contrato Social'
+  | 'Ficha Serasa'
+  | 'Outros'
+  // Compatibilidade legada para registros antigos:
+  | 'Nota Fiscal'
+  | 'XML'
+  | 'Boleto'
+  | 'Outro'
 
 export interface AttachmentMeta {
   fileName: string
   category: AttachmentCategory
   uploadedAt?: string
+}
+
+/**
+ * Normaliza qualquer categoria legada para as 3 categorias oficiais atuais:
+ * Nota Fiscal -> Contrato Social
+ * XML -> Ficha Serasa
+ * Boleto / Outro -> Outros
+ */
+export function normalizeAttachmentCategory(
+  cat?: string,
+): 'Contrato Social' | 'Ficha Serasa' | 'Outros' {
+  if (!cat) return 'Outros'
+  const c = cat.trim().toLowerCase()
+  if (c === 'contrato social' || c === 'nota fiscal') return 'Contrato Social'
+  if (c === 'ficha serasa' || c === 'serasa' || c === 'xml') return 'Ficha Serasa'
+  return 'Outros'
 }
 
 export interface ClientModel extends RecordModel {
@@ -36,6 +60,8 @@ export interface ClientModel extends RecordModel {
   release_date?: string
   responsible_name?: string
   responsible_user?: string
+  payment_term?: string
+  approved_credit?: number
   expand?: {
     seller?: {
       id: string

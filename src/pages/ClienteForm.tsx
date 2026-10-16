@@ -19,12 +19,12 @@ import {
   X,
   Search,
   Loader2,
-  FileSpreadsheet,
-  FileCode,
   CheckCircle2,
   XCircle,
-  Calendar,
   ShieldCheck,
+  CreditCard,
+  Edit2,
+  Plus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,10 +51,23 @@ import {
   updateClient,
   deleteClient,
   getClientAttachmentUrl,
+  normalizeAttachmentCategory,
   type ClientModel,
   type AttachmentCategory,
   type AttachmentMeta,
 } from '@/services/clients'
+import {
+  getPaymentMethods,
+  type PaymentMethodModel,
+  formatPaymentMethodLabel,
+} from '@/services/paymentMethods'
+import {
+  getClientNotes,
+  createClientNote,
+  updateClientNote,
+  deleteClientNote,
+  type ClientNoteModel,
+} from '@/services/clientNotes'
 import {
   formatCnpj,
   formatCep,
@@ -125,6 +138,11 @@ export default function ClienteForm() {
   const [responsibleName, setResponsibleName] = useState<string>('')
   const [responsibleUserId, setResponsibleUserId] = useState<string>('')
 
+  // Condições de Pagamento & Crédito Aprovado (quando faturamento liberado)
+  const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [paymentTerm, setPaymentTerm] = useState<string>('')
+  const [approvedCredit, setApprovedCredit] = useState<string>('')
+
   // 1. Dados Principais (PJ ou PF)
   const [name, setName] = useState('')
   const [cnpj, setCnpj] = useState('')
@@ -163,14 +181,24 @@ export default function ClienteForm() {
   // 6. Fiscal
   const [invoiceEmail, setInvoiceEmail] = useState('')
 
-  // 7. Observações
+  // 7. Observações (Lista interativa de observações internas com CRUD)
   const [notes, setNotes] = useState('')
+  const [clientNotesList, setClientNotesList] = useState<ClientNoteModel[]>([])
+  const [loadingNotes, setLoadingNotes] = useState(false)
+  const [noteModalOpen, setNoteModalOpen] = useState(false)
+  const [editingNote, setEditingNote] = useState<ClientNoteModel | null>(null)
+  const [noteContentInput, setNoteContentInput] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+  const [deleteNoteModalOpen, setDeleteNoteModalOpen] = useState(false)
+  const [noteToDelete, setNoteToDelete] = useState<ClientNoteModel | null>(null)
+  const [deletingNote, setDeletingNote] = useState(false)
 
   // 9. Anexos e documentos
   const [existingAttachments, setExistingAttachments] = useState<string[]>([])
   const [attachmentsMeta, setAttachmentsMeta] = useState<AttachmentMeta[]>([])
   const [stagedFiles, setStagedFiles] = useState<StagedAttachment[]>([])
-  const [defaultNewCategory, setDefaultNewCategory] = useState<AttachmentCategory>('Nota Fiscal')
+  const [defaultNewCategory, setDefaultNewCategory] =
+    useState<AttachmentCategory>('Contrato Social')
   const [clientRecord, setClientRecord] = useState<ClientModel | null>(null)
 
   // Erros de validação
@@ -188,6 +216,31 @@ export default function ClienteForm() {
       }
     }
   }, [isEditing, user, currentLoggedUserName])
+
+  // Carregar formas de pagamento disponíveis
+  useEffect(() => {
+    getPaymentMethods()
+      .then((methods) => {
+        setPaymentMethodsList(methods)
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar formas de pagamento:', err)
+      })
+  }, [])
+
+  // Carregar observações internas do cliente (se já salvo)
+  const refreshNotes = (clientId: string) => {
+    if (!clientId) return
+    setLoadingNotes(true)
+    getClientNotes(clientId)
+      .then((data) => {
+        setClientNotesList(data)
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar observações:', err)
+      })
+      .finally(() => setLoadingNotes(false))
+  }
 
   // Carregar dados do cliente em modo edição
   useEffect(() => {
@@ -210,6 +263,12 @@ export default function ClienteForm() {
         setBillingReleased(Boolean(c.billing_released))
         setReleaseResponsible(c.release_responsible || '')
         setReleaseDate(c.release_date || '')
+        setPaymentTerm(c.payment_term || '')
+        setApprovedCredit(
+          c.approved_credit !== undefined && c.approved_credit !== null
+            ? String(c.approved_credit)
+            : '',
+        )
 
         // Responsável pelo cadastro
         const initialResp =
@@ -242,7 +301,7 @@ export default function ClienteForm() {
         const rawFiles = c.attachments || []
         setExistingAttachments(rawFiles)
 
-        // Parse dos metadados de anexos existentes
+        // Parse dos metadados de anexos existentes (e normalização das categorias para as novas)
         let parsedMeta: AttachmentMeta[] = []
         if (c.attachments_meta) {
           if (Array.isArray(c.attachments_meta)) {
@@ -255,7 +314,15 @@ export default function ClienteForm() {
             }
           }
         }
+        // Normaliza categorias legadas
+        parsedMeta = parsedMeta.map((m) => ({
+          ...m,
+          category: normalizeAttachmentCategory(m.category),
+        }))
         setAttachmentsMeta(parsedMeta)
+
+        // Carrega observações vinculadas
+        refreshNotes(c.id)
       })
       .catch((err) => {
         console.error('Erro ao carregar cliente:', err)
@@ -426,15 +493,128 @@ export default function ClienteForm() {
     )
   }
 
-  const getExistingCategory = (fileName: string): AttachmentCategory => {
+  const getExistingCategory = (fileName: string): 'Contrato Social' | 'Ficha Serasa' | 'Outros' => {
     const meta = attachmentsMeta.find((m) => m.fileName === fileName)
-    if (meta) return meta.category
+    if (meta) return normalizeAttachmentCategory(meta.category)
     const lower = fileName.toLowerCase()
-    if (lower.endsWith('.xml')) return 'XML'
-    if (lower.includes('boleto')) return 'Boleto'
-    if (lower.includes('nfe') || lower.includes('danfe') || lower.includes('nota'))
-      return 'Nota Fiscal'
-    return 'Outro'
+    if (lower.includes('contrato') || lower.includes('social') || lower.includes('estatuto')) {
+      return 'Contrato Social'
+    }
+    if (lower.includes('serasa') || lower.includes('spc') || lower.endsWith('.xml')) {
+      return 'Ficha Serasa'
+    }
+    return 'Outros'
+  }
+
+  // Operações de Observações Internas (Item 7)
+  const openNewNoteModal = () => {
+    setEditingNote(null)
+    setNoteContentInput('')
+    setNoteModalOpen(true)
+  }
+
+  const openEditNoteModal = (noteItem: ClientNoteModel) => {
+    setEditingNote(noteItem)
+    setNoteContentInput(noteItem.content || '')
+    setNoteModalOpen(true)
+  }
+
+  const handleSaveNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!noteContentInput.trim()) {
+      toast({
+        title: 'Observação vazia',
+        description: 'Digite o conteúdo da observação antes de salvar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingNote(true)
+    try {
+      if (editingNote) {
+        await updateClientNote(editingNote.id, noteContentInput.trim())
+        toast({
+          title: 'Observação salva',
+          description: 'A anotação interna foi atualizada com sucesso.',
+        })
+      } else {
+        if (!id || id === 'novo') {
+          // Cliente ainda não foi salvo no banco: salvar na memória temporária/campo notes
+          const nowStr = new Date().toLocaleString('pt-BR')
+          const author = currentLoggedUserName
+          const header = `[${nowStr} · ${author}]:`
+          setNotes((prev) =>
+            prev
+              ? `${prev}\n\n${header}\n${noteContentInput.trim()}`
+              : `${header}\n${noteContentInput.trim()}`,
+          )
+          toast({
+            title: 'Observação adicionada',
+            description: 'A anotação foi inserida e será gravada com o cadastro do cliente.',
+          })
+          setNoteModalOpen(false)
+          setNoteContentInput('')
+          setSavingNote(false)
+          return
+        }
+
+        await createClientNote({
+          client: id,
+          content: noteContentInput.trim(),
+          author_name: currentLoggedUserName,
+          author_user: user?.id,
+        })
+        toast({
+          title: 'Observação criada',
+          description: 'Nova anotação interna registrada com sucesso.',
+        })
+      }
+
+      setNoteModalOpen(false)
+      setNoteContentInput('')
+      if (id && id !== 'novo') {
+        refreshNotes(id)
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar observação',
+        description: err?.message || 'Falha ao persistir a anotação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  const confirmDeleteNote = (noteItem: ClientNoteModel) => {
+    setNoteToDelete(noteItem)
+    setDeleteNoteModalOpen(true)
+  }
+
+  const handleDeleteNote = async () => {
+    if (!noteToDelete) return
+    setDeletingNote(true)
+    try {
+      await deleteClientNote(noteToDelete.id)
+      toast({
+        title: 'Observação excluída',
+        description: 'A anotação interna foi removida.',
+      })
+      setDeleteNoteModalOpen(false)
+      setNoteToDelete(null)
+      if (id && id !== 'novo') {
+        refreshNotes(id)
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao excluir observação',
+        description: err?.message || 'Não foi possível remover a anotação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingNote(false)
+    }
   }
 
   const validate = () => {
@@ -493,6 +673,10 @@ export default function ClienteForm() {
     const finalResponsibleName = responsibleName || currentLoggedUserName
     const finalResponsibleUserId = responsibleUserId || user?.id || undefined
 
+    const creditNum = approvedCredit
+      ? parseFloat(approvedCredit.replace(/\./g, '').replace(',', '.'))
+      : 0
+
     const payload: Partial<ClientModel> = {
       name: name.trim(),
       person_type: personType,
@@ -507,6 +691,10 @@ export default function ClienteForm() {
       billing_released: billingReleased,
       release_responsible: releaseResponsible.trim(),
       release_date: releaseDate ? releaseDate.trim() : undefined,
+
+      // Condições de pagamento e crédito aprovado (PJ com faturamento liberado)
+      payment_term: personType === 'PJ' && billingReleased ? paymentTerm : '',
+      approved_credit: personType === 'PJ' && billingReleased && !isNaN(creditNum) ? creditNum : 0,
 
       // Responsável comercial pelo cadastro (sem comissão)
       responsible_name: finalResponsibleName.trim(),
@@ -544,7 +732,20 @@ export default function ClienteForm() {
           description: `Os dados de "${payload.name}" foram salvos com sucesso.`,
         })
       } else {
-        await createClient(payload, newRawFiles)
+        const createdRec = await createClient(payload, newRawFiles)
+        // Se tinha anotação digitada em novo cliente, persiste na tabela client_notes também
+        if (notes && notes.trim() && createdRec?.id) {
+          try {
+            await createClientNote({
+              client: createdRec.id,
+              content: notes.trim(),
+              author_name: finalResponsibleName,
+              author_user: finalResponsibleUserId,
+            })
+          } catch {
+            /* intentionally ignored */
+          }
+        }
         toast({
           title: 'Cliente cadastrado com sucesso!',
           description: `Novo cadastro de ${personType === 'PJ' ? 'empresa' : 'pessoa física'} incluído no sistema.`,
@@ -598,8 +799,8 @@ export default function ClienteForm() {
     )
   }
 
-  // Agrupamentos por categoria de anexo da Seção 9
-  const categoriesList: AttachmentCategory[] = ['Nota Fiscal', 'XML', 'Boleto']
+  // Agrupamentos por categoria de anexo da Ficha PJ: Contrato Social, Ficha Serasa e Outros
+  const categoriesList: AttachmentCategory[] = ['Contrato Social', 'Ficha Serasa', 'Outros']
 
   // Formatação legível da data de liberação
   const formattedReleaseDate = releaseDate
@@ -740,6 +941,19 @@ export default function ClienteForm() {
               <p>
                 <strong>Liberado para Faturamento:</strong> {billingReleased ? 'Sim' : 'Não'}
               </p>
+              {billingReleased && personType === 'PJ' && (
+                <>
+                  <p>
+                    <strong>Condição de Pagamento:</strong> {paymentTerm || 'Não informada'}
+                  </p>
+                  <p>
+                    <strong>Crédito Aprovado:</strong>{' '}
+                    {approvedCredit
+                      ? `R$ ${Number(approvedCredit).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+                      : 'R$ 0,00'}
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
@@ -809,6 +1023,126 @@ export default function ClienteForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 print:hidden">
+        {/* REQUISITO: EM PESSOA JURÍDICA COLOCAR CONDIÇÃO DE PAGAMENTO SE O FATURAMENTO FOR LIBERADO E VALOR DE CRÉDITO APROVADO, ACIMA DA CLASSIFICAÇÃO CADASTRAL */}
+        {personType === 'PJ' && (
+          <div
+            className={`rounded-3xl p-5 sm:p-6 border transition-all ${
+              billingReleased
+                ? 'bg-white border-[#8FB887] shadow-[0_4px_20px_rgba(91,140,81,0.08)] ring-1 ring-[#5B8C51]/20'
+                : 'bg-[#F8FAF7] border-[#DCE8D6] opacity-80'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+              <div className="flex items-center gap-2.5">
+                <CreditCard className="h-5 w-5 text-[#5B8C51]" />
+                <div>
+                  <h3 className="font-serif italic font-bold text-base text-[#22301E]">
+                    Condições Comerciais & Crédito Aprovado (Pessoa Jurídica)
+                  </h3>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    {billingReleased
+                      ? 'Faturamento liberado: selecione a condição de pagamento autorizada e o valor de crédito aprovado.'
+                      : 'Libere o faturamento no botão superior para preencher a condição de pagamento e o limite de crédito aprovado.'}
+                  </p>
+                </div>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shrink-0 ${
+                  billingReleased
+                    ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
+                    : 'bg-[#F2F4F1] text-[#6E7A68] border-[#DCE8D6]'
+                }`}
+              >
+                {billingReleased ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    Faturamento Liberado
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="h-3.5 w-3.5 text-[#C76A5A]" />
+                    Faturamento Bloqueado
+                  </>
+                )}
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Condição de Pagamento */}
+              <div className="space-y-1.5">
+                <Label htmlFor="paymentTermSelect" className="text-xs font-semibold text-[#22301E]">
+                  Condição de Pagamento
+                </Label>
+                {billingReleased ? (
+                  <Select value={paymentTerm} onValueChange={setPaymentTerm}>
+                    <SelectTrigger
+                      id="paymentTermSelect"
+                      className="h-11 rounded-xl border-[#8FB887] bg-white text-xs sm:text-sm font-semibold text-[#22301E]"
+                    >
+                      <SelectValue placeholder="Selecione a condição de pagamento..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      {paymentMethodsList.map((pm) => {
+                        const label = formatPaymentMethodLabel(pm)
+                        return (
+                          <SelectItem key={pm.id} value={label}>
+                            {label}
+                          </SelectItem>
+                        )
+                      })}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    disabled
+                    placeholder="Disponível quando o faturamento estiver liberado"
+                    className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed"
+                  />
+                )}
+                <p className="text-[11px] text-[#6E7A68]">
+                  {billingReleased
+                    ? 'Opções cadastradas em "Formas de Pagamento" no menu lateral.'
+                    : 'Clique em "Liberado para faturamento: Sim" no topo da página para ativar.'}
+                </p>
+              </div>
+
+              {/* Valor de Crédito Aprovado */}
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="approvedCreditInput"
+                  className="text-xs font-semibold text-[#22301E]"
+                >
+                  Valor de Crédito Aprovado (R$)
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
+                    R$
+                  </span>
+                  <Input
+                    id="approvedCreditInput"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0,00"
+                    disabled={!billingReleased}
+                    value={approvedCredit}
+                    onChange={(e) => setApprovedCredit(e.target.value)}
+                    className={`h-11 rounded-xl pl-10 text-xs sm:text-sm font-semibold ${
+                      billingReleased
+                        ? 'bg-white border-[#8FB887] text-[#22301E]'
+                        : 'bg-[#F0F4EE] border-[#DCE8D6] text-[#6E7A68] cursor-not-allowed'
+                    }`}
+                  />
+                </div>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Limite de crédito aprovado para pedidos e faturamento a prazo.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* PARTE SUPERIOR: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA */}
         <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -1327,157 +1661,271 @@ export default function ClienteForm() {
           </div>
         </div>
 
-        {/* SEÇÃO 4: Comercial / Compras */}
+        {/* SEÇÕES 4, 5 e 6: EXIBIDAS SOMENTE PARA PESSOA JURÍDICA (PJ). QUANDO PF, SÃO OCULTADAS E AS DEMAIS RENUMERADAS */}
+        {personType === 'PJ' && (
+          <>
+            {/* SEÇÃO 4: Comercial / Compras */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
+                <Mail className="h-5 w-5 text-[#5B8C51]" />
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  4. Setor de Compras / Cotações
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchaseEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail Compras
+                  </Label>
+                  <Input
+                    id="purchaseEmail"
+                    type="email"
+                    placeholder="compras@empresa.com.br"
+                    value={purchaseEmail}
+                    onChange={(e) => setPurchaseEmail(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchasePhone" className="text-xs font-semibold text-[#22301E]">
+                    Telefone Compras
+                  </Label>
+                  <Input
+                    id="purchasePhone"
+                    type="text"
+                    placeholder="(21) 3456-7892"
+                    value={purchasePhone}
+                    onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="purchaseWhatsapp"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    WhatsApp Compras
+                  </Label>
+                  <Input
+                    id="purchaseWhatsapp"
+                    type="text"
+                    placeholder="(21) 98765-1122"
+                    value={purchaseWhatsapp}
+                    onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* SEÇÃO 5: Financeiro */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
+                <DollarSign className="h-5 w-5 text-[#5B8C51]" />
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  5. Setor Financeiro / Contas a Pagar
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="financeEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail Financeiro
+                  </Label>
+                  <Input
+                    id="financeEmail"
+                    type="email"
+                    placeholder="financeiro@empresa.com.br"
+                    value={financeEmail}
+                    onChange={(e) => setFinanceEmail(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="financePhone" className="text-xs font-semibold text-[#22301E]">
+                    Telefone Financeiro
+                  </Label>
+                  <Input
+                    id="financePhone"
+                    type="text"
+                    placeholder="(21) 3456-7895"
+                    value={financePhone}
+                    onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="financeWhatsapp" className="text-xs font-semibold text-[#22301E]">
+                    WhatsApp Financeiro
+                  </Label>
+                  <Input
+                    id="financeWhatsapp"
+                    type="text"
+                    placeholder="(21) 98765-3344"
+                    value={financeWhatsapp}
+                    onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* SEÇÃO 6: Fiscal */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
+                <Receipt className="h-5 w-5 text-[#5B8C51]" />
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  6. Fiscal / Faturamento
+                </h2>
+              </div>
+
+              <div className="max-w-md space-y-1.5">
+                <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
+                  E-mail de Envio de Nota Fiscal (XML/PDF)
+                </Label>
+                <Input
+                  id="invoiceEmail"
+                  type="email"
+                  placeholder="fiscal.nfe@empresa.com.br"
+                  value={invoiceEmail}
+                  onChange={(e) => setInvoiceEmail(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                />
+                <p className="text-[11px] text-[#6E7A68]">
+                  Endereço para onde a contabilidade e o faturamento enviam as NF-e emitidas.
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* SEÇÃO DE OBSERVAÇÕES INTERNAS: ITEM 7 EM PJ OU ITEM 4 EM PF */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-            <Mail className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              4. Setor de Compras / Cotações
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="purchaseEmail" className="text-xs font-semibold text-[#22301E]">
-                E-mail Compras
-              </Label>
-              <Input
-                id="purchaseEmail"
-                type="email"
-                placeholder="compras@empresa.com.br"
-                value={purchaseEmail}
-                onChange={(e) => setPurchaseEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
+            <div className="flex items-center gap-2.5">
+              <FileText className="h-5 w-5 text-[#5B8C51]" />
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  {personType === 'PJ' ? '7. Observações Internas' : '4. Observações Internas'}
+                </h2>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Histórico de observações, especificações técnicas, preferências e anotações da
+                  equipe.
+                </p>
+              </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="purchasePhone" className="text-xs font-semibold text-[#22301E]">
-                Telefone Compras
-              </Label>
-              <Input
-                id="purchasePhone"
-                type="text"
-                placeholder="(21) 3456-7892"
-                value={purchasePhone}
-                onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
+            {/* BOTÃO ITEM 7 OBSERVAÇÕES INTERNAS: NOVA OBSERVAÇÃO */}
+            <Button
+              type="button"
+              onClick={openNewNoteModal}
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.2)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nova Observação
+            </Button>
+          </div>
+
+          {/* LISTA DE OBSERVAÇÕES INTERNAS (CARD A CARD COM EDITAR, SALVAR E EXCLUIR) */}
+          {clientNotesList.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-[#22301E]">
+                Observações registradas ({clientNotesList.length}):
+              </p>
+              <div className="grid grid-cols-1 gap-3">
+                {clientNotesList.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#8FB887] transition-all flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2 text-[11px] text-[#6E7A68]">
+                        <span className="font-semibold text-[#3F6B37]">
+                          {item.author_name ||
+                            item.expand?.author_user?.name ||
+                            'Equipe MRT Busmar'}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {item.created
+                            ? new Date(item.created).toLocaleString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : '-'}
+                        </span>
+                        {item.updated && item.updated !== item.created && (
+                          <span className="text-[10px] text-[#8FB887] italic">(editado)</span>
+                        )}
+                      </div>
+
+                      {/* Ações da observação: Editar e Excluir */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditNoteModal(item)}
+                          className="h-7 px-2 text-xs text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg flex items-center gap-1"
+                        >
+                          <Edit2 className="h-3 w-3" />
+                          Editar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => confirmDeleteNote(item)}
+                          className="h-7 px-2 text-xs text-[#C76A5A] hover:bg-[#FDF2F0] rounded-lg flex items-center gap-1"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Excluir
+                        </Button>
+                      </div>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-[#22301E] whitespace-pre-wrap leading-relaxed font-sans">
+                      {item.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchaseWhatsapp" className="text-xs font-semibold text-[#22301E]">
-                WhatsApp Compras
-              </Label>
-              <Input
-                id="purchaseWhatsapp"
-                type="text"
-                placeholder="(21) 98765-1122"
-                value={purchaseWhatsapp}
-                onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
+          ) : (
+            <div className="py-6 px-4 rounded-2xl border border-dashed border-[#DCE8D6] bg-[#FAFCF9] text-center">
+              <FileText className="h-8 w-8 text-[#8FB887] mx-auto mb-2 opacity-60" />
+              <p className="text-xs text-[#6E7A68]">
+                Nenhuma observação interna detalhada registrada ainda.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openNewNoteModal}
+                className="mt-2 text-xs border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] rounded-xl"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                Adicionar primeira observação
+              </Button>
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* SEÇÃO 5: Financeiro */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-            <DollarSign className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              5. Setor Financeiro / Contas a Pagar
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="financeEmail" className="text-xs font-semibold text-[#22301E]">
-                E-mail Financeiro
-              </Label>
-              <Input
-                id="financeEmail"
-                type="email"
-                placeholder="financeiro@empresa.com.br"
-                value={financeEmail}
-                onChange={(e) => setFinanceEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="financePhone" className="text-xs font-semibold text-[#22301E]">
-                Telefone Financeiro
-              </Label>
-              <Input
-                id="financePhone"
-                type="text"
-                placeholder="(21) 3456-7895"
-                value={financePhone}
-                onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="financeWhatsapp" className="text-xs font-semibold text-[#22301E]">
-                WhatsApp Financeiro
-              </Label>
-              <Input
-                id="financeWhatsapp"
-                type="text"
-                placeholder="(21) 98765-3344"
-                value={financeWhatsapp}
-                onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* SEÇÃO 6: Fiscal */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-            <Receipt className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              6. Fiscal / Faturamento
-            </h2>
-          </div>
-
-          <div className="max-w-md space-y-1.5">
-            <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
-              E-mail de Envio de Nota Fiscal (XML/PDF)
-            </Label>
-            <Input
-              id="invoiceEmail"
-              type="email"
-              placeholder="fiscal.nfe@empresa.com.br"
-              value={invoiceEmail}
-              onChange={(e) => setInvoiceEmail(e.target.value)}
-              className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-            />
-            <p className="text-[11px] text-[#6E7A68]">
-              Endereço para onde a contabilidade e o faturamento enviam as NF-e emitidas.
-            </p>
-          </div>
-        </div>
-
-        {/* SEÇÃO 7: Observações Internas */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-            <FileText className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              7. Observações Internas
-            </h2>
-          </div>
-
-          <div className="space-y-1.5">
+          {/* Campo de texto livre para anotação rápida / especificações gerais */}
+          <div className="space-y-1.5 pt-2 border-t border-[#EDF4E9]">
             <Label htmlFor="notes" className="text-xs font-semibold text-[#22301E]">
-              Anotações, preferências de corte, especificações de ligas e histórico
+              Anotações Rápidas & Especificações Gerais
             </Label>
             <Textarea
               id="notes"
-              rows={4}
+              rows={3}
               placeholder="Ex.: Demanda regular de corte a laser em inox 304 2mm com tolerância de ±0,2mm. Retirada com caminhão próprio às quartas-feiras."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -1486,29 +1934,33 @@ export default function ClienteForm() {
           </div>
         </div>
 
-        {/* SEÇÃO 9: Anexos e documentos (contrato social, Serasa e outros) — TÍTULO LITERAL DO USUÁRIO */}
+        {/* SEÇÃO DE ANEXOS: ITEM 8/9 EM PJ OU ITEM 5 EM PF — ALTERADAS AS DESCRIÇÕES DOS ANEXOS */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
             <div className="flex items-center gap-2.5">
               <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
               <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                9. Anexos e documentos (contrato social, Serasa e outros)
+                {personType === 'PJ'
+                  ? '8. Anexos e Documentos (Contrato Social, Ficha Serasa e Outros)'
+                  : '5. Anexos e Documentos'}
               </h2>
             </div>
             <span className="text-[11px] text-[#6E7A68]">
-              Upload de contrato social, certidões Serasa, notas fiscais, XMLs e boletos
+              {personType === 'PJ'
+                ? 'Categorias: Contrato Social, Ficha Serasa e Outros'
+                : 'Upload de documentos de identificação, comprovantes e anexos'}
             </span>
           </div>
 
-          {/* Seletor Rápido de Upload por Categoria */}
+          {/* Seletor Rápido de Upload por Categoria: Contrato Social, Ficha Serasa e Outros */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {categoriesList.map((cat) => {
-              const iconMap = {
-                'Nota Fiscal': Receipt,
-                XML: FileCode,
-                Boleto: FileSpreadsheet,
+              const iconMap: Record<string, any> = {
+                'Contrato Social': FileText,
+                'Ficha Serasa': ShieldCheck,
+                Outros: Paperclip,
               }
-              const CatIcon = iconMap[cat]
+              const CatIcon = iconMap[cat] || Paperclip
               return (
                 <div
                   key={cat}
@@ -1518,9 +1970,11 @@ export default function ClienteForm() {
                   <div>
                     <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
                     <p className="text-[10px] text-[#6E7A68]">
-                      {cat === 'Nota Fiscal' && 'PDF da DANFE, Contrato Social ou Serasa'}
-                      {cat === 'XML' && 'Arquivo XML da NF-e'}
-                      {cat === 'Boleto' && 'Boletos bancários / Comprovantes'}
+                      {cat === 'Contrato Social' &&
+                        'Contrato Social, Estatuto ou Requerimento de Empresário'}
+                      {cat === 'Ficha Serasa' && 'Consulta Serasa, Experian ou Bureau de Crédito'}
+                      {cat === 'Outros' &&
+                        'Boletos, notas fiscais, XMLs, fotos e outros comprovantes'}
                     </p>
                   </div>
                   <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-semibold transition-all">
@@ -1553,13 +2007,11 @@ export default function ClienteForm() {
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shrink-0 ${
-                            cat === 'Nota Fiscal'
+                            cat === 'Contrato Social'
                               ? 'bg-[#E5F2E1] text-[#3F6B37]'
-                              : cat === 'XML'
+                              : cat === 'Ficha Serasa'
                                 ? 'bg-[#E8EFFB] text-[#2952A3]'
-                                : cat === 'Boleto'
-                                  ? 'bg-[#FEF3D6] text-[#8F6306]'
-                                  : 'bg-gray-100 text-gray-700'
+                                : 'bg-[#FEF3D6] text-[#8F6306]'
                           }`}
                         >
                           {cat}
@@ -1613,14 +2065,13 @@ export default function ClienteForm() {
                         value={staged.category}
                         onValueChange={(val: AttachmentCategory) => updateStagedCategory(idx, val)}
                       >
-                        <SelectTrigger className="h-7 w-28 text-[11px] rounded-lg bg-white border-[#8FB887]">
+                        <SelectTrigger className="h-7 w-32 text-[11px] rounded-lg bg-white border-[#8FB887]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[#DCE8D6]">
-                          <SelectItem value="Nota Fiscal">Nota Fiscal</SelectItem>
-                          <SelectItem value="XML">XML</SelectItem>
-                          <SelectItem value="Boleto">Boleto</SelectItem>
-                          <SelectItem value="Outro">Outro</SelectItem>
+                          <SelectItem value="Contrato Social">Contrato Social</SelectItem>
+                          <SelectItem value="Ficha Serasa">Ficha Serasa</SelectItem>
+                          <SelectItem value="Outros">Outros</SelectItem>
                         </SelectContent>
                       </Select>
 
@@ -1667,13 +2118,18 @@ export default function ClienteForm() {
               <span>Imprimir Ficha</span>
             </Button>
 
+            {/* REQUISITO: O BOTÃO CADASTRAR CLIENTE ALTERAR A DESCRIÇÃO PARA 'Cadastrar Cliente (Salvar)' */}
             <Button
               type="submit"
               disabled={saving}
               className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
             >
               <Save className="h-4 w-4" />
-              {saving ? 'Salvando...' : isEditing ? 'Salvar Alterações' : 'Cadastrar Cliente'}
+              {saving
+                ? 'Salvando...'
+                : isEditing
+                  ? 'Salvar Alterações'
+                  : 'Cadastrar Cliente (Salvar)'}
             </Button>
 
             {isEditing && (
@@ -1692,7 +2148,7 @@ export default function ClienteForm() {
         </div>
       </form>
 
-      {/* Modal de Confirmação de Exclusão */}
+      {/* Modal de Confirmação de Exclusão de Cliente */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
@@ -1719,6 +2175,102 @@ export default function ClienteForm() {
               className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
             >
               {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Nova / Edição de Observação Interna (Item 7) */}
+      <Dialog open={noteModalOpen} onOpenChange={setNoteModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
+          <form onSubmit={handleSaveNote}>
+            <DialogHeader>
+              <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                {editingNote ? 'Editar Observação Interna' : 'Nova Observação Interna'}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#6E7A68]">
+                Registre anotações da negociação, histórico de compras, prazos combinados e
+                orientações da equipe.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="py-4 space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="noteContent" className="text-xs font-semibold text-[#22301E]">
+                  Texto da Observação *
+                </Label>
+                <Textarea
+                  id="noteContent"
+                  rows={5}
+                  placeholder="Digite aqui os detalhes da observação interna..."
+                  value={noteContentInput}
+                  onChange={(e) => setNoteContentInput(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] focus-visible:ring-[#8FB887] text-xs sm:text-sm"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-[#6E7A68] bg-[#F8FAF7] p-2.5 rounded-xl border border-[#EDF4E9]">
+                <span>
+                  Autor:{' '}
+                  <strong className="text-[#3F6B37]">
+                    {editingNote?.author_name || currentLoggedUserName}
+                  </strong>
+                </span>
+                <span>
+                  Data/Hora: <strong>Hoje</strong>
+                </span>
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setNoteModalOpen(false)}
+                className="rounded-xl border-[#DCE8D6]"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingNote}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+              >
+                {savingNote ? 'Salvando...' : 'Salvar'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Exclusão de Observação Interna */}
+      <Dialog open={deleteNoteModalOpen} onOpenChange={setDeleteNoteModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Excluir Observação?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2">
+              Tem certeza que deseja remover esta anotação interna? Ela será excluída
+              permanentemente do histórico do cliente.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteNoteModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deletingNote}
+              onClick={handleDeleteNote}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
+            >
+              {deletingNote ? 'Excluindo...' : 'Excluir'}
             </Button>
           </DialogFooter>
         </DialogContent>

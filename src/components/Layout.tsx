@@ -14,6 +14,7 @@ import {
   Building2,
   UserCheck,
   FolderTree,
+  CreditCard,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -33,6 +34,7 @@ export default function Layout() {
     { name: 'Clientes', path: '/clientes', icon: Users },
     { name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { name: 'Departamentos', path: '/departamentos', icon: FolderTree },
+    { name: 'Formas de Pagamento', path: '/formas-pagamento', icon: CreditCard },
     { name: 'Itens', path: '/itens', icon: Package },
     { name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { name: 'Busca', path: '/busca', icon: Search },
@@ -48,6 +50,7 @@ export default function Layout() {
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
       return 'Cadastro de Colaboradores'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
+    if (path.startsWith('/formas-pagamento')) return 'Cadastro de Formas de Pagamento'
     if (path.startsWith('/itens/novo')) return 'Novo Item'
     if (path.startsWith('/itens/')) return 'Editar Item'
     if (path.startsWith('/itens')) return 'Cadastro de Itens'
