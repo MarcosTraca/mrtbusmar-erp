@@ -12,14 +12,11 @@ import {
   Building,
   Loader2,
   MessageCircle,
-  Package,
   Send,
   XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -42,12 +39,13 @@ import {
   deleteServiceProposal,
   buildProposalWhatsAppUrl,
   parseProposalItems,
+  formatProposalOfficialNumber,
   type ServiceProposalModel,
   type ServiceProposalStatus,
-  type ProposalItem,
 } from '@/services/serviceProposals'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
+import { PropostaServicoModal } from '@/components/PropostaServicoModal'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -66,22 +64,9 @@ export default function PropostasServico() {
   const [clientFilter, setClientFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
 
-  // Modal Criar / Editar
+  // Modal Técnico Ampliado Criar / Editar
   const [modalOpen, setModalOpen] = useState(false)
   const [editingProposal, setEditingProposal] = useState<ServiceProposalModel | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  // Form
-  const [formClientId, setFormClientId] = useState('')
-  const [formStatus, setFormStatus] = useState<ServiceProposalStatus>('rascunho')
-  const [formValidUntil, setFormValidUntil] = useState('')
-  const [formResponsible, setFormResponsible] = useState('')
-  const [formNotes, setFormNotes] = useState('')
-
-  // Itens da Proposta
-  const [proposalItems, setProposalItems] = useState<ProposalItem[]>([])
-  const [selectedItemId, setSelectedItemId] = useState('')
-  const [itemQuantity, setItemQuantity] = useState('1')
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -129,101 +114,38 @@ export default function PropostasServico() {
 
   const openNewProposalModal = () => {
     setEditingProposal(null)
-    setFormClientId('')
-    setFormStatus('rascunho')
-    // Validade padrão: hoje + 10 dias
-    const d = new Date()
-    d.setDate(d.getDate() + 10)
-    setFormValidUntil(d.toISOString().slice(0, 10))
-    setFormResponsible(user?.name || user?.email || 'Comercial')
-    setFormNotes('')
-    setProposalItems([])
-    setSelectedItemId('')
-    setItemQuantity('1')
     setModalOpen(true)
   }
 
   const openEditModal = (prop: ServiceProposalModel) => {
     setEditingProposal(prop)
-    setFormClientId(prop.client)
-    setFormStatus(prop.status)
-    setFormValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : '')
-    setFormResponsible(prop.responsible || '')
-    setFormNotes(prop.notes || '')
-    setProposalItems(parseProposalItems(prop.items))
-    setSelectedItemId('')
-    setItemQuantity('1')
     setModalOpen(true)
   }
 
-  const handleAddItem = () => {
-    if (!selectedItemId) return
-    const catItem = catalogItems.find((i) => i.id === selectedItemId)
-    if (!catItem) return
-
-    const qty = parseFloat(itemQuantity) || 1
-    const price = catItem.price || 0
-    const newItem: ProposalItem = {
-      itemId: catItem.id,
-      name: catItem.name,
-      unit: catItem.unit,
-      quantity: qty,
-      unitPrice: price,
-      subtotal: qty * price,
-    }
-
-    setProposalItems((prev) => [...prev, newItem])
-    setSelectedItemId('')
-    setItemQuantity('1')
-  }
-
-  const handleRemoveItem = (index: number) => {
-    setProposalItems((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const calculateTotal = () => {
-    return proposalItems.reduce((acc, curr) => acc + (curr.subtotal || 0), 0)
-  }
-
-  const handleSaveProposal = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!formClientId) {
-      toast({
-        title: 'Cliente obrigatório',
-        description: 'Selecione o cliente para gerar a proposta comercial.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setSaving(true)
+  const handleSaveProposalPayload = async (payload: Partial<ServiceProposalModel>) => {
     try {
-      const payload: Partial<ServiceProposalModel> = {
-        client: formClientId,
-        status: formStatus,
-        valid_until: formValidUntil ? new Date(formValidUntil).toISOString() : undefined,
-        responsible: formResponsible.trim(),
-        notes: formNotes.trim(),
-        items: proposalItems,
-        total: calculateTotal(),
-      }
-
       if (editingProposal) {
-        await updateServiceProposal(editingProposal.id, payload)
+        await updateServiceProposal(editingProposal.id, {
+          ...payload,
+          responsible: editingProposal.responsible || user?.name || user?.email || 'Comercial',
+        })
         toast({
-          title: 'Proposta atualizada',
-          description: `Proposta ${editingProposal.number} salva com sucesso.`,
+          title: 'Proposta de Serviço atualizada',
+          description: `Proposta ${formatProposalOfficialNumber(editingProposal.number)} salva com sucesso.`,
         })
       } else {
-        const created = await createServiceProposal(payload)
+        const created = await createServiceProposal({
+          ...payload,
+          responsible: user?.name || user?.email || 'Comercial',
+        })
         toast({
-          title: 'Proposta criada',
-          description: `${created.number} gerada com sucesso.`,
+          title: 'Proposta de Serviço gerada',
+          description: `${formatProposalOfficialNumber(created.number)} cadastrada com sucesso.`,
         })
       }
 
       setModalOpen(false)
+      setEditingProposal(null)
       loadData()
     } catch (err: any) {
       toast({
@@ -231,8 +153,7 @@ export default function PropostasServico() {
         description: err?.message || 'Falha ao salvar a proposta.',
         variant: 'destructive',
       })
-    } finally {
-      setSaving(false)
+      throw err
     }
   }
 
@@ -448,7 +369,14 @@ export default function PropostasServico() {
               <tbody className="divide-y divide-[#F0F5EE]">
                 {proposals.map((prop) => (
                   <tr key={prop.id} className="hover:bg-[#F9FCF8] transition-colors">
-                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">{prop.number}</td>
+                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">
+                      {formatProposalOfficialNumber(prop.number)}
+                      {prop.service_type && (
+                        <div className="text-[10px] font-normal text-[#6E7A68]">
+                          {prop.service_type}
+                        </div>
+                      )}
+                    </td>
 
                     <td className="py-4 px-4">
                       {prop.expand?.client ? (
@@ -532,201 +460,15 @@ export default function PropostasServico() {
         )}
       </div>
 
-      {/* Modal Nova / Editar Proposta */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-2xl rounded-3xl border-[#DCE8D6] max-h-[90vh] overflow-y-auto">
-          <form onSubmit={handleSaveProposal} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E]">
-                {editingProposal
-                  ? `Editar Proposta ${editingProposal.number}`
-                  : 'Nova Proposta de Serviço'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Monte os itens e condições comerciais para envio imediato ao WhatsApp do cliente.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 text-xs">
-              {/* Cliente */}
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">Cliente *</Label>
-                <Select value={formClientId} onValueChange={setFormClientId}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
-                    <SelectValue placeholder="Selecione o cliente..." />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} {c.purchase_whatsapp ? `(WhatsApp: ${c.purchase_whatsapp})` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Status, Validade e Responsável */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Status da Proposta</Label>
-                  <Select value={formStatus} onValueChange={(v: any) => setFormStatus(v)}>
-                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      <SelectItem value="rascunho">Rascunho</SelectItem>
-                      <SelectItem value="enviada">Enviada</SelectItem>
-                      <SelectItem value="aceita">Aceita</SelectItem>
-                      <SelectItem value="recusada">Recusada</SelectItem>
-                      <SelectItem value="vencida">Vencida</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Válida Até</Label>
-                  <Input
-                    type="date"
-                    value={formValidUntil}
-                    onChange={(e) => setFormValidUntil(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Vendedor / Contato</Label>
-                  <Input
-                    type="text"
-                    value={formResponsible}
-                    onChange={(e) => setFormResponsible(e.target.value)}
-                    placeholder="Nome do operador"
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-              </div>
-
-              {/* Seção Itens do Catálogo */}
-              <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-                <Label className="font-semibold text-[#22301E] flex items-center gap-1.5">
-                  <Package className="h-4 w-4 text-[#5B8C51]" />
-                  Itens e Serviços Orçados
-                </Label>
-
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex-1">
-                    <Select value={selectedItemId} onValueChange={setSelectedItemId}>
-                      <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6]">
-                        <SelectValue placeholder="Selecione do catálogo de itens/serviços..." />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                        {catalogItems.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name} ({item.unit}) — R$ {item.price?.toFixed(2)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="w-24">
-                    <Input
-                      type="number"
-                      step="1"
-                      min="1"
-                      placeholder="Qtd"
-                      value={itemQuantity}
-                      onChange={(e) => setItemQuantity(e.target.value)}
-                      className="h-9 rounded-xl border-[#DCE8D6]"
-                    />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddItem}
-                    disabled={!selectedItemId}
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] font-semibold shrink-0"
-                  >
-                    Adicionar Item
-                  </Button>
-                </div>
-
-                {proposalItems.length > 0 && (
-                  <div className="space-y-1.5 mt-2 bg-[#F8FAF7] p-2.5 rounded-2xl border border-[#DCE8D6]">
-                    {proposalItems.map((it, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between text-xs p-1.5 rounded-lg bg-white border border-[#DCE8D6]"
-                      >
-                        <div className="truncate">
-                          <span className="font-semibold text-[#22301E]">{it.name}</span>
-                          <span className="text-[#6E7A68] ml-2">
-                            {it.quantity} {it.unit} × {formatBRL(it.unitPrice)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold text-[#3F6B37]">{formatBRL(it.subtotal)}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="text-[#C76A5A] hover:text-[#9A3412] p-1"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    <div className="text-right pt-1 pr-1 font-bold text-xs text-[#22301E]">
-                      Total Proposta: {formatBRL(calculateTotal())}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Observações */}
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">
-                  Condições de Pagamento e Observações
-                </Label>
-                <Textarea
-                  rows={2}
-                  placeholder="Condição 28 DDL, frete FOB, prazo de fabricação ou dados bancários..."
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs resize-none"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={saving}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                    Salvando...
-                  </>
-                ) : editingProposal ? (
-                  'Salvar Alterações'
-                ) : (
-                  'Gerar Proposta'
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* Modal Técnico Ampliado da Proposta de Serviço (PS) no padrão visual da MRT */}
+      <PropostaServicoModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        proposal={editingProposal}
+        clients={clients}
+        catalogItems={catalogItems}
+        onSave={handleSaveProposalPayload}
+      />
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

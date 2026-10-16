@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-16T13:51:21.474Z",
+  "generatedAt": "2026-10-16T14:18:20.324Z",
   "collections": [
     {
       "name": "users",
@@ -994,6 +994,54 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "issue_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delivery_forecast",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "service_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ref_order_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_term",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installments_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments_data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "authorization_status",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

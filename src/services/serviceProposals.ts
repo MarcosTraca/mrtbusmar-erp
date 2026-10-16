@@ -13,6 +13,23 @@ export interface ProposalItem {
   subtotal: number
 }
 
+export interface ProposalInstallment {
+  number: number
+  label: string
+  discount: number
+  amount: number
+  dueDate: string
+  status: 'Pendente' | 'Pago' | 'Baixado' | 'Cancelado'
+}
+
+export interface ProposalAttachmentItem {
+  id: string
+  name: string
+  size?: number
+  category: 'drawings' | 'fiscal'
+  uploadedAt: string
+}
+
 export interface ServiceProposalModel extends RecordModel {
   number: string
   client: string
@@ -20,6 +37,14 @@ export interface ServiceProposalModel extends RecordModel {
   items?: ProposalItem[] | string
   total?: number
   valid_until?: string
+  issue_date?: string
+  delivery_forecast?: string
+  service_type?: string
+  ref_order_number?: string
+  payment_term?: string
+  installments_data?: ProposalInstallment[] | string
+  attachments_data?: ProposalAttachmentItem[] | string
+  authorization_status?: string
   notes?: string
   responsible?: string
   expand?: {
@@ -47,22 +72,83 @@ export function parseProposalItems(items: any): ProposalItem[] {
   return []
 }
 
+export function parseProposalInstallments(data: any): ProposalInstallment[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/**
+ * Formata o número da proposta no padrão "PS nº X/26" (mantendo compatibilidade com número armazenado)
+ */
+export function formatProposalOfficialNumber(rawNumber?: string): string {
+  if (!rawNumber) return 'PS nº 1/26'
+  const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
+
+  // Já formatado no padrão "PS nº X/26"?
+  if (/^PS\s*n[ºo]\s*\d+\/\d+$/i.test(rawNumber)) {
+    return rawNumber
+  }
+
+  // Se for "PROP-0001" ou "PS-0001" ou número puro
+  const match = rawNumber.match(/(?:PROP-|PS-)?(\d+)/i)
+  if (match && match[1]) {
+    const num = parseInt(match[1], 10)
+    return `PS nº ${num}/${currentYearSuffix}`
+  }
+
+  return rawNumber
+}
+
 export async function getNextProposalNumber(): Promise<string> {
+  const currentYearSuffix = new Date().getFullYear().toString().slice(-2)
   try {
     const last = await pb.collection('service_proposals').getList<ServiceProposalModel>(1, 1, {
       sort: '-created',
     })
-    if (last.items.length === 0) return 'PROP-0001'
+    if (last.items.length === 0) return `PS nº 1/${currentYearSuffix}`
     const lastNumStr = last.items[0].number || ''
+
+    // Tenta formato "PS nº X/26"
+    const matchPs = lastNumStr.match(/PS\s*n[ºo]\s*(\d+)/i)
+    if (matchPs && matchPs[1]) {
+      const nextVal = parseInt(matchPs[1], 10) + 1
+      return `PS nº ${nextVal}/${currentYearSuffix}`
+    }
+
+    // Tenta formato "PROP-0001"
     const match = lastNumStr.match(/PROP-(\d+)/i)
     if (match && match[1]) {
       const nextVal = parseInt(match[1], 10) + 1
-      return `PROP-${String(nextVal).padStart(4, '0')}`
+      return `PS nº ${nextVal}/${currentYearSuffix}`
     }
+
     const count = await pb.collection('service_proposals').getFullList({ fields: 'id' })
-    return `PROP-${String(count.length + 1).padStart(4, '0')}`
+    return `PS nº ${count.length + 1}/${currentYearSuffix}`
   } catch {
-    return `PROP-${Date.now().toString().slice(-4)}`
+    return `PS nº 1/${currentYearSuffix}`
   }
 }
 
@@ -99,6 +185,8 @@ export async function getServiceProposals(
   return records.map((r) => ({
     ...r,
     items: parseProposalItems(r.items),
+    installments_data: parseProposalInstallments(r.installments_data),
+    attachments_data: parseProposalAttachments(r.attachments_data),
   }))
 }
 
@@ -109,6 +197,8 @@ export async function getServiceProposalById(id: string): Promise<ServiceProposa
   return {
     ...r,
     items: parseProposalItems(r.items),
+    installments_data: parseProposalInstallments(r.installments_data),
+    attachments_data: parseProposalAttachments(r.attachments_data),
   }
 }
 
@@ -128,6 +218,12 @@ export async function createServiceProposal(
   if (payload.items && typeof payload.items !== 'string') {
     payload.items = JSON.stringify(payload.items)
   }
+  if (payload.installments_data && typeof payload.installments_data !== 'string') {
+    payload.installments_data = JSON.stringify(payload.installments_data)
+  }
+  if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
+    payload.attachments_data = JSON.stringify(payload.attachments_data)
+  }
 
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
     expand: 'client',
@@ -136,6 +232,8 @@ export async function createServiceProposal(
   return {
     ...created,
     items: parseProposalItems(created.items),
+    installments_data: parseProposalInstallments(created.installments_data),
+    attachments_data: parseProposalAttachments(created.attachments_data),
   }
 }
 
@@ -147,6 +245,12 @@ export async function updateServiceProposal(
   if (payload.items && typeof payload.items !== 'string') {
     payload.items = JSON.stringify(payload.items)
   }
+  if (payload.installments_data && typeof payload.installments_data !== 'string') {
+    payload.installments_data = JSON.stringify(payload.installments_data)
+  }
+  if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
+    payload.attachments_data = JSON.stringify(payload.attachments_data)
+  }
 
   const updated = await pb
     .collection('service_proposals')
@@ -157,6 +261,8 @@ export async function updateServiceProposal(
   return {
     ...updated,
     items: parseProposalItems(updated.items),
+    installments_data: parseProposalInstallments(updated.installments_data),
+    attachments_data: parseProposalAttachments(updated.attachments_data),
   }
 }
 

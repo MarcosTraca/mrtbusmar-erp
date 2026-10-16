@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   FileCheck2,
   Plus,
@@ -55,6 +55,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 export default function OrdensServico() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const [searchParams] = useSearchParams()
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -64,7 +65,7 @@ export default function OrdensServico() {
   // Filtros
   const [statusFilter, setStatusFilter] = useState<ServiceOrderStatus | 'all'>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') || '')
 
   // Modal Criar / Editar
   const [modalOpen, setModalOpen] = useState(false)
