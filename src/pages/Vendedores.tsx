@@ -20,6 +20,8 @@ import {
   Check,
   Lock,
   Sparkles,
+  PenLine,
+  Wand2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -95,8 +97,10 @@ export default function Vendedores() {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
   const [targetCollaborator, setTargetCollaborator] = useState<CollaboratorModel | null>(null)
   const [targetAuthInfo, setTargetAuthInfo] = useState<CollaboratorAuthInfo | null>(null)
+  const [passwordMode, setPasswordMode] = useState<'manual' | 'auto'>('manual')
   const [newPassword, setNewPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
   const [copied, setCopied] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
@@ -180,7 +184,9 @@ export default function Vendedores() {
 
   const openPasswordModal = async (collab: CollaboratorModel) => {
     setTargetCollaborator(collab)
-    setNewPassword(generateRandomPassword(8))
+    setPasswordMode('manual')
+    setNewPassword('')
+    setPasswordError('')
     setShowNewPassword(false)
     setCopied(false)
     setPasswordModalOpen(true)
@@ -311,10 +317,11 @@ export default function Vendedores() {
       return
     }
 
-    if (!newPassword || newPassword.length < 8) {
+    if (!newPassword || newPassword.trim().length < 6) {
+      setPasswordError('A senha deve ter no mínimo 6 caracteres.')
       toast({
         title: 'Senha muito curta',
-        description: 'A senha de acesso deve ter pelo menos 8 caracteres.',
+        description: 'A senha de acesso deve ter pelo menos 6 caracteres.',
         variant: 'destructive',
       })
       return
@@ -974,23 +981,111 @@ export default function Vendedores() {
             </div>
           ) : (
             <div className="space-y-4 py-2">
-              {/* Campo de Senha Nova com Gerador */}
-              <div className="space-y-2">
+              {/* Seletor de Modo: Manual vs Automática */}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">
+                  Forma de definição de senha
+                </Label>
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F0F5EE] border border-[#DCE8D6] gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPasswordMode('manual')
+                      if (passwordError && newPassword && newPassword.trim().length >= 6) {
+                        setPasswordError('')
+                      }
+                    }}
+                    className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                      passwordMode === 'manual'
+                        ? 'bg-white text-[#22301E] shadow-sm font-bold border border-[#DCE8D6]/80'
+                        : 'text-[#6E7A68] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <PenLine className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    <span>Digitar Manual</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPasswordMode('auto')
+                      setPasswordError('')
+                      if (!newPassword || newPassword.length < 6) {
+                        setNewPassword(generateRandomPassword(8))
+                      }
+                    }}
+                    className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                      passwordMode === 'auto'
+                        ? 'bg-white text-[#22301E] shadow-sm font-bold border border-[#DCE8D6]/80'
+                        : 'text-[#6E7A68] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    <span>Gerar Automática</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Bloco de Ação / Instrução de acordo com o modo */}
+              {passwordMode === 'auto' ? (
+                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between gap-2">
+                  <div className="text-xs text-[#556350]">
+                    <span className="font-semibold text-[#22301E] block">
+                      Gerador de senha forte
+                    </span>
+                    <span className="text-[11px] text-[#6E7A68]">
+                      Cria uma combinação segura pronta para uso.
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const generated = generateRandomPassword(8)
+                      setNewPassword(generated)
+                      setPasswordError('')
+                      copyToClipboard(generated)
+                    }}
+                    className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-xs"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Gerar e Copiar</span>
+                  </Button>
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs text-[#556350]">
+                  <p className="font-semibold text-[#22301E]">
+                    Definição manual pelo administrador
+                  </p>
+                  <p className="text-[11px] text-[#6E7A68] mt-0.5">
+                    Digite a senha desejada abaixo (mínimo de 6 caracteres).
+                  </p>
+                </div>
+              )}
+
+              {/* Campo de Senha Nova (visível e editável em ambos os modos) */}
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label
                     htmlFor="adminNewPassword"
                     className="text-xs font-semibold text-[#22301E]"
                   >
-                    Nova Senha de Acesso
+                    {passwordMode === 'manual' ? 'Digite a Nova Senha *' : 'Senha Gerada *'}
                   </Label>
-                  <button
-                    type="button"
-                    onClick={() => setNewPassword(generateRandomPassword(8))}
-                    className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    Gerar Outra Senha
-                  </button>
+                  {passwordMode === 'auto' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const generated = generateRandomPassword(8)
+                        setNewPassword(generated)
+                        setPasswordError('')
+                      }}
+                      className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Gerar Outra Senha
+                    </button>
+                  )}
                 </div>
 
                 <div className="relative">
@@ -998,15 +1093,28 @@ export default function Vendedores() {
                     id="adminNewPassword"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-sm pr-20"
-                    placeholder="Mínimo 8 caracteres"
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setNewPassword(val)
+                      if (passwordError && val.trim().length >= 6) {
+                        setPasswordError('')
+                      }
+                    }}
+                    className={`h-11 rounded-xl border-[#DCE8D6] bg-white font-mono text-sm pr-20 ${
+                      passwordError ? 'border-[#C76A5A]' : ''
+                    }`}
+                    placeholder={
+                      passwordMode === 'manual'
+                        ? 'Digite a senha (mínimo 6 caracteres)'
+                        : 'Senha gerada automaticamente'
+                    }
                   />
                   <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                     <button
                       type="button"
+                      disabled={!newPassword}
                       onClick={() => copyToClipboard(newPassword)}
-                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9]"
+                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9] disabled:opacity-40"
                       title="Copiar senha"
                     >
                       {copied ? (
@@ -1017,8 +1125,9 @@ export default function Vendedores() {
                     </button>
                     <button
                       type="button"
+                      disabled={!newPassword}
                       onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9]"
+                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9] disabled:opacity-40"
                       title={showNewPassword ? 'Ocultar' : 'Exibir'}
                     >
                       {showNewPassword ? (
@@ -1030,8 +1139,12 @@ export default function Vendedores() {
                   </div>
                 </div>
 
+                {passwordError && (
+                  <p className="text-[11px] text-[#C76A5A] font-medium">{passwordError}</p>
+                )}
+
                 <p className="text-[11px] text-[#6E7A68]">
-                  Ao clicar em <strong>Salvar Senha</strong>, a nova senha é gravada no sistema e o
+                  Ao clicar em <strong>Salvar Senha</strong>, a credencial é gravada no sistema e o
                   colaborador poderá entrar imediatamente.
                 </p>
               </div>
@@ -1078,7 +1191,7 @@ export default function Vendedores() {
             {targetCollaborator?.email && (
               <Button
                 type="button"
-                disabled={savingPassword || !newPassword || newPassword.length < 8}
+                disabled={savingPassword || !newPassword || newPassword.trim().length < 6}
                 onClick={handleSavePassword}
                 className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
               >

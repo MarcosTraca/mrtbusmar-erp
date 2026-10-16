@@ -112,8 +112,8 @@ export async function setCollaboratorPassword(
   if (!cleanEmail) {
     throw new Error('E-mail do colaborador é obrigatório para cadastrar o login.')
   }
-  if (!newPassword || newPassword.length < 8) {
-    throw new Error('A senha deve ter no mínimo 8 caracteres.')
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('A senha deve ter no mínimo 6 caracteres.')
   }
 
   let userRecord: RecordModel | null = null
