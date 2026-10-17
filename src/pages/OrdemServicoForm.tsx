@@ -70,6 +70,7 @@ import { getCommercialStatuses, type CommercialStatusModel } from '@/services/co
 import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
 import {
   INVOICE_TYPES,
+  formatProposalOfficialNumber,
   type ProposalItem,
   type ProposalInstallment,
   type ProposalAttachmentItem,
