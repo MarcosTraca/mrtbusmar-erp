@@ -10,6 +10,7 @@ import {
   UserPlus,
   Trash2,
   Printer,
+  Copy,
   MessageCircle,
   Mail,
   Star,
@@ -68,7 +69,13 @@ import { getItems, type ItemModel } from '@/services/items'
 import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
-import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  getServiceOrders,
+  createServiceOrder,
+  getNextServiceOrderNumber,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -448,6 +455,7 @@ export default function PropostaForm() {
       ...prev,
       {
         name: '',
+        description: '',
         quantity: 1,
         unitPrice: 0,
         subtotal: 0,
@@ -462,6 +470,8 @@ export default function PropostaForm() {
 
       if (field === 'name') {
         cur.name = String(value)
+      } else if (field === 'description') {
+        cur.description = String(value)
       } else if (field === 'quantity') {
         const q = typeof value === 'string' ? parseFloat(value) || 0 : Number(value)
         cur.quantity = q
@@ -591,7 +601,78 @@ export default function PropostaForm() {
     }
   }
 
-  // Salvar Proposta (Criar ou Atualizar)
+  // Duplicar Proposta
+  const [duplicating, setDuplicating] = useState(false)
+  const handleDuplicateProposal = async () => {
+    if (!canAdd) {
+      toast({
+        title: 'Sem permissão',
+        description: 'Você não tem permissão para criar/duplicar propostas.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!clientId) {
+      toast({
+        title: 'Cliente obrigatório',
+        description: 'Selecione um cliente antes de duplicar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setDuplicating(true)
+    try {
+      const currentYear = new Date().getFullYear()
+      const nextNum = await getNextProposalNumber(currentYear)
+      const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
+
+      const newPayload: Partial<ServiceProposalModel> = {
+        number: nextNum.number,
+        proposal_seq: nextNum.seq,
+        proposal_year: nextNum.year,
+        client: clientId,
+        status: 'rascunho',
+        commercial_status: 'Em Elaboração',
+        service_type: serviceType,
+        ref_order_number: '',
+        execution_deadline: executionDeadline,
+        issue_date: new Date().toISOString(),
+        valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
+        payment_term: paymentTerm,
+        authorization_status: authorizationStatus,
+        order_responsible: orderResponsible,
+        purchase_order_number: purchaseOrderNumber,
+        invoice_number: '',
+        invoice_type: invoiceType,
+        frete,
+        items: items.map((it) => ({ ...it })),
+        total: totalAmount,
+        installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
+        attachments_data: allAttachments,
+        notes,
+        responsible: user?.name || user?.email || 'Comercial',
+      }
+
+      const created = await createServiceProposal(newPayload)
+      toast({
+        title: 'Proposta duplicada!',
+        description: `Nova proposta ${formatProposalOfficialNumber(created.number, created.proposal_seq, created.proposal_year)} criada com sucesso.`,
+      })
+      navigate(`/propostas/${created.id}`)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao duplicar',
+        description: err?.message || 'Falha ao duplicar a proposta de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
+  // Salvar Proposta (Criar ou Atualizar) e tratar aprovação -> gerar OS espelho
   const handleSaveProposal = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
 
@@ -608,15 +689,73 @@ export default function PropostaForm() {
     try {
       const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
 
+      let currentRefOrder = refOrderNumber.trim()
+      let generatedOrderInfo: string | null = null
+
+      // Se o status comercial é Aprovada/Aprovado e ainda não tem OS vinculada gerada
+      const isApprovedStatus = commercialStatus.toLowerCase().startsWith('aprovad')
+      if (isApprovedStatus && !currentRefOrder) {
+        try {
+          const currentYear = new Date().getFullYear()
+          const nextOs = await getNextServiceOrderNumber(currentYear)
+          const formattedOsNum = formatOrderOfficialNumber(nextOs.number, nextOs.seq, nextOs.year)
+
+          const osCreated = await createServiceOrder({
+            number: formattedOsNum,
+            order_seq: nextOs.seq,
+            order_year: nextOs.year,
+            client: clientId,
+            status: 'em_andamento',
+            commercial_status: 'Aprovada',
+            service_type: serviceType,
+            description: `Ordem de Serviço gerada a partir da proposta ${officialNumber}`,
+            ref_proposal_number: officialNumber,
+            execution_deadline: executionDeadline,
+            order_responsible: orderResponsible,
+            purchase_order_number: purchaseOrderNumber,
+            invoice_type: invoiceType,
+            invoice_number: invoiceNumber,
+            frete,
+            items: items.map((it) => ({
+              itemId: it.itemId,
+              name: it.name,
+              unit: it.unit,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              subtotal: it.subtotal,
+              description: it.description,
+            })),
+            total: totalAmount,
+            installments_data: installments,
+            attachments_data: allAttachments,
+            notes: notes.trim(),
+            responsible: user?.name || user?.email || 'Comercial',
+          })
+
+          currentRefOrder = osCreated.number || formattedOsNum
+          setRefOrderNumber(currentRefOrder)
+          generatedOrderInfo = currentRefOrder
+        } catch (osErr: any) {
+          console.error('Falha ao gerar Ordem de Serviço espelho:', osErr)
+          toast({
+            title: 'Aviso sobre Ordem de Serviço',
+            description:
+              osErr?.message ||
+              'Não foi possível gerar a OS automaticamente (verifique liberação de faturamento). A proposta foi salva.',
+            variant: 'destructive',
+          })
+        }
+      }
+
       const payload: Partial<ServiceProposalModel> = {
         number: officialNumber,
         proposal_seq: proposalSeq,
         proposal_year: proposalYear,
         client: clientId,
-        status,
+        status: isApprovedStatus ? 'aprovada' : status,
         commercial_status: commercialStatus,
         service_type: serviceType,
-        ref_order_number: refOrderNumber.trim(),
+        ref_order_number: currentRefOrder,
         execution_deadline: executionDeadline.trim(),
         issue_date: issueDate ? new Date(issueDate).toISOString() : undefined,
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
@@ -640,13 +779,17 @@ export default function PropostaForm() {
         saved = await updateServiceProposal(id, payload)
         toast({
           title: 'Proposta atualizada',
-          description: `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`,
+          description: generatedOrderInfo
+            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva! OS ${generatedOrderInfo} gerada automaticamente.`
+            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`,
         })
       } else {
         saved = await createServiceProposal(payload)
         toast({
           title: 'Proposta de Serviço gerada',
-          description: `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada com sucesso.`,
+          description: generatedOrderInfo
+            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada! OS ${generatedOrderInfo} gerada automaticamente.`
+            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} cadastrada com sucesso.`,
         })
         navigate(`/propostas/${saved.id}`, { replace: true })
       }
@@ -925,6 +1068,25 @@ export default function PropostaForm() {
               >
                 <Printer className="h-4 w-4 text-[#5B8C51]" />
                 Imprimir c/ valor
+              </Button>
+            )}
+
+            {/* Botão Duplicar ao lado de Imprimir com valor */}
+            {canAdd && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={duplicating || saving}
+                onClick={handleDuplicateProposal}
+                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
+              >
+                {duplicating ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                ) : (
+                  <Copy className="h-4 w-4 text-[#3F6B37]" />
+                )}
+                Duplicar
               </Button>
             )}
 
@@ -1426,16 +1588,33 @@ export default function PropostaForm() {
                     </tr>
                   ) : (
                     items.map((item, index) => (
-                      <tr key={index} className="hover:bg-[#FAFCF9] transition-colors">
+                      <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
                         <td className="py-3 px-4">
-                          <div className="space-y-1">
+                          <div className="space-y-2">
                             <Input
                               type="text"
-                              placeholder="Descrição da peça, corte, dobra ou serviço..."
+                              placeholder="Nome/identificação do item ou serviço..."
                               value={item.name}
                               onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
                             />
+
+                            {/* Textarea redimensionável para descrição detalhada dos serviços prestados */}
+                            <div>
+                              <label className="text-[10px] font-semibold text-[#556350] block mb-0.5">
+                                Descrição dos serviços prestados:
+                              </label>
+                              <Textarea
+                                placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
+                                value={item.description || ''}
+                                onChange={(e) =>
+                                  handleUpdateItem(index, 'description', e.target.value)
+                                }
+                                rows={2}
+                                className="min-h-[52px] resize-y rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400"
+                              />
+                            </div>
+
                             {catalogItems.length > 0 && (
                               <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
                                 <span>ou vincular item do estoque:</span>
@@ -1449,7 +1628,11 @@ export default function PropostaForm() {
                                   <option value="">Selecione...</option>
                                   {catalogItems.map((ci) => (
                                     <option key={ci.id} value={ci.id}>
-                                      {ci.name} ({ci.unit}) - R$ {ci.price?.toFixed(2)}
+                                      {ci.name} ({ci.unit}) - R${' '}
+                                      {(ci.price || 0).toLocaleString('pt-BR', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })}
                                     </option>
                                   ))}
                                 </select>
@@ -1484,6 +1667,8 @@ export default function PropostaForm() {
                           {(item.subtotal || 0).toLocaleString('pt-BR', {
                             style: 'currency',
                             currency: 'BRL',
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
                           })}
                         </td>
 
@@ -1491,7 +1676,7 @@ export default function PropostaForm() {
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(index)}
-                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto"
+                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto mt-1"
                             title="Remover linha"
                           >
                             <X className="h-4 w-4" />
@@ -1585,71 +1770,38 @@ export default function PropostaForm() {
                       <th className="py-2.5 px-4 font-semibold">Vencimento</th>
                       <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
                       <th className="py-2.5 px-4 font-semibold text-center">Status</th>
-                      <th className="py-2.5 px-4 font-semibold text-left">Recibo</th>
-                      <th className="py-2.5 px-4 font-semibold text-center">Ação</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F0F5EE]">
-                    {installments.map((inst, idx) => {
-                      const isParcelado = !paymentDaysInfo.isCash && paymentDaysInfo.count > 1
-                      const receiptVal = isParcelado ? inst.amount : totalAmount
-                      const receiptLabel = isParcelado
-                        ? `Recibo da Parcela (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
-                        : `Recibo Total (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
-
-                      return (
-                        <tr key={idx} className="hover:bg-[#FAFCF9]">
-                          <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
-                          <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                            {inst.dueDate
-                              ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
-                              : 'À vista'}
-                          </td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                            {inst.amount.toLocaleString('pt-BR', {
-                              style: 'currency',
-                              currency: 'BRL',
-                            })}
-                          </td>
-                          <td className="py-2.5 px-4 text-center">
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                inst.status === 'Baixado'
-                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
-                                  : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
-                              }`}
-                            >
-                              {inst.status}
-                            </span>
-                          </td>
-                          {/* Coluna Recibo: se parcelado somente o recebido para o valor pago, se total criação de recibo total */}
-                          <td className="py-2.5 px-4">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium font-mono ${
-                                  inst.status === 'Baixado'
-                                    ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
-                                    : 'bg-[#F4F7F2] text-[#556350] border border-[#DCE8D6]'
-                                }`}
-                              >
-                                {receiptLabel}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-4 text-center">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleToggleInstallmentStatus(idx)}
-                              className="h-7 px-2.5 text-[10px] rounded-lg font-semibold text-[#3F6B37] hover:bg-[#EDF4E9]"
-                            >
-                              {inst.status === 'Baixado' ? 'Reabrir' : 'Dar Baixa'}
-                            </Button>
-                          </td>
-                        </tr>
-                      )
-                    })}
+                    {installments.map((inst, idx) => (
+                      <tr key={idx} className="hover:bg-[#FAFCF9]">
+                        <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
+                        <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
+                          {inst.dueDate
+                            ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
+                            : 'À vista'}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
+                          {inst.amount.toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              inst.status === 'Baixado'
+                                ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
+                            }`}
+                          >
+                            {inst.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

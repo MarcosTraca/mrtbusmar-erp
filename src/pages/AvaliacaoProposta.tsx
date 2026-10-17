@@ -10,10 +10,16 @@ import {
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
 import { createNotification } from '@/services/notifications'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 
 export default function AvaliacaoProposta() {
   const { id } = useParams<{ id: string }>()
   const [proposal, setProposal] = useState<ServiceProposalModel | null>(null)
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -23,6 +29,10 @@ export default function AvaliacaoProposta() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    getCompanyProfile()
+      .then((cp) => setCompanyProfile(cp))
+      .catch(() => null)
+
     if (!id) {
       setLoading(false)
       setError('Identificador da proposta inválido.')
@@ -114,13 +124,32 @@ export default function AvaliacaoProposta() {
     <div className="min-h-screen bg-[#F4F8F2] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-[#22301E]">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Logo MRT Busmar */}
-        <div className="h-16 w-16 mx-auto rounded-3xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl shadow-[0_8px_20px_rgba(91,140,81,0.3)] border border-[#8FB887] mb-3">
-          MB
-        </div>
-        <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] tracking-tight">
+        {companyProfile?.logo ? (
+          <div className="h-20 w-auto max-w-[220px] mx-auto rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 border border-[#DCE8D6] shadow-[0_6px_16px_rgba(91,140,81,0.12)] mb-3">
+            <img
+              src={getCompanyLogoUrl(companyProfile) || ''}
+              alt={companyProfile.legal_name || 'MRT Busmar'}
+              className="max-h-16 max-w-full w-auto h-auto object-contain"
+            />
+          </div>
+        ) : (
+          <div className="h-16 w-16 mx-auto rounded-3xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl shadow-[0_8px_20px_rgba(91,140,81,0.3)] border border-[#8FB887] mb-3">
+            MB
+          </div>
+        )}
+        <h1
+          className="font-bold text-2xl sm:text-3xl text-[#22301E] tracking-tight"
+          style={{ fontFamily: "'Montserrat', sans-serif" }}
+        >
           MRT Busmar
         </h1>
-        <p className="text-xs font-semibold text-[#5B8C51] uppercase tracking-wider">
+        <p
+          className="text-sm text-[#3F6B37] font-medium mt-0.5"
+          style={{ fontFamily: "'Montserrat', sans-serif" }}
+        >
+          Solução em Corte e Dobra
+        </p>
+        <p className="text-[10px] text-[#6E7A68] uppercase tracking-wider mt-0.5">
           Corte & Dobra de Chapas Metálicas · RJ
         </p>
       </div>

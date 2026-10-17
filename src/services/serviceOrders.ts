@@ -12,6 +12,7 @@ export interface ServiceOrderItem {
   quantity: number
   unitPrice: number
   subtotal: number
+  description?: string
 }
 
 export interface ServiceOrderModel extends RecordModel {

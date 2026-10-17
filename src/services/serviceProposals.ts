@@ -11,6 +11,7 @@ export interface ProposalItem {
   quantity: number
   unitPrice: number
   subtotal: number
+  description?: string
 }
 
 export interface ProposalInstallment {
@@ -283,13 +284,6 @@ export async function getServiceProposals(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().replace(/'/g, "''")
-    parts.push(
-      `(number ~ '${q}' || notes ~ '${q}' || client.name ~ '${q}' || ref_order_number ~ '${q}' || purchase_order_number ~ '${q}' || invoice_number ~ '${q}')`,
-    )
-  }
-
   const options: { sort: string; filter?: string; expand: string } = {
     sort: '-created',
     expand: 'client',
@@ -303,12 +297,84 @@ export async function getServiceProposals(
     .collection('service_proposals')
     .getFullList<ServiceProposalModel>(options)
 
-  return records.map((r) => ({
+  let result = records.map((r) => ({
     ...r,
     items: parseProposalItems(r.items),
     installments_data: parseProposalInstallments(r.installments_data),
     attachments_data: parseProposalAttachments(r.attachments_data),
   }))
+
+  // Busca ampliada multifiltro: número, CNPJ, solicitante, insc estadual, insc municipal, descrição do item e do serviço
+  if (filters?.search && filters.search.trim()) {
+    const qLower = filters.search.trim().toLowerCase()
+    const cleanDigits = qLower.replace(/\D/g, '')
+
+    result = result.filter((prop) => {
+      const client = prop.expand?.client
+      // 1. Número da proposta
+      if (prop.number?.toLowerCase().includes(qLower)) return true
+      const offNum = formatProposalOfficialNumber(
+        prop.number,
+        prop.proposal_seq,
+        prop.proposal_year,
+      ).toLowerCase()
+      if (offNum.includes(qLower)) return true
+
+      // 2. CNPJ
+      if (client?.cnpj) {
+        if (client.cnpj.toLowerCase().includes(qLower)) return true
+        if (cleanDigits && client.cnpj.replace(/\D/g, '').includes(cleanDigits)) return true
+      }
+
+      // 3. Solicitante / Responsável
+      if (prop.order_responsible?.toLowerCase().includes(qLower)) return true
+      if (client?.contact_person?.toLowerCase().includes(qLower)) return true
+      if (client?.name?.toLowerCase().includes(qLower)) return true
+      if (client?.trade_name?.toLowerCase().includes(qLower)) return true
+
+      // 4. Inscrição Estadual
+      if (client?.state_registration && client.state_registration.toLowerCase().includes(qLower))
+        return true
+      if (
+        cleanDigits &&
+        client?.state_registration &&
+        client.state_registration.replace(/\D/g, '').includes(cleanDigits)
+      )
+        return true
+
+      // 5. Inscrição Municipal
+      if (
+        client?.municipal_registration &&
+        client.municipal_registration.toLowerCase().includes(qLower)
+      )
+        return true
+      if (
+        cleanDigits &&
+        client?.municipal_registration &&
+        client.municipal_registration.replace(/\D/g, '').includes(cleanDigits)
+      )
+        return true
+
+      // 6. Descrição do item e descrição do serviço
+      const items = prop.items as ProposalItem[]
+      if (Array.isArray(items)) {
+        for (const it of items) {
+          if (it.name?.toLowerCase().includes(qLower)) return true
+          if (it.description?.toLowerCase().includes(qLower)) return true
+        }
+      }
+
+      // 7. Notas, ref OS, etc
+      if (prop.notes?.toLowerCase().includes(qLower)) return true
+      if (prop.ref_order_number?.toLowerCase().includes(qLower)) return true
+      if (prop.purchase_order_number?.toLowerCase().includes(qLower)) return true
+      if (prop.invoice_number?.toLowerCase().includes(qLower)) return true
+
+      return false
+    })
+  }
+
+  return result
 }
 
 export async function getServiceProposalById(id: string): Promise<ServiceProposalModel> {

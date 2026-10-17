@@ -1,10 +1,15 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -17,6 +22,13 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     const client = proposal.expand?.client
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
+    const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+
+    useEffect(() => {
+      getCompanyProfile()
+        .then((cp) => setCompanyProfile(cp))
+        .catch(() => null)
+    }, [])
 
     const officialNum = formatProposalOfficialNumber(
       proposal.number,
@@ -36,7 +48,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     }
 
     const formatBRL = (val?: number) =>
-      (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+      (val || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+
+    const formatQty = (val?: number) => {
+      const num = val || 0
+      return num.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4,
+      })
+    }
 
     return (
       <div
@@ -45,19 +70,41 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         className="bg-white text-black p-8 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-relaxed"
       >
         {/* CABEÇALHO DA EMPRESA */}
-        <div className="border-b-2 border-[#3F6B37] pb-4 mb-5 flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-14 w-14 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black">
-              MB
-            </div>
+        <div className="border-b-2 border-[#3F6B37] pb-4 mb-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {/* Logo em tamanho médio (real da empresa ou fallback MB) */}
+            {companyProfile?.logo ? (
+              <div className="h-16 w-28 max-w-[140px] flex items-center justify-center">
+                <img
+                  src={getCompanyLogoUrl(companyProfile) || ''}
+                  alt={companyProfile.legal_name || 'MRT BUSMAR'}
+                  className="max-h-16 max-w-full w-auto h-auto object-contain"
+                />
+              </div>
+            ) : (
+              <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0">
+                MB
+              </div>
+            )}
+
             <div>
-              <h1 className="font-serif italic font-bold text-2xl text-[#22301E] tracking-tight">
-                MRT Busmar
+              <h1
+                className="font-bold text-2xl text-[#22301E] tracking-tight uppercase"
+                style={{ fontFamily: "'Montserrat', sans-serif" }}
+              >
+                MRT BUSMAR
               </h1>
-              <p className="text-[11px] font-semibold text-[#5B8C51] uppercase tracking-wider">
-                Corte e Dobra de Chapas Metálicas · RJ
+              <p
+                className="text-base text-[#3F6B37] leading-tight"
+                style={{
+                  fontFamily:
+                    "'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, italic",
+                  fontStyle: 'italic',
+                }}
+              >
+                Solução em Corte e Dobra
               </p>
-              <p className="text-[10px] text-gray-600">
+              <p className="text-[10px] text-gray-600 mt-0.5">
                 Laser · Plasma HD · Hidrojato · Guilhotina · Dobra CNC · Calandra · Solda
               </p>
             </div>
@@ -168,11 +215,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 </tr>
               ) : (
                 items.map((it, idx) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="border border-gray-300 p-2 text-center font-mono">{idx + 1}</td>
-                    <td className="border border-gray-300 p-2 font-medium">{it.name}</td>
+                  <tr key={idx} className="border-b border-gray-200 align-top">
                     <td className="border border-gray-300 p-2 text-center font-mono">
-                      {it.quantity} {it.unit || 'un'}
+                      {String(idx + 1).padStart(2, '0')}
+                    </td>
+                    <td className="border border-gray-300 p-2">
+                      <div className="font-semibold text-gray-900">{it.name}</div>
+                      {it.description && it.description.trim() && (
+                        <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50 p-1.5 rounded border border-gray-200">
+                          {it.description}
+                        </div>
+                      )}
+                    </td>
+                    <td className="border border-gray-300 p-2 text-center font-mono">
+                      {formatQty(it.quantity)} {it.unit || 'un'}
                     </td>
                     {!hidePrices && (
                       <>

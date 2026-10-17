@@ -243,7 +243,12 @@ export default function PropostasServico() {
   }
 
   const formatBRL = (val?: number) =>
-    (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    (val || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-'
@@ -291,7 +296,7 @@ export default function PropostasServico() {
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="Buscar por número (ex: PROP-0001), cliente ou observações..."
+            placeholder="Buscar por: nº proposta, CNPJ, solicitante, insc. estadual/municipal, descrição do item ou serviço..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent"
