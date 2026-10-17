@@ -1104,7 +1104,11 @@ export default function Webdesk() {
                     <div className="p-2 rounded-xl bg-[#F8FAF7] dark:bg-[#20271E] border border-[#DCE8D6] dark:border-[#2C3629]">
                       <span className="text-[10px] text-[#6E7A68] block">Aberto em</span>
                       <strong className="text-xs text-[#22301E] dark:text-[#E2ECE0]">
-                        {new Date(activeTicket.created).toLocaleDateString('pt-BR')}
+                        {new Date(activeTicket.created).toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                        })}
                       </strong>
                     </div>
 

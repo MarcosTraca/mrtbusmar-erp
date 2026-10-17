@@ -35,6 +35,7 @@ export default function FormasPagamento() {
   // Campos do formulário
   const [name, setName] = useState('')
   const [installments, setInstallments] = useState<string>('1')
+  const [intervaloDias, setIntervaloDias] = useState<string>('30')
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
 
   // Modal de exclusão
@@ -66,6 +67,7 @@ export default function FormasPagamento() {
     setEditingMethod(null)
     setName('')
     setInstallments('1')
+    setIntervaloDias('30')
     setFormErrors({})
     setFormOpen(true)
   }
@@ -77,6 +79,11 @@ export default function FormasPagamento() {
       method.installments !== undefined && method.installments !== null
         ? String(method.installments)
         : '1',
+    )
+    setIntervaloDias(
+      method.intervalo_dias !== undefined && method.intervalo_dias !== null
+        ? String(method.intervalo_dias)
+        : '30',
     )
     setFormErrors({})
     setFormOpen(true)
@@ -91,6 +98,10 @@ export default function FormasPagamento() {
     if (installments && (isNaN(instNum) || instNum < 1 || !Number.isInteger(instNum))) {
       errs.installments = 'Quantidade de parcelas deve ser um número inteiro maior ou igual a 1.'
     }
+    const daysNum = Number(intervaloDias)
+    if (intervaloDias && (isNaN(daysNum) || daysNum < 1 || !Number.isInteger(daysNum))) {
+      errs.intervaloDias = 'Dias entre parcelas deve ser um número inteiro maior ou igual a 1.'
+    }
     setFormErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -101,9 +112,11 @@ export default function FormasPagamento() {
 
     setSaving(true)
     const instNum = installments ? parseInt(installments, 10) : 1
+    const daysNum = intervaloDias ? parseInt(intervaloDias, 10) : 30
     const payload = {
       name: name.trim(),
       installments: isNaN(instNum) ? 1 : instNum,
+      intervalo_dias: isNaN(daysNum) ? 30 : daysNum,
     }
 
     try {
@@ -253,20 +266,28 @@ export default function FormasPagamento() {
                     <h3 className="font-semibold text-sm text-[#22301E] truncate">{pm.name}</h3>
                     <p className="text-[11px] text-[#6E7A68]">
                       {pm.installments && pm.installments > 1
-                        ? `${pm.installments} parcelas`
-                        : '1 parcela (à vista)'}
+                        ? `${String(pm.installments).padStart(2, '0')} parcelas`
+                        : '01 parcela (à vista)'}
                     </p>
                   </div>
                   <span className="inline-flex items-center px-2.5 py-1 rounded-xl bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold border border-[#DCE8D6] shrink-0">
-                    {pm.installments || 1}x
+                    {String(pm.installments || 1).padStart(2, '0')}x
                   </span>
                 </div>
 
-                <div className="py-3 text-xs text-[#4A5545]">
-                  <p className="text-[11px] text-[#6E7A68]">Exibição no cadastro de cliente:</p>
-                  <p className="font-semibold text-[#22301E] mt-0.5">
-                    {formatPaymentMethodLabel(pm)}
-                  </p>
+                <div className="py-3 text-xs text-[#4A5545] space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[11px] text-[#6E7A68]">Intervalo:</span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px]">
+                      Parcelas a cada {pm.intervalo_dias || 30} dias
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#6E7A68]">Exibição no cadastro de cliente:</p>
+                    <p className="font-semibold text-[#22301E] mt-0.5">
+                      {formatPaymentMethodLabel(pm)}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -331,30 +352,54 @@ export default function FormasPagamento() {
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="installments" className="text-xs font-semibold text-[#22301E]">
-                  Quantidade de Parcelas *
-                </Label>
-                <Input
-                  id="installments"
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder="1"
-                  value={installments}
-                  onChange={(e) => setInstallments(e.target.value)}
-                  className={`h-11 rounded-xl border-[#DCE8D6] ${
-                    formErrors.installments ? 'border-[#C76A5A]' : ''
-                  }`}
-                />
-                {formErrors.installments && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">
-                    {formErrors.installments}
-                  </p>
-                )}
-                <p className="text-[11px] text-[#6E7A68]">
-                  Ex.: 1 para à vista / 1x, 2 para sinal + retirada (2x), etc.
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="installments" className="text-xs font-semibold text-[#22301E]">
+                    Quantidade de Parcelas *
+                  </Label>
+                  <Input
+                    id="installments"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="1"
+                    value={installments}
+                    onChange={(e) => setInstallments(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] ${
+                      formErrors.installments ? 'border-[#C76A5A]' : ''
+                    }`}
+                  />
+                  {formErrors.installments && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">
+                      {formErrors.installments}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-[#6E7A68]">Ex.: 1 para à vista, 2, 3...</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="intervaloDias" className="text-xs font-semibold text-[#22301E]">
+                    Dias entre Parcelas *
+                  </Label>
+                  <Input
+                    id="intervaloDias"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="30"
+                    value={intervaloDias}
+                    onChange={(e) => setIntervaloDias(e.target.value)}
+                    className={`h-11 rounded-xl border-[#DCE8D6] ${
+                      formErrors.intervaloDias ? 'border-[#C76A5A]' : ''
+                    }`}
+                  />
+                  {formErrors.intervaloDias && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium">
+                      {formErrors.intervaloDias}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-[#6E7A68]">Ex.: 30, 15, 7 (padrão 30)</p>
+                </div>
               </div>
             </div>
 

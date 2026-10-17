@@ -438,6 +438,36 @@ export function buildOrderFinishedMessageBody(
   const clientName = c?.trade_name || c?.name || 'Cliente'
   const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
   const normalizedItems = parseOrderItems(order.items)
+  const installmentsList = parseOrderInstallments(order.installments_data)
+
+  const installmentsFormattedText =
+    installmentsList.length > 0
+      ? `\n*Vencimento das Parcelas:*\n` +
+        installmentsList
+          .map((inst, i) => {
+            const current = String(i + 1).padStart(2, '0')
+            const total = String(installmentsList.length).padStart(2, '0')
+            const instLabel =
+              inst.label && inst.label.includes('Parcela') && installmentsList.length > 1
+                ? `Parcela ${current} de ${total}`
+                : inst.label || `Parcela ${current}`
+            const dueStr = inst.dueDate
+              ? new Date(inst.dueDate).toLocaleDateString('pt-BR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                })
+              : 'À vista'
+            const valStr = Number(inst.amount || 0).toLocaleString('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+            return `  • ${instLabel}: ${valStr} (Venc.: ${dueStr})`
+          })
+          .join('\n')
+      : ''
 
   const itemsList =
     normalizedItems.length > 0
@@ -495,8 +525,9 @@ export function buildOrderFinishedMessageBody(
       (order.service_type ? `⚙️ *Tipo de Produção:* ${order.service_type}\n` : '') +
       `⏱️ *Prazo / Situação:* ${formattedDeadline}\n` +
       (order.frete ? `🚚 *Condição de Frete:* ${order.frete}\n` : '') +
-      `\n*Itens Concluídos:*\n${itemsList}\n\n` +
-      `💰 *Valor Total:* *${formattedTotal}*\n\n` +
+      `\n*Itens Concluídos:*\n${itemsList}\n` +
+      (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
+      `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (order.notes ? `📝 *Observações:* ${order.notes}\n\n` : '') +
       `As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.\n\n` +
       `Agradecemos pela parceria!\n\n` +

@@ -80,13 +80,17 @@ export default function Movimentacoes() {
     if (!dateStr) return '-'
     try {
       const d = new Date(dateStr)
-      return d.toLocaleDateString('pt-BR', {
+      if (isNaN(d.getTime())) return dateStr
+      const datePart = d.toLocaleDateString('pt-BR', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
+      })
+      const timePart = d.toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit',
       })
+      return `${datePart} ${timePart}`
     } catch {
       return dateStr
     }

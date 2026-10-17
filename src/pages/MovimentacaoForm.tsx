@@ -369,7 +369,15 @@ export default function MovimentacaoForm() {
                     {selectedItem.quantity} {selectedItem.unit || 'un'}
                   </strong>
                 </span>
-                <span>Preço ref.: R$ {Number(selectedItem.price || 0).toFixed(2)}</span>
+                <span>
+                  Preço ref.:{' '}
+                  {Number(selectedItem.price || 0).toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
             )}
           </div>

@@ -1553,7 +1553,13 @@ export default function Vendedores() {
                         )}
                       </div>
                       <span className="text-[10px] text-[#8F9E8B] shrink-0 font-mono">
-                        {item.timestamp ? new Date(item.timestamp).toLocaleDateString('pt-BR') : ''}
+                        {item.timestamp
+                          ? new Date(item.timestamp).toLocaleDateString('pt-BR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                            })
+                          : ''}
                       </span>
                     </div>
                   ))}

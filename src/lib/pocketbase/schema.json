@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T03:02:36.945Z",
+  "generatedAt": "2026-10-17T03:26:22.604Z",
   "collections": [
     {
       "name": "users",
@@ -706,6 +706,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "intervalo_dias",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_payment_methods_name ON payment_methods (name)"]

@@ -341,12 +341,19 @@ export function OrdemServicoForm() {
     if (!paymentTerm) return { isCash: true, days: [0], text: 'À Vista', count: 1 }
 
     const pm = paymentMethodsList.find(
-      (m) => m.name.trim().toLowerCase() === paymentTerm.trim().toLowerCase(),
+      (m) =>
+        m.name.trim().toLowerCase() === paymentTerm.trim().toLowerCase() ||
+        m.id === paymentTerm.trim(),
     )
-    if (pm) {
-      if (pm.installments && pm.installments > 1 && pm.interval_days) {
-        const days = Array.from({ length: pm.installments }, (_, i) => i * pm.interval_days)
-        return { isCash: false, days, text: `${pm.installments}x`, count: pm.installments }
+    if (pm && pm.installments && pm.installments > 1) {
+      const intervalDays = pm.intervalo_dias && pm.intervalo_dias > 0 ? pm.intervalo_dias : 30
+      const days = Array.from({ length: pm.installments }, (_, i) => i * intervalDays)
+      return {
+        isCash: false,
+        days,
+        text: `${pm.installments}x`,
+        count: pm.installments,
+        interval: intervalDays,
       }
     }
 
@@ -355,7 +362,7 @@ export function OrdemServicoForm() {
       const count = parseInt(matchX[1], 10)
       if (count > 1) {
         const days = Array.from({ length: count }, (_, i) => i * 30)
-        return { isCash: false, days, text: `${count}x`, count }
+        return { isCash: false, days, text: `${count}x`, count, interval: 30 }
       }
     }
 

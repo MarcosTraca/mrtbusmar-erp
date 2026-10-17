@@ -112,7 +112,11 @@ export function NotificationBell() {
       const diffDays = Math.floor(diffHours / 24)
       if (diffDays === 1) return 'Ontem'
       if (diffDays < 7) return `Há ${diffDays} dias`
-      return date.toLocaleDateString('pt-BR')
+      return date.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     } catch {
       return ''
     }

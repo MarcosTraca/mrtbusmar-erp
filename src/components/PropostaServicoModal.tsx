@@ -305,7 +305,7 @@ export function PropostaServicoModal({
 
       return {
         number: idx + 1,
-        label: `Parcela ${idx + 1} de ${count}`,
+        label: `Parcela ${String(idx + 1).padStart(2, '0')} de ${String(count).padStart(2, '0')}`,
         discount: 0,
         amount: currentAmount,
         dueDate: d.toISOString().slice(0, 10),
@@ -442,15 +442,26 @@ export function PropostaServicoModal({
   }
 
   const formatBRL = (val?: number) =>
-    (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    (val || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
 
   const formatDateBR = (iso?: string) => {
     if (!iso) return '-'
-    const parts = iso.split('T')[0].split('-')
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`
+    try {
+      const d = new Date(iso)
+      if (isNaN(d.getTime())) return iso
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    } catch {
+      return iso
     }
-    return iso
   }
 
   const filteredAttachments = attachments.filter((a) =>
@@ -715,7 +726,7 @@ export function PropostaServicoModal({
                                     <option value="">Selecione...</option>
                                     {catalogItems.map((ci) => (
                                       <option key={ci.id} value={ci.id}>
-                                        {ci.name} ({ci.unit}) - R$ {ci.price?.toFixed(2)}
+                                        {ci.name} ({ci.unit}) - {formatBRL(ci.price)}
                                       </option>
                                     ))}
                                   </select>

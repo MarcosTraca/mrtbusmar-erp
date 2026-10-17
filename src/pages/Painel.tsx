@@ -180,7 +180,13 @@ export default function Painel() {
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-'
     try {
-      return new Date(dateStr).toLocaleDateString('pt-BR')
+      const d = new Date(dateStr)
+      if (isNaN(d.getTime())) return dateStr
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     } catch {
       return dateStr
     }
@@ -190,12 +196,17 @@ export default function Painel() {
     if (!dateStr) return '-'
     try {
       const d = new Date(dateStr)
-      return d.toLocaleDateString('pt-BR', {
+      if (isNaN(d.getTime())) return dateStr
+      const datePart = d.toLocaleDateString('pt-BR', {
         day: '2-digit',
         month: '2-digit',
+        year: 'numeric',
+      })
+      const timePart = d.toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit',
       })
+      return `${datePart} às ${timePart}`
     } catch {
       return dateStr
     }
@@ -390,9 +401,11 @@ export default function Painel() {
               <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
                 {loading
                   ? '-'
-                  : financeMetrics.totalReceivableOpen.toLocaleString('pt-BR', {
+                  : (financeMetrics.totalReceivableOpen || 0).toLocaleString('pt-BR', {
                       style: 'currency',
                       currency: 'BRL',
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
                     })}
               </span>
               <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
@@ -433,9 +446,11 @@ export default function Painel() {
               <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#D32F2F] dark:text-[#FF8A80]">
                 {loading
                   ? '-'
-                  : financeMetrics.totalReceivableOverdue.toLocaleString('pt-BR', {
+                  : (financeMetrics.totalReceivableOverdue || 0).toLocaleString('pt-BR', {
                       style: 'currency',
                       currency: 'BRL',
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
                     })}
               </span>
               <span className="text-xs text-[#B71C1C] dark:text-[#FF8A80] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
@@ -716,7 +731,7 @@ export default function Painel() {
                     const clientName =
                       prop.expand?.client?.trade_name || prop.expand?.client?.name || 'Cliente'
                     const propDate = prop.proposal_date
-                      ? new Date(prop.proposal_date).toLocaleDateString('pt-BR')
+                      ? formatDate(prop.proposal_date)
                       : formatDate(prop.created)
 
                     return (
@@ -748,6 +763,8 @@ export default function Painel() {
                               ? Number(prop.total || 0).toLocaleString('pt-BR', {
                                   style: 'currency',
                                   currency: 'BRL',
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
                                 })
                               : '—'}
                           </span>
@@ -820,9 +837,7 @@ export default function Painel() {
                   {readyServiceOrders.map((so) => {
                     const clientName =
                       so.expand?.client?.trade_name || so.expand?.client?.name || 'Cliente'
-                    const prazoStr = so.due_date
-                      ? new Date(so.due_date).toLocaleDateString('pt-BR')
-                      : 'A combinar'
+                    const prazoStr = so.due_date ? formatDate(so.due_date) : 'A combinar'
                     const isDelivered = so.status === 'entregue'
 
                     return (
@@ -863,6 +878,8 @@ export default function Painel() {
                               ? Number(so.total || 0).toLocaleString('pt-BR', {
                                   style: 'currency',
                                   currency: 'BRL',
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
                                 })
                               : '—'}
                           </span>

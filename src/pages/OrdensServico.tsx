@@ -306,12 +306,23 @@ export default function OrdensServico() {
   }
 
   const formatBRL = (val?: number) =>
-    (val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    (val || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-'
     try {
-      return new Date(dateStr).toLocaleDateString('pt-BR')
+      const d = new Date(dateStr)
+      if (isNaN(d.getTime())) return dateStr
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     } catch {
       return dateStr
     }
@@ -646,7 +657,7 @@ export default function OrdensServico() {
                       <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
                         {catalogItems.map((item) => (
                           <SelectItem key={item.id} value={item.id}>
-                            {item.name} ({item.unit}) — R$ {item.price?.toFixed(2)}
+                            {item.name} ({item.unit}) — {formatBRL(item.price)}
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -609,12 +609,23 @@ export default function Financeiro() {
   }
 
   const formatBRL = (val: number) =>
-    val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    (val || 0).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-'
     try {
-      return new Date(dateStr).toLocaleDateString('pt-BR')
+      const d = new Date(dateStr)
+      if (isNaN(d.getTime())) return dateStr
+      return d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     } catch {
       return dateStr
     }
@@ -624,7 +635,17 @@ export default function Financeiro() {
     if (!dateStr) return '-'
     try {
       const d = new Date(dateStr)
-      return `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+      if (isNaN(d.getTime())) return dateStr
+      const datePart = d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+      const timePart = d.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      return `${datePart} às ${timePart}`
     } catch {
       return dateStr
     }
@@ -1606,8 +1627,7 @@ export default function Financeiro() {
                         {authorizedOrders.map((so) => (
                           <SelectItem key={so.id} value={so.id}>
                             <span className="font-bold">{so.number}</span> ·{' '}
-                            {so.expand?.client?.name || 'Cliente'} · R${' '}
-                            {so.total?.toFixed(2) || '0.00'}
+                            {so.expand?.client?.name || 'Cliente'} · {formatCurrencyBRL(so.total)}
                           </SelectItem>
                         ))}
                       </SelectContent>

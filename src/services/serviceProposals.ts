@@ -682,6 +682,23 @@ export function buildProposalMessageBody(
   const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'
   const paymentTerm = proposal.payment_term || 'À Vista'
   const reviewUrl = getProposalReviewUrl(proposal.id)
+  const installmentsList = parseProposalInstallments(proposal.installments_data)
+  const installmentsFormattedText =
+    installmentsList.length > 0
+      ? `\n*Vencimento das Parcelas:*\n` +
+        installmentsList
+          .map((inst, i) => {
+            const instLabel =
+              inst.label && inst.label.includes('Parcela') && installmentsList.length > 1
+                ? formatInstallmentLabel(i, installmentsList.length)
+                : inst.label || `Parcela ${formatZeroPad(i + 1, 2)}`
+            const dueStr = inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'
+            const valStr = formatCurrencyBRL(inst.amount)
+            return `  • ${instLabel}: ${valStr} (Venc.: ${dueStr})`
+          })
+          .join('\n')
+      : ''
+
   const collaboratorName = customCollaborator || proposal.order_responsible || 'MRT Busmar'
 
   const subject = `Proposta de Serviço ${officialNum} - MRT Busmar`
@@ -715,8 +732,9 @@ export function buildProposalMessageBody(
         ? `👤 *Responsável pelo Pedido:* ${proposal.order_responsible}\n`
         : '') +
       `🚚 *Frete:* ${proposal.frete === 'CIF' ? 'CIF — Por conta da contratada' : 'FOB — Por conta do cliente'}\n` +
-      `\n*Itens e Serviços:*\n${itemsText}\n\n` +
-      `💰 *Valor Total:* *${formattedTotal}*\n\n` +
+      `\n*Itens e Serviços:*\n${itemsText}\n` +
+      (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
+      `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
       `Para confirmar seu pedido, responda com uma das opções abaixo:\n` +

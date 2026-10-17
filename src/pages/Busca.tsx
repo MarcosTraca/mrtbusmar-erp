@@ -62,7 +62,12 @@ export default function Busca() {
 
   const formatCurrency = (val?: number) => {
     if (val === undefined || val === null) return 'R$ 0,00'
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(val)
   }
 
   return (

@@ -4,11 +4,13 @@ import type { RecordModel } from 'pocketbase'
 export interface PaymentMethodModel extends RecordModel {
   name: string
   installments?: number
+  intervalo_dias?: number
 }
 
 export interface PaymentMethodInput {
   name: string
   installments?: number
+  intervalo_dias?: number
 }
 
 export async function getPaymentMethods(search?: string): Promise<PaymentMethodModel[]> {

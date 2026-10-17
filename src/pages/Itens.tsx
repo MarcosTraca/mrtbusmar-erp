@@ -40,7 +40,12 @@ export default function Itens() {
 
   const formatCurrency = (val?: number) => {
     if (val === undefined || val === null) return 'R$ 0,00'
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(val)
   }
 
   return (
@@ -249,7 +254,7 @@ export default function Itens() {
                           </span>
                         ) : isOutOfStock ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A]">
-                            Estoque 0 {item.unit}
+                            Estoque 00 {item.unit}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E2F0DE] text-[#2E6B24]">

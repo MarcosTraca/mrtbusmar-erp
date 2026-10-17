@@ -417,7 +417,7 @@ export default function ClienteForm() {
       setReleaseDate(new Date().toISOString())
       toast({
         title: 'Liberado para Faturamento',
-        description: `Cadastro liberado por ${currentLoggedUserName} em ${new Date().toLocaleDateString('pt-BR')}.`,
+        description: `Cadastro liberado por ${currentLoggedUserName} em ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })}.`,
       })
     } else {
       // Ao desmarcar, limpa ou mantém histórico
@@ -636,7 +636,8 @@ export default function ClienteForm() {
       } else {
         if (!id || id === 'novo') {
           // Cliente ainda não foi salvo no banco: salvar na memória temporária/campo notes
-          const nowStr = new Date().toLocaleString('pt-BR')
+          const now = new Date()
+          const nowStr = `${now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
           const author = currentLoggedUserName
           const header = `[${nowStr} · ${author}]:`
           setNotes((prev) =>
@@ -938,13 +939,24 @@ export default function ClienteForm() {
 
   // Formatação legível da data de liberação
   const formattedReleaseDate = releaseDate
-    ? new Date(releaseDate).toLocaleString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+    ? (() => {
+        try {
+          const d = new Date(releaseDate)
+          if (isNaN(d.getTime())) return releaseDate
+          const datePart = d.toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+          const timePart = d.toLocaleTimeString('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+          return `${datePart} às ${timePart}`
+        } catch {
+          return releaseDate
+        }
+      })()
     : null
 
   return (
@@ -1012,6 +1024,8 @@ export default function ClienteForm() {
                   {debtSummary.overdueTotal.toLocaleString('pt-BR', {
                     style: 'currency',
                     currency: 'BRL',
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
                   })}
                 </strong>
                 .
@@ -1040,7 +1054,14 @@ export default function ClienteForm() {
             </p>
           </div>
           <div className="text-right text-xs text-gray-500">
-            <p>Data de emissão: {new Date().toLocaleDateString('pt-BR')}</p>
+            <p>
+              Data de emissão:{' '}
+              {new Date().toLocaleDateString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              })}
+            </p>
             <p>ID: {id || 'NOVO'}</p>
             <p>
               Status:{' '}
@@ -1049,7 +1070,11 @@ export default function ClienteForm() {
             {debtSummary.hasDebts && (
               <p className="font-bold text-red-600">
                 ⚠ CLIENTE EM ATRASO ({debtSummary.overdueCount} título(s) vencido(s) — R${' '}
-                {debtSummary.overdueTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                {debtSummary.overdueTotal.toLocaleString('pt-BR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                )
               </p>
             )}
             {releaseResponsible && (
@@ -1106,7 +1131,7 @@ export default function ClienteForm() {
                 <strong>Possui Débitos em Atraso:</strong>{' '}
                 <strong className={debtSummary.hasDebts ? 'text-red-600' : ''}>
                   {debtSummary.hasDebts
-                    ? `Sim (${debtSummary.overdueCount} título(s) vencido(s) no Financeiro — R$ ${debtSummary.overdueTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})`
+                    ? `Sim (${debtSummary.overdueCount} título(s) vencido(s) no Financeiro — R$ ${debtSummary.overdueTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
                     : 'Não (Nenhum débito em aberto)'}
                 </strong>
               </p>
@@ -1118,7 +1143,7 @@ export default function ClienteForm() {
                   <p>
                     <strong>Crédito Aprovado:</strong>{' '}
                     {approvedCredit
-                      ? `R$ ${Number(approvedCredit).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+                      ? `R$ ${Number(approvedCredit).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                       : 'R$ 0,00'}
                   </p>
                 </>
@@ -1338,13 +1363,24 @@ export default function ClienteForm() {
               <div className="space-y-2">
                 {billingHistory.map((item) => {
                   const itemDate = item.created
-                    ? new Date(item.created).toLocaleString('pt-BR', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
+                    ? (() => {
+                        try {
+                          const d = new Date(item.created)
+                          if (isNaN(d.getTime())) return item.created
+                          const datePart = d.toLocaleDateString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                          })
+                          const timePart = d.toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                          return `${datePart} ${timePart}`
+                        } catch {
+                          return item.created
+                        }
+                      })()
                     : '-'
                   const isSim = Boolean(item.billing_released)
                   const respDisplay =
@@ -1425,7 +1461,7 @@ export default function ClienteForm() {
                 </div>
                 <p className="text-[11px] text-[#6E7A68]">
                   {debtSummary.hasDebts
-                    ? `O sistema identificou automaticamente ${debtSummary.overdueCount} título(s) vencido(s) no valor total de ${debtSummary.overdueTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`
+                    ? `O sistema identificou automaticamente ${debtSummary.overdueCount} título(s) vencido(s) no valor total de ${debtSummary.overdueTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
                     : 'Nenhum débito em atraso identificado pelo Financeiro para este cliente.'}
                 </p>
               </div>
@@ -2207,13 +2243,24 @@ export default function ClienteForm() {
                         <span>•</span>
                         <span>
                           {item.created
-                            ? new Date(item.created).toLocaleString('pt-BR', {
-                                day: '2-digit',
-                                month: '2-digit',
-                                year: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })
+                            ? (() => {
+                                try {
+                                  const d = new Date(item.created)
+                                  if (isNaN(d.getTime())) return item.created
+                                  const datePart = d.toLocaleDateString('pt-BR', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: 'numeric',
+                                  })
+                                  const timePart = d.toLocaleTimeString('pt-BR', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                  return `${datePart} ${timePart}`
+                                } catch {
+                                  return item.created
+                                }
+                              })()
                             : '-'}
                         </span>
                         {item.updated && item.updated !== item.created && (

@@ -407,8 +407,19 @@ export default function PropostaForm() {
     )
     if (matchedMethod && matchedMethod.installments && matchedMethod.installments > 1) {
       const instCount = matchedMethod.installments
-      const days = Array.from({ length: instCount }, (_, i) => (i + 1) * 30)
-      return { isCash: false, days, text: `${instCount} parcelas`, count: instCount }
+      const intervalDays =
+        matchedMethod.intervalo_dias && matchedMethod.intervalo_dias > 0
+          ? matchedMethod.intervalo_dias
+          : 30
+      // 1ª parcela vence conforme a regra atual (base de emissão, +0), e cada seguinte soma o intervalo do card (+30, +60, etc.)
+      const days = Array.from({ length: instCount }, (_, i) => i * intervalDays)
+      return {
+        isCash: false,
+        days,
+        text: `${instCount} parcelas`,
+        count: instCount,
+        interval: intervalDays,
+      }
     }
 
     // Procura números separados por / ou espaço (ex: 30/60/90)
