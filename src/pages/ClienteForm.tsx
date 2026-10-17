@@ -26,6 +26,8 @@ import {
   Edit2,
   Plus,
   AlertTriangle,
+  Download,
+  Send,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,7 +58,15 @@ import {
   type ClientModel,
   type AttachmentCategory,
   type AttachmentMeta,
+  type CreditStatus,
 } from '@/services/clients'
+import {
+  CREDIT_STATUS_LABELS,
+  CREDIT_STATUS_BADGE_CLASSES,
+  requestCreditAnalysis,
+  updateCreditAnalysisStatus,
+} from '@/services/creditAnalysis'
+import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
 import {
   getPaymentMethods,
   type PaymentMethodModel,
@@ -177,6 +187,30 @@ export default function ClienteForm() {
   const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
   const [paymentTerm, setPaymentTerm] = useState<string>('')
   const [approvedCredit, setApprovedCredit] = useState<string>('')
+
+  // Análise de Crédito (Item 1 Versão 0.0.76)
+  const [creditStatus, setCreditStatus] = useState<CreditStatus>('somente_a_vista')
+  const [creditLimit, setCreditLimit] = useState<string>('')
+  const [creditNotes, setCreditNotes] = useState<string>('')
+  const [creditAnalyzedAt, setCreditAnalyzedAt] = useState<string>('')
+  const [creditAnalyzedByName, setCreditAnalyzedByName] = useState<string>('')
+  const [creditRequestedAt, setCreditRequestedAt] = useState<string>('')
+  const [creditRequestedByName, setCreditRequestedByName] = useState<string>('')
+  const [lastPurchaseDate, setLastPurchaseDate] = useState<string>('')
+
+  // Modais de Análise de Crédito
+  const [requestModalOpen, setRequestModalOpen] = useState(false)
+  const [requestNotesInput, setRequestNotesInput] = useState('')
+  const [sendingRequest, setSendingRequest] = useState(false)
+
+  const [concludeModalOpen, setConcludeModalOpen] = useState(false)
+  const [concludeStatus, setConcludeStatus] = useState<CreditStatus>('liberado_limite')
+  const [concludeLimitInput, setConcludeLimitInput] = useState('')
+  const [concludeNotesInput, setConcludeNotesInput] = useState('')
+  const [concludingAnalysis, setConcludingAnalysis] = useState(false)
+
+  const [uploadingCreditDoc, setUploadingCreditDoc] = useState(false)
+  const creditFileInputRef = React.useRef<HTMLInputElement>(null)
 
   // 1. Dados Principais (PJ ou PF)
   const [name, setName] = useState('')
@@ -332,6 +366,24 @@ export default function ClienteForm() {
             ? String(c.approved_credit)
             : '',
         )
+
+        // Carrega campos de Análise de Crédito
+        const cStatus =
+          (c.credit_status as CreditStatus) || (isRel ? 'liberado_limite' : 'somente_a_vista')
+        setCreditStatus(cStatus)
+        setCreditLimit(
+          c.credit_limit !== undefined && c.credit_limit !== null
+            ? String(c.credit_limit)
+            : c.approved_credit !== undefined && c.approved_credit !== null
+              ? String(c.approved_credit)
+              : '',
+        )
+        setCreditNotes(c.credit_notes || '')
+        setCreditAnalyzedAt(c.credit_analyzed_at || '')
+        setCreditAnalyzedByName(c.credit_analyzed_by_name || '')
+        setCreditRequestedAt(c.credit_requested_at || '')
+        setCreditRequestedByName(c.credit_requested_by_name || '')
+        setLastPurchaseDate(c.last_purchase_date || '')
 
         // Responsável pelo cadastro
         const initialResp =
@@ -722,6 +774,203 @@ export default function ClienteForm() {
     }
   }
 
+  // Enviar para Análise de Crédito (Vendedor)
+  const handleOpenRequestAnalysisModal = () => {
+    if (!isEditing || !id || id === 'novo') {
+      toast({
+        title: 'Salve o cliente primeiro',
+        description: 'É necessário cadastrar o cliente antes de enviar para análise de crédito.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setRequestNotesInput('')
+    setRequestModalOpen(true)
+  }
+
+  const handleConfirmRequestAnalysis = async () => {
+    if (!id || id === 'novo') return
+    setSendingRequest(true)
+    try {
+      const updated = await requestCreditAnalysis({
+        clientId: id,
+        requestedByName: currentLoggedUserName,
+        requestedByUserId: user?.id,
+        notes: requestNotesInput.trim(),
+      })
+      setCreditStatus('enviado_analise')
+      setCreditRequestedAt(updated.credit_requested_at || new Date().toISOString())
+      setCreditRequestedByName(updated.credit_requested_by_name || currentLoggedUserName)
+      setRequestModalOpen(false)
+      toast({
+        title: 'Enviado para análise!',
+        description:
+          'A equipe financeira foi notificada com Nº do cliente, nome e telefone para realizar a análise de crédito.',
+      })
+    } catch (err: any) {
+      console.error('Erro ao enviar para análise:', err)
+      toast({
+        title: 'Erro ao enviar para análise',
+        description: err?.message || 'Falha ao solicitar análise de crédito.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingRequest(false)
+    }
+  }
+
+  // Concluir Análise de Crédito (Financeiro / Admin)
+  const handleOpenConcludeModal = () => {
+    setConcludeStatus(
+      creditStatus === 'enviado_analise' || creditStatus === 'em_analise'
+        ? 'liberado_limite'
+        : creditStatus,
+    )
+    setConcludeLimitInput(creditLimit || approvedCredit || '')
+    setConcludeNotesInput(creditNotes || '')
+    setConcludeModalOpen(true)
+  }
+
+  const handleConfirmConcludeAnalysis = async () => {
+    if (!id || id === 'novo') {
+      toast({
+        title: 'Salve o cliente primeiro',
+        description: 'É necessário salvar o cliente antes de concluir a análise.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setConcludingAnalysis(true)
+    try {
+      const limitVal =
+        concludeStatus === 'liberado_limite' && concludeLimitInput
+          ? parseFloat(concludeLimitInput.replace(/\./g, '').replace(',', '.'))
+          : undefined
+
+      const updated = await updateCreditAnalysisStatus({
+        clientId: id,
+        status: concludeStatus,
+        creditLimit: limitVal,
+        notes: concludeNotesInput.trim(),
+        operatorName: currentLoggedUserName,
+        operatorUserId: user?.id,
+      })
+
+      setCreditStatus(concludeStatus)
+      if (limitVal !== undefined) {
+        setCreditLimit(String(limitVal))
+        setApprovedCredit(String(limitVal))
+      }
+      setCreditNotes(concludeNotesInput.trim())
+      setCreditAnalyzedAt(updated.credit_analyzed_at || new Date().toISOString())
+      setCreditAnalyzedByName(updated.credit_analyzed_by_name || currentLoggedUserName)
+
+      const isRel = concludeStatus === 'liberado_limite'
+      setBillingReleased(isRel)
+      setInitialBillingReleased(isRel)
+      if (isRel) {
+        setReleaseResponsible(currentLoggedUserName)
+        setReleaseDate(new Date().toISOString())
+      }
+
+      setConcludeModalOpen(false)
+      toast({
+        title: 'Análise concluída!',
+        description: `Status de crédito definido como "${CREDIT_STATUS_LABELS[concludeStatus]}". Vendedor notificado.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao concluir análise:', err)
+      toast({
+        title: 'Erro ao concluir análise',
+        description: err?.message || 'Falha ao salvar conclusão da análise.',
+        variant: 'destructive',
+      })
+    } finally {
+      setConcludingAnalysis(false)
+    }
+  }
+
+  // Upload rápido de documentação no quadro de crédito (mesmo padrão de anexos)
+  const handleCreditDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    const selectedFiles = Array.from(files)
+
+    // Se estiver em modo edição direta com cliente já salvo, faz upload imediato
+    if (isEditing && id && id !== 'novo') {
+      setUploadingCreditDoc(true)
+      try {
+        const newMetas: AttachmentMeta[] = selectedFiles.map((f) => ({
+          fileName: f.name,
+          category: 'Ficha Serasa',
+          uploadedAt: new Date().toISOString(),
+        }))
+
+        const combinedMeta: AttachmentMeta[] = [
+          ...attachmentsMeta.filter((m) => existingAttachments.includes(m.fileName)),
+          ...newMetas,
+        ]
+
+        const updatedClientRec = await updateClient(
+          id,
+          { attachments_meta: combinedMeta },
+          selectedFiles,
+          existingAttachments,
+        )
+
+        setClientRecord(updatedClientRec)
+        setExistingAttachments(updatedClientRec.attachments || [])
+        let parsed: AttachmentMeta[] = []
+        if (updatedClientRec.attachments_meta) {
+          if (Array.isArray(updatedClientRec.attachments_meta)) {
+            parsed = updatedClientRec.attachments_meta
+          } else if (typeof updatedClientRec.attachments_meta === 'string') {
+            try {
+              parsed = JSON.parse(updatedClientRec.attachments_meta)
+            } catch {
+              parsed = []
+            }
+          }
+        }
+        setAttachmentsMeta(
+          parsed.map((m) => ({
+            ...m,
+            category: normalizeAttachmentCategory(m.category),
+          })),
+        )
+
+        toast({
+          title: 'Documentação anexada',
+          description: `${selectedFiles.length} arquivo(s) adicionado(s) à ficha do cliente com sucesso.`,
+        })
+      } catch (err: any) {
+        console.error('Erro ao anexar arquivo de crédito:', err)
+        toast({
+          title: 'Erro no upload',
+          description: err?.message || 'Falha ao anexar documentação.',
+          variant: 'destructive',
+        })
+      } finally {
+        setUploadingCreditDoc(false)
+        if (creditFileInputRef.current) creditFileInputRef.current.value = ''
+      }
+    } else {
+      // Cliente novo: adiciona aos stagedFiles como Ficha Serasa / Documentação
+      const staged: StagedAttachment[] = selectedFiles.map((file) => ({
+        file,
+        category: 'Ficha Serasa',
+      }))
+      setStagedFiles((prev) => [...prev, ...staged])
+      toast({
+        title: 'Arquivo pronto para envio',
+        description: 'O documento foi adicionado e será salvo junto com o cadastro do cliente.',
+      })
+      if (creditFileInputRef.current) creditFileInputRef.current.value = ''
+    }
+  }
+
   const validate = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
@@ -819,6 +1068,15 @@ export default function ClienteForm() {
       notes: notes.trim(),
       attachments_meta: updatedMeta,
     }
+
+    // Sincroniza campos de Crédito
+    payload.credit_status = creditStatus
+    if (creditLimit) {
+      const parsedLim = parseFloat(creditLimit.replace(/\./g, '').replace(',', '.'))
+      if (!isNaN(parsedLim)) payload.credit_limit = parsedLim
+    }
+    if (creditNotes) payload.credit_notes = creditNotes.trim()
+    if (lastPurchaseDate) payload.last_purchase_date = lastPurchaseDate
 
     // Se o usuário tem permissão para liberar faturamento, inclui as alterações de liberação e crédito
     if (permission.canRelease) {
@@ -2216,6 +2474,278 @@ export default function ClienteForm() {
           </>
         )}
 
+        {/* SEÇÃO DE CRÉDITO & ANÁLISE (ITEM 1 VERSÃO 0.0.76) */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] flex items-center justify-center text-[#3F6B37]">
+                <CreditCard className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  Crédito & Análise Cadastral
+                </h2>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Status de crédito, limite concedido, histórico de solicitação/análise e
+                  documentação comprobatória.
+                </p>
+              </div>
+            </div>
+
+            {/* Badges de Status & Ações Rápidas */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                  CREDIT_STATUS_BADGE_CLASSES[creditStatus] ||
+                  'bg-gray-100 text-gray-700 border-gray-200'
+                }`}
+              >
+                {creditStatus === 'liberado_limite' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                {creditStatus === 'bloqueado' && <XCircle className="h-3.5 w-3.5" />}
+                {creditStatus === 'enviado_analise' && <Clock className="h-3.5 w-3.5" />}
+                {creditStatus === 'em_analise' && <Clock className="h-3.5 w-3.5" />}
+                {CREDIT_STATUS_LABELS[creditStatus] || creditStatus}
+              </span>
+
+              {/* Botão Enviar para Análise (Visível ao Vendedor / quando não está já aprovado ou em análise recente) */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleOpenRequestAnalysisModal}
+                className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                title="Enviar solicitação de análise de crédito ao Financeiro"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Enviar para análise</span>
+              </Button>
+
+              {/* Concluir Análise (Se o usuário for Financeiro ou Admin) */}
+              {permission.canRelease && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleOpenConcludeModal}
+                  className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.2)]"
+                  title="Concluir ou atualizar análise de crédito deste cliente"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Concluir Análise</span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Grid de Informações de Crédito */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Status de Crédito
+              </span>
+              <p className="text-sm font-bold text-[#22301E]">
+                {CREDIT_STATUS_LABELS[creditStatus] || creditStatus}
+              </p>
+              <p className="text-[11px] text-[#6E7A68]">
+                {creditStatus === 'liberado_limite'
+                  ? 'Faturamento liberado conforme limite'
+                  : creditStatus === 'bloqueado'
+                    ? 'Bloqueado para pedidos faturados'
+                    : creditStatus === 'somente_a_vista'
+                      ? 'Liberado apenas para pagamentos à vista'
+                      : 'Aguardando avaliação financeira'}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Limite de Crédito Aprovado
+              </span>
+              <p className="text-sm font-bold text-[#3F6B37]">
+                {creditLimit && !isNaN(Number(creditLimit)) && Number(creditLimit) > 0
+                  ? formatCurrencyBRL(Number(creditLimit))
+                  : approvedCredit && !isNaN(Number(approvedCredit)) && Number(approvedCredit) > 0
+                    ? formatCurrencyBRL(Number(approvedCredit))
+                    : 'Sem limite fixado'}
+              </p>
+              <p className="text-[11px] text-[#6E7A68]">
+                {creditStatus === 'liberado_limite'
+                  ? 'Teto autorizado para faturamento a prazo'
+                  : 'Necessário status liberado com limite'}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Solicitado por
+              </span>
+              <p className="text-sm font-bold text-[#22301E] truncate">
+                {creditRequestedByName || '—'}
+              </p>
+              <p className="text-[11px] text-[#6E7A68]">
+                {creditRequestedAt
+                  ? formatDateTime2Digits(creditRequestedAt)
+                  : 'Nenhuma solicitação recente'}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Analisado por
+              </span>
+              <p className="text-sm font-bold text-[#22301E] truncate">
+                {creditAnalyzedByName || releaseResponsible || '—'}
+              </p>
+              <p className="text-[11px] text-[#6E7A68]">
+                {creditAnalyzedAt
+                  ? formatDateTime2Digits(creditAnalyzedAt)
+                  : releaseDate
+                    ? formatDateTime2Digits(releaseDate)
+                    : 'Ainda não analisado'}
+              </p>
+            </div>
+          </div>
+
+          {/* Última Compra & Observações de Crédito */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Data da Última Compra
+              </span>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={
+                    lastPurchaseDate
+                      ? lastPurchaseDate.includes('T')
+                        ? lastPurchaseDate.split('T')[0]
+                        : lastPurchaseDate.slice(0, 10)
+                      : ''
+                  }
+                  onChange={(e) => setLastPurchaseDate(e.target.value)}
+                  disabled={!permission.canRelease}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                />
+              </div>
+              <p className="text-[10px] text-[#6E7A68]">
+                {lastPurchaseDate
+                  ? `Registrado: ${formatDate2Digits(lastPurchaseDate)}`
+                  : 'Sem compra recente registrada (> 6 meses)'}
+              </p>
+            </div>
+
+            <div className="md:col-span-2 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Parecer / Observações de Crédito
+              </span>
+              <p className="text-xs text-[#22301E] italic whitespace-pre-wrap">
+                {creditNotes ||
+                  'Nenhuma observação ou parecer registrado pelo analista financeiro.'}
+              </p>
+            </div>
+          </div>
+
+          {/* Área de Anexo de Documentação no Quadro de Crédito */}
+          <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-dashed border-[#8FB887] space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Paperclip className="h-4 w-4 text-[#5B8C51]" />
+                <div>
+                  <h3 className="font-semibold text-xs text-[#22301E]">
+                    Anexos e Documentos para Análise de Crédito
+                  </h3>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    Aviso ao vendedor: anexe Ficha Serasa, Contrato Social, faturamentos recentes ou
+                    comprovantes ao solicitar a análise.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  multiple
+                  ref={creditFileInputRef}
+                  onChange={handleCreditDocumentUpload}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploadingCreditDoc}
+                  onClick={() => creditFileInputRef.current?.click()}
+                  className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploadingCreditDoc ? 'Enviando...' : 'Anexar Documentação'}</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Lista dos documentos anexados com botão de download funcionando */}
+            {existingAttachments.length > 0 && clientRecord ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+                {existingAttachments.map((file) => {
+                  const cat = getExistingCategory(file)
+                  const fileUrl = getClientAttachmentUrl(clientRecord, file)
+                  return (
+                    <div
+                      key={file}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-[#DCE8D6] text-xs hover:border-[#8FB887] transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                        <span
+                          className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                            cat === 'Ficha Serasa'
+                              ? 'bg-[#E8EFFB] text-[#2952A3]'
+                              : cat === 'Contrato Social'
+                                ? 'bg-[#E5F2E1] text-[#3F6B37]'
+                                : 'bg-[#FEF3D6] text-[#8F6306]'
+                          }`}
+                        >
+                          {cat}
+                        </span>
+                        <span className="truncate text-[#22301E] font-medium" title={file}>
+                          {file}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 ml-2">
+                        <a
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          download={file}
+                          className="inline-flex items-center justify-center h-6 w-6 rounded-md hover:bg-[#EDF4E9] text-[#3F6B37]"
+                          title="Baixar/Visualizar arquivo"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+                        {canDeleteFiles && (
+                          <button
+                            type="button"
+                            onClick={() => removeExistingAttachment(file)}
+                            className="inline-flex items-center justify-center h-6 w-6 rounded-md hover:bg-[#FDF2F0] text-[#C76A5A]"
+                            title="Remover anexo"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#6E7A68] italic">
+                Nenhum documento anexado ainda a este cliente. Anexe Ficha Serasa e Contrato Social
+                antes de submeter ao financeiro.
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* SEÇÃO DE OBSERVAÇÕES INTERNAS: ITEM 7 EM PJ OU ITEM 4 EM PF */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
@@ -2700,6 +3230,168 @@ export default function ClienteForm() {
               className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
             >
               {deletingNote ? 'Excluindo...' : 'Excluir'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Solicitar Análise de Crédito (Vendedor) */}
+      <Dialog open={requestModalOpen} onOpenChange={setRequestModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Enviar Cliente para Análise de Crédito
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Ao confirmar, o status do cliente passará para <strong>Enviado para análise</strong> e
+              uma notificação será disparada imediatamente ao Financeiro com Nº do cliente, Razão
+              Social/Nome e Telefone.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-3 space-y-3">
+            <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs space-y-1">
+              <p>
+                <strong>Cliente:</strong> {name || 'Não informado'}
+              </p>
+              <p>
+                <strong>Nº do Cliente:</strong> #{clientOfficialNumber || id?.slice(0, 8)}
+              </p>
+              <p>
+                <strong>Telefone:</strong> {phone || whatsapp || purchasePhone || 'Não informado'}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#FFF9E6] border border-[#FFE082] text-[11px] text-[#7A5800] flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0 mt-0.5" />
+              <span>
+                Lembre-se de anexar a documentação (Ficha Serasa, Contrato Social, faturamentos) no
+                quadro de crédito antes de solicitar.
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="reqNotes" className="text-xs font-semibold text-[#22301E]">
+                Observações / Informações para o Financeiro (opcional)
+              </Label>
+              <Textarea
+                id="reqNotes"
+                rows={3}
+                placeholder="Ex.: Cliente solicitando prazo de 30 dias para compras recorrentes. Anexei Serasa recente."
+                value={requestNotesInput}
+                onChange={(e) => setRequestNotesInput(e.target.value)}
+                className="rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRequestModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={sendingRequest}
+              onClick={handleConfirmRequestAnalysis}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center gap-1.5"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {sendingRequest ? 'Enviando...' : 'Confirmar e Notificar Financeiro'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Concluir Análise de Crédito (Financeiro / Admin) */}
+      <Dialog open={concludeModalOpen} onOpenChange={setConcludeModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Concluir Análise de Crédito
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Defina o parecer de crédito deste cliente. O vendedor solicitante será notificado
+              automaticamente sobre a decisão.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-3 space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Decisão / Status de Crédito *
+              </Label>
+              <Select
+                value={concludeStatus}
+                onValueChange={(val: CreditStatus) => setConcludeStatus(val)}
+              >
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  <SelectItem value="liberado_limite">Liberado com limite de crédito</SelectItem>
+                  <SelectItem value="somente_a_vista">
+                    Somente à vista (sem limite a prazo)
+                  </SelectItem>
+                  <SelectItem value="bloqueado">Bloqueado (vedado faturamento)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {concludeStatus === 'liberado_limite' && (
+              <div className="space-y-1.5 animate-fade-in">
+                <Label htmlFor="concludeLimit" className="text-xs font-semibold text-[#22301E]">
+                  Valor do Limite de Crédito Aprovado (R$) *
+                </Label>
+                <Input
+                  id="concludeLimit"
+                  placeholder="0,00"
+                  value={concludeLimitInput}
+                  onChange={(e) => setConcludeLimitInput(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] text-xs"
+                />
+                <p className="text-[11px] text-[#6E7A68]">
+                  Define o teto autorizado para compras faturadas deste cliente.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="concludeNotes" className="text-xs font-semibold text-[#22301E]">
+                Observações / Justificativa do Parecer
+              </Label>
+              <Textarea
+                id="concludeNotes"
+                rows={3}
+                placeholder="Ex.: Limite concedido com base em faturamento médio e histórico de 3 anos sem pendências no Serasa."
+                value={concludeNotesInput}
+                onChange={(e) => setConcludeNotesInput(e.target.value)}
+                className="rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConcludeModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={concludingAnalysis}
+              onClick={handleConfirmConcludeAnalysis}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {concludingAnalysis ? 'Gravando...' : 'Salvar Decisão de Crédito'}
             </Button>
           </DialogFooter>
         </DialogContent>
