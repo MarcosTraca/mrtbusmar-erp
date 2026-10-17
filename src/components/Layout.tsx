@@ -41,6 +41,8 @@ import {
   Users2,
   FileCode2,
   Lightbulb,
+  Landmark,
+  MessageSquare,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -166,6 +168,18 @@ export default function Layout() {
       path: '/formas-pagamento',
       icon: CreditCard,
     },
+    {
+      key: 'bancos',
+      name: 'Cadastro de Bancos',
+      path: '/bancos',
+      icon: Landmark,
+    },
+    {
+      key: 'linhas_whatsapp',
+      name: 'Linhas de WhatsApp',
+      path: '/linhas-whatsapp',
+      icon: MessageSquare,
+    },
     { key: 'minha_empresa', name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
     { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
     {
@@ -204,6 +218,8 @@ export default function Layout() {
       return 'Cadastro de Colaboradores'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
     if (path.startsWith('/formas-pagamento')) return 'Cadastro de Formas de Pagamento'
+    if (path.startsWith('/bancos')) return 'Cadastro de Bancos'
+    if (path.startsWith('/linhas-whatsapp')) return 'Linhas de WhatsApp'
     if (path.startsWith('/itens/novo')) return 'Novo Produto/Serviço'
     if (path.startsWith('/itens/')) return 'Editar Produto/Serviço'
     if (path.startsWith('/itens')) return 'Cadastro de Produtos e Serviços'
