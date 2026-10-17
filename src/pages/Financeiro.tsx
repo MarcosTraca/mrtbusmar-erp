@@ -86,6 +86,13 @@ import {
   parseOrderInstallments,
 } from '@/services/serviceOrders'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
+import {
+  formatCurrencyBRL,
+  formatZeroPad,
+  formatDate2Digits,
+  formatDateTime2Digits,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -608,48 +615,11 @@ export default function Financeiro() {
     }
   }
 
-  const formatBRL = (val: number) =>
-    (val || 0).toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
+  const formatBRL = (val: number) => formatCurrencyBRL(val)
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-'
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      return d.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-    } catch {
-      return dateStr
-    }
-  }
+  const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
 
-  const formatDateTime = (dateStr?: string) => {
-    if (!dateStr) return '-'
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      const datePart = d.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-      const timePart = d.toLocaleTimeString('pt-BR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-      return `${datePart} às ${timePart}`
-    } catch {
-      return dateStr
-    }
-  }
+  const formatDateTime = (dateStr?: string) => formatDateTime2Digits(dateStr)
 
   // Verifica se a categoria selecionada exige prestador/descrição
   const isSpecialCategorySelected =

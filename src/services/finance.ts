@@ -641,9 +641,15 @@ export function buildFinanceAttachmentMessage(
   const formattedAmount = Number(entry.amount || 0).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   })
   const dueDateStr = entry.due_date
-    ? new Date(entry.due_date).toLocaleDateString('pt-BR')
+    ? new Date(entry.due_date).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     : 'Conforme documento'
 
   const subject = `Envio de Documento: ${category} - MRT Busmar (${entry.description || 'Financeiro'})`

@@ -90,7 +90,7 @@ export default function Movimentacoes() {
         hour: '2-digit',
         minute: '2-digit',
       })
-      return `${datePart} ${timePart}`
+      return `${datePart} às ${timePart}`
     } catch {
       return dateStr
     }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { getItems, type ItemModel, type ItemCategory } from '@/services/items'
+import { formatCurrencyBRL } from '@/lib/formatters'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 
@@ -38,15 +39,7 @@ export default function Itens() {
 
   useRealtime('items', () => fetchItems())
 
-  const formatCurrency = (val?: number) => {
-    if (val === undefined || val === null) return 'R$ 0,00'
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(val)
-  }
+  const formatCurrency = (val?: number) => formatCurrencyBRL(val)
 
   return (
     <div className="space-y-6 animate-fade-in">

@@ -289,8 +289,12 @@ export default function Layout() {
         } ${mobileMenuOpen ? '!flex translate-x-0 shadow-2xl !w-[260px]' : '-translate-x-full'}`}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
-          {/* Logo & Marca: Logo centralizada, maior e sem razão social */}
-          <div className="p-4 sm:p-5 border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-center">
+          {/* Logo & Marca: Logo no topo da sidebar sem moldura/cartão, aproveitando a largura útil */}
+          <div
+            className={`${
+              isCompactSidebar ? 'p-2' : 'px-4 py-5'
+            } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-center min-h-[76px]`}
+          >
             <Link
               to="/painel"
               onClick={() => setMobileMenuOpen(false)}
@@ -298,16 +302,28 @@ export default function Layout() {
               title="MRT Busmar - Ir para o Painel"
             >
               {companyProfile?.logo ? (
-                <div className="h-16 w-full max-w-[200px] rounded-2xl overflow-hidden bg-white/95 dark:bg-[#1C241B] flex items-center justify-center p-2 border border-[#DCE8D6] dark:border-[#2C3629] shadow-sm hover:shadow-md transition-all">
+                <div
+                  className={`w-full flex items-center justify-center ${
+                    isCompactSidebar ? 'max-w-[56px] h-12' : 'max-w-[228px] h-16'
+                  }`}
+                >
                   <img
                     src={getCompanyLogoUrl(companyProfile) || ''}
                     alt={companyProfile.legal_name || 'Logo MRT Busmar'}
-                    className="max-h-12 max-w-full w-auto h-auto object-contain transition-transform group-hover:scale-105"
+                    className={`w-auto ${
+                      isCompactSidebar ? 'max-h-11 max-w-[52px]' : 'max-h-16 max-w-full'
+                    } h-auto object-contain transition-transform group-hover:scale-105`}
                   />
                 </div>
               ) : (
-                <div className="h-16 w-16 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all">
-                  <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
+                <div
+                  className={`${
+                    isCompactSidebar
+                      ? 'h-11 w-11 text-lg rounded-xl'
+                      : 'h-14 w-14 text-2xl rounded-2xl'
+                  } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all`}
+                >
+                  <span className="font-serif italic font-bold tracking-tight">MB</span>
                 </div>
               )}
             </Link>
@@ -315,7 +331,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-3 top-4 p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
+              className="absolute right-2 top-3 p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
               aria-label="Fechar menu"
             >
               <X className="h-5 w-5" />

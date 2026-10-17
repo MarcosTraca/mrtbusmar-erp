@@ -29,6 +29,7 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DraggableWidget, useDraggablePositions } from '@/components/DraggableWidget'
+import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
 
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -177,40 +178,9 @@ export default function Painel() {
     }
   }
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-'
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      return d.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-    } catch {
-      return dateStr
-    }
-  }
+  const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
 
-  const formatDateTime = (dateStr: string) => {
-    if (!dateStr) return '-'
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      const datePart = d.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
-      const timePart = d.toLocaleTimeString('pt-BR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-      return `${datePart} às ${timePart}`
-    } catch {
-      return dateStr
-    }
-  }
+  const formatDateTime = (dateStr: string) => formatDateTime2Digits(dateStr)
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -399,14 +369,7 @@ export default function Painel() {
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
-                {loading
-                  ? '-'
-                  : (financeMetrics.totalReceivableOpen || 0).toLocaleString('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                {loading ? '-' : formatCurrencyBRL(financeMetrics.totalReceivableOpen)}
               </span>
               <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Fluxo <ChevronRight className="h-3 w-3" />
@@ -444,14 +407,7 @@ export default function Painel() {
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#D32F2F] dark:text-[#FF8A80]">
-                {loading
-                  ? '-'
-                  : (financeMetrics.totalReceivableOverdue || 0).toLocaleString('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                {loading ? '-' : formatCurrencyBRL(financeMetrics.totalReceivableOverdue)}
               </span>
               <span className="text-xs text-[#B71C1C] dark:text-[#FF8A80] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Cobrança <ChevronRight className="h-3 w-3" />
@@ -759,14 +715,7 @@ export default function Painel() {
 
                         <div className="text-right shrink-0">
                           <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                            {canViewProposalValues
-                              ? Number(prop.total || 0).toLocaleString('pt-BR', {
-                                  style: 'currency',
-                                  currency: 'BRL',
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 2,
-                                })
-                              : '—'}
+                            {canViewProposalValues ? formatCurrencyBRL(prop.total) : '—'}
                           </span>
                           <span className="block text-[10px] text-[#5B8C51] dark:text-[#9AD88F] font-semibold mt-0.5 group-hover:underline">
                             Abrir proposta →
@@ -874,14 +823,7 @@ export default function Painel() {
 
                         <div className="text-right shrink-0">
                           <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                            {canViewOrderValues
-                              ? Number(so.total || 0).toLocaleString('pt-BR', {
-                                  style: 'currency',
-                                  currency: 'BRL',
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 2,
-                                })
-                              : '—'}
+                            {canViewOrderValues ? formatCurrencyBRL(so.total) : '—'}
                           </span>
                           <span className="block text-[10px] text-[#5B8C51] dark:text-[#9AD88F] font-semibold mt-0.5 group-hover:underline">
                             Abrir OS →

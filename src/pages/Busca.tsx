@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
+import { formatCurrencyBRL } from '@/lib/formatters'
 
 export default function Busca() {
   const [query, setQuery] = useState('')
@@ -60,15 +61,7 @@ export default function Busca() {
     return () => clearTimeout(timer)
   }, [query])
 
-  const formatCurrency = (val?: number) => {
-    if (val === undefined || val === null) return 'R$ 0,00'
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(val)
-  }
+  const formatCurrency = (val?: number) => formatCurrencyBRL(val)
 
   return (
     <div className="space-y-6 animate-fade-in max-w-5xl mx-auto pb-12">
