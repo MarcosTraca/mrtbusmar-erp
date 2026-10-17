@@ -514,14 +514,15 @@ export function buildProposalMessageBody(
       `[  ] *Aprovado*\n` +
       `[  ] *Não Aprovado*\n\n` +
       `Ficamos à disposição para esclarecer qualquer dúvida!\n\n` +
-      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas: (21) 97993-0116`
   }
 
   return { subject, body }
 }
 
 /**
- * Monta o link do WhatsApp (wa.me) formatado
+ * Monta o link do WhatsApp (wa.me) formatado apontando para o número do cliente
+ * e associado ao contexto da Linha Comercial / Vendas
  */
 export function buildProposalWhatsAppUrl(
   proposal: ServiceProposalModel,

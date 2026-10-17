@@ -2022,11 +2022,22 @@ export function OrdemServicoForm() {
                   </div>
                 )}
 
+                {/* Linha utilizada: Vendas / Comercial */}
+                <div className="p-2.5 rounded-xl bg-green-50/80 dark:bg-green-950/30 border border-green-200 dark:border-green-800 text-[11px] flex items-center justify-between text-green-900 dark:text-green-200">
+                  <span className="font-semibold flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-green-600 inline-block" />
+                    Canal de Envio Ativo: Linha Vendas & Comercial
+                  </span>
+                  <span className="font-mono text-[10px] text-green-700 dark:text-green-300">
+                    (21) 97993-0116
+                  </span>
+                </div>
+
                 {/* Informação sobre a prioridade de envio */}
                 {hasWhatsApp ? (
                   <p className="text-[11px] text-[#6E7A68]">
-                    💡 <strong>Canal preferencial:</strong> WhatsApp. Você também pode enviar por
-                    e-mail caso prefira formalizar a comunicação.
+                    💡 <strong>Canal preferencial:</strong> WhatsApp (Linha Vendas). Você também
+                    pode enviar por e-mail caso prefira formalizar a comunicação.
                   </p>
                 ) : hasEmail ? (
                   <div className="p-3 rounded-xl bg-[#EFF5FC] border border-[#BFD9F5] text-[#245D9E] text-[11px]">

@@ -463,7 +463,7 @@ export function buildOrderFinishedMessageBody(
       (order.notes ? `📝 *Observações:* ${order.notes}\n\n` : '') +
       `As peças já estão disponíveis para retirada ou despacho conforme alinhamento com a nossa expedição.\n\n` +
       `Agradecemos pela parceria!\n\n` +
-      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
   return { subject, body }
@@ -471,6 +471,7 @@ export function buildOrderFinishedMessageBody(
 
 /**
  * Monta link do WhatsApp (wa.me) para notificar cliente da OS finalizada
+ * utilizando o contexto da Linha de Vendas & Comercial
  */
 export function buildOrderFinishedWhatsAppUrl(
   order: ServiceOrderModel,

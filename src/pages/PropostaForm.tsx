@@ -889,16 +889,18 @@ export default function PropostaForm() {
 
           {/* Botões de Ação no Topo: Editar, Deletar, Imprimir c/ valor, Imprimir s/ valor, WhatsApp, E-mail */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
-            {/* WhatsApp */}
+            {/* WhatsApp - Depto. Vendas */}
             <Button
               type="button"
               variant="outline"
               onClick={handleSendWhatsApp}
               className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold flex items-center gap-1.5"
-              title="Enviar Proposta com Aprovado/Não Aprovado pelo WhatsApp"
+              title="Enviar Proposta via Linha Vendas (wa.me)"
             >
               <MessageCircle className="h-4 w-4 text-[#25D366]" />
-              WhatsApp
+              <span>
+                WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
+              </span>
             </Button>
 
             {/* E-mail (mailto) */}

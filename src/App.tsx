@@ -43,6 +43,7 @@ import Grupos from '@/pages/Grupos'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
+import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
@@ -110,6 +111,7 @@ function AppRoutes() {
             <Route path="/grupos" element={<Grupos />} />
             <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
             <Route path="/sugestoes-ideias" element={<SugestoesIdeias />} />
+            <Route path="/linhas-whatsapp" element={<LinhasWhatsApp />} />
             <Route path="/webdesk" element={<Webdesk />} />
             <Route path="/itens" element={<Itens />} />
             <Route path="/itens/novo" element={<ItemForm />} />

@@ -1980,6 +1980,17 @@ export default function Financeiro() {
                     </div>
                   </div>
 
+                  {/* Canal de Envio: Depto. Financeiro */}
+                  <div className="p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-[11px] flex items-center justify-between text-blue-900 dark:text-blue-200">
+                    <span className="font-semibold flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-blue-600 inline-block" />
+                      Canal de Envio Ativo: Linha Depto. Financeiro & Cobrança
+                    </span>
+                    <span className="font-mono text-[10px] text-blue-700 dark:text-blue-300">
+                      (21) 97993-0116
+                    </span>
+                  </div>
+
                   {/* Contatos Oficiais Cadastrados */}
                   <div className="p-3.5 rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1E251B] space-y-2">
                     <p className="font-semibold text-[#22301E] dark:text-white text-xs">

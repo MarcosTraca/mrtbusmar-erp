@@ -660,13 +660,14 @@ export function buildFinanceAttachmentMessage(
     `🗓️ *Vencimento:* ${dueDateStr}\n\n` +
     `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n\n` +
     `Permanecemos à disposição caso precise de mais informações.\n\n` +
-    `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+    `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Depto. Financeiro: (21) 97993-0116`
 
   return { subject, body, fileUrl }
 }
 
 /**
  * Gera URL de WhatsApp (wa.me) para envio de anexo financeiro
+ * Utiliza o contexto da Linha do Depto. Financeiro & Cobrança.
  * Usa SOMENTE os contatos cadastrados na ficha do cliente (finance_whatsapp -> purchase_whatsapp -> whatsapp -> telefone).
  */
 export function buildFinanceAttachmentWhatsAppUrl(
