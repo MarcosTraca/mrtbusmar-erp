@@ -80,6 +80,7 @@ export interface ClientModel extends RecordModel {
   credit_requested_by_name?: string
   credit_requested_by_user?: string
   last_purchase_date?: string
+  credit_proposal_number?: string
   expand?: {
     seller?: {
       id: string

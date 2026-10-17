@@ -460,6 +460,7 @@ export default function AnaliseCredito() {
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold">
                   <th className="py-3 px-4">Cliente / Documento</th>
                   <th className="py-3 px-4">Status de Crédito</th>
+                  <th className="py-3 px-4">Proposta</th>
                   <th className="py-3 px-4 text-right">Limite de Crédito</th>
                   <th className="py-3 px-4">Condição Liberada</th>
                   <th className="py-3 px-4">Última Análise</th>
@@ -517,6 +518,20 @@ export default function AnaliseCredito() {
                           {effectiveStatus === 'bloqueado' && <Ban className="h-3 w-3" />}
                           <span>{CREDIT_STATUS_LABELS[effectiveStatus] || effectiveStatus}</span>
                         </span>
+                      </td>
+
+                      {/* Proposta Vinculada */}
+                      <td className="py-3.5 px-4 text-xs">
+                        {client.credit_proposal_number ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F0F5EE] border border-[#DCE8D6] font-mono font-bold text-[11px] text-[#2E7D32]">
+                            <FileText className="h-3 w-3 text-[#5B8C51]" />
+                            {client.credit_proposal_number.startsWith('PS')
+                              ? client.credit_proposal_number
+                              : `PS nº ${client.credit_proposal_number}`}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400 font-mono text-[11px]">—</span>
+                        )}
                       </td>
 
                       {/* Limite */}
@@ -636,6 +651,16 @@ export default function AnaliseCredito() {
                       {selectedClient.phone || selectedClient.whatsapp || 'Não cadastrado'}
                     </p>
                   </div>
+                  {selectedClient.credit_proposal_number && (
+                    <div className="col-span-1 sm:col-span-2 pt-1 border-t border-[#E3EDE0]">
+                      <span className="text-[11px] text-[#6E7A68]">Proposta Vinculada:</span>
+                      <p className="font-mono font-bold text-xs text-[#2E7D32]">
+                        {selectedClient.credit_proposal_number.startsWith('PS')
+                          ? selectedClient.credit_proposal_number
+                          : `PS nº ${selectedClient.credit_proposal_number}`}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Documentação Anexada */}
@@ -787,9 +812,20 @@ export default function AnaliseCredito() {
                         className="p-2 rounded-xl bg-[#F8FAF7] border border-[#E3EDE0] text-[11px] flex items-start justify-between gap-2"
                       >
                         <div>
-                          <span className="font-bold text-[#22301E]">
-                            {item.status_label || CREDIT_STATUS_LABELS[item.status] || item.status}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[#22301E]">
+                              {item.status_label ||
+                                CREDIT_STATUS_LABELS[item.status] ||
+                                item.status}
+                            </span>
+                            {item.proposal_number && (
+                              <span className="px-1.5 py-0.2 rounded bg-[#EDF4E9] border border-[#DCE8D6] text-[10px] font-mono font-bold text-[#2E7D32]">
+                                {item.proposal_number.startsWith('PS')
+                                  ? item.proposal_number
+                                  : `PS nº ${item.proposal_number}`}
+                              </span>
+                            )}
+                          </div>
                           {item.credit_limit ? (
                             <span className="text-[#2E7D32] font-mono font-bold ml-1.5">
                               ({formatCurrencyBRL(item.credit_limit)})

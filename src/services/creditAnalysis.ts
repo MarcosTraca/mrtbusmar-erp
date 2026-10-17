@@ -12,6 +12,7 @@ export interface CreditAnalysisHistoryModel extends RecordModel {
   operator_name?: string
   operator_user?: string
   action_type?: string
+  proposal_number?: string
   created: string
   updated: string
   expand?: {
@@ -93,27 +94,58 @@ export async function requestCreditAnalysis(params: {
   clientId: string
   requestedByName: string
   requestedByUserId?: string
+  proposalNumber?: string
   notes?: string
 }): Promise<ClientModel> {
   const client = await pb.collection('clients').getOne<ClientModel>(params.clientId)
 
-  const updatedClient = await pb.collection('clients').update<ClientModel>(params.clientId, {
+  // Se o proposalNumber não foi passado explicitamente, busca a proposta mais recente ou em elaboração do cliente
+  let resolvedProposalNumber = params.proposalNumber?.trim() || ''
+  if (!resolvedProposalNumber) {
+    try {
+      const spRecords = await pb.collection('service_proposals').getList(1, 1, {
+        filter: `client = '${params.clientId}'`,
+        sort: '-created',
+      })
+      if (spRecords.items.length > 0) {
+        resolvedProposalNumber = spRecords.items[0].number || ''
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  const clientUpdatePayload: Record<string, any> = {
     credit_status: 'enviado_analise',
     credit_requested_at: new Date().toISOString(),
     credit_requested_by_name: params.requestedByName,
     credit_requested_by_user: params.requestedByUserId || null,
-  })
+  }
+  if (resolvedProposalNumber) {
+    clientUpdatePayload.credit_proposal_number = resolvedProposalNumber
+  }
 
-  // Registra no histórico
+  const updatedClient = await pb
+    .collection('clients')
+    .update<ClientModel>(params.clientId, clientUpdatePayload)
+
+  // Registra no histórico com nº da proposta
   await pb.collection('credit_analysis_history').create({
     client: params.clientId,
     status: 'enviado_analise',
     status_label: CREDIT_STATUS_LABELS.enviado_analise,
-    notes: params.notes || 'Solicitação de análise de crédito enviada pelo vendedor',
+    proposal_number: resolvedProposalNumber || '',
+    notes:
+      params.notes ||
+      (resolvedProposalNumber
+        ? `Solicitação vinculada à proposta ${resolvedProposalNumber}`
+        : 'Solicitação de análise de crédito enviada pelo vendedor'),
     operator_name: params.requestedByName,
     operator_user: params.requestedByUserId || null,
     action_type: 'solicitacao',
   })
+
+  const propText = resolvedProposalNumber ? ` Proposta: ${resolvedProposalNumber}.` : ''
 
   // Notifica equipe financeira / admins
   await notifyFinanceTeamAboutCredit({
@@ -123,7 +155,7 @@ export async function requestCreditAnalysis(params: {
     requestedByName: params.requestedByName,
     type: 'credit_analysis_requested',
     title: 'Nova Solicitação de Análise de Crédito',
-    message: `Cliente Nº ${client.id.slice(-6).toUpperCase()} - ${client.name} (Tel: ${client.phone || client.whatsapp || 'S/N'}). Solicitado por ${params.requestedByName}.`,
+    message: `Cliente Nº ${client.id.slice(-6).toUpperCase()} - ${client.name} (Tel: ${client.phone || client.whatsapp || 'S/N'}).${propText} Solicitado por ${params.requestedByName}.`,
   })
 
   return updatedClient
@@ -137,6 +169,7 @@ export async function updateCreditAnalysisStatus(params: {
   status: CreditStatus
   creditLimit?: number
   notes?: string
+  proposalNumber?: string
   operatorName: string
   operatorUserId?: string
 }): Promise<ClientModel> {
@@ -182,6 +215,7 @@ export async function updateCreditAnalysisStatus(params: {
     status: params.status,
     status_label: CREDIT_STATUS_LABELS[params.status],
     credit_limit: params.creditLimit ?? updatedClient.credit_limit,
+    proposal_number: params.proposalNumber || updatedClient.credit_proposal_number || '',
     notes: params.notes || '',
     operator_name: params.operatorName,
     operator_user: params.operatorUserId || null,
@@ -248,6 +282,7 @@ export async function requestBillingReleaseFromProposal(params: {
       client: params.clientId,
       status: 'enviado_analise',
       status_label: 'Solicitação de Liberação na Proposta',
+      proposal_number: params.proposalNumber || '',
       notes:
         params.notes ||
         `Solicitação via Proposta ${params.proposalNumber || ''}: cliente sem compra há mais de 6 meses.`,
@@ -257,6 +292,52 @@ export async function requestBillingReleaseFromProposal(params: {
     })
   } catch (err) {
     console.warn('Erro ao registrar histórico de liberação:', err)
+  }
+}
+
+/**
+ * Registra no histórico do cliente a validação manual de faturamento quando o cliente estiver sem compras há > 6 meses.
+ */
+export async function logProposalBillingValidation(params: {
+  clientId: string
+  proposalNumber: string
+  monthsWithoutPurchase?: number
+  validatedByName: string
+  validatedByUserId?: string
+  notes?: string
+}): Promise<void> {
+  const monthsText =
+    params.monthsWithoutPurchase !== undefined && params.monthsWithoutPurchase > 0
+      ? `${params.monthsWithoutPurchase} meses`
+      : 'mais de 6 meses'
+  const now = new Date()
+  const dateFormatted = now.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+  const timeFormatted = now.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+  const historyNote =
+    params.notes ||
+    `Faturamento validado manualmente na proposta ${params.proposalNumber} — cliente sem compra há ${monthsText} — validado por ${params.validatedByName} em ${dateFormatted} às ${timeFormatted}.`
+
+  try {
+    await pb.collection('credit_analysis_history').create({
+      client: params.clientId,
+      status: 'liberado_limite',
+      status_label: 'Faturamento Validado na Proposta',
+      proposal_number: params.proposalNumber,
+      notes: historyNote,
+      operator_name: params.validatedByName,
+      operator_user: params.validatedByUserId || null,
+      action_type: 'validacao_faturamento',
+    })
+  } catch (err) {
+    console.warn('Erro ao gravar histórico de validação de faturamento na proposta:', err)
   }
 }
 

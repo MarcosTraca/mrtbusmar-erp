@@ -64,8 +64,10 @@ import {
 import {
   CREDIT_STATUS_LABELS,
   CREDIT_STATUS_BADGE_CLASSES,
+  getCreditAnalysisHistory,
   requestCreditAnalysis,
   updateCreditAnalysisStatus,
+  type CreditAnalysisHistoryModel,
 } from '@/services/creditAnalysis'
 import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
 import {
@@ -197,11 +199,17 @@ export default function ClienteForm() {
   const [creditAnalyzedByName, setCreditAnalyzedByName] = useState<string>('')
   const [creditRequestedAt, setCreditRequestedAt] = useState<string>('')
   const [creditRequestedByName, setCreditRequestedByName] = useState<string>('')
+  const [creditProposalNumber, setCreditProposalNumber] = useState<string>('')
   const [lastPurchaseDate, setLastPurchaseDate] = useState<string>('')
+  const [creditAnalysisHistoryList, setCreditAnalysisHistoryList] = useState<
+    CreditAnalysisHistoryModel[]
+  >([])
+  const [loadingCreditHistory, setLoadingCreditHistory] = useState<boolean>(false)
 
   // Modais de Análise de Crédito
   const [requestModalOpen, setRequestModalOpen] = useState(false)
   const [requestNotesInput, setRequestNotesInput] = useState('')
+  const [requestProposalNumberInput, setRequestProposalNumberInput] = useState('')
   const [sendingRequest, setSendingRequest] = useState(false)
 
   const [concludeModalOpen, setConcludeModalOpen] = useState(false)
@@ -324,6 +332,20 @@ export default function ClienteForm() {
       .finally(() => setLoadingHistory(false))
   }
 
+  // Carregar histórico completo de análises/crédito
+  const refreshCreditAnalysisHistory = (clientId: string) => {
+    if (!clientId || clientId === 'novo') return
+    setLoadingCreditHistory(true)
+    getCreditAnalysisHistory(clientId, 10)
+      .then((items) => {
+        setCreditAnalysisHistoryList(items)
+      })
+      .catch((err) => {
+        console.error('Erro ao carregar histórico de análises de crédito:', err)
+      })
+      .finally(() => setLoadingCreditHistory(false))
+  }
+
   // Carregar observações internas do cliente (se já salvo)
   const refreshNotes = (clientId: string) => {
     if (!clientId) return
@@ -437,9 +459,13 @@ export default function ClienteForm() {
         }))
         setAttachmentsMeta(parsedMeta)
 
-        // Carrega observações vinculadas e histórico de liberação
+        // Carrega proposta de crédito vinculada
+        setCreditProposalNumber(c.credit_proposal_number || '')
+
+        // Carrega observações vinculadas e históricos
         refreshNotes(c.id)
         refreshBillingHistory(c.id)
+        refreshCreditAnalysisHistory(c.id)
 
         // Busca débitos reais via módulo financeiro
         getClientDebtSummary(c.id).then((summary) => {
@@ -786,6 +812,7 @@ export default function ClienteForm() {
       return
     }
     setRequestNotesInput('')
+    setRequestProposalNumberInput(creditProposalNumber || '')
     setRequestModalOpen(true)
   }
 
@@ -797,11 +824,16 @@ export default function ClienteForm() {
         clientId: id,
         requestedByName: currentLoggedUserName,
         requestedByUserId: user?.id,
+        proposalNumber: requestProposalNumberInput.trim() || undefined,
         notes: requestNotesInput.trim(),
       })
       setCreditStatus('enviado_analise')
       setCreditRequestedAt(updated.credit_requested_at || new Date().toISOString())
       setCreditRequestedByName(updated.credit_requested_by_name || currentLoggedUserName)
+      if (updated.credit_proposal_number) {
+        setCreditProposalNumber(updated.credit_proposal_number)
+      }
+      refreshCreditAnalysisHistory(id)
       setRequestModalOpen(false)
       toast({
         title: 'Enviado para análise!',
@@ -876,6 +908,7 @@ export default function ClienteForm() {
       }
 
       setConcludeModalOpen(false)
+      refreshCreditAnalysisHistory(id)
       toast({
         title: 'Análise concluída!',
         description: `Status de crédito definido como "${CREDIT_STATUS_LABELS[concludeStatus]}". Vendedor notificado.`,
@@ -2538,7 +2571,7 @@ export default function ClienteForm() {
           </div>
 
           {/* Grid de Informações de Crédito */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
                 Status de Crédito
@@ -2555,6 +2588,20 @@ export default function ClienteForm() {
                       ? 'Liberado apenas para pagamentos à vista'
                       : 'Aguardando avaliação financeira'}
               </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68]">
+                Proposta Vinculada
+              </span>
+              <p className="text-sm font-bold text-[#2E7D32] font-mono truncate">
+                {creditProposalNumber
+                  ? creditProposalNumber.startsWith('PS')
+                    ? creditProposalNumber
+                    : `PS nº ${creditProposalNumber}`
+                  : 'Nenhuma vinculada'}
+              </p>
+              <p className="text-[11px] text-[#6E7A68]">Origem da análise de crédito</p>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
@@ -2643,6 +2690,82 @@ export default function ClienteForm() {
                   'Nenhuma observação ou parecer registrado pelo analista financeiro.'}
               </p>
             </div>
+          </div>
+
+          {/* HISTÓRICO DE ANÁLISES DE CRÉDITO DO CLIENTE */}
+          <div className="pt-2 border-t border-[#EDF4E9] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Histórico de Análise de Crédito & Validações
+              </span>
+              {creditAnalysisHistoryList.length > 0 && (
+                <span className="text-[10px] text-[#6E7A68]">
+                  {creditAnalysisHistoryList.length} registro(s)
+                </span>
+              )}
+            </div>
+
+            {loadingCreditHistory ? (
+              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                Carregando histórico de análise...
+              </div>
+            ) : creditAnalysisHistoryList.length > 0 ? (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {creditAnalysisHistoryList.map((item) => {
+                  const itemDate = item.created ? formatDate2Digits(item.created) : '-'
+                  const propDisplay = item.proposal_number
+                    ? item.proposal_number.startsWith('PS')
+                      ? item.proposal_number
+                      : `PS nº ${item.proposal_number}`
+                    : null
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-[#22301E]">
+                            {item.status_label || CREDIT_STATUS_LABELS[item.status] || item.status}
+                          </span>
+                          {propDisplay && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] border border-[#A5D6A7] font-mono font-bold text-[10px] text-[#2E7D32]">
+                              <FileText className="h-3 w-3" />
+                              {propDisplay}
+                            </span>
+                          )}
+                          {item.credit_limit ? (
+                            <span className="text-[#2E7D32] font-mono font-bold text-[11px]">
+                              Limite: {formatCurrencyBRL(item.credit_limit)}
+                            </span>
+                          ) : null}
+                        </div>
+                        {item.notes && (
+                          <p className="text-[11px] text-[#556350] leading-snug">{item.notes}</p>
+                        )}
+                        {item.operator_name && (
+                          <p className="text-[10px] text-[#6E7A68]">
+                            Operador:{' '}
+                            <strong className="text-[#22301E]">{item.operator_name}</strong>
+                          </p>
+                        )}
+                      </div>
+
+                      <span className="text-[10px] text-[#6E7A68] shrink-0 font-mono bg-white px-2 py-0.5 rounded-lg border border-[#DCE8D6]">
+                        {itemDate}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+                Nenhuma solicitação ou análise registrada ainda para este cliente.
+              </div>
+            )}
           </div>
 
           {/* Área de Anexo de Documentação no Quadro de Crédito */}
@@ -3269,6 +3392,23 @@ export default function ClienteForm() {
                 Lembre-se de anexar a documentação (Ficha Serasa, Contrato Social, faturamentos) no
                 quadro de crédito antes de solicitar.
               </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="reqProposalNumber" className="text-xs font-semibold text-[#22301E]">
+                Número da Proposta Vinculada (opcional)
+              </Label>
+              <Input
+                id="reqProposalNumber"
+                placeholder="Ex.: PS nº 000123/25 ou 000123"
+                value={requestProposalNumberInput}
+                onChange={(e) => setRequestProposalNumberInput(e.target.value)}
+                className="h-10 rounded-xl border-[#DCE8D6] font-mono text-xs"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Se deixado em branco, o sistema vincula automaticamente a proposta mais recente
+                deste cliente.
+              </p>
             </div>
 
             <div className="space-y-1.5">
