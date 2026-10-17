@@ -661,7 +661,7 @@ export function buildFinanceAttachmentMessage(
 
   const body =
     `Olá, *${clientName}*! Tudo bem?\n\n` +
-    `Segue o arquivo referente ao documento financeiro da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+    `Segue o arquivo referente ao documento financeiro da *MRT Busmar*:\n\n` +
     `📄 *Documento:* ${category}\n` +
     `📁 *Arquivo:* ${fileName}\n` +
     `💼 *Descrição:* ${entry.description || 'Lançamento Financeiro'}\n` +

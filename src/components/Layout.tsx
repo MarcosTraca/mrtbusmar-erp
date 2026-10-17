@@ -605,22 +605,28 @@ export default function Layout() {
                   className="hidden md:flex items-center gap-2 mr-3 shrink-0 group"
                   title="MRT Busmar - Ir para o Painel"
                 >
-                  {companyProfile?.logo ? (
-                    <div className="p-1 bg-white rounded-lg shadow-2xs">
-                      <img
-                        src={getCompanyLogoUrl(companyProfile) || ''}
-                        alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
-                        onError={() => setLogoFailed(true)}
-                        className="h-9 w-auto max-w-[130px] object-contain bg-white"
-                      />
-                    </div>
-                  ) : (
-                    <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
-                      MB
-                    </div>
-                  )}{' '}
+                  {(() => {
+                    const logoUrl = getCompanyLogoUrl(companyProfile)
+                    if (logoUrl && !logoFailed) {
+                      return (
+                        <div className="p-1 bg-white rounded-lg shadow-2xs">
+                          <img
+                            src={logoUrl}
+                            alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
+                            onError={() => setLogoFailed(true)}
+                            className="h-9 w-auto max-w-[130px] object-contain bg-white"
+                          />
+                        </div>
+                      )
+                    }
+                    return (
+                      <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
+                        MB
+                      </div>
+                    )
+                  })()}{' '}
                   <span className="font-serif italic font-bold text-base text-[#1E291B] dark:text-[#F0F6EE]">
-                    MRT Busmar
+                    {companyProfile?.legal_name || 'MRT Busmar'}
                   </span>
                 </Link>
               ) : null}

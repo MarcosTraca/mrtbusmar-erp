@@ -520,7 +520,7 @@ export function buildOrderFinishedMessageBody(
   } else {
     body =
       `Olá, *${clientName}*! Tudo bem?\n\n` +
-      `Informamos que a sua *Ordem de Serviço (OS)* foi *FINALIZADA* e está pronta na *MRT Busmar (Corte e Dobra de Chapas RJ)*! 🛠️✨\n\n` +
+      `Informamos que a sua *Ordem de Serviço (OS)* foi *FINALIZADA* e está pronta na *MRT Busmar*! 🛠️✨\n\n` +
       `📄 *Ordem de Serviço:* ${officialNum}\n` +
       (order.service_type ? `⚙️ *Tipo de Produção:* ${order.service_type}\n` : '') +
       `⏱️ *Prazo / Situação:* ${formattedDeadline}\n` +

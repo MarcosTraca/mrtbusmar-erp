@@ -1000,10 +1000,14 @@ export function buildProposalMessageBody(
       '{link_rejeitado}': rejectUrl,
       '{telefone}': '(21) 97993-0116',
       '{email}': 'vendas@mrtbusmar.com.br',
-      '{empresa}': 'MRT Busmar Corte e Dobra RJ',
+      '{empresa}': 'MRT Busmar',
     }
 
     body = tpl
+      .replace(/\(Corte e Dobra de Chapas RJ\)/g, '')
+      .replace(/Corte e Dobra de Chapas RJ/g, '')
+      .replace(/Serviços de corte e dobra de precisão conforme desenho técnico\.?/gi, '')
+
     Object.entries(replacements).forEach(([placeholder, value]) => {
       const escaped = placeholder.replace(/[{}]/g, '\\$&')
       body = body.replace(new RegExp(escaped, 'gi'), () => value)
@@ -1019,7 +1023,7 @@ export function buildProposalMessageBody(
   } else {
     body =
       `Olá, *${clientName}*!\n\n` +
-      `Segue a sua Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+      `Segue a sua Proposta de Serviço da *MRT Busmar*:\n\n` +
       `🔗 *Acesse sua proposta completa pelo link:* \n${shareUrl}\n\n` +
       `📄 *Proposta nº:* ${officialNum}\n` +
       `🗓 *Validade da Proposta:* ${validUntilStr}\n` +
@@ -1042,7 +1046,7 @@ export function buildProposalMessageBody(
       `✅ *Aprovado:* ${approveUrl}\n` +
       `❌ *Não Aprovado:* ${rejectUrl}\n\n` +
       `Ficamos à disposição para esclarecer qualquer dúvida!\n\n` +
-      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas: (21) 97993-0116`
+      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
   }
 
   return { subject, body }

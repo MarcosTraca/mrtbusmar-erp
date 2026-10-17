@@ -64,6 +64,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const installments = parseProposalInstallments(order.installments_data)
     const client = order.expand?.client
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+    const [logoFailed, setLogoFailed] = useState(false)
 
     useEffect(() => {
       getCompanyProfile()
@@ -94,19 +95,26 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         {/* CABEÇALHO */}
         <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
-            {companyProfile?.logo ? (
-              <div className="h-16 w-28 max-w-[130px] flex items-center justify-center shrink-0 pt-0.5">
-                <img
-                  src={getCompanyLogoUrl(companyProfile) || ''}
-                  alt={companyProfile.legal_name || 'MRT BUSMAR'}
-                  className="max-h-16 max-w-full w-auto h-auto object-contain"
-                />
-              </div>
-            ) : (
-              <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0">
-                MB
-              </div>
-            )}
+            {(() => {
+              const logoUrl = getCompanyLogoUrl(companyProfile)
+              if (logoUrl && !logoFailed) {
+                return (
+                  <div className="h-16 w-28 max-w-[130px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
+                    <img
+                      src={logoUrl}
+                      alt={companyProfile?.legal_name || 'MRT BUSMAR'}
+                      onError={() => setLogoFailed(true)}
+                      className="max-h-16 max-w-full w-auto h-auto object-contain bg-white"
+                    />
+                  </div>
+                )
+              }
+              return (
+                <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0 shadow-2xs">
+                  MB
+                </div>
+              )
+            })()}
 
             <div className="space-y-0.5 min-w-0">
               <h1

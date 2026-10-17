@@ -574,7 +574,7 @@ export default function VisualizacaoPropostaPublica() {
                 Como foi nosso atendimento?
               </h2>
               <p className="text-xs text-[#6E7A68]">
-                Sua avaliação nos ajuda a aprimorar nossos serviços de corte e dobra
+                Sua avaliação nos ajuda a aprimorar nosso atendimento
               </p>
             </div>
 
@@ -693,7 +693,7 @@ export default function VisualizacaoPropostaPublica() {
       <div className="max-w-4xl mx-auto text-center mt-6 text-xs text-[#6E7A68] space-y-1 print:hidden">
         <p className="flex items-center justify-center gap-1.5 font-medium">
           <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
-          Visualização oficial protegida e auditada da MRT Busmar Corte e Dobra
+          Visualização oficial protegida e auditada da MRT Busmar
         </p>
         <p className="text-[11px] text-[#8FB887]">
           Este documento reflete a versão mais recente cadastrada em nosso sistema.

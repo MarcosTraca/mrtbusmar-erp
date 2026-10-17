@@ -41,6 +41,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { cleanDigits, formatPhone } from '@/services/externalLookup'
+import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import {
   getDocumentTexts,
   updateDocumentText,
@@ -54,6 +55,7 @@ export function Dizeres() {
   const { toast } = useToast()
   const { user } = useAuth()
 
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [loading, setLoading] = useState(true)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [texts, setTexts] = useState<DocumentTextModel[]>([])
@@ -77,7 +79,11 @@ export function Dizeres() {
   const loadData = async () => {
     try {
       setLoading(true)
-      const data = await getDocumentTexts()
+      const [cp, data] = await Promise.all([
+        getCompanyProfile().catch(() => null),
+        getDocumentTexts(),
+      ])
+      setCompanyProfile(cp)
       setTexts(data)
     } catch (err: any) {
       console.error(err)
@@ -185,27 +191,35 @@ export function Dizeres() {
     }
   }
 
+  // Razão social e WhatsApp da empresa vindos do cadastro Minha Empresa
+  const companyTradeName =
+    companyProfile?.trade_name?.trim() || companyProfile?.legal_name?.trim() || 'MRT Busmar'
+  const companyWhatsAppNumber =
+    companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || '(21) 97993-0116'
+  const companyEmailAddress = companyProfile?.email?.trim() || 'vendas@mrtbusmar.com.br'
+
   // Geração do texto final com placeholders para o modal de teste
   const generateTestMessage = (item: DocumentTextModel | null) => {
     if (!item) return ''
     return renderDocumentTemplate(item.content, {
       colaborador: loggedUserName,
+      empresa: companyTradeName,
       cliente: testClientName || 'Cliente Demonstração Ltda',
       numero: testDocNumber || 'PS nº 1/26',
       validade: '10 dias',
       prazo: '5 dias úteis',
       condicao_pagamento: '28 dias (1x)',
       itens:
-        '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
-      total: 'R$ 2.200,00',
+        '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs)\n2. Dobra CNC em Perfil U (10 pcs)',
+      total: '',
       tipo_producao: 'Corte e Dobra',
-      observacoes: 'Serviços de corte e dobra de precisão conforme desenho técnico.',
+      observacoes: '',
       link_proposta: `${window.location.origin}/p/demo-123`,
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
       link_aprovado: `${window.location.origin}/p/demo-123?acao=aprovar`,
       link_rejeitado: `${window.location.origin}/p/demo-123?acao=rejeitar`,
-      telefone: item.company_phone || '(21) 97993-0116',
-      email: item.company_email || 'vendas@mrtbusmar.com.br',
+      telefone: companyWhatsAppNumber,
+      email: companyEmailAddress,
     })
   }
 
@@ -267,21 +281,23 @@ export function Dizeres() {
   const renderCard = (item: DocumentTextModel) => {
     const preview = renderDocumentTemplate(item.content, {
       colaborador: loggedUserName,
+      empresa: companyTradeName,
       cliente: 'Indústria Metalúrgica Rio Ltda',
       numero: item.key === 'envio_notas' ? 'NF nº 1042' : 'PS nº 1/26',
       validade: '10 dias',
       prazo: '5 dias úteis',
       condicao_pagamento: '28 dias (1x)',
-      itens: '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00',
-      total: 'R$ 1.850,00',
-      tipo_producao: 'Corte e Dobra Industrial',
-      observacoes: 'Serviços de corte e dobra conforme especificações técnicas do cliente.',
+      itens:
+        '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs)\n2. Dobra CNC em Perfil U (10 pcs)',
+      total: '',
+      tipo_producao: 'Corte e Dobra',
+      observacoes: '',
       link_proposta: `${window.location.origin}/p/demo-123`,
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
       link_aprovado: `${window.location.origin}/p/demo-123?acao=aprovar`,
       link_rejeitado: `${window.location.origin}/p/demo-123?acao=rejeitar`,
-      telefone: item.company_phone || '(21) 97993-0116',
-      email: item.company_email || 'vendas@mrtbusmar.com.br',
+      telefone: item.company_phone || companyWhatsAppNumber,
+      email: item.company_email || companyEmailAddress,
     })
 
     const isUnifiedProposal = item.key === 'envio_proposta'
@@ -300,8 +316,8 @@ export function Dizeres() {
                 {item.category.toUpperCase()}
               </span>
               {isUnifiedProposal && (
-                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-                  <Check className="h-3 w-3" /> WhatsApp & E-mail (Unificado)
+                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                  <Check className="h-3 w-3" /> WhatsApp Comercial
                 </span>
               )}
               {isEnvioNotas && (
@@ -471,14 +487,16 @@ export function Dizeres() {
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
               Comunicação & Mensagens
             </span>
-            <span className="text-xs text-[#6E7A68]">MRT Busmar RJ</span>
+            <span className="text-xs text-[#6E7A68]">
+              {companyProfile?.legal_name || 'MRT Busmar'}
+            </span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
             Dizeres dos Documentos
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Configure as mensagens padrão de envio por WhatsApp, E-mail, Propostas de Serviço, Envio
-            de Notas Fiscais do Financeiro e link de avaliação. Cada card conta com o botão{' '}
+            Configure as mensagens padrão de envio por WhatsApp, Propostas de Serviço, Envio de
+            Notas Fiscais do Financeiro e link de avaliação. Cada card conta com o botão{' '}
             <strong>"Testar"</strong> para simular o resultado final antes do envio.
           </p>
         </div>
@@ -495,24 +513,24 @@ export function Dizeres() {
         </div>
       </div>
 
-      {/* Caixa Informativa sobre Dados Demo e Login */}
+      {/* Caixa Informativa sobre Dados da Empresa e Login */}
       <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex items-start gap-3 text-xs text-[#556350]">
         <Info className="h-5 w-5 text-[#5B8C51] shrink-0 mt-0.5" />
         <div className="space-y-1">
           <p className="font-semibold text-[#22301E]">
-            Unificação de Canais & Novo Dizer de Envio de Notas
+            Identidade da Empresa no Envio & Botões de Teste
           </p>
           <p className="text-[11px] text-[#6E7A68] leading-relaxed">
-            • <strong>Envio Proposta:</strong> Unificado num único modelo para WhatsApp e E-mail,
-            seguindo o padrão da notificação de OS Finalizada.
-            <br />• <strong>Envio Notas:</strong> Novo dizer tipo observação/texto livre para
-            comunicados de emissão de NF, boletos e anexos fiscais do módulo Financeiro.
+            • <strong>Remetente / Identidade:</strong> O teste e os envios utilizam a Razão Social (
+            <strong>{companyProfile?.legal_name || 'MRT Busmar'}</strong>) e o WhatsApp oficial (
+            <strong>{companyWhatsAppNumber}</strong>) cadastrados em Minha Empresa.
+            <br />• <strong>Envio Proposta:</strong> Modelo oficial para envio ao cliente com botões
+            interativos de resposta (Aprovado e Não Aprovado).
             <br />• <strong>Botão Testar:</strong> Abre modal interativo com preview do texto gerado
-            e permite abrir diretamente no WhatsApp (wa.me) ou cliente de e-mail (mailto).
+            e permite disparar o teste diretamente para o WhatsApp ou cliente de e-mail.
           </p>
         </div>
       </div>
-
       {/* TABS POR CATEGORIA */}
       <Tabs defaultValue="todos" className="w-full">
         <TabsList className="bg-[#EDF4E9] p-1 rounded-2xl h-auto flex flex-wrap gap-1">
@@ -632,6 +650,23 @@ export function Dizeres() {
                 </div>
               </div>
 
+              {/* Dados do Remetente (Minha Empresa) */}
+              <div className="p-3 rounded-xl bg-[#EDF4E9]/60 border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-2 text-[#22301E]">
+                  <Building2 className="h-4 w-4 text-[#5B8C51]" />
+                  <span className="font-semibold">Remetente (Minha Empresa):</span>
+                  <span className="font-bold">
+                    {companyProfile?.legal_name || companyTradeName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[#3F6B37]">
+                  <Phone className="h-3.5 w-3.5 text-[#2E7D32]" />
+                  <span>
+                    WhatsApp: <strong className="font-mono">{companyWhatsAppNumber}</strong>
+                  </span>
+                </div>
+              </div>
+
               {/* Preview do Texto Final Gerado */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -639,7 +674,7 @@ export function Dizeres() {
                     Resultado Final Gerado (Variáveis Preenchidas)
                   </Label>
                   <span className="text-[10px] text-[#6E7A68]">
-                    Assinado por: <strong>{loggedUserName}</strong>
+                    Assinado por: <strong>{loggedUserName}</strong> · {companyTradeName}
                   </span>
                 </div>
                 <div className="bg-[#FFFFFF] p-4 rounded-2xl border border-[#DCE8D6] text-xs text-[#22301E] font-mono whitespace-pre-line leading-relaxed max-h-56 overflow-y-auto shadow-inner">

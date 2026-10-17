@@ -21,13 +21,13 @@ export function CollaboratorBlockedScreen({
 }: CollaboratorBlockedScreenProps) {
   const { user, signOut } = useAuth()
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoFailed, setLogoFailed] = useState(false)
 
   useEffect(() => {
     getCompanyProfile()
-      .then(setCompanyProfile)
-      .catch(() => {})
+      .then((cp) => setCompanyProfile(cp))
+      .catch(() => null)
   }, [])
-
   const formatDate = (isoString?: string) => {
     if (!isoString) return ''
     try {
@@ -46,19 +46,26 @@ export function CollaboratorBlockedScreen({
       <div className="w-full max-w-lg bg-[#1B221A] border-2 border-[#C76A5A] rounded-3xl p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.6)] relative z-10 my-auto">
         {/* Identidade Visual */}
         <div className="flex flex-col items-center text-center pb-6 border-b border-[#2C3629]">
-          {companyProfile?.logo ? (
-            <div className="h-14 max-w-[180px] rounded-2xl overflow-hidden bg-white/95 p-1.5 flex items-center justify-center shadow-md mb-3">
-              <img
-                src={getCompanyLogoUrl(companyProfile) || ''}
-                alt={companyProfile.legal_name || 'Logo'}
-                className="max-h-11 max-w-full object-contain"
-              />
-            </div>
-          ) : (
-            <div className="h-14 w-14 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border border-[#8FB887]/40">
-              <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
-            </div>
-          )}
+          {(() => {
+            const logoUrl = getCompanyLogoUrl(companyProfile)
+            if (logoUrl && !logoFailed) {
+              return (
+                <div className="h-14 max-w-[180px] rounded-2xl overflow-hidden bg-white/95 p-1.5 flex items-center justify-center shadow-md mb-3">
+                  <img
+                    src={logoUrl}
+                    alt={companyProfile?.legal_name || 'Logo'}
+                    onError={() => setLogoFailed(true)}
+                    className="max-h-11 max-w-full object-contain"
+                  />
+                </div>
+              )
+            }
+            return (
+              <div className="h-14 w-14 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border border-[#8FB887]/40">
+                <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
+              </div>
+            )
+          })()}
 
           <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-white tracking-tight">
             {companyProfile?.legal_name?.trim() ||

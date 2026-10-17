@@ -94,7 +94,7 @@ export function renderDocumentTemplate(
 
   const vars: Record<string, string> = {
     colaborador: variables.colaborador || 'Equipe Comercial MRT Busmar',
-    empresa: variables.empresa || 'MRT Busmar Corte e Dobra de Metais',
+    empresa: variables.empresa || 'MRT Busmar',
     cliente: variables.cliente || 'Cliente Demonstração Ltda',
     numero: variables.numero || 'PS nº 1/26',
     validade: variables.validade || '10 dias',
@@ -102,8 +102,8 @@ export function renderDocumentTemplate(
     condicao_pagamento: variables.condicao_pagamento || '28 dias (1x)',
     itens:
       variables.itens ||
-      '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
-    total: variables.total || 'R$ 2.200,00',
+      '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs)\n2. Dobra CNC em Perfil U (10 pcs)',
+    total: variables.total || '',
     tipo_producao: variables.tipo_producao || 'Corte e Dobra',
     observacoes:
       variables.observacoes || 'Serviços sob medida conforme especificações técnicas do cliente.',

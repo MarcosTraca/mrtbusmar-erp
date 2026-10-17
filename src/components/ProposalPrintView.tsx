@@ -125,7 +125,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 className="font-bold text-2xl text-[#22301E] tracking-tight uppercase leading-none"
                 style={{ fontFamily: "'Montserrat', sans-serif" }}
               >
-                MRT BUSMAR
+                {companyProfile?.legal_name || 'MRT BUSMAR'}
               </h1>
               <p
                 className="text-sm text-[#3F6B37] leading-tight font-medium"

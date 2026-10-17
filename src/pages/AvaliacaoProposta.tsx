@@ -312,10 +312,7 @@ export default function AvaliacaoProposta() {
         </div>
 
         <div className="text-center mt-6 text-xs text-[#6E7A68]">
-          <p>
-            MRT Busmar — Corte e Dobra de Chapas Metálicas · Rio de Janeiro, RJ ·{' '}
-            {new Date().getFullYear()}
-          </p>
+          <p>MRT Busmar · Rio de Janeiro, RJ · {new Date().getFullYear()}</p>
         </div>
       </div>
     </div>
