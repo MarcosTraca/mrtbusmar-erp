@@ -393,7 +393,7 @@ export default function MovimentacaoForm() {
                 type="number"
                 step="any"
                 min="0.01"
-                placeholder="1"
+                placeholder="0"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
                 disabled={isEditing}

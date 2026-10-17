@@ -224,7 +224,7 @@ export function Dizeres() {
               type="text"
               value={item.company_phone || ''}
               onChange={(e) => handleUpdateField(item.id, 'company_phone', e.target.value)}
-              placeholder="(21) 97993-0116"
+              placeholder="(00) 00000-0000"
               className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
             />
           </div>

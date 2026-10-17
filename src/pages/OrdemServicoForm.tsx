@@ -969,7 +969,7 @@ export function OrdemServicoForm() {
               <Input
                 id="ref_prop"
                 type="text"
-                placeholder="Ex.: PS nº 2/26"
+                placeholder="PS nº 0/00"
                 value={refProposalNumber}
                 onChange={(e) => setRefProposalNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -1002,7 +1002,7 @@ export function OrdemServicoForm() {
               <Input
                 id="order_exec_deadline"
                 type="text"
-                placeholder="Ex.: 3 a 5 dias úteis"
+                placeholder="00 a 00 dias úteis"
                 value={executionDeadline}
                 onChange={(e) => setExecutionDeadline(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
@@ -1153,7 +1153,7 @@ export function OrdemServicoForm() {
               <Input
                 id="order_po"
                 type="text"
-                placeholder="Ex.: OC-99882 / Pedido 45"
+                placeholder="0000/0000"
                 value={purchaseOrderNumber}
                 onChange={(e) => setPurchaseOrderNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -1167,7 +1167,7 @@ export function OrdemServicoForm() {
               <Input
                 id="order_nf"
                 type="text"
-                placeholder="Ex.: NF-e 14205"
+                placeholder="0000"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -1331,6 +1331,7 @@ export function OrdemServicoForm() {
                             type="number"
                             step="any"
                             min="0"
+                            placeholder="0"
                             value={item.quantity}
                             onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
                             className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
@@ -1342,6 +1343,7 @@ export function OrdemServicoForm() {
                             type="number"
                             step="0.01"
                             min="0"
+                            placeholder="0,00"
                             value={item.unitPrice}
                             onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
                             className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
@@ -1896,7 +1898,7 @@ export function OrdemServicoForm() {
                   <Input
                     id="orderQuickPhone"
                     type="text"
-                    placeholder="(21) 99999-9999"
+                    placeholder="(00) 00000-0000"
                     value={quickClientPhone}
                     onChange={(e) => setQuickClientPhone(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10"

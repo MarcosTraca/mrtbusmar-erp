@@ -371,7 +371,7 @@ export default function StatusComercial() {
                     type="number"
                     min="1"
                     step="1"
-                    placeholder="1"
+                    placeholder="0"
                     value={order}
                     onChange={(e) => setOrder(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6]"

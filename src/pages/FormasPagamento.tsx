@@ -362,7 +362,7 @@ export default function FormasPagamento() {
                     type="number"
                     min="1"
                     step="1"
-                    placeholder="1"
+                    placeholder="0"
                     value={installments}
                     onChange={(e) => setInstallments(e.target.value)}
                     className={`h-11 rounded-xl border-[#DCE8D6] ${
@@ -386,7 +386,7 @@ export default function FormasPagamento() {
                     type="number"
                     min="1"
                     step="1"
-                    placeholder="30"
+                    placeholder="00"
                     value={intervaloDias}
                     onChange={(e) => setIntervaloDias(e.target.value)}
                     className={`h-11 rounded-xl border-[#DCE8D6] ${

@@ -1735,7 +1735,7 @@ export default function ClienteForm() {
                   <Input
                     id="stateRegistration"
                     type="text"
-                    placeholder="Ex.: 87.654.321"
+                    placeholder="00.000.000"
                     value={stateRegistration}
                     onChange={(e) => setStateRegistration(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -1752,7 +1752,7 @@ export default function ClienteForm() {
                   <Input
                     id="municipalRegistration"
                     type="text"
-                    placeholder="Ex.: 1.234.567"
+                    placeholder="0.000.000"
                     value={municipalRegistration}
                     onChange={(e) => setMunicipalRegistration(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -1766,7 +1766,7 @@ export default function ClienteForm() {
                   <Input
                     id="nire"
                     type="text"
-                    placeholder="Ex.: 33201234567"
+                    placeholder="00000000000"
                     value={nire}
                     onChange={(e) => setNire(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -1820,7 +1820,7 @@ export default function ClienteForm() {
                   <Input
                     id="pfRg"
                     type="text"
-                    placeholder="Ex.: 12.345.678-9 SSP/RJ"
+                    placeholder="00.000.000-0"
                     value={rg}
                     onChange={(e) => setRg(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -2028,7 +2028,7 @@ export default function ClienteForm() {
               <Input
                 id="phone"
                 type="text"
-                placeholder="(21) 3456-7890"
+                placeholder="(00) 0000-0000"
                 value={phone}
                 onChange={(e) => setPhone(formatPhone(e.target.value))}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2042,7 +2042,7 @@ export default function ClienteForm() {
               <Input
                 id="whatsapp"
                 type="text"
-                placeholder="(21) 98765-4321"
+                placeholder="(00) 00000-0000"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(formatPhone(e.target.value))}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2085,7 +2085,7 @@ export default function ClienteForm() {
                   <Input
                     id="purchasePhone"
                     type="text"
-                    placeholder="(21) 3456-7892"
+                    placeholder="(00) 0000-0000"
                     value={purchasePhone}
                     onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2102,7 +2102,7 @@ export default function ClienteForm() {
                   <Input
                     id="purchaseWhatsapp"
                     type="text"
-                    placeholder="(21) 98765-1122"
+                    placeholder="(00) 00000-0000"
                     value={purchaseWhatsapp}
                     onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2142,7 +2142,7 @@ export default function ClienteForm() {
                   <Input
                     id="financePhone"
                     type="text"
-                    placeholder="(21) 3456-7895"
+                    placeholder="(00) 0000-0000"
                     value={financePhone}
                     onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2156,7 +2156,7 @@ export default function ClienteForm() {
                   <Input
                     id="financeWhatsapp"
                     type="text"
-                    placeholder="(21) 98765-3344"
+                    placeholder="(00) 00000-0000"
                     value={financeWhatsapp}
                     onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"

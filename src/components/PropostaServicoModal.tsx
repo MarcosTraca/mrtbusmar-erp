@@ -559,7 +559,7 @@ export function PropostaServicoModal({
                 <div className="flex gap-2">
                   <Input
                     type="text"
-                    placeholder="Ex: OS nº 1/26"
+                    placeholder="OS nº 0/00"
                     value={refOrderNumber}
                     onChange={(e) => setRefOrderNumber(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs flex-1"
@@ -740,6 +740,7 @@ export function PropostaServicoModal({
                               type="number"
                               step="any"
                               min="0"
+                              placeholder="0"
                               value={item.quantity}
                               onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
                               className="h-9 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
@@ -751,6 +752,7 @@ export function PropostaServicoModal({
                               type="number"
                               step="0.01"
                               min="0"
+                              placeholder="0,00"
                               value={item.unitPrice}
                               onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
                               className="h-9 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
@@ -790,7 +792,7 @@ export function PropostaServicoModal({
                 </Label>
                 <Input
                   type="text"
-                  placeholder="30/60/90"
+                  placeholder="00/00/00"
                   value={paymentTerm}
                   onChange={(e) => setPaymentTerm(e.target.value)}
                   className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono font-medium"

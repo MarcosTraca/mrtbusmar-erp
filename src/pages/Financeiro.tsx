@@ -1652,7 +1652,7 @@ export default function Financeiro() {
                   </Label>
                   <Input
                     type="text"
-                    placeholder="Ex.: NF-e 14205"
+                    placeholder="0000"
                     value={formInvoiceNumber}
                     onChange={(e) => setFormInvoiceNumber(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-mono bg-white dark:bg-[#20271E]"

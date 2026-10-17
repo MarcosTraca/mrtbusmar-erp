@@ -296,7 +296,7 @@ export default function LinhasWhatsApp() {
                           onChange={(e) =>
                             handleChange(line.id, 'number', formatPhone(e.target.value))
                           }
-                          placeholder="(21) 97993-0116"
+                          placeholder="(00) 00000-0000"
                           className="h-10 rounded-xl mt-1 text-xs font-mono"
                         />
                       </div>

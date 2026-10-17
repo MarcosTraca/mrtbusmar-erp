@@ -484,7 +484,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_ie"
                 type="text"
-                placeholder="Ex.: 87.654.321"
+                placeholder="00.000.000"
                 value={stateRegistration}
                 onChange={(e) => setStateRegistration(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -499,7 +499,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_im"
                 type="text"
-                placeholder="Ex.: 1234567"
+                placeholder="0000000"
                 value={municipalRegistration}
                 onChange={(e) => setMunicipalRegistration(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -514,7 +514,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_nire"
                 type="text"
-                placeholder="Ex.: 33201234567"
+                placeholder="00000000000"
                 value={nire}
                 onChange={(e) => setNire(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -603,7 +603,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_num"
                 type="text"
-                placeholder="Ex.: 15000"
+                placeholder="0000"
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
@@ -694,7 +694,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_phone"
                 type="text"
-                placeholder="(21) 97993-0116"
+                placeholder="(00) 0000-0000"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs"
@@ -708,7 +708,7 @@ export function MinhaEmpresa() {
               <Input
                 id="comp_wa"
                 type="text"
-                placeholder="(21) 97993-0116"
+                placeholder="(00) 00000-0000"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"

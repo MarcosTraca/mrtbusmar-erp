@@ -1385,7 +1385,7 @@ export default function PropostaForm() {
                 <Input
                   id="ref_order"
                   type="text"
-                  placeholder="Ex: OS-0001"
+                  placeholder="OS-0000"
                   value={refOrderNumber}
                   onChange={(e) => setRefOrderNumber(e.target.value)}
                   className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs flex-1 font-mono"
@@ -1422,7 +1422,7 @@ export default function PropostaForm() {
               <Input
                 id="exec_deadline"
                 type="text"
-                placeholder="02 a 04 dias úteis"
+                placeholder="00 a 00 dias úteis"
                 value={executionDeadline}
                 onChange={(e) => setExecutionDeadline(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
@@ -1566,7 +1566,7 @@ export default function PropostaForm() {
               <Input
                 id="po_number"
                 type="text"
-                placeholder="Ex.: OC-9824/2026"
+                placeholder="0000/0000"
                 value={purchaseOrderNumber}
                 onChange={(e) => setPurchaseOrderNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -1581,7 +1581,7 @@ export default function PropostaForm() {
               <Input
                 id="nf_number"
                 type="text"
-                placeholder="Ex.: NF-e 14205"
+                placeholder="0000"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
@@ -1659,7 +1659,7 @@ export default function PropostaForm() {
                 <Input
                   id="req_phone"
                   type="text"
-                  placeholder="(21) 98888-7777"
+                  placeholder="(00) 00000-0000"
                   value={requesterPhone}
                   onChange={(e) => setRequesterPhone(e.target.value)}
                   className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
@@ -1845,6 +1845,7 @@ export default function PropostaForm() {
                             type="number"
                             step="any"
                             min="0"
+                            placeholder="0"
                             value={item.quantity}
                             onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
                             className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
@@ -1856,6 +1857,7 @@ export default function PropostaForm() {
                             type="number"
                             step="0.01"
                             min="0"
+                            placeholder="0,00"
                             value={item.unitPrice}
                             onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
                             className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
@@ -2582,7 +2584,7 @@ export default function PropostaForm() {
                   <Input
                     id="quickPhone"
                     type="text"
-                    placeholder="(21) 99999-9999"
+                    placeholder="(00) 00000-0000"
                     value={quickClientPhone}
                     onChange={(e) => setQuickClientPhone(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10"

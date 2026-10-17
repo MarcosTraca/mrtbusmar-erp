@@ -1090,7 +1090,7 @@ export default function Vendedores() {
                       step="0.1"
                       min="0"
                       max="100"
-                      placeholder="Ex.: 3.5"
+                      placeholder="0,0"
                       value={commissionRate}
                       onChange={(e) => setCommissionRate(e.target.value)}
                       className="h-11 rounded-xl border-[#DCE8D6] pr-8"
@@ -1110,7 +1110,7 @@ export default function Vendedores() {
                   <Input
                     id="collabWhatsapp"
                     type="text"
-                    placeholder="(21) 98877-6655"
+                    placeholder="(00) 00000-0000"
                     value={whatsapp}
                     onChange={handleWhatsappChange}
                     className="h-11 rounded-xl border-[#DCE8D6]"
@@ -1124,7 +1124,7 @@ export default function Vendedores() {
                   <Input
                     id="collabPhone"
                     type="text"
-                    placeholder="(21) 3456-7810"
+                    placeholder="(00) 0000-0000"
                     value={phone}
                     onChange={handlePhoneChange}
                     className="h-11 rounded-xl border-[#DCE8D6]"

@@ -281,7 +281,7 @@ export default function ItemForm() {
                 type="number"
                 step="0.01"
                 min="0"
-                placeholder="0.00"
+                placeholder="0,00"
                 value={price}
                 onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
                 className="h-11 rounded-xl border-[#DCE8D6]"

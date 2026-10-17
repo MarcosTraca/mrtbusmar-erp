@@ -364,7 +364,7 @@ export default function OrdensServico() {
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="Buscar por número (ex: OS-0001), descrição ou cliente..."
+            placeholder="Buscar por número (ex: OS-0000), descrição ou cliente..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent"
@@ -669,7 +669,7 @@ export default function OrdensServico() {
                       type="number"
                       step="1"
                       min="1"
-                      placeholder="Qtd"
+                      placeholder="0"
                       value={itemQuantity}
                       onChange={(e) => setItemQuantity(e.target.value)}
                       className="h-9 rounded-xl border-[#DCE8D6]"
