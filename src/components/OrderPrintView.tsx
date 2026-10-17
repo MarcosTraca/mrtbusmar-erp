@@ -340,11 +340,11 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
           )}
         </div>
 
-        {/* PARCELAMENTO / FATURAMENTO (se houver, com valor e com permissão) */}
-        {!hidePrices && !hidePaymentTerms && installments.length > 0 && order.payment_term && (
+        {/* PARCELAMENTO / FATURAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
+        {!hidePaymentTerms && installments.length > 0 && order.payment_term && (
           <div className="mb-5">
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
-              Programação de Pagamento & Recibos
+              Programação de Pagamento {!hidePrices ? '& Recibos' : ''}
             </div>
             <div className="border border-gray-200 rounded-lg overflow-hidden">
               <table className="w-full text-left text-[10px]">
@@ -352,9 +352,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   <tr className="bg-gray-100 text-gray-600 font-semibold border-b border-gray-200">
                     <th className="py-1 px-3">Parcela</th>
                     <th className="py-1 px-3">Vencimento</th>
-                    <th className="py-1 px-3 text-right">Valor</th>
-                    <th className="py-1 px-3 text-center">Status</th>
-                    <th className="py-1 px-3">Recibo</th>
+                    {!hidePrices && <th className="py-1 px-3 text-right">Valor</th>}
+                    {!hidePrices && <th className="py-1 px-3 text-center">Status</th>}
+                    {!hidePrices && <th className="py-1 px-3">Recibo</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -365,22 +365,26 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           ? formatInstallmentLabel(i, installments.length)
                           : inst.label}
                       </td>
-                      <td className="py-1 px-3 font-mono text-gray-600">
-                        {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
+                      <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
+                        venc. {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
                       </td>
-                      <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
-                        {formatCurrencyBRL(inst.amount)}
-                      </td>
-                      <td className="py-1 px-3 text-center">
-                        <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
-                          {inst.status}
-                        </span>
-                      </td>
-                      <td className="py-1 px-3 text-gray-700">
-                        {installments.length > 1
-                          ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
-                          : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
-                      </td>
+                      {!hidePrices && (
+                        <>
+                          <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
+                            {formatCurrencyBRL(inst.amount)}
+                          </td>
+                          <td className="py-1 px-3 text-center">
+                            <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
+                              {inst.status}
+                            </span>
+                          </td>
+                          <td className="py-1 px-3 text-gray-700">
+                            {installments.length > 1
+                              ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
+                              : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>

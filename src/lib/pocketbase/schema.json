@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T20:40:46.838Z",
+  "generatedAt": "2026-10-17T21:41:05.358Z",
   "collections": [
     {
       "name": "users",
@@ -710,6 +710,18 @@
         {
           "name": "intervalo_dias",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo_intervalo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "intervalos_custom",
+          "type": "text",
           "required": false,
           "system": false
         }

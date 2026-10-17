@@ -93,7 +93,11 @@ import { getClients, type ClientModel } from '@/services/clients'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { getItems, type ItemModel } from '@/services/items'
-import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
+import {
+  getPaymentMethods,
+  type PaymentMethodModel,
+  calculateInstallmentDayOffsets,
+} from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
 import {
@@ -666,7 +670,7 @@ export default function PropostaForm() {
     return items.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0)
   }, [items])
 
-  // Parse das parcelas pela condição de pagamento
+  // Parse das parcelas pela condição de pagamento (suporta fixo e alternado)
   const paymentDaysInfo = useMemo(() => {
     const raw = (paymentTerm || '').trim()
     if (!raw) return { isCash: true, days: [0], text: 'À Vista', count: 1 }
@@ -676,36 +680,52 @@ export default function PropostaForm() {
       return { isCash: true, days: [0], text: 'À Vista', count: 1 }
     }
 
-    // Se bater com alguma forma de pagamento cadastrada que tem installments > 1
+    // Se bater com alguma forma de pagamento cadastrada
     const matchedMethod = paymentMethodsList.find(
       (pm) => pm.name.toLowerCase() === lower || pm.id === raw,
     )
     if (matchedMethod && matchedMethod.installments && matchedMethod.installments > 1) {
       const instCount = matchedMethod.installments
-      const intervalDays =
-        matchedMethod.intervalo_dias && matchedMethod.intervalo_dias > 0
-          ? matchedMethod.intervalo_dias
-          : 30
-      // 1ª parcela vence conforme a regra atual (base de emissão, +0), e cada seguinte soma o intervalo do card (+30, +60, etc.)
-      const days = Array.from({ length: instCount }, (_, i) => i * intervalDays)
+      const days = calculateInstallmentDayOffsets(matchedMethod)
       return {
         isCash: false,
         days,
         text: `${instCount} parcelas`,
         count: instCount,
-        interval: intervalDays,
+        interval: matchedMethod.intervalo_dias || 30,
       }
     }
 
-    // Procura números separados por / ou espaço (ex: 30/60/90)
+    // Procura números separados por / ou vírgula ou espaço (ex: 7, 18, 35 ou 30/60/90)
     const matches = raw.match(/\d+/g)
     if (matches && matches.length > 0) {
-      const days = matches.map((m) => parseInt(m, 10)).filter((n) => !isNaN(n))
-      if (days.length > 0) {
+      const parsed = matches.map((m) => parseInt(m, 10)).filter((n) => !isNaN(n))
+      if (parsed.length > 0) {
+        // Se a sequência não for estritamente crescente (ex.: "7, 18, 35" como intervalos),
+        // calcula acumulando cada intervalo
+        let isIncreasing = true
+        for (let i = 1; i < parsed.length; i++) {
+          if (parsed[i] <= parsed[i - 1]) {
+            isIncreasing = false
+            break
+          }
+        }
+
+        let days: number[] = []
+        if (isIncreasing) {
+          days = parsed
+        } else {
+          let acc = 0
+          days = parsed.map((step) => {
+            acc += step
+            return acc
+          })
+        }
+
         return {
           isCash: false,
           days,
-          text: `Faturado ${days.join('/')}`,
+          text: `Faturado ${parsed.join('/')}`,
           count: days.length,
         }
       }

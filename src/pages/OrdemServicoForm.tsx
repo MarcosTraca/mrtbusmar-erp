@@ -66,7 +66,11 @@ import {
   formatZeroPad,
   formatInstallmentLabel,
 } from '@/lib/formatters'
-import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
+import {
+  getPaymentMethods,
+  type PaymentMethodModel,
+  calculateInstallmentDayOffsets,
+} from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
 import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
@@ -335,7 +339,7 @@ export function OrdemServicoForm() {
     return items.reduce((acc, it) => acc + (it.subtotal || 0), 0)
   }, [items])
 
-  // Lógica de cálculo de parcelas baseada na Forma de Pagamento
+  // Lógica de cálculo de parcelas baseada na Forma de Pagamento (suporta fixo e alternado)
   const paymentDaysInfo = useMemo(() => {
     if (!paymentTerm) return { isCash: true, days: [0], text: 'À Vista', count: 1 }
 
@@ -345,14 +349,14 @@ export function OrdemServicoForm() {
         m.id === paymentTerm.trim(),
     )
     if (pm && pm.installments && pm.installments > 1) {
-      const intervalDays = pm.intervalo_dias && pm.intervalo_dias > 0 ? pm.intervalo_dias : 30
-      const days = Array.from({ length: pm.installments }, (_, i) => i * intervalDays)
+      const instCount = pm.installments
+      const days = calculateInstallmentDayOffsets(pm)
       return {
         isCash: false,
         days,
-        text: `${pm.installments}x`,
-        count: pm.installments,
-        interval: intervalDays,
+        text: `${instCount}x`,
+        count: instCount,
+        interval: pm.intervalo_dias || 30,
       }
     }
 
@@ -360,7 +364,7 @@ export function OrdemServicoForm() {
     if (matchX && matchX[1]) {
       const count = parseInt(matchX[1], 10)
       if (count > 1) {
-        const days = Array.from({ length: count }, (_, i) => i * 30)
+        const days = Array.from({ length: count }, (_, i) => (i + 1) * 30)
         return { isCash: false, days, text: `${count}x`, count, interval: 30 }
       }
     }

@@ -367,8 +367,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           )}
         </div>
 
-        {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}
-        {!hidePrices && !hidePaymentTerms && (
+        {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
+        {!hidePaymentTerms && (
           <div className="mb-3 bg-gray-50 p-2.5 rounded-xl border border-gray-200 break-inside-avoid">
             <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1">
               Condições Comerciais e Pagamento
@@ -377,23 +377,43 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
             </p>
             {installments.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-0.5">
-                {installments.map((inst, idx) => (
-                  <div
-                    key={idx}
-                    className="p-1.5 rounded bg-white border border-gray-200 text-[9.5px] space-y-0.5"
-                  >
-                    <span className="font-semibold text-gray-600 block">
-                      {inst.label && inst.label.includes('Parcela') && installments.length > 1
-                        ? formatInstallmentLabel(idx, installments.length)
-                        : inst.label}
-                    </span>
-                    <span className="font-mono font-bold text-gray-900 block">
-                      {formatBRL(inst.amount)}
-                    </span>
-                    <span className="text-gray-500 block">Venc: {formatDateBR(inst.dueDate)}</span>
-                  </div>
-                ))}
+              <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+                <table className="w-full text-left text-[10px] border-collapse">
+                  <thead>
+                    <tr className="bg-gray-100/80 text-gray-700 font-semibold border-b border-gray-200">
+                      <th className="py-1 px-2.5 w-1/3">Parcela</th>
+                      <th className="py-1 px-2.5 w-1/3">Vencimento</th>
+                      {!hidePrices && <th className="py-1 px-2.5 text-right w-1/3">Valor</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {installments.map((inst, idx) => {
+                      const labelText =
+                        inst.label && inst.label.includes('Parcela') && installments.length > 1
+                          ? formatInstallmentLabel(idx, installments.length)
+                          : inst.label || `Parcela ${formatZeroPad(idx + 1, 2)}`
+                      const dueText = inst.dueDate ? formatDateBR(inst.dueDate) : 'À vista'
+
+                      return (
+                        <tr key={idx} className="even:bg-gray-50/50">
+                          <td className="py-1 px-2.5 font-medium text-gray-800 font-mono">
+                            {labelText}
+                          </td>
+                          <td className="py-1 px-2.5 font-mono text-gray-700">
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#2E7D32]">
+                              venc. {dueText}
+                            </span>
+                          </td>
+                          {!hidePrices && (
+                            <td className="py-1 px-2.5 text-right font-mono font-bold text-gray-900">
+                              {formatBRL(inst.amount)}
+                            </td>
+                          )}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

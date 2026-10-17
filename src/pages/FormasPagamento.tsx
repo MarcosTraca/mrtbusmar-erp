@@ -1,5 +1,19 @@
 import { useState, useEffect } from 'react'
-import { CreditCard, Plus, Search, Trash2, Edit2, Layers, Banknote, Percent } from 'lucide-react'
+import {
+  CreditCard,
+  Plus,
+  Search,
+  Trash2,
+  Edit2,
+  Layers,
+  Banknote,
+  Calendar,
+  Clock,
+  ArrowRight,
+  PlusCircle,
+  X,
+  HelpCircle,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,8 +31,13 @@ import {
   updatePaymentMethod,
   deletePaymentMethod,
   type PaymentMethodModel,
+  type PaymentIntervalType,
   formatPaymentMethodLabel,
+  parseCustomIntervals,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
 } from '@/services/paymentMethods'
+import { formatDate2Digits } from '@/lib/formatters'
 import { useToast } from '@/hooks/use-toast'
 
 export default function FormasPagamento() {
@@ -36,6 +55,14 @@ export default function FormasPagamento() {
   const [name, setName] = useState('')
   const [installments, setInstallments] = useState<string>('1')
   const [intervaloDias, setIntervaloDias] = useState<string>('30')
+  const [tipoIntervalo, setTipoIntervalo] = useState<PaymentIntervalType>('fixo')
+  const [intervalosCustom, setIntervalosCustom] = useState<string>('')
+  const [customIntervalList, setCustomIntervalList] = useState<number[]>([7, 18, 35])
+  // Data base para pré-visualização (padrão hoje)
+  const [baseDateStr, setBaseDateStr] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10),
+  )
+  const [targetDateInput, setTargetDateInput] = useState<string>('')
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
 
   // Modal de exclusão
@@ -68,6 +95,11 @@ export default function FormasPagamento() {
     setName('')
     setInstallments('1')
     setIntervaloDias('30')
+    setTipoIntervalo('fixo')
+    setIntervalosCustom('')
+    setCustomIntervalList([7, 18, 35])
+    setBaseDateStr(new Date().toISOString().slice(0, 10))
+    setTargetDateInput('')
     setFormErrors({})
     setFormOpen(true)
   }
@@ -75,16 +107,24 @@ export default function FormasPagamento() {
   const openEditModal = (method: PaymentMethodModel) => {
     setEditingMethod(method)
     setName(method.name || '')
-    setInstallments(
+    const instCount =
       method.installments !== undefined && method.installments !== null
         ? String(method.installments)
-        : '1',
-    )
+        : '1'
+    setInstallments(instCount)
     setIntervaloDias(
       method.intervalo_dias !== undefined && method.intervalo_dias !== null
         ? String(method.intervalo_dias)
         : '30',
     )
+    const isAlt = method.tipo_intervalo === 'alternado'
+    setTipoIntervalo(isAlt ? 'alternado' : 'fixo')
+    const rawCust = method.intervalos_custom || ''
+    setIntervalosCustom(rawCust)
+    const parsed = parseCustomIntervals(rawCust)
+    setCustomIntervalList(parsed.length > 0 ? parsed : [7, 18, 35])
+    setBaseDateStr(new Date().toISOString().slice(0, 10))
+    setTargetDateInput('')
     setFormErrors({})
     setFormOpen(true)
   }
@@ -98,13 +138,109 @@ export default function FormasPagamento() {
     if (installments && (isNaN(instNum) || instNum < 1 || !Number.isInteger(instNum))) {
       errs.installments = 'Quantidade de parcelas deve ser um número inteiro maior ou igual a 1.'
     }
-    const daysNum = Number(intervaloDias)
-    if (intervaloDias && (isNaN(daysNum) || daysNum < 1 || !Number.isInteger(daysNum))) {
-      errs.intervaloDias = 'Dias entre parcelas deve ser um número inteiro maior ou igual a 1.'
+    if (tipoIntervalo === 'fixo') {
+      const daysNum = Number(intervaloDias)
+      if (intervaloDias && (isNaN(daysNum) || daysNum < 1 || !Number.isInteger(daysNum))) {
+        errs.intervaloDias = 'Dias entre parcelas deve ser um número inteiro maior ou igual a 1.'
+      }
+    } else {
+      const intervals = parseCustomIntervals(intervalosCustom)
+      if (intervals.length === 0 && customIntervalList.length === 0) {
+        errs.intervalosCustom = 'Informe ao menos um intervalo de dias (ex.: 7, 18, 35).'
+      }
     }
     setFormErrors(errs)
     return Object.keys(errs).length === 0
   }
+
+  // Atualiza intervalos_custom quando os campos individuais mudam
+  const handleUpdateCustomIntervalItem = (index: number, valStr: string) => {
+    const val = parseInt(valStr, 10) || 0
+    const updated = [...customIntervalList]
+    updated[index] = val
+    setCustomIntervalList(updated)
+    setIntervalosCustom(updated.filter((n) => n > 0).join(', '))
+  }
+
+  const handleAddCustomIntervalItem = () => {
+    const last = customIntervalList[customIntervalList.length - 1] || 30
+    const updated = [...customIntervalList, last]
+    setCustomIntervalList(updated)
+    setIntervalosCustom(updated.join(', '))
+    // Atualiza automaticamente o número de parcelas para coincidir
+    if (Number(installments) < updated.length) {
+      setInstallments(String(updated.length))
+    }
+  }
+
+  const handleRemoveCustomIntervalItem = (index: number) => {
+    if (customIntervalList.length <= 1) return
+    const updated = customIntervalList.filter((_, i) => i !== index)
+    setCustomIntervalList(updated)
+    setIntervalosCustom(updated.join(', '))
+  }
+
+  // Usuário insere uma DATA diretamente e o sistema calcula os dias decorridos a partir da base
+  const handleAddDateDirectly = () => {
+    if (!targetDateInput) return
+    const target = new Date(`${targetDateInput}T12:00:00`)
+    const base = new Date(`${baseDateStr}T12:00:00`)
+    const diffMs = target.getTime() - base.getTime()
+    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24))
+
+    if (diffDays <= 0) {
+      toast({
+        title: 'Data inválida',
+        description: 'A data informada deve ser posterior à data base.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // Calcula a distância da última parcela ou da base
+    const currentOffsets = customIntervalList.reduce((acc, curr) => acc + curr, 0)
+    let step = diffDays - currentOffsets
+    if (step <= 0) {
+      step = diffDays // Caso esteja inserindo como offset absoluto
+    }
+
+    const updated = [...customIntervalList, Math.max(1, step)]
+    setCustomIntervalList(updated)
+    setIntervalosCustom(updated.join(', '))
+    setTargetDateInput('')
+    if (Number(installments) < updated.length) {
+      setInstallments(String(updated.length))
+    }
+    toast({
+      title: 'Intervalo calculado!',
+      description: `Data ${formatDate2Digits(targetDateInput)} adicionada (+${step} dias).`,
+    })
+  }
+
+  // Cálculo de pré-visualização reativo
+  const previewData = () => {
+    const instNum = Math.max(1, parseInt(installments, 10) || 1)
+    const isAlt = tipoIntervalo === 'alternado'
+    const daysNum = parseInt(intervaloDias, 10) || 30
+    const custStr = intervalosCustom || customIntervalList.join(', ')
+
+    const offsets = calculateInstallmentDayOffsets({
+      installments: instNum,
+      intervalo_dias: daysNum,
+      tipo_intervalo: tipoIntervalo,
+      intervalos_custom: isAlt ? custStr : undefined,
+    })
+
+    const base = new Date(`${baseDateStr}T12:00:00`)
+    const dueDates = calculateDueDatePreviews(base, offsets)
+
+    return {
+      offsets,
+      dueDates,
+    }
+  }
+
+  const { offsets: previewOffsets, dueDates: previewDueDates } = previewData()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -113,10 +249,17 @@ export default function FormasPagamento() {
     setSaving(true)
     const instNum = installments ? parseInt(installments, 10) : 1
     const daysNum = intervaloDias ? parseInt(intervaloDias, 10) : 30
+    const finalCustomStr =
+      tipoIntervalo === 'alternado'
+        ? (intervalosCustom || customIntervalList.join(', ')).trim()
+        : ''
+
     const payload = {
       name: name.trim(),
       installments: isNaN(instNum) ? 1 : instNum,
       intervalo_dias: isNaN(daysNum) ? 30 : daysNum,
+      tipo_intervalo: tipoIntervalo,
+      intervalos_custom: finalCustomStr,
     }
 
     try {
@@ -278,10 +421,46 @@ export default function FormasPagamento() {
                 <div className="py-3 text-xs text-[#4A5545] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[11px] text-[#6E7A68]">Intervalo:</span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px]">
-                      Parcelas a cada {pm.intervalo_dias || 30} dias
-                    </span>
+                    {pm.tipo_intervalo === 'alternado' && pm.intervalos_custom ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#2E7D32] font-semibold text-[11px]">
+                        Alternado: {pm.intervalos_custom} dias
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[11px]">
+                        Fixo: a cada {pm.intervalo_dias || 30} dias
+                      </span>
+                    )}
                   </div>
+
+                  {/* Demonstração rápida dos vencimentos */}
+                  {(() => {
+                    const offs = calculateInstallmentDayOffsets(pm)
+                    if (offs.length <= 1) return null
+                    const today = new Date()
+                    const dates = calculateDueDatePreviews(today, offs)
+                    return (
+                      <div className="mt-1 pt-1 border-t border-[#EDF4E9]/60">
+                        <span className="text-[10px] text-[#6E7A68] block mb-0.5">
+                          Exemplo de vencimentos (base hoje):
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {dates.slice(0, 4).map((d, i) => (
+                            <span
+                              key={i}
+                              className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F8FAF7] border border-[#E3EDE0] text-[#22301E]"
+                            >
+                              P{i + 1}: {formatDate2Digits(d)} (+{offs[i]}d)
+                            </span>
+                          ))}
+                          {dates.length > 4 && (
+                            <span className="text-[10px] text-[#6E7A68] self-center">
+                              +{dates.length - 4} mais
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
                   <div>
                     <p className="text-[11px] text-[#6E7A68]">Exibição no cadastro de cliente:</p>
                     <p className="font-semibold text-[#22301E] mt-0.5">
@@ -377,9 +556,44 @@ export default function FormasPagamento() {
                   <p className="text-[11px] text-[#6E7A68]">Ex.: 1 para à vista, 2, 3...</p>
                 </div>
 
+                {/* Seletor de Modo de Intervalo: Fixo vs Alternado */}
                 <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-[#22301E]">Modo de Intervalo</Label>
+                  <div className="grid grid-cols-2 gap-2 h-11">
+                    <button
+                      type="button"
+                      onClick={() => setTipoIntervalo('fixo')}
+                      className={`rounded-xl text-xs font-semibold border transition-all ${
+                        tipoIntervalo === 'fixo'
+                          ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                      }`}
+                    >
+                      Dias Fixos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTipoIntervalo('alternado')}
+                      className={`rounded-xl text-xs font-semibold border transition-all ${
+                        tipoIntervalo === 'alternado'
+                          ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                      }`}
+                    >
+                      Dias Alternados
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    {tipoIntervalo === 'fixo' ? 'Ex: 30/30/30' : 'Ex: 7, 18, 35 dias'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Configuração no Modo FIXO */}
+              {tipoIntervalo === 'fixo' ? (
+                <div className="space-y-1.5 p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
                   <Label htmlFor="intervaloDias" className="text-xs font-semibold text-[#22301E]">
-                    Dias entre Parcelas *
+                    Dias Fixos entre Parcelas *
                   </Label>
                   <Input
                     id="intervaloDias"
@@ -389,7 +603,7 @@ export default function FormasPagamento() {
                     placeholder="00"
                     value={intervaloDias}
                     onChange={(e) => setIntervaloDias(e.target.value)}
-                    className={`h-11 rounded-xl border-[#DCE8D6] ${
+                    className={`h-10 rounded-xl border-[#DCE8D6] bg-white ${
                       formErrors.intervaloDias ? 'border-[#C76A5A]' : ''
                     }`}
                   />
@@ -398,7 +612,177 @@ export default function FormasPagamento() {
                       {formErrors.intervaloDias}
                     </p>
                   )}
-                  <p className="text-[11px] text-[#6E7A68]">Ex.: 30, 15, 7 (padrão 30)</p>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    A cada quantos dias vence a próxima parcela (ex.: 30, 15, 7 - padrão 30).
+                  </p>
+                </div>
+              ) : (
+                /* Configuração no Modo ALTERNADO */
+                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs font-semibold text-[#22301E] block">
+                        Intervalos Customizados (Dias entre cada parcela)
+                      </Label>
+                      <p className="text-[11px] text-[#6E7A68]">
+                        Informe a distância de cada parcela ou digite em lista separada por vírgula
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Entrada rápida em lista separada por vírgula */}
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium text-[#556350]">
+                      Lista separada por vírgula:
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="Ex.: 7, 18, 35"
+                      value={intervalosCustom}
+                      onChange={(e) => {
+                        setIntervalosCustom(e.target.value)
+                        const parsed = parseCustomIntervals(e.target.value)
+                        if (parsed.length > 0) {
+                          setCustomIntervalList(parsed)
+                          if (Number(installments) < parsed.length) {
+                            setInstallments(String(parsed.length))
+                          }
+                        }
+                      }}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                    />
+                    {formErrors.intervalosCustom && (
+                      <p className="text-[11px] text-[#C76A5A] font-medium">
+                        {formErrors.intervalosCustom}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Campos individuais adicionáveis (+ adicionar intervalo) */}
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[#22301E]">
+                        Campos individuais de intervalo:
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleAddCustomIntervalItem}
+                        className="h-7 px-2 text-xs text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg flex items-center gap-1"
+                      >
+                        <PlusCircle className="h-3.5 w-3.5" />+ Adicionar intervalo
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {customIntervalList.map((val, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-1.5 p-1.5 bg-white rounded-xl border border-[#DCE8D6]"
+                        >
+                          <span className="text-[10px] font-mono text-[#6E7A68] w-7 shrink-0 pl-1">
+                            P{idx + 1}:
+                          </span>
+                          <Input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={val || ''}
+                            onChange={(e) => handleUpdateCustomIntervalItem(idx, e.target.value)}
+                            className="h-8 text-xs font-mono p-1 border-[#DCE8D6]"
+                            placeholder="Dias"
+                          />
+                          <span className="text-[10px] text-[#6E7A68]">d</span>
+                          {customIntervalList.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCustomIntervalItem(idx)}
+                              className="text-gray-400 hover:text-[#C76A5A] p-0.5 rounded"
+                              title="Remover intervalo"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Alternativa: Informar DATAS diretamente e o sistema calcula */}
+                  <div className="pt-2 border-t border-[#E3EDE0] space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                      <Label className="text-[11px] font-semibold text-[#22301E]">
+                        Calcular intervalo a partir de uma data futura:
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="date"
+                        value={targetDateInput}
+                        onChange={(e) => setTargetDateInput(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleAddDateDirectly}
+                        className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0"
+                      >
+                        Calcular & Adicionar
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-[#6E7A68]">
+                      Selecione a data de vencimento desejada e o sistema calcula automaticamente a
+                      quantidade de dias até ela.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* CARD DE PRÉ-VISUALIZAÇÃO DAS DATAS DE VENCIMENTO RESULTANTES */}
+              <div className="p-3.5 rounded-2xl bg-[#FCFDFC] border border-[#8FB887]/60 space-y-2">
+                <div className="flex items-center justify-between pb-1.5 border-b border-[#EDF4E9]">
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-[#5B8C51]" />
+                    <span className="text-xs font-bold text-[#22301E] uppercase tracking-wide">
+                      Pré-visualização das Datas de Vencimento
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px]">
+                    <span className="text-[#6E7A68]">Base:</span>
+                    <input
+                      type="date"
+                      value={baseDateStr}
+                      onChange={(e) => setBaseDateStr(e.target.value)}
+                      className="text-[11px] font-mono border border-[#DCE8D6] rounded-md px-1.5 py-0.5 bg-white text-[#22301E]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto">
+                  {previewDueDates.map((dueDate, idx) => {
+                    const offset = previewOffsets[idx] || 0
+                    return (
+                      <div
+                        key={idx}
+                        className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono"
+                      >
+                        <span className="font-bold text-[#22301E]">
+                          Parcela {String(idx + 1).padStart(2, '0')}:
+                        </span>
+                        <div className="text-right">
+                          <span className="font-bold text-[#2E7D32] block">
+                            {formatDate2Digits(dueDate)}
+                          </span>
+                          <span className="text-[10px] text-[#6E7A68] font-normal block">
+                            +{offset} dias da emissão
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
             </div>

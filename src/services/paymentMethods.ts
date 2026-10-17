@@ -1,16 +1,102 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 
+export type PaymentIntervalType = 'fixo' | 'alternado'
+
 export interface PaymentMethodModel extends RecordModel {
   name: string
   installments?: number
   intervalo_dias?: number
+  tipo_intervalo?: PaymentIntervalType | string
+  intervalos_custom?: string // ex: "7, 18, 35"
 }
 
 export interface PaymentMethodInput {
   name: string
   installments?: number
   intervalo_dias?: number
+  tipo_intervalo?: PaymentIntervalType | string
+  intervalos_custom?: string
+}
+
+/**
+ * Converte uma string de intervalos ou array em lista de dias a partir da data base.
+ * No modo alternado cumulativo:
+ * Se o usuário digita "7, 18, 35", a 1ª parcela vence em +7 dias, a 2ª em +7+18 (+25 dias) ou +18 dias diretamente.
+ * Para flexibilidade: se os números forem estritamente crescentes (ex: 7, 18, 35) ou intervalos individuais.
+ * Convenção do briefing: "faturado: 7, 18 e 35 -> 1ª parcela a 7 dias, 2ª a +18 dias, 3ª a +35 dias".
+ * Ou seja, cada número é a distância a partir da parcela anterior:
+ * 1ª: +7 dias
+ * 2ª: +7 + 18 = +25 dias
+ * 3ª: +25 + 35 = +60 dias
+ */
+export function parseCustomIntervals(raw?: string): number[] {
+  if (!raw || !raw.trim()) return []
+  return raw
+    .split(/[,\s;/]+/)
+    .map((s) => parseInt(s.trim(), 10))
+    .filter((n) => !isNaN(n) && n > 0)
+}
+
+/**
+ * Retorna os offsets acumulados em dias para cada parcela a partir da data base de emissão.
+ * Ex: fixo (3x a cada 30 dias):
+ * 1ª parcela: +30 dias (ou +0 se entrada; no sistema anterior: 0, 30, 60 ou 30, 60, 90)
+ * Na regra do briefing: "1ª parcela a 7 dias, 2ª a +18 dias, 3ª a +35 dias"
+ * Para fixo: se intervalo_dias for 30 e 3x, 1ª a 30, 2ª a 60, 3ª a 90 (ou 0 se à vista).
+ */
+export function calculateInstallmentDayOffsets(method: {
+  installments?: number
+  intervalo_dias?: number
+  tipo_intervalo?: string
+  intervalos_custom?: string
+}): number[] {
+  const count = Math.max(1, method.installments || 1)
+  if (count <= 1) {
+    return [0]
+  }
+
+  const isAlternado = method.tipo_intervalo === 'alternado'
+  if (isAlternado && method.intervalos_custom) {
+    const rawIntervals = parseCustomIntervals(method.intervalos_custom)
+    if (rawIntervals.length > 0) {
+      // Se tiver menos intervalos informados do que parcelas, preenche com o último intervalo ou 30
+      const offsets: number[] = []
+      let acc = 0
+      for (let i = 0; i < count; i++) {
+        const step =
+          rawIntervals[i] !== undefined
+            ? rawIntervals[i]
+            : rawIntervals[rawIntervals.length - 1] || 30
+        acc += step
+        offsets.push(acc)
+      }
+      return offsets
+    }
+  }
+
+  // Modo fixo: cada parcela soma intervalo_dias (padrão 30)
+  const step = method.intervalo_dias && method.intervalo_dias > 0 ? method.intervalo_dias : 30
+  const offsets: number[] = []
+  let acc = 0
+  for (let i = 0; i < count; i++) {
+    acc += step
+    offsets.push(acc)
+  }
+  return offsets
+}
+
+/**
+ * Calcula as datas de vencimento resultantes a partir de uma data base
+ */
+export function calculateDueDatePreviews(baseDate: Date | string, offsets: number[]): Date[] {
+  const base = typeof baseDate === 'string' ? new Date(baseDate) : new Date(baseDate.getTime())
+  // Garante que o cálculo de data não sofra com fusos horários locais
+  return offsets.map((off) => {
+    const d = new Date(base)
+    d.setDate(d.getDate() + off)
+    return d
+  })
 }
 
 export async function getPaymentMethods(search?: string): Promise<PaymentMethodModel[]> {
