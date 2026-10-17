@@ -33,6 +33,7 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  AlertTriangle,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -89,7 +90,7 @@ import {
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
-import { getClients, type ClientModel } from '@/services/clients'
+import { getClients, updateClient, type ClientModel } from '@/services/clients'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { getItems, type ItemModel } from '@/services/items'
@@ -107,6 +108,8 @@ import {
   formatOrderOfficialNumber,
   type ServiceOrderModel,
 } from '@/services/serviceOrders'
+import { logProposalBillingValidation } from '@/services/creditAnalysis'
+import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -139,6 +142,24 @@ export default function PropostaForm() {
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
   const [proposalRecord, setProposalRecord] = useState<ServiceProposalModel | null>(null)
+
+  // Permissão para liberação de faturamento (Administrador ou Financeiro)
+  const [billingPermission, setBillingPermission] = useState<BillingPermissionResult>({
+    canRelease: false,
+    isAdmin: false,
+    isFinanceRole: false,
+  })
+
+  useEffect(() => {
+    checkBillingPermission(user).then((res) => {
+      setBillingPermission(res)
+    })
+  }, [user])
+
+  // Modal de Aviso e Validação de Faturamento para clientes sem compras há > 6 meses
+  const [billingValidationModalOpen, setBillingValidationModalOpen] = useState(false)
+  const [validatingBilling, setValidatingBilling] = useState(false)
+  const [monthsWithoutPurchaseState, setMonthsWithoutPurchaseState] = useState(6)
 
   // Listas de apoio
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -734,6 +755,46 @@ export default function PropostaForm() {
     return { isCash: true, days: [0], text: 'À Vista', count: 1 }
   }, [paymentTerm, paymentMethodsList])
 
+  // Determina se a condição atual de pagamento é faturada (a prazo / desdobrada)
+  const isPaymentFaturado = useMemo(() => {
+    if (!paymentDaysInfo.isCash) return true
+    const term = (paymentTerm || '').trim().toLowerCase()
+    if (!term) return false
+    if (term.includes('vista') || term === '0') return false
+    return true
+  }, [paymentDaysInfo.isCash, paymentTerm])
+
+  // Helper para verificar se cliente está sem compra há mais de 6 meses
+  const checkClientWithoutPurchase = (
+    lastPurchaseDate?: string,
+  ): {
+    isWithoutPurchaseOver6Months: boolean
+    months: number
+  } => {
+    if (!lastPurchaseDate) {
+      return { isWithoutPurchaseOver6Months: true, months: 6 }
+    }
+    const date = new Date(lastPurchaseDate)
+    if (isNaN(date.getTime())) {
+      return { isWithoutPurchaseOver6Months: true, months: 6 }
+    }
+    const now = new Date()
+    const diffTime = now.getTime() - date.getTime()
+    if (diffTime <= 0) {
+      return { isWithoutPurchaseOver6Months: false, months: 0 }
+    }
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+    const monthsApprox = Math.floor(diffDays / 30)
+    const calendarMonths =
+      (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth())
+    const months = Math.max(monthsApprox, calendarMonths)
+
+    return {
+      isWithoutPurchaseOver6Months: months >= 6 || diffDays >= 180,
+      months: months > 0 ? months : 6,
+    }
+  }
+
   // Recalcular as parcelas automaticamente somente quando há condição de pagamento preenchida
   useEffect(() => {
     if (!paymentTerm || !paymentTerm.trim()) {
@@ -989,8 +1050,70 @@ export default function PropostaForm() {
     }
   }
 
+  // Confirmação manual de validação de faturamento pelo Financeiro/Administrador
+  const handleConfirmBillingValidation = async () => {
+    if (!billingPermission.canRelease) return
+    setValidatingBilling(true)
+    try {
+      const clientObj = clients.find((c) => c.id === clientId)
+      if (clientObj) {
+        await logProposalBillingValidation({
+          clientId: clientObj.id,
+          proposalNumber: officialNumber,
+          monthsWithoutPurchase: monthsWithoutPurchaseState,
+          validatedByName: user?.name || user?.email || 'Administrador / Financeiro',
+          validatedByUserId: user?.id,
+        })
+
+        // Garante liberação de faturamento no cadastro do cliente se ainda não estava liberado
+        if (!clientObj.billing_released) {
+          try {
+            await updateClient(clientObj.id, {
+              billing_released: true,
+              release_responsible: user?.name || user?.email || 'Administrador',
+              release_date: new Date().toISOString(),
+            })
+            setClients((prev) =>
+              prev.map((c) =>
+                c.id === clientObj.id
+                  ? {
+                      ...c,
+                      billing_released: true,
+                      release_responsible: user?.name || user?.email || 'Administrador',
+                      release_date: new Date().toISOString(),
+                    }
+                  : c,
+              ),
+            )
+            setAuthorizationStatus('Faturamento Liberado')
+          } catch (upErr) {
+            console.warn('Falha ao sincronizar liberação do cliente:', upErr)
+          }
+        }
+      }
+
+      setBillingValidationModalOpen(false)
+      toast({
+        title: 'Faturamento validado',
+        description:
+          'Validação registrada no histórico de crédito do cliente. Prosseguindo com a aprovação.',
+      })
+
+      // Prossegue normalmente com o faturamento / geração de OS
+      await handleSaveProposal(undefined, true)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao validar faturamento',
+        description: err?.message || 'Falha ao registrar validação de faturamento.',
+        variant: 'destructive',
+      })
+    } finally {
+      setValidatingBilling(false)
+    }
+  }
+
   // Salvar Proposta (Criar ou Atualizar) e tratar aprovação -> gerar OS espelho
-  const handleSaveProposal = async (e?: React.FormEvent) => {
+  const handleSaveProposal = async (e?: React.FormEvent, bypassValidation = false) => {
     if (e) e.preventDefault()
 
     if (!clientId) {
@@ -1002,15 +1125,29 @@ export default function PropostaForm() {
       return
     }
 
+    const isApprovedStatus = commercialStatus.toLowerCase().startsWith('aprovad')
+    let currentRefOrder = refOrderNumber.trim()
+
+    // 1 & 2. Intercepta fluxo de faturamento se for pagamento FATURADO e cliente sem compras há > 6 meses
+    if (!bypassValidation && isApprovedStatus && !currentRefOrder && isPaymentFaturado) {
+      const clientObj = clients.find((c) => c.id === clientId)
+      const { isWithoutPurchaseOver6Months, months } = checkClientWithoutPurchase(
+        clientObj?.last_purchase_date,
+      )
+      if (isWithoutPurchaseOver6Months) {
+        setMonthsWithoutPurchaseState(months)
+        setBillingValidationModalOpen(true)
+        return
+      }
+    }
+
     setSaving(true)
     try {
       const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
 
-      let currentRefOrder = refOrderNumber.trim()
       let generatedOrderInfo: string | null = null
 
       // Se o status comercial é Aprovada/Aprovado e ainda não tem OS vinculada gerada
-      const isApprovedStatus = commercialStatus.toLowerCase().startsWith('aprovad')
       if (isApprovedStatus && !currentRefOrder) {
         try {
           const currentYear = new Date().getFullYear()
@@ -3273,6 +3410,91 @@ export default function PropostaForm() {
           setClientId(newClient.id)
         }}
       />
+
+      {/* MODAL DE AVISO E VALIDAÇÃO DE FATURAMENTO (> 6 MESES SEM COMPRA) */}
+      <Dialog open={billingValidationModalOpen} onOpenChange={setBillingValidationModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#B85D19]">
+              <div className="p-2.5 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] shrink-0">
+                <AlertTriangle className="h-5 w-5 text-[#B85D19]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E]">
+                  Aviso de Faturamento — Cliente sem Compra Recente
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  Proposta {officialNumber} · {selectedClient?.name || 'Cliente'}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs sm:text-sm text-[#22301E] pt-2 font-medium leading-relaxed">
+              Cliente sem compras há {monthsWithoutPurchaseState} meses — faturamento condicionado à
+              análise de crédito/liberação.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 my-2">
+            {billingPermission.canRelease ? (
+              <div className="p-3.5 rounded-2xl bg-[#F4F9F2] border border-[#A5D6A7] text-xs text-[#2E7D32] space-y-1">
+                <div className="flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>Permissão de Liberação Identificada</span>
+                </div>
+                <p className="text-[11px] text-[#3F6B37] leading-relaxed">
+                  Você possui permissão de Financeiro ou Administrador. Ao validar, um registro será
+                  formalizado no histórico de análise de crédito do cliente vinculado a esta
+                  proposta comercial.
+                </p>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#B85D19] space-y-1">
+                <div className="flex items-center gap-2 font-bold">
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <span>Liberação Restrita ao Financeiro ou Administrador</span>
+                </div>
+                <p className="text-[11px] text-[#8C430E] leading-relaxed">
+                  A liberação do faturamento para clientes sem compras recentes precisa ser efetuada
+                  pelo Financeiro ou Administrador. Solicite a liberação ao responsável antes de
+                  aprovar com faturamento a prazo.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBillingValidationModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-semibold h-10 px-4"
+            >
+              Voltar
+            </Button>
+
+            {billingPermission.canRelease && (
+              <Button
+                type="button"
+                disabled={validatingBilling}
+                onClick={handleConfirmBillingValidation}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4 shadow-[0_2px_8px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+              >
+                {validatingBilling ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Validando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    <span>Estou ciente — Validar</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
