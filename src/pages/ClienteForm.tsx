@@ -1712,8 +1712,8 @@ export default function ClienteForm() {
                     type="text"
                     placeholder="Ex.: Metalúrgica Rio Forte LTDA"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm ${
+                    onChange={(e) => setName(e.target.value.toUpperCase())}
+                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase ${
                       errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
                     }`}
                   />
@@ -1787,8 +1787,8 @@ export default function ClienteForm() {
                     type="text"
                     placeholder="Ex.: Marcos Aurélio de Souza"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm ${
+                    onChange={(e) => setName(e.target.value.toUpperCase())}
+                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase ${
                       errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
                     }`}
                   />
@@ -1837,11 +1837,11 @@ export default function ClienteForm() {
                     placeholder="Ex.: Serralheiro, Arquiteto, Engenheiro..."
                     value={notes.split('\n')[0] || ''}
                     onChange={(e) => {
-                      const first = e.target.value
+                      const first = e.target.value.toUpperCase()
                       const rest = notes.includes('\n') ? notes.substring(notes.indexOf('\n')) : ''
                       setNotes(first + rest)
                     }}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                   />
                 </div>
               </div>
@@ -1908,8 +1908,8 @@ export default function ClienteForm() {
                   type="text"
                   placeholder="Ex.: Rua São Cristóvão, Av. Brasil, Rodovia Presidente Dutra..."
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  onChange={(e) => setAddress(e.target.value.toUpperCase())}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                 />
               </div>
             </div>
@@ -1925,8 +1925,8 @@ export default function ClienteForm() {
                   type="text"
                   placeholder="Ex.: 500, S/N"
                   value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  onChange={(e) => setNumber(e.target.value.toUpperCase())}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                 />
               </div>
 
@@ -1939,8 +1939,8 @@ export default function ClienteForm() {
                   type="text"
                   placeholder="Ex.: Galpão 3, Bloco B, Sala 201, Ao lado do posto..."
                   value={complement}
-                  onChange={(e) => setComplement(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  onChange={(e) => setComplement(e.target.value.toUpperCase())}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                 />
               </div>
             </div>
@@ -1956,8 +1956,8 @@ export default function ClienteForm() {
                   type="text"
                   placeholder="Ex.: São Cristóvão, Caju, Bonsucesso..."
                   value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  onChange={(e) => setNeighborhood(e.target.value.toUpperCase())}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                 />
               </div>
 
@@ -1970,8 +1970,8 @@ export default function ClienteForm() {
                   type="text"
                   placeholder="Ex.: Rio de Janeiro, Duque de Caxias..."
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  onChange={(e) => setCity(e.target.value.toUpperCase())}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
                 />
               </div>
 

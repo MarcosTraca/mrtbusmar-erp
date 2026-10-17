@@ -16,7 +16,9 @@ import {
   Loader2,
   UserCheck,
   Package,
+  UserPlus,
 } from 'lucide-react'
+import { QuickClientModal } from '@/components/QuickClientModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -92,6 +94,7 @@ export default function OrdensServico() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [orderToDelete, setOrderToDelete] = useState<ServiceOrderModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
   const loadData = async () => {
     try {
@@ -546,23 +549,47 @@ export default function OrdensServico() {
             <div className="space-y-4 text-xs">
               {/* Cliente & Validação de Liberação */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">Cliente *</Label>
-                <Select
-                  value={formClientId}
-                  onValueChange={setFormClientId}
-                  disabled={Boolean(editingOrder)}
-                >
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
-                    <SelectValue placeholder="Selecione o cliente..." />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} {c.billing_released ? '✓ (Liberado)' : '• (Somente à vista)'}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between">
+                  <Label className="font-semibold text-[#22301E]">Cliente *</Label>
+                  {!editingOrder && (
+                    <button
+                      type="button"
+                      onClick={() => setQuickClientModalOpen(true)}
+                      className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Select
+                    value={formClientId}
+                    onValueChange={setFormClientId}
+                    disabled={Boolean(editingOrder)}
+                  >
+                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] flex-1">
+                      <SelectValue placeholder="Selecione o cliente..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name} {c.billing_released ? '✓ (Liberado)' : '• (Somente à vista)'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {!editingOrder && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setQuickClientModalOpen(true)}
+                      className="h-10 w-10 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
+                      title="Cadastrar Novo Cliente"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
 
                 {/* Banner de Validação da Regra 4 */}
                 {selectedClient && !selectedClient.billing_released && (
@@ -765,6 +792,18 @@ export default function OrdensServico() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Cadastro Rápido de Cliente */}
+      <QuickClientModal
+        open={quickClientModalOpen}
+        onOpenChange={setQuickClientModalOpen}
+        defaultBillingReleased={true}
+        sourceLabel="ordem de serviço"
+        onClientCreated={(newClient) => {
+          setClients((prev) => [newClient, ...prev])
+          setFormClientId(newClient.id)
+        }}
+      />
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

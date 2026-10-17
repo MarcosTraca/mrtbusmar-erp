@@ -55,7 +55,8 @@ import {
   downloadOrderAttachment,
 } from '@/services/serviceOrders'
 import { getDocumentTextByKey } from '@/services/documentTexts'
-import { getClients, createClient, type ClientModel } from '@/services/clients'
+import { getClients, type ClientModel } from '@/services/clients'
+import { QuickClientModal } from '@/components/QuickClientModal'
 import { getItems, type ItemModel } from '@/services/items'
 import {
   formatCurrencyBRL,
@@ -124,11 +125,6 @@ export function OrdemServicoForm() {
 
   // Modal para adicionar cliente rápido (+)
   const [newClientModalOpen, setNewClientModalOpen] = useState(false)
-  const [quickClientName, setQuickClientName] = useState('')
-  const [quickClientCnpj, setQuickClientCnpj] = useState('')
-  const [quickClientPhone, setQuickClientPhone] = useState('')
-  const [quickClientEmail, setQuickClientEmail] = useState('')
-  const [savingQuickClient, setSavingQuickClient] = useState(false)
 
   // Campos do formulário
   const [orderSeq, setOrderSeq] = useState<number>(1)
@@ -531,52 +527,6 @@ export function OrdemServicoForm() {
       setFiscalAttachments((prev) => prev.filter((a) => a.id !== id))
     } else {
       setOtherAttachments((prev) => prev.filter((a) => a.id !== id))
-    }
-  }
-
-  // Criação rápida de Cliente (+)
-  const handleQuickCreateClient = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!quickClientName.trim()) {
-      toast({
-        title: 'Nome obrigatório',
-        description: 'Informe a razão social ou nome do novo cliente.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setSavingQuickClient(true)
-    try {
-      const created = await createClient({
-        name: quickClientName.trim(),
-        cnpj: quickClientCnpj.trim() || undefined,
-        phone: quickClientPhone.trim() || undefined,
-        whatsapp: quickClientPhone.trim() || undefined,
-        email: quickClientEmail.trim() || undefined,
-        billing_released: true, // Pré-liberado pelo operador para poder gerar OS
-      })
-
-      toast({
-        title: 'Cliente cadastrado com sucesso!',
-        description: `${created.name} selecionado para a OS.`,
-      })
-
-      setClients((prev) => [created, ...prev])
-      setClientId(created.id)
-      setNewClientModalOpen(false)
-      setQuickClientName('')
-      setQuickClientCnpj('')
-      setQuickClientPhone('')
-      setQuickClientEmail('')
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao cadastrar cliente',
-        description: err?.message || 'Falha ao salvar cliente.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSavingQuickClient(false)
     }
   }
 
@@ -1918,100 +1868,16 @@ export function OrdemServicoForm() {
       </form>
 
       {/* MODAL: NOVO CLIENTE RÁPIDO (+) */}
-      <Dialog open={newClientModalOpen} onOpenChange={setNewClientModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-          <form onSubmit={handleQuickCreateClient}>
-            <DialogHeader>
-              <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-[#5B8C51]" />
-                Cadastrar Novo Cliente
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Cadastre a empresa para emissão da Ordem de Serviço.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3.5 py-4">
-              <div className="space-y-1">
-                <Label htmlFor="orderQuickName" className="text-xs font-semibold text-[#22301E]">
-                  Razão Social / Nome Fantasia *
-                </Label>
-                <Input
-                  id="orderQuickName"
-                  type="text"
-                  placeholder="Nome da empresa..."
-                  value={quickClientName}
-                  onChange={(e) => setQuickClientName(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs h-10"
-                  autoFocus
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="orderQuickCnpj" className="text-xs font-semibold text-[#22301E]">
-                  CNPJ (opcional)
-                </Label>
-                <Input
-                  id="orderQuickCnpj"
-                  type="text"
-                  placeholder="00.000.000/0000-00"
-                  value={quickClientCnpj}
-                  onChange={(e) => setQuickClientCnpj(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="orderQuickPhone" className="text-xs font-semibold text-[#22301E]">
-                    Telefone / WhatsApp
-                  </Label>
-                  <Input
-                    id="orderQuickPhone"
-                    type="text"
-                    placeholder="(00) 00000-0000"
-                    value={quickClientPhone}
-                    onChange={(e) => setQuickClientPhone(e.target.value)}
-                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="orderQuickEmail" className="text-xs font-semibold text-[#22301E]">
-                    E-mail
-                  </Label>
-                  <Input
-                    id="orderQuickEmail"
-                    type="email"
-                    placeholder="compras@cliente.com.br"
-                    value={quickClientEmail}
-                    onChange={(e) => setQuickClientEmail(e.target.value)}
-                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setNewClientModalOpen(false)}
-                className="rounded-xl border-[#DCE8D6]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={savingQuickClient}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
-              >
-                {savingQuickClient ? 'Salvando...' : 'Adicionar e Selecionar'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <QuickClientModal
+        open={newClientModalOpen}
+        onOpenChange={setNewClientModalOpen}
+        defaultBillingReleased={true}
+        sourceLabel="ordem de serviço"
+        onClientCreated={(newClient) => {
+          setClients((prev) => [newClient, ...prev])
+          setClientId(newClient.id)
+        }}
+      />
 
       {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
       <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
