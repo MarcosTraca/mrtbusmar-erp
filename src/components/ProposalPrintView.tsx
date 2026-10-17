@@ -178,6 +178,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {proposal.order_responsible}
               </p>
             )}
+            {proposal.requester_name && (
+              <p className="text-[11px] text-gray-700">
+                <strong className="text-gray-900">Solicitante:</strong> {proposal.requester_name}
+                {proposal.requester_phone ? ` (${proposal.requester_phone})` : ''}
+              </p>
+            )}
             <p className="text-[11px] text-gray-700">
               <strong className="text-gray-900">Condição de Frete:</strong>{' '}
               {proposal.frete === 'CIF'

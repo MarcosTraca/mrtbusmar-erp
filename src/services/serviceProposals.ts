@@ -33,6 +33,15 @@ export interface ProposalAttachmentItem {
   uploadedAt: string
 }
 
+export interface ProposalInternalComment {
+  id: string
+  author_name: string
+  author_email?: string
+  author_user?: string
+  content: string
+  created_at: string
+}
+
 export const INVOICE_TYPES = [
   'Venda de Mercadoria',
   'Beneficiamento de Material',
@@ -61,6 +70,10 @@ export interface ServiceProposalModel extends RecordModel {
   commercial_status?: string
   order_responsible?: string
   purchase_order_number?: string
+  requester_name?: string
+  requester_contact?: string
+  requester_phone?: string
+  requester_email?: string
   invoice_number?: string
   invoice_type?: string
   frete?: 'FOB' | 'CIF' | string
@@ -69,6 +82,7 @@ export interface ServiceProposalModel extends RecordModel {
   rating?: number
   rating_comment?: string
   rating_date?: string
+  internal_comments?: ProposalInternalComment[] | string
   notes?: string
   responsible?: string
   expand?: {
@@ -139,6 +153,20 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
         }))
       }
       return []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+export function parseProposalInternalComments(data: any): ProposalInternalComment[] {
+  if (!data) return []
+  if (Array.isArray(data)) return data
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return Array.isArray(parsed) ? parsed : []
     } catch {
       return []
     }
@@ -302,6 +330,7 @@ export async function getServiceProposals(
     items: parseProposalItems(r.items),
     installments_data: parseProposalInstallments(r.installments_data),
     attachments_data: parseProposalAttachments(r.attachments_data),
+    internal_comments: parseProposalInternalComments(r.internal_comments),
   }))
 
   // Busca ampliada multifiltro: número, CNPJ, solicitante, insc estadual, insc municipal, descrição do item e do serviço
@@ -386,6 +415,7 @@ export async function getServiceProposalById(id: string): Promise<ServiceProposa
     items: parseProposalItems(r.items),
     installments_data: parseProposalInstallments(r.installments_data),
     attachments_data: parseProposalAttachments(r.attachments_data),
+    internal_comments: parseProposalInternalComments(r.internal_comments),
   }
 }
 
@@ -432,6 +462,9 @@ export async function createServiceProposal(
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
   }
+  if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
+    payload.internal_comments = JSON.stringify(payload.internal_comments)
+  }
 
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
     expand: 'client',
@@ -442,6 +475,7 @@ export async function createServiceProposal(
     items: parseProposalItems(created.items),
     installments_data: parseProposalInstallments(created.installments_data),
     attachments_data: parseProposalAttachments(created.attachments_data),
+    internal_comments: parseProposalInternalComments(created.internal_comments),
   }
 }
 
@@ -459,6 +493,9 @@ export async function updateServiceProposal(
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
   }
+  if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
+    payload.internal_comments = JSON.stringify(payload.internal_comments)
+  }
 
   const updated = await pb
     .collection('service_proposals')
@@ -471,6 +508,7 @@ export async function updateServiceProposal(
     items: parseProposalItems(updated.items),
     installments_data: parseProposalInstallments(updated.installments_data),
     attachments_data: parseProposalAttachments(updated.attachments_data),
+    internal_comments: parseProposalInternalComments(updated.internal_comments),
   }
 }
 
@@ -484,6 +522,32 @@ export async function submitProposalReview(
     rating_comment: comment || '',
     rating_date: new Date().toISOString(),
   })
+}
+
+export async function addProposalInternalComment(
+  proposalId: string,
+  commentInput: {
+    content: string
+    author_name: string
+    author_email?: string
+    author_user?: string
+  },
+): Promise<ProposalInternalComment[]> {
+  const current = await getServiceProposalById(proposalId)
+  const currentComments = parseProposalInternalComments(current.internal_comments)
+  const newComment: ProposalInternalComment = {
+    id: `comm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    content: commentInput.content.trim(),
+    author_name: commentInput.author_name || 'Colaborador',
+    author_email: commentInput.author_email,
+    author_user: commentInput.author_user,
+    created_at: new Date().toISOString(),
+  }
+  const updatedComments = [...currentComments, newComment]
+  await updateServiceProposal(proposalId, {
+    internal_comments: updatedComments,
+  })
+  return updatedComments
 }
 
 export async function deleteServiceProposal(id: string): Promise<boolean> {

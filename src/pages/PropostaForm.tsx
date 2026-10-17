@@ -25,6 +25,9 @@ import {
   Send,
   CheckCircle2,
   XCircle,
+  MessageSquare,
+  Lock,
+  UserCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,12 +59,15 @@ import {
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
   getProposalReviewUrl,
+  addProposalInternalComment,
+  parseProposalInternalComments,
   INVOICE_TYPES,
   type ServiceProposalModel,
   type ServiceProposalStatus,
   type ProposalItem,
   type ProposalInstallment,
   type ProposalAttachmentItem,
+  type ProposalInternalComment,
 } from '@/services/serviceProposals'
 import { createNotification } from '@/services/notifications'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
@@ -145,8 +151,12 @@ export default function PropostaForm() {
   // 2. Novos campos solicitados pelo Marcos
   const [orderResponsible, setOrderResponsible] = useState('')
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState('')
+  const [requesterName, setRequesterName] = useState('')
+  const [requesterContact, setRequesterContact] = useState('')
+  const [requesterPhone, setRequesterPhone] = useState('')
+  const [requesterEmail, setRequesterEmail] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState('')
-  const [invoiceType, setInvoiceType] = useState('Venda de Mercadoria')
+  const [invoiceType, setInvoiceType] = useState('')
   const [frete, setFrete] = useState<'FOB' | 'CIF' | string>('FOB')
 
   // 3. Itens discriminados
@@ -163,6 +173,9 @@ export default function PropostaForm() {
 
   // 6. Observações & Avaliação
   const [notes, setNotes] = useState('')
+  const [internalComments, setInternalComments] = useState<ProposalInternalComment[]>([])
+  const [newCommentText, setNewCommentText] = useState('')
+  const [savingComment, setSavingComment] = useState(false)
   const [rating, setRating] = useState<number | undefined>(undefined)
   const [ratingComment, setRatingComment] = useState('')
   const [ratingDate, setRatingDate] = useState('')
@@ -230,10 +243,15 @@ export default function PropostaForm() {
             // Novos campos
             setOrderResponsible(prop.order_responsible || '')
             setPurchaseOrderNumber(prop.purchase_order_number || '')
+            setRequesterName(prop.requester_name || '')
+            setRequesterContact(prop.requester_contact || '')
+            setRequesterPhone(prop.requester_phone || '')
+            setRequesterEmail(prop.requester_email || '')
             setInvoiceNumber(prop.invoice_number || '')
-            setInvoiceType(prop.invoice_type || 'Venda de Mercadoria')
+            setInvoiceType(prop.invoice_type || '')
             setFrete(prop.frete || 'FOB')
             setNotes(prop.notes || '')
+            setInternalComments(parseProposalInternalComments(prop.internal_comments))
 
             // Avaliação
             setRating(prop.rating)
@@ -286,9 +304,14 @@ export default function PropostaForm() {
         setStatus('rascunho')
         setCommercialStatus('Em Elaboração')
         setAuthorizationStatus('Autorizado à Vista')
-        setInvoiceType('Venda de Mercadoria')
+        setInvoiceType('')
         setFrete('FOB')
         setOrderResponsible(user?.name || '')
+        setRequesterName('')
+        setRequesterContact('')
+        setRequesterPhone('')
+        setRequesterEmail('')
+        setInternalComments([])
 
         if (deps?.pms && deps.pms.length > 0) {
           setPaymentTerm(deps.pms[0].name)
@@ -644,6 +667,10 @@ export default function PropostaForm() {
         authorization_status: authorizationStatus,
         order_responsible: orderResponsible,
         purchase_order_number: purchaseOrderNumber,
+        requester_name: requesterName,
+        requester_contact: requesterContact,
+        requester_phone: requesterPhone,
+        requester_email: requesterEmail,
         invoice_number: '',
         invoice_type: invoiceType,
         frete,
@@ -651,6 +678,7 @@ export default function PropostaForm() {
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
         attachments_data: allAttachments,
+        internal_comments: internalComments,
         notes,
         responsible: user?.name || user?.email || 'Comercial',
       }
@@ -763,6 +791,10 @@ export default function PropostaForm() {
         authorization_status: authorizationStatus,
         order_responsible: orderResponsible.trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
+        requester_name: requesterName.trim(),
+        requester_contact: requesterContact.trim(),
+        requester_phone: requesterPhone.trim(),
+        requester_email: requesterEmail.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
         frete,
@@ -770,6 +802,7 @@ export default function PropostaForm() {
         total: totalAmount,
         installments_data: installments,
         attachments_data: allAttachments,
+        internal_comments: internalComments,
         notes: notes.trim(),
         responsible: user?.name || user?.email || 'Comercial',
       }
@@ -826,6 +859,58 @@ export default function PropostaForm() {
     } finally {
       setDeleting(false)
       setDeleteModalOpen(false)
+    }
+  }
+
+  // Adicionar comentário interno da equipe (não impresso)
+  const handleAddInternalComment = async () => {
+    if (!newCommentText.trim()) return
+
+    const authorName = user?.name || user?.email?.split('@')[0] || 'Colaborador'
+    const authorEmail = user?.email
+    const authorUser = user?.id
+
+    // Se a proposta já foi salva no banco, persiste diretamente
+    if (isEditing && id) {
+      setSavingComment(true)
+      try {
+        const updated = await addProposalInternalComment(id, {
+          content: newCommentText,
+          author_name: authorName,
+          author_email: authorEmail,
+          author_user: authorUser,
+        })
+        setInternalComments(updated)
+        setNewCommentText('')
+        toast({
+          title: 'Comentário adicionado',
+          description: 'Comentário interno registrado na proposta com sucesso.',
+        })
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao adicionar comentário',
+          description: err?.message || 'Falha ao registrar comentário interno.',
+          variant: 'destructive',
+        })
+      } finally {
+        setSavingComment(false)
+      }
+    } else {
+      // Proposta nova ainda não gravada: mantém em memória e grava ao salvar
+      const localComment: ProposalInternalComment = {
+        id: `local_${Date.now()}`,
+        content: newCommentText.trim(),
+        author_name: authorName,
+        author_email: authorEmail,
+        author_user: authorUser,
+        created_at: new Date().toISOString(),
+      }
+      setInternalComments((prev) => [...prev, localComment])
+      setNewCommentText('')
+      toast({
+        title: 'Comentário adicionado',
+        description: 'Comentário interno incluído. Ele será persistido ao salvar a proposta.',
+      })
     }
   }
 
@@ -975,6 +1060,10 @@ export default function PropostaForm() {
             ref_order_number: refOrderNumber,
             purchase_order_number: purchaseOrderNumber,
             order_responsible: orderResponsible,
+            requester_name: requesterName,
+            requester_contact: requesterContact,
+            requester_phone: requesterPhone,
+            requester_email: requesterEmail,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
             frete,
@@ -1470,14 +1559,31 @@ export default function PropostaForm() {
               />
             </div>
 
-            {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço) */}
+            {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço + opção em branco) */}
             <div className="md:col-span-3 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
-              <Select value={invoiceType} onValueChange={setInvoiceType}>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
+                {invoiceType && (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceType('')}
+                    className="text-[10px] text-[#6E7A68] hover:text-[#C76A5A] underline"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+              <Select
+                value={invoiceType || '__EMPTY__'}
+                onValueChange={(val) => setInvoiceType(val === '__EMPTY__' ? '' : val)}
+              >
                 <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                  <SelectValue />
+                  <SelectValue placeholder="Selecione ou deixe em branco..." />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  <SelectItem value="__EMPTY__" className="text-xs text-[#6E7A68] italic">
+                    (Em branco / Não se aplica)
+                  </SelectItem>
                   {INVOICE_TYPES.map((t) => (
                     <SelectItem key={t} value={t} className="text-xs">
                       {t}
@@ -1485,6 +1591,79 @@ export default function PropostaForm() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) */}
+          <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+            <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-[#5B8C51]" />
+                <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                  Solicitante do Pedido
+                </h3>
+              </div>
+              <span className="text-[10px] text-[#6E7A68]">
+                Dados da pessoa/contato que solicitou o orçamento na empresa cliente
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="req_name" className="text-xs font-semibold text-[#22301E]">
+                  Nome do Solicitante
+                </Label>
+                <Input
+                  id="req_name"
+                  type="text"
+                  placeholder="Ex.: Carlos Eduardo"
+                  value={requesterName}
+                  onChange={(e) => setRequesterName(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="req_contact" className="text-xs font-semibold text-[#22301E]">
+                  Cargo / Departamento / Contato
+                </Label>
+                <Input
+                  id="req_contact"
+                  type="text"
+                  placeholder="Ex.: Compras / Manutenção"
+                  value={requesterContact}
+                  onChange={(e) => setRequesterContact(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="req_phone" className="text-xs font-semibold text-[#22301E]">
+                  Telefone / WhatsApp
+                </Label>
+                <Input
+                  id="req_phone"
+                  type="text"
+                  placeholder="(21) 98888-7777"
+                  value={requesterPhone}
+                  onChange={(e) => setRequesterPhone(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="req_email" className="text-xs font-semibold text-[#22301E]">
+                  E-mail do Solicitante
+                </Label>
+                <Input
+                  id="req_email"
+                  type="email"
+                  placeholder="solicitante@cliente.com"
+                  value={requesterEmail}
+                  onChange={(e) => setRequesterEmail(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
+              </div>
             </div>
           </div>
 
@@ -1718,7 +1897,7 @@ export default function PropostaForm() {
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             {/* Condição de Pagamento vinda do cadastro de Formas de Pagamento */}
-            <div className="md:col-span-6 space-y-1.5">
+            <div className="md:col-span-12 space-y-1.5">
               <Label className="text-xs font-semibold text-[#22301E]">
                 Condição de Pagamento * (cadastrada no menu lateral)
               </Label>
@@ -1738,19 +1917,6 @@ export default function PropostaForm() {
                   )}
                 </SelectContent>
               </Select>
-            </div>
-
-            {/* Total Geral da Proposta */}
-            <div className="md:col-span-6 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                Valor Total do Documento
-              </Label>
-              <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
-                <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
-                <span className="font-bold text-lg text-[#2E7D32] font-mono">
-                  {totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                </span>
-              </div>
             </div>
           </div>
 
@@ -1819,6 +1985,32 @@ export default function PropostaForm() {
               </p>
             </div>
           )}
+        </div>
+
+        {/* VALOR TOTAL DA PROPOSTA FORA DO RETÂNGULO (Item 1: exibido em destaque fora do cartão de totais/condições) */}
+        <div className="bg-gradient-to-r from-[#22301E] to-[#2E4229] rounded-3xl p-6 sm:p-7 text-white shadow-[0_8px_30px_rgba(34,48,30,0.18)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#3D5537]">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#85D179] animate-pulse" />
+              <span className="text-xs uppercase font-bold tracking-wider text-[#A5D6A7]">
+                Valor Total da Proposta
+              </span>
+            </div>
+            <p className="text-xs text-[#D1E7CD] mt-0.5">
+              Soma total dos itens e serviços discriminados no documento
+            </p>
+          </div>
+          <div className="sm:text-right">
+            <span className="text-xs text-[#A5D6A7] block font-medium">Total Geral</span>
+            <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-white drop-shadow-xs">
+              {totalAmount.toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
+          </div>
         </div>
 
         {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
@@ -2059,6 +2251,112 @@ export default function PropostaForm() {
             />
           </div>
 
+          {/* SEÇÃO DE COMENTÁRIOS INTERNOS (NÃO IMPRESSOS / USO INTERNO DA EQUIPE) */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F8F5] border-2 border-dashed border-[#C5D9BE] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE8D6] pb-3">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-[#E3EDE0] flex items-center justify-center text-[#3F6B37]">
+                  <MessageSquare className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                      Comentários Internos da Equipe
+                    </h3>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#FFF1ED] text-[#C76A5A] border border-[#F5C2BC] px-2 py-0.5 rounded-full">
+                      <Lock className="h-3 w-3" />
+                      Não impresso / Uso Interno
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    Anotações exclusivas da equipe interna. <strong>NÃO</strong> saem na impressão
+                    nem no WhatsApp/e-mail do cliente.
+                  </p>
+                </div>
+              </div>
+              <span className="text-[11px] font-mono text-[#556350] bg-white px-2 py-1 rounded-lg border border-[#DCE8D6] self-start sm:self-auto">
+                {internalComments.length}{' '}
+                {internalComments.length === 1 ? 'comentário' : 'comentários'}
+              </span>
+            </div>
+
+            {/* Lista de comentários já adicionados */}
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {internalComments.length === 0 ? (
+                <div className="py-4 text-center text-xs text-[#6E7A68] bg-white/70 rounded-xl border border-[#EDF4E9]">
+                  Nenhum comentário interno registrado ainda. Use o campo abaixo para adicionar
+                  anotações internas para a equipe.
+                </div>
+              ) : (
+                internalComments.map((comm) => (
+                  <div
+                    key={comm.id}
+                    className="p-3 bg-white rounded-xl border border-[#DCE8D6] shadow-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-[#5B8C51]" />
+                        <span className="text-xs font-bold text-[#22301E]">{comm.author_name}</span>
+                        {comm.author_email && (
+                          <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
+                            ({comm.author_email})
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#6E7A68] font-mono">
+                        {comm.created_at ? new Date(comm.created_at).toLocaleString('pt-BR') : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
+                      {comm.content}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Campo e botão para adicionar novo comentário */}
+            <div className="space-y-2 pt-2 bg-white p-3.5 rounded-xl border border-[#DCE8D6]">
+              <Label
+                htmlFor="new_internal_comment"
+                className="text-xs font-semibold text-[#22301E] flex items-center justify-between"
+              >
+                <span>Novo Comentário Interno</span>
+                <span className="text-[10px] text-[#6E7A68] font-normal">
+                  Autor: <strong>{user?.name || user?.email || 'Você'}</strong>
+                </span>
+              </Label>
+              <Textarea
+                id="new_internal_comment"
+                rows={2}
+                placeholder="Escreva um comentário interno (ex.: combinar prazo especial com produção, cliente pediu flexibilidade no frete...)"
+                value={newCommentText}
+                onChange={(e) => setNewCommentText(e.target.value)}
+                className="rounded-xl border-[#DCE8D6] text-xs"
+              />
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  disabled={!newCommentText.trim() || savingComment}
+                  onClick={handleAddInternalComment}
+                  className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  {savingComment ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Gravando...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" />
+                      Adicionar Comentário
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
           {/* Feedback de Avaliação Armazenada */}
           <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -2130,7 +2428,7 @@ export default function PropostaForm() {
               Voltar para a Lista
             </Button>
 
-            {/* Botão Deletar movido para o rodapé da folha */}
+            {/* Botão Deletar */}
             {isEditing && (
               <Button
                 type="button"
@@ -2140,6 +2438,30 @@ export default function PropostaForm() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Deletar Proposta
+              </Button>
+            )}
+
+            {/* Botão Duplicar posicionado ENTRE Deletar Proposta e Imprimir Proposta */}
+            {isEditing && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDuplicateProposal}
+                disabled={duplicating}
+                className="rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                title="Criar nova proposta com status Em Elaboração copiando itens, parcelas, anexos e dados"
+              >
+                {duplicating ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Duplicando...
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Duplicar Proposta
+                  </>
+                )}
               </Button>
             )}
           </div>

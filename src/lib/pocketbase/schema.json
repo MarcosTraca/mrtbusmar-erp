@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T02:10:14.479Z",
+  "generatedAt": "2026-10-17T02:23:07.117Z",
   "collections": [
     {
       "name": "users",
@@ -1391,6 +1391,36 @@
         },
         {
           "name": "frete",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "internal_comments",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requester_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requester_contact",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requester_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "requester_email",
           "type": "text",
           "required": false,
           "system": false
