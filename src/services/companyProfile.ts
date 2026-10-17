@@ -69,6 +69,6 @@ export async function saveCompanyProfile(
 }
 
 export function getCompanyLogoUrl(profile?: CompanyProfileModel | null): string | null {
-  if (!profile || !profile.logo) return null
+  if (!profile || !profile.logo || !profile.id) return null
   return pb.files.getURL(profile, profile.logo)
 }

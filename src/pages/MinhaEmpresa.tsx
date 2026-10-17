@@ -380,11 +380,14 @@ export function MinhaEmpresa() {
               </span>
               {logoPreview ? (
                 <div className="relative group flex flex-col items-center">
-                  <div className="max-h-24 max-w-[200px] flex items-center justify-center p-2 bg-white dark:bg-[#242D21] rounded-2xl border border-[#DCE8D6] dark:border-[#354332] shadow-2xs">
+                  <div className="max-h-24 max-w-[200px] flex items-center justify-center p-2 bg-white dark:bg-white rounded-2xl border border-[#DCE8D6] dark:border-[#354332] shadow-2xs">
                     <img
                       src={logoPreview}
                       alt="Logo MRT Busmar"
-                      className="max-h-20 max-w-full object-contain"
+                      onError={() => {
+                        setLogoPreview(null)
+                      }}
+                      className="max-h-20 max-w-full object-contain bg-white"
                     />
                   </div>
                   <div className="flex items-center gap-2 mt-2">
@@ -401,8 +404,10 @@ export function MinhaEmpresa() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center text-[#A0ACA0]">
-                  <ImageIcon className="h-10 w-10 stroke-[1.5] mb-1" />
-                  <span className="text-[11px]">Nenhuma logo cadastrada</span>
+                  <div className="h-12 w-12 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg mb-1 shadow-2xs">
+                    MB
+                  </div>
+                  <span className="text-[11px]">Nenhuma logo cadastrada (usando fallback MB)</span>
                 </div>
               )}
             </div>

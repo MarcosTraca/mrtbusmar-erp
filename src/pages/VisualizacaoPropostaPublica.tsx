@@ -27,7 +27,12 @@ import {
   XCircle,
   AlertCircle,
   Clock,
+  Check,
+  X,
+  MessageSquare,
+  ThumbsUp,
 } from 'lucide-react'
+import { submitProposalReview } from '@/services/serviceProposals'
 
 export default function VisualizacaoPropostaPublica() {
   const { token } = useParams<{ token: string }>()
@@ -45,6 +50,14 @@ export default function VisualizacaoPropostaPublica() {
   const [rejectReason, setRejectReason] = useState('')
   const [rejectError, setRejectError] = useState('')
 
+  // Estados de avaliação de atendimento embutida
+  const [rating, setRating] = useState<number>(5)
+  const [hoverRating, setHoverRating] = useState<number>(0)
+  const [reviewComment, setReviewComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+  const [reviewSuccess, setReviewSuccess] = useState(false)
+  const [logoFailed, setLogoFailed] = useState(false)
+
   useEffect(() => {
     if (!token) {
       setLoading(false)
@@ -59,6 +72,11 @@ export default function VisualizacaoPropostaPublica() {
     getPublicServiceProposalByToken(token)
       .then(async (prop) => {
         setProposal(prop)
+        if (prop.rating) {
+          setRating(prop.rating)
+          setReviewComment(prop.rating_comment || '')
+          setReviewSuccess(true)
+        }
         const officialNum = formatProposalOfficialNumber(
           prop.number,
           prop.proposal_seq,
@@ -158,15 +176,77 @@ export default function VisualizacaoPropostaPublica() {
     window.print()
   }
 
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!proposal || submittingReview) return
+    setSubmittingReview(true)
+    try {
+      const updated = await submitProposalReview(proposal.id, rating, reviewComment.trim())
+      setProposal((prev) =>
+        prev
+          ? {
+              ...prev,
+              rating: updated.rating,
+              rating_comment: updated.rating_comment,
+              rating_date: updated.rating_date,
+            }
+          : updated,
+      )
+      setReviewSuccess(true)
+
+      const officialNum = formatProposalOfficialNumber(
+        proposal.number,
+        proposal.proposal_seq,
+        proposal.proposal_year,
+      )
+      const clientName = proposal.expand?.client?.name || 'Cliente'
+      createNotification({
+        title: `Avaliação recebida: Proposta ${officialNum}`,
+        message: `${clientName} avaliou o atendimento com ${rating} estrela${rating > 1 ? 's' : ''}${reviewComment.trim() ? `: "${reviewComment.trim()}"` : '.'}`,
+        type: 'proposal_rated',
+        service_proposal: proposal.id,
+        link: `/propostas/${proposal.id}`,
+        metadata: {
+          rating,
+          comment: reviewComment.trim(),
+          proposalNumber: officialNum,
+          clientName,
+        },
+      }).catch(() => null)
+    } catch (err: any) {
+      alert(err?.message || 'Falha ao salvar avaliação.')
+    } finally {
+      setSubmittingReview(false)
+    }
+  }
+
+  const ratingDescriptions: Record<number, string> = {
+    1: 'Muito insatisfeito',
+    2: 'Insatisfeito',
+    3: 'Regular / Neutro',
+    4: 'Bom atendimento',
+    5: 'Excelente atendimento!',
+  }
+
+  const activeRating = hoverRating || rating
+
   const companyLogoUrl = getCompanyLogoUrl(companyProfile)
+  const validLogoUrl = !logoFailed && companyLogoUrl ? companyLogoUrl : null
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F4F8F2] flex flex-col items-center justify-center p-4">
-        {companyLogoUrl ? (
-          <img src={companyLogoUrl} alt="MRT Busmar" className="h-12 w-auto object-contain mb-3" />
+        {validLogoUrl ? (
+          <div className="p-1.5 bg-white rounded-xl mb-3 shadow-2xs">
+            <img
+              src={validLogoUrl}
+              alt="MRT Busmar"
+              onError={() => setLogoFailed(true)}
+              className="h-12 w-auto object-contain bg-white"
+            />
+          </div>
         ) : (
-          <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg mb-3">
+          <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg mb-3 shadow-sm">
             MB
           </div>
         )}
@@ -181,14 +261,17 @@ export default function VisualizacaoPropostaPublica() {
     return (
       <div className="min-h-screen bg-[#F4F8F2] flex flex-col items-center justify-center p-4">
         <div className="bg-white max-w-md w-full p-8 rounded-3xl border border-[#DCE8D6] shadow-[0_10px_35px_rgba(91,140,81,0.08)] text-center space-y-4">
-          {companyLogoUrl ? (
-            <img
-              src={companyLogoUrl}
-              alt="MRT Busmar"
-              className="h-12 w-auto object-contain mx-auto mb-2"
-            />
+          {validLogoUrl ? (
+            <div className="p-1.5 bg-white rounded-xl inline-block mx-auto mb-2 shadow-2xs">
+              <img
+                src={validLogoUrl}
+                alt="MRT Busmar"
+                onError={() => setLogoFailed(true)}
+                className="h-12 w-auto object-contain bg-white"
+              />
+            </div>
           ) : (
-            <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg mx-auto mb-2">
+            <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg mx-auto mb-2 shadow-sm">
               MB
             </div>
           )}
@@ -223,12 +306,15 @@ export default function VisualizacaoPropostaPublica() {
         {/* CABEÇALHO COM LOGO OFICIAL DA EMPRESA OU FALLBACK MB */}
         <div className="flex items-center justify-between px-2 pt-1 pb-1">
           <div className="flex items-center gap-3">
-            {companyLogoUrl ? (
-              <img
-                src={companyLogoUrl}
-                alt={companyProfile?.legal_name || 'MRT Busmar'}
-                className="h-10 w-auto max-w-[150px] object-contain drop-shadow-xs"
-              />
+            {validLogoUrl ? (
+              <div className="p-1 bg-white rounded-xl shadow-2xs flex items-center justify-center">
+                <img
+                  src={validLogoUrl}
+                  alt={companyProfile?.legal_name || 'MRT Busmar'}
+                  onError={() => setLogoFailed(true)}
+                  className="h-10 w-auto max-w-[150px] object-contain bg-white"
+                />
+              </div>
             ) : (
               <div className="h-10 w-10 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg shadow-sm">
                 MB
@@ -334,25 +420,24 @@ export default function VisualizacaoPropostaPublica() {
                   type="button"
                   onClick={handleApprove}
                   disabled={responding}
-                  className="h-11 px-6 rounded-2xl bg-[#2E7D32] hover:bg-[#205723] text-white font-bold text-xs shadow-[0_4px_14px_rgba(46,125,50,0.25)] flex items-center gap-2"
+                  className="h-11 px-6 rounded-2xl bg-[#2E7D32] hover:bg-[#205723] text-white font-bold text-xs shadow-[0_4px_14px_rgba(46,125,50,0.3)] flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
                 >
                   {responding ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin text-white" />
                   ) : (
-                    <CheckCircle className="h-4 w-4" />
+                    <Check className="h-4 w-4 stroke-[3] text-white" />
                   )}
-                  <span>Aprovado</span>
+                  <span>APROVADO</span>
                 </Button>
 
                 <Button
                   type="button"
-                  variant="outline"
                   onClick={() => setShowRejectForm((v) => !v)}
                   disabled={responding}
-                  className="h-11 px-6 rounded-2xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] font-bold text-xs flex items-center gap-2"
+                  className="h-11 px-6 rounded-2xl bg-[#C76A5A] hover:bg-[#A94C3D] text-white font-bold text-xs shadow-[0_4px_14px_rgba(199,106,90,0.3)] flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
                 >
-                  <XCircle className="h-4 w-4" />
-                  <span>Não Aprovado</span>
+                  <X className="h-4 w-4 stroke-[3] text-white" />
+                  <span>NÃO APROVADO</span>
                 </Button>
 
                 <span className="text-[11px] text-[#6E7A68]">
@@ -399,7 +484,7 @@ export default function VisualizacaoPropostaPublica() {
                         </>
                       ) : (
                         <>
-                          <XCircle className="h-3.5 w-3.5" />
+                          <X className="h-3.5 w-3.5 stroke-[3]" />
                           <span>Confirmar Não Aprovação</span>
                         </>
                       )}
@@ -477,15 +562,130 @@ export default function VisualizacaoPropostaPublica() {
             </div>
           )}
         </div>
+
+        {/* CARD DE AVALIAÇÃO DO ATENDIMENTO ABAIXO DA CONFIRMAÇÃO DA PROPOSTA (Requisitos 5 e 6) */}
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_6px_24px_rgba(91,140,81,0.08)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EDF4E9] pb-3">
+            <div>
+              <span className="text-[11px] font-bold text-[#5B8C51] uppercase tracking-wider block">
+                Avaliação do Atendimento
+              </span>
+              <h2 className="font-serif italic font-bold text-base text-[#22301E] mt-0.5">
+                Como foi nosso atendimento?
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Sua avaliação nos ajuda a aprimorar nossos serviços de corte e dobra
+              </p>
+            </div>
+
+            {/* Botão de Avaliação com link escondido (direciona para a tela completa /avaliacao/... sem URL crua) */}
+            <Link
+              to={reviewUrl}
+              className="h-9 px-4 rounded-xl bg-[#EDF4E9] hover:bg-[#DCE8D6] border border-[#8FB887] text-[#2E7D32] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
+              title="Abrir página dedicada de avaliação do atendimento"
+            >
+              <Star className="h-3.5 w-3.5 text-[#F59E0B] fill-[#F59E0B]" />
+              <span>Avaliar Atendimento</span>
+            </Link>
+          </div>
+
+          {reviewSuccess ? (
+            <div className="p-4 rounded-2xl bg-[#E8F5E9] border border-[#A5D6A7] text-[#2E7D32] text-xs space-y-2 animate-fade-in">
+              <div className="flex items-center gap-2 font-bold">
+                <CheckCircle className="h-4 w-4" />
+                <span>Obrigado pela sua avaliação!</span>
+              </div>
+              <div className="flex items-center gap-1 text-[#F59E0B]">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star
+                    key={i}
+                    className={`h-4 w-4 ${
+                      i < rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-gray-300'
+                    }`}
+                  />
+                ))}
+                <span className="text-xs font-bold text-[#22301E] ml-1">Nota {rating} de 5</span>
+              </div>
+              {reviewComment && (
+                <p className="italic text-[#445240] text-[11px]">"{reviewComment}"</p>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleReviewSubmit} className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                {/* 5 Estrelas */}
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((starVal) => {
+                    const isFilled = starVal <= activeRating
+                    return (
+                      <button
+                        type="button"
+                        key={starVal}
+                        onClick={() => setRating(starVal)}
+                        onMouseEnter={() => setHoverRating(starVal)}
+                        onMouseLeave={() => setHoverRating(0)}
+                        className="p-1 text-gray-300 hover:scale-115 transition-all focus:outline-none cursor-pointer"
+                        aria-label={`Nota ${starVal}`}
+                      >
+                        <Star
+                          className={`h-7 w-7 sm:h-8 sm:w-8 ${
+                            isFilled ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-gray-300'
+                          }`}
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+                <span className="text-xs font-bold text-[#3F6B37]">
+                  {ratingDescriptions[activeRating] || 'Selecione sua nota'}
+                </span>
+              </div>
+
+              {/* Comentário opcional */}
+              <div className="space-y-1.5">
+                <Textarea
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Deixe um comentário sobre a agilidade, qualidade ou atendimento (opcional)..."
+                  rows={2}
+                  className="rounded-xl border-[#DCE8D6] text-xs resize-none bg-[#FAFCF9]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-[#6E7A68]">
+                  Sua opinião é fundamental para a MRT Busmar.
+                </span>
+                <Button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  {submittingReview ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Gravando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                      <span>Confirmar Avaliação</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
 
-      {/* Visualização Impressa e de Leitura Oficial */}
+      {/* Visualização Impressa e de Leitura Oficial (Cliente não vê preços no link público) */}
       <div className="max-w-4xl mx-auto bg-white rounded-3xl border border-[#DCE8D6] shadow-[0_10px_35px_rgba(91,140,81,0.08)] overflow-hidden print:border-0 print:shadow-none print:rounded-none">
         <ProposalPrintView
           ref={printAreaRef}
           proposal={proposal}
-          hidePrices={false}
-          hidePaymentTerms={false}
+          hidePrices={true}
+          hidePaymentTerms={true}
         />
       </div>
 

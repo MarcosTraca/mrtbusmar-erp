@@ -922,7 +922,7 @@ export function buildProposalMessageBody(
             return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = ${subtotal}`
           })
           .join('\n')
-      : '  • Serviços sob medida de corte e dobra industrial.'
+      : '  • Serviços sob medida.'
 
   const formattedTotal = formatCurrencyBRL(proposal.total)
 
@@ -960,34 +960,57 @@ export function buildProposalMessageBody(
 
   let body = ''
   if (customTemplate) {
-    body = customTemplate
+    let tpl = customTemplate
       .replace(/valor do material/gi, '')
       .replace(/material fornecido com certificado de qualidade de usina\.?/gi, '')
       .replace(/material fornecido com certificado de qualidade\.?/gi, '')
       .replace(/material fornecido com certificado de usina\.?/gi, '')
       .replace(/material fornecido com certificado\.?/gi, '')
-      .replace(/\[\s*\]\s*\*?Aprovado\*?/gi, `✅ *Aprovado:* ${approveUrl}`)
-      .replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, `❌ *Não Aprovado:* ${rejectUrl}`)
-      .replace(/\{colaborador\}/gi, collaboratorName)
-      .replace(/\{cliente\}/gi, clientName)
-      .replace(/\{numero\}/gi, officialNum)
-      .replace(/\{validade\}/gi, validUntilStr)
-      .replace(/\{prazo\}/gi, executionDeadline)
-      .replace(/\{condicao_pagamento\}/gi, paymentTerm)
-      .replace(/\{itens\}/gi, itemsText)
-      .replace(/\{total\}/gi, formattedTotal)
-      .replace(/\{tipo_producao\}/gi, proposal.service_type || 'Corte e Dobra')
-      .replace(/\{observacoes\}/gi, proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '')
-      .replace(/\{link_proposta\}/gi, shareUrl)
-      .replace(/\{link_avaliacao\}/gi, reviewUrl)
-      .replace(/\{link_aprovado\}/gi, approveUrl)
-      .replace(/\{link_rejeitado\}/gi, rejectUrl)
-      .replace(/\{telefone\}/gi, '(21) 97993-0116')
-      .replace(/\{email\}/gi, 'vendas@mrtbusmar.com.br')
-      .replace(/\{empresa\}/gi, 'MRT Busmar Corte e Dobra RJ')
+
+    // Se o template contiver [ ] Aprovado ou [ ] Não Aprovado em formato legado e NÃO tiver {link_aprovado}/{link_rejeitado},
+    // converte para as tags {link_aprovado}/{link_rejeitado} antes da substituição atômica, evitando URLs duplicadas
+    if (/\[\s*\]\s*\*?Aprovado\*?/i.test(tpl) && !/\{link_aprovado\}/i.test(tpl)) {
+      tpl = tpl.replace(/\[\s*\]\s*\*?Aprovado\*?/gi, `✅ *Aprovado:* {link_aprovado}`)
+    } else {
+      // Se já tinha {link_aprovado}, limpa qualquer resquício de [ ] Aprovado para não duplicar
+      tpl = tpl.replace(/\[\s*\]\s*\*?Aprovado\*?/gi, '')
+    }
+
+    if (/\[\s*\]\s*\*?Não Aprovado\*?/i.test(tpl) && !/\{link_rejeitado\}/i.test(tpl)) {
+      tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, `❌ *Não Aprovado:* {link_rejeitado}`)
+    } else {
+      tpl = tpl.replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, '')
+    }
+
+    // Interpolação atômica de marcadores unificados
+    const replacements: Record<string, string> = {
+      '{colaborador}': collaboratorName,
+      '{cliente}': clientName,
+      '{numero}': officialNum,
+      '{validade}': validUntilStr,
+      '{prazo}': executionDeadline,
+      '{condicao_pagamento}': paymentTerm,
+      '{itens}': itemsText,
+      '{total}': formattedTotal,
+      '{tipo_producao}': proposal.service_type || 'Corte e Dobra',
+      '{observacoes}': proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '',
+      '{link_proposta}': shareUrl,
+      '{link_avaliacao}': reviewUrl,
+      '{link_aprovado}': approveUrl,
+      '{link_rejeitado}': rejectUrl,
+      '{telefone}': '(21) 97993-0116',
+      '{email}': 'vendas@mrtbusmar.com.br',
+      '{empresa}': 'MRT Busmar Corte e Dobra RJ',
+    }
+
+    body = tpl
+    Object.entries(replacements).forEach(([placeholder, value]) => {
+      const escaped = placeholder.replace(/[{}]/g, '\\$&')
+      body = body.replace(new RegExp(escaped, 'gi'), () => value)
+    })
 
     // Se o customTemplate não contiver os links de aprovação, acrescenta no final
-    if (!body.includes(approveUrl) && !body.includes('{link_aprovado}')) {
+    if (!body.includes(approveUrl)) {
       body +=
         `\n\nPara confirmar seu pedido, clique em uma das opções abaixo:\n` +
         `✅ *Aprovado:* ${approveUrl}\n` +

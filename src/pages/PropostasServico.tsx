@@ -55,6 +55,7 @@ import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import { getDocumentTextByKey } from '@/services/documentTexts'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -179,9 +180,18 @@ export default function PropostasServico() {
 
   useRealtime('service_proposals', () => loadData())
 
-  const handleSendWhatsApp = (proposal: ServiceProposalModel) => {
+  const handleSendWhatsApp = async (proposal: ServiceProposalModel) => {
     const client = clients.find((c) => c.id === proposal.client)
-    const waUrl = buildProposalWhatsAppUrl(proposal, client)
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const waUrl = buildProposalWhatsAppUrl(proposal, client, collaboratorName, customTemplate)
     if (!waUrl) {
       toast({
         title: 'Telefone não cadastrado',
@@ -272,9 +282,18 @@ export default function PropostasServico() {
     }, 250)
   }
 
-  const handleSendEmail = (proposal: ServiceProposalModel) => {
+  const handleSendEmail = async (proposal: ServiceProposalModel) => {
     const client = clients.find((c) => c.id === proposal.client)
-    const mailUrl = buildProposalMailtoUrl(proposal, client)
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const mailUrl = buildProposalMailtoUrl(proposal, client, collaboratorName, customTemplate)
     if (!mailUrl) {
       toast({
         title: 'E-mail não cadastrado',

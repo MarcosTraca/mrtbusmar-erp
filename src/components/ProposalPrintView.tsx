@@ -63,6 +63,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+    const [logoFailed, setLogoFailed] = useState(false)
 
     useEffect(() => {
       getCompanyProfile()
@@ -97,20 +98,27 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         {/* CABEÇALHO DA EMPRESA */}
         <div className="border-b-2 border-[#3F6B37] pb-3 mb-4 flex items-start justify-between gap-4">
           <div className="flex items-start gap-4 flex-1 min-w-0">
-            {/* Logo em tamanho médio (real da empresa ou fallback MB) */}
-            {companyProfile?.logo ? (
-              <div className="h-16 w-28 max-w-[130px] flex items-center justify-center shrink-0 pt-0.5">
-                <img
-                  src={getCompanyLogoUrl(companyProfile) || ''}
-                  alt={companyProfile.legal_name || 'MRT BUSMAR'}
-                  className="max-h-16 max-w-full w-auto h-auto object-contain"
-                />
-              </div>
-            ) : (
-              <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0">
-                MB
-              </div>
-            )}
+            {/* Logo em tamanho médio (real da empresa com isolamento de fundo branco ou fallback vetorial MB) */}
+            {(() => {
+              const logoUrl = getCompanyLogoUrl(companyProfile)
+              if (logoUrl && !logoFailed) {
+                return (
+                  <div className="h-16 w-28 max-w-[130px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
+                    <img
+                      src={logoUrl}
+                      alt={companyProfile?.legal_name || 'MRT BUSMAR'}
+                      onError={() => setLogoFailed(true)}
+                      className="max-h-16 max-w-full w-auto h-auto object-contain bg-white"
+                    />
+                  </div>
+                )
+              }
+              return (
+                <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0 shadow-2xs">
+                  MB
+                </div>
+              )
+            })()}
 
             <div className="space-y-0.5 min-w-0">
               <h1

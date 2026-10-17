@@ -69,8 +69,8 @@ export function Dizeres() {
 
   // Modal de Teste do Dizer
   const [testingItem, setTestingItem] = useState<DocumentTextModel | null>(null)
-  const [testRecipientPhone, setTestRecipientPhone] = useState('(21) 97993-0116')
-  const [testRecipientEmail, setTestRecipientEmail] = useState('vendas@mrtbusmar.com.br')
+  const [testRecipientPhone, setTestRecipientPhone] = useState('')
+  const [testRecipientEmail, setTestRecipientEmail] = useState('')
   const [testClientName, setTestClientName] = useState('Indústria Metalúrgica Rio Ltda')
   const [testDocNumber, setTestDocNumber] = useState('PS nº 1/26')
 
@@ -173,10 +173,11 @@ export function Dizeres() {
   // Abertura do modal de teste
   const handleOpenTest = (item: DocumentTextModel) => {
     setTestingItem(item)
-    // Inicializa valores sugeridos
+    setTestRecipientPhone('')
+    setTestRecipientEmail('')
+    // Inicializa valores sugeridos de documento
     if (item.key === 'envio_notas') {
       setTestDocNumber('NF nº 1042 / OS nº 1/26')
-      setTestRecipientEmail('financeiro@cliente.com.br')
     } else if (item.key.includes('os_')) {
       setTestDocNumber('OS nº 1/26')
     } else {
@@ -274,7 +275,7 @@ export function Dizeres() {
       itens: '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00',
       total: 'R$ 1.850,00',
       tipo_producao: 'Corte e Dobra Industrial',
-      observacoes: 'Serviços de corte e dobra industrial sob medida.',
+      observacoes: 'Serviços de corte e dobra conforme especificações técnicas do cliente.',
       link_proposta: `${window.location.origin}/p/demo-123`,
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
       link_aprovado: `${window.location.origin}/p/demo-123?acao=aprovar`,

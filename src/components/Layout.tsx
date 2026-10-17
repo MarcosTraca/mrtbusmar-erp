@@ -62,6 +62,7 @@ export default function Layout() {
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoFailed, setLogoFailed] = useState(false)
   const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
   const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false)
 
@@ -317,31 +318,38 @@ export default function Layout() {
               className="flex items-center justify-center group w-full"
               title="MRT Busmar - Ir para o Painel"
             >
-              {companyProfile?.logo ? (
-                <div
-                  className={`w-full flex items-center justify-center ${
-                    isCompactSidebar ? 'max-w-[56px] h-12' : 'max-w-[228px] h-16'
-                  }`}
-                >
-                  <img
-                    src={getCompanyLogoUrl(companyProfile) || ''}
-                    alt={companyProfile.legal_name || 'Logo MRT Busmar'}
-                    className={`w-auto ${
-                      isCompactSidebar ? 'max-h-11 max-w-[52px]' : 'max-h-16 max-w-full'
-                    } h-auto object-contain transition-transform group-hover:scale-105`}
-                  />
-                </div>
-              ) : (
-                <div
-                  className={`${
-                    isCompactSidebar
-                      ? 'h-11 w-11 text-lg rounded-xl'
-                      : 'h-14 w-14 text-2xl rounded-2xl'
-                  } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all`}
-                >
-                  <span className="font-serif italic font-bold tracking-tight">MB</span>
-                </div>
-              )}
+              {(() => {
+                const logoUrl = getCompanyLogoUrl(companyProfile)
+                if (logoUrl && !logoFailed) {
+                  return (
+                    <div
+                      className={`w-full flex items-center justify-center bg-white rounded-xl p-1 shadow-2xs ${
+                        isCompactSidebar ? 'max-w-[56px] h-12' : 'max-w-[228px] h-16'
+                      }`}
+                    >
+                      <img
+                        src={logoUrl}
+                        alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
+                        onError={() => setLogoFailed(true)}
+                        className={`w-auto ${
+                          isCompactSidebar ? 'max-h-11 max-w-[52px]' : 'max-h-16 max-w-full'
+                        } h-auto object-contain bg-white transition-transform group-hover:scale-105`}
+                      />
+                    </div>
+                  )
+                }
+                return (
+                  <div
+                    className={`${
+                      isCompactSidebar
+                        ? 'h-11 w-11 text-lg rounded-xl'
+                        : 'h-14 w-14 text-2xl rounded-2xl'
+                    } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all`}
+                  >
+                    <span className="font-serif italic font-bold tracking-tight">MB</span>
+                  </div>
+                )
+              })()}
             </Link>
 
             <button
@@ -598,16 +606,19 @@ export default function Layout() {
                   title="MRT Busmar - Ir para o Painel"
                 >
                   {companyProfile?.logo ? (
-                    <img
-                      src={getCompanyLogoUrl(companyProfile) || ''}
-                      alt={companyProfile.legal_name || 'Logo MRT Busmar'}
-                      className="h-9 w-auto max-w-[130px] object-contain"
-                    />
+                    <div className="p-1 bg-white rounded-lg shadow-2xs">
+                      <img
+                        src={getCompanyLogoUrl(companyProfile) || ''}
+                        alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
+                        onError={() => setLogoFailed(true)}
+                        className="h-9 w-auto max-w-[130px] object-contain bg-white"
+                      />
+                    </div>
                   ) : (
-                    <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif">
+                    <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
                       MB
                     </div>
-                  )}
+                  )}{' '}
                   <span className="font-serif italic font-bold text-base text-[#1E291B] dark:text-[#F0F6EE]">
                     MRT Busmar
                   </span>

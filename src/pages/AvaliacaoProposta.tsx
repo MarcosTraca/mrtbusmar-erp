@@ -27,6 +27,7 @@ export default function AvaliacaoProposta() {
   const [hoverRating, setHoverRating] = useState<number>(0)
   const [comment, setComment] = useState('')
   const [error, setError] = useState('')
+  const [logoFailed, setLogoFailed] = useState(false)
 
   useEffect(() => {
     getCompanyProfile()
@@ -124,19 +125,26 @@ export default function AvaliacaoProposta() {
     <div className="min-h-screen bg-[#F4F8F2] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-[#22301E]">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Logo MRT Busmar */}
-        {companyProfile?.logo ? (
-          <div className="h-20 w-auto max-w-[220px] mx-auto rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 border border-[#DCE8D6] shadow-[0_6px_16px_rgba(91,140,81,0.12)] mb-3">
-            <img
-              src={getCompanyLogoUrl(companyProfile) || ''}
-              alt={companyProfile.legal_name || 'MRT Busmar'}
-              className="max-h-16 max-w-full w-auto h-auto object-contain"
-            />
-          </div>
-        ) : (
-          <div className="h-16 w-16 mx-auto rounded-3xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl shadow-[0_8px_20px_rgba(91,140,81,0.3)] border border-[#8FB887] mb-3">
-            MB
-          </div>
-        )}
+        {(() => {
+          const logoUrl = getCompanyLogoUrl(companyProfile)
+          if (logoUrl && !logoFailed) {
+            return (
+              <div className="h-20 w-auto max-w-[220px] mx-auto rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 border border-[#DCE8D6] shadow-[0_6px_16px_rgba(91,140,81,0.12)] mb-3">
+                <img
+                  src={logoUrl}
+                  alt={companyProfile?.legal_name || 'MRT Busmar'}
+                  onError={() => setLogoFailed(true)}
+                  className="max-h-16 max-w-full w-auto h-auto object-contain bg-white"
+                />
+              </div>
+            )
+          }
+          return (
+            <div className="h-16 w-16 mx-auto rounded-3xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl shadow-[0_8px_20px_rgba(91,140,81,0.3)] border border-[#8FB887] mb-3">
+              MB
+            </div>
+          )
+        })()}
         <h1
           className="font-bold text-2xl sm:text-3xl text-[#22301E] tracking-tight"
           style={{ fontFamily: "'Montserrat', sans-serif" }}
