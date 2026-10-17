@@ -25,7 +25,11 @@ const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivE
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('text-2xl font-semibold leading-none tracking-tight', className)}
+      data-slot="card-title"
+      className={cn(
+        'text-2xl font-semibold font-montserrat leading-none tracking-tight',
+        className,
+      )}
       {...props}
     />
   ),

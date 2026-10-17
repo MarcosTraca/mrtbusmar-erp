@@ -13,10 +13,9 @@ import {
   CheckCircle2,
   ChevronRight,
   Plus,
-  RotateCcw,
-  GripHorizontal,
+  Truck,
+  XCircle,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -29,7 +28,6 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { DraggableWidget, useDraggablePositions } from '@/components/DraggableWidget'
-import { Truck, XCircle, Scaling } from 'lucide-react'
 
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -55,8 +53,7 @@ export default function Painel() {
   // Controle de Widgets Flutuantes e Posições Persistidas por Usuário
   const { user } = useAuth()
   const isMobile = useIsMobile()
-  const { positions, updatePosition, resetModule, resetPositions, hasCustomPositions } =
-    useDraggablePositions(user?.id)
+  const { positions, updatePosition, resetModule } = useDraggablePositions(user?.id)
 
   const loadData = async () => {
     try {
@@ -205,41 +202,11 @@ export default function Painel() {
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {/* Cabeçalho da Empresa */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.08)]">
-        <div>
-          <span className="text-[11px] font-bold text-[#5B8C51] tracking-wider uppercase">
-            Sistema Operacional Interno
-          </span>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            MRT Busmar — Solução em Corte e Dobra
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {/* Botão de Redefinir Posições e Tamanhos dos Módulos Flutuantes */}
-          {hasCustomPositions && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={resetPositions}
-              className="h-10 px-3.5 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] hover:bg-white dark:hover:bg-[#1A2218] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
-              title="Voltar todos os módulos para a posição e tamanho padrão"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Redefinir posições</span>
-            </Button>
-          )}
-
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#EDF4E9]/60 dark:bg-[#1A2218] border border-[#DCE8D6]/80 dark:border-[#2C3629] text-[11px] text-[#556350] dark:text-[#A7B6A4]">
-            <div className="flex items-center gap-1">
-              <GripHorizontal className="h-3.5 w-3.5 text-[#5B8C51]" />
-              <Scaling className="h-3 w-3 text-[#5B8C51]" />
-            </div>
-            <span>Módulos arrastáveis e redimensionáveis</span>
-          </div>
-        </div>
+      {/* Título da Página */}
+      <div>
+        <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
+          MRT Busmar — Solução em Corte e Dobra
+        </h1>
       </div>
 
       {/* Cards de Resumo (4 colunas desktop, 1 coluna mobile) — Módulos Flutuantes */}
