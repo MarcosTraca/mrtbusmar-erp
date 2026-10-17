@@ -11,6 +11,7 @@ export interface BankModel extends RecordModel {
   account?: string
   pix_key_type?: PixKeyType
   pix_key?: string
+  is_default?: boolean
 }
 
 export interface BankInput {
@@ -20,6 +21,7 @@ export interface BankInput {
   account?: string
   pix_key_type?: PixKeyType
   pix_key?: string
+  is_default?: boolean
 }
 
 export async function getBanks(search?: string): Promise<BankModel[]> {
@@ -32,7 +34,7 @@ export async function getBanks(search?: string): Promise<BankModel[]> {
 
     return await pb.collection('banks').getFullList<BankModel>({
       filter: filter || undefined,
-      sort: 'name',
+      sort: '-is_default,name',
     })
   } catch (err) {
     console.error('Erro ao buscar bancos:', err)
@@ -49,6 +51,11 @@ export async function getBankById(id: string): Promise<BankModel | null> {
 }
 
 export async function createBank(data: BankInput, logoFile?: File | null): Promise<BankModel> {
+  // Se for marcado como padrão, desmarca os demais antes ou logo após
+  if (data.is_default) {
+    await unsetOtherDefaultBanks()
+  }
+
   if (logoFile) {
     const formData = new FormData()
     formData.append('name', data.name)
@@ -57,6 +64,7 @@ export async function createBank(data: BankInput, logoFile?: File | null): Promi
     if (data.account) formData.append('account', data.account)
     if (data.pix_key_type) formData.append('pix_key_type', data.pix_key_type)
     if (data.pix_key) formData.append('pix_key', data.pix_key)
+    if (data.is_default !== undefined) formData.append('is_default', String(data.is_default))
     formData.append('logo', logoFile)
     return await pb.collection('banks').create<BankModel>(formData)
   }
@@ -70,6 +78,10 @@ export async function updateBank(
   logoFile?: File | null,
   removeLogo?: boolean,
 ): Promise<BankModel> {
+  if (data.is_default) {
+    await unsetOtherDefaultBanks(id)
+  }
+
   if (logoFile) {
     const formData = new FormData()
     Object.entries(data).forEach(([k, v]) => {
@@ -93,6 +105,32 @@ export async function updateBank(
   }
 
   return await pb.collection('banks').update<BankModel>(id, data)
+}
+
+/**
+ * Remove a marcação is_default de todos os bancos, exceto opcionalmente o ID informado
+ */
+export async function unsetOtherDefaultBanks(excludeId?: string): Promise<void> {
+  try {
+    const defaultBanks = await pb.collection('banks').getFullList<BankModel>({
+      filter: 'is_default = true',
+    })
+    for (const b of defaultBanks) {
+      if (!excludeId || b.id !== excludeId) {
+        await pb.collection('banks').update(b.id, { is_default: false })
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao desmarcar bancos padrão anteriores:', err)
+  }
+}
+
+/**
+ * Define um banco específico como padrão e desmarca todos os demais
+ */
+export async function setDefaultBank(id: string): Promise<BankModel> {
+  await unsetOtherDefaultBanks(id)
+  return await pb.collection('banks').update<BankModel>(id, { is_default: true })
 }
 
 export async function deleteBank(id: string): Promise<boolean> {

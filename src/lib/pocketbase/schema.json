@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T18:12:55.137Z",
+  "generatedAt": "2026-10-17T18:22:45.865Z",
   "collections": [
     {
       "name": "users",
@@ -3378,6 +3378,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_default",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_banks_name ON banks (name)"]

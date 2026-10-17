@@ -14,10 +14,15 @@ import {
   QrCode,
   X,
   ShieldAlert,
+  Star,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -41,11 +46,17 @@ import {
   createBank,
   updateBank,
   deleteBank,
+  setDefaultBank,
   getBankLogoUrl,
   type BankModel,
   type PixKeyType,
 } from '@/services/banks'
 import { formatCpf, formatCnpj, formatPhone } from '@/services/externalLookup'
+import {
+  searchBrazilianBanks,
+  validatePixKey,
+  type BrazilianBankOption,
+} from '@/services/bankDirectory'
 
 const PIX_KEY_TYPES: PixKeyType[] = ['CPF', 'CNPJ', 'Telefone', 'E-mail', 'Aleatória']
 
@@ -70,6 +81,19 @@ export function Bancos() {
   const [account, setAccount] = useState('')
   const [pixKeyType, setPixKeyType] = useState<PixKeyType>('CNPJ')
   const [pixKey, setPixKey] = useState('')
+  const [isDefault, setIsDefault] = useState(false)
+
+  // Autocomplete do Nome do Banco
+  const [suggestions, setSuggestions] = useState<BrazilianBankOption[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const autocompleteRef = useRef<HTMLDivElement>(null)
+
+  // Validação inline da Chave Pix
+  const [pixError, setPixError] = useState<string | null>(null)
+  const [pixTouched, setPixTouched] = useState(false)
+
+  // Estado para definir banco padrão a partir do card
+  const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null)
 
   // Drag and drop do logotipo
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -112,6 +136,31 @@ export function Bancos() {
     return () => clearTimeout(timer)
   }, [search])
 
+  // Fecha sugestões ao clicar fora
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (autocompleteRef.current && !autocompleteRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  // Valida chave Pix sempre que muda tipo ou valor
+  useEffect(() => {
+    if (!pixKey.trim()) {
+      setPixError(null)
+      return
+    }
+    const res = validatePixKey(pixKeyType, pixKey)
+    if (!res.isValid) {
+      setPixError(res.errorMessage || 'Chave Pix inválida.')
+    } else {
+      setPixError(null)
+    }
+  }, [pixKey, pixKeyType])
+
   const openCreateModal = () => {
     if (!canAdd && !isAdmin) {
       toast({
@@ -128,6 +177,11 @@ export function Bancos() {
     setAccount('')
     setPixKeyType('CNPJ')
     setPixKey('')
+    setIsDefault(banks.length === 0) // Se for o primeiro, sugere marcado
+    setPixError(null)
+    setPixTouched(false)
+    setSuggestions([])
+    setShowSuggestions(false)
     setLogoFile(null)
     setLogoPreview(null)
     setRemoveExistingLogo(false)
@@ -150,6 +204,11 @@ export function Bancos() {
     setAccount(bank.account || '')
     setPixKeyType((bank.pix_key_type as PixKeyType) || 'CNPJ')
     setPixKey(bank.pix_key || '')
+    setIsDefault(Boolean(bank.is_default))
+    setPixError(null)
+    setPixTouched(false)
+    setSuggestions([])
+    setShowSuggestions(false)
     setLogoFile(null)
     setLogoPreview(getBankLogoUrl(bank))
     setRemoveExistingLogo(false)
@@ -205,17 +264,54 @@ export function Bancos() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  // Manipulação da digitação do Nome do Banco com busca de sugestões
+  const handleNameChange = (val: string) => {
+    setName(val)
+    if (val.trim().length >= 2) {
+      const found = searchBrazilianBanks(val, 8)
+      setSuggestions(found)
+      setShowSuggestions(found.length > 0)
+    } else {
+      setSuggestions([])
+      setShowSuggestions(false)
+    }
+  }
+
+  // Ao selecionar uma sugestão do dropdown
+  const handleSelectBankSuggestion = (item: BrazilianBankOption) => {
+    const chosenName = item.shortName || item.name
+    setName(chosenName)
+    setBankNumber(item.code)
+    setShowSuggestions(false)
+    toast({
+      title: 'Banco selecionado',
+      description: `Código FEBRABAN preenchido automaticamente: ${item.code}`,
+    })
+  }
+
   // Formatação dinâmica da chave Pix conforme o tipo selecionado
   const handlePixKeyChange = (val: string) => {
+    setPixTouched(true)
     let formatted = val
     if (pixKeyType === 'CPF') {
       formatted = formatCpf(val)
     } else if (pixKeyType === 'CNPJ') {
       formatted = formatCnpj(val)
     } else if (pixKeyType === 'Telefone') {
-      formatted = formatPhone(val)
+      // Se não começa com +, aplica formatação brasileira
+      if (!val.startsWith('+')) {
+        formatted = formatPhone(val)
+      }
     }
     setPixKey(formatted)
+  }
+
+  const handlePixKeyTypeChange = (newType: PixKeyType) => {
+    setPixKeyType(newType)
+    // Se a chave existente já estava preenchida, revalida
+    if (pixKey.trim()) {
+      setPixTouched(true)
+    }
   }
 
   const getPixPlaceholder = () => {
@@ -225,13 +321,49 @@ export function Bancos() {
       case 'CNPJ':
         return '00.000.000/0000-00'
       case 'Telefone':
-        return '(00) 00000-0000'
+        return '(21) 97993-0116 ou +5521979930116'
       case 'E-mail':
-        return 'email@empresa.com.br'
+        return 'financeiro@empresa.com.br'
       case 'Aleatória':
-        return 'xxxx-xxxx-xxxx-xxxx'
+        return '123e4567-e89b-12d3-a456-426614174000'
       default:
         return '00.000.000/0000-00'
+    }
+  }
+
+  // Ação rápida: definir como padrão direto no card
+  const handleSetDefaultFromCard = async (bank: BankModel) => {
+    if (!canUpdate && !isAdmin) {
+      toast({
+        title: 'Permissão negada',
+        description: 'Você não tem permissão para alterar o banco padrão.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (bank.is_default) {
+      // Já é o padrão
+      return
+    }
+
+    setSettingDefaultId(bank.id)
+    try {
+      await setDefaultBank(bank.id)
+      toast({
+        title: 'Banco padrão definido!',
+        description: `"${bank.name}" agora é a conta bancária padrão da empresa para recebimentos.`,
+      })
+      await loadData(search)
+    } catch (err: any) {
+      console.error(err)
+      toast({
+        title: 'Erro ao definir banco padrão',
+        description: err?.message || 'Falha ao atualizar o banco padrão.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSettingDefaultId(null)
     }
   }
 
@@ -246,6 +378,21 @@ export function Bancos() {
       return
     }
 
+    // Validação da Chave Pix se preenchida
+    if (pixKey.trim()) {
+      const validation = validatePixKey(pixKeyType, pixKey)
+      if (!validation.isValid) {
+        setPixTouched(true)
+        setPixError(validation.errorMessage || 'Chave Pix inválida.')
+        toast({
+          title: 'Chave Pix inválida',
+          description: validation.errorMessage || 'Corrija a chave Pix antes de salvar.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
+
     setSaving(true)
     try {
       const payload = {
@@ -255,19 +402,20 @@ export function Bancos() {
         account: account.trim() || undefined,
         pix_key_type: pixKeyType,
         pix_key: pixKey.trim() || undefined,
+        is_default: isDefault,
       }
 
       if (editingBank) {
         await updateBank(editingBank.id, payload, logoFile, removeExistingLogo)
         toast({
           title: 'Banco atualizado com sucesso!',
-          description: `Os dados de "${name}" foram salvos.`,
+          description: `Os dados de "${name}" foram salvos.${isDefault ? ' Definido como padrão.' : ''}`,
         })
       } else {
         await createBank(payload, logoFile)
         toast({
           title: 'Banco cadastrado com sucesso!',
-          description: `"${name}" foi adicionado ao sistema.`,
+          description: `"${name}" foi adicionado ao sistema.${isDefault ? ' Definido como padrão.' : ''}`,
         })
       }
 
@@ -402,13 +550,18 @@ export function Bancos() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {banks.map((bank) => {
             const logoUrl = getBankLogoUrl(bank)
+            const isThisDefault = Boolean(bank.is_default)
             return (
               <div
                 key={bank.id}
-                className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.05)] hover:shadow-md transition-shadow flex flex-col justify-between space-y-4"
+                className={`bg-white dark:bg-[#1C211A] rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 relative ${
+                  isThisDefault
+                    ? 'border-[#5B8C51] dark:border-[#7AA670] shadow-[0_6px_24px_rgba(91,140,81,0.18)] ring-1 ring-[#5B8C51]/20'
+                    : 'border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.05)] hover:shadow-md'
+                }`}
               >
                 <div className="space-y-4">
-                  {/* Topo do Card com Logo e Ações */}
+                  {/* Topo do Card com Logo, Destaque Padrão e Ações */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="h-14 w-14 rounded-2xl bg-[#F8FAF7] dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#354332] flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-2xs">
@@ -423,27 +576,63 @@ export function Bancos() {
                         )}
                       </div>
                       <div>
-                        <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white leading-tight">
-                          {bank.name}
-                        </h3>
-                        <span className="text-[11px] font-mono font-semibold text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded mt-0.5 inline-block">
-                          Nº {bank.bank_number || '000'}
-                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white leading-tight">
+                            {bank.name}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span className="text-[11px] font-mono font-semibold text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded inline-block">
+                            Nº {bank.bank_number || '000'}
+                          </span>
+                          {isThisDefault && (
+                            <Badge className="bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
+                              <Star className="h-2.5 w-2.5 fill-current" /> Padrão
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
                       {(canUpdate || isAdmin) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEditModal(bank)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
-                          title="Editar banco"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={settingDefaultId === bank.id}
+                            onClick={() => handleSetDefaultFromCard(bank)}
+                            className={`h-8 w-8 p-0 rounded-lg transition-colors ${
+                              isThisDefault
+                                ? 'text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D]'
+                                : 'text-[#6E7A68] hover:text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]'
+                            }`}
+                            title={
+                              isThisDefault ? 'Banco padrão da empresa' : 'Marcar como banco padrão'
+                            }
+                          >
+                            {settingDefaultId === bank.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                            ) : (
+                              <Star
+                                className={`h-3.5 w-3.5 ${
+                                  isThisDefault ? 'fill-[#5B8C51] text-[#5B8C51]' : 'text-current'
+                                }`}
+                              />
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditModal(bank)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
+                            title="Editar banco"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
                       )}
                       {(canDelete || isAdmin) && (
                         <Button
@@ -492,7 +681,15 @@ export function Bancos() {
                 </div>
 
                 <div className="pt-2 border-t border-[#EDF4E9] dark:border-[#2C3629] text-[10px] text-[#8FB887] flex items-center justify-between">
-                  <span>MRT Busmar Faturamento</span>
+                  <span className="flex items-center gap-1 font-medium">
+                    {isThisDefault ? (
+                      <span className="text-[#3F6B37] dark:text-[#8FC982] font-semibold flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> Conta principal da empresa
+                      </span>
+                    ) : (
+                      'MRT Busmar Faturamento'
+                    )}
+                  </span>
                   <span className="font-mono">{bank.created ? bank.created.slice(0, 10) : ''}</span>
                 </div>
               </div>
@@ -594,35 +791,98 @@ export function Bancos() {
                 </div>
               </div>
 
-              {/* Nome do Banco */}
-              <div className="space-y-1.5">
-                <Label htmlFor="bank_name" className="font-semibold text-[#22301E] dark:text-white">
-                  Nome do Banco *
+              {/* Nome do Banco com Autocomplete */}
+              <div className="space-y-1.5 relative" ref={autocompleteRef}>
+                <Label
+                  htmlFor="bank_name"
+                  className="font-semibold text-[#22301E] dark:text-white flex items-center justify-between"
+                >
+                  <span>Nome do Banco *</span>
+                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] font-normal">
+                    Sugestões automáticas por nome ou código
+                  </span>
                 </Label>
-                <Input
-                  id="bank_name"
-                  type="text"
-                  placeholder="Ex: Banco Itaú, Bradesco, Banco do Brasil, Santander, Nubank..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-medium"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="bank_name"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Ex: Banco Itaú, Bradesco, Banco do Brasil, Santander, Nubank, Caixa..."
+                    value={name}
+                    onChange={(e) => handleNameChange(e.target.value)}
+                    onFocus={() => {
+                      if (name.trim().length >= 2) {
+                        const found = searchBrazilianBanks(name, 8)
+                        setSuggestions(found)
+                        setShowSuggestions(found.length > 0)
+                      }
+                    }}
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-medium"
+                    required
+                  />
+                  {name && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setName('')
+                        setSuggestions([])
+                        setShowSuggestions(false)
+                      }}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A0ACA0] hover:text-[#5B8C51] p-1"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Dropdown de sugestões do Autocomplete */}
+                {showSuggestions && suggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#1E251B] border border-[#DCE8D6] dark:border-[#2C3629] rounded-2xl shadow-xl max-h-56 overflow-y-auto divide-y divide-[#EDF4E9] dark:divide-[#2C3629]">
+                    <div className="p-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider bg-[#F8FAF7] dark:bg-[#161B14]">
+                      Bancos Brasileiros (Preenche o Nº Banco automaticamente)
+                    </div>
+                    {suggestions.map((item) => (
+                      <button
+                        key={item.code + item.name}
+                        type="button"
+                        onClick={() => handleSelectBankSuggestion(item)}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#EDF4E9] dark:hover:bg-[#242D21] transition-colors flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                            {item.shortName || item.name}
+                          </span>
+                          {item.shortName && item.name !== item.shortName && (
+                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-sm">
+                              {item.name}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded text-[11px] shrink-0 border border-[#8FB887]/30">
+                          {item.code}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Nº do Banco, Agência e Conta Bancária (com placeholders com zeros conforme especificação) */}
+              {/* Nº do Banco, Agência e Conta Bancária (com placeholders padronizados) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label
-                    htmlFor="bank_number"
-                    className="font-semibold text-[#22301E] dark:text-white"
-                  >
-                    Nº Banco
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label
+                      htmlFor="bank_number"
+                      className="font-semibold text-[#22301E] dark:text-white"
+                    >
+                      Nº Banco (FEBRABAN)
+                    </Label>
+                    <span className="text-[10px] text-[#5B8C51] font-mono">auto / livre</span>
+                  </div>
                   <Input
                     id="bank_number"
                     type="text"
-                    placeholder="0000"
+                    placeholder="000"
                     value={bankNumber}
                     onChange={(e) => setBankNumber(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-mono"
@@ -658,11 +918,16 @@ export function Bancos() {
                 </div>
               </div>
 
-              {/* BLOCO PIX: TIPO E CHAVE */}
+              {/* BLOCO PIX: TIPO E CHAVE COM VALIDAÇÃO INLINE */}
               <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
-                <span className="text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider flex items-center gap-1.5">
-                  <QrCode className="h-3.5 w-3.5" /> Informações de Recebimento Pix
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider flex items-center gap-1.5">
+                    <QrCode className="h-3.5 w-3.5" /> Informações de Recebimento Pix
+                  </span>
+                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                    Validação algorítmica ativa
+                  </span>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-5 space-y-1.5">
@@ -671,9 +936,7 @@ export function Bancos() {
                     </Label>
                     <Select
                       value={pixKeyType}
-                      onValueChange={(val: PixKeyType) => {
-                        setPixKeyType(val)
-                      }}
+                      onValueChange={(val: PixKeyType) => handlePixKeyTypeChange(val)}
                     >
                       <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
                         <SelectValue />
@@ -691,9 +954,14 @@ export function Bancos() {
                   <div className="sm:col-span-7 space-y-1.5">
                     <Label
                       htmlFor="pix_key"
-                      className="font-semibold text-[#22301E] dark:text-white"
+                      className="font-semibold text-[#22301E] dark:text-white flex items-center justify-between"
                     >
-                      Chave Pix
+                      <span>Chave Pix</span>
+                      {pixKey.trim() && !pixError && (
+                        <span className="text-[10px] text-[#5B8C51] font-medium flex items-center gap-0.5">
+                          <CheckCircle2 className="h-3 w-3" /> Válida
+                        </span>
+                      )}
                     </Label>
                     <Input
                       id="pix_key"
@@ -701,10 +969,51 @@ export function Bancos() {
                       placeholder={getPixPlaceholder()}
                       value={pixKey}
                       onChange={(e) => handlePixKeyChange(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-mono text-xs"
+                      onBlur={() => setPixTouched(true)}
+                      className={`h-10 rounded-xl bg-white dark:bg-[#20271E] font-mono text-xs transition-colors ${
+                        pixTouched && pixError
+                          ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]'
+                          : 'border-[#DCE8D6] dark:border-[#2C3629]'
+                      }`}
                     />
                   </div>
                 </div>
+
+                {/* Mensagem de erro inline da validação Pix */}
+                {pixTouched && pixError && (
+                  <div className="p-2.5 rounded-xl bg-[#FDF0EE] dark:bg-[#341F1C] border border-[#F5C2BC] dark:border-[#522923] flex items-start gap-2 text-xs text-[#C76A5A]">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{pixError}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* OPÇÃO DE MARCAR COMO BANCO PADRÃO */}
+              <div className="p-3.5 rounded-2xl bg-[#EDF4E9]/50 dark:bg-[#20291D]/60 border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+                <div className="flex items-center space-x-3">
+                  <Checkbox
+                    id="is_default"
+                    checked={isDefault}
+                    onCheckedChange={(checked) => setIsDefault(Boolean(checked))}
+                    className="border-[#8FB887] data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                  />
+                  <div className="space-y-0.5">
+                    <Label
+                      htmlFor="is_default"
+                      className="font-bold text-xs text-[#22301E] dark:text-white cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Star className="h-3.5 w-3.5 text-[#5B8C51] fill-[#5B8C51]" />
+                      Definir como Banco Padrão da Empresa
+                    </Label>
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                      Apenas um banco pode ser padrão. Ao marcar este, o banco padrão anterior perde
+                      o destaque automaticamente.
+                    </p>
+                  </div>
+                </div>
+                {isDefault && (
+                  <Badge className="bg-[#5B8C51] text-white text-[10px] shrink-0">Padrão</Badge>
+                )}
               </div>
             </div>
 
