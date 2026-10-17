@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   FileText,
   Plus,
@@ -98,14 +98,16 @@ import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const isReadOnly = searchParams.get('view') === '1' || searchParams.get('readonly') === '1'
   const isEditing = Boolean(id && id !== 'nova' && id !== 'novo')
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
   const {
     canAdd,
-    canUpdate,
-    canDelete,
+    canUpdate: rawCanUpdate,
+    canDelete: rawCanDelete,
     canViewValues,
     canPrintWithValue,
     canPrintWithoutValue,
@@ -113,6 +115,10 @@ export default function PropostaForm() {
     canViewFiles,
     canDeleteFiles,
   } = useModulePermission('propostas')
+
+  // Se estiver em modo somente-leitura (botão "Ver" da lista), nenhum campo é editável nem ação de salvar/deletar
+  const canUpdate = isReadOnly ? false : rawCanUpdate
+  const canDelete = isReadOnly ? false : rawCanDelete
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -1119,7 +1125,11 @@ export default function PropostaForm() {
               </Link>
               <span className="text-xs text-[#8FB887]">/</span>
               <span className="text-xs font-bold text-[#3F6B37] uppercase tracking-wider">
-                {isEditing ? 'Edição Técnica' : 'Nova Proposta'}
+                {isReadOnly
+                  ? 'Visualização (Somente-leitura)'
+                  : isEditing
+                    ? 'Edição Técnica'
+                    : 'Nova Proposta'}
               </span>
             </div>
 
@@ -1221,8 +1231,8 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Salvar */}
-            {(isEditing ? canUpdate : canAdd) && (
+            {/* Salvar (oculto em modo somente-leitura) */}
+            {!isReadOnly && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
                 disabled={saving}
@@ -1248,1199 +1258,1208 @@ export default function PropostaForm() {
 
       {/* FORMULÁRIO COMPLETO */}
       <form onSubmit={handleSaveProposal} className="space-y-6 print:hidden">
-        {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                1. Dados da Proposta Comercial
-              </h2>
-              <p className="text-xs text-[#6E7A68]">
-                Identificação da proposta, cliente e prazos de execução
-              </p>
+        <fieldset disabled={isReadOnly} className="space-y-6 contents">
+          {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+            <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  1. Dados da Proposta Comercial
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Identificação da proposta, cliente e prazos de execução
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-bold">
+                {officialNumber}
+              </span>
             </div>
-            <span className="text-[11px] font-mono text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-bold">
-              {officialNumber}
-            </span>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Rótulo corrigido: "Proposta nº" */}
+              <div className="md:col-span-3 space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">Proposta nº</Label>
+                <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
+                  {officialNumber}
+                </div>
+                <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({proposalYear})</p>
+              </div>
+
+              {/* Campo Cliente aumentado, em negrito e com botão (+) */}
+              <div className="md:col-span-6 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-[#22301E]">
+                    Cliente *{' '}
+                    <span className="font-normal text-[#6E7A68]">(empresa / tomador)</span>
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setNewClientModalOpen(true)}
+                    className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <Select value={clientId} onValueChange={setClientId}>
+                    <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] flex-1">
+                      <SelectValue placeholder="Selecione o cliente..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id} className="text-xs font-medium">
+                          <span className="font-bold text-[#22301E]">{c.name}</span>
+                          {c.cnpj ? ` · CNPJ ${c.cnpj}` : ''}{' '}
+                          {c.billing_released ? '✓ (Liberado)' : '• (À vista)'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setNewClientModalOpen(true)}
+                    className="h-11 w-11 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
+                    title="Cadastrar Novo Cliente"
+                  >
+                    <Plus className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                {selectedClient && (
+                  <div className="text-[11px] text-[#6E7A68] flex items-center gap-3 pt-0.5">
+                    <span className="flex items-center gap-1">
+                      <Building className="h-3 w-3 text-[#5B8C51]" /> {selectedClient.city || 'RJ'}{' '}
+                      - {selectedClient.state || 'RJ'}
+                    </span>
+                    <span>·</span>
+                    <span>{selectedClient.phone || selectedClient.whatsapp || 'Sem tel'}</span>
+                    <span>·</span>
+                    <Link
+                      to={`/clientes/${selectedClient.id}`}
+                      target="_blank"
+                      className="text-[#3F6B37] hover:underline inline-flex items-center gap-0.5"
+                    >
+                      Ver cadastro <ExternalLink className="h-2.5 w-2.5" />
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Campo Data de Emissão (date picker correto) */}
+              <div className="md:col-span-3 space-y-1.5">
+                <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
+                  Data de Emissão *
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="issue_date"
+                    type="date"
+                    value={issueDate}
+                    onChange={(e) => handleIssueDateChange(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
+                  />
+                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Ref. OS nº com botão "Abrir OS" */}
+              <div className="md:col-span-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
+                    Ref. OS nº
+                  </Label>
+                  {/* Selecione OS existente vinculada ao cliente se houver */}
+                  {availableOrders.filter((o) => !clientId || o.client === clientId).length > 0 && (
+                    <select
+                      className="text-[10px] text-[#3F6B37] bg-transparent border-0 cursor-pointer underline"
+                      onChange={(e) => {
+                        if (e.target.value) setRefOrderNumber(e.target.value)
+                      }}
+                      value=""
+                    >
+                      <option value="">Vincular OS existente...</option>
+                      {availableOrders
+                        .filter((o) => !clientId || o.client === clientId)
+                        .map((o) => (
+                          <option key={o.id} value={o.number}>
+                            {o.number} - {o.description?.slice(0, 30)}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    id="ref_order"
+                    type="text"
+                    placeholder="OS-0000"
+                    value={refOrderNumber}
+                    onChange={(e) => setRefOrderNumber(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs flex-1 font-mono"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (refOrderNumber.trim()) {
+                        window.open(
+                          `/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`,
+                          '_blank',
+                        )
+                      }
+                    }}
+                    disabled={!refOrderNumber.trim()}
+                    className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1.5 shrink-0"
+                    title="Abrir Ordem de Serviço vinculada"
+                  >
+                    <span>Abrir OS</span>
+                    <ArrowRightLeft className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  </Button>
+                </div>
+                <p className="text-[10px] text-[#6E7A68]">
+                  Preenchido automaticamente ao gerar OS ou vincular.
+                </p>
+              </div>
+
+              {/* Prazo de Execução (substituindo Previsão de Entrega) com default "02 a 04 dias úteis" */}
+              <div className="md:col-span-4 space-y-1.5">
+                <Label htmlFor="exec_deadline" className="text-xs font-semibold text-[#22301E]">
+                  Prazo de Execução *
+                </Label>
+                <Input
+                  id="exec_deadline"
+                  type="text"
+                  placeholder="00 a 00 dias úteis"
+                  value={executionDeadline}
+                  onChange={(e) => setExecutionDeadline(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+                />
+                <p className="text-[10px] text-[#6E7A68]">Padrão: 02 a 04 dias úteis (editável)</p>
+              </div>
+
+              {/* Tipo de Produção (alimentado pela coleção Tipos de Produção) */}
+              <div className="md:col-span-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#22301E]">Tipo de Produção</Label>
+                  <Link
+                    to="/tipos-producao"
+                    target="_blank"
+                    className="text-[10px] text-[#3F6B37] hover:underline"
+                  >
+                    Gerenciar tipos
+                  </Link>
+                </div>
+                <Select value={serviceType} onValueChange={setServiceType}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium focus:ring-[#5B8C51]">
+                    <SelectValue placeholder="Selecione o serviço fabril..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+                    {productionTypesList.map((pt) => (
+                      <SelectItem key={pt.id} value={pt.name} className="text-xs">
+                        {pt.name}
+                      </SelectItem>
+                    ))}
+                    {productionTypesList.length === 0 && (
+                      <SelectItem value="Corte a Laser">Corte a Laser</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Validade da proposta (date picker corrigido) */}
+              <div className="md:col-span-4 space-y-1.5">
+                <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
+                  Validade da Proposta
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="valid_until"
+                    type="date"
+                    value={validUntil}
+                    onChange={(e) => setValidUntil(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
+                  />
+                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Status Comercial (alimentado pela pasta Status Comercial) */}
+              <div className="md:col-span-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
+                  <Link
+                    to="/status-comercial"
+                    target="_blank"
+                    className="text-[10px] text-[#3F6B37] hover:underline"
+                  >
+                    Gerenciar status
+                  </Link>
+                </div>
+                <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {commercialStatusesList.map((cs) => (
+                      <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 rounded-full inline-block"
+                            style={{ backgroundColor: cs.color || '#5B8C51' }}
+                          />
+                          {cs.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                    {commercialStatusesList.length === 0 && (
+                      <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Situação de Liberação */}
+              <div className="md:col-span-4 space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">
+                  Situação de Liberação
+                </Label>
+                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    <SelectItem value="Autorizado à Vista">✓ Autorizado à Vista</SelectItem>
+                    <SelectItem value="Faturamento Liberado">✓ Faturamento Liberado</SelectItem>
+                    <SelectItem value="Aguardando Financeiro">Aguardando Financeiro</SelectItem>
+                    <SelectItem value="Bloqueado por Débito">Bloqueado por Débito</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Rótulo corrigido: "Proposta nº" */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Proposta nº</Label>
-              <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
-                {officialNumber}
-              </div>
-              <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({proposalYear})</p>
+          {/* CARD 2: DADOS DO PEDIDO & NOTA FISCAL (NOVOS CAMPOS) */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="border-b border-[#EDF4E9] pb-3">
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                2. Pedido do Cliente & Dados de Faturamento (NF)
+              </h2>
+              <p className="text-xs text-[#6E7A68]">
+                Controle de ordem de compra, responsável e natureza da Nota Fiscal
+              </p>
             </div>
 
-            {/* Campo Cliente aumentado, em negrito e com botão (+) */}
-            <div className="md:col-span-6 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-[#22301E]">
-                  Cliente * <span className="font-normal text-[#6E7A68]">(empresa / tomador)</span>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Responsável pelo pedido */}
+              <div className="md:col-span-3 space-y-1.5">
+                <Label htmlFor="order_resp" className="text-xs font-semibold text-[#22301E]">
+                  Responsável pelo Pedido
                 </Label>
-                <button
-                  type="button"
-                  onClick={() => setNewClientModalOpen(true)}
-                  className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
-                </button>
+                <Input
+                  id="order_resp"
+                  type="text"
+                  placeholder="Ex.: Comprador / Engenheiro"
+                  value={orderResponsible}
+                  onChange={(e) => setOrderResponsible(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs"
+                />
               </div>
 
-              <div className="flex gap-2">
-                <Select value={clientId} onValueChange={setClientId}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] flex-1">
-                    <SelectValue placeholder="Selecione o cliente..." />
+              {/* Ordem de compra nº */}
+              <div className="md:col-span-3 space-y-1.5">
+                <Label htmlFor="po_number" className="text-xs font-semibold text-[#22301E]">
+                  Ordem de Compra nº (OC / PO)
+                </Label>
+                <Input
+                  id="po_number"
+                  type="text"
+                  placeholder="0000/0000"
+                  value={purchaseOrderNumber}
+                  onChange={(e) => setPurchaseOrderNumber(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                />
+              </div>
+
+              {/* Número NF */}
+              <div className="md:col-span-3 space-y-1.5">
+                <Label htmlFor="nf_number" className="text-xs font-semibold text-[#22301E]">
+                  Número NF
+                </Label>
+                <Input
+                  id="nf_number"
+                  type="text"
+                  placeholder="0000"
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                />
+              </div>
+
+              {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço + opção em branco) */}
+              <div className="md:col-span-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
+                  {invoiceType && (
+                    <button
+                      type="button"
+                      onClick={() => setInvoiceType('')}
+                      className="text-[10px] text-[#6E7A68] hover:text-[#C76A5A] underline"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
+                <Select
+                  value={invoiceType || '__EMPTY__'}
+                  onValueChange={(val) => setInvoiceType(val === '__EMPTY__' ? '' : val)}
+                >
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                    <SelectValue placeholder="Selecione ou deixe em branco..." />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id} className="text-xs font-medium">
-                        <span className="font-bold text-[#22301E]">{c.name}</span>
-                        {c.cnpj ? ` · CNPJ ${c.cnpj}` : ''}{' '}
-                        {c.billing_released ? '✓ (Liberado)' : '• (À vista)'}
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    <SelectItem value="__EMPTY__" className="text-xs text-[#6E7A68] italic">
+                      (Em branco / Não se aplica)
+                    </SelectItem>
+                    {INVOICE_TYPES.map((t) => (
+                      <SelectItem key={t} value={t} className="text-xs">
+                        {t}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setNewClientModalOpen(true)}
-                  className="h-11 w-11 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
-                  title="Cadastrar Novo Cliente"
-                >
-                  <Plus className="h-5 w-5" />
-                </Button>
               </div>
+            </div>
 
-              {selectedClient && (
-                <div className="text-[11px] text-[#6E7A68] flex items-center gap-3 pt-0.5">
-                  <span className="flex items-center gap-1">
-                    <Building className="h-3 w-3 text-[#5B8C51]" /> {selectedClient.city || 'RJ'} -{' '}
-                    {selectedClient.state || 'RJ'}
-                  </span>
-                  <span>·</span>
-                  <span>{selectedClient.phone || selectedClient.whatsapp || 'Sem tel'}</span>
-                  <span>·</span>
-                  <Link
-                    to={`/clientes/${selectedClient.id}`}
-                    target="_blank"
-                    className="text-[#3F6B37] hover:underline inline-flex items-center gap-0.5"
-                  >
-                    Ver cadastro <ExternalLink className="h-2.5 w-2.5" />
-                  </Link>
+            {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) - sem cargo e sem contato */}
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+              <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-[#5B8C51]" />
+                  <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                    Solicitante do Pedido
+                  </h3>
                 </div>
-              )}
+                <span className="text-[10px] text-[#6E7A68]">
+                  Dados da pessoa que solicitou o orçamento na empresa cliente
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="req_name" className="text-xs font-semibold text-[#22301E]">
+                    Nome do Solicitante
+                  </Label>
+                  <Input
+                    id="req_name"
+                    type="text"
+                    placeholder="Ex.: Carlos Eduardo"
+                    value={requesterName}
+                    onChange={(e) => setRequesterName(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="req_phone" className="text-xs font-semibold text-[#22301E]">
+                    Telefone / WhatsApp
+                  </Label>
+                  <Input
+                    id="req_phone"
+                    type="text"
+                    placeholder="(00) 00000-0000"
+                    value={requesterPhone}
+                    onChange={(e) => setRequesterPhone(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="req_email" className="text-xs font-semibold text-[#22301E]">
+                    E-mail do Solicitante
+                  </Label>
+                  <Input
+                    id="req_email"
+                    type="email"
+                    placeholder="solicitante@cliente.com"
+                    value={requesterEmail}
+                    onChange={(e) => setRequesterEmail(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                  />
+                </div>
+              </div>
             </div>
 
-            {/* Campo Data de Emissão (date picker correto) */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
-                Data de Emissão *
+            {/* Campo de Frete CIF / FOB com descrições explicativas */}
+            <div className="pt-2 border-t border-[#EDF4E9]">
+              <Label className="text-xs font-semibold text-[#22301E] block mb-2">
+                Condição de Frete (Transporte) *
               </Label>
-              <div className="relative">
-                <Input
-                  id="issue_date"
-                  type="date"
-                  value={issueDate}
-                  onChange={(e) => handleIssueDateChange(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
-                />
-                <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Ref. OS nº com botão "Abrir OS" */}
-            <div className="md:col-span-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
-                  Ref. OS nº
-                </Label>
-                {/* Selecione OS existente vinculada ao cliente se houver */}
-                {availableOrders.filter((o) => !clientId || o.client === clientId).length > 0 && (
-                  <select
-                    className="text-[10px] text-[#3F6B37] bg-transparent border-0 cursor-pointer underline"
-                    onChange={(e) => {
-                      if (e.target.value) setRefOrderNumber(e.target.value)
-                    }}
-                    value=""
-                  >
-                    <option value="">Vincular OS existente...</option>
-                    {availableOrders
-                      .filter((o) => !clientId || o.client === clientId)
-                      .map((o) => (
-                        <option key={o.id} value={o.number}>
-                          {o.number} - {o.description?.slice(0, 30)}
-                        </option>
-                      ))}
-                  </select>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  id="ref_order"
-                  type="text"
-                  placeholder="OS-0000"
-                  value={refOrderNumber}
-                  onChange={(e) => setRefOrderNumber(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs flex-1 font-mono"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (refOrderNumber.trim()) {
-                      window.open(
-                        `/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`,
-                        '_blank',
-                      )
-                    }
-                  }}
-                  disabled={!refOrderNumber.trim()}
-                  className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1.5 shrink-0"
-                  title="Abrir Ordem de Serviço vinculada"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label
+                  className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                    frete === 'FOB'
+                      ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                      : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                  }`}
                 >
-                  <span>Abrir OS</span>
-                  <ArrowRightLeft className="h-3.5 w-3.5 text-[#5B8C51]" />
-                </Button>
-              </div>
-              <p className="text-[10px] text-[#6E7A68]">
-                Preenchido automaticamente ao gerar OS ou vincular.
-              </p>
-            </div>
-
-            {/* Prazo de Execução (substituindo Previsão de Entrega) com default "02 a 04 dias úteis" */}
-            <div className="md:col-span-4 space-y-1.5">
-              <Label htmlFor="exec_deadline" className="text-xs font-semibold text-[#22301E]">
-                Prazo de Execução *
-              </Label>
-              <Input
-                id="exec_deadline"
-                type="text"
-                placeholder="00 a 00 dias úteis"
-                value={executionDeadline}
-                onChange={(e) => setExecutionDeadline(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
-              />
-              <p className="text-[10px] text-[#6E7A68]">Padrão: 02 a 04 dias úteis (editável)</p>
-            </div>
-
-            {/* Tipo de Produção (alimentado pela coleção Tipos de Produção) */}
-            <div className="md:col-span-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#22301E]">Tipo de Produção</Label>
-                <Link
-                  to="/tipos-producao"
-                  target="_blank"
-                  className="text-[10px] text-[#3F6B37] hover:underline"
-                >
-                  Gerenciar tipos
-                </Link>
-              </div>
-              <Select value={serviceType} onValueChange={setServiceType}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium focus:ring-[#5B8C51]">
-                  <SelectValue placeholder="Selecione o serviço fabril..." />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-                  {productionTypesList.map((pt) => (
-                    <SelectItem key={pt.id} value={pt.name} className="text-xs">
-                      {pt.name}
-                    </SelectItem>
-                  ))}
-                  {productionTypesList.length === 0 && (
-                    <SelectItem value="Corte a Laser">Corte a Laser</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Validade da proposta (date picker corrigido) */}
-            <div className="md:col-span-4 space-y-1.5">
-              <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
-                Validade da Proposta
-              </Label>
-              <div className="relative">
-                <Input
-                  id="valid_until"
-                  type="date"
-                  value={validUntil}
-                  onChange={(e) => setValidUntil(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
-                />
-                <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
-              </div>
-            </div>
-
-            {/* Status Comercial (alimentado pela pasta Status Comercial) */}
-            <div className="md:col-span-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
-                <Link
-                  to="/status-comercial"
-                  target="_blank"
-                  className="text-[10px] text-[#3F6B37] hover:underline"
-                >
-                  Gerenciar status
-                </Link>
-              </div>
-              <Select value={commercialStatus} onValueChange={setCommercialStatus}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {commercialStatusesList.map((cs) => (
-                    <SelectItem key={cs.id} value={cs.name} className="text-xs">
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="h-2 w-2 rounded-full inline-block"
-                          style={{ backgroundColor: cs.color || '#5B8C51' }}
-                        />
-                        {cs.name}
+                  <input
+                    type="radio"
+                    name="frete"
+                    value="FOB"
+                    checked={frete === 'FOB'}
+                    onChange={() => setFrete('FOB')}
+                    className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                      FOB
+                      <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
+                        Padrão
                       </span>
-                    </SelectItem>
-                  ))}
-                  {commercialStatusesList.length === 0 && (
-                    <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Situação de Liberação */}
-            <div className="md:col-span-4 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Situação de Liberação</Label>
-              <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  <SelectItem value="Autorizado à Vista">✓ Autorizado à Vista</SelectItem>
-                  <SelectItem value="Faturamento Liberado">✓ Faturamento Liberado</SelectItem>
-                  <SelectItem value="Aguardando Financeiro">Aguardando Financeiro</SelectItem>
-                  <SelectItem value="Bloqueado por Débito">Bloqueado por Débito</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 2: DADOS DO PEDIDO & NOTA FISCAL (NOVOS CAMPOS) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-          <div className="border-b border-[#EDF4E9] pb-3">
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-              2. Pedido do Cliente & Dados de Faturamento (NF)
-            </h2>
-            <p className="text-xs text-[#6E7A68]">
-              Controle de ordem de compra, responsável e natureza da Nota Fiscal
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Responsável pelo pedido */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="order_resp" className="text-xs font-semibold text-[#22301E]">
-                Responsável pelo Pedido
-              </Label>
-              <Input
-                id="order_resp"
-                type="text"
-                placeholder="Ex.: Comprador / Engenheiro"
-                value={orderResponsible}
-                onChange={(e) => setOrderResponsible(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs"
-              />
-            </div>
-
-            {/* Ordem de compra nº */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="po_number" className="text-xs font-semibold text-[#22301E]">
-                Ordem de Compra nº (OC / PO)
-              </Label>
-              <Input
-                id="po_number"
-                type="text"
-                placeholder="0000/0000"
-                value={purchaseOrderNumber}
-                onChange={(e) => setPurchaseOrderNumber(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
-              />
-            </div>
-
-            {/* Número NF */}
-            <div className="md:col-span-3 space-y-1.5">
-              <Label htmlFor="nf_number" className="text-xs font-semibold text-[#22301E]">
-                Número NF
-              </Label>
-              <Input
-                id="nf_number"
-                type="text"
-                placeholder="0000"
-                value={invoiceNumber}
-                onChange={(e) => setInvoiceNumber(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
-              />
-            </div>
-
-            {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço + opção em branco) */}
-            <div className="md:col-span-3 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
-                {invoiceType && (
-                  <button
-                    type="button"
-                    onClick={() => setInvoiceType('')}
-                    className="text-[10px] text-[#6E7A68] hover:text-[#C76A5A] underline"
-                  >
-                    Limpar
-                  </button>
-                )}
-              </div>
-              <Select
-                value={invoiceType || '__EMPTY__'}
-                onValueChange={(val) => setInvoiceType(val === '__EMPTY__' ? '' : val)}
-              >
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                  <SelectValue placeholder="Selecione ou deixe em branco..." />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  <SelectItem value="__EMPTY__" className="text-xs text-[#6E7A68] italic">
-                    (Em branco / Não se aplica)
-                  </SelectItem>
-                  {INVOICE_TYPES.map((t) => (
-                    <SelectItem key={t} value={t} className="text-xs">
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) - sem cargo e sem contato */}
-          <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
-            <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-[#5B8C51]" />
-                <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                  Solicitante do Pedido
-                </h3>
-              </div>
-              <span className="text-[10px] text-[#6E7A68]">
-                Dados da pessoa que solicitou o orçamento na empresa cliente
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="req_name" className="text-xs font-semibold text-[#22301E]">
-                  Nome do Solicitante
-                </Label>
-                <Input
-                  id="req_name"
-                  type="text"
-                  placeholder="Ex.: Carlos Eduardo"
-                  value={requesterName}
-                  onChange={(e) => setRequesterName(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="req_phone" className="text-xs font-semibold text-[#22301E]">
-                  Telefone / WhatsApp
-                </Label>
-                <Input
-                  id="req_phone"
-                  type="text"
-                  placeholder="(00) 00000-0000"
-                  value={requesterPhone}
-                  onChange={(e) => setRequesterPhone(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="req_email" className="text-xs font-semibold text-[#22301E]">
-                  E-mail do Solicitante
-                </Label>
-                <Input
-                  id="req_email"
-                  type="email"
-                  placeholder="solicitante@cliente.com"
-                  value={requesterEmail}
-                  onChange={(e) => setRequesterEmail(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Campo de Frete CIF / FOB com descrições explicativas */}
-          <div className="pt-2 border-t border-[#EDF4E9]">
-            <Label className="text-xs font-semibold text-[#22301E] block mb-2">
-              Condição de Frete (Transporte) *
-            </Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label
-                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                  frete === 'FOB'
-                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="frete"
-                  value="FOB"
-                  checked={frete === 'FOB'}
-                  onChange={() => setFrete('FOB')}
-                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                />
-                <div className="space-y-0.5">
-                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                    FOB
-                    <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
-                      Padrão
                     </span>
-                  </span>
-                  <p className="text-xs text-[#556350]">
-                    Transporte por conta do contratante (cliente)
-                  </p>
-                </div>
-              </label>
+                    <p className="text-xs text-[#556350]">
+                      Transporte por conta do contratante (cliente)
+                    </p>
+                  </div>
+                </label>
 
-              <label
-                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                  frete === 'CIF'
-                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                }`}
+                <label
+                  className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                    frete === 'CIF'
+                      ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                      : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="frete"
+                    value="CIF"
+                    checked={frete === 'CIF'}
+                    onChange={() => setFrete('CIF')}
+                    className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#22301E]">CIF</span>
+                    <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  3. Itens e Serviços Discriminados
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Detalhamento de corte, chapas, furações, dobras e usinagem
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={handleAddItem}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
               >
-                <input
-                  type="radio"
-                  name="frete"
-                  value="CIF"
-                  checked={frete === 'CIF'}
-                  onChange={() => setFrete('CIF')}
-                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                />
-                <div className="space-y-0.5">
-                  <span className="text-xs font-bold text-[#22301E]">CIF</span>
-                  <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
-                </div>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                3. Itens e Serviços Discriminados
-              </h2>
-              <p className="text-xs text-[#6E7A68]">
-                Detalhamento de corte, chapas, furações, dobras e usinagem
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={handleAddItem}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" />+ Inserir Item
-            </Button>
-          </div>
-
-          <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
-                    <th className="py-3.5 px-3 w-12 text-center">Item</th>
-                    <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
-                    <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
-                    <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
-                    <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
-                    <th className="py-3.5 px-3 w-12 text-center"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F5EE]">
-                  {items.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
-                        Nenhum item inserido. Clique em "+ Inserir Item" para adicionar peças ou
-                        serviços.
-                      </td>
-                    </tr>
-                  ) : (
-                    items.map((item, index) => (
-                      <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
-                        <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
-                          {formatZeroPad(index + 1, 2)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="space-y-2">
-                            <Input
-                              type="text"
-                              placeholder="Nome/identificação do item ou serviço..."
-                              value={item.name}
-                              onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
-                            />
-
-                            {/* Textarea redimensionável (altura e largura) para descrição detalhada dos serviços prestados */}
-                            <div className="w-full">
-                              <div className="flex items-center justify-between mb-0.5">
-                                <label className="text-[10px] font-semibold text-[#556350] block">
-                                  Descrição dos serviços prestados:
-                                </label>
-                                <span className="text-[9px] text-[#6E7A68] italic hidden sm:inline">
-                                  Arraste no canto para expandir (altura e largura)
-                                </span>
-                              </div>
-                              <Textarea
-                                placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
-                                value={item.description || ''}
-                                onChange={(e) =>
-                                  handleUpdateItem(index, 'description', e.target.value)
-                                }
-                                rows={2}
-                                className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
-                              />
-                            </div>
-
-                            {catalogItems.length > 0 && (
-                              <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
-                                <span>ou vincular item do estoque:</span>
-                                <select
-                                  value={item.itemId || ''}
-                                  onChange={(e) =>
-                                    handleUpdateItem(index, 'itemId', e.target.value)
-                                  }
-                                  className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
-                                >
-                                  <option value="">Selecione...</option>
-                                  {catalogItems.map((ci) => (
-                                    <option key={ci.id} value={ci.id}>
-                                      {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3">
-                          <Input
-                            type="number"
-                            step="any"
-                            min="0"
-                            placeholder="0"
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
-                          />
-                        </td>
-
-                        <td className="py-3 px-3 text-right">
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="0,00"
-                            value={item.unitPrice}
-                            onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
-                          />
-                        </td>
-
-                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
-                          {formatCurrencyBRL(item.subtotal)}
-                        </td>
-
-                        <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(index)}
-                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto mt-1"
-                            title="Remover linha"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                4. Condições de Pagamento & Faturamento
-              </h2>
-              <p className="text-xs text-[#6E7A68]">
-                Selecione as opções cadastradas no módulo de Formas de Pagamento
-              </p>
-            </div>
-            <Link
-              to="/formas-pagamento"
-              target="_blank"
-              className="text-xs font-semibold text-[#3F6B37] hover:underline"
-            >
-              + Gerenciar Formas de Pagamento
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            {/* Condição de Pagamento vinda do cadastro de Formas de Pagamento */}
-            <div className="md:col-span-6 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                Condição de Pagamento * (cadastrada no menu lateral)
-              </Label>
-              <Select value={paymentTerm} onValueChange={setPaymentTerm}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E]">
-                  <SelectValue placeholder="Selecione a forma de pagamento..." />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {paymentMethodsList.map((pm) => (
-                    <SelectItem key={pm.id} value={pm.name} className="text-xs">
-                      {pm.name}{' '}
-                      {pm.installments && pm.installments > 1 ? `(${pm.installments}x)` : ''}
-                    </SelectItem>
-                  ))}
-                  {paymentMethodsList.length === 0 && (
-                    <SelectItem value="À vista">À vista (1x)</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+                <Plus className="h-4 w-4" />+ Inserir Item
+              </Button>
             </div>
 
-            {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
-            <div className="md:col-span-6 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                Valor Total da Proposta
-              </Label>
-              <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
-                <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
-                <span className="font-bold text-lg text-[#2E7D32] font-mono">
-                  {formatCurrencyBRL(totalAmount)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
-          {paymentTerm && paymentTerm.trim() ? (
-            <div className="pt-2">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                  Desmembramento das Parcelas
-                </h3>
-                <span className="text-[11px] text-[#6E7A68]">
-                  {paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
-                    ? 'Pagamento integral / à vista'
-                    : `Parcelado em ${paymentDaysInfo.count}x`}
-                </span>
-              </div>
-              <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+            <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                      <th className="py-2.5 px-4 font-semibold">Parcela</th>
-                      <th className="py-2.5 px-4 font-semibold">Vencimento</th>
-                      <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
-                      <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                    <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                      <th className="py-3.5 px-3 w-12 text-center">Item</th>
+                      <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
+                      <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
+                      <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
+                      <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
+                      <th className="py-3.5 px-3 w-12 text-center"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F0F5EE]">
-                    {installments.map((inst, idx) => (
-                      <tr key={idx} className="hover:bg-[#FAFCF9]">
-                        <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
-                          {inst.label}
-                        </td>
-                        <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                          {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                          {formatCurrencyBRL(inst.amount)}
-                        </td>
-                        <td className="py-2.5 px-4 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              inst.status === 'Baixado'
-                                ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
-                                : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
-                            }`}
-                          >
-                            {inst.status}
-                          </span>
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
+                          Nenhum item inserido. Clique em "+ Inserir Item" para adicionar peças ou
+                          serviços.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      items.map((item, index) => (
+                        <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
+                          <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                            {formatZeroPad(index + 1, 2)}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="space-y-2">
+                              <Input
+                                type="text"
+                                placeholder="Nome/identificação do item ou serviço..."
+                                value={item.name}
+                                onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
+                                className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
+                              />
+
+                              {/* Textarea redimensionável (altura e largura) para descrição detalhada dos serviços prestados */}
+                              <div className="w-full">
+                                <div className="flex items-center justify-between mb-0.5">
+                                  <label className="text-[10px] font-semibold text-[#556350] block">
+                                    Descrição dos serviços prestados:
+                                  </label>
+                                  <span className="text-[9px] text-[#6E7A68] italic hidden sm:inline">
+                                    Arraste no canto para expandir (altura e largura)
+                                  </span>
+                                </div>
+                                <Textarea
+                                  placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
+                                  value={item.description || ''}
+                                  onChange={(e) =>
+                                    handleUpdateItem(index, 'description', e.target.value)
+                                  }
+                                  rows={2}
+                                  className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
+                                />
+                              </div>
+
+                              {catalogItems.length > 0 && (
+                                <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
+                                  <span>ou vincular item do estoque:</span>
+                                  <select
+                                    value={item.itemId || ''}
+                                    onChange={(e) =>
+                                      handleUpdateItem(index, 'itemId', e.target.value)
+                                    }
+                                    className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
+                                  >
+                                    <option value="">Selecione...</option>
+                                    {catalogItems.map((ci) => (
+                                      <option key={ci.id} value={ci.id}>
+                                        {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <Input
+                              type="number"
+                              step="any"
+                              min="0"
+                              placeholder="0"
+                              value={item.quantity}
+                              onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
+                            />
+                          </td>
+
+                          <td className="py-3 px-3 text-right">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0,00"
+                              value={item.unitPrice}
+                              onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
+                            />
+                          </td>
+
+                          <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
+                            {formatCurrencyBRL(item.subtotal)}
+                          </td>
+
+                          <td className="py-3 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(index)}
+                              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto mt-1"
+                              title="Remover linha"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
-          ) : (
-            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
-              <p className="text-xs text-[#6E7A68]">
-                Selecione a <strong>Condição de Pagamento</strong> acima para gerar o desmembramento
-                automático das parcelas e cálculo de recibos.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
-        {canViewFiles && (
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-            <div className="border-b border-[#EDF4E9] pb-3">
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                5. Documentos e Arquivos Anexados
-              </h2>
-              <p className="text-xs text-[#6E7A68]">
-                Três grupos independentes com upload dedicado para desenhos, pedidos de compra e
-                outros arquivos
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* GRUPO 1: Anexar desenhos, arquivos em DWG/DXF/PDF */}
-              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                    <h3 className="font-bold text-xs text-[#22301E]">
-                      Anexar desenhos, arquivos em DWG/DXF/PDF
-                    </h3>
-                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                      {drawingsAttachments.length}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5 pt-3 min-h-[90px]">
-                    {drawingsAttachments.length === 0 ? (
-                      <p className="text-[11px] text-[#6E7A68] italic py-2">
-                        Nenhum arquivo de desenho ou projeto anexado.
-                      </p>
-                    ) : (
-                      drawingsAttachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                        >
-                          <div className="flex items-center gap-1.5 truncate min-w-0">
-                            <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                            <span className="truncate font-mono text-[11px]">{att.name}</span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => downloadProposalAttachment(att)}
-                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
-                              title="Baixar anexo"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                            {canDeleteFiles && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveAttachment('drawings', att.id)}
-                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                title="Remover anexo"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <input
-                    ref={drawingsInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleUploadGroup('drawings', e)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => drawingsInputRef.current?.click()}
-                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="h-4 w-4" />+ Anexar Desenhos (DWG/DXF/PDF)
-                  </Button>
-                </div>
-              </div>
-
-              {/* GRUPO 2: Anexar Pedido de Compra e Nota do Cliente */}
-              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                    <h3 className="font-bold text-xs text-[#22301E]">
-                      Anexar Pedido de Compra e Nota do Cliente
-                    </h3>
-                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                      {fiscalAttachments.length}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5 pt-3 min-h-[90px]">
-                    {fiscalAttachments.length === 0 ? (
-                      <p className="text-[11px] text-[#6E7A68] italic py-2">
-                        Nenhum pedido de compra ou nota fiscal anexada.
-                      </p>
-                    ) : (
-                      fiscalAttachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                        >
-                          <div className="flex items-center gap-1.5 truncate min-w-0">
-                            <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                            <span className="truncate font-mono text-[11px]">{att.name}</span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => downloadProposalAttachment(att)}
-                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
-                              title="Baixar anexo"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                            {canDeleteFiles && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
-                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                title="Remover anexo"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <input
-                    ref={fiscalInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleUploadGroup('fiscal_orders', e)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fiscalInputRef.current?.click()}
-                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
-                  </Button>
-                </div>
-              </div>
-
-              {/* GRUPO 3: Anexar Outros */}
-              <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
-                <div>
-                  <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                    <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
-                    <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                      {otherAttachments.length}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5 pt-3 min-h-[90px]">
-                    {otherAttachments.length === 0 ? (
-                      <p className="text-[11px] text-[#6E7A68] italic py-2">
-                        Nenhum outro documento ou anexo inserido.
-                      </p>
-                    ) : (
-                      otherAttachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
-                        >
-                          <div className="flex items-center gap-1.5 truncate min-w-0">
-                            <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                            <span className="truncate font-mono text-[11px]">{att.name}</span>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => downloadProposalAttachment(att)}
-                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
-                              title="Baixar anexo"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                            {canDeleteFiles && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveAttachment('others', att.id)}
-                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
-                                title="Remover anexo"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <input
-                    ref={othersInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleUploadGroup('others', e)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => othersInputRef.current?.click()}
-                    className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="h-4 w-4" />+ Anexar Outros
-                  </Button>
-                </div>
-              </div>
-            </div>
           </div>
-        )}
 
-        {/* CARD 6: OBSERVAÇÕES & AVALIAÇÃO DO ATENDIMENTO (ITEM 17 DO RELATO) */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-          <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
-            <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                6. Observações & Avaliação do Atendimento
-              </h2>
-              <p className="text-xs text-[#6E7A68]">
-                Instruções complementares e nota enviada pelo cliente através do link público
-              </p>
-            </div>
-            {reviewUrl && (
-              <a
-                href={reviewUrl}
+          {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  4. Condições de Pagamento & Faturamento
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Selecione as opções cadastradas no módulo de Formas de Pagamento
+                </p>
+              </div>
+              <Link
+                to="/formas-pagamento"
                 target="_blank"
-                rel="noreferrer"
-                className="text-xs font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[#3F6B37] hover:underline"
               >
-                Abrir tela de avaliação <ExternalLink className="h-3 w-3" />
-              </a>
+                + Gerenciar Formas de Pagamento
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Condição de Pagamento vinda do cadastro de Formas de Pagamento */}
+              <div className="md:col-span-6 space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">
+                  Condição de Pagamento * (cadastrada no menu lateral)
+                </Label>
+                <Select value={paymentTerm} onValueChange={setPaymentTerm}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E]">
+                    <SelectValue placeholder="Selecione a forma de pagamento..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {paymentMethodsList.map((pm) => (
+                      <SelectItem key={pm.id} value={pm.name} className="text-xs">
+                        {pm.name}{' '}
+                        {pm.installments && pm.installments > 1 ? `(${pm.installments}x)` : ''}
+                      </SelectItem>
+                    ))}
+                    {paymentMethodsList.length === 0 && (
+                      <SelectItem value="À vista">À vista (1x)</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
+              <div className="md:col-span-6 space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">
+                  Valor Total da Proposta
+                </Label>
+                <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
+                  <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
+                  <span className="font-bold text-lg text-[#2E7D32] font-mono">
+                    {formatCurrencyBRL(totalAmount)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
+            {paymentTerm && paymentTerm.trim() ? (
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                    Desmembramento das Parcelas
+                  </h3>
+                  <span className="text-[11px] text-[#6E7A68]">
+                    {paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
+                      ? 'Pagamento integral / à vista'
+                      : `Parcelado em ${paymentDaysInfo.count}x`}
+                  </span>
+                </div>
+                <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                        <th className="py-2.5 px-4 font-semibold">Parcela</th>
+                        <th className="py-2.5 px-4 font-semibold">Vencimento</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
+                        <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F0F5EE]">
+                      {installments.map((inst, idx) => (
+                        <tr key={idx} className="hover:bg-[#FAFCF9]">
+                          <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
+                            {inst.label}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
+                            {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
+                            {formatCurrencyBRL(inst.amount)}
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                inst.status === 'Baixado'
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                  : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
+                              }`}
+                            >
+                              {inst.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
+                <p className="text-xs text-[#6E7A68]">
+                  Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
+                  desmembramento automático das parcelas e cálculo de recibos.
+                </p>
+              </div>
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="prop_notes" className="text-xs font-semibold text-[#22301E]">
-              Observações Gerais da Proposta
-            </Label>
-            <Textarea
-              id="prop_notes"
-              rows={3}
-              placeholder="Instruções de corte, tolerâncias, acabamento, frete..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="rounded-xl border-[#DCE8D6] text-xs"
-            />
-          </div>
-
-          {/* SEÇÃO DE COMENTÁRIOS INTERNOS (NÃO IMPRESSOS / USO INTERNO DA EQUIPE) */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F8F5] border-2 border-dashed border-[#C5D9BE] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE8D6] pb-3">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-[#E3EDE0] flex items-center justify-center text-[#3F6B37]">
-                  <MessageSquare className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                      Comentários Internos da Equipe
-                    </h3>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#FFF1ED] text-[#C76A5A] border border-[#F5C2BC] px-2 py-0.5 rounded-full">
-                      <Lock className="h-3 w-3" />
-                      Não impresso / Uso Interno
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#6E7A68]">
-                    Anotações exclusivas da equipe interna. <strong>NÃO</strong> saem na impressão
-                    nem no WhatsApp/e-mail do cliente.
-                  </p>
-                </div>
+          {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
+          {canViewFiles && (
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+              <div className="border-b border-[#EDF4E9] pb-3">
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  5. Documentos e Arquivos Anexados
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Três grupos independentes com upload dedicado para desenhos, pedidos de compra e
+                  outros arquivos
+                </p>
               </div>
-              <span className="text-[11px] font-mono text-[#556350] bg-white px-2 py-1 rounded-lg border border-[#DCE8D6] self-start sm:self-auto">
-                {internalComments.length}{' '}
-                {internalComments.length === 1 ? 'comentário' : 'comentários'}
-              </span>
-            </div>
 
-            {/* Lista de comentários já adicionados */}
-            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              {internalComments.length === 0 ? (
-                <div className="py-4 text-center text-xs text-[#6E7A68] bg-white/70 rounded-xl border border-[#EDF4E9]">
-                  Nenhum comentário interno registrado ainda. Use o campo abaixo para adicionar
-                  anotações internas para a equipe.
-                </div>
-              ) : (
-                internalComments.map((comm) => (
-                  <div
-                    key={comm.id}
-                    className="p-3 bg-white rounded-xl border border-[#DCE8D6] shadow-xs space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-[#5B8C51]" />
-                        <span className="text-xs font-bold text-[#22301E]">{comm.author_name}</span>
-                        {comm.author_email && (
-                          <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
-                            ({comm.author_email})
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-[#6E7A68] font-mono">
-                        {comm.created_at ? formatDateTime2Digits(comm.created_at) : ''}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {/* GRUPO 1: Anexar desenhos, arquivos em DWG/DXF/PDF */}
+                <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                      <h3 className="font-bold text-xs text-[#22301E]">
+                        Anexar desenhos, arquivos em DWG/DXF/PDF
+                      </h3>
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                        {drawingsAttachments.length}
                       </span>
                     </div>
-                    <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
-                      {comm.content}
-                    </p>
+
+                    <div className="space-y-1.5 pt-3 min-h-[90px]">
+                      {drawingsAttachments.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] italic py-2">
+                          Nenhum arquivo de desenho ou projeto anexado.
+                        </p>
+                      ) : (
+                        drawingsAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 truncate min-w-0">
+                              <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => downloadProposalAttachment(att)}
+                                className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                title="Baixar anexo"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              {canDeleteFiles && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAttachment('drawings', att.id)}
+                                  className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                  title="Remover anexo"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
-                ))
+
+                  <div>
+                    <input
+                      ref={drawingsInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleUploadGroup('drawings', e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => drawingsInputRef.current?.click()}
+                      className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="h-4 w-4" />+ Anexar Desenhos (DWG/DXF/PDF)
+                    </Button>
+                  </div>
+                </div>
+
+                {/* GRUPO 2: Anexar Pedido de Compra e Nota do Cliente */}
+                <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                      <h3 className="font-bold text-xs text-[#22301E]">
+                        Anexar Pedido de Compra e Nota do Cliente
+                      </h3>
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                        {fiscalAttachments.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 pt-3 min-h-[90px]">
+                      {fiscalAttachments.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] italic py-2">
+                          Nenhum pedido de compra ou nota fiscal anexada.
+                        </p>
+                      ) : (
+                        fiscalAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 truncate min-w-0">
+                              <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
+                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => downloadProposalAttachment(att)}
+                                className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                title="Baixar anexo"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              {canDeleteFiles && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
+                                  className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                  title="Remover anexo"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      ref={fiscalInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleUploadGroup('fiscal_orders', e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fiscalInputRef.current?.click()}
+                      className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
+                    </Button>
+                  </div>
+                </div>
+
+                {/* GRUPO 3: Anexar Outros */}
+                <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                      <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                        {otherAttachments.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 pt-3 min-h-[90px]">
+                      {otherAttachments.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] italic py-2">
+                          Nenhum outro documento ou anexo inserido.
+                        </p>
+                      ) : (
+                        otherAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 truncate min-w-0">
+                              <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
+                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => downloadProposalAttachment(att)}
+                                className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                title="Baixar anexo"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              {canDeleteFiles && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAttachment('others', att.id)}
+                                  className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                  title="Remover anexo"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      ref={othersInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleUploadGroup('others', e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => othersInputRef.current?.click()}
+                      className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="h-4 w-4" />+ Anexar Outros
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CARD 6: OBSERVAÇÕES & AVALIAÇÃO DO ATENDIMENTO (ITEM 17 DO RELATO) */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  6. Observações & Avaliação do Atendimento
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Instruções complementares e nota enviada pelo cliente através do link público
+                </p>
+              </div>
+              {reviewUrl && (
+                <a
+                  href={reviewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                >
+                  Abrir tela de avaliação <ExternalLink className="h-3 w-3" />
+                </a>
               )}
             </div>
 
-            {/* Campo e botão para adicionar novo comentário */}
-            <div className="space-y-2 pt-2 bg-white p-3.5 rounded-xl border border-[#DCE8D6]">
-              <Label
-                htmlFor="new_internal_comment"
-                className="text-xs font-semibold text-[#22301E] flex items-center justify-between"
-              >
-                <span>Novo Comentário Interno</span>
-                <span className="text-[10px] text-[#6E7A68] font-normal">
-                  Autor: <strong>{user?.name || user?.email || 'Você'}</strong>
-                </span>
+            <div className="space-y-1.5">
+              <Label htmlFor="prop_notes" className="text-xs font-semibold text-[#22301E]">
+                Observações Gerais da Proposta
               </Label>
               <Textarea
-                id="new_internal_comment"
-                rows={2}
-                placeholder="Escreva um comentário interno (ex.: combinar prazo especial com produção, cliente pediu flexibilidade no frete...)"
-                value={newCommentText}
-                onChange={(e) => setNewCommentText(e.target.value)}
+                id="prop_notes"
+                rows={3}
+                placeholder="Instruções de corte, tolerâncias, acabamento, frete..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
                 className="rounded-xl border-[#DCE8D6] text-xs"
               />
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  disabled={!newCommentText.trim() || savingComment}
-                  onClick={handleAddInternalComment}
-                  className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
-                >
-                  {savingComment ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Gravando...
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-3.5 w-3.5" />
-                      Adicionar Comentário
-                    </>
-                  )}
-                </Button>
-              </div>
             </div>
-          </div>
 
-          {/* Feedback de Avaliação Armazenada */}
-          <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span className="text-[11px] font-bold text-[#6E7A68] uppercase tracking-wider block">
-                Avaliação do Cliente
-              </span>
-              {rating ? (
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex items-center text-[#F59E0B]">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`h-4 w-4 ${
-                          i < rating ? 'fill-current text-[#F59E0B]' : 'text-gray-300'
-                        }`}
-                      />
-                    ))}
+            {/* SEÇÃO DE COMENTÁRIOS INTERNOS (NÃO IMPRESSOS / USO INTERNO DA EQUIPE) */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F8F5] border-2 border-dashed border-[#C5D9BE] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#DCE8D6] pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-[#E3EDE0] flex items-center justify-center text-[#3F6B37]">
+                    <MessageSquare className="h-4 w-4" />
                   </div>
-                  <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
-                  {ratingDate && (
-                    <span className="text-[11px] text-[#6E7A68]">
-                      em {formatDate2Digits(ratingDate)}
-                    </span>
-                  )}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                        Comentários Internos da Equipe
+                      </h3>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-[#FFF1ED] text-[#C76A5A] border border-[#F5C2BC] px-2 py-0.5 rounded-full">
+                        <Lock className="h-3 w-3" />
+                        Não impresso / Uso Interno
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Anotações exclusivas da equipe interna. <strong>NÃO</strong> saem na impressão
+                      nem no WhatsApp/e-mail do cliente.
+                    </p>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-xs text-[#6E7A68] mt-0.5">
-                  Nenhuma avaliação submetida ainda. O link público acompanha o envio de WhatsApp e
-                  e-mail.
-                </p>
-              )}
-              {ratingComment && (
-                <p className="text-xs italic text-[#22301E] mt-1 bg-white p-2.5 rounded-xl border border-[#EDF4E9]">
-                  "{ratingComment}"
-                </p>
+                <span className="text-[11px] font-mono text-[#556350] bg-white px-2 py-1 rounded-lg border border-[#DCE8D6] self-start sm:self-auto">
+                  {internalComments.length}{' '}
+                  {internalComments.length === 1 ? 'comentário' : 'comentários'}
+                </span>
+              </div>
+
+              {/* Lista de comentários já adicionados */}
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {internalComments.length === 0 ? (
+                  <div className="py-4 text-center text-xs text-[#6E7A68] bg-white/70 rounded-xl border border-[#EDF4E9]">
+                    Nenhum comentário interno registrado ainda. Use o campo abaixo para adicionar
+                    anotações internas para a equipe.
+                  </div>
+                ) : (
+                  internalComments.map((comm) => (
+                    <div
+                      key={comm.id}
+                      className="p-3 bg-white rounded-xl border border-[#DCE8D6] shadow-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-[#5B8C51]" />
+                          <span className="text-xs font-bold text-[#22301E]">
+                            {comm.author_name}
+                          </span>
+                          {comm.author_email && (
+                            <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
+                              ({comm.author_email})
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-[#6E7A68] font-mono">
+                          {comm.created_at ? formatDateTime2Digits(comm.created_at) : ''}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
+                        {comm.content}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Campo e botão para adicionar novo comentário (oculto no modo somente-leitura) */}
+              {!isReadOnly && (
+                <div className="space-y-2 pt-2 bg-white p-3.5 rounded-xl border border-[#DCE8D6]">
+                  <Label
+                    htmlFor="new_internal_comment"
+                    className="text-xs font-semibold text-[#22301E] flex items-center justify-between"
+                  >
+                    <span>Novo Comentário Interno</span>
+                    <span className="text-[10px] text-[#6E7A68] font-normal">
+                      Autor: <strong>{user?.name || user?.email || 'Você'}</strong>
+                    </span>
+                  </Label>
+                  <Textarea
+                    id="new_internal_comment"
+                    rows={2}
+                    placeholder="Escreva um comentário interno (ex.: combinar prazo especial com produção, cliente pediu flexibilidade no frete...)"
+                    value={newCommentText}
+                    onChange={(e) => setNewCommentText(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs"
+                  />
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      disabled={!newCommentText.trim() || savingComment}
+                      onClick={handleAddInternalComment}
+                      className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      {savingComment ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Gravando...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" />
+                          Adicionar Comentário
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
 
-            {reviewUrl && (
-              <div className="shrink-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(reviewUrl)
-                    toast({
-                      title: 'Link copiado!',
-                      description: 'Link da avaliação copiado para a área de transferência.',
-                    })
-                  }}
-                  className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold"
-                >
-                  Copiar Link de Avaliação
-                </Button>
+            {/* Feedback de Avaliação Armazenada */}
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold text-[#6E7A68] uppercase tracking-wider block">
+                  Avaliação do Cliente
+                </span>
+                {rating ? (
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center text-[#F59E0B]">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < rating ? 'fill-current text-[#F59E0B]' : 'text-gray-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
+                    {ratingDate && (
+                      <span className="text-[11px] text-[#6E7A68]">
+                        em {formatDate2Digits(ratingDate)}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#6E7A68] mt-0.5">
+                    Nenhuma avaliação submetida ainda. O link público acompanha o envio de WhatsApp
+                    e e-mail.
+                  </p>
+                )}
+                {ratingComment && (
+                  <p className="text-xs italic text-[#22301E] mt-1 bg-white p-2.5 rounded-xl border border-[#EDF4E9]">
+                    "{ratingComment}"
+                  </p>
+                )}
               </div>
-            )}
-          </div>
-        </div>
 
-        {/* BARRA FIXA / RODAPÉ DE AÇÃO (Com Deletar no rodapé conforme solicitado) */}
+              {reviewUrl && (
+                <div className="shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard.writeText(reviewUrl)
+                      toast({
+                        title: 'Link copiado!',
+                        description: 'Link da avaliação copiado para a área de transferência.',
+                      })
+                    }}
+                    className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold"
+                  >
+                    Copiar Link de Avaliação
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </fieldset>
+
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO (fora do fieldset para botões funcionarem sempre no modo somente-leitura) */}
         <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Button
@@ -2452,8 +2471,8 @@ export default function PropostaForm() {
               Voltar para a Lista
             </Button>
 
-            {/* Botão Deletar */}
-            {isEditing && (
+            {/* Botão Deletar (oculto se modo somente-leitura ou sem permissão) */}
+            {!isReadOnly && canDelete && isEditing && (
               <Button
                 type="button"
                 variant="outline"
@@ -2466,7 +2485,7 @@ export default function PropostaForm() {
             )}
 
             {/* Botão Duplicar posicionado ENTRE Deletar Proposta e Imprimir Proposta */}
-            {isEditing && (
+            {canAdd && (
               <Button
                 type="button"
                 variant="outline"
@@ -2511,23 +2530,25 @@ export default function PropostaForm() {
               Imprimir s/ valor
             </Button>
 
-            <Button
-              type="submit"
-              disabled={saving}
-              className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Salvando...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Salvar Documento
-                </>
-              )}
-            </Button>
+            {!isReadOnly && (
+              <Button
+                type="submit"
+                disabled={saving}
+                className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Documento
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </form>

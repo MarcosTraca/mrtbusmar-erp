@@ -444,7 +444,7 @@ export default function PropostasServico() {
                         <div className="flex items-center gap-1 mt-0.5 text-[#F59E0B]">
                           <Star className="h-3 w-3 fill-current" />
                           <span className="text-[10px] font-bold text-[#22301E]">
-                            {prop.rating}/5
+                            {prop.rating}
                           </span>
                         </div>
                       )}
@@ -495,13 +495,13 @@ export default function PropostasServico() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Botão Ver (visualiza / abre na rota /propostas/:id) */}
+                        {/* Botão Ver (abre a proposta em modo somente-leitura) */}
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(`/propostas/${prop.id}`)}
+                          onClick={() => navigate(`/propostas/${prop.id}?view=1`)}
                           className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                          title="Ver detalhes da proposta de serviço"
+                          title="Ver proposta (modo somente-leitura)"
                         >
                           <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
                           Ver
@@ -526,44 +526,17 @@ export default function PropostasServico() {
                           </Button>
                         )}
 
-                        {/* Editar em tela cheia */}
-                        <Link to={`/propostas/${prop.id}`}>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title={canUpdate ? 'Editar Proposta' : 'Visualizar Proposta'}
-                          >
-                            <Edit2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            {canUpdate ? 'Editar' : 'Visualizar'}
-                          </Button>
-                        </Link>
-
-                        {/* Imprimir com valor (exige permissão de imprimir com valor E permissão de ver valor) */}
+                        {/* Botão Imprimir (removido o sufixo "c/ valor", passando a chamar-se apenas "Imprimir") */}
                         {canPrintWithValue && canViewValues && (
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handlePrintProposalFromList(prop, false)}
                             className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title="Imprimir com valor"
+                            title="Imprimir Proposta"
                           >
                             <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            Imprimir c/ valor
-                          </Button>
-                        )}
-
-                        {/* Imprimir sem valor */}
-                        {canPrintWithoutValue && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePrintProposalFromList(prop, true)}
-                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#6E7A68] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title="Imprimir sem valor"
-                          >
-                            <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
-                            Imprimir s/ valor
+                            Imprimir
                           </Button>
                         )}
 

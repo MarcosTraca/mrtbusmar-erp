@@ -270,19 +270,21 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* TABELA DE ITENS */}
         <div className="mb-4 break-inside-avoid">
-          <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-1.5 border-b border-gray-300 pb-1">
-            Itens e Serviços Discriminados
+          <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-2 border-b border-gray-300 pb-1.5">
+            ITENS E SERVIÇOS DISCRIMINADOS
           </h3>
           <table className="w-full text-left border-collapse border border-gray-300 text-[11px]">
             <thead>
-              <tr className="bg-gray-100 text-gray-700">
-                <th className="border border-gray-300 p-2 w-8 text-center">Item</th>
-                <th className="border border-gray-300 p-2">Descrição dos Serviços / Peças</th>
-                <th className="border border-gray-300 p-2 w-20 text-center">Quantidade</th>
+              <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300">
+                <th className="border border-gray-300 py-2 px-2.5 w-12 text-center">Item</th>
+                <th className="border border-gray-300 py-2 px-3">Descrição dos Serviços / Peças</th>
+                <th className="border border-gray-300 py-2 px-3 w-28 text-center">Quantidade</th>
                 {!hidePrices && (
                   <>
-                    <th className="border border-gray-300 p-2 w-28 text-right">Valor Unitário</th>
-                    <th className="border border-gray-300 p-2 w-28 text-right">Subtotal</th>
+                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">
+                      Valor Unitário
+                    </th>
+                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">Subtotal</th>
                   </>
                 )}
               </tr>
@@ -290,33 +292,36 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <tbody>
               {items.length === 0 ? (
                 <tr>
-                  <td colSpan={hidePrices ? 3 : 5} className="p-4 text-center text-gray-500 italic">
+                  <td
+                    colSpan={hidePrices ? 3 : 5}
+                    className="border border-gray-300 p-4 text-center text-gray-500 italic"
+                  >
                     Nenhum item discriminado na proposta.
                   </td>
                 </tr>
               ) : (
                 items.map((it, idx) => (
-                  <tr key={idx} className="border-b border-gray-200 align-top">
-                    <td className="border border-gray-300 p-2 text-center font-mono font-bold">
+                  <tr key={idx} className="border-b border-gray-300 align-middle">
+                    <td className="border border-gray-300 py-2.5 px-2 text-center font-mono font-bold text-gray-900">
                       {formatZeroPad(idx + 1, 2)}
                     </td>
-                    <td className="border border-gray-300 p-2">
-                      <div className="font-semibold text-gray-900">{it.name}</div>
+                    <td className="border border-gray-300 py-2.5 px-3">
+                      <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
                       {it.description && it.description.trim() && (
-                        <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50 p-1.5 rounded border border-gray-200">
+                        <div className="text-[10px] text-gray-600 mt-1.5 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
                           {it.description}
                         </div>
                       )}
                     </td>
-                    <td className="border border-gray-300 p-2 text-center font-mono">
+                    <td className="border border-gray-300 py-2.5 px-3 text-center font-mono text-gray-800 whitespace-nowrap">
                       {formatQty(it.quantity)} {it.unit || 'un'}
                     </td>
                     {!hidePrices && (
                       <>
-                        <td className="border border-gray-300 p-2 text-right font-mono">
+                        <td className="border border-gray-300 py-2.5 px-3 text-right font-mono text-gray-800 whitespace-nowrap">
                           {formatBRL(it.unitPrice)}
                         </td>
-                        <td className="border border-gray-300 p-2 text-right font-mono font-bold">
+                        <td className="border border-gray-300 py-2.5 px-3 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
                           {formatBRL(it.subtotal)}
                         </td>
                       </>
@@ -325,22 +330,19 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 ))
               )}
             </tbody>
-            {!hidePrices && (
-              <tfoot>
-                <tr className="font-bold border-0 bg-transparent">
-                  <td
-                    colSpan={4}
-                    className="border-0 p-2 pt-3 text-right uppercase text-xs text-gray-900"
-                  >
-                    VALOR TOTAL DA PROPOSTA:
-                  </td>
-                  <td className="border-0 p-2 pt-3 text-right font-mono text-sm text-[#2E7D32]">
-                    {formatBRL(proposal.total)}
-                  </td>
-                </tr>
-              </tfoot>
-            )}
-          </table>{' '}
+          </table>
+
+          {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS NEM BORDAS DE TABELA) */}
+          {!hidePrices && (
+            <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-1">
+              <span className="font-bold text-xs uppercase text-gray-900 tracking-wide">
+                VALOR TOTAL DA PROPOSTA:
+              </span>
+              <span className="font-mono font-bold text-base text-[#2E7D32]">
+                {formatBRL(proposal.total)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}

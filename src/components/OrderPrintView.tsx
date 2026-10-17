@@ -256,25 +256,25 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         </div>
 
         {/* TABELA DE ITENS */}
-        <div className="mb-5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5 flex justify-between items-center">
-            <span>Itens e Serviços Discriminados</span>
+        <div className="mb-5 break-inside-avoid">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5 flex justify-between items-center border-b border-gray-300 pb-1">
+            <span>ITENS E SERVIÇOS DISCRIMINADOS</span>
             <span className="text-gray-500 text-[9px] font-normal font-mono">
               {items.length} {items.length === 1 ? 'item' : 'itens'}
             </span>
           </div>
           <table className="w-full border-collapse border border-gray-300 text-[11px]">
             <thead>
-              <tr className="bg-gray-100 text-gray-700 font-semibold border-b border-gray-300 text-left">
-                <th className="py-1.5 px-2 border-r border-gray-300 w-10 text-center">Item</th>
-                <th className="py-1.5 px-3 border-r border-gray-300">Descrição Técnica</th>
-                <th className="py-1.5 px-2 border-r border-gray-300 w-16 text-center">Qtd</th>
+              <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300 text-left">
+                <th className="border border-gray-300 py-2 px-2.5 w-12 text-center">Item</th>
+                <th className="border border-gray-300 py-2 px-3">Descrição dos Serviços / Peças</th>
+                <th className="border border-gray-300 py-2 px-3 w-28 text-center">Quantidade</th>
                 {!hidePrices && (
                   <>
-                    <th className="py-1.5 px-2 border-r border-gray-300 w-24 text-right">
-                      Valor Unit.
+                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">
+                      Valor Unitário
                     </th>
-                    <th className="py-1.5 px-2 w-24 text-right">Subtotal</th>
+                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">Subtotal</th>
                   </>
                 )}
               </tr>
@@ -284,32 +284,34 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 <tr>
                   <td
                     colSpan={hidePrices ? 3 : 5}
-                    className="py-4 text-center text-gray-500 italic"
+                    className="border border-gray-300 p-4 text-center text-gray-500 italic"
                   >
                     Nenhum item discriminado.
                   </td>
                 </tr>
               ) : (
                 items.map((item, idx) => (
-                  <tr
-                    key={idx}
-                    className="border-b border-gray-200 odd:bg-white even:bg-gray-50/50"
-                  >
-                    <td className="py-1.5 px-2 border-r border-gray-200 text-center text-gray-600 font-mono font-bold">
+                  <tr key={idx} className="border-b border-gray-300 align-middle">
+                    <td className="border border-gray-300 py-2 px-2 text-center text-gray-900 font-mono font-bold">
                       {formatZeroPad(idx + 1, 2)}
                     </td>
-                    <td className="py-1.5 px-3 border-r border-gray-200 font-medium">
+                    <td className="border border-gray-300 py-2 px-3 font-medium text-gray-900">
                       {item.name}
+                      {item.description && item.description.trim() && (
+                        <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1 rounded border border-gray-200">
+                          {item.description}
+                        </div>
+                      )}
                     </td>
-                    <td className="py-1.5 px-2 border-r border-gray-200 text-center font-mono">
-                      {item.quantity}
+                    <td className="border border-gray-300 py-2 px-3 text-center font-mono text-gray-800">
+                      {item.quantity} {item.unit || 'un'}
                     </td>
                     {!hidePrices && (
                       <>
-                        <td className="py-1.5 px-2 border-r border-gray-200 text-right font-mono">
+                        <td className="border border-gray-300 py-2 px-3 text-right font-mono text-gray-800">
                           {formatCurrencyBRL(item.unitPrice)}
                         </td>
-                        <td className="py-1.5 px-2 text-right font-mono font-bold text-gray-900">
+                        <td className="border border-gray-300 py-2 px-3 text-right font-mono font-bold text-gray-900">
                           {formatCurrencyBRL(item.subtotal)}
                         </td>
                       </>
@@ -318,19 +320,19 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 ))
               )}
             </tbody>
-            {!hidePrices && (
-              <tfoot>
-                <tr className="bg-emerald-50/60 font-bold border-t-2 border-emerald-800">
-                  <td colSpan={4} className="py-2 px-3 text-right text-emerald-900 uppercase">
-                    Valor Total da OS:
-                  </td>
-                  <td className="py-2 px-2 text-right font-mono text-emerald-900 text-sm">
-                    {formatCurrencyBRL(order.total || 0)}
-                  </td>
-                </tr>
-              </tfoot>
-            )}
           </table>
+
+          {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS) */}
+          {!hidePrices && (
+            <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-1">
+              <span className="font-bold text-xs uppercase text-gray-900 tracking-wide">
+                Valor Total da OS:
+              </span>
+              <span className="font-mono font-bold text-base text-[#2E7D32]">
+                {formatCurrencyBRL(order.total || 0)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* PARCELAMENTO / FATURAMENTO (se houver, com valor e com permissão) */}
