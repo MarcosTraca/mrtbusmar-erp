@@ -238,20 +238,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             </tbody>
             {!hidePrices && (
               <tfoot>
-                <tr className="bg-gray-100 font-bold">
+                <tr className="font-bold border-0 bg-transparent">
                   <td
                     colSpan={4}
-                    className="border border-gray-300 p-2 text-right uppercase text-xs"
+                    className="border-0 p-2 pt-3 text-right uppercase text-xs text-gray-900"
                   >
-                    Valor Total da Proposta:
+                    VALOR TOTAL DA PROPOSTA:
                   </td>
-                  <td className="border border-gray-300 p-2 text-right font-mono text-sm text-[#2E7D32]">
+                  <td className="border-0 p-2 pt-3 text-right font-mono text-sm text-[#2E7D32]">
                     {formatBRL(proposal.total)}
                   </td>
                 </tr>
               </tfoot>
             )}
-          </table>
+          </table>{' '}
         </div>
 
         {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}

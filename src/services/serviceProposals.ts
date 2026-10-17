@@ -37,6 +37,7 @@ export interface ProposalAttachmentItem {
   size?: number
   category: 'drawings' | 'fiscal_orders' | 'others'
   uploadedAt: string
+  file_data?: string
 }
 
 export interface ProposalInternalComment {
@@ -142,6 +143,7 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
           : att.category === 'others'
             ? 'others'
             : 'drawings',
+      file_data: att.file_data || att.dataUrl || att.url || undefined,
     }))
   }
   if (typeof data === 'string') {
@@ -156,6 +158,7 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
               : att.category === 'others'
                 ? 'others'
                 : 'drawings',
+          file_data: att.file_data || att.dataUrl || att.url || undefined,
         }))
       }
       return []
@@ -164,6 +167,30 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
     }
   }
   return []
+}
+
+export function downloadProposalAttachment(att: ProposalAttachmentItem) {
+  if (att.file_data) {
+    const a = document.createElement('a')
+    a.href = att.file_data
+    a.download = att.name
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    return
+  }
+  const blob = new Blob(
+    [`Arquivo: ${att.name}\nCategoria: ${att.category}\nData de envio: ${att.uploadedAt}`],
+    { type: 'text/plain;charset=utf-8' },
+  )
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = att.name.includes('.') ? att.name : `${att.name}.txt`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function parseProposalInternalComments(data: any): ProposalInternalComment[] {

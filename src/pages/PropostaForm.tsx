@@ -28,6 +28,7 @@ import {
   MessageSquare,
   Lock,
   UserCheck,
+  Download,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -75,6 +76,7 @@ import {
   type ProposalInstallment,
   type ProposalAttachmentItem,
   type ProposalInternalComment,
+  downloadProposalAttachment,
 } from '@/services/serviceProposals'
 import { createNotification } from '@/services/notifications'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
@@ -551,24 +553,33 @@ export default function PropostaForm() {
     const files = e.target.files
     if (!files || files.length === 0) return
 
-    const newItems: ProposalAttachmentItem[] = Array.from(files).map((f) => ({
-      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: f.name,
-      size: f.size,
-      category,
-      uploadedAt: new Date().toISOString().slice(0, 10),
-    }))
+    const fileList = Array.from(files)
+    fileList.forEach((f) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const dataUrl = reader.result as string
+        const newItem: ProposalAttachmentItem = {
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: f.name,
+          size: f.size,
+          category,
+          uploadedAt: new Date().toISOString().slice(0, 10),
+          file_data: dataUrl,
+        }
+        if (category === 'drawings') {
+          setDrawingsAttachments((prev) => [...prev, newItem])
+        } else if (category === 'fiscal_orders') {
+          setFiscalAttachments((prev) => [...prev, newItem])
+        } else {
+          setOtherAttachments((prev) => [...prev, newItem])
+        }
+      }
+      reader.readAsDataURL(f)
+    })
 
-    if (category === 'drawings') {
-      setDrawingsAttachments((prev) => [...prev, ...newItems])
-      if (drawingsInputRef.current) drawingsInputRef.current.value = ''
-    } else if (category === 'fiscal_orders') {
-      setFiscalAttachments((prev) => [...prev, ...newItems])
-      if (fiscalInputRef.current) fiscalInputRef.current.value = ''
-    } else {
-      setOtherAttachments((prev) => [...prev, ...newItems])
-      if (othersInputRef.current) othersInputRef.current.value = ''
-    }
+    if (category === 'drawings' && drawingsInputRef.current) drawingsInputRef.current.value = ''
+    if (category === 'fiscal_orders' && fiscalInputRef.current) fiscalInputRef.current.value = ''
+    if (category === 'others' && othersInputRef.current) othersInputRef.current.value = ''
   }
 
   const handleRemoveAttachment = (
@@ -2028,20 +2039,30 @@ export default function PropostaForm() {
                           key={att.id}
                           className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
                         >
-                          <div className="flex items-center gap-1.5 truncate">
+                          <div className="flex items-center gap-1.5 truncate min-w-0">
                             <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
                             <span className="truncate font-mono text-[11px]">{att.name}</span>
                           </div>
-                          {canDeleteFiles && (
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={() => handleRemoveAttachment('drawings', att.id)}
-                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                              title="Remover anexo"
+                              onClick={() => downloadProposalAttachment(att)}
+                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                              title="Baixar anexo"
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <Download className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                            {canDeleteFiles && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAttachment('drawings', att.id)}
+                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                title="Remover anexo"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))
                     )}
@@ -2090,20 +2111,30 @@ export default function PropostaForm() {
                           key={att.id}
                           className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
                         >
-                          <div className="flex items-center gap-1.5 truncate">
+                          <div className="flex items-center gap-1.5 truncate min-w-0">
                             <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
                             <span className="truncate font-mono text-[11px]">{att.name}</span>
                           </div>
-                          {canDeleteFiles && (
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
-                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                              title="Remover anexo"
+                              onClick={() => downloadProposalAttachment(att)}
+                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                              title="Baixar anexo"
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <Download className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                            {canDeleteFiles && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAttachment('fiscal_orders', att.id)}
+                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                title="Remover anexo"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))
                     )}
@@ -2150,20 +2181,30 @@ export default function PropostaForm() {
                           key={att.id}
                           className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
                         >
-                          <div className="flex items-center gap-1.5 truncate">
+                          <div className="flex items-center gap-1.5 truncate min-w-0">
                             <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
                             <span className="truncate font-mono text-[11px]">{att.name}</span>
                           </div>
-                          {canDeleteFiles && (
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
-                              onClick={() => handleRemoveAttachment('others', att.id)}
-                              className="text-[#6E7A68] hover:text-[#C76A5A] p-0.5"
-                              title="Remover anexo"
+                              onClick={() => downloadProposalAttachment(att)}
+                              className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                              title="Baixar anexo"
                             >
-                              <X className="h-3.5 w-3.5" />
+                              <Download className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                            {canDeleteFiles && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveAttachment('others', att.id)}
+                                className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                title="Remover anexo"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))
                     )}

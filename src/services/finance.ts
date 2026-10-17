@@ -723,3 +723,36 @@ export function buildFinanceAttachmentMailtoUrl(
     subject,
   )}&body=${encodeURIComponent(emailBody)}`
 }
+
+/**
+ * Faz download do arquivo de anexo do lançamento financeiro forçando o download com o nome original
+ */
+export async function downloadFinanceAttachment(
+  entry: FinanceEntryModel,
+  fileName: string,
+  _meta?: FinanceAttachmentMeta,
+) {
+  const fileUrl = getFinanceAttachmentUrl(entry, fileName)
+  try {
+    const res = await fetch(fileUrl)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const blob = await res.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = blobUrl
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+  } catch (err) {
+    console.warn('Fallback download direto:', err)
+    const a = document.createElement('a')
+    a.href = fileUrl
+    a.download = fileName
+    a.target = '_blank'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  }
+}
