@@ -10,12 +10,51 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
-import { formatCurrencyBRL, formatDate2Digits, formatZeroPad } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
   hidePrices?: boolean
   hidePaymentTerms?: boolean
+}
+
+/**
+ * Formata o endereço completo da empresa a partir do cadastro de Minha Empresa
+ */
+function formatCompanyAddress(profile?: CompanyProfileModel | null): string {
+  if (!profile) return ''
+  const parts: string[] = []
+
+  // Logradouro, número e complemento
+  let street = profile.address?.trim() || ''
+  if (profile.number?.trim()) {
+    street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+  }
+  if (profile.complement?.trim()) {
+    street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+  }
+  if (street) parts.push(street)
+
+  // Bairro
+  if (profile.neighborhood?.trim()) {
+    parts.push(profile.neighborhood.trim())
+  }
+
+  // Cidade - UF
+  const cityState = [profile.city?.trim(), profile.state?.trim()].filter(Boolean).join(' - ')
+  if (cityState) parts.push(cityState)
+
+  // CEP
+  if (profile.postal_code?.trim()) {
+    parts.push(`CEP ${profile.postal_code.trim()}`)
+  }
+
+  return parts.join(' · ')
 }
 
 export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintViewProps>(
@@ -56,11 +95,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         className="bg-white text-black p-8 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-relaxed"
       >
         {/* CABEÇALHO DA EMPRESA */}
-        <div className="border-b-2 border-[#3F6B37] pb-4 mb-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+        <div className="border-b-2 border-[#3F6B37] pb-3 mb-4 flex items-start justify-between gap-4">
+          <div className="flex items-start gap-4 flex-1 min-w-0">
             {/* Logo em tamanho médio (real da empresa ou fallback MB) */}
             {companyProfile?.logo ? (
-              <div className="h-16 w-28 max-w-[140px] flex items-center justify-center">
+              <div className="h-16 w-28 max-w-[130px] flex items-center justify-center shrink-0 pt-0.5">
                 <img
                   src={getCompanyLogoUrl(companyProfile) || ''}
                   alt={companyProfile.legal_name || 'MRT BUSMAR'}
@@ -73,15 +112,15 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               </div>
             )}
 
-            <div>
+            <div className="space-y-0.5 min-w-0">
               <h1
-                className="font-bold text-2xl text-[#22301E] tracking-tight uppercase"
+                className="font-bold text-2xl text-[#22301E] tracking-tight uppercase leading-none"
                 style={{ fontFamily: "'Montserrat', sans-serif" }}
               >
                 MRT BUSMAR
               </h1>
               <p
-                className="text-base text-[#3F6B37] leading-tight"
+                className="text-sm text-[#3F6B37] leading-tight font-medium"
                 style={{
                   fontFamily:
                     "'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, italic",
@@ -90,27 +129,70 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               >
                 Solução em Corte e Dobra
               </p>
-              <p className="text-[10px] text-gray-600 mt-0.5">
+              <p className="text-[10px] text-gray-500 font-normal">
                 Laser · Plasma HD · Hidrojato · Guilhotina · Dobra CNC · Calandra · Solda
               </p>
+
+              {/* Endereço, WhatsApp e E-mail da Empresa (dados cadastrados em Minha Empresa) */}
+              {(() => {
+                const companyAddress = formatCompanyAddress(companyProfile)
+                const companyWhatsApp =
+                  companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+                const companyEmail = companyProfile?.email?.trim() || ''
+
+                if (!companyAddress && !companyWhatsApp && !companyEmail) return null
+
+                return (
+                  <div className="pt-1 space-y-0.5 text-[10px] text-gray-600 leading-tight">
+                    {companyAddress && (
+                      <p className="text-gray-600">
+                        <span className="font-semibold text-gray-700">Endereço:</span>{' '}
+                        {companyAddress}
+                      </p>
+                    )}
+                    {(companyWhatsApp || companyEmail) && (
+                      <p className="text-gray-600 flex flex-wrap items-center gap-x-2">
+                        {companyWhatsApp && (
+                          <span>
+                            <span className="font-semibold text-gray-700">WhatsApp:</span>{' '}
+                            {companyWhatsApp}
+                          </span>
+                        )}
+                        {companyWhatsApp && companyEmail && (
+                          <span className="text-gray-400">·</span>
+                        )}
+                        {companyEmail && (
+                          <span>
+                            <span className="font-semibold text-gray-700">E-mail:</span>{' '}
+                            {companyEmail}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )
+              })()}
             </div>
           </div>
 
-          <div className="text-right">
-            <div className="inline-block px-3 py-1 bg-[#EDF4E9] border border-[#8FB887] rounded-lg">
-              <span className="text-[10px] uppercase font-bold text-[#3F6B37] block">
-                {hidePrices ? 'Proposta Técnica (Sem Valores)' : 'Proposta Comercial (Com Valores)'}
+          <div className="text-right shrink-0">
+            <div className="inline-block px-3.5 py-1.5 bg-[#EDF4E9] border border-[#8FB887] rounded-lg text-right">
+              {/* Título unificado e limpo sem sufixos de versão: sempre "Proposta Comercial" */}
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#3F6B37] block">
+                Proposta Comercial
               </span>
-              <span className="font-mono font-bold text-base text-[#22301E]">{officialNum}</span>
+              <span className="font-mono font-bold text-base text-[#22301E] block leading-tight">
+                {officialNum}
+              </span>
             </div>
-            <p className="text-[10px] text-gray-500 mt-1">
+            <p className="text-[10px] text-gray-500 mt-1 font-medium">
               Emissão: {formatDateBR(proposal.issue_date || proposal.created)}
             </p>
           </div>
         </div>
 
         {/* DADOS DO CLIENTE & PROPOSTA */}
-        <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-200 mb-5">
+        <div className="grid grid-cols-2 gap-4 bg-gray-50 p-3.5 rounded-xl border border-gray-200 mb-4 break-inside-avoid">
           <div className="space-y-1">
             <h3 className="font-bold text-[11px] text-[#3F6B37] uppercase tracking-wider">
               Dados do Cliente
@@ -118,9 +200,16 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <p className="font-bold text-sm text-gray-900">{client?.name || 'Cliente Avulso'}</p>
             {client?.cnpj && <p className="text-[11px] text-gray-700">CNPJ: {client.cnpj}</p>}
             {client?.cpf && <p className="text-[11px] text-gray-700">CPF: {client.cpf}</p>}
-            {client?.city && (
+            {client?.address && (
               <p className="text-[11px] text-gray-700">
-                Local: {client.city} - {client.state || 'RJ'}
+                {client.address}
+                {client.number ? `, ${client.number}` : ''}
+                {client.neighborhood ? ` - ${client.neighborhood}` : ''}
+              </p>
+            )}
+            {(client?.city || client?.state) && (
+              <p className="text-[11px] text-gray-700">
+                Local: {client.city || 'Rio de Janeiro'} - {client.state || 'RJ'}
               </p>
             )}
             {(client?.phone || client?.whatsapp) && (
@@ -180,8 +269,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         </div>
 
         {/* TABELA DE ITENS */}
-        <div className="mb-5">
-          <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-2 border-b border-gray-300 pb-1">
+        <div className="mb-4 break-inside-avoid">
+          <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-1.5 border-b border-gray-300 pb-1">
             Itens e Serviços Discriminados
           </h3>
           <table className="w-full text-left border-collapse border border-gray-300 text-[11px]">
@@ -256,8 +345,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}
         {!hidePrices && !hidePaymentTerms && (
-          <div className="mb-5 bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-2">
+          <div className="mb-4 bg-gray-50 p-3.5 rounded-xl border border-gray-200 break-inside-avoid">
+            <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-1.5">
               Condições Comerciais e Pagamento
             </h3>
             <p className="text-[11px] text-gray-700 mb-2">
@@ -270,7 +359,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     key={idx}
                     className="p-2 rounded bg-white border border-gray-200 text-[10px] space-y-0.5"
                   >
-                    <span className="font-semibold text-gray-600 block">{inst.label}</span>
+                    <span className="font-semibold text-gray-600 block">
+                      {inst.label && inst.label.includes('Parcela') && installments.length > 1
+                        ? formatInstallmentLabel(idx, installments.length)
+                        : inst.label}
+                    </span>
                     <span className="font-mono font-bold text-gray-900 block">
                       {formatBRL(inst.amount)}
                     </span>
@@ -284,7 +377,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* DADOS FISCAIS SE HOUVER */}
         {(proposal.invoice_number || proposal.invoice_type) && (
-          <div className="mb-5 text-[11px] text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-200">
+          <div className="mb-4 text-[11px] text-gray-700 bg-gray-50 p-2.5 rounded-lg border border-gray-200 break-inside-avoid">
             <strong>Dados Fiscais de Faturamento:</strong>{' '}
             {proposal.invoice_number ? `NF nº ${proposal.invoice_number} · ` : ''}
             {proposal.invoice_type ? `Tipo: ${proposal.invoice_type}` : ''}
@@ -293,18 +386,18 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* OBSERVAÇÕES */}
         {proposal.notes && (
-          <div className="mb-5 text-[11px] text-gray-700">
+          <div className="mb-4 text-[11px] text-gray-700 break-inside-avoid">
             <strong className="block text-gray-900 uppercase text-[10px]">Observações:</strong>
-            <p className="whitespace-pre-line mt-1 bg-gray-50 p-3 rounded-lg border border-gray-200">
+            <p className="whitespace-pre-line mt-1 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
               {proposal.notes}
             </p>
           </div>
         )}
 
         {/* ASSINATURA NEUTRA (manual à caneta ou eletrônica) */}
-        <div className="pt-10 mt-8 border-t border-gray-300 text-center">
+        <div className="pt-6 mt-4 border-t border-gray-300 text-center break-inside-avoid">
           <div className="max-w-md mx-auto">
-            <div className="border-b-2 border-gray-500 mb-2 h-10 flex items-end justify-center">
+            <div className="border-b-2 border-gray-500 mb-2 h-9 flex items-end justify-center">
               {/* Linha única neutra para assinatura eletrônica ou à caneta */}
             </div>
             <p className="text-[11px] font-semibold text-gray-700 tracking-wide uppercase">

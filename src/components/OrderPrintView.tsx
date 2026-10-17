@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react'
+import React, { forwardRef, useEffect, useState } from 'react'
 import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
 import {
@@ -13,6 +13,11 @@ import {
   type ProposalItem,
   type ProposalInstallment,
 } from '@/services/serviceProposals'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 
 interface OrderPrintViewProps {
   order: Partial<ServiceOrderModel> & {
@@ -26,11 +31,45 @@ interface OrderPrintViewProps {
   hidePaymentTerms?: boolean
 }
 
+function formatCompanyAddress(profile?: CompanyProfileModel | null): string {
+  if (!profile) return ''
+  const parts: string[] = []
+
+  let street = profile.address?.trim() || ''
+  if (profile.number?.trim()) {
+    street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+  }
+  if (profile.complement?.trim()) {
+    street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+  }
+  if (street) parts.push(street)
+
+  if (profile.neighborhood?.trim()) {
+    parts.push(profile.neighborhood.trim())
+  }
+
+  const cityState = [profile.city?.trim(), profile.state?.trim()].filter(Boolean).join(' - ')
+  if (cityState) parts.push(cityState)
+
+  if (profile.postal_code?.trim()) {
+    parts.push(`CEP ${profile.postal_code.trim()}`)
+  }
+
+  return parts.join(' · ')
+}
+
 export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
   ({ order, hidePrices = false, hidePaymentTerms = false }, ref) => {
     const items = parseProposalItems(order.items)
     const installments = parseProposalInstallments(order.installments_data)
     const client = order.expand?.client
+    const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+
+    useEffect(() => {
+      getCompanyProfile()
+        .then((cp) => setCompanyProfile(cp))
+        .catch(() => null)
+    }, [])
 
     const formattedDate = order.issue_date
       ? formatDate2Digits(order.issue_date)
@@ -42,6 +81,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
       order.order_year,
     )
 
+    const companyAddress = formatCompanyAddress(companyProfile)
+    const companyWhatsApp = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+    const companyEmail = companyProfile?.email?.trim() || ''
+
     return (
       <div
         ref={ref}
@@ -49,29 +92,81 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
         style={{ minHeight: '297mm' }}
       >
         {/* CABEÇALHO */}
-        <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-4 mb-5">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="font-serif italic font-extrabold text-2xl tracking-tight text-emerald-900">
+        <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-3 mb-4">
+          <div className="flex items-start gap-4 flex-1 min-w-0">
+            {companyProfile?.logo ? (
+              <div className="h-16 w-28 max-w-[130px] flex items-center justify-center shrink-0 pt-0.5">
+                <img
+                  src={getCompanyLogoUrl(companyProfile) || ''}
+                  alt={companyProfile.legal_name || 'MRT BUSMAR'}
+                  className="max-h-16 max-w-full w-auto h-auto object-contain"
+                />
+              </div>
+            ) : (
+              <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0">
+                MB
+              </div>
+            )}
+
+            <div className="space-y-0.5 min-w-0">
+              <h1
+                className="font-bold text-2xl text-[#22301E] tracking-tight uppercase leading-none"
+                style={{ fontFamily: "'Montserrat', sans-serif" }}
+              >
                 MRT BUSMAR
-              </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Corte e Dobra RJ
-              </span>
+              </h1>
+              <p
+                className="text-sm text-[#3F6B37] leading-tight font-medium"
+                style={{
+                  fontFamily:
+                    "'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, italic",
+                  fontStyle: 'italic',
+                }}
+              >
+                Solução em Corte e Dobra
+              </p>
+              <p className="text-[10px] text-gray-500 font-normal">
+                Laser · Plasma HD · Hidrojato · Guilhotina · Dobra CNC · Calandra · Solda
+              </p>
+
+              {(companyAddress || companyWhatsApp || companyEmail) && (
+                <div className="pt-1 space-y-0.5 text-[10px] text-gray-600 leading-tight">
+                  {companyAddress && (
+                    <p className="text-gray-600">
+                      <span className="font-semibold text-gray-700">Endereço:</span>{' '}
+                      {companyAddress}
+                    </p>
+                  )}
+                  {(companyWhatsApp || companyEmail) && (
+                    <p className="text-gray-600 flex flex-wrap items-center gap-x-2">
+                      {companyWhatsApp && (
+                        <span>
+                          <span className="font-semibold text-gray-700">WhatsApp:</span>{' '}
+                          {companyWhatsApp}
+                        </span>
+                      )}
+                      {companyWhatsApp && companyEmail && <span className="text-gray-400">·</span>}
+                      {companyEmail && (
+                        <span>
+                          <span className="font-semibold text-gray-700">E-mail:</span>{' '}
+                          {companyEmail}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
-            <p className="text-[10px] text-gray-600 font-medium">
-              MRT BUSMAR CORTE E DOBRA DE METAIS LTDA · CNPJ: 12.345.678/0001-90
-            </p>
-            <p className="text-[10px] text-gray-500">
-              Avenida Brasil, 15000 - Penha Circular, Rio de Janeiro - RJ · Tel: (21) 97993-0116
-            </p>
           </div>
-          <div className="text-right">
-            <div className="text-xl font-bold font-mono text-emerald-900">{officialNumber}</div>
+
+          <div className="text-right shrink-0">
+            <div className="text-xl font-bold font-mono text-emerald-900 leading-tight">
+              {officialNumber}
+            </div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mt-0.5">
               Ordem de Serviço (OS)
             </div>
-            <div className="text-[10px] text-gray-500 mt-1">Data: {formattedDate}</div>
+            <div className="text-[10px] text-gray-500 mt-1 font-medium">Data: {formattedDate}</div>
             {hidePrices && (
               <span className="inline-block mt-1 px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-300 rounded text-[9px] font-bold uppercase">
                 Versão Técnica (Sem Valores)
