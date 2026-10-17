@@ -1599,11 +1599,16 @@ export default function PropostaForm() {
                               className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
                             />
 
-                            {/* Textarea redimensionável para descrição detalhada dos serviços prestados */}
-                            <div>
-                              <label className="text-[10px] font-semibold text-[#556350] block mb-0.5">
-                                Descrição dos serviços prestados:
-                              </label>
+                            {/* Textarea redimensionável (altura e largura) para descrição detalhada dos serviços prestados */}
+                            <div className="w-full">
+                              <div className="flex items-center justify-between mb-0.5">
+                                <label className="text-[10px] font-semibold text-[#556350] block">
+                                  Descrição dos serviços prestados:
+                                </label>
+                                <span className="text-[9px] text-[#6E7A68] italic hidden sm:inline">
+                                  Arraste no canto para expandir (altura e largura)
+                                </span>
+                              </div>
                               <Textarea
                                 placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
                                 value={item.description || ''}
@@ -1611,7 +1616,7 @@ export default function PropostaForm() {
                                   handleUpdateItem(index, 'description', e.target.value)
                                 }
                                 rows={2}
-                                className="min-h-[52px] resize-y rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400"
+                                className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
                               />
                             </div>
 
