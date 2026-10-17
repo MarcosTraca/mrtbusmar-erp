@@ -33,6 +33,13 @@ export function normalizeAttachmentCategory(
   return 'Outros'
 }
 
+export type CreditStatus =
+  | 'enviado_analise'
+  | 'em_analise'
+  | 'liberado_limite'
+  | 'somente_a_vista'
+  | 'bloqueado'
+
 export interface ClientModel extends RecordModel {
   name: string
   person_type?: 'PJ' | 'PF'
@@ -63,6 +70,16 @@ export interface ClientModel extends RecordModel {
   payment_term?: string
   approved_credit?: number
   has_overdue_debts?: boolean
+  credit_status?: CreditStatus
+  credit_limit?: number
+  credit_notes?: string
+  credit_analyzed_at?: string
+  credit_analyzed_by_name?: string
+  credit_analyzed_by_user?: string
+  credit_requested_at?: string
+  credit_requested_by_name?: string
+  credit_requested_by_user?: string
+  last_purchase_date?: string
   expand?: {
     seller?: {
       id: string
@@ -74,6 +91,16 @@ export interface ClientModel extends RecordModel {
       email?: string
     }
     responsible_user?: {
+      id: string
+      name: string
+      email: string
+    }
+    credit_analyzed_by_user?: {
+      id: string
+      name: string
+      email: string
+    }
+    credit_requested_by_user?: {
       id: string
       name: string
       email: string

@@ -1,0 +1,335 @@
+import pb from '@/lib/pocketbase/client'
+import type { RecordModel } from 'pocketbase'
+import type { ClientModel, CreditStatus } from './clients'
+import { createNotification } from './notifications'
+
+export interface CreditAnalysisHistoryModel extends RecordModel {
+  client: string
+  status: CreditStatus
+  status_label?: string
+  credit_limit?: number
+  notes?: string
+  operator_name?: string
+  operator_user?: string
+  action_type?: string
+  created: string
+  updated: string
+  expand?: {
+    client?: ClientModel
+    operator_user?: {
+      id: string
+      name: string
+      email: string
+    }
+  }
+}
+
+export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {
+  enviado_analise: 'Enviado para análise',
+  em_analise: 'Em análise',
+  liberado_limite: 'Liberado com limite de crédito',
+  somente_a_vista: 'Somente à vista',
+  bloqueado: 'Bloqueado',
+}
+
+export const CREDIT_STATUS_BADGE_CLASSES: Record<
+  CreditStatus,
+  { bg: string; text: string; border: string }
+> = {
+  enviado_analise: {
+    bg: 'bg-[#FFF7ED]',
+    text: 'text-[#B85D19]',
+    border: 'border-[#FED7AA]',
+  },
+  em_analise: {
+    bg: 'bg-[#EFF6FF]',
+    text: 'text-[#1D4ED8]',
+    border: 'border-[#BFDBFE]',
+  },
+  liberado_limite: {
+    bg: 'bg-[#EDF4E9]',
+    text: 'text-[#2E7D32]',
+    border: 'border-[#A5D6A7]',
+  },
+  somente_a_vista: {
+    bg: 'bg-[#FEF3D6]',
+    text: 'text-[#8F6306]',
+    border: 'border-[#FDE68A]',
+  },
+  bloqueado: {
+    bg: 'bg-[#FDF2F0]',
+    text: 'text-[#C76A5A]',
+    border: 'border-[#F6C6C0]',
+  },
+}
+
+/**
+ * Busca o histórico de análises de crédito de um cliente ou de todos
+ */
+export async function getCreditAnalysisHistory(
+  clientId?: string,
+  limit = 50,
+): Promise<CreditAnalysisHistoryModel[]> {
+  const options: { sort: string; filter?: string; expand?: string } = {
+    sort: '-created',
+    expand: 'client,operator_user',
+  }
+
+  if (clientId) {
+    options.filter = `client = '${clientId}'`
+  }
+
+  return await pb
+    .collection('credit_analysis_history')
+    .getList<CreditAnalysisHistoryModel>(1, limit, options)
+    .then((res) => res.items)
+}
+
+/**
+ * Envia cliente para análise de crédito pelo vendedor
+ * Dispara notificação no sino para usuários do departamento financeiro/administrador
+ */
+export async function requestCreditAnalysis(params: {
+  clientId: string
+  requestedByName: string
+  requestedByUserId?: string
+  notes?: string
+}): Promise<ClientModel> {
+  const client = await pb.collection('clients').getOne<ClientModel>(params.clientId)
+
+  const updatedClient = await pb.collection('clients').update<ClientModel>(params.clientId, {
+    credit_status: 'enviado_analise',
+    credit_requested_at: new Date().toISOString(),
+    credit_requested_by_name: params.requestedByName,
+    credit_requested_by_user: params.requestedByUserId || null,
+  })
+
+  // Registra no histórico
+  await pb.collection('credit_analysis_history').create({
+    client: params.clientId,
+    status: 'enviado_analise',
+    status_label: CREDIT_STATUS_LABELS.enviado_analise,
+    notes: params.notes || 'Solicitação de análise de crédito enviada pelo vendedor',
+    operator_name: params.requestedByName,
+    operator_user: params.requestedByUserId || null,
+    action_type: 'solicitacao',
+  })
+
+  // Notifica equipe financeira / admins
+  await notifyFinanceTeamAboutCredit({
+    clientId: client.id,
+    clientName: client.name,
+    clientPhone: client.phone || client.whatsapp || 'Não informado',
+    requestedByName: params.requestedByName,
+    type: 'credit_analysis_requested',
+    title: 'Nova Solicitação de Análise de Crédito',
+    message: `Cliente Nº ${client.id.slice(-6).toUpperCase()} - ${client.name} (Tel: ${client.phone || client.whatsapp || 'S/N'}). Solicitado por ${params.requestedByName}.`,
+  })
+
+  return updatedClient
+}
+
+/**
+ * Conclui ou atualiza a análise de crédito (somente financeiro/admin)
+ */
+export async function updateCreditAnalysisStatus(params: {
+  clientId: string
+  status: CreditStatus
+  creditLimit?: number
+  notes?: string
+  operatorName: string
+  operatorUserId?: string
+}): Promise<ClientModel> {
+  const client = await pb
+    .collection('clients')
+    .getOne<ClientModel>(params.clientId, { expand: 'responsible_user' })
+
+  const isApprovedWithLimit = params.status === 'liberado_limite'
+  const isOnlyCash = params.status === 'somente_a_vista'
+  const isBlocked = params.status === 'bloqueado'
+
+  const clientUpdate: Partial<ClientModel> = {
+    credit_status: params.status,
+    credit_notes: params.notes || '',
+    credit_analyzed_at: new Date().toISOString(),
+    credit_analyzed_by_name: params.operatorName,
+    credit_analyzed_by_user: params.operatorUserId || null,
+  }
+
+  if (params.creditLimit !== undefined) {
+    clientUpdate.credit_limit = params.creditLimit
+  }
+
+  // Sincroniza com billing_released existente para compatibilidade total
+  if (isApprovedWithLimit) {
+    clientUpdate.billing_released = true
+    clientUpdate.release_responsible = params.operatorName
+    clientUpdate.release_date = new Date().toISOString()
+    if (params.creditLimit !== undefined) {
+      clientUpdate.approved_credit = params.creditLimit
+    }
+  } else if (isOnlyCash || isBlocked) {
+    clientUpdate.billing_released = false
+  }
+
+  const updatedClient = await pb
+    .collection('clients')
+    .update<ClientModel>(params.clientId, clientUpdate)
+
+  // Registra no histórico
+  await pb.collection('credit_analysis_history').create({
+    client: params.clientId,
+    status: params.status,
+    status_label: CREDIT_STATUS_LABELS[params.status],
+    credit_limit: params.creditLimit ?? updatedClient.credit_limit,
+    notes: params.notes || '',
+    operator_name: params.operatorName,
+    operator_user: params.operatorUserId || null,
+    action_type: 'analise',
+  })
+
+  // Se houver responsável / vendedor vinculado, notifica no sino
+  const targetUserId = client.responsible_user || client.credit_requested_by_user
+  if (targetUserId) {
+    const statusText = CREDIT_STATUS_LABELS[params.status]
+    const limitInfo =
+      isApprovedWithLimit && params.creditLimit
+        ? ` Limite: R$ ${params.creditLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.`
+        : ''
+    try {
+      await createNotification({
+        title: `Análise de Crédito Concluída: ${statusText}`,
+        message: `Cliente ${client.name} agora está como "${statusText}".${limitInfo} Analisado por ${params.operatorName}.`,
+        target_user: targetUserId,
+        type: 'credit_analysis_completed',
+        link: `/clientes/${client.id}`,
+        metadata: {
+          clientId: client.id,
+          status: params.status,
+          operatorName: params.operatorName,
+        },
+      })
+    } catch (err) {
+      console.warn('Erro ao notificar vendedor sobre conclusão de crédito:', err)
+    }
+  }
+
+  return updatedClient
+}
+
+/**
+ * Solicitação rápida de liberação na proposta (quando cliente faturado sem faturamento há > 6 meses)
+ */
+export async function requestBillingReleaseFromProposal(params: {
+  clientId: string
+  clientName: string
+  clientPhone: string
+  proposalId?: string
+  proposalNumber?: string
+  requestedByName: string
+  requestedByUserId?: string
+  notes?: string
+}): Promise<void> {
+  // Dispara notificação para equipe financeira
+  await notifyFinanceTeamAboutCredit({
+    clientId: params.clientId,
+    clientName: params.clientName,
+    clientPhone: params.clientPhone,
+    requestedByName: params.requestedByName,
+    type: 'credit_release_requested',
+    title: 'Solicitação de Liberação de Faturamento (Proposta)',
+    message: `Cliente Nº ${params.clientId.slice(-6).toUpperCase()} - ${params.clientName} (Tel: ${params.clientPhone || 'S/N'}) sem faturamento há mais de 6 meses. Proposta ${params.proposalNumber || 'S/N'}. Solicitado por ${params.requestedByName}.`,
+    link: `/financeiro/analise-credito?client=${params.clientId}`,
+  })
+
+  // Registra no histórico de análise
+  try {
+    await pb.collection('credit_analysis_history').create({
+      client: params.clientId,
+      status: 'enviado_analise',
+      status_label: 'Solicitação de Liberação na Proposta',
+      notes:
+        params.notes ||
+        `Solicitação via Proposta ${params.proposalNumber || ''}: cliente sem compra há mais de 6 meses.`,
+      operator_name: params.requestedByName,
+      operator_user: params.requestedByUserId || null,
+      action_type: 'liberacao',
+    })
+  } catch (err) {
+    console.warn('Erro ao registrar histórico de liberação:', err)
+  }
+}
+
+/**
+ * Notifica todos os usuários do depto Financeiro ou Administradores
+ */
+async function notifyFinanceTeamAboutCredit(params: {
+  clientId: string
+  clientName: string
+  clientPhone: string
+  requestedByName: string
+  type: 'credit_analysis_requested' | 'credit_release_requested'
+  title: string
+  message: string
+  link?: string
+}) {
+  try {
+    // 1. Busca usuários da coleção users
+    const allUsers = await pb.collection('users').getFullList({
+      filter: 'is_blocked != true',
+    })
+
+    // 2. Busca colaboradores que pertencem a departamento 'Financeiro' ou com role 'admin'
+    let financeUserIds = new Set<string>()
+
+    try {
+      const sellers = await pb.collection('sellers').getFullList({
+        filter: 'is_blocked != true',
+        expand: 'department,user_account',
+      })
+
+      sellers.forEach((s: any) => {
+        const deptName = s.expand?.department?.name?.toLowerCase() || ''
+        const role = (s.role || '').toLowerCase()
+        if (
+          deptName.includes('financeiro') ||
+          deptName.includes('diretoria') ||
+          deptName.includes('admin') ||
+          role.includes('admin') ||
+          role.includes('financeiro')
+        ) {
+          if (s.user_account) {
+            financeUserIds.add(s.user_account)
+          }
+        }
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+
+    // Fallback: se nenhum colaborador com financeiro identificado, notifica todos os usuários ativos
+    if (financeUserIds.size === 0) {
+      allUsers.forEach((u) => financeUserIds.add(u.id))
+    }
+
+    const defaultLink = params.link || `/financeiro/analise-credito?client=${params.clientId}`
+
+    for (const userId of financeUserIds) {
+      await createNotification({
+        title: params.title,
+        message: params.message,
+        target_user: userId,
+        type: params.type,
+        link: defaultLink,
+        metadata: {
+          clientId: params.clientId,
+          clientName: params.clientName,
+          clientPhone: params.clientPhone,
+          requestedByName: params.requestedByName,
+        },
+      }).catch(() => null)
+    }
+  } catch (err) {
+    console.warn('Erro ao disparar notificações de crédito:', err)
+  }
+}

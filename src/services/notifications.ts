@@ -10,6 +10,9 @@ export type NotificationType =
   | 'proposal_sent_email'
   | 'order_sent_whatsapp'
   | 'order_sent_email'
+  | 'credit_analysis_requested'
+  | 'credit_analysis_completed'
+  | 'credit_release_requested'
   | 'system'
 
 export interface NotificationModel extends RecordModel {

@@ -2436,9 +2436,9 @@ export default function PropostaForm() {
                       {/* Cabeçalho do agrupamento: Item - Descrição do Item (Descrição em NEGRITO) */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono font-bold text-[11px] bg-[#E8F5E9] text-[#2E7D32] px-2 py-0.5 rounded-md shrink-0">
+                          <span className="font-mono font-bold text-[11px] bg-[#F4F4F5] text-[#22301E] border border-[#E4E4E7] px-2 py-0.5 rounded-md shrink-0">
                             Item {formatZeroPad(itemIdx + 1, 2)}
-                          </span>
+                          </span>{' '}
                           <span
                             className="font-bold text-xs text-[#22301E] truncate"
                             title={item.name || 'Sem nome'}
@@ -2460,19 +2460,19 @@ export default function PropostaForm() {
                         </div>
                       </div>
 
-                      {/* Material do Item (Campo de Valor em Moeda Corrente) */}
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#E3EDE0]">
+                      {/* Material do Item (Campo de Valor em Moeda Corrente) - Seção Neutra sem bloco/fundo/badge verde */}
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7]">
                         <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[#5B8C51] shrink-0" />
-                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#22301E]">
+                          <span className="w-2 h-2 rounded-full bg-[#71717A] shrink-0" />
+                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#18181B]">
                             MATERIAL
                           </span>
-                          <span className="text-[10px] text-[#6E7A68]">
+                          <span className="text-[10px] text-[#71717A]">
                             (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
                           </span>
                         </div>
                         <div className="flex items-center gap-2 sm:w-56">
-                          <span className="text-xs font-semibold text-[#556350]">R$</span>
+                          <span className="text-xs font-semibold text-[#71717A]">R$</span>
                           <Input
                             type="text"
                             inputMode="decimal"
@@ -2489,7 +2489,7 @@ export default function PropostaForm() {
                               const val = parseCurrencyInput(e.target.value)
                               handleUpdateItemMaterial(itemIdx, val)
                             }}
-                            className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
+                            className="h-8 rounded-lg border-[#E4E4E7] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
                           />
                         </div>
                       </div>
@@ -2508,17 +2508,17 @@ export default function PropostaForm() {
                               return (
                                 <div
                                   key={svcName}
-                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E8EFE5] hover:border-[#8FB887] transition-colors"
+                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] transition-colors"
                                 >
                                   <div className="flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#8FB887] shrink-0" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#71717A] shrink-0" />
                                     {/* Sem R$ junto da descrição do serviço (Requisito 2) */}
-                                    <span className="font-medium text-xs text-[#22301E]">
+                                    <span className="font-medium text-xs text-[#18181B]">
                                       {svcName}
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-2 sm:w-56">
-                                    <span className="text-xs font-semibold text-[#556350]">R$</span>
+                                    <span className="text-xs font-semibold text-[#71717A]">R$</span>
                                     <Input
                                       type="text"
                                       inputMode="decimal"
@@ -2534,7 +2534,7 @@ export default function PropostaForm() {
                                         const val = parseCurrencyInput(e.target.value)
                                         handleUpdateItemService(itemIdx, svcName, val)
                                       }}
-                                      className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-[#FCFDFC] focus:bg-white"
+                                      className="h-8 rounded-lg border-[#E4E4E7] text-xs font-mono font-semibold text-right bg-[#FAFAFA] focus:bg-white"
                                     />
                                   </div>
                                 </div>
@@ -2544,9 +2544,9 @@ export default function PropostaForm() {
                         </div>
                       )}
 
-                      {/* Total dado POR ITEM (TOTAL DOS ITENS EM NEGRITO PARA DIFERENCIAR DO TOTAL GERAL) */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1.5 border-t border-[#E8EFE5] text-xs">
-                        <div className="flex items-center gap-2 text-[11px] text-[#556350]">
+                      {/* Total dado POR ITEM (TOTAL DOS ITENS EM NEGRITO PARA DIFERENCIAR DO TOTAL GERAL) - Fundo/Texto Neutro */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1.5 border-t border-[#E4E4E7] text-xs">
+                        <div className="flex items-center gap-2 text-[11px] text-[#52525B]">
                           <span>
                             Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
                             {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
@@ -2554,16 +2554,16 @@ export default function PropostaForm() {
                           </span>
                           {hasDifference && (
                             <span
-                              className="text-[10px] text-[#A66C06] bg-[#FFF8E6] px-1.5 py-0.5 rounded font-semibold"
+                              className="text-[10px] text-[#A66C06] bg-[#FFF8E6] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
                               title="Diferença em relação ao subtotal do item"
                             >
                               Dif: {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
                             </span>
                           )}
                         </div>
-                        <div className="font-mono font-extrabold text-xs text-[#22301E]">
+                        <div className="font-mono font-extrabold text-xs text-[#18181B]">
                           TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
-                          <span className="text-[#2E7D32]">
+                          <span className="font-bold text-[#18181B]">
                             {formatCurrencyBRL(itemTotalCalculated)}
                           </span>
                         </div>
@@ -2576,13 +2576,13 @@ export default function PropostaForm() {
 
             {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta */}
             <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-              {/* Bloco de Totais Gerais: Composição vs Valor Total da Proposta */}
-              <div className="p-2.5 rounded-xl bg-[#FCFDFC] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              {/* Bloco de Totais Gerais: Composição vs Valor Total da Proposta - Neutro */}
+              <div className="p-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#22301E]">
+                  <span className="text-xs font-bold text-[#18181B]">
                     TOTAL GERAL DA COMPOSIÇÃO:
                   </span>
-                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                  <span className="font-mono font-bold text-sm text-[#18181B]">
                     {formatCurrencyBRL(totalCompositionSum)}
                   </span>
                   {Math.abs(totalCompositionSum - totalAmount) > 0.01 ? (
@@ -2591,15 +2591,15 @@ export default function PropostaForm() {
                       {formatCurrencyBRL(totalCompositionSum - totalAmount)}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full border border-[#A5D6A7]">
+                    <span className="text-[10px] font-semibold text-[#18181B] bg-[#F4F4F5] px-2 py-0.5 rounded-full border border-[#E4E4E7]">
                       ✓ Igual ao Total da Proposta ({formatCurrencyBRL(totalAmount)})
                     </span>
                   )}
                 </div>
 
-                <div className="text-[11px] font-mono text-[#556350] flex items-center gap-1.5 self-end sm:self-auto">
+                <div className="text-[11px] font-mono text-[#52525B] flex items-center gap-1.5 self-end sm:self-auto">
                   <span>Valor Total da Proposta:</span>
-                  <span className="font-bold text-[#22301E]">{formatCurrencyBRL(totalAmount)}</span>
+                  <span className="font-bold text-[#18181B]">{formatCurrencyBRL(totalAmount)}</span>
                 </div>
               </div>
             </div>

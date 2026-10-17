@@ -30,6 +30,7 @@ import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
 import FormasPagamento from '@/pages/FormasPagamento'
 import Financeiro from '@/pages/Financeiro'
+import AnaliseCredito from '@/pages/AnaliseCredito'
 import OrdensServico from '@/pages/OrdensServico'
 import { OrdemServicoForm } from '@/pages/OrdemServicoForm'
 import PropostasServico from '@/pages/PropostasServico'
@@ -102,7 +103,8 @@ function AppRoutes() {
             <Route path="/departamentos" element={<Departamentos />} />
             <Route path="/formas-pagamento" element={<FormasPagamento />} />
             <Route path="/financeiro" element={<Financeiro />} />
-            <Route path="/ordens-servico" element={<OrdensServico />} />
+            <Route path="/financeiro/analise-credito" element={<AnaliseCredito />} />
+            <Route path="/ordens-servico" element={<OrdensServico />} />{' '}
             <Route path="/ordens-servico/novo" element={<OrdemServicoForm />} />
             <Route path="/ordens-servico/:id" element={<OrdemServicoForm />} />
             <Route path="/propostas" element={<PropostasServico />} />

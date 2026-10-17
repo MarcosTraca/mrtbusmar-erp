@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T22:13:05.422Z",
+  "generatedAt": "2026-10-17T22:53:22.682Z",
   "collections": [
     {
       "name": "users",
@@ -351,6 +351,75 @@
         {
           "name": "has_overdue_debts",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "enviado_analise",
+            "em_analise",
+            "liberado_limite",
+            "somente_a_vista",
+            "bloqueado"
+          ]
+        },
+        {
+          "name": "credit_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_analyzed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_analyzed_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_analyzed_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "credit_requested_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_requested_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_requested_by_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "last_purchase_date",
+          "type": "date",
           "required": false,
           "system": false
         }
@@ -3405,6 +3474,93 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_banks_name ON banks (name)"]
+    },
+    {
+      "name": "credit_analysis_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "client",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "clients"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "enviado_analise",
+            "em_analise",
+            "liberado_limite",
+            "somente_a_vista",
+            "bloqueado"
+          ]
+        },
+        {
+          "name": "status_label",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "credit_limit",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "operator_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "operator_user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "action_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_credit_history_client ON credit_analysis_history (client, created)"
+      ]
     }
   ]
 }

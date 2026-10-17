@@ -11,6 +11,7 @@ import {
   Loader2,
   CheckCircle,
   XCircle,
+  CreditCard,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -100,6 +101,11 @@ export function NotificationBell() {
       case 'proposal_sent_email':
       case 'order_sent_email':
         return <Mail className="h-4 w-4 text-[#3B82F6] shrink-0" />
+      case 'credit_analysis_requested':
+      case 'credit_release_requested':
+        return <CreditCard className="h-4 w-4 text-[#B85D19] shrink-0" />
+      case 'credit_analysis_completed':
+        return <CheckCircle className="h-4 w-4 text-[#2E7D32] shrink-0" />
       default:
         return <Bell className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
     }

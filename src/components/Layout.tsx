@@ -58,6 +58,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(true)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
@@ -205,6 +206,7 @@ export default function Layout() {
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
+    if (path.startsWith('/financeiro/analise-credito')) return 'Análise de Crédito — Financeiro'
     if (path.startsWith('/financeiro')) return 'Módulo Financeiro'
     if (path.startsWith('/ordens-servico/novo')) return 'Nova Ordem de Serviço'
     if (path.startsWith('/ordens-servico/')) return 'Ordem de Serviço (OS)'
@@ -373,6 +375,95 @@ export default function Layout() {
             {/* Menus Principais */}
             {mainNavItems.map((item) => {
               const Icon = item.icon
+
+              // Se o item for Financeiro, renderizamos como pasta expansível contendo Geral e Análise de Crédito
+              if (item.key === 'financeiro') {
+                const isFinanceiroActive = location.pathname.startsWith('/financeiro')
+                return (
+                  <div key="financeiro-group" className="space-y-1">
+                    <div
+                      className={`flex items-center ${
+                        isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3.5 py-2'
+                      } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                        isFinanceiroActive
+                          ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                          : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                      }`}
+                      onClick={() => {
+                        if (isCompactSidebar) {
+                          navigate('/financeiro')
+                          setMobileMenuOpen(false)
+                        } else {
+                          setFinanceiroFolderOpen(!financeiroFolderOpen)
+                        }
+                      }}
+                      title={isCompactSidebar ? 'Módulo Financeiro' : undefined}
+                    >
+                      <div
+                        className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-3'}`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className={isCompactSidebar ? 'hidden' : ''}>Financeiro</span>
+                      </div>
+                      {!isCompactSidebar && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setFinanceiroFolderOpen(!financeiroFolderOpen)
+                            }}
+                            className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                          >
+                            {financeiroFolderOpen ? (
+                              <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Subitens / Pasta Financeiro */}
+                    {!isCompactSidebar && financeiroFolderOpen && (
+                      <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                        <NavLink
+                          to="/financeiro"
+                          end
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={({ isActive }) =>
+                            `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                            }`
+                          }
+                        >
+                          <DollarSign className="h-3.5 w-3.5 shrink-0" />
+                          <span>Contas & Caixa</span>
+                        </NavLink>
+
+                        <NavLink
+                          to="/financeiro/analise-credito"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={({ isActive }) =>
+                            `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                            }`
+                          }
+                        >
+                          <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                          <span>Análise de Crédito</span>
+                        </NavLink>
+                      </div>
+                    )}
+                  </div>
+                )
+              }
+
               return (
                 <NavLink
                   key={item.path}
