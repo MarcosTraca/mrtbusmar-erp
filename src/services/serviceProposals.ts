@@ -550,6 +550,53 @@ export async function addProposalInternalComment(
   return updatedComments
 }
 
+export async function duplicateServiceProposal(
+  sourceProposal: ServiceProposalModel,
+  responsibleName?: string,
+): Promise<ServiceProposalModel> {
+  const currentYear = new Date().getFullYear()
+  const nextNum = await getNextProposalNumber(currentYear)
+
+  const items = parseProposalItems(sourceProposal.items)
+  const installments = parseProposalInstallments(sourceProposal.installments_data)
+  const attachments = parseProposalAttachments(sourceProposal.attachments_data)
+  const internalComments = parseProposalInternalComments(sourceProposal.internal_comments)
+
+  const newPayload: Partial<ServiceProposalModel> = {
+    number: nextNum.number,
+    proposal_seq: nextNum.seq,
+    proposal_year: nextNum.year,
+    client: sourceProposal.client,
+    status: 'rascunho',
+    commercial_status: 'Em Elaboração',
+    service_type: sourceProposal.service_type || 'Corte a Laser',
+    ref_order_number: '',
+    execution_deadline: sourceProposal.execution_deadline || '02 a 04 dias úteis',
+    issue_date: new Date().toISOString(),
+    valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
+    payment_term: sourceProposal.payment_term || 'À vista',
+    authorization_status: sourceProposal.authorization_status || 'Pendente',
+    order_responsible: sourceProposal.order_responsible || '',
+    purchase_order_number: sourceProposal.purchase_order_number || '',
+    requester_name: sourceProposal.requester_name || '',
+    requester_contact: '',
+    requester_phone: sourceProposal.requester_phone || '',
+    requester_email: sourceProposal.requester_email || '',
+    invoice_number: '',
+    invoice_type: sourceProposal.invoice_type || '',
+    frete: sourceProposal.frete || 'FOB',
+    items: items.map((it) => ({ ...it })),
+    total: sourceProposal.total || 0,
+    installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
+    attachments_data: attachments.map((att) => ({ ...att })),
+    internal_comments: internalComments.map((c) => ({ ...c })),
+    notes: sourceProposal.notes || '',
+    responsible: responsibleName || 'Comercial',
+  }
+
+  return await createServiceProposal(newPayload)
+}
+
 export async function deleteServiceProposal(id: string): Promise<boolean> {
   return await pb.collection('service_proposals').delete(id)
 }
@@ -584,10 +631,22 @@ export function buildProposalMessageBody(
   const itemsText =
     items.length > 0
       ? items
-          .map(
-            (it, idx) =>
-              `  ${idx + 1}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × R$ ${Number(it.unitPrice).toFixed(2)} = R$ ${Number(it.subtotal).toFixed(2)}`,
-          )
+          .map((it, idx) => {
+            const itemNum = String(idx + 1).padStart(2, '0')
+            const unitPrice = Number(it.unitPrice || 0).toLocaleString('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+            const subtotal = Number(it.subtotal || 0).toLocaleString('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+            return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = ${subtotal}`
+          })
           .join('\n')
       : '  • Serviços sob medida de corte e dobra industrial.'
 
@@ -597,7 +656,11 @@ export function buildProposalMessageBody(
   })
 
   const validUntilStr = proposal.valid_until
-    ? new Date(proposal.valid_until).toLocaleDateString('pt-BR')
+    ? new Date(proposal.valid_until).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
     : 'Conforme proposta'
 
   const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'

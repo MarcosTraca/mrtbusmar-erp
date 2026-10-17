@@ -1,6 +1,7 @@
 import React, { forwardRef } from 'react'
 import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
+import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import {
   parseProposalItems,
   parseProposalInstallments,
@@ -27,8 +28,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const client = order.expand?.client
 
     const formattedDate = order.issue_date
-      ? new Date(order.issue_date).toLocaleDateString('pt-BR')
-      : new Date().toLocaleDateString('pt-BR')
+      ? formatDate2Digits(order.issue_date)
+      : formatDate2Digits(new Date())
 
     const officialNumber = formatOrderOfficialNumber(
       order.number,
@@ -195,7 +196,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     className="border-b border-gray-200 odd:bg-white even:bg-gray-50/50"
                   >
                     <td className="py-1.5 px-2 border-r border-gray-200 text-center text-gray-600 font-mono">
-                      {idx + 1}
+                      {String(idx + 1).padStart(2, '0')}
                     </td>
                     <td className="py-1.5 px-3 border-r border-gray-200 font-medium">
                       {item.name}
@@ -206,16 +207,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     {!hidePrices && (
                       <>
                         <td className="py-1.5 px-2 border-r border-gray-200 text-right font-mono">
-                          {item.unitPrice?.toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                          })}
+                          {formatCurrencyBRL(item.unitPrice)}
                         </td>
                         <td className="py-1.5 px-2 text-right font-mono font-bold text-gray-900">
-                          {item.subtotal?.toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                          })}
+                          {formatCurrencyBRL(item.subtotal)}
                         </td>
                       </>
                     )}
@@ -230,10 +225,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     Valor Total da OS:
                   </td>
                   <td className="py-2 px-2 text-right font-mono text-emerald-900 text-sm">
-                    {(order.total || 0).toLocaleString('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                    })}
+                    {formatCurrencyBRL(order.total || 0)}
                   </td>
                 </tr>
               </tfoot>
@@ -261,17 +253,14 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 <tbody className="divide-y divide-gray-100">
                   {installments.map((inst, i) => (
                     <tr key={i} className="even:bg-gray-50/40">
-                      <td className="py-1 px-3 font-medium text-gray-800">{inst.label}</td>
+                      <td className="py-1 px-3 font-medium text-gray-800 font-mono">
+                        {inst.label}
+                      </td>
                       <td className="py-1 px-3 font-mono text-gray-600">
-                        {inst.dueDate
-                          ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
-                          : 'À vista'}
+                        {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
                       </td>
                       <td className="py-1 px-3 text-right font-mono font-bold text-gray-900">
-                        {inst.amount.toLocaleString('pt-BR', {
-                          style: 'currency',
-                          currency: 'BRL',
-                        })}
+                        {formatCurrencyBRL(inst.amount)}
                       </td>
                       <td className="py-1 px-3 text-center">
                         <span className="px-1.5 py-0.2 rounded text-[9px] bg-gray-100 font-bold">
@@ -280,8 +269,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                       </td>
                       <td className="py-1 px-3 text-gray-700">
                         {installments.length > 1
-                          ? `Recibo da Parcela (${inst.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
-                          : `Recibo Total (${(order.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`}
+                          ? `Recibo da Parcela (${formatCurrencyBRL(inst.amount)})`
+                          : `Recibo Total (${formatCurrencyBRL(order.total || 0)})`}
                       </td>
                     </tr>
                   ))}

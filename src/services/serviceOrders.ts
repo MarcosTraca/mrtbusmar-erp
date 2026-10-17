@@ -416,26 +416,36 @@ export function buildOrderFinishedMessageBody(
   const itemsList =
     normalizedItems.length > 0
       ? normalizedItems
-          .map(
-            (it, i) =>
-              `  ${i + 1}. ${it.name || 'Item'} (${it.quantity || 1} un)${
-                it.subtotal
-                  ? ` - ${it.subtotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
-                  : ''
-              }`,
-          )
+          .map((it, i) => {
+            const itemNum = String(i + 1).padStart(2, '0')
+            const subtotalStr = it.subtotal
+              ? ` - ${Number(it.subtotal).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
+              : ''
+            return `  ${itemNum}. ${it.name || 'Item'} (${it.quantity || 1} un)${subtotalStr}`
+          })
           .join('\n')
       : '  • Serviços de corte e dobra de chapas metálicas'
 
   const formattedDeadline = order.execution_deadline
     ? order.execution_deadline
     : order.due_date
-      ? new Date(order.due_date).toLocaleDateString('pt-BR')
+      ? new Date(order.due_date).toLocaleDateString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })
       : 'Disponível imediatamente'
 
-  const formattedTotal = (order.total || 0).toLocaleString('pt-BR', {
+  const formattedTotal = Number(order.total || 0).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   })
 
   const subject = `Conclusão da Ordem de Serviço ${officialNum} - MRT Busmar`

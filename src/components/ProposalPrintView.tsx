@@ -10,6 +10,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -36,24 +37,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       proposal.proposal_year,
     )
 
-    const formatDateBR = (iso?: string) => {
-      if (!iso) return '-'
-      try {
-        const parts = iso.split('T')[0].split('-')
-        if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
-        return new Date(iso).toLocaleDateString('pt-BR')
-      } catch {
-        return iso
-      }
-    }
+    const formatDateBR = (iso?: string) => formatDate2Digits(iso)
 
-    const formatBRL = (val?: number) =>
-      (val || 0).toLocaleString('pt-BR', {
-        style: 'currency',
-        currency: 'BRL',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
+    const formatBRL = (val?: number) => formatCurrencyBRL(val)
 
     const formatQty = (val?: number) => {
       const num = val || 0

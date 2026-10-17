@@ -29,6 +29,7 @@ import {
   Lock,
   UserCheck,
 } from 'lucide-react'
+import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -457,9 +458,12 @@ export default function PropostaForm() {
           ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
           : partAmount
 
+      const partNum = String(idx + 1).padStart(2, '0')
+      const totalParts = String(count).padStart(2, '0')
+
       return {
         number: idx + 1,
-        label: `Parcela ${idx + 1} de ${count}`,
+        label: `Parcela ${partNum} de ${totalParts}`,
         discount: 0,
         amount: currentAmount,
         dueDate: d.toISOString().slice(0, 10),
@@ -1594,7 +1598,7 @@ export default function PropostaForm() {
             </div>
           </div>
 
-          {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) */}
+          {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) - sem cargo e sem contato */}
           <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
             <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
               <div className="flex items-center gap-2">
@@ -1604,11 +1608,11 @@ export default function PropostaForm() {
                 </h3>
               </div>
               <span className="text-[10px] text-[#6E7A68]">
-                Dados da pessoa/contato que solicitou o orçamento na empresa cliente
+                Dados da pessoa que solicitou o orçamento na empresa cliente
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="req_name" className="text-xs font-semibold text-[#22301E]">
                   Nome do Solicitante
@@ -1619,20 +1623,6 @@ export default function PropostaForm() {
                   placeholder="Ex.: Carlos Eduardo"
                   value={requesterName}
                   onChange={(e) => setRequesterName(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="req_contact" className="text-xs font-semibold text-[#22301E]">
-                  Cargo / Departamento / Contato
-                </Label>
-                <Input
-                  id="req_contact"
-                  type="text"
-                  placeholder="Ex.: Compras / Manutenção"
-                  value={requesterContact}
-                  onChange={(e) => setRequesterContact(e.target.value)}
                   className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
                 />
               </div>
@@ -1750,7 +1740,8 @@ export default function PropostaForm() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
-                    <th className="py-3.5 px-4 w-[48%]">Descrição do Item / Serviço</th>
+                    <th className="py-3.5 px-3 w-12 text-center">Item</th>
+                    <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
                     <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
                     <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
                     <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
@@ -1760,7 +1751,7 @@ export default function PropostaForm() {
                 <tbody className="divide-y divide-[#F0F5EE]">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-[#6E7A68]">
+                      <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
                         Nenhum item inserido. Clique em "+ Inserir Item" para adicionar peças ou
                         serviços.
                       </td>
@@ -1768,6 +1759,9 @@ export default function PropostaForm() {
                   ) : (
                     items.map((item, index) => (
                       <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
+                        <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                          {String(index + 1).padStart(2, '0')}
+                        </td>
                         <td className="py-3 px-4">
                           <div className="space-y-2">
                             <Input
@@ -1946,19 +1940,14 @@ export default function PropostaForm() {
                   <tbody className="divide-y divide-[#F0F5EE]">
                     {installments.map((inst, idx) => (
                       <tr key={idx} className="hover:bg-[#FAFCF9]">
-                        <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
+                        <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
+                          {inst.label}
+                        </td>
                         <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                          {inst.dueDate
-                            ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
-                            : 'À vista'}
+                          {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                          {inst.amount.toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
+                          {formatCurrencyBRL(inst.amount)}
                         </td>
                         <td className="py-2.5 px-4 text-center">
                           <span
@@ -2304,7 +2293,7 @@ export default function PropostaForm() {
                         )}
                       </div>
                       <span className="text-[10px] text-[#6E7A68] font-mono">
-                        {comm.created_at ? new Date(comm.created_at).toLocaleString('pt-BR') : ''}
+                        {comm.created_at ? formatDateTime2Digits(comm.created_at) : ''}
                       </span>
                     </div>
                     <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
@@ -2378,7 +2367,7 @@ export default function PropostaForm() {
                   <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
                   {ratingDate && (
                     <span className="text-[11px] text-[#6E7A68]">
-                      em {new Date(ratingDate).toLocaleDateString('pt-BR')}
+                      em {formatDate2Digits(ratingDate)}
                     </span>
                   )}
                 </div>

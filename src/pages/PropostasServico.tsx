@@ -8,6 +8,8 @@ import {
   Clock,
   Trash2,
   Edit2,
+  Eye,
+  Copy,
   Calendar,
   Building,
   Loader2,
@@ -41,6 +43,7 @@ import {
   createServiceProposal,
   updateServiceProposal,
   deleteServiceProposal,
+  duplicateServiceProposal,
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
   parseProposalItems,
@@ -48,6 +51,7 @@ import {
   type ServiceProposalModel,
   type ServiceProposalStatus,
 } from '@/services/serviceProposals'
+import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
@@ -92,6 +96,46 @@ export default function PropostasServico() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [proposalToDelete, setProposalToDelete] = useState<ServiceProposalModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Estado de duplicação pela listagem
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
+
+  const handleDuplicateFromList = async (prop: ServiceProposalModel) => {
+    if (!canAdd) {
+      toast({
+        title: 'Sem permissão',
+        description: 'Você não tem permissão para duplicar propostas.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setDuplicatingId(prop.id)
+    try {
+      const duplicated = await duplicateServiceProposal(
+        prop,
+        user?.name || user?.email || 'Comercial',
+      )
+      toast({
+        title: 'Proposta duplicada!',
+        description: `Nova proposta ${formatProposalOfficialNumber(
+          duplicated.number,
+          duplicated.proposal_seq,
+          duplicated.proposal_year,
+        )} gerada com sucesso. Redirecionando...`,
+      })
+      navigate(`/propostas/${duplicated.id}`)
+    } catch (err: any) {
+      console.error('Erro ao duplicar proposta:', err)
+      toast({
+        title: 'Erro ao duplicar',
+        description: err?.message || 'Falha ao duplicar a proposta de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
 
   const loadData = async () => {
     try {
@@ -242,22 +286,8 @@ export default function PropostasServico() {
     window.location.href = mailUrl
   }
 
-  const formatBRL = (val?: number) =>
-    (val || 0).toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-'
-    try {
-      return new Date(dateStr).toLocaleDateString('pt-BR')
-    } catch {
-      return dateStr
-    }
-  }
+  const formatBRL = (val?: number) => formatCurrencyBRL(val)
+  const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -385,18 +415,19 @@ export default function PropostasServico() {
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
                 {proposals.map((prop) => (
-                  <tr key={prop.id} className="hover:bg-[#F9FCF8] transition-colors">
+                  <tr
+                    key={prop.id}
+                    onClick={() => navigate(`/propostas/${prop.id}`)}
+                    className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
+                  >
                     <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">
-                      <Link
-                        to={`/propostas/${prop.id}`}
-                        className="hover:underline flex items-center gap-1.5"
-                      >
+                      <span className="flex items-center gap-1.5 hover:underline">
                         {formatProposalOfficialNumber(
                           prop.number,
                           prop.proposal_seq,
                           prop.proposal_year,
                         )}
-                      </Link>
+                      </span>
                       <div className="flex items-center gap-1.5 pt-0.5">
                         {prop.service_type && (
                           <span className="text-[10px] font-normal text-[#6E7A68]">
@@ -419,7 +450,7 @@ export default function PropostasServico() {
                       )}
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
                       {prop.expand?.client ? (
                         <Link
                           to={`/clientes/${prop.expand.client.id}`}
@@ -455,12 +486,46 @@ export default function PropostasServico() {
 
                     <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(prop.status)}</td>
 
-                    <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap">
+                    <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap font-mono">
                       {canViewValues ? formatBRL(prop.total) : '—'}
                     </td>
 
-                    <td className="py-4 px-6 text-right whitespace-nowrap">
+                    <td
+                      className="py-4 px-6 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Botão Ver (visualiza / abre na rota /propostas/:id) */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate(`/propostas/${prop.id}`)}
+                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
+                          title="Ver detalhes da proposta de serviço"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          Ver
+                        </Button>
+
+                        {/* Botão Duplicar (duplica proposta com cópia de itens, parcelas, anexos...) */}
+                        {canAdd && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={duplicatingId === prop.id}
+                            onClick={() => handleDuplicateFromList(prop)}
+                            className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
+                            title="Duplicar proposta com novo número sequencial do ano corrente"
+                          >
+                            {duplicatingId === prop.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3F6B37]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5 text-[#3F6B37]" />
+                            )}
+                            Duplicar
+                          </Button>
+                        )}
+
                         {/* Editar em tela cheia */}
                         <Link to={`/propostas/${prop.id}`}>
                           <Button
