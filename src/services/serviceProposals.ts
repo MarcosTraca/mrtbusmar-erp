@@ -58,9 +58,19 @@ export const INVOICE_TYPES = [
   'Simples Remessa',
 ] as const
 
+export interface ItemValueComposition {
+  itemId?: string // index ou id de correlação do item
+  itemIndex?: number
+  itemName?: string
+  materialValue?: number
+  serviceValues?: { [serviceName: string]: number }
+}
+
 export interface ValueCompositionData {
   materialValue?: number
   serviceValues?: { [serviceName: string]: number }
+  itemsComposition?: ItemValueComposition[]
+  hiddenServices?: boolean
 }
 
 export interface ServiceProposalModel extends RecordModel {

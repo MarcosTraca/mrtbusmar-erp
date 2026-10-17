@@ -30,6 +30,9 @@ import {
   UserCheck,
   Download,
   ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -249,15 +252,141 @@ export default function PropostaForm() {
   }, [items])
 
   // 3.1 Composição de Valores (Material e Serviços)
+  // Estado para armazenar composição por item:
+  // cada item possui { materialValue: number, serviceValues: { [serviceName: string]: number } }
+  const [itemsCostComposition, setItemsCostComposition] = useState<
+    Array<{
+      materialValue?: number
+      serviceValues?: { [serviceName: string]: number }
+    }>
+  >([])
+
+  // Estado geral / fallback de material e serviços (compatibilidade e totais manuais)
   const [materialCost, setMaterialCost] = useState<number>(0)
   const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
 
-  // Subtotal dos serviços da composição de valores
-  const totalServicesCost = useMemo(() => {
+  // Controle de ocultar/expandir lista de serviços da composição (Requisito 3)
+  const [hideServicesList, setHideServicesList] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        return sessionStorage.getItem('proposta_hide_services') === '1'
+      } catch {
+        return false
+      }
+    }
+    return false
+  })
+
+  const toggleHideServicesList = () => {
+    setHideServicesList((prev) => {
+      const next = !prev
+      try {
+        sessionStorage.setItem('proposta_hide_services', next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  // Sincroniza itemsCostComposition com a quantidade de items
+  useEffect(() => {
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      if (copy.length < items.length) {
+        for (let i = copy.length; i < items.length; i++) {
+          copy.push({ materialValue: 0, serviceValues: {} })
+        }
+      } else if (copy.length > items.length) {
+        copy.splice(items.length)
+      }
+      return copy
+    })
+  }, [items.length])
+
+  // Helper para atualizar custo de material de um item específico
+  const handleUpdateItemMaterial = (itemIdx: number, val: number) => {
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      while (copy.length <= itemIdx) {
+        copy.push({ materialValue: 0, serviceValues: {} })
+      }
+      copy[itemIdx] = {
+        ...copy[itemIdx],
+        materialValue: val,
+      }
+      return copy
+    })
+  }
+
+  // Helper para atualizar custo de serviço de um item específico
+  const handleUpdateItemService = (itemIdx: number, serviceName: string, val: number) => {
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      while (copy.length <= itemIdx) {
+        copy.push({ materialValue: 0, serviceValues: {} })
+      }
+      const curItem = copy[itemIdx] || { materialValue: 0, serviceValues: {} }
+      copy[itemIdx] = {
+        ...curItem,
+        serviceValues: {
+          ...(curItem.serviceValues || {}),
+          [serviceName]: val,
+        },
+      }
+      return copy
+    })
+  }
+
+  // Subtotais por item e totais gerais consolidados
+  const itemCompositionTotals = useMemo(() => {
+    return items.map((it, idx) => {
+      const comp = itemsCostComposition[idx] || {}
+      const itMat = Number(comp.materialValue) || 0
+      const descTypes = (it.description || '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+
+      const svcVals = comp.serviceValues || {}
+      const itSvcTotal = descTypes.reduce((acc, sName) => {
+        return acc + (Number(svcVals[sName]) || 0)
+      }, 0)
+      const itTotal = itMat + itSvcTotal
+
+      return {
+        itemIndex: idx,
+        itemName: it.name || `Item ${formatZeroPad(idx + 1, 2)}`,
+        services: descTypes,
+        materialValue: itMat,
+        serviceValues: svcVals,
+        servicesTotal: itSvcTotal,
+        total: itTotal,
+      }
+    })
+  }, [items, itemsCostComposition])
+
+  // Somatório geral de materiais e de serviços somando todos os itens
+  const totalMaterialSum = useMemo(() => {
+    const fromItems = itemCompositionTotals.reduce((acc, curr) => acc + curr.materialValue, 0)
+    return fromItems > 0 || itemCompositionTotals.length > 0 ? fromItems : materialCost
+  }, [itemCompositionTotals, materialCost])
+
+  const totalServicesSum = useMemo(() => {
+    const fromItems = itemCompositionTotals.reduce((acc, curr) => acc + curr.servicesTotal, 0)
+    if (fromItems > 0 || itemCompositionTotals.length > 0) return fromItems
     return selectedDistinctServices.reduce((acc, sName) => {
       return acc + (Number(serviceCosts[sName]) || 0)
     }, 0)
-  }, [selectedDistinctServices, serviceCosts])
+  }, [itemCompositionTotals, selectedDistinctServices, serviceCosts])
+
+  // Total geral da composição (Serviços + Material)
+  const totalCompositionSum = useMemo(() => {
+    return Math.round((totalMaterialSum + totalServicesSum) * 100) / 100
+  }, [totalMaterialSum, totalServicesSum])
+
+  // Subtotal dos serviços da composição de valores (legado/fallback)
+  const totalServicesCost = totalServicesSum
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
@@ -357,15 +486,49 @@ export default function PropostaForm() {
                 compData = JSON.parse(compData)
               }
               if (compData && typeof compData === 'object') {
-                setMaterialCost(Number(compData.materialValue) || 0)
-                setServiceCosts(compData.serviceValues || {})
+                const legacyMat = Number(compData.materialValue) || 0
+                const legacyServices =
+                  compData.serviceValues && typeof compData.serviceValues === 'object'
+                    ? compData.serviceValues
+                    : {}
+                setMaterialCost(legacyMat)
+                setServiceCosts(legacyServices)
+
+                if (
+                  Array.isArray(compData.itemsComposition) &&
+                  compData.itemsComposition.length > 0
+                ) {
+                  setItemsCostComposition(
+                    compData.itemsComposition.map((ic: any) => ({
+                      materialValue: Number(ic.materialValue) || 0,
+                      serviceValues:
+                        ic.serviceValues && typeof ic.serviceValues === 'object'
+                          ? ic.serviceValues
+                          : {},
+                    })),
+                  )
+                } else {
+                  // Se só havia os dados planos globais legados, aloca no primeiro item para preenchimento consistente
+                  setItemsCostComposition([
+                    {
+                      materialValue: legacyMat,
+                      serviceValues: legacyServices,
+                    },
+                  ])
+                }
+
+                if (typeof compData.hiddenServices === 'boolean') {
+                  setHideServicesList(compData.hiddenServices)
+                }
               } else {
                 setMaterialCost(0)
                 setServiceCosts({})
+                setItemsCostComposition([])
               }
             } catch {
               setMaterialCost(0)
               setServiceCosts({})
+              setItemsCostComposition([])
             }
 
             // Avaliação
@@ -770,8 +933,16 @@ export default function PropostaForm() {
         attachments_data: allAttachments,
         internal_comments: internalComments,
         value_composition: {
-          materialValue: materialCost,
+          materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
+          itemsComposition: items.map((it, idx) => ({
+            itemId: it.itemId || `item-${idx}`,
+            itemIndex: idx,
+            itemName: it.name || `Item ${formatZeroPad(idx + 1, 2)}`,
+            materialValue: Number(itemsCostComposition[idx]?.materialValue) || 0,
+            serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+          })),
+          hiddenServices: hideServicesList,
         },
         notes,
         responsible: user?.name || user?.email || 'Comercial',
@@ -898,8 +1069,16 @@ export default function PropostaForm() {
         attachments_data: allAttachments,
         internal_comments: internalComments,
         value_composition: {
-          materialValue: materialCost,
+          materialValue: totalMaterialSum,
           serviceValues: serviceCosts,
+          itemsComposition: items.map((it, idx) => ({
+            itemId: it.itemId || `item-${idx}`,
+            itemIndex: idx,
+            itemName: it.name || `Item ${formatZeroPad(idx + 1, 2)}`,
+            materialValue: Number(itemsCostComposition[idx]?.materialValue) || 0,
+            serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+          })),
+          hiddenServices: hideServicesList,
         },
         notes: notes.trim(),
         responsible: user?.name || user?.email || 'Comercial',
@@ -2035,12 +2214,12 @@ export default function PropostaForm() {
                                         </Button>
                                       </PopoverTrigger>
                                       <PopoverContent
-                                        className="w-64 p-2 rounded-2xl border-[#DCE8D6] shadow-lg max-h-72 overflow-y-auto z-50 bg-white"
+                                        className="w-auto max-w-[95vw] sm:max-w-none p-2.5 rounded-2xl border-[#DCE8D6] shadow-xl max-h-80 overflow-y-auto z-50 bg-white"
                                         align="end"
                                       >
-                                        <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-1 flex items-center justify-between">
-                                          <span className="text-[11px] font-bold text-[#22301E]">
-                                            Tipos de Serviço
+                                        <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
+                                          <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
+                                            Tipos de Serviço (Grid 4 colunas)
                                           </span>
                                           <Link
                                             to="/tipos-producao"
@@ -2050,7 +2229,8 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        <div className="space-y-1">
+                                        {/* Grid fixo de 4 colunas por linha: quebra sempre no 5º item */}
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
                                               .split(';')
@@ -2062,16 +2242,23 @@ export default function PropostaForm() {
                                             return (
                                               <label
                                                 key={svcName}
-                                                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#F4F8F2] cursor-pointer text-xs transition-colors"
+                                                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
+                                                  isChecked
+                                                    ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
+                                                    : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
+                                                }`}
                                               >
                                                 <Checkbox
                                                   checked={isChecked}
                                                   onCheckedChange={() =>
                                                     handleToggleItemServiceType(index, svcName)
                                                   }
-                                                  className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                                                  className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
                                                 />
-                                                <span className="text-xs text-[#22301E] select-none font-medium">
+                                                <span
+                                                  className="truncate text-[11px] whitespace-nowrap"
+                                                  title={svcName}
+                                                >
                                                   {svcName}
                                                 </span>
                                               </label>
@@ -2153,130 +2340,266 @@ export default function PropostaForm() {
             </div>
           </div>
 
-          {/* CARD 3.1: COMPOSIÇÃO DE VALORES (MATERIAL E SERVIÇOS SELECIONADOS NA DESCRIÇÃO) */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5">
-            <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+          {/* CARD 3.1: COMPOSIÇÃO DE VALORES (POR ITEM + MATERIAL + SERVIÇOS SELECIONADOS NA DESCRIÇÃO) */}
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.05)] space-y-3">
+            <div className="border-b border-[#EDF4E9] pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-serif italic font-bold text-base text-[#22301E] flex items-center gap-2">
                   <span>3.1 — Composição de Valores</span>
-                  <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-full not-italic">
+                  <span className="text-[10px] font-sans font-semibold uppercase tracking-wider text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-full not-italic">
                     Interno
                   </span>
                 </h2>
-                <p className="text-xs text-[#6E7A68]">
-                  Detalhamento de custos de material e dos tipos de serviço selecionados na
-                  descrição dos itens
-                </p>
+                <span className="text-[10px] text-[#6E7A68] italic">
+                  (Não exibido na impressão nem no link do cliente)
+                </span>
               </div>
-              <span className="text-[11px] text-[#6E7A68] italic">
-                * Não exibido na impressão nem no link do cliente
-              </span>
+
+              {/* Botão Ocultar / Exibir Serviços (Requisito 3) */}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleHideServicesList}
+                  className="h-7 px-2.5 rounded-lg border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5"
+                  title="Recolhe ou expande a lista de tipos de serviço na composição"
+                >
+                  {hideServicesList ? (
+                    <>
+                      <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                      <span>EXIBIR SERVIÇOS</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="h-3.5 w-3.5 text-[#6E7A68]" />
+                      <span>OCULTAR SERVIÇOS</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
-            <div className="space-y-3">
-              {/* Linha inicial obrigatória: MATERIAL - R$ */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8C51] shrink-0" />
-                  <span className="font-bold text-xs uppercase tracking-wider text-[#22301E]">
-                    MATERIAL - R$
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 sm:w-64">
-                  <span className="text-xs font-semibold text-[#556350]">R$</span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0,00"
-                    value={materialCost === 0 ? '' : materialCost}
-                    onChange={(e) => {
-                      const val =
-                        e.target.value === ''
-                          ? 0
-                          : parseFloat(e.target.value.replace(',', '.')) || 0
-                      setMaterialCost(val)
-                    }}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
-                  />
-                </div>
+            {/* Composição por Item (Requisito 4) */}
+            {items.length === 0 ? (
+              <div className="p-3 rounded-xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+                Adicione itens no item 3 acima para detalhar a composição de valores por item.
               </div>
+            ) : (
+              <div className="space-y-2.5">
+                {items.map((item, itemIdx) => {
+                  const comp = itemsCostComposition[itemIdx] || {
+                    materialValue: 0,
+                    serviceValues: {},
+                  }
+                  const itemServices = (item.description || '')
+                    .split(';')
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                  const itemMatVal = comp.materialValue ?? 0
+                  const itemSvcTotal = itemServices.reduce((acc, sName) => {
+                    return acc + (Number(comp.serviceValues?.[sName]) || 0)
+                  }, 0)
+                  const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
+                  const itemProposalSubtotal = Number(item.subtotal) || 0
+                  const hasDifference = Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
 
-              {/* Lista dos tipos de serviços extraídos da descrição dos serviços prestados */}
-              {selectedDistinctServices.length === 0 ? (
-                <div className="p-4 rounded-2xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center">
-                  <p className="text-xs text-[#6E7A68]">
-                    Nenhum tipo de serviço selecionado na Descrição dos Serviços Prestados acima.
-                    Clique em <strong>Tipo de Serviço</strong> ao lado da descrição para selecionar
-                    (ex: Corte a Laser, Dobra CNC, Solda Laser).
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {selectedDistinctServices.map((serviceName) => {
-                    const currentVal = serviceCosts[serviceName] ?? 0
-                    return (
-                      <div
-                        key={serviceName}
-                        className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#E3EDE0] hover:border-[#8FB887] transition-colors"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-[#3F6B37]">- R$</span>
-                          <span className="font-medium text-xs text-[#22301E]">{serviceName}</span>
+                  return (
+                    <div
+                      key={itemIdx}
+                      className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
+                    >
+                      {/* Cabeçalho do agrupamento: Item - Descrição do Item */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-[11px] bg-[#E8F5E9] text-[#2E7D32] px-2 py-0.5 rounded-md shrink-0">
+                            Item {formatZeroPad(itemIdx + 1, 2)}
+                          </span>
+                          <span
+                            className="font-semibold text-xs text-[#22301E] truncate"
+                            title={item.name || 'Sem nome'}
+                          >
+                            {item.name || (
+                              <span className="italic text-gray-400">Item sem nome definido</span>
+                            )}
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 sm:w-64">
+                        <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
+                          <span className="text-[10px] text-[#6E7A68]">
+                            Subtotal do Item na Proposta:
+                          </span>
+                          <span className="font-bold text-[#22301E]">
+                            {formatCurrencyBRL(itemProposalSubtotal)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Material do Item */}
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#E3EDE0]">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-[#5B8C51] shrink-0" />
+                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#22301E]">
+                            MATERIAL
+                          </span>
+                          <span className="text-[10px] text-[#6E7A68]">
+                            (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 sm:w-56">
                           <span className="text-xs font-semibold text-[#556350]">R$</span>
                           <Input
                             type="number"
                             step="0.01"
                             min="0"
                             placeholder="0,00"
-                            value={currentVal === 0 ? '' : currentVal}
+                            value={itemMatVal === 0 ? '' : itemMatVal}
                             onChange={(e) => {
-                              const val =
-                                e.target.value === ''
-                                  ? 0
-                                  : parseFloat(e.target.value.replace(',', '.')) || 0
-                              setServiceCosts((prev) => ({
-                                ...prev,
-                                [serviceName]: val,
-                              }))
+                              const raw = e.target.value
+                              const val = raw === '' ? 0 : parseFloat(raw.replace(',', '.')) || 0
+                              handleUpdateItemMaterial(itemIdx, val)
                             }}
-                            className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-[#FCFDFC] focus:bg-white"
+                            className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
                           />
                         </div>
                       </div>
-                    )
-                  })}
-                </div>
-              )}
 
-              {/* Duas linhas de subtotal distintas ao final: Total Serviços e Material em separado */}
-              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#EDF4E9]">
-                <div className="p-3.5 rounded-2xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between">
+                      {/* Lista de Serviços do Item (visível apenas se hideServicesList for false) */}
+                      {!hideServicesList && (
+                        <div className="space-y-1.5 pl-1 sm:pl-2">
+                          {itemServices.length === 0 ? (
+                            <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#DCE8D6] text-[11px] text-[#6E7A68]">
+                              Nenhum tipo de serviço associado a este item. Clique em "Tipo de
+                              Serviço" na tabela acima para vincular.
+                            </div>
+                          ) : (
+                            itemServices.map((svcName) => {
+                              const curVal = comp.serviceValues?.[svcName] ?? 0
+                              return (
+                                <div
+                                  key={svcName}
+                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E8EFE5] hover:border-[#8FB887] transition-colors"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#8FB887] shrink-0" />
+                                    {/* Sem R$ junto da descrição do serviço (Requisito 2) */}
+                                    <span className="font-medium text-xs text-[#22301E]">
+                                      {svcName}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 sm:w-56">
+                                    <span className="text-xs font-semibold text-[#556350]">R$</span>
+                                    <Input
+                                      type="number"
+                                      step="0.01"
+                                      min="0"
+                                      placeholder="0,00"
+                                      value={curVal === 0 ? '' : curVal}
+                                      onChange={(e) => {
+                                        const raw = e.target.value
+                                        const val =
+                                          raw === '' ? 0 : parseFloat(raw.replace(',', '.')) || 0
+                                        handleUpdateItemService(itemIdx, svcName, val)
+                                      }}
+                                      className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-[#FCFDFC] focus:bg-white"
+                                    />
+                                  </div>
+                                </div>
+                              )
+                            })
+                          )}
+                        </div>
+                      )}
+
+                      {/* Total dado POR ITEM (Requisito 4: soma dos serviços + material do item) */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1.5 border-t border-[#E8EFE5] text-xs">
+                        <div className="flex items-center gap-2 text-[11px] text-[#556350]">
+                          <span>
+                            Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
+                            {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
+                            {formatCurrencyBRL(Number(itemMatVal) || 0)})
+                          </span>
+                          {hasDifference && (
+                            <span
+                              className="text-[10px] text-[#A66C06] bg-[#FFF8E6] px-1.5 py-0.5 rounded font-semibold"
+                              title="Diferença em relação ao subtotal do item"
+                            >
+                              Dif: {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono font-bold text-xs text-[#2E7D32]">
+                          Total Item {formatZeroPad(itemIdx + 1, 2)}:{' '}
+                          {formatCurrencyBRL(itemTotalCalculated)}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* REQUISITO 2 & REQUISITO 4: LAYOUT DO RODAPÉ DA COMPOSIÇÃO COM TOTAIS GERAIS
+                - MATERIAL com seu valor no lado ESQUERDO
+                - TOTAL DOS SERVIÇOS com seu valor no lado DIREITO
+                - Total Geral (Material + Serviços) DEVE ficar IGUAL ao Valor Total da Proposta
+            */}
+            <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* LADO ESQUERDO: MATERIAL (com seu valor) */}
+                <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] font-semibold text-[#556350] block">
-                      Total Serviços
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#22301E] block">
+                      MATERIAL
                     </span>
                     <span className="text-[10px] text-[#6E7A68]">
-                      Somatório dos serviços (sem material)
-                    </span>
-                  </div>
-                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                    Total Serviços - {formatCurrencyBRL(totalServicesCost)}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#556350] block">Material</span>
-                    <span className="text-[10px] text-[#6E7A68]">
-                      Custo de matéria-prima isolado
+                      Somatório de matéria-prima de todos os itens
                     </span>
                   </div>
                   <span className="font-mono font-bold text-sm text-[#22301E]">
-                    Material - {formatCurrencyBRL(materialCost)}
+                    {formatCurrencyBRL(totalMaterialSum)}
                   </span>
+                </div>
+
+                {/* LADO DIREITO: TOTAL DOS SERVIÇOS (com seu valor) */}
+                <div className="p-2.5 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#2E7D32] block">
+                      TOTAL DOS SERVIÇOS
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Somatório dos serviços de todos os itens
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                    {formatCurrencyBRL(totalServicesSum)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Bloco de Totais Gerais: Composição vs Valor Total da Proposta */}
+              <div className="p-2.5 rounded-xl bg-[#FCFDFC] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-[#22301E]">
+                    TOTAL GERAL (SERVIÇOS + MATERIAL):
+                  </span>
+                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                    {formatCurrencyBRL(totalCompositionSum)}
+                  </span>
+                  {Math.abs(totalCompositionSum - totalAmount) > 0.01 ? (
+                    <span className="text-[10px] font-semibold text-[#C76A5A] bg-[#FDF0EE] px-2 py-0.5 rounded-full border border-[#F6C6C0]">
+                      Diferença para o Total da Proposta:{' '}
+                      {formatCurrencyBRL(totalCompositionSum - totalAmount)}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full border border-[#A5D6A7]">
+                      ✓ Igual ao Total da Proposta ({formatCurrencyBRL(totalAmount)})
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-[11px] font-mono text-[#556350] flex items-center gap-1.5 self-end sm:self-auto">
+                  <span>Valor Total da Proposta:</span>
+                  <span className="font-bold text-[#22301E]">{formatCurrencyBRL(totalAmount)}</span>
                 </div>
               </div>
             </div>
