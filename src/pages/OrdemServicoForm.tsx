@@ -55,6 +55,13 @@ import {
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatDateTime2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
@@ -393,7 +400,7 @@ export function OrdemServicoForm() {
 
       return {
         number: idx + 1,
-        label: `Parcela ${idx + 1} de ${count}`,
+        label: formatInstallmentLabel(idx, count),
         discount: 0,
         amount: currentAmount,
         dueDate: d.toISOString().slice(0, 10),
@@ -935,7 +942,7 @@ export function OrdemServicoForm() {
                       .filter((p) => !clientId || p.client === clientId)
                       .map((p) => (
                         <option key={p.id} value={p.number}>
-                          {p.number} - R$ {p.total?.toFixed(2)}
+                          {p.number} - {formatCurrencyBRL(p.total)}
                         </option>
                       ))}
                   </select>
@@ -1249,7 +1256,8 @@ export function OrdemServicoForm() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
-                    <th className="py-3.5 px-4 w-[48%]">Descrição do Item / Serviço</th>
+                    <th className="py-3.5 px-3 w-12 text-center">Item</th>
+                    <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
                     <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
                     <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
                     <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
@@ -1259,13 +1267,16 @@ export function OrdemServicoForm() {
                 <tbody className="divide-y divide-[#F0F5EE]">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-[#6E7A68]">
+                      <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
                         Nenhum item inserido na OS. Clique em "+ Inserir Item".
                       </td>
                     </tr>
                   ) : (
                     items.map((item, index) => (
                       <tr key={index} className="hover:bg-[#FAFCF9] transition-colors">
+                        <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                          {formatZeroPad(index + 1, 2)}
+                        </td>
                         <td className="py-3 px-4">
                           <div className="space-y-1">
                             <Input
@@ -1288,7 +1299,7 @@ export function OrdemServicoForm() {
                                   <option value="">Selecione...</option>
                                   {catalogItems.map((ci) => (
                                     <option key={ci.id} value={ci.id}>
-                                      {ci.name} ({ci.unit}) - R$ {ci.price?.toFixed(2)}
+                                      {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
                                     </option>
                                   ))}
                                 </select>
@@ -1320,10 +1331,7 @@ export function OrdemServicoForm() {
                         </td>
 
                         <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
-                          {(item.subtotal || 0).toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                          })}
+                          {formatCurrencyBRL(item.subtotal)}
                         </td>
 
                         <td className="py-3 px-3 text-center">
@@ -1395,7 +1403,7 @@ export function OrdemServicoForm() {
               <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
                 <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
                 <span className="font-bold text-lg text-[#2E7D32] font-mono">
-                  {totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                  {formatCurrencyBRL(totalAmount)}
                 </span>
               </div>
             </div>
@@ -1431,22 +1439,19 @@ export function OrdemServicoForm() {
                       const isParcelado = !paymentDaysInfo.isCash && paymentDaysInfo.count > 1
                       const receiptVal = isParcelado ? inst.amount : totalAmount
                       const receiptLabel = isParcelado
-                        ? `Recibo da Parcela (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
-                        : `Recibo Total (${receiptVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})`
+                        ? `Recibo da Parcela (${formatCurrencyBRL(receiptVal)})`
+                        : `Recibo Total (${formatCurrencyBRL(receiptVal)})`
 
                       return (
                         <tr key={idx} className="hover:bg-[#FAFCF9]">
-                          <td className="py-2.5 px-4 font-semibold text-[#22301E]">{inst.label}</td>
+                          <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
+                            {inst.label}
+                          </td>
                           <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                            {inst.dueDate
-                              ? new Date(inst.dueDate).toLocaleDateString('pt-BR')
-                              : 'À vista'}
+                            {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                            {inst.amount.toLocaleString('pt-BR', {
-                              style: 'currency',
-                              currency: 'BRL',
-                            })}
+                            {formatCurrencyBRL(inst.amount)}
                           </td>
                           <td className="py-2.5 px-4 text-center">
                             <span

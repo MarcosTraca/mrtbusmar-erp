@@ -10,7 +10,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { formatCurrencyBRL, formatDate2Digits, formatZeroPad } from '@/lib/formatters'
 
 interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
@@ -208,8 +208,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               ) : (
                 items.map((it, idx) => (
                   <tr key={idx} className="border-b border-gray-200 align-top">
-                    <td className="border border-gray-300 p-2 text-center font-mono">
-                      {String(idx + 1).padStart(2, '0')}
+                    <td className="border border-gray-300 p-2 text-center font-mono font-bold">
+                      {formatZeroPad(idx + 1, 2)}
                     </td>
                     <td className="border border-gray-300 p-2">
                       <div className="font-semibold text-gray-900">{it.name}</div>

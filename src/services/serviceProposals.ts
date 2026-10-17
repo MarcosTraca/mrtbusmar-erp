@@ -1,6 +1,12 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 
 export type ServiceProposalStatus = 'rascunho' | 'enviada' | 'aceita' | 'recusada' | 'vencida'
 
@@ -632,35 +638,18 @@ export function buildProposalMessageBody(
     items.length > 0
       ? items
           .map((it, idx) => {
-            const itemNum = String(idx + 1).padStart(2, '0')
-            const unitPrice = Number(it.unitPrice || 0).toLocaleString('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
-            const subtotal = Number(it.subtotal || 0).toLocaleString('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })
+            const itemNum = formatZeroPad(idx + 1, 2)
+            const unitPrice = formatCurrencyBRL(it.unitPrice)
+            const subtotal = formatCurrencyBRL(it.subtotal)
             return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = ${subtotal}`
           })
           .join('\n')
       : '  • Serviços sob medida de corte e dobra industrial.'
 
-  const formattedTotal = Number(proposal.total || 0).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  })
+  const formattedTotal = formatCurrencyBRL(proposal.total)
 
   const validUntilStr = proposal.valid_until
-    ? new Date(proposal.valid_until).toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
+    ? formatDate2Digits(proposal.valid_until)
     : 'Conforme proposta'
 
   const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'

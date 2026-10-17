@@ -1,7 +1,12 @@
 import React, { forwardRef } from 'react'
 import type { ServiceOrderModel } from '@/services/serviceOrders'
 import { formatOrderOfficialNumber } from '@/services/serviceOrders'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 import {
   parseProposalItems,
   parseProposalInstallments,
@@ -195,8 +200,8 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     key={idx}
                     className="border-b border-gray-200 odd:bg-white even:bg-gray-50/50"
                   >
-                    <td className="py-1.5 px-2 border-r border-gray-200 text-center text-gray-600 font-mono">
-                      {String(idx + 1).padStart(2, '0')}
+                    <td className="py-1.5 px-2 border-r border-gray-200 text-center text-gray-600 font-mono font-bold">
+                      {formatZeroPad(idx + 1, 2)}
                     </td>
                     <td className="py-1.5 px-3 border-r border-gray-200 font-medium">
                       {item.name}
@@ -254,7 +259,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   {installments.map((inst, i) => (
                     <tr key={i} className="even:bg-gray-50/40">
                       <td className="py-1 px-3 font-medium text-gray-800 font-mono">
-                        {inst.label}
+                        {inst.label && inst.label.includes('Parcela') && installments.length > 1
+                          ? formatInstallmentLabel(i, installments.length)
+                          : inst.label}
                       </td>
                       <td className="py-1 px-3 font-mono text-gray-600">
                         {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}

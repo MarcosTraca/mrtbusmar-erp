@@ -29,7 +29,13 @@ import {
   Lock,
   UserCheck,
 } from 'lucide-react'
-import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatDateTime2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -458,12 +464,9 @@ export default function PropostaForm() {
           ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
           : partAmount
 
-      const partNum = String(idx + 1).padStart(2, '0')
-      const totalParts = String(count).padStart(2, '0')
-
       return {
         number: idx + 1,
-        label: `Parcela ${partNum} de ${totalParts}`,
+        label: formatInstallmentLabel(idx, count),
         discount: 0,
         amount: currentAmount,
         dueDate: d.toISOString().slice(0, 10),
@@ -1760,7 +1763,7 @@ export default function PropostaForm() {
                     items.map((item, index) => (
                       <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
                         <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
-                          {String(index + 1).padStart(2, '0')}
+                          {formatZeroPad(index + 1, 2)}
                         </td>
                         <td className="py-3 px-4">
                           <div className="space-y-2">
@@ -1806,11 +1809,7 @@ export default function PropostaForm() {
                                   <option value="">Selecione...</option>
                                   {catalogItems.map((ci) => (
                                     <option key={ci.id} value={ci.id}>
-                                      {ci.name} ({ci.unit}) - R${' '}
-                                      {(ci.price || 0).toLocaleString('pt-BR', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2,
-                                      })}
+                                      {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
                                     </option>
                                   ))}
                                 </select>
@@ -1842,12 +1841,7 @@ export default function PropostaForm() {
                         </td>
 
                         <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
-                          {(item.subtotal || 0).toLocaleString('pt-BR', {
-                            style: 'currency',
-                            currency: 'BRL',
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
+                          {formatCurrencyBRL(item.subtotal)}
                         </td>
 
                         <td className="py-3 px-3 text-center">
@@ -1992,12 +1986,7 @@ export default function PropostaForm() {
           <div className="sm:text-right">
             <span className="text-xs text-[#A5D6A7] block font-medium">Total Geral</span>
             <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-white drop-shadow-xs">
-              {totalAmount.toLocaleString('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+              {formatCurrencyBRL(totalAmount)}
             </span>
           </div>
         </div>
