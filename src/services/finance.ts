@@ -634,6 +634,7 @@ export function buildFinanceAttachmentMessage(
   category: FinanceAttachmentCategory,
   client?: ClientModel,
   collaboratorName: string = 'Financeiro MRT Busmar',
+  additionalNotes?: string,
 ): { subject: string; body: string; fileUrl: string } {
   const c = client || entry.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
@@ -654,6 +655,10 @@ export function buildFinanceAttachmentMessage(
 
   const subject = `Envio de Documento: ${category} - MRT Busmar (${entry.description || 'Financeiro'})`
 
+  const notesBlock = additionalNotes
+    ? `\n📝 *Observações / Envio Notas:*\n${additionalNotes}\n`
+    : ''
+
   const body =
     `Olá, *${clientName}*! Tudo bem?\n\n` +
     `Segue o arquivo referente ao documento financeiro da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
@@ -664,8 +669,9 @@ export function buildFinanceAttachmentMessage(
     (entry.order_number ? `🛠️ *OS/Pedido:* ${entry.order_number}\n` : '') +
     `💰 *Valor:* *${formattedAmount}*\n` +
     `🗓️ *Vencimento:* ${dueDateStr}\n\n` +
-    `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n\n` +
-    `Permanecemos à disposição caso precise de mais informações.\n\n` +
+    `🔗 *Clique no link abaixo para visualizar / baixar o anexo:*\n${fileUrl}\n` +
+    notesBlock +
+    `\nPermanecemos à disposição caso precise de mais informações.\n\n` +
     `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Depto. Financeiro: (21) 97993-0116`
 
   return { subject, body, fileUrl }
@@ -682,6 +688,7 @@ export function buildFinanceAttachmentWhatsAppUrl(
   category: FinanceAttachmentCategory,
   client?: ClientModel,
   collaboratorName?: string,
+  additionalNotes?: string,
 ): string | null {
   const c = client || entry.expand?.client
   if (!c) return null
@@ -693,7 +700,14 @@ export function buildFinanceAttachmentWhatsAppUrl(
   if (!cleanNumber) return null
 
   const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
-  const { body } = buildFinanceAttachmentMessage(entry, fileName, category, c, collaboratorName)
+  const { body } = buildFinanceAttachmentMessage(
+    entry,
+    fileName,
+    category,
+    c,
+    collaboratorName,
+    additionalNotes,
+  )
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
 }
@@ -708,6 +722,7 @@ export function buildFinanceAttachmentMailtoUrl(
   category: FinanceAttachmentCategory,
   client?: ClientModel,
   collaboratorName?: string,
+  additionalNotes?: string,
 ): string | null {
   const c = client || entry.expand?.client
   if (!c) return null
@@ -722,6 +737,7 @@ export function buildFinanceAttachmentMailtoUrl(
     category,
     c,
     collaboratorName,
+    additionalNotes,
   )
   const emailBody = body.replace(/\*/g, '')
 

@@ -1,10 +1,12 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 
+export type DocumentTextCategory = 'proposta' | 'whatsapp' | 'email' | 'avaliacao'
+
 export interface DocumentTextModel extends RecordModel {
   key: string
   title: string
-  category: 'proposta' | 'whatsapp' | 'email' | 'avaliacao'
+  category: DocumentTextCategory
   content: string
   description?: string
   company_phone?: string
@@ -80,6 +82,7 @@ export function renderDocumentTemplate(
     empresa?: string
     telefone?: string
     email?: string
+    tipo_producao?: string
   },
 ): string {
   let result = template || ''
@@ -87,15 +90,22 @@ export function renderDocumentTemplate(
   const vars: Record<string, string> = {
     colaborador: variables.colaborador || 'Equipe Comercial MRT Busmar',
     empresa: variables.empresa || 'MRT Busmar Corte e Dobra de Metais',
-    cliente: variables.cliente || 'Cliente',
+    cliente: variables.cliente || 'Cliente Demonstração Ltda',
     numero: variables.numero || 'PS nº 1/26',
     validade: variables.validade || '10 dias',
-    prazo: variables.prazo || 'A combinar',
-    condicao_pagamento: variables.condicao_pagamento || 'À vista',
-    itens: variables.itens || '',
-    total: variables.total || 'R$ 0,00',
-    observacoes: variables.observacoes || '',
-    link_avaliacao: variables.link_avaliacao || window.location.origin + '/avaliacao',
+    prazo: variables.prazo || '5 dias úteis',
+    condicao_pagamento: variables.condicao_pagamento || '28 dias (1x)',
+    itens:
+      variables.itens ||
+      '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
+    total: variables.total || 'R$ 2.200,00',
+    tipo_producao: variables.tipo_producao || 'Corte e Dobra',
+    observacoes: variables.observacoes || 'Material fornecido com certificado de usina.',
+    link_avaliacao:
+      variables.link_avaliacao ||
+      (typeof window !== 'undefined'
+        ? `${window.location.origin}/avaliacao/demo-123`
+        : 'https://mrtbusmar.com.br/avaliacao/demo-123'),
     telefone: variables.telefone || '(21) 97993-0116',
     email: variables.email || 'vendas@mrtbusmar.com.br',
   }

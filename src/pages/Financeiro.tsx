@@ -86,6 +86,7 @@ import {
   parseOrderInstallments,
 } from '@/services/serviceOrders'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
+import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
   formatCurrencyBRL,
   formatZeroPad,
@@ -206,6 +207,7 @@ export default function Financeiro() {
     fileName: string
     category: FinanceAttachmentCategory
   } | null>(null)
+  const [financeCustomNotes, setFinanceCustomNotes] = useState('')
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -1295,12 +1297,20 @@ export default function Financeiro() {
                                     <button
                                       type="button"
                                       disabled={!hasLinkedClient}
-                                      onClick={() => {
+                                      onClick={async () => {
                                         setSendAttachmentTarget({
                                           entry,
                                           fileName: attName,
                                           category: cat,
                                         })
+                                        try {
+                                          const notesDoc = await getDocumentTextByKey('envio_notas')
+                                          if (notesDoc?.content) {
+                                            setFinanceCustomNotes(notesDoc.content)
+                                          }
+                                        } catch {
+                                          /* intentionally ignored */
+                                        }
                                         setSendAttachmentModalOpen(true)
                                       }}
                                       title={
@@ -1933,6 +1943,7 @@ export default function Financeiro() {
                     sendAttachmentTarget.category,
                     client,
                     user?.name || 'Financeiro MRT Busmar',
+                    financeCustomNotes,
                   )
                 : null
 
@@ -1943,6 +1954,7 @@ export default function Financeiro() {
                     sendAttachmentTarget.category,
                     client,
                     user?.name || 'Financeiro MRT Busmar',
+                    financeCustomNotes,
                   )
                 : null
 

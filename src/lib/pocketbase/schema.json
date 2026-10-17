@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T16:28:40.815Z",
+  "generatedAt": "2026-10-17T17:31:46.184Z",
   "collections": [
     {
       "name": "users",
@@ -3283,6 +3283,77 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_suppliers_name ON suppliers (name)"]
+    },
+    {
+      "name": "banks",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "logo",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "bank_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "agency",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "account",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pix_key_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["CPF", "CNPJ", "Telefone", "E-mail", "Aleatória"]
+        },
+        {
+          "name": "pix_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_banks_name ON banks (name)"]
     }
   ]
 }

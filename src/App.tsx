@@ -44,6 +44,7 @@ import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
+import Bancos from '@/pages/Bancos'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import Busca from '@/pages/Busca'
@@ -110,9 +111,10 @@ function AppRoutes() {
             <Route path="/tipos-producao" element={<TiposProducao />} />
             <Route path="/status-comercial" element={<StatusComercial />} />
             <Route path="/minha-empresa" element={<MinhaEmpresa />} />
+            <Route path="/bancos" element={<Bancos />} />
             <Route path="/permissoes" element={<Permissoes />} />
             <Route path="/dizeres" element={<Dizeres />} />
-            <Route path="/grupos" element={<Grupos />} />
+            <Route path="/grupos" element={<Grupos />} />{' '}
             <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
             <Route path="/sugestoes-ideias" element={<SugestoesIdeias />} />
             <Route path="/linhas-whatsapp" element={<LinhasWhatsApp />} />

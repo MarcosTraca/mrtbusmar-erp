@@ -79,6 +79,7 @@ import {
   type ProposalInternalComment,
   downloadProposalAttachment,
 } from '@/services/serviceProposals'
+import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
 import { getClients, createClient, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -969,8 +970,8 @@ export default function PropostaForm() {
     }, 250)
   }
 
-  // Envio WhatsApp
-  const handleSendWhatsApp = () => {
+  // Envio WhatsApp unificado via dizer "envio_proposta"
+  const handleSendWhatsApp = async () => {
     if (!id || id === 'nova' || id === 'novo') {
       toast({
         title: 'Salve a proposta antes de enviar',
@@ -1001,7 +1002,21 @@ export default function PropostaForm() {
     }
     const collaboratorName =
       user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
-    const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, collaboratorName)
+
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const waUrl = buildProposalWhatsAppUrl(
+      currentProp,
+      selectedClient,
+      collaboratorName,
+      customTemplate,
+    )
     if (!waUrl) {
       toast({
         title: 'Telefone não encontrado',
@@ -1025,8 +1040,8 @@ export default function PropostaForm() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
-  // Envio E-mail
-  const handleSendEmail = () => {
+  // Envio E-mail unificado via dizer "envio_proposta"
+  const handleSendEmail = async () => {
     if (!id || id === 'nova' || id === 'novo') {
       toast({
         title: 'Salve a proposta antes de enviar',
@@ -1057,7 +1072,21 @@ export default function PropostaForm() {
     }
     const collaboratorName =
       user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
-    const mailUrl = buildProposalMailtoUrl(currentProp, selectedClient, collaboratorName)
+
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const mailUrl = buildProposalMailtoUrl(
+      currentProp,
+      selectedClient,
+      collaboratorName,
+      customTemplate,
+    )
     if (!mailUrl) {
       toast({
         title: 'E-mail não encontrado',

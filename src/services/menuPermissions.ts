@@ -183,6 +183,7 @@ export const APP_MENUS = [
     path: '/linhas-whatsapp',
   },
   { key: 'formas_pagamento', name: 'Formas de Pagamento (Sistema)', path: '/formas-pagamento' },
+  { key: 'bancos', name: 'Cadastro de Bancos (Sistema)', path: '/bancos' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
   { key: 'dizeres', name: 'Dizeres dos Documentos (Sistema)', path: '/dizeres' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },

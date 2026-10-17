@@ -12,6 +12,11 @@ import {
   Info,
   Check,
   ExternalLink,
+  Send,
+  Play,
+  Phone,
+  Receipt,
+  RotateCcw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,15 +29,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
+import { cleanDigits, formatPhone } from '@/services/externalLookup'
 import {
   getDocumentTexts,
   updateDocumentText,
   createDocumentText,
   renderDocumentTemplate,
   type DocumentTextModel,
+  type DocumentTextCategory,
 } from '@/services/documentTexts'
 
 export function Dizeres() {
@@ -47,12 +62,17 @@ export function Dizeres() {
   const [showNewModal, setShowNewModal] = useState(false)
   const [newKey, setNewKey] = useState('')
   const [newTitle, setNewTitle] = useState('')
-  const [newCategory, setNewCategory] = useState<'proposta' | 'whatsapp' | 'email' | 'avaliacao'>(
-    'whatsapp',
-  )
+  const [newCategory, setNewCategory] = useState<DocumentTextCategory>('whatsapp')
   const [newContent, setNewContent] = useState('')
   const [newDescription, setNewDescription] = useState('')
   const [creating, setCreating] = useState(false)
+
+  // Modal de Teste do Dizer
+  const [testingItem, setTestingItem] = useState<DocumentTextModel | null>(null)
+  const [testRecipientPhone, setTestRecipientPhone] = useState('(21) 97993-0116')
+  const [testRecipientEmail, setTestRecipientEmail] = useState('vendas@mrtbusmar.com.br')
+  const [testClientName, setTestClientName] = useState('Indústria Metalúrgica Rio Ltda')
+  const [testDocNumber, setTestDocNumber] = useState('PS nº 1/26')
 
   const loadData = async () => {
     try {
@@ -150,6 +170,87 @@ export function Dizeres() {
   // Nome do colaborador logado
   const loggedUserName = user?.name || user?.email?.split('@')[0] || 'Marcos Busmar'
 
+  // Abertura do modal de teste
+  const handleOpenTest = (item: DocumentTextModel) => {
+    setTestingItem(item)
+    // Inicializa valores sugeridos
+    if (item.key === 'envio_notas') {
+      setTestDocNumber('NF nº 1042 / OS nº 1/26')
+      setTestRecipientEmail('financeiro@cliente.com.br')
+    } else if (item.key.includes('os_')) {
+      setTestDocNumber('OS nº 1/26')
+    } else {
+      setTestDocNumber('PS nº 1/26')
+    }
+  }
+
+  // Geração do texto final com placeholders para o modal de teste
+  const generateTestMessage = (item: DocumentTextModel | null) => {
+    if (!item) return ''
+    return renderDocumentTemplate(item.content, {
+      colaborador: loggedUserName,
+      cliente: testClientName || 'Cliente Demonstração Ltda',
+      numero: testDocNumber || 'PS nº 1/26',
+      validade: '10 dias',
+      prazo: '5 dias úteis',
+      condicao_pagamento: '28 dias (1x)',
+      itens:
+        '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
+      total: 'R$ 2.200,00',
+      tipo_producao: 'Corte e Dobra',
+      observacoes: 'Material fornecido com certificado de qualidade de usina.',
+      link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
+      telefone: item.company_phone || '(21) 97993-0116',
+      email: item.company_email || 'vendas@mrtbusmar.com.br',
+    })
+  }
+
+  // Disparo de teste por WhatsApp
+  const handleTriggerTestWhatsApp = () => {
+    if (!testingItem) return
+    const cleaned = cleanDigits(testRecipientPhone)
+    if (!cleaned) {
+      toast({
+        title: 'Informe o número de telefone',
+        description: 'Digite um telefone válido para testar o envio no WhatsApp.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const finalPhone = cleaned.length <= 11 ? `55${cleaned}` : cleaned
+    const text = generateTestMessage(testingItem)
+    const url = `https://wa.me/${finalPhone}?text=${encodeURIComponent(text)}`
+    window.open(url, '_blank', 'noopener,noreferrer')
+    toast({
+      title: 'WhatsApp aberto em nova aba',
+      description: `Link de teste gerado para ${formatPhone(cleaned)}.`,
+    })
+  }
+
+  // Disparo de teste por E-mail
+  const handleTriggerTestEmail = () => {
+    if (!testingItem) return
+    if (!testRecipientEmail.trim()) {
+      toast({
+        title: 'Informe o e-mail de destino',
+        description: 'Digite um endereço de e-mail para abrir o teste de envio.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const text = generateTestMessage(testingItem)
+    const cleanBody = text.replace(/\*/g, '')
+    const subject = `[TESTE] ${testingItem.title} - ${testDocNumber}`
+    const mailto = `mailto:${encodeURIComponent(
+      testRecipientEmail.trim(),
+    )}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(cleanBody)}`
+    window.location.href = mailto
+    toast({
+      title: 'Aplicativo de e-mail aberto',
+      description: `Mensagem de teste preparada para ${testRecipientEmail.trim()}.`,
+    })
+  }
+
   if (loading) {
     return (
       <div className="py-24 text-center">
@@ -163,17 +264,22 @@ export function Dizeres() {
     const preview = renderDocumentTemplate(item.content, {
       colaborador: loggedUserName,
       cliente: 'Indústria Metalúrgica Rio Ltda',
-      numero: 'PS nº 1/26',
+      numero: item.key === 'envio_notas' ? 'NF nº 1042' : 'PS nº 1/26',
       validade: '10 dias',
       prazo: '5 dias úteis',
       condicao_pagamento: '28 dias (1x)',
       itens: '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00',
       total: 'R$ 1.850,00',
+      tipo_producao: 'Corte e Dobra Industrial',
       observacoes: 'Material fornecido com certificado de usina.',
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
       telefone: item.company_phone || '(21) 97993-0116',
       email: item.company_email || 'vendas@mrtbusmar.com.br',
     })
+
+    const isUnifiedProposal = item.key === 'envio_proposta'
+    const isEnvioNotas = item.key === 'envio_notas'
+    const isOsFinalizada = item.key === 'os_finalizada_notificacao'
 
     return (
       <div
@@ -182,44 +288,73 @@ export function Dizeres() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDF4E9] pb-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#EDF4E9] text-[#3F6B37]">
                 {item.category.toUpperCase()}
               </span>
+              {isUnifiedProposal && (
+                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
+                  <Check className="h-3 w-3" /> WhatsApp & E-mail (Unificado)
+                </span>
+              )}
+              {isEnvioNotas && (
+                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                  <Receipt className="h-3 w-3" /> Financeiro / Notas Fiscais
+                </span>
+              )}
+              {isOsFinalizada && (
+                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                  OS Finalizada (Canal Único)
+                </span>
+              )}
               <span className="text-[11px] font-mono text-[#6E7A68] bg-[#F4F8F2] px-2 py-0.5 rounded">
                 chave: {item.key}
               </span>
             </div>
-            <h3 className="font-serif italic font-bold text-xl text-[#22301E] mt-1">
+            <h3 className="font-serif italic font-bold text-xl text-[#22301E] mt-1.5">
               {item.title}
             </h3>
             {item.description && (
-              <p className="text-xs text-[#6E7A68] mt-0.5">{item.description}</p>
+              <p className="text-xs text-[#6E7A68] mt-0.5 max-w-2xl">{item.description}</p>
             )}
           </div>
 
-          <Button
-            type="button"
-            onClick={() => handleSaveItem(item)}
-            disabled={savingId === item.id}
-            className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
-          >
-            {savingId === item.id ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" /> Salvar Dizer
-              </>
-            )}
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Botão de TESTE */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenTest(item)}
+              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              title="Testar envio deste dizer preenchendo as variáveis de exemplo"
+            >
+              <Play className="h-3.5 w-3.5 fill-[#2E7D32]" />
+              <span>Testar</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => handleSaveItem(item)}
+              disabled={savingId === item.id}
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              {savingId === item.id ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" /> Salvar Dizer
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
         {/* Dados de Contato Associados */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-[#22301E]">WhatsApp da Empresa</Label>
+            <Label className="text-xs font-semibold text-[#22301E]">WhatsApp de Referência</Label>
             <Input
               type="text"
               value={item.company_phone || ''}
@@ -229,7 +364,7 @@ export function Dizeres() {
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-[#22301E]">E-mail da Empresa</Label>
+            <Label className="text-xs font-semibold text-[#22301E]">E-mail de Referência</Label>
             <Input
               type="email"
               value={item.company_email || ''}
@@ -243,7 +378,7 @@ export function Dizeres() {
         {/* Editor de Texto com Marcadores / Placeholders */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-bold text-[#22301E]">Texto / Template</Label>
+            <Label className="text-xs font-bold text-[#22301E]">Texto / Template do Dizer</Label>
             <span className="text-[10px] text-[#3F6B37] font-semibold">
               Colaborador logado atual: <strong className="underline">{loggedUserName}</strong>
             </span>
@@ -279,6 +414,9 @@ export function Dizeres() {
             </code>
             <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
               {'{total}'}
+            </code>
+            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
+              {'{tipo_producao}'}
             </code>
             <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
               {'{observacoes}'}
@@ -323,9 +461,9 @@ export function Dizeres() {
             Dizeres dos Documentos
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Configure as mensagens padrão de envio por WhatsApp, E-mail, Propostas de Serviço e link
-            de avaliação. Cada colaborador logado assina a mensagem automaticamente com seu próprio
-            nome no final.
+            Configure as mensagens padrão de envio por WhatsApp, E-mail, Propostas de Serviço, Envio
+            de Notas Fiscais do Financeiro e link de avaliação. Cada card conta com o botão{' '}
+            <strong>"Testar"</strong> para simular o resultado final antes do envio.
           </p>
         </div>
 
@@ -344,16 +482,17 @@ export function Dizeres() {
       {/* Caixa Informativa sobre Dados Demo e Login */}
       <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex items-start gap-3 text-xs text-[#556350]">
         <Info className="h-5 w-5 text-[#5B8C51] shrink-0 mt-0.5" />
-        <div>
+        <div className="space-y-1">
           <p className="font-semibold text-[#22301E]">
-            Assinatura Dinâmica por Colaborador & Contatos Oficiais
+            Unificação de Canais & Novo Dizer de Envio de Notas
           </p>
-          <p className="text-[11px] text-[#6E7A68] mt-0.5">
-            Os envios utilizam como padrão os dados comerciais da MRT Busmar:{' '}
-            <strong>WhatsApp (21) 97993-0116</strong> e{' '}
-            <strong>e-mail vendas@mrtbusmar.com.br</strong>. No final da mensagem, a tag{' '}
-            <code>{'{colaborador}'}</code> é substituída pelo nome do usuário atualmente logado (
-            <strong>{loggedUserName}</strong>).
+          <p className="text-[11px] text-[#6E7A68] leading-relaxed">
+            • <strong>Envio Proposta:</strong> Unificado num único modelo para WhatsApp e E-mail,
+            seguindo o padrão da notificação de OS Finalizada.
+            <br />• <strong>Envio Notas:</strong> Novo dizer tipo observação/texto livre para
+            comunicados de emissão de NF, boletos e anexos fiscais do módulo Financeiro.
+            <br />• <strong>Botão Testar:</strong> Abre modal interativo com preview do texto gerado
+            e permite abrir diretamente no WhatsApp (wa.me) ou cliente de e-mail (mailto).
           </p>
         </div>
       </div>
@@ -372,21 +511,14 @@ export function Dizeres() {
             className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
           >
             <MessageCircle className="h-3.5 w-3.5 text-[#2E7D32]" />
-            WhatsApp ({texts.filter((t) => t.category === 'whatsapp').length})
-          </TabsTrigger>
-          <TabsTrigger
-            value="email"
-            className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
-          >
-            <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
-            E-mail ({texts.filter((t) => t.category === 'email').length})
+            WhatsApp & Envio ({texts.filter((t) => t.category === 'whatsapp').length})
           </TabsTrigger>
           <TabsTrigger
             value="proposta"
             className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
           >
             <FileText className="h-3.5 w-3.5 text-[#5B8C51]" />
-            Proposta Impressa ({texts.filter((t) => t.category === 'proposta').length})
+            Observações & Proposta ({texts.filter((t) => t.category === 'proposta').length})
           </TabsTrigger>
           <TabsTrigger
             value="avaliacao"
@@ -405,10 +537,6 @@ export function Dizeres() {
           {texts.filter((t) => t.category === 'whatsapp').map(renderCard)}
         </TabsContent>
 
-        <TabsContent value="email" className="space-y-6 mt-6">
-          {texts.filter((t) => t.category === 'email').map(renderCard)}
-        </TabsContent>
-
         <TabsContent value="proposta" className="space-y-6 mt-6">
           {texts.filter((t) => t.category === 'proposta').map(renderCard)}
         </TabsContent>
@@ -417,6 +545,126 @@ export function Dizeres() {
           {texts.filter((t) => t.category === 'avaliacao').map(renderCard)}
         </TabsContent>
       </Tabs>
+
+      {/* MODAL DE TESTE DE DIZER (Requisito 1.c) */}
+      <Dialog open={Boolean(testingItem)} onOpenChange={(open) => !open && setTestingItem(null)}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] flex items-center gap-2">
+              <Play className="h-5 w-5 text-[#5B8C51] fill-[#5B8C51]" />
+              Testar Dizer: {testingItem?.title}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Verifique o preenchimento automático das variáveis de exemplo e faça um teste real
+              abrindo o WhatsApp (wa.me) ou seu aplicativo de e-mail (mailto).
+            </DialogDescription>
+          </DialogHeader>
+
+          {testingItem && (
+            <div className="space-y-4 py-2">
+              {/* Parâmetros do Teste */}
+              <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+                <span className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider block">
+                  Dados de Simulação & Destinatário
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Nome do Cliente (Simulado)
+                    </Label>
+                    <Input
+                      value={testClientName}
+                      onChange={(e) => setTestClientName(e.target.value)}
+                      placeholder="Ex: Indústria Metalúrgica Rio Ltda"
+                      className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Número do Documento (Simulado)
+                    </Label>
+                    <Input
+                      value={testDocNumber}
+                      onChange={(e) => setTestDocNumber(e.target.value)}
+                      placeholder="Ex: PS nº 1/26 ou NF nº 1042"
+                      className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Telefone WhatsApp do Teste
+                    </Label>
+                    <Input
+                      value={testRecipientPhone}
+                      onChange={(e) => setTestRecipientPhone(formatPhone(e.target.value))}
+                      placeholder="(00) 00000-0000"
+                      className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      E-mail Destinatário do Teste
+                    </Label>
+                    <Input
+                      type="email"
+                      value={testRecipientEmail}
+                      onChange={(e) => setTestRecipientEmail(e.target.value)}
+                      placeholder="seuemail@empresa.com.br"
+                      className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Preview do Texto Final Gerado */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-[#22301E]">
+                    Resultado Final Gerado (Variáveis Preenchidas)
+                  </Label>
+                  <span className="text-[10px] text-[#6E7A68]">
+                    Assinado por: <strong>{loggedUserName}</strong>
+                  </span>
+                </div>
+                <div className="bg-[#FFFFFF] p-4 rounded-2xl border border-[#DCE8D6] text-xs text-[#22301E] font-mono whitespace-pre-line leading-relaxed max-h-56 overflow-y-auto shadow-inner">
+                  {generateTestMessage(testingItem)}
+                </div>
+              </div>
+
+              {/* Botões de Ação de Teste */}
+              <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  onClick={handleTriggerTestWhatsApp}
+                  className="flex-1 h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Testar via WhatsApp (wa.me)
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleTriggerTestEmail}
+                  className="flex-1 h-10 rounded-xl bg-[#245D9E] hover:bg-[#1A4575] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <Mail className="h-4 w-4" />
+                  Testar via E-mail (mailto)
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTestingItem(null)}
+              className="h-9 rounded-xl border-[#DCE8D6]"
+            >
+              Fechar Teste
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL PARA NOVO DIZER */}
       {showNewModal && (
@@ -439,7 +687,7 @@ export function Dizeres() {
 
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-[#22301E]">
-                  Chave única (ex: whatsapp_agradecimento) *
+                  Chave única (ex: envio_notas / envio_proposta) *
                 </Label>
                 <Input
                   value={newKey}
@@ -457,9 +705,8 @@ export function Dizeres() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                    <SelectItem value="email">E-mail</SelectItem>
-                    <SelectItem value="proposta">Proposta Impressa</SelectItem>
+                    <SelectItem value="whatsapp">WhatsApp & Envio Geral</SelectItem>
+                    <SelectItem value="proposta">Observações / Impressa / Notas</SelectItem>
                     <SelectItem value="avaliacao">Avaliação</SelectItem>
                   </SelectContent>
                 </Select>
@@ -510,3 +757,4 @@ export function Dizeres() {
     </div>
   )
 }
+export default Dizeres

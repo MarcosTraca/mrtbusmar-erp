@@ -789,9 +789,13 @@ export function buildProposalMessageBody(
       .replace(/\{condicao_pagamento\}/gi, paymentTerm)
       .replace(/\{itens\}/gi, itemsText)
       .replace(/\{total\}/gi, formattedTotal)
+      .replace(/\{tipo_producao\}/gi, proposal.service_type || 'Corte e Dobra')
       .replace(/\{observacoes\}/gi, proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '')
       .replace(/\{link_proposta\}/gi, shareUrl)
       .replace(/\{link_avaliacao\}/gi, reviewUrl)
+      .replace(/\{telefone\}/gi, '(21) 97993-0116')
+      .replace(/\{email\}/gi, 'vendas@mrtbusmar.com.br')
+      .replace(/\{empresa\}/gi, 'MRT Busmar Corte e Dobra RJ')
   } else {
     body =
       `Olá, *${clientName}*!\n\n` +
