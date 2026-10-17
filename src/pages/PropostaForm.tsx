@@ -2253,8 +2253,8 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        {/* Grid fixo de 4 colunas por linha: quebra sempre no 5º item */}
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                        {/* Grid rigorosamente fixo de 4 colunas: 5º item quebra sempre para a linha seguinte */}
+                                        <div className="grid grid-cols-4 gap-1.5 min-w-[520px]">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
                                               .split(';')
