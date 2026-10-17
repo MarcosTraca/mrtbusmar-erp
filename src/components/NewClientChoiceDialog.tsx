@@ -47,7 +47,7 @@ export function NewClientChoiceDialog({
               <Zap className="h-5 w-5" />
             </div>
             <div>
-              <span className="font-bold text-xs text-[#22301E] block">Cliente Rápido</span>
+              <span className="font-bold text-xs text-[#22301E] block">Cadastro Rápido</span>
               <span className="text-[10px] text-[#6E7A68] font-normal leading-tight block mt-0.5">
                 Busca de CNPJ/CEP e preenchimento imediato
               </span>

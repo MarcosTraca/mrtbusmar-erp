@@ -36,6 +36,8 @@ import {
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
+  formatCurrencyValue,
+  parseCurrencyInput,
   formatDate2Digits,
   formatDateTime2Digits,
   formatZeroPad,
@@ -184,22 +186,24 @@ export default function PropostaForm() {
   const [items, setItems] = useState<ProposalItem[]>([])
 
   // Tipos de serviço disponíveis consolidados (padrão solicitado + os cadastrados pelo usuário)
+  // Em ordem alfabética (Item 3)
   const availableServiceTypeNames = useMemo(() => {
     const defaults = [
-      'Corte a Laser',
-      'Plasma',
-      'Hidrojato',
-      'Guilhotina',
-      'Dobra de Chapa',
-      'Dobra de Tubo',
       'Calandra',
       'Calhas e Rufos',
+      'Corte a Laser',
+      'Dobra de Chapa',
+      'Dobra de Tubo',
+      'Guilhotina',
+      'Hidrojato',
+      'Plasma',
       'Solda Laser',
-      'Solda TIG',
       'Solda MAG',
+      'Solda TIG',
     ]
     const custom = productionTypesList.map((pt) => pt.name).filter(Boolean)
-    return Array.from(new Set([...defaults, ...custom]))
+    const combined = Array.from(new Set([...defaults, ...custom]))
+    return combined.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
   }, [productionTypesList])
 
   // Helper para alternar tipo de serviço em um item específico
@@ -1362,7 +1366,7 @@ export default function PropostaForm() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in pb-12">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto animate-fade-in pb-10">
       {/* Visualização de Impressão (oculta na tela normal, visível ao imprimir) */}
       <div className="hidden print:block">
         <ProposalPrintView
@@ -1398,8 +1402,8 @@ export default function PropostaForm() {
         />
       </div>
 
-      {/* CABEÇALHO DA PÁGINA (Layout completo em tela cheia, igual ao cadastro de cliente) */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] print:hidden">
+      {/* CABEÇALHO DA PÁGINA (Layout compacto e otimizado) */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -1597,10 +1601,10 @@ export default function PropostaForm() {
       )}
 
       {/* FORMULÁRIO COMPLETO */}
-      <form onSubmit={handleSaveProposal} className="space-y-6 print:hidden">
-        <fieldset disabled={isReadOnly} className="space-y-6 contents">
+      <form onSubmit={handleSaveProposal} className="space-y-4 sm:space-y-5 print:hidden">
+        <fieldset disabled={isReadOnly} className="space-y-4 sm:space-y-5 contents">
           {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
@@ -1878,7 +1882,7 @@ export default function PropostaForm() {
           </div>
 
           {/* CARD 2: DADOS DO PEDIDO & NOTA FISCAL (NOVOS CAMPOS) */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3">
               <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                 2. Pedido do Cliente & Dados de Faturamento (NF)
@@ -2087,7 +2091,7 @@ export default function PropostaForm() {
           </div>
 
           {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
@@ -2409,18 +2413,20 @@ export default function PropostaForm() {
                       key={itemIdx}
                       className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
                     >
-                      {/* Cabeçalho do agrupamento: Item - Descrição do Item */}
+                      {/* Cabeçalho do agrupamento: Item - Descrição do Item (Descrição em NEGRITO) */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="font-mono font-bold text-[11px] bg-[#E8F5E9] text-[#2E7D32] px-2 py-0.5 rounded-md shrink-0">
                             Item {formatZeroPad(itemIdx + 1, 2)}
                           </span>
                           <span
-                            className="font-semibold text-xs text-[#22301E] truncate"
+                            className="font-bold text-xs text-[#22301E] truncate"
                             title={item.name || 'Sem nome'}
                           >
                             {item.name || (
-                              <span className="italic text-gray-400">Item sem nome definido</span>
+                              <span className="italic text-gray-400 font-normal">
+                                Item sem nome definido
+                              </span>
                             )}
                           </span>
                         </div>
@@ -2434,7 +2440,7 @@ export default function PropostaForm() {
                         </div>
                       </div>
 
-                      {/* Material do Item */}
+                      {/* Material do Item (Campo de Valor em Moeda Corrente) */}
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#E3EDE0]">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-[#5B8C51] shrink-0" />
@@ -2448,14 +2454,19 @@ export default function PropostaForm() {
                         <div className="flex items-center gap-2 sm:w-56">
                           <span className="text-xs font-semibold text-[#556350]">R$</span>
                           <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
+                            type="text"
+                            inputMode="decimal"
                             placeholder="0,00"
-                            value={itemMatVal === 0 ? '' : itemMatVal}
+                            defaultValue={formatCurrencyValue(itemMatVal)}
+                            key={`mat-${itemIdx}-${itemMatVal}`}
+                            onBlur={(e) => {
+                              const val = parseCurrencyInput(e.target.value)
+                              handleUpdateItemMaterial(itemIdx, val)
+                              e.target.value = formatCurrencyValue(val)
+                            }}
                             onChange={(e) => {
-                              const raw = e.target.value
-                              const val = raw === '' ? 0 : parseFloat(raw.replace(',', '.')) || 0
+                              // Atualiza estado reativo enquanto digita
+                              const val = parseCurrencyInput(e.target.value)
                               handleUpdateItemMaterial(itemIdx, val)
                             }}
                             className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
@@ -2489,15 +2500,18 @@ export default function PropostaForm() {
                                   <div className="flex items-center gap-2 sm:w-56">
                                     <span className="text-xs font-semibold text-[#556350]">R$</span>
                                     <Input
-                                      type="number"
-                                      step="0.01"
-                                      min="0"
+                                      type="text"
+                                      inputMode="decimal"
                                       placeholder="0,00"
-                                      value={curVal === 0 ? '' : curVal}
+                                      defaultValue={formatCurrencyValue(curVal)}
+                                      key={`svc-${itemIdx}-${svcName}-${curVal}`}
+                                      onBlur={(e) => {
+                                        const val = parseCurrencyInput(e.target.value)
+                                        handleUpdateItemService(itemIdx, svcName, val)
+                                        e.target.value = formatCurrencyValue(val)
+                                      }}
                                       onChange={(e) => {
-                                        const raw = e.target.value
-                                        const val =
-                                          raw === '' ? 0 : parseFloat(raw.replace(',', '.')) || 0
+                                        const val = parseCurrencyInput(e.target.value)
                                         handleUpdateItemService(itemIdx, svcName, val)
                                       }}
                                       className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-[#FCFDFC] focus:bg-white"
@@ -2510,7 +2524,7 @@ export default function PropostaForm() {
                         </div>
                       )}
 
-                      {/* Total dado POR ITEM (Requisito 4: soma dos serviços + material do item) */}
+                      {/* Total dado POR ITEM (TOTAL DOS ITENS EM NEGRITO PARA DIFERENCIAR DO TOTAL GERAL) */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1.5 border-t border-[#E8EFE5] text-xs">
                         <div className="flex items-center gap-2 text-[11px] text-[#556350]">
                           <span>
@@ -2527,9 +2541,11 @@ export default function PropostaForm() {
                             </span>
                           )}
                         </div>
-                        <div className="font-mono font-bold text-xs text-[#2E7D32]">
-                          Total Item {formatZeroPad(itemIdx + 1, 2)}:{' '}
-                          {formatCurrencyBRL(itemTotalCalculated)}
+                        <div className="font-mono font-extrabold text-xs text-[#22301E]">
+                          TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
+                          <span className="text-[#2E7D32]">
+                            {formatCurrencyBRL(itemTotalCalculated)}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2538,49 +2554,13 @@ export default function PropostaForm() {
               </div>
             )}
 
-            {/* REQUISITO 2 & REQUISITO 4: LAYOUT DO RODAPÉ DA COMPOSIÇÃO COM TOTAIS GERAIS
-                - MATERIAL com seu valor no lado ESQUERDO
-                - TOTAL DOS SERVIÇOS com seu valor no lado DIREITO
-                - Total Geral (Material + Serviços) DEVE ficar IGUAL ao Valor Total da Proposta
-            */}
+            {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta */}
             <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* LADO ESQUERDO: MATERIAL (com seu valor) */}
-                <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#22301E] block">
-                      MATERIAL
-                    </span>
-                    <span className="text-[10px] text-[#6E7A68]">
-                      Somatório de matéria-prima de todos os itens
-                    </span>
-                  </div>
-                  <span className="font-mono font-bold text-sm text-[#22301E]">
-                    {formatCurrencyBRL(totalMaterialSum)}
-                  </span>
-                </div>
-
-                {/* LADO DIREITO: TOTAL DOS SERVIÇOS (com seu valor) */}
-                <div className="p-2.5 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#2E7D32] block">
-                      TOTAL DOS SERVIÇOS
-                    </span>
-                    <span className="text-[10px] text-[#6E7A68]">
-                      Somatório dos serviços de todos os itens
-                    </span>
-                  </div>
-                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                    {formatCurrencyBRL(totalServicesSum)}
-                  </span>
-                </div>
-              </div>
-
               {/* Bloco de Totais Gerais: Composição vs Valor Total da Proposta */}
               <div className="p-2.5 rounded-xl bg-[#FCFDFC] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-[#22301E]">
-                    TOTAL GERAL (SERVIÇOS + MATERIAL):
+                    TOTAL GERAL DA COMPOSIÇÃO:
                   </span>
                   <span className="font-mono font-bold text-sm text-[#2E7D32]">
                     {formatCurrencyBRL(totalCompositionSum)}
@@ -2606,7 +2586,7 @@ export default function PropostaForm() {
           </div>
 
           {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
@@ -2727,7 +2707,7 @@ export default function PropostaForm() {
 
           {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
           {canViewFiles && (
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
               <div className="border-b border-[#EDF4E9] pb-3">
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                   5. Documentos e Arquivos Anexados
@@ -2957,7 +2937,7 @@ export default function PropostaForm() {
           )}
 
           {/* CARD 6: OBSERVAÇÕES & AVALIAÇÃO DO ATENDIMENTO (ITEM 17 DO RELATO) */}
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">

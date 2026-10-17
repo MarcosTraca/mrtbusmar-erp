@@ -67,3 +67,47 @@ export function formatInstallmentLabel(index: number, totalCount: number): strin
   const total = formatZeroPad(totalCount, 2)
   return `Parcela ${current} de ${total}`
 }
+
+/**
+ * Converte valor digitado (ex: "1.250,50", "1250.50", "150,00", "50") para número float.
+ * Aceita entradas vazias retornando 0.
+ */
+export function parseCurrencyInput(value: string | number | undefined | null): number {
+  if (value === undefined || value === null || value === '') return 0
+  if (typeof value === 'number') return isNaN(value) ? 0 : value
+
+  const trimmed = String(value).trim()
+  if (!trimmed) return 0
+
+  // Se já for numérico puro (ex: "1500" ou "1500.5")
+  // Caso tenha ponto e vírgula, ex: "1.250,50" -> tira ponto de milhar e substitui vírgula por ponto
+  if (trimmed.includes(',') && trimmed.includes('.')) {
+    const sanitized = trimmed.replace(/\./g, '').replace(',', '.')
+    const parsed = parseFloat(sanitized)
+    return isNaN(parsed) ? 0 : parsed
+  }
+
+  // Se só tiver vírgula, ex: "1250,50" -> troca por "."
+  if (trimmed.includes(',')) {
+    const sanitized = trimmed.replace(',', '.')
+    const parsed = parseFloat(sanitized)
+    return isNaN(parsed) ? 0 : parsed
+  }
+
+  const parsed = parseFloat(trimmed)
+  return isNaN(parsed) ? 0 : parsed
+}
+
+/**
+ * Formata um valor numérico para exibição em campo editável em padrão pt-BR (ex: "1.250,00").
+ * Se o valor for 0 ou indefinido, retorna string vazia ou placeholder.
+ */
+export function formatCurrencyValue(value?: number | null): string {
+  if (value === undefined || value === null || value === 0 || isNaN(value)) {
+    return ''
+  }
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}

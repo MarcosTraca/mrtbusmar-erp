@@ -93,28 +93,28 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       <div
         ref={ref}
         id="proposal-print-area"
-        className="bg-white text-black p-8 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-relaxed"
+        className="bg-white text-black p-5 sm:p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
       >
         {/* CABEÇALHO DA EMPRESA */}
-        <div className="border-b-2 border-[#3F6B37] pb-3 mb-4 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4 flex-1 min-w-0">
-            {/* Logo em tamanho médio (real da empresa com isolamento de fundo branco ou fallback vetorial MB) */}
+        <div className="border-b-2 border-[#3F6B37] pb-2.5 mb-3 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 flex-1 min-w-0">
+            {/* Logo em tamanho compacto para economia de folha A4 */}
             {(() => {
               const logoUrl = getCompanyLogoUrl(companyProfile)
               if (logoUrl && !logoFailed) {
                 return (
-                  <div className="h-16 w-28 max-w-[130px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
+                  <div className="h-14 w-24 max-w-[110px] bg-white rounded-lg flex items-center justify-center shrink-0 pt-0.5 overflow-hidden">
                     <img
                       src={logoUrl}
                       alt={companyProfile?.legal_name || 'MRT BUSMAR'}
                       onError={() => setLogoFailed(true)}
-                      className="max-h-16 max-w-full w-auto h-auto object-contain bg-white"
+                      className="max-h-14 max-w-full w-auto h-auto object-contain bg-white"
                     />
                   </div>
                 )
               }
               return (
-                <div className="h-16 w-16 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-2xl print:border print:border-black shrink-0 shadow-2xs">
+                <div className="h-14 w-14 rounded-lg bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-xl print:border print:border-black shrink-0 shadow-2xs">
                   MB
                 </div>
               )
@@ -122,13 +122,13 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
             <div className="space-y-0.5 min-w-0">
               <h1
-                className="font-bold text-2xl text-[#22301E] tracking-tight uppercase leading-none"
+                className="font-bold text-xl text-[#22301E] tracking-tight uppercase leading-none"
                 style={{ fontFamily: "'Montserrat', sans-serif" }}
               >
                 {companyProfile?.legal_name || 'MRT BUSMAR'}
               </h1>
               <p
-                className="text-sm text-[#3F6B37] leading-tight font-medium"
+                className="text-xs text-[#3F6B37] leading-tight font-medium"
                 style={{
                   fontFamily:
                     "'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, italic",
@@ -148,7 +148,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 if (!companyAddress && !companyWhatsApp && !companyEmail) return null
 
                 return (
-                  <div className="pt-1 space-y-0.5 text-[10px] text-gray-600 leading-tight">
+                  <div className="pt-0.5 space-y-0.5 text-[10px] text-gray-600 leading-tight">
                     {companyAddress && (
                       <p className="text-gray-600">
                         <span className="font-semibold text-gray-700">Endereço:</span>{' '}
@@ -181,97 +181,103 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
 
           <div className="text-right shrink-0">
-            <div className="inline-block px-3.5 py-1.5 bg-[#EDF4E9] border border-[#8FB887] rounded-lg text-right">
+            <div className="inline-block px-3 py-1 bg-[#EDF4E9] border border-[#8FB887] rounded-lg text-right">
               {/* Título unificado e limpo sem sufixos de versão: sempre "Proposta Comercial" */}
               <span className="text-[10px] uppercase font-bold tracking-wider text-[#3F6B37] block">
                 Proposta Comercial
               </span>
-              <span className="font-mono font-bold text-base text-[#22301E] block leading-tight">
+              <span className="font-mono font-bold text-sm text-[#22301E] block leading-tight">
                 {officialNum}
               </span>
             </div>
-            <p className="text-[10px] text-gray-500 mt-1 font-medium">
+            <p className="text-[9.5px] text-gray-500 mt-0.5 font-medium">
               Emissão: {formatDateBR(proposal.issue_date || proposal.created)}
             </p>
           </div>
         </div>
 
-        {/* DADOS DO CLIENTE & PROPOSTA */}
-        <div className="grid grid-cols-2 gap-4 bg-gray-50 p-3.5 rounded-xl border border-gray-200 mb-4 break-inside-avoid">
-          <div className="space-y-1">
-            <h3 className="font-bold text-[11px] text-[#3F6B37] uppercase tracking-wider">
+        {/* DADOS DO CLIENTE & PROPOSTA (LAYOUT COMPACTO E DENSO) */}
+        <div className="grid grid-cols-2 gap-3 bg-gray-50 p-2.5 rounded-xl border border-gray-200 mb-3 break-inside-avoid">
+          <div className="space-y-0.5">
+            <h3 className="font-bold text-[10px] text-[#3F6B37] uppercase tracking-wider mb-0.5">
               Dados do Cliente
             </h3>
-            <p className="font-bold text-sm text-gray-900">{client?.name || 'Cliente Avulso'}</p>
-            {client?.cnpj && <p className="text-[11px] text-gray-700">CNPJ: {client.cnpj}</p>}
-            {client?.cpf && <p className="text-[11px] text-gray-700">CPF: {client.cpf}</p>}
+            <p className="font-bold text-xs text-gray-900 leading-tight">
+              {client?.name || 'Cliente Avulso'}
+            </p>
+            {client?.cnpj && (
+              <p className="text-[10px] text-gray-700 leading-tight">CNPJ: {client.cnpj}</p>
+            )}
+            {client?.cpf && (
+              <p className="text-[10px] text-gray-700 leading-tight">CPF: {client.cpf}</p>
+            )}
             {client?.address && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 {client.address}
                 {client.number ? `, ${client.number}` : ''}
                 {client.neighborhood ? ` - ${client.neighborhood}` : ''}
               </p>
             )}
             {(client?.city || client?.state) && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 Local: {client.city || 'Rio de Janeiro'} - {client.state || 'RJ'}
               </p>
             )}
             {(client?.phone || client?.whatsapp) && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 Contato: {client.phone || client.whatsapp} {client.email ? `· ${client.email}` : ''}
               </p>
             )}
           </div>
 
-          <div className="space-y-1 text-right">
-            <h3 className="font-bold text-[11px] text-[#3F6B37] uppercase tracking-wider">
+          <div className="space-y-0.5 text-right">
+            <h3 className="font-bold text-[10px] text-[#3F6B37] uppercase tracking-wider mb-0.5">
               Parâmetros da Proposta
             </h3>
-            <p className="text-[11px] text-gray-700">
+            <p className="text-[10px] text-gray-700 leading-tight">
               <strong className="text-gray-900">Local de Execução:</strong>{' '}
               {proposal.local_execucao || 'Matriz'}
               {proposal.local_execucao === 'Terceirizado' && proposal.fornecedor_terceirizado
                 ? ` (${proposal.fornecedor_terceirizado})`
                 : ''}
             </p>
-            <p className="text-[11px] text-gray-700">
+            <p className="text-[10px] text-gray-700 leading-tight">
               <strong className="text-gray-900">Prazo de Execução:</strong>{' '}
               {proposal.execution_deadline || '02 a 04 dias úteis'}
             </p>
-            <p className="text-[11px] text-gray-700">
+            <p className="text-[10px] text-gray-700 leading-tight">
               <strong className="text-gray-900">Validade da Proposta:</strong>{' '}
               {formatDateBR(proposal.valid_until)}
             </p>
             {proposal.service_type && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 <strong className="text-gray-900">Tipo de Produção:</strong> {proposal.service_type}
               </p>
             )}
             {proposal.ref_order_number && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 <strong className="text-gray-900">Ref. OS nº:</strong> {proposal.ref_order_number}
               </p>
             )}
             {proposal.purchase_order_number && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 <strong className="text-gray-900">Ordem de Compra:</strong>{' '}
                 {proposal.purchase_order_number}
               </p>
             )}
             {proposal.order_responsible && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 <strong className="text-gray-900">Resp. pelo Pedido:</strong>{' '}
                 {proposal.order_responsible}
               </p>
             )}
             {proposal.requester_name && (
-              <p className="text-[11px] text-gray-700">
+              <p className="text-[10px] text-gray-700 leading-tight">
                 <strong className="text-gray-900">Solicitante:</strong> {proposal.requester_name}
                 {proposal.requester_phone ? ` (${proposal.requester_phone})` : ''}
               </p>
             )}
-            <p className="text-[11px] text-gray-700">
+            <p className="text-[10px] text-gray-700 leading-tight">
               <strong className="text-gray-900">Condição de Frete:</strong>{' '}
               {proposal.frete === 'CIF'
                 ? 'CIF — Por conta da contratada'
@@ -280,23 +286,27 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         </div>
 
-        {/* TABELA DE ITENS */}
-        <div className="mb-4 break-inside-avoid">
-          <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-2 border-b border-gray-300 pb-1.5">
+        {/* TABELA DE ITENS (PADDINGS OTIMIZADOS PARA A4) */}
+        <div className="mb-3 break-inside-avoid">
+          <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1.5 border-b border-gray-300 pb-1">
             ITENS E SERVIÇOS DISCRIMINADOS
           </h3>
-          <table className="w-full text-left border-collapse border border-gray-300 text-[11px]">
+          <table className="w-full text-left border-collapse border border-gray-300 text-[10.5px]">
             <thead>
               <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300">
-                <th className="border border-gray-300 py-2 px-2.5 w-12 text-center">Item</th>
-                <th className="border border-gray-300 py-2 px-3">Descrição dos Serviços / Peças</th>
-                <th className="border border-gray-300 py-2 px-3 w-28 text-center">Quantidade</th>
+                <th className="border border-gray-300 py-1.5 px-2 w-10 text-center">Item</th>
+                <th className="border border-gray-300 py-1.5 px-2.5">
+                  Descrição dos Serviços / Peças
+                </th>
+                <th className="border border-gray-300 py-1.5 px-2 w-24 text-center">Quantidade</th>
                 {!hidePrices && (
                   <>
-                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">
+                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
                       Valor Unitário
                     </th>
-                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">Subtotal</th>
+                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
+                      Subtotal
+                    </th>
                   </>
                 )}
               </tr>
@@ -306,7 +316,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 <tr>
                   <td
                     colSpan={hidePrices ? 3 : 5}
-                    className="border border-gray-300 p-4 text-center text-gray-500 italic"
+                    className="border border-gray-300 p-3 text-center text-gray-500 italic"
                   >
                     Nenhum item discriminado na proposta.
                   </td>
@@ -314,26 +324,26 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               ) : (
                 items.map((it, idx) => (
                   <tr key={idx} className="border-b border-gray-300 align-middle">
-                    <td className="border border-gray-300 py-2.5 px-2 text-center font-mono font-bold text-gray-900">
+                    <td className="border border-gray-300 py-1.5 px-2 text-center font-mono font-bold text-gray-900">
                       {formatZeroPad(idx + 1, 2)}
                     </td>
-                    <td className="border border-gray-300 py-2.5 px-3">
+                    <td className="border border-gray-300 py-1.5 px-2.5">
                       <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
                       {it.description && it.description.trim() && (
-                        <div className="text-[10px] text-gray-600 mt-1.5 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
+                        <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
                           {it.description}
                         </div>
                       )}
                     </td>
-                    <td className="border border-gray-300 py-2.5 px-3 text-center font-mono text-gray-800 whitespace-nowrap">
+                    <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap">
                       {formatQty(it.quantity)} {it.unit || 'un'}
                     </td>
                     {!hidePrices && (
                       <>
-                        <td className="border border-gray-300 py-2.5 px-3 text-right font-mono text-gray-800 whitespace-nowrap">
+                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
                           {formatBRL(it.unitPrice)}
                         </td>
-                        <td className="border border-gray-300 py-2.5 px-3 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
                           {formatBRL(it.subtotal)}
                         </td>
                       </>
@@ -346,11 +356,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
           {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS NEM BORDAS DE TABELA) */}
           {!hidePrices && (
-            <div className="flex items-center justify-end gap-3 pt-2 pb-1 px-1">
-              <span className="font-bold text-xs uppercase text-gray-900 tracking-wide">
+            <div className="flex items-center justify-end gap-3 pt-1.5 pb-0.5 px-1">
+              <span className="font-bold text-[11px] uppercase text-gray-900 tracking-wide">
                 VALOR TOTAL DA PROPOSTA:
               </span>
-              <span className="font-mono font-bold text-base text-[#2E7D32]">
+              <span className="font-mono font-bold text-sm text-[#2E7D32]">
                 {formatBRL(proposal.total)}
               </span>
             </div>
@@ -359,19 +369,19 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (somente na versão COM valor e com permissão) */}
         {!hidePrices && !hidePaymentTerms && (
-          <div className="mb-4 bg-gray-50 p-3.5 rounded-xl border border-gray-200 break-inside-avoid">
-            <h3 className="font-bold text-xs text-[#22301E] uppercase tracking-wider mb-1.5">
+          <div className="mb-3 bg-gray-50 p-2.5 rounded-xl border border-gray-200 break-inside-avoid">
+            <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1">
               Condições Comerciais e Pagamento
             </h3>
-            <p className="text-[11px] text-gray-700 mb-2">
+            <p className="text-[10px] text-gray-700 mb-1.5">
               <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
             </p>
             {installments.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pt-0.5">
                 {installments.map((inst, idx) => (
                   <div
                     key={idx}
-                    className="p-2 rounded bg-white border border-gray-200 text-[10px] space-y-0.5"
+                    className="p-1.5 rounded bg-white border border-gray-200 text-[9.5px] space-y-0.5"
                   >
                     <span className="font-semibold text-gray-600 block">
                       {inst.label && inst.label.includes('Parcela') && installments.length > 1
@@ -391,7 +401,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* DADOS FISCAIS SE HOUVER */}
         {(proposal.invoice_number || proposal.invoice_type) && (
-          <div className="mb-4 text-[11px] text-gray-700 bg-gray-50 p-2.5 rounded-lg border border-gray-200 break-inside-avoid">
+          <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
             <strong>Dados Fiscais de Faturamento:</strong>{' '}
             {proposal.invoice_number ? `NF nº ${proposal.invoice_number} · ` : ''}
             {proposal.invoice_type ? `Tipo: ${proposal.invoice_type}` : ''}
@@ -401,20 +411,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         {/* RESPOSTA DO CLIENTE / MOTIVO DA NÃO APROVAÇÃO */}
         {proposal.client_response && (
           <div
-            className={`mb-4 text-[11px] p-2.5 rounded-lg border break-inside-avoid ${
+            className={`mb-3 text-[10.5px] p-2 rounded-lg border break-inside-avoid ${
               proposal.client_response === 'Aprovado'
                 ? 'bg-green-50/70 border-green-300 text-green-900'
                 : 'bg-red-50/70 border-red-300 text-red-900'
             }`}
           >
             <div className="flex items-center justify-between">
-              <strong className="block uppercase text-[10px] font-bold tracking-wider">
+              <strong className="block uppercase text-[9.5px] font-bold tracking-wider">
                 {proposal.client_response === 'Aprovado'
                   ? '✓ Proposta Aprovada pelo Cliente'
                   : '✕ Motivo da Não Aprovação (Registrado pelo Cliente)'}
               </strong>
               {proposal.client_response_date && (
-                <span className="text-[10px] opacity-75">
+                <span className="text-[9.5px] opacity-75">
                   {new Date(proposal.client_response_date).toLocaleString('pt-BR', {
                     day: '2-digit',
                     month: '2-digit',
@@ -429,7 +439,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               <p className="mt-1 italic text-gray-800 font-medium">"{proposal.rejection_reason}"</p>
             )}
             {proposal.client_response === 'Aprovado' && proposal.ref_order_number && (
-              <p className="mt-0.5 text-green-800 text-[10px]">
+              <p className="mt-0.5 text-green-800 text-[9.5px]">
                 Ordem de Serviço gerada:{' '}
                 <strong className="font-mono">{proposal.ref_order_number}</strong>
               </p>
@@ -439,24 +449,24 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
 
         {/* OBSERVAÇÕES */}
         {proposal.notes && (
-          <div className="mb-4 text-[11px] text-gray-700 break-inside-avoid">
-            <strong className="block text-gray-900 uppercase text-[10px]">Observações:</strong>
-            <p className="whitespace-pre-line mt-1 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
+          <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
+            <strong className="block text-gray-900 uppercase text-[9.5px]">Observações:</strong>
+            <p className="whitespace-pre-line mt-0.5 bg-gray-50 p-2 rounded-lg border border-gray-200">
               {proposal.notes}
             </p>
           </div>
         )}
 
         {/* ASSINATURA NEUTRA (manual à caneta ou eletrônica) */}
-        <div className="pt-6 mt-4 border-t border-gray-300 text-center break-inside-avoid">
+        <div className="pt-4 mt-3 border-t border-gray-300 text-center break-inside-avoid">
           <div className="max-w-md mx-auto">
-            <div className="border-b-2 border-gray-500 mb-2 h-9 flex items-end justify-center">
+            <div className="border-b-2 border-gray-500 mb-1.5 h-7 flex items-end justify-center">
               {/* Linha única neutra para assinatura eletrônica ou à caneta */}
             </div>
-            <p className="text-[11px] font-semibold text-gray-700 tracking-wide uppercase">
+            <p className="text-[10px] font-semibold text-gray-700 tracking-wide uppercase">
               Assinatura do Responsável / De Acordo
             </p>
-            <p className="text-[9px] text-gray-500 mt-0.5">
+            <p className="text-[8.5px] text-gray-500 mt-0.5">
               (Documento válido com assinatura física ou eletrônica)
             </p>
           </div>
