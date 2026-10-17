@@ -833,6 +833,76 @@ export function OrdemServicoForm() {
 
       {/* FORMULÁRIO COMPLETO */}
       <form onSubmit={handleSaveOrder} className="space-y-6 print:hidden">
+        {/* BANNER DE PROPOSTA APROVADA PELO CLIENTE (com data e número) */}
+        {(() => {
+          const matchedProp = proposalsList.find(
+            (p) =>
+              (refProposalNumber &&
+                (p.number === refProposalNumber ||
+                  formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year) ===
+                    refProposalNumber)) ||
+              (orderRecord?.ref_proposal_number &&
+                (p.number === orderRecord.ref_proposal_number ||
+                  formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year) ===
+                    orderRecord.ref_proposal_number)),
+          )
+
+          const isClientApproved =
+            matchedProp?.client_response === 'Aprovado' ||
+            (orderRecord?.notes && orderRecord.notes.includes('Aprovada pelo cliente')) ||
+            (orderRecord?.description && orderRecord.description.includes('Aprovada pelo cliente'))
+
+          const approvedDate =
+            matchedProp?.client_response_date || matchedProp?.updated || orderRecord?.created
+
+          if (!isClientApproved && !matchedProp?.client_response) return null
+
+          return (
+            <div className="rounded-3xl p-5 bg-[#E8F5E9] border border-[#A5D6A7] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[#2E7D32]">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-2xl bg-white flex items-center justify-center shrink-0 border border-[#A5D6A7] text-[#2E7D32]">
+                  <Check className="h-6 w-6 stroke-[3]" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-[#1B5E20] flex items-center gap-2">
+                    <span>Proposta Aprovada pelo Cliente</span>
+                    {matchedProp && (
+                      <span className="font-mono text-xs font-bold bg-white px-2 py-0.5 rounded-md border border-[#A5D6A7]">
+                        {formatProposalOfficialNumber(
+                          matchedProp.number,
+                          matchedProp.proposal_seq,
+                          matchedProp.proposal_year,
+                        )}
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-xs text-[#2E7D32] mt-0.5">
+                    Esta Ordem de Serviço foi gerada a partir da aprovação confirmada pelo cliente
+                    através do link público da proposta.
+                  </p>
+                </div>
+              </div>
+
+              {approvedDate && (
+                <div className="text-right sm:border-l sm:border-[#A5D6A7] sm:pl-4 shrink-0">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-[#1B5E20] block">
+                    Data da Aprovação
+                  </span>
+                  <span className="text-xs font-semibold text-[#2E7D32]">
+                    {new Date(approvedDate).toLocaleString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
         {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
           <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">

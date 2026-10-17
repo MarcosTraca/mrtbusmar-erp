@@ -91,6 +91,10 @@ export interface ServiceProposalModel extends RecordModel {
   rating?: number
   rating_comment?: string
   rating_date?: string
+  client_response?: 'Aprovado' | 'Não Aprovado' | string
+  client_response_date?: string
+  rejection_reason?: string
+  client_response_ip?: string
   internal_comments?: ProposalInternalComment[] | string
   notes?: string
   responsible?: string
@@ -576,6 +580,180 @@ export async function submitProposalReview(
   })
 }
 
+/**
+ * Registra a aprovação da proposta pelo cliente na tela pública.
+ * Grava client_response='Aprovado', status comercial='Aprovado', status operacional='aceita',
+ * dispara a geração automática da Ordem de Serviço (espelho) se ainda não existir,
+ * e notifica o vendedor responsável no sino 🔔.
+ */
+export async function approveProposalByClient(
+  proposalIdOrToken: string,
+): Promise<{ proposal: ServiceProposalModel; orderNumber?: string }> {
+  const proposal = await getPublicServiceProposalByToken(proposalIdOrToken)
+
+  if (proposal.client_response) {
+    return { proposal, orderNumber: proposal.ref_order_number }
+  }
+
+  const nowIso = new Date().toISOString()
+  let generatedOrderNumber: string | undefined = proposal.ref_order_number
+
+  // Disparar geração automática da OS espelho se não houver
+  if (!generatedOrderNumber) {
+    try {
+      const { createServiceOrder, getNextServiceOrderNumber, formatOrderOfficialNumber } =
+        await import('./serviceOrders')
+      const currentYear = new Date().getFullYear()
+      const nextOs = await getNextServiceOrderNumber(currentYear)
+      const formattedOsNum = formatOrderOfficialNumber(nextOs.number, nextOs.seq, nextOs.year)
+
+      const officialProposalNumber = formatProposalOfficialNumber(
+        proposal.number,
+        proposal.proposal_seq,
+        proposal.proposal_year,
+      )
+
+      const items = parseProposalItems(proposal.items)
+      const installments = parseProposalInstallments(proposal.installments_data)
+      const attachments = parseProposalAttachments(proposal.attachments_data)
+
+      const newOrder = await createServiceOrder({
+        number: formattedOsNum,
+        order_seq: nextOs.seq,
+        order_year: nextOs.year,
+        client: proposal.client,
+        status: 'aberta',
+        commercial_status: 'Aprovada',
+        service_type: proposal.service_type || 'Corte e Dobra',
+        description: `MRT BUSMAR - Prop. Serv nº ${officialProposalNumber} (Aprovada pelo cliente)`,
+        ref_proposal_number: officialProposalNumber,
+        execution_deadline: proposal.execution_deadline || '5 dias úteis',
+        order_responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
+        purchase_order_number: proposal.purchase_order_number || '',
+        invoice_type: proposal.invoice_type || 'Beneficiamento de Material',
+        invoice_number: proposal.invoice_number || '',
+        frete: proposal.frete || 'FOB',
+        items: items.map((it) => ({
+          itemId: it.itemId,
+          name: it.name,
+          unit: it.unit,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          subtotal: it.subtotal,
+          description: it.description,
+        })),
+        total: proposal.total || 0,
+        installments_data: installments,
+        attachments_data: attachments,
+        notes: proposal.notes || '',
+        responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
+      })
+
+      generatedOrderNumber = newOrder.number || formattedOsNum
+    } catch (osErr) {
+      console.error('Erro ao gerar Ordem de Serviço na aprovação pelo cliente:', osErr)
+    }
+  }
+
+  const updatedProposal = await updateServiceProposal(proposal.id, {
+    client_response: 'Aprovado',
+    client_response_date: nowIso,
+    status: 'aceita',
+    commercial_status: 'Aprovado',
+    ref_order_number: generatedOrderNumber || proposal.ref_order_number,
+  })
+
+  // Disparar notificação no sino 🔔 para o vendedor
+  try {
+    const { createNotification } = await import('./notifications')
+    const officialNum = formatProposalOfficialNumber(
+      proposal.number,
+      proposal.proposal_seq,
+      proposal.proposal_year,
+    )
+    const clientName = proposal.expand?.client?.name || 'Cliente'
+
+    await createNotification({
+      title: `✅ Proposta ${officialNum} Aprovada pelo Cliente`,
+      message: `O cliente ${clientName} aprovou a proposta ${officialNum}.${
+        generatedOrderNumber ? ` OS ${generatedOrderNumber} gerada automaticamente.` : ''
+      }`,
+      type: 'proposal_approved',
+      service_proposal: proposal.id,
+      link: `/propostas/${proposal.id}`,
+      metadata: {
+        proposalNumber: officialNum,
+        clientName,
+        orderNumber: generatedOrderNumber,
+        approvedAt: nowIso,
+      },
+    })
+  } catch (notifErr) {
+    console.error('Erro ao criar notificação de proposta aprovada:', notifErr)
+  }
+
+  return { proposal: updatedProposal, orderNumber: generatedOrderNumber }
+}
+
+/**
+ * Registra a não aprovação da proposta pelo cliente na tela pública com motivo obrigatório.
+ * Grava client_response='Não Aprovado', rejection_reason, status comercial='Não Aprovado',
+ * e notifica o vendedor responsável no sino 🔔.
+ */
+export async function rejectProposalByClient(
+  proposalIdOrToken: string,
+  reason: string,
+): Promise<{ proposal: ServiceProposalModel }> {
+  const cleanReason = (reason || '').trim()
+  if (!cleanReason) {
+    throw new Error('O motivo da não aprovação é obrigatório.')
+  }
+
+  const proposal = await getPublicServiceProposalByToken(proposalIdOrToken)
+
+  if (proposal.client_response) {
+    return { proposal }
+  }
+
+  const nowIso = new Date().toISOString()
+  const updatedProposal = await updateServiceProposal(proposal.id, {
+    client_response: 'Não Aprovado',
+    client_response_date: nowIso,
+    rejection_reason: cleanReason,
+    commercial_status: 'Não Aprovado',
+    status: 'recusada',
+  })
+
+  // Disparar notificação no sino 🔔 para o vendedor
+  try {
+    const { createNotification } = await import('./notifications')
+    const officialNum = formatProposalOfficialNumber(
+      proposal.number,
+      proposal.proposal_seq,
+      proposal.proposal_year,
+    )
+    const clientName = proposal.expand?.client?.name || 'Cliente'
+
+    await createNotification({
+      title: `❌ Proposta ${officialNum} Não Aprovada pelo Cliente`,
+      message: `O cliente ${clientName} não aprovou a proposta ${officialNum}. Motivo: "${cleanReason}".`,
+      type: 'proposal_rejected',
+      service_proposal: proposal.id,
+      link: `/propostas/${proposal.id}`,
+      metadata: {
+        proposalNumber: officialNum,
+        clientName,
+        reason: cleanReason,
+        rejectedAt: nowIso,
+      },
+    })
+  } catch (notifErr) {
+    console.error('Erro ao criar notificação de proposta não aprovada:', notifErr)
+  }
+
+  return { proposal: updatedProposal }
+}
+
 export async function addProposalInternalComment(
   proposalId: string,
   commentInput: {
@@ -757,6 +935,8 @@ export function buildProposalMessageBody(
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
   const shareUrl = getProposalShareUrl(shareToken)
+  const approveUrl = `${shareUrl}?acao=aprovar`
+  const rejectUrl = `${shareUrl}?acao=rejeitar`
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -781,6 +961,13 @@ export function buildProposalMessageBody(
   let body = ''
   if (customTemplate) {
     body = customTemplate
+      .replace(/valor do material/gi, '')
+      .replace(/material fornecido com certificado de qualidade de usina\.?/gi, '')
+      .replace(/material fornecido com certificado de qualidade\.?/gi, '')
+      .replace(/material fornecido com certificado de usina\.?/gi, '')
+      .replace(/material fornecido com certificado\.?/gi, '')
+      .replace(/\[\s*\]\s*\*?Aprovado\*?/gi, `✅ *Aprovado:* ${approveUrl}`)
+      .replace(/\[\s*\]\s*\*?Não Aprovado\*?/gi, `❌ *Não Aprovado:* ${rejectUrl}`)
       .replace(/\{colaborador\}/gi, collaboratorName)
       .replace(/\{cliente\}/gi, clientName)
       .replace(/\{numero\}/gi, officialNum)
@@ -793,9 +980,19 @@ export function buildProposalMessageBody(
       .replace(/\{observacoes\}/gi, proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '')
       .replace(/\{link_proposta\}/gi, shareUrl)
       .replace(/\{link_avaliacao\}/gi, reviewUrl)
+      .replace(/\{link_aprovado\}/gi, approveUrl)
+      .replace(/\{link_rejeitado\}/gi, rejectUrl)
       .replace(/\{telefone\}/gi, '(21) 97993-0116')
       .replace(/\{email\}/gi, 'vendas@mrtbusmar.com.br')
       .replace(/\{empresa\}/gi, 'MRT Busmar Corte e Dobra RJ')
+
+    // Se o customTemplate não contiver os links de aprovação, acrescenta no final
+    if (!body.includes(approveUrl) && !body.includes('{link_aprovado}')) {
+      body +=
+        `\n\nPara confirmar seu pedido, clique em uma das opções abaixo:\n` +
+        `✅ *Aprovado:* ${approveUrl}\n` +
+        `❌ *Não Aprovado:* ${rejectUrl}`
+    }
   } else {
     body =
       `Olá, *${clientName}*!\n\n` +
@@ -818,9 +1015,9 @@ export function buildProposalMessageBody(
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
-      `Para confirmar seu pedido, responda com uma das opções abaixo:\n` +
-      `[  ] *Aprovado*\n` +
-      `[  ] *Não Aprovado*\n\n` +
+      `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
+      `✅ *Aprovado:* ${approveUrl}\n` +
+      `❌ *Não Aprovado:* ${rejectUrl}\n\n` +
       `Ficamos à disposição para esclarecer qualquer dúvida!\n\n` +
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas: (21) 97993-0116`
   }

@@ -390,6 +390,45 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         )}
 
+        {/* RESPOSTA DO CLIENTE / MOTIVO DA NÃO APROVAÇÃO */}
+        {proposal.client_response && (
+          <div
+            className={`mb-4 text-[11px] p-2.5 rounded-lg border break-inside-avoid ${
+              proposal.client_response === 'Aprovado'
+                ? 'bg-green-50/70 border-green-300 text-green-900'
+                : 'bg-red-50/70 border-red-300 text-red-900'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <strong className="block uppercase text-[10px] font-bold tracking-wider">
+                {proposal.client_response === 'Aprovado'
+                  ? '✓ Proposta Aprovada pelo Cliente'
+                  : '✕ Motivo da Não Aprovação (Registrado pelo Cliente)'}
+              </strong>
+              {proposal.client_response_date && (
+                <span className="text-[10px] opacity-75">
+                  {new Date(proposal.client_response_date).toLocaleString('pt-BR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              )}
+            </div>
+            {proposal.client_response === 'Não Aprovado' && proposal.rejection_reason && (
+              <p className="mt-1 italic text-gray-800 font-medium">"{proposal.rejection_reason}"</p>
+            )}
+            {proposal.client_response === 'Aprovado' && proposal.ref_order_number && (
+              <p className="mt-0.5 text-green-800 text-[10px]">
+                Ordem de Serviço gerada:{' '}
+                <strong className="font-mono">{proposal.ref_order_number}</strong>
+              </p>
+            )}
+          </div>
+        )}
+
         {/* OBSERVAÇÕES */}
         {proposal.notes && (
           <div className="mb-4 text-[11px] text-gray-700 break-inside-avoid">

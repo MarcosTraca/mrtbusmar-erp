@@ -4,6 +4,8 @@ import type { RecordModel } from 'pocketbase'
 export type NotificationType =
   | 'proposal_viewed'
   | 'proposal_rated'
+  | 'proposal_approved'
+  | 'proposal_rejected'
   | 'proposal_sent_whatsapp'
   | 'proposal_sent_email'
   | 'order_sent_whatsapp'

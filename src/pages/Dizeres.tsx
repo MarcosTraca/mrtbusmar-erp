@@ -198,8 +198,11 @@ export function Dizeres() {
         '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
       total: 'R$ 2.200,00',
       tipo_producao: 'Corte e Dobra',
-      observacoes: 'Material fornecido com certificado de qualidade de usina.',
+      observacoes: 'Serviços de corte e dobra de precisão conforme desenho técnico.',
+      link_proposta: `${window.location.origin}/p/demo-123`,
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
+      link_aprovado: `${window.location.origin}/p/demo-123?acao=aprovar`,
+      link_rejeitado: `${window.location.origin}/p/demo-123?acao=rejeitar`,
       telefone: item.company_phone || '(21) 97993-0116',
       email: item.company_email || 'vendas@mrtbusmar.com.br',
     })
@@ -271,8 +274,11 @@ export function Dizeres() {
       itens: '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00',
       total: 'R$ 1.850,00',
       tipo_producao: 'Corte e Dobra Industrial',
-      observacoes: 'Material fornecido com certificado de usina.',
+      observacoes: 'Serviços de corte e dobra industrial sob medida.',
+      link_proposta: `${window.location.origin}/p/demo-123`,
       link_avaliacao: `${window.location.origin}/avaliacao/demo-123`,
+      link_aprovado: `${window.location.origin}/p/demo-123?acao=aprovar`,
+      link_rejeitado: `${window.location.origin}/p/demo-123?acao=rejeitar`,
       telefone: item.company_phone || '(21) 97993-0116',
       email: item.company_email || 'vendas@mrtbusmar.com.br',
     })
@@ -422,7 +428,16 @@ export function Dizeres() {
               {'{observacoes}'}
             </code>
             <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#245D9E]">
+              {'{link_proposta}'}
+            </code>
+            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#245D9E]">
               {'{link_avaliacao}'}
+            </code>
+            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#2E7D32] font-bold">
+              {'{link_aprovado}'}
+            </code>
+            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#C76A5A] font-bold">
+              {'{link_rejeitado}'}
             </code>
           </div>
         </div>

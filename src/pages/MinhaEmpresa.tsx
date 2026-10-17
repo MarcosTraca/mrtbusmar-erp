@@ -5,8 +5,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
-import { isUserAdmin } from '@/services/menuPermissions'
-import { SystemLockButton } from '@/components/SystemLockButton'
 import {
   getCompanyProfile,
   saveCompanyProfile,
@@ -24,7 +22,6 @@ import {
 export function MinhaEmpresa() {
   const { toast } = useToast()
   const { user } = useAuth()
-  const isAdmin = isUserAdmin(user)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -304,7 +301,6 @@ export function MinhaEmpresa() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isAdmin && <SystemLockButton />}
           <Button
             type="button"
             onClick={handleSave}

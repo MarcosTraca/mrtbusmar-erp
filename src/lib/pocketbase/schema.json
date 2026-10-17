@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T17:31:46.184Z",
+  "generatedAt": "2026-10-17T18:12:55.137Z",
   "collections": [
     {
       "name": "users",
@@ -1460,6 +1460,31 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "client_response",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Aprovado", "Não Aprovado"]
+        },
+        {
+          "name": "client_response_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "rejection_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "client_response_ip",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -2647,21 +2672,6 @@
           "system": false
         },
         {
-          "name": "type",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": [
-            "proposal_viewed",
-            "proposal_rated",
-            "proposal_sent_whatsapp",
-            "proposal_sent_email",
-            "order_sent_whatsapp",
-            "order_sent_email",
-            "system"
-          ]
-        },
-        {
           "name": "target_user",
           "type": "relation",
           "required": false,
@@ -2720,6 +2730,23 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "proposal_viewed",
+            "proposal_rated",
+            "proposal_approved",
+            "proposal_rejected",
+            "proposal_sent_whatsapp",
+            "proposal_sent_email",
+            "order_sent_whatsapp",
+            "order_sent_email",
+            "system"
+          ]
         }
       ],
       "indexes": [

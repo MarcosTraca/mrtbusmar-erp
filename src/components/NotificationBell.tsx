@@ -9,6 +9,8 @@ import {
   Star,
   CheckCheck,
   Loader2,
+  CheckCircle,
+  XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -84,6 +86,10 @@ export function NotificationBell() {
 
   const getIcon = (type: string) => {
     switch (type) {
+      case 'proposal_approved':
+        return <CheckCircle className="h-4 w-4 text-[#2E7D32] shrink-0" />
+      case 'proposal_rejected':
+        return <XCircle className="h-4 w-4 text-[#C76A5A] shrink-0" />
       case 'proposal_viewed':
         return <Eye className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
       case 'proposal_rated':

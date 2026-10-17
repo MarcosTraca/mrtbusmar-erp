@@ -79,6 +79,9 @@ export function renderDocumentTemplate(
     total?: string
     observacoes?: string
     link_avaliacao?: string
+    link_proposta?: string
+    link_aprovado?: string
+    link_rejeitado?: string
     empresa?: string
     telefone?: string
     email?: string
@@ -86,6 +89,8 @@ export function renderDocumentTemplate(
   },
 ): string {
   let result = template || ''
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mrtbusmar.com.br'
 
   const vars: Record<string, string> = {
     colaborador: variables.colaborador || 'Equipe Comercial MRT Busmar',
@@ -100,12 +105,12 @@ export function renderDocumentTemplate(
       '1. Chapa de Aço Carbono 1/4" Cortada a Laser (10 pcs) - R$ 1.850,00\n2. Dobra CNC em Perfil U (10 pcs) - R$ 350,00',
     total: variables.total || 'R$ 2.200,00',
     tipo_producao: variables.tipo_producao || 'Corte e Dobra',
-    observacoes: variables.observacoes || 'Material fornecido com certificado de usina.',
-    link_avaliacao:
-      variables.link_avaliacao ||
-      (typeof window !== 'undefined'
-        ? `${window.location.origin}/avaliacao/demo-123`
-        : 'https://mrtbusmar.com.br/avaliacao/demo-123'),
+    observacoes:
+      variables.observacoes || 'Serviços sob medida conforme especificações técnicas do cliente.',
+    link_proposta: variables.link_proposta || `${origin}/p/demo-123`,
+    link_avaliacao: variables.link_avaliacao || `${origin}/avaliacao/demo-123`,
+    link_aprovado: variables.link_aprovado || `${origin}/p/demo-123?acao=aprovar`,
+    link_rejeitado: variables.link_rejeitado || `${origin}/p/demo-123?acao=rejeitar`,
     telefone: variables.telefone || '(21) 97993-0116',
     email: variables.email || 'vendas@mrtbusmar.com.br',
   }

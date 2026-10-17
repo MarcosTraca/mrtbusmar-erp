@@ -1198,6 +1198,18 @@ export default function PropostaForm() {
                 <Tag className="h-3 w-3 text-[#5B8C51]" />
                 {commercialStatus}
               </span>
+
+              {proposalRecord?.client_response && (
+                <span
+                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${
+                    proposalRecord.client_response === 'Aprovado'
+                      ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                      : 'bg-[#FDF0EE] text-[#C76A5A] border-[#F6C6C0]'
+                  }`}
+                >
+                  Cliente: {proposalRecord.client_response}
+                </span>
+              )}
             </div>
             <p className="text-xs text-[#6E7A68]">
               Ficha técnica ampliada da Proposta de Serviço · MRT Busmar Corte e Dobra RJ
@@ -1289,6 +1301,60 @@ export default function PropostaForm() {
           </div>
         </div>
       </div>
+
+      {/* BANNER DE RESPOSTA DO CLIENTE (APROVADO / NÃO APROVADO COM MOTIVO) */}
+      {proposalRecord?.client_response && (
+        <div
+          className={`rounded-3xl p-5 border print:hidden shadow-xs ${
+            proposalRecord.client_response === 'Aprovado'
+              ? 'bg-[#F4F9F2] border-[#A5D6A7]'
+              : 'bg-[#FFF8F7] border-[#F6C6C0]'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-black/5 pb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-[#22301E]">
+                {proposalRecord.client_response === 'Aprovado'
+                  ? '✅ Proposta Aprovada pelo Cliente'
+                  : '❌ Proposta Não Aprovada pelo Cliente'}
+              </span>
+              <span className="text-[11px] font-semibold text-[#6E7A68]">
+                (resposta gravada no link público)
+              </span>
+            </div>
+            {proposalRecord.client_response_date && (
+              <span className="text-xs text-[#6E7A68]">
+                Respondido em:{' '}
+                {new Date(proposalRecord.client_response_date).toLocaleString('pt-BR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            )}
+          </div>
+
+          {proposalRecord.client_response === 'Não Aprovado' && proposalRecord.rejection_reason && (
+            <div className="pt-3">
+              <span className="text-xs font-bold text-[#C76A5A] uppercase tracking-wider block">
+                Motivo da Não Aprovação:
+              </span>
+              <p className="text-xs text-[#22301E] mt-1 bg-white p-3 rounded-xl border border-[#F6C6C0] italic font-medium">
+                "{proposalRecord.rejection_reason}"
+              </p>
+            </div>
+          )}
+
+          {proposalRecord.client_response === 'Aprovado' && proposalRecord.ref_order_number && (
+            <p className="text-xs text-[#2E7D32] font-medium pt-2">
+              Ordem de Serviço gerada automaticamente:{' '}
+              <strong className="font-mono">{proposalRecord.ref_order_number}</strong>
+            </p>
+          )}
+        </div>
+      )}
 
       {/* FORMULÁRIO COMPLETO */}
       <form onSubmit={handleSaveProposal} className="space-y-6 print:hidden">
