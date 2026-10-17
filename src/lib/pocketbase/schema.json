@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T13:52:10.303Z",
+  "generatedAt": "2026-10-17T14:14:41.771Z",
   "collections": [
     {
       "name": "users",
@@ -1430,12 +1430,19 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "share_token",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_sp_number ON service_proposals (number)",
         "CREATE INDEX idx_sp_client ON service_proposals (client)",
-        "CREATE INDEX idx_sp_status ON service_proposals (status)"
+        "CREATE INDEX idx_sp_status ON service_proposals (status)",
+        "CREATE INDEX `idx_sp_share_token` ON `service_proposals` (share_token)"
       ]
     },
     {

@@ -125,9 +125,6 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               >
                 Solução em Corte e Dobra
               </p>
-              <p className="text-[10px] text-gray-500 font-normal">
-                Laser · Plasma HD · Hidrojato · Guilhotina · Dobra CNC · Calandra · Solda
-              </p>
 
               {(companyAddress || companyWhatsApp || companyEmail) && (
                 <div className="pt-1 space-y-0.5 text-[10px] text-gray-600 leading-tight">

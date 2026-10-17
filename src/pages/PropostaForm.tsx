@@ -67,6 +67,7 @@ import {
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
   getProposalReviewUrl,
+  getProposalShareUrl,
   addProposalInternalComment,
   parseProposalInternalComments,
   INVOICE_TYPES,
@@ -771,7 +772,7 @@ export default function PropostaForm() {
             status: 'aberta',
             commercial_status: 'Aprovada',
             service_type: serviceType,
-            description: `Ordem de Serviço gerada a partir da proposta ${officialNumber}`,
+            description: `MRT BUSMAR - Prop. Serv nº ${officialNumber}`,
             ref_proposal_number: officialNumber,
             execution_deadline: executionDeadline,
             order_responsible: orderResponsible,
@@ -874,6 +875,16 @@ export default function PropostaForm() {
     }
   }
 
+  // Atualiza título da aba do navegador para o formato padrão da empresa
+  useEffect(() => {
+    if (officialNumber) {
+      document.title = `MRT BUSMAR - Prop. Serv nº ${officialNumber}`
+    }
+    return () => {
+      document.title = 'MRT Busmar'
+    }
+  }, [officialNumber])
+
   // Excluir proposta
   const handleDeleteProposal = async () => {
     if (!id) return
@@ -949,27 +960,21 @@ export default function PropostaForm() {
     }
   }
 
-  // Disparo de Impressão (com e sem valor) + diálogo pós-impressão com debounce seguro
-  const handlePrint = (hidePrices: boolean) => {
+  // Disparo de Impressão: sempre com valores na tela da proposta
+  const handlePrint = (hidePrices: boolean = false) => {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
     setTimeout(() => {
       window.print()
-      // Se acabou de imprimir COM valor, pergunta se deseja imprimir sem valor
-      if (!hidePrices) {
-        setTimeout(() => {
-          setPostPrintDialogOpen(true)
-        }, 300)
-      }
     }, 250)
   }
 
   // Envio WhatsApp
   const handleSendWhatsApp = () => {
-    if (!proposalRecord && !clientId) {
+    if (!id || id === 'nova' || id === 'novo') {
       toast({
         title: 'Salve a proposta antes de enviar',
-        description: 'É necessário salvar a proposta para gerar o envio.',
+        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
         variant: 'destructive',
       })
       return
@@ -990,7 +995,9 @@ export default function PropostaForm() {
       frete,
       notes,
       items,
-      id: id || proposalRecord?.id || 'nova',
+      installments_data: installments,
+      share_token: proposalRecord?.share_token || id,
+      id: id,
     }
     const collaboratorName =
       user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
@@ -1010,8 +1017,8 @@ export default function PropostaForm() {
       title: `Proposta ${officialNumber} enviada por WhatsApp`,
       message: `Proposta ${officialNumber} enviada por WhatsApp para ${clientName}.`,
       type: 'proposal_sent_whatsapp',
-      service_proposal: id && id !== 'nova' ? id : undefined,
-      link: id && id !== 'nova' ? `/propostas/${id}` : undefined,
+      service_proposal: id,
+      link: `/propostas/${id}`,
       metadata: { proposalNumber: officialNumber, clientName },
     }).catch(() => null)
 
@@ -1020,6 +1027,14 @@ export default function PropostaForm() {
 
   // Envio E-mail
   const handleSendEmail = () => {
+    if (!id || id === 'nova' || id === 'novo') {
+      toast({
+        title: 'Salve a proposta antes de enviar',
+        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
+        variant: 'destructive',
+      })
+      return
+    }
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -1036,7 +1051,9 @@ export default function PropostaForm() {
       frete,
       notes,
       items,
-      id: id || proposalRecord?.id || 'nova',
+      installments_data: installments,
+      share_token: proposalRecord?.share_token || id,
+      id: id,
     }
     const collaboratorName =
       user?.name || user?.email?.split('@')[0] || orderResponsible || 'MRT Busmar'
@@ -1056,8 +1073,8 @@ export default function PropostaForm() {
       title: `Proposta ${officialNumber} enviada por E-mail`,
       message: `Proposta ${officialNumber} enviada por e-mail para ${clientName}.`,
       type: 'proposal_sent_email',
-      service_proposal: id && id !== 'nova' ? id : undefined,
-      link: id && id !== 'nova' ? `/propostas/${id}` : undefined,
+      service_proposal: id,
+      link: `/propostas/${id}`,
       metadata: { proposalNumber: officialNumber, clientName },
     }).catch(() => null)
 
@@ -1158,14 +1175,14 @@ export default function PropostaForm() {
             </p>
           </div>
 
-          {/* Botões de Ação no Topo: Editar, Deletar, Imprimir c/ valor, Imprimir s/ valor, WhatsApp, E-mail */}
+          {/* Botões de Ação no Topo alinhados em linha limpa e wrap consistente */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
             {/* WhatsApp - Depto. Vendas */}
             <Button
               type="button"
               variant="outline"
               onClick={handleSendWhatsApp}
-              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold flex items-center gap-1.5"
+              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
               title="Enviar Proposta via Linha Vendas (wa.me)"
             >
               <MessageCircle className="h-4 w-4 text-[#25D366]" />
@@ -1179,34 +1196,35 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               onClick={handleSendEmail}
-              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold flex items-center gap-1.5"
+              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
               title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
             >
               <Mail className="h-4 w-4 text-[#245D9E]" />
-              E-mail
+              <span>E-mail</span>
             </Button>
 
-            {/* Imprimir COM valor */}
+            {/* Único botão de impressão: "Imprimir" (imprime com valor) */}
             {canPrintWithValue && canViewValues && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => handlePrint(false)}
-                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="Imprimir Proposta Comercial"
               >
                 <Printer className="h-4 w-4 text-[#5B8C51]" />
-                Imprimir c/ valor
+                <span>Imprimir</span>
               </Button>
             )}
 
-            {/* Botão Duplicar ao lado de Imprimir com valor */}
+            {/* Botão Duplicar */}
             {canAdd && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={duplicating || saving}
                 onClick={handleDuplicateProposal}
-                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
                 title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
               >
                 {duplicating ? (
@@ -1214,20 +1232,7 @@ export default function PropostaForm() {
                 ) : (
                   <Copy className="h-4 w-4 text-[#3F6B37]" />
                 )}
-                Duplicar
-              </Button>
-            )}
-
-            {/* Imprimir SEM valor */}
-            {canPrintWithoutValue && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePrint(true)}
-                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-              >
-                <Printer className="h-4 w-4 text-[#6E7A68]" />
-                Imprimir s/ valor
+                <span>Duplicar</span>
               </Button>
             )}
 
@@ -1237,17 +1242,17 @@ export default function PropostaForm() {
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProposal}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
               >
                 {saving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando...
+                    <span>Salvando...</span>
                   </>
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    Salvar Proposta
+                    <span>Salvar Proposta</span>
                   </>
                 )}
               </Button>
@@ -2510,25 +2515,18 @@ export default function PropostaForm() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(false)}
-              className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Imprimir c/ valor
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(true)}
-              className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              Imprimir s/ valor
-            </Button>
+            {canPrintWithValue && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(false)}
+                className="h-10 px-4 rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+                title="Imprimir Proposta Comercial"
+              >
+                <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
+                Imprimir
+              </Button>
+            )}
 
             {!isReadOnly && (
               <Button

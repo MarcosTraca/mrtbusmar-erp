@@ -92,6 +92,7 @@ export interface ServiceProposalModel extends RecordModel {
   internal_comments?: ProposalInternalComment[] | string
   notes?: string
   responsible?: string
+  share_token?: string
   expand?: {
     client?: ClientModel
   }
@@ -479,11 +480,14 @@ export async function createServiceProposal(
     }
   }
 
+  const shareToken = data.share_token || generateShareToken()
+
   const payload: any = {
     ...data,
     number: proposalNumber,
     proposal_seq: proposalSeq,
     proposal_year: proposalYear,
+    share_token: shareToken,
   }
 
   if (payload.items && typeof payload.items !== 'string') {
@@ -517,6 +521,19 @@ export async function updateServiceProposal(
   data: Partial<ServiceProposalModel>,
 ): Promise<ServiceProposalModel> {
   const payload: any = { ...data }
+  if (!payload.share_token) {
+    // Garante que a proposta sempre tenha share_token persistido
+    try {
+      const existing = await pb
+        .collection('service_proposals')
+        .getOne<ServiceProposalModel>(id, { fields: 'share_token' })
+      if (!existing.share_token) {
+        payload.share_token = generateShareToken()
+      }
+    } catch (_) {
+      payload.share_token = generateShareToken()
+    }
+  }
   if (payload.items && typeof payload.items !== 'string') {
     payload.items = JSON.stringify(payload.items)
   }
@@ -643,6 +660,58 @@ export function getProposalReviewUrl(proposalId: string): string {
 }
 
 /**
+ * Gera URL pública para visualização somente-leitura da Proposta de Serviço em tempo real
+ */
+export function getProposalShareUrl(shareTokenOrId?: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  if (!shareTokenOrId) return ''
+  return `${origin}/p/${shareTokenOrId}`
+}
+
+/**
+ * Gera um token aleatório seguro de compartilhamento
+ */
+export function generateShareToken(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  let result = ''
+  for (let i = 0; i < 32; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}
+
+/**
+ * Busca proposta de serviço pública pelo share_token (ou ID como fallback)
+ * Exclui comentários internos na visualização pública
+ */
+export async function getPublicServiceProposalByToken(
+  token: string,
+): Promise<ServiceProposalModel> {
+  const cleanToken = token.replace(/'/g, "''").trim()
+  let record: ServiceProposalModel
+
+  try {
+    record = await pb
+      .collection('service_proposals')
+      .getFirstListItem<ServiceProposalModel>(`share_token = '${cleanToken}'`, { expand: 'client' })
+  } catch (_) {
+    // Fallback: se o token passado for o ID do registro (caso alguém acesse diretamente)
+    record = await pb.collection('service_proposals').getOne<ServiceProposalModel>(cleanToken, {
+      expand: 'client',
+    })
+  }
+
+  return {
+    ...record,
+    items: parseProposalItems(record.items),
+    installments_data: parseProposalInstallments(record.installments_data),
+    attachments_data: parseProposalAttachments(record.attachments_data),
+    // Comentários internos NUNCA expostos no link público
+    internal_comments: [],
+  }
+}
+
+/**
  * Constrói texto unificado e estruturado da Proposta de Serviço para envio
  * com itens, valores, observações, link de avaliação e botões/opções Aprovado / Não Aprovado
  */
@@ -682,6 +751,8 @@ export function buildProposalMessageBody(
   const executionDeadline = proposal.execution_deadline || '02 a 04 dias úteis'
   const paymentTerm = proposal.payment_term || 'À Vista'
   const reviewUrl = getProposalReviewUrl(proposal.id)
+  const shareToken = proposal.share_token || proposal.id
+  const shareUrl = getProposalShareUrl(shareToken)
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -715,11 +786,13 @@ export function buildProposalMessageBody(
       .replace(/\{itens\}/gi, itemsText)
       .replace(/\{total\}/gi, formattedTotal)
       .replace(/\{observacoes\}/gi, proposal.notes ? `📝 *Observações:* ${proposal.notes}\n` : '')
+      .replace(/\{link_proposta\}/gi, shareUrl)
       .replace(/\{link_avaliacao\}/gi, reviewUrl)
   } else {
     body =
-      `Olá, *${clientName}*! Tudo bem?\n\n` +
-      `Segue a Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+      `Olá, *${clientName}*!\n\n` +
+      `Segue a sua Proposta de Serviço da *MRT Busmar (Corte e Dobra de Chapas RJ)*:\n\n` +
+      `🔗 *Acesse sua proposta completa pelo link:* \n${shareUrl}\n\n` +
       `📄 *Proposta nº:* ${officialNum}\n` +
       `🗓 *Validade da Proposta:* ${validUntilStr}\n` +
       `⏱ *Prazo de Execução:* ${executionDeadline}\n` +

@@ -129,9 +129,6 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               >
                 Solução em Corte e Dobra
               </p>
-              <p className="text-[10px] text-gray-500 font-normal">
-                Laser · Plasma HD · Hidrojato · Guilhotina · Dobra CNC · Calandra · Solda
-              </p>
 
               {/* Endereço, WhatsApp e E-mail da Empresa (dados cadastrados em Minha Empresa) */}
               {(() => {

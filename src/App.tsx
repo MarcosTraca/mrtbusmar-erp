@@ -45,6 +45,7 @@ import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
+import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import Busca from '@/pages/Busca'
 import NotFound from '@/pages/NotFound'
 
@@ -68,6 +69,9 @@ function AppRoutes() {
       <Routes>
         {/* Rota pública de avaliação do atendimento do cliente */}
         <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
+
+        {/* Rota pública de visualização da proposta em tempo real via link compartilhável */}
+        <Route path="/p/:token" element={<VisualizacaoPropostaPublica />} />
 
         {/* Rotas Públicas de Autenticação */}
         <Route
