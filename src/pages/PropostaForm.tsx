@@ -29,6 +29,7 @@ import {
   Lock,
   UserCheck,
   Download,
+  ChevronDown,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -228,7 +229,7 @@ export default function PropostaForm() {
     })
   }
 
-  // Lista agregada de todos os serviços que foram inseridos nas descrições dos itens
+  // Lista agregada de todos os serviços presentes nas descrições dos itens (separados por ;)
   const selectedDistinctServices = useMemo(() => {
     const list: string[] = []
     items.forEach((it) => {
@@ -239,7 +240,7 @@ export default function PropostaForm() {
         .map((p) => p.trim())
         .filter(Boolean)
       parts.forEach((p) => {
-        if (!list.includes(p)) {
+        if (!list.some((existing) => existing.toLowerCase() === p.toLowerCase())) {
           list.push(p)
         }
       })
@@ -247,16 +248,16 @@ export default function PropostaForm() {
     return list
   }, [items])
 
+  // 3.1 Composição de Valores (Material e Serviços)
+  const [materialCost, setMaterialCost] = useState<number>(0)
+  const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
+
   // Subtotal dos serviços da composição de valores
   const totalServicesCost = useMemo(() => {
     return selectedDistinctServices.reduce((acc, sName) => {
       return acc + (Number(serviceCosts[sName]) || 0)
     }, 0)
   }, [selectedDistinctServices, serviceCosts])
-
-  // 3.1 Composição de Valores (Material e Serviços)
-  const [materialCost, setMaterialCost] = useState<number>(0)
-  const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
@@ -1963,8 +1964,8 @@ export default function PropostaForm() {
                                 className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
                               />
 
-                              {/* Textarea redimensionável (altura e largura) para descrição detalhada dos serviços prestados */}
-                              <div className="w-full">
+                              {/* Descrição dos Serviços Prestados AO LADO do botão/menu de seleção Tipo de Serviço */}
+                              <div className="w-full space-y-1">
                                 <div className="flex items-center justify-between mb-0.5">
                                   <label className="text-[10px] font-semibold text-[#556350] block">
                                     Descrição dos serviços prestados:
@@ -1973,15 +1974,114 @@ export default function PropostaForm() {
                                     Arraste no canto para expandir (altura e largura)
                                   </span>
                                 </div>
-                                <Textarea
-                                  placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
-                                  value={item.description || ''}
-                                  onChange={(e) =>
-                                    handleUpdateItem(index, 'description', e.target.value)
-                                  }
-                                  rows={2}
-                                  className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
-                                />
+
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2">
+                                  {/* Textarea redimensionável */}
+                                  <div className="flex-1 min-w-0">
+                                    <Textarea
+                                      placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
+                                      value={item.description || ''}
+                                      onChange={(e) =>
+                                        handleUpdateItem(index, 'description', e.target.value)
+                                      }
+                                      rows={2}
+                                      className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
+                                    />
+                                  </div>
+
+                                  {/* Campo "Tipo de Serviço" ao lado da caixa ajustável: ao clicar, abre lista multi-seleção com checkboxes */}
+                                  <div className="sm:w-52 shrink-0">
+                                    <Popover>
+                                      <PopoverTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          className="w-full min-h-[52px] h-auto py-2 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-xs font-normal flex flex-col items-start justify-center text-left transition-colors"
+                                        >
+                                          <div className="flex items-center justify-between w-full">
+                                            <span className="text-[10px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1">
+                                              <Tag className="h-3 w-3 text-[#5B8C51]" />
+                                              Tipo de Serviço
+                                            </span>
+                                            <ChevronDown className="h-3 w-3 text-[#6E7A68] shrink-0" />
+                                          </div>
+                                          <span className="text-[11px] text-[#556350] truncate w-full mt-0.5">
+                                            {(() => {
+                                              const descTypes = (item.description || '')
+                                                .split(';')
+                                                .map((s) => s.trim())
+                                                .filter(Boolean)
+                                              const matched = availableServiceTypeNames.filter(
+                                                (t) =>
+                                                  descTypes.some(
+                                                    (dt) => dt.toLowerCase() === t.toLowerCase(),
+                                                  ),
+                                              )
+                                              if (matched.length === 0) {
+                                                return (
+                                                  <span className="text-gray-400 italic">
+                                                    Selecionar tipos...
+                                                  </span>
+                                                )
+                                              }
+                                              return (
+                                                <span className="font-medium text-[#2E7D32]">
+                                                  {matched.length} selecionado
+                                                  {matched.length > 1 ? 's' : ''}
+                                                </span>
+                                              )
+                                            })()}
+                                          </span>
+                                        </Button>
+                                      </PopoverTrigger>
+                                      <PopoverContent
+                                        className="w-64 p-2 rounded-2xl border-[#DCE8D6] shadow-lg max-h-72 overflow-y-auto z-50 bg-white"
+                                        align="end"
+                                      >
+                                        <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-1 flex items-center justify-between">
+                                          <span className="text-[11px] font-bold text-[#22301E]">
+                                            Tipos de Serviço
+                                          </span>
+                                          <Link
+                                            to="/tipos-producao"
+                                            target="_blank"
+                                            className="text-[10px] text-[#3F6B37] hover:underline"
+                                          >
+                                            Gerenciar
+                                          </Link>
+                                        </div>
+                                        <div className="space-y-1">
+                                          {availableServiceTypeNames.map((svcName) => {
+                                            const descTypes = (item.description || '')
+                                              .split(';')
+                                              .map((s) => s.trim().toLowerCase())
+                                              .filter(Boolean)
+                                            const isChecked = descTypes.includes(
+                                              svcName.trim().toLowerCase(),
+                                            )
+                                            return (
+                                              <label
+                                                key={svcName}
+                                                className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#F4F8F2] cursor-pointer text-xs transition-colors"
+                                              >
+                                                <Checkbox
+                                                  checked={isChecked}
+                                                  onCheckedChange={() =>
+                                                    handleToggleItemServiceType(index, svcName)
+                                                  }
+                                                  className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                                                />
+                                                <span className="text-xs text-[#22301E] select-none font-medium">
+                                                  {svcName}
+                                                </span>
+                                              </label>
+                                            )
+                                          })}
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
+                                  </div>
+                                </div>
                               </div>
 
                               {catalogItems.length > 0 && (
@@ -2049,6 +2149,135 @@ export default function PropostaForm() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+
+          {/* CARD 3.1: COMPOSIÇÃO DE VALORES (MATERIAL E SERVIÇOS SELECIONADOS NA DESCRIÇÃO) */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5">
+            <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                  <span>3.1 — Composição de Valores</span>
+                  <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-full not-italic">
+                    Interno
+                  </span>
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Detalhamento de custos de material e dos tipos de serviço selecionados na
+                  descrição dos itens
+                </p>
+              </div>
+              <span className="text-[11px] text-[#6E7A68] italic">
+                * Não exibido na impressão nem no link do cliente
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {/* Linha inicial obrigatória: MATERIAL - R$ */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#5B8C51] shrink-0" />
+                  <span className="font-bold text-xs uppercase tracking-wider text-[#22301E]">
+                    MATERIAL - R$
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 sm:w-64">
+                  <span className="text-xs font-semibold text-[#556350]">R$</span>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0,00"
+                    value={materialCost === 0 ? '' : materialCost}
+                    onChange={(e) => {
+                      const val =
+                        e.target.value === ''
+                          ? 0
+                          : parseFloat(e.target.value.replace(',', '.')) || 0
+                      setMaterialCost(val)
+                    }}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Lista dos tipos de serviços extraídos da descrição dos serviços prestados */}
+              {selectedDistinctServices.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center">
+                  <p className="text-xs text-[#6E7A68]">
+                    Nenhum tipo de serviço selecionado na Descrição dos Serviços Prestados acima.
+                    Clique em <strong>Tipo de Serviço</strong> ao lado da descrição para selecionar
+                    (ex: Corte a Laser, Dobra CNC, Solda Laser).
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {selectedDistinctServices.map((serviceName) => {
+                    const currentVal = serviceCosts[serviceName] ?? 0
+                    return (
+                      <div
+                        key={serviceName}
+                        className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#E3EDE0] hover:border-[#8FB887] transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#3F6B37]">- R$</span>
+                          <span className="font-medium text-xs text-[#22301E]">{serviceName}</span>
+                        </div>
+                        <div className="flex items-center gap-2 sm:w-64">
+                          <span className="text-xs font-semibold text-[#556350]">R$</span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0,00"
+                            value={currentVal === 0 ? '' : currentVal}
+                            onChange={(e) => {
+                              const val =
+                                e.target.value === ''
+                                  ? 0
+                                  : parseFloat(e.target.value.replace(',', '.')) || 0
+                              setServiceCosts((prev) => ({
+                                ...prev,
+                                [serviceName]: val,
+                              }))
+                            }}
+                            className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono font-semibold text-right bg-[#FCFDFC] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Duas linhas de subtotal distintas ao final: Total Serviços e Material em separado */}
+              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-[#EDF4E9]">
+                <div className="p-3.5 rounded-2xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-semibold text-[#556350] block">
+                      Total Serviços
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Somatório dos serviços (sem material)
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                    Total Serviços - {formatCurrencyBRL(totalServicesCost)}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-semibold text-[#556350] block">Material</span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Custo de matéria-prima isolado
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-sm text-[#22301E]">
+                    Material - {formatCurrencyBRL(materialCost)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
