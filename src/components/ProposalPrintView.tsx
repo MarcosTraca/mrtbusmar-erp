@@ -221,6 +221,13 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               Parâmetros da Proposta
             </h3>
             <p className="text-[11px] text-gray-700">
+              <strong className="text-gray-900">Local de Execução:</strong>{' '}
+              {proposal.local_execucao || 'Matriz'}
+              {proposal.local_execucao === 'Terceirizado' && proposal.fornecedor_terceirizado
+                ? ` (${proposal.fornecedor_terceirizado})`
+                : ''}
+            </p>
+            <p className="text-[11px] text-gray-700">
               <strong className="text-gray-900">Prazo de Execução:</strong>{' '}
               {proposal.execution_deadline || '02 a 04 dias úteis'}
             </p>

@@ -238,7 +238,7 @@ export default function PropostasServico() {
       case 'aceita':
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-            <CheckCircle2 className="h-3 w-3" /> Aceita
+            <CheckCircle2 className="h-3 w-3" /> Aprovado
           </span>
         )
       case 'recusada':
@@ -348,11 +348,30 @@ export default function PropostasServico() {
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6]">
               <SelectItem value="all">Todos os Status Comerciais</SelectItem>
-              {commercialStatuses.map((cs) => (
-                <SelectItem key={cs.id} value={cs.name}>
-                  {cs.name}
-                </SelectItem>
-              ))}
+              {commercialStatuses.map((cs) => {
+                const label = cs.name.toLowerCase() === 'aceita' ? 'Aprovado' : cs.name
+                return (
+                  <SelectItem key={cs.id} value={cs.name}>
+                    {label}
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="w-full md:w-40">
+          <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
+              <SelectValue placeholder="Status do Sistema" />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-[#DCE8D6]">
+              <SelectItem value="all">Todos os Status</SelectItem>
+              <SelectItem value="rascunho">Rascunho</SelectItem>
+              <SelectItem value="enviada">Enviada</SelectItem>
+              <SelectItem value="aceita">Aprovado</SelectItem>
+              <SelectItem value="recusada">Recusada</SelectItem>
+              <SelectItem value="vencida">Vencida</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -404,8 +423,7 @@ export default function PropostasServico() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Número</th>
-                  <th className="py-4 px-4 font-semibold">Cliente</th>
+                  <th className="py-4 px-6 font-semibold">Cliente & Proposta</th>
                   <th className="py-4 px-4 font-semibold">Itens</th>
                   <th className="py-4 px-4 font-semibold">Validade</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
@@ -420,48 +438,59 @@ export default function PropostasServico() {
                     onClick={() => navigate(`/propostas/${prop.id}`)}
                     className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
                   >
-                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">
-                      <span className="flex items-center gap-1.5 hover:underline">
-                        {formatProposalOfficialNumber(
-                          prop.number,
-                          prop.proposal_seq,
-                          prop.proposal_year,
-                        )}
-                      </span>
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        {prop.service_type && (
-                          <span className="text-[10px] font-normal text-[#6E7A68]">
-                            {prop.service_type}
+                    <td className="py-4 px-6">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {prop.expand?.client ? (
+                          <Link
+                            to={`/clientes/${prop.expand.client.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
+                          >
+                            <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                            <span className="truncate max-w-[220px]">
+                              {prop.expand.client.name}
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="font-bold text-sm text-[#22301E]">
+                            Cliente não informado
                           </span>
                         )}
+
+                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                          {formatProposalOfficialNumber(
+                            prop.number,
+                            prop.proposal_seq,
+                            prop.proposal_year,
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
                         {prop.commercial_status && (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
-                            {prop.commercial_status}
+                            {prop.commercial_status.toLowerCase() === 'aceita'
+                              ? 'Aprovado'
+                              : prop.commercial_status}
                           </span>
                         )}
-                      </div>
-                      {prop.rating && (
-                        <div className="flex items-center gap-1 mt-0.5 text-[#F59E0B]">
-                          <Star className="h-3 w-3 fill-current" />
-                          <span className="text-[10px] font-bold text-[#22301E]">
-                            {prop.rating}
+                        {prop.local_execucao && (
+                          <span className="text-[10px] text-[#6E7A68]">
+                            • Local: {prop.local_execucao}
+                            {prop.local_execucao === 'Terceirizado' && prop.fornecedor_terceirizado
+                              ? ` (${prop.fornecedor_terceirizado})`
+                              : ''}
                           </span>
-                        </div>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
-                      {prop.expand?.client ? (
-                        <Link
-                          to={`/clientes/${prop.expand.client.id}`}
-                          className="font-semibold text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
-                        >
-                          <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate max-w-[170px]">{prop.expand.client.name}</span>
-                        </Link>
-                      ) : (
-                        <span className="text-[#6E7A68]">-</span>
-                      )}
+                        )}
+                        {prop.rating && (
+                          <div className="flex items-center gap-1 text-[#F59E0B]">
+                            <Star className="h-3 w-3 fill-current" />
+                            <span className="text-[10px] font-bold text-[#22301E]">
+                              {prop.rating}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-4 px-4 max-w-xs">

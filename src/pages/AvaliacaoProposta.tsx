@@ -149,9 +149,6 @@ export default function AvaliacaoProposta() {
         >
           Solução em Corte e Dobra
         </p>
-        <p className="text-[10px] text-[#6E7A68] uppercase tracking-wider mt-0.5">
-          Corte & Dobra de Chapas Metálicas · RJ
-        </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg">

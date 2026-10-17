@@ -83,6 +83,8 @@ export interface ServiceProposalModel extends RecordModel {
   requester_email?: string
   invoice_number?: string
   invoice_type?: string
+  local_execucao?: 'Matriz' | 'Filial' | 'Matriz e Filial' | 'Terceirizado' | string
+  fornecedor_terceirizado?: string
   frete?: 'FOB' | 'CIF' | string
   proposal_seq?: number
   proposal_year?: number
@@ -619,6 +621,8 @@ export async function duplicateServiceProposal(
     client: sourceProposal.client,
     status: 'rascunho',
     commercial_status: 'Em Elaboração',
+    local_execucao: sourceProposal.local_execucao || 'Matriz',
+    fornecedor_terceirizado: sourceProposal.fornecedor_terceirizado || '',
     service_type: sourceProposal.service_type || 'Corte a Laser',
     ref_order_number: '',
     execution_deadline: sourceProposal.execution_deadline || '02 a 04 dias úteis',
