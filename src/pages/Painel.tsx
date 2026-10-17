@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { getMovements, type MovementModel } from '@/services/movements'
