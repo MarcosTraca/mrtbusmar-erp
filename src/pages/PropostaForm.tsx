@@ -1896,7 +1896,7 @@ export default function PropostaForm() {
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             {/* Condição de Pagamento vinda do cadastro de Formas de Pagamento */}
-            <div className="md:col-span-12 space-y-1.5">
+            <div className="md:col-span-6 space-y-1.5">
               <Label className="text-xs font-semibold text-[#22301E]">
                 Condição de Pagamento * (cadastrada no menu lateral)
               </Label>
@@ -1916,6 +1916,19 @@ export default function PropostaForm() {
                   )}
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
+            <div className="md:col-span-6 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Valor Total da Proposta
+              </Label>
+              <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
+                <span className="text-xs text-[#6E7A68] font-medium">Total Calculado</span>
+                <span className="font-bold text-lg text-[#2E7D32] font-mono">
+                  {formatCurrencyBRL(totalAmount)}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1979,27 +1992,6 @@ export default function PropostaForm() {
               </p>
             </div>
           )}
-        </div>
-
-        {/* VALOR TOTAL DA PROPOSTA FORA DO RETÂNGULO (Item 1: exibido em destaque fora do cartão de totais/condições) */}
-        <div className="bg-gradient-to-r from-[#22301E] to-[#2E4229] rounded-3xl p-6 sm:p-7 text-white shadow-[0_8px_30px_rgba(34,48,30,0.18)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-[#3D5537]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#85D179] animate-pulse" />
-              <span className="text-xs uppercase font-bold tracking-wider text-[#A5D6A7]">
-                Valor Total da Proposta
-              </span>
-            </div>
-            <p className="text-xs text-[#D1E7CD] mt-0.5">
-              Soma total dos itens e serviços discriminados no documento
-            </p>
-          </div>
-          <div className="sm:text-right">
-            <span className="text-xs text-[#A5D6A7] block font-medium">Total Geral</span>
-            <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-white drop-shadow-xs">
-              {formatCurrencyBRL(totalAmount)}
-            </span>
-          </div>
         </div>
 
         {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
