@@ -91,7 +91,7 @@ export default function TiposProducao() {
   const validate = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
-      errs.name = 'Nome do tipo de produção é obrigatório.'
+      errs.name = 'Nome do tipo de serviço é obrigatório.'
     }
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -113,13 +113,13 @@ export default function TiposProducao() {
       if (editingItem) {
         await updateProductionType(editingItem.id, payload)
         toast({
-          title: 'Tipo de produção atualizado',
+          title: 'Tipo de serviço atualizado',
           description: `"${payload.name}" foi alterado com sucesso.`,
         })
       } else {
         await createProductionType(payload)
         toast({
-          title: 'Tipo de produção cadastrado',
+          title: 'Tipo de serviço cadastrado',
           description: `"${payload.name}" foi adicionado com sucesso.`,
         })
       }
@@ -128,7 +128,7 @@ export default function TiposProducao() {
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
-        description: err?.message || 'Falha ao salvar o tipo de produção.',
+        description: err?.message || 'Falha ao salvar o tipo de serviço.',
         variant: 'destructive',
       })
     } finally {
@@ -147,7 +147,7 @@ export default function TiposProducao() {
     try {
       await deleteProductionType(itemToDelete.id)
       toast({
-        title: 'Tipo de produção excluído',
+        title: 'Tipo de serviço excluído',
         description: `"${itemToDelete.name}" foi removido do cadastro.`,
       })
       setDeleteModalOpen(false)
@@ -156,7 +156,7 @@ export default function TiposProducao() {
     } catch (err: any) {
       toast({
         title: 'Erro ao excluir',
-        description: err?.message || 'Não foi possível remover o tipo de produção.',
+        description: err?.message || 'Não foi possível remover o tipo de serviço.',
         variant: 'destructive',
       })
     } finally {
@@ -174,12 +174,13 @@ export default function TiposProducao() {
             Engenharia & Fábrica
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Tipos de Produção
+            Tipos de Serviço
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
             Gerencie os processos fabris e serviços executados pela MRT Busmar (Corte a Laser,
-            Plasma HD, Hidrojato, Dobra CNC, Solda, Calhas/Rufos...). Esta lista alimenta a seleção
-            de Tipo de Produção nas Propostas de Serviço (PS).
+            Plasma, Hidrojato, Guilhotina, Dobra de Chapa, Dobra de Tubo, Calandra, Calhas e Rufos,
+            Solda Laser, Solda TIG, Solda MAG...). Esta lista alimenta a seleção de Tipo de Serviço
+            nas Propostas de Serviço (PS).
           </p>
         </div>
 
@@ -188,7 +189,7 @@ export default function TiposProducao() {
           className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
         >
           <Plus className="h-4 w-4" />
-          Novo Tipo de Produção
+          Novo Tipo de Serviço
         </Button>
       </div>
 
@@ -197,7 +198,7 @@ export default function TiposProducao() {
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="Buscar tipo de produção ou processo fabril..."
+          placeholder="Buscar tipo de serviço ou processo fabril..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent"
@@ -219,13 +220,13 @@ export default function TiposProducao() {
       {loading ? (
         <div className="py-20 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68]">Carregando tipos de produção...</p>
+          <p className="text-xs text-[#6E7A68]">Carregando tipos de serviço...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6]">
           <Layers className="h-12 w-12 text-[#8FB887] mx-auto mb-3" />
           <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
-            Nenhum tipo de produção cadastrado
+            Nenhum tipo de serviço cadastrado
           </h3>
           <p className="text-xs text-[#6E7A68] mt-1 mb-4 max-w-md mx-auto">
             {search
@@ -237,7 +238,7 @@ export default function TiposProducao() {
             className="h-10 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Cadastrar Tipo de Produção
+            Cadastrar Tipo de Serviço
           </Button>
         </div>
       ) : (
@@ -307,7 +308,7 @@ export default function TiposProducao() {
           <form onSubmit={handleSubmit}>
             <DialogHeader>
               <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                {editingItem ? 'Editar Tipo de Produção' : 'Novo Tipo de Produção'}
+                {editingItem ? 'Editar Tipo de Serviço' : 'Novo Tipo de Serviço'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68]">
                 Informe o nome do processo e a descrição que aparecerá nos menus de seleção.
@@ -317,7 +318,7 @@ export default function TiposProducao() {
             <div className="space-y-4 py-4">
               <div className="space-y-1.5">
                 <Label htmlFor="prodName" className="text-xs font-semibold text-[#22301E]">
-                  Nome do Tipo de Produção *
+                  Nome do Tipo de Serviço *
                 </Label>
                 <Input
                   id="prodName"
@@ -392,11 +393,11 @@ export default function TiposProducao() {
         <DialogContent className="rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Excluir Tipo de Produção?
+              Excluir Tipo de Serviço?
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68] pt-2">
               Tem certeza que deseja remover <strong>"{itemToDelete?.name}"</strong>? As propostas
-              que já utilizam este tipo de produção continuarão com o texto gravado.
+              que já utilizam este tipo de serviço continuarão com o texto gravado.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">

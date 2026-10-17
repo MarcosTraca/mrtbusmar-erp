@@ -57,6 +57,7 @@ import {
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { getClients, type ClientModel } from '@/services/clients'
 import { QuickClientModal } from '@/components/QuickClientModal'
+import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { getItems, type ItemModel } from '@/services/items'
 import {
   formatCurrencyBRL,
@@ -123,8 +124,9 @@ export function OrdemServicoForm() {
   const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
   const [proposalsList, setProposalsList] = useState<ServiceProposalModel[]>([])
 
-  // Modal para adicionar cliente rápido (+)
-  const [newClientModalOpen, setNewClientModalOpen] = useState(false)
+  // Modal de Escolha de Cadastro (Rápido ou Completo) e Modal Rápido
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
   // Campos do formulário
   const [orderSeq, setOrderSeq] = useState<number>(1)
@@ -884,18 +886,20 @@ export function OrdemServicoForm() {
                 <Label className="text-xs font-bold text-[#22301E]">
                   Cliente * <span className="font-normal text-[#6E7A68]">(empresa / tomador)</span>
                 </Label>
-                <button
+                <Button
                   type="button"
-                  onClick={() => setNewClientModalOpen(true)}
-                  className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
+                  variant="outline"
+                  onClick={() => setClientChoiceDialogOpen(true)}
+                  className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-none"
                 >
-                  <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
-                </button>
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Novo Cliente
+                </Button>
               </div>
 
-              <div className="flex gap-2">
+              <div>
                 <Select value={clientId} onValueChange={setClientId}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] flex-1">
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] w-full">
                     <SelectValue placeholder="Selecione o cliente..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
@@ -908,16 +912,6 @@ export function OrdemServicoForm() {
                     ))}
                   </SelectContent>
                 </Select>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setNewClientModalOpen(true)}
-                  className="h-11 w-11 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
-                  title="Cadastrar Novo Cliente"
-                >
-                  <Plus className="h-5 w-5" />
-                </Button>
               </div>
 
               {selectedClient && (
@@ -1867,14 +1861,26 @@ export function OrdemServicoForm() {
         </div>
       </form>
 
-      {/* MODAL: NOVO CLIENTE RÁPIDO (+) */}
+      {/* DIÁLOGO: ESCOLHA NOVO CLIENTE (RÁPIDO OU COMPLETO) */}
+      <NewClientChoiceDialog
+        open={clientChoiceDialogOpen}
+        onOpenChange={setClientChoiceDialogOpen}
+        onChooseQuick={() => setQuickClientModalOpen(true)}
+        onChooseFull={() => window.open('/clientes/novo', '_blank')}
+      />
+
+      {/* MODAL: NOVO CLIENTE RÁPIDO */}
       <QuickClientModal
-        open={newClientModalOpen}
-        onOpenChange={setNewClientModalOpen}
+        open={quickClientModalOpen}
+        onOpenChange={setQuickClientModalOpen}
         defaultBillingReleased={true}
         sourceLabel="ordem de serviço"
         onClientCreated={(newClient) => {
-          setClients((prev) => [newClient, ...prev])
+          setClients((prev) => {
+            const exists = prev.some((c) => c.id === newClient.id)
+            if (exists) return prev.map((c) => (c.id === newClient.id ? newClient : c))
+            return [newClient, ...prev]
+          })
           setClientId(newClient.id)
         }}
       />

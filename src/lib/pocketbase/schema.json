@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-17T19:30:45.806Z",
+  "generatedAt": "2026-10-17T20:04:26.345Z",
   "collections": [
     {
       "name": "users",
@@ -1483,6 +1483,12 @@
         {
           "name": "client_response_ip",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_composition",
+          "type": "json",
           "required": false,
           "system": false
         }

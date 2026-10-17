@@ -162,7 +162,7 @@ export const APP_MENUS = [
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'dizeres', name: 'Dizeres dos Documentos', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
-  { key: 'tipos_producao', name: 'Tipo de Produção (Sistema)', path: '/tipos-producao' },
+  { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
   { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },

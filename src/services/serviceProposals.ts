@@ -58,6 +58,11 @@ export const INVOICE_TYPES = [
   'Simples Remessa',
 ] as const
 
+export interface ValueCompositionData {
+  materialValue?: number
+  serviceValues?: { [serviceName: string]: number }
+}
+
 export interface ServiceProposalModel extends RecordModel {
   number: string
   client: string
@@ -96,6 +101,7 @@ export interface ServiceProposalModel extends RecordModel {
   rejection_reason?: string
   client_response_ip?: string
   internal_comments?: ProposalInternalComment[] | string
+  value_composition?: ValueCompositionData | string
   notes?: string
   responsible?: string
   share_token?: string
@@ -508,6 +514,9 @@ export async function createServiceProposal(
   if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
     payload.internal_comments = JSON.stringify(payload.internal_comments)
   }
+  if (payload.value_composition && typeof payload.value_composition !== 'string') {
+    payload.value_composition = JSON.stringify(payload.value_composition)
+  }
 
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
     expand: 'client',
@@ -551,6 +560,9 @@ export async function updateServiceProposal(
   }
   if (payload.internal_comments && typeof payload.internal_comments !== 'string') {
     payload.internal_comments = JSON.stringify(payload.internal_comments)
+  }
+  if (payload.value_composition && typeof payload.value_composition !== 'string') {
+    payload.value_composition = JSON.stringify(payload.value_composition)
   }
 
   const updated = await pb

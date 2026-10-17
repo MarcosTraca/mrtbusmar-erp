@@ -158,7 +158,7 @@ export default function Layout() {
   // Pasta Sistema (itens administrativos agrupados)
   // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema
   const sistemaNavItems = [
-    { key: 'tipos_producao', name: 'Tipo de Produção', path: '/tipos-producao', icon: Wrench },
+    { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     { key: 'colaboradores', name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
@@ -213,7 +213,7 @@ export default function Layout() {
       return 'Nova Proposta de Serviço'
     if (path.startsWith('/propostas/')) return 'Editar Proposta de Serviço'
     if (path.startsWith('/propostas')) return 'Propostas de Serviço'
-    if (path.startsWith('/tipos-producao')) return 'Tipos de Produção'
+    if (path.startsWith('/tipos-producao')) return 'Tipos de Serviço'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
       return 'Cadastro de Colaboradores'

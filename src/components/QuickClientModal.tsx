@@ -10,10 +10,18 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { UserPlus, Building2, User, Loader2 } from 'lucide-react'
+import { UserPlus, Building2, User, Loader2, Search } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { createClient, ClientModel } from '@/services/clients'
-import { formatCnpj, formatCpf, formatPhone, cleanDigits } from '@/services/externalLookup'
+import {
+  formatCnpj,
+  formatCpf,
+  formatPhone,
+  formatCep,
+  cleanDigits,
+  lookupCnpj,
+  lookupCep,
+} from '@/services/externalLookup'
 
 interface QuickClientModalProps {
   open: boolean
@@ -37,6 +45,14 @@ export function QuickClientModal({
   const [document, setDocument] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  const [cep, setCep] = useState('')
+  const [address, setAddress] = useState('')
+  const [number, setNumber] = useState('')
+  const [neighborhood, setNeighborhood] = useState('')
+  const [city, setCity] = useState('')
+  const [state, setState] = useState('')
+  const [searchingCnpj, setSearchingCnpj] = useState(false)
+  const [searchingCep, setSearchingCep] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
 
@@ -46,6 +62,14 @@ export function QuickClientModal({
     setDocument('')
     setPhone('')
     setEmail('')
+    setCep('')
+    setAddress('')
+    setNumber('')
+    setNeighborhood('')
+    setCity('')
+    setState('')
+    setSearchingCnpj(false)
+    setSearchingCep(false)
     setErrors({})
     setSaving(false)
   }
@@ -73,9 +97,126 @@ export function QuickClientModal({
 
   const handleDocChange = (val: string) => {
     if (personType === 'PJ') {
-      setDocument(formatCnpj(val))
+      const formatted = formatCnpj(val)
+      setDocument(formatted)
+      // Auto-busca quando completar 14 dígitos
+      const digits = cleanDigits(formatted)
+      if (digits.length === 14 && !searchingCnpj) {
+        triggerCnpjLookup(formatted)
+      }
     } else {
       setDocument(formatCpf(val))
+    }
+  }
+
+  const handleCepChange = (val: string) => {
+    const formatted = formatCep(val)
+    setCep(formatted)
+    const digits = cleanDigits(formatted)
+    if (digits.length === 8 && !searchingCep) {
+      triggerCepLookup(formatted)
+    }
+  }
+
+  const triggerCnpjLookup = async (cnpjValue?: string) => {
+    const raw = cnpjValue || document
+    const digits = cleanDigits(raw)
+    if (digits.length !== 14) {
+      toast({
+        title: 'CNPJ incompleto',
+        description: 'Informe os 14 dígitos do CNPJ para buscar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSearchingCnpj(true)
+    try {
+      const data = await lookupCnpj(digits)
+      const razao = (data.razao_social || data.nome_fantasia || '').toUpperCase()
+      if (razao) {
+        setName(razao)
+        setErrors((prev) => ({ ...prev, name: undefined }))
+      }
+      if (data.telefone && !phone) {
+        setPhone(data.telefone)
+        setErrors((prev) => ({ ...prev, phone: undefined }))
+      }
+      if (data.email && !email) {
+        setEmail(data.email)
+      }
+      if (data.cep) {
+        setCep(formatCep(data.cep))
+      }
+      if (data.logradouro) {
+        setAddress(data.logradouro)
+      }
+      if (data.numero) {
+        setNumber(data.numero)
+      }
+      if (data.bairro) {
+        setNeighborhood(data.bairro)
+      }
+      if (data.cidade || data.municipio) {
+        setCity(data.cidade || data.municipio || '')
+      }
+      if (data.uf) {
+        setState(data.uf.toUpperCase())
+      }
+
+      toast({
+        title: 'CNPJ localizado!',
+        description: data.razao_social
+          ? `${data.razao_social} preenchido automaticamente.`
+          : 'Dados da empresa importados com sucesso.',
+      })
+    } catch (err: any) {
+      console.warn('Erro ao consultar CNPJ:', err)
+      toast({
+        title: 'Consulta de CNPJ',
+        description:
+          err?.message ||
+          'Não foi possível consultar os dados na Receita. Você pode preencher manualmente.',
+      })
+    } finally {
+      setSearchingCnpj(false)
+    }
+  }
+
+  const triggerCepLookup = async (cepValue?: string) => {
+    const raw = cepValue || cep
+    const digits = cleanDigits(raw)
+    if (digits.length !== 8) {
+      toast({
+        title: 'CEP incompleto',
+        description: 'Informe os 8 dígitos do CEP para buscar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSearchingCep(true)
+    try {
+      const data = await lookupCep(digits)
+      if (data.logradouro) setAddress(data.logradouro)
+      if (data.bairro) setNeighborhood(data.bairro)
+      if (data.localidade) setCity(data.localidade)
+      if (data.uf) setState(data.uf.toUpperCase())
+
+      toast({
+        title: 'CEP localizado!',
+        description: `${data.logradouro || 'Endereço'}, ${data.localidade}/${data.uf}`,
+      })
+    } catch (err: any) {
+      console.warn('Erro ao consultar CEP:', err)
+      toast({
+        title: 'Consulta de CEP',
+        description:
+          err?.message ||
+          'Não foi possível consultar o CEP automaticamente. Você pode preencher manualmente.',
+      })
+    } finally {
+      setSearchingCep(false)
     }
   }
 
@@ -120,6 +261,12 @@ export function QuickClientModal({
         phone: trimmedPhone || undefined,
         whatsapp: trimmedPhone || undefined,
         email: email.trim() || undefined,
+        postal_code: cep.trim() || undefined,
+        address: address.trim() || undefined,
+        number: number.trim() || undefined,
+        neighborhood: neighborhood.trim() || undefined,
+        city: city.trim() || undefined,
+        state: state.trim() || undefined,
         billing_released: defaultBillingReleased,
       }
 
@@ -153,7 +300,7 @@ export function QuickClientModal({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+      <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[92vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
@@ -165,9 +312,9 @@ export function QuickClientModal({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
+          <div className="space-y-3.5 py-4">
             {/* Seletor Tipo de Pessoa: Jurídica ou Física */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label className="text-xs font-semibold text-[#22301E]">Tipo de Pessoa *</Label>
               <div className="grid grid-cols-2 gap-2 bg-[#F4F7F2] p-1 rounded-2xl border border-[#DCE8D6]">
                 <button
@@ -201,6 +348,64 @@ export function QuickClientModal({
               </div>
             </div>
 
+            {/* CNPJ (PJ) com botão de Busca e preenchimento automático */}
+            {personType === 'PJ' ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="quickClientDoc" className="text-xs font-semibold text-[#22301E]">
+                    CNPJ (busca automática na Receita Federal)
+                  </Label>
+                  <span className="text-[10px] text-[#6E7A68]">
+                    {cleanDigits(document).length}/14 dígitos
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    id="quickClientDoc"
+                    type="text"
+                    placeholder="00.000.000/0000-00"
+                    value={document}
+                    onChange={(e) => handleDocChange(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono flex-1"
+                    autoFocus
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => triggerCnpjLookup()}
+                    disabled={searchingCnpj || cleanDigits(document).length !== 14}
+                    className="h-10 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                    title="Buscar dados do CNPJ na Receita"
+                  >
+                    {searchingCnpj ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                    <span>Buscar CNPJ</span>
+                  </Button>
+                </div>
+                <p className="text-[10px] text-[#6E7A68]">
+                  Ao digitar os 14 dígitos, busca automaticamente a Razão Social, endereço, CEP e
+                  telefone.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <Label htmlFor="quickClientDoc" className="text-xs font-semibold text-[#22301E]">
+                  CPF (opcional)
+                </Label>
+                <Input
+                  id="quickClientDoc"
+                  type="text"
+                  placeholder="000.000.000-00"
+                  value={document}
+                  onChange={(e) => handleDocChange(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
+                />
+              </div>
+            )}
+
             {/* Razão Social (PJ) ou Nome Completo (PF) - Obrigatório + CAIXA ALTA */}
             <div className="space-y-1">
               <Label htmlFor="quickClientName" className="text-xs font-semibold text-[#22301E]">
@@ -219,61 +424,174 @@ export function QuickClientModal({
                 className={`rounded-xl border-[#DCE8D6] text-xs h-10 uppercase ${
                   errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
                 }`}
-                autoFocus
               />
               {errors.name && (
                 <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
               )}
             </div>
 
-            {/* CNPJ (PJ) ou CPF (PF) */}
-            <div className="space-y-1">
-              <Label htmlFor="quickClientDoc" className="text-xs font-semibold text-[#22301E]">
-                {personType === 'PJ' ? 'CNPJ (opcional)' : 'CPF (opcional)'}
-              </Label>
-              <Input
-                id="quickClientDoc"
-                type="text"
-                placeholder={personType === 'PJ' ? '00.000.000/0000-00' : '000.000.000-00'}
-                value={document}
-                onChange={(e) => handleDocChange(e.target.value)}
-                className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
-              />
+            {/* Linha com Telefone / WhatsApp e E-mail */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="quickClientPhone" className="text-xs font-semibold text-[#22301E]">
+                  Telefone / WhatsApp *
+                </Label>
+                <Input
+                  id="quickClientPhone"
+                  type="text"
+                  placeholder="(00) 00000-0000"
+                  value={phone}
+                  onChange={(e) => handlePhoneChange(e.target.value)}
+                  className={`rounded-xl border-[#DCE8D6] text-xs h-10 ${
+                    errors.phone ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                  }`}
+                />
+                {errors.phone && (
+                  <p className="text-[11px] text-[#C76A5A] font-medium">{errors.phone}</p>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="quickClientEmail" className="text-xs font-semibold text-[#22301E]">
+                  E-mail (opcional)
+                </Label>
+                <Input
+                  id="quickClientEmail"
+                  type="email"
+                  placeholder="contato@cliente.com.br"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                />
+              </div>
             </div>
 
-            {/* Telefone / WhatsApp - Obrigatório com máscara */}
-            <div className="space-y-1">
-              <Label htmlFor="quickClientPhone" className="text-xs font-semibold text-[#22301E]">
-                Telefone / WhatsApp *
-              </Label>
-              <Input
-                id="quickClientPhone"
-                type="text"
-                placeholder="(00) 00000-0000"
-                value={phone}
-                onChange={(e) => handlePhoneChange(e.target.value)}
-                className={`rounded-xl border-[#DCE8D6] text-xs h-10 ${
-                  errors.phone ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
-                }`}
-              />
-              {errors.phone && (
-                <p className="text-[11px] text-[#C76A5A] font-medium">{errors.phone}</p>
-              )}
-            </div>
+            {/* SEÇÃO ENDEREÇO COM CEP (busca ViaCEP) E NÚMERO */}
+            <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
+              <span className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider block">
+                Localização & Endereço
+              </span>
 
-            {/* E-mail (opcional) */}
-            <div className="space-y-1">
-              <Label htmlFor="quickClientEmail" className="text-xs font-semibold text-[#22301E]">
-                E-mail (opcional)
-              </Label>
-              <Input
-                id="quickClientEmail"
-                type="email"
-                placeholder="contato@cliente.com.br"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="rounded-xl border-[#DCE8D6] text-xs h-10"
-              />
+              {/* CEP com botão de busca + Número */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-7 space-y-1">
+                  <Label htmlFor="quickClientCep" className="text-xs font-semibold text-[#22301E]">
+                    CEP (busca ViaCEP)
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="quickClientCep"
+                      type="text"
+                      placeholder="00000-000"
+                      value={cep}
+                      onChange={(e) => handleCepChange(e.target.value)}
+                      className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => triggerCepLookup()}
+                      disabled={searchingCep || cleanDigits(cep).length !== 8}
+                      className="h-10 px-2.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1 shrink-0"
+                      title="Consultar CEP nos Correios"
+                    >
+                      {searchingCep ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Search className="h-3.5 w-3.5" />
+                      )}
+                      <span>Buscar CEP</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-5 space-y-1">
+                  <Label
+                    htmlFor="quickClientNumber"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Número
+                  </Label>
+                  <Input
+                    id="quickClientNumber"
+                    type="text"
+                    placeholder="0000 / S/N"
+                    value={number}
+                    onChange={(e) => setNumber(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Logradouro */}
+              <div className="space-y-1">
+                <Label
+                  htmlFor="quickClientAddress"
+                  className="text-xs font-semibold text-[#22301E]"
+                >
+                  Logradouro / Endereço
+                </Label>
+                <Input
+                  id="quickClientAddress"
+                  type="text"
+                  placeholder="Ex.: Rua ou Avenida..."
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                />
+              </div>
+
+              {/* Bairro, Cidade e UF */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="sm:col-span-5 space-y-1">
+                  <Label
+                    htmlFor="quickClientNeighborhood"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Bairro
+                  </Label>
+                  <Input
+                    id="quickClientNeighborhood"
+                    type="text"
+                    placeholder="Bairro"
+                    value={neighborhood}
+                    onChange={(e) => setNeighborhood(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                  />
+                </div>
+
+                <div className="sm:col-span-5 space-y-1">
+                  <Label htmlFor="quickClientCity" className="text-xs font-semibold text-[#22301E]">
+                    Cidade
+                  </Label>
+                  <Input
+                    id="quickClientCity"
+                    type="text"
+                    placeholder="Cidade"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <Label
+                    htmlFor="quickClientState"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    UF
+                  </Label>
+                  <Input
+                    id="quickClientState"
+                    type="text"
+                    placeholder="RJ"
+                    maxLength={2}
+                    value={state}
+                    onChange={(e) => setState(e.target.value.toUpperCase())}
+                    className="rounded-xl border-[#DCE8D6] text-xs h-10 text-center font-mono uppercase"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

@@ -48,6 +48,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -83,6 +85,7 @@ import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
 import { getClients, type ClientModel } from '@/services/clients'
 import { QuickClientModal } from '@/components/QuickClientModal'
+import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { getItems, type ItemModel } from '@/services/items'
 import { getPaymentMethods, type PaymentMethodModel } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
@@ -135,8 +138,9 @@ export default function PropostaForm() {
   const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
   const [availableOrders, setAvailableOrders] = useState<ServiceOrderModel[]>([])
 
-  // Modal Novo Cliente Rápido inline (+)
-  const [newClientModalOpen, setNewClientModalOpen] = useState(false)
+  // Modal de Escolha de Cadastro (Rápido ou Completo) e Modal Rápido
+  const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
+  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -174,6 +178,85 @@ export default function PropostaForm() {
 
   // 3. Itens discriminados
   const [items, setItems] = useState<ProposalItem[]>([])
+
+  // Tipos de serviço disponíveis consolidados (padrão solicitado + os cadastrados pelo usuário)
+  const availableServiceTypeNames = useMemo(() => {
+    const defaults = [
+      'Corte a Laser',
+      'Plasma',
+      'Hidrojato',
+      'Guilhotina',
+      'Dobra de Chapa',
+      'Dobra de Tubo',
+      'Calandra',
+      'Calhas e Rufos',
+      'Solda Laser',
+      'Solda TIG',
+      'Solda MAG',
+    ]
+    const custom = productionTypesList.map((pt) => pt.name).filter(Boolean)
+    return Array.from(new Set([...defaults, ...custom]))
+  }, [productionTypesList])
+
+  // Helper para alternar tipo de serviço em um item específico
+  const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
+    setItems((prev) => {
+      const copy = [...prev]
+      const cur = { ...copy[itemIndex] }
+      const currentDesc = cur.description || ''
+
+      // Parse dos tipos atualmente presentes na descrição separados por ponto e vírgula
+      const currentTypes = currentDesc
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+
+      const exists = currentTypes.some((t) => t.toLowerCase() === serviceName.trim().toLowerCase())
+
+      let updatedTypes: string[]
+      if (exists) {
+        updatedTypes = currentTypes.filter(
+          (t) => t.toLowerCase() !== serviceName.trim().toLowerCase(),
+        )
+      } else {
+        updatedTypes = [...currentTypes, serviceName.trim()]
+      }
+
+      cur.description = updatedTypes.join('; ')
+      copy[itemIndex] = cur
+      return copy
+    })
+  }
+
+  // Lista agregada de todos os serviços que foram inseridos nas descrições dos itens
+  const selectedDistinctServices = useMemo(() => {
+    const list: string[] = []
+    items.forEach((it) => {
+      const desc = it.description || ''
+      if (!desc.trim()) return
+      const parts = desc
+        .split(';')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      parts.forEach((p) => {
+        if (!list.includes(p)) {
+          list.push(p)
+        }
+      })
+    })
+    return list
+  }, [items])
+
+  // Subtotal dos serviços da composição de valores
+  const totalServicesCost = useMemo(() => {
+    return selectedDistinctServices.reduce((acc, sName) => {
+      return acc + (Number(serviceCosts[sName]) || 0)
+    }, 0)
+  }, [selectedDistinctServices, serviceCosts])
+
+  // 3.1 Composição de Valores (Material e Serviços)
+  const [materialCost, setMaterialCost] = useState<number>(0)
+  const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
@@ -266,6 +349,24 @@ export default function PropostaForm() {
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
 
+            // 3.1 Composição de Valores
+            try {
+              let compData: any = prop.value_composition
+              if (typeof compData === 'string') {
+                compData = JSON.parse(compData)
+              }
+              if (compData && typeof compData === 'object') {
+                setMaterialCost(Number(compData.materialValue) || 0)
+                setServiceCosts(compData.serviceValues || {})
+              } else {
+                setMaterialCost(0)
+                setServiceCosts({})
+              }
+            } catch {
+              setMaterialCost(0)
+              setServiceCosts({})
+            }
+
             // Avaliação
             setRating(prop.rating)
             setRatingComment(prop.rating_comment || '')
@@ -325,6 +426,8 @@ export default function PropostaForm() {
         setRequesterPhone('')
         setRequesterEmail('')
         setInternalComments([])
+        setMaterialCost(0)
+        setServiceCosts({})
 
         if (deps?.pms && deps.pms.length > 0) {
           setPaymentTerm(deps.pms[0].name)
@@ -665,6 +768,10 @@ export default function PropostaForm() {
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
         attachments_data: allAttachments,
         internal_comments: internalComments,
+        value_composition: {
+          materialValue: materialCost,
+          serviceValues: serviceCosts,
+        },
         notes,
         responsible: user?.name || user?.email || 'Comercial',
       }
@@ -789,6 +896,10 @@ export default function PropostaForm() {
         installments_data: installments,
         attachments_data: allAttachments,
         internal_comments: internalComments,
+        value_composition: {
+          materialValue: materialCost,
+          serviceValues: serviceCosts,
+        },
         notes: notes.trim(),
         responsible: user?.name || user?.email || 'Comercial',
       }
@@ -1341,18 +1452,20 @@ export default function PropostaForm() {
                     Cliente *{' '}
                     <span className="font-normal text-[#6E7A68]">(empresa / tomador)</span>
                   </Label>
-                  <button
+                  <Button
                     type="button"
-                    onClick={() => setNewClientModalOpen(true)}
-                    className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
+                    variant="outline"
+                    onClick={() => setClientChoiceDialogOpen(true)}
+                    className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-none"
                   >
-                    <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
-                  </button>
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Novo Cliente
+                  </Button>
                 </div>
 
-                <div className="flex gap-2">
+                <div>
                   <Select value={clientId} onValueChange={setClientId}>
-                    <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] flex-1">
+                    <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] w-full">
                       <SelectValue placeholder="Selecione o cliente..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
@@ -1365,16 +1478,6 @@ export default function PropostaForm() {
                       ))}
                     </SelectContent>
                   </Select>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setNewClientModalOpen(true)}
-                    className="h-11 w-11 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
-                    title="Cadastrar Novo Cliente"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </Button>
                 </div>
 
                 {selectedClient && (
@@ -2595,14 +2698,26 @@ export default function PropostaForm() {
         </div>
       </form>
 
-      {/* MODAL: NOVO CLIENTE RÁPIDO (+) */}
+      {/* DIÁLOGO: ESCOLHA NOVO CLIENTE (RÁPIDO OU COMPLETO) */}
+      <NewClientChoiceDialog
+        open={clientChoiceDialogOpen}
+        onOpenChange={setClientChoiceDialogOpen}
+        onChooseQuick={() => setQuickClientModalOpen(true)}
+        onChooseFull={() => window.open('/clientes/novo', '_blank')}
+      />
+
+      {/* MODAL: NOVO CLIENTE RÁPIDO */}
       <QuickClientModal
-        open={newClientModalOpen}
-        onOpenChange={setNewClientModalOpen}
+        open={quickClientModalOpen}
+        onOpenChange={setQuickClientModalOpen}
         defaultBillingReleased={false}
         sourceLabel="proposta de serviço"
         onClientCreated={(newClient) => {
-          setClients((prev) => [newClient, ...prev])
+          setClients((prev) => {
+            const exists = prev.some((c) => c.id === newClient.id)
+            if (exists) return prev.map((c) => (c.id === newClient.id ? newClient : c))
+            return [newClient, ...prev]
+          })
           setClientId(newClient.id)
         }}
       />
