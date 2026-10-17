@@ -28,6 +28,7 @@ import {
   AlertTriangle,
   Download,
   Send,
+  Clock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -188,7 +189,7 @@ export default function ClienteForm() {
   const [paymentTerm, setPaymentTerm] = useState<string>('')
   const [approvedCredit, setApprovedCredit] = useState<string>('')
 
-  // Análise de Crédito (Item 1 Versão 0.0.76)
+  // Análise de Crédito (Versão 0.0.76 / 0.0.77)
   const [creditStatus, setCreditStatus] = useState<CreditStatus>('somente_a_vista')
   const [creditLimit, setCreditLimit] = useState<string>('')
   const [creditNotes, setCreditNotes] = useState<string>('')
@@ -2474,7 +2475,7 @@ export default function ClienteForm() {
           </>
         )}
 
-        {/* SEÇÃO DE CRÉDITO & ANÁLISE (ITEM 1 VERSÃO 0.0.76) */}
+        {/* SEÇÃO DE CRÉDITO & ANÁLISE (ITEM 1 VERSÃO 0.0.76 / 0.0.77) */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
             <div className="flex items-center gap-2.5">
@@ -3255,7 +3256,7 @@ export default function ClienteForm() {
                 <strong>Cliente:</strong> {name || 'Não informado'}
               </p>
               <p>
-                <strong>Nº do Cliente:</strong> #{clientOfficialNumber || id?.slice(0, 8)}
+                <strong>Nº do Cliente:</strong> #{id?.slice(0, 8) || '—'}
               </p>
               <p>
                 <strong>Telefone:</strong> {phone || whatsapp || purchasePhone || 'Não informado'}
