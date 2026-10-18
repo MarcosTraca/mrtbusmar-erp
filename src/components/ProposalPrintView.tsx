@@ -422,7 +422,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                       Descrição dos Serviços / Peças
                     </th>
                     {hasAnyCode && (
-                      <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-center">
+                      <th className="border border-gray-300 py-1.5 px-3 w-36 text-center">
                         Código
                       </th>
                     )}
@@ -462,7 +462,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                           {renderItemDescription(it, idx)}
                         </td>
                         {hasAnyCode && (
-                          <td className="border border-gray-300 py-1.5 px-2.5 text-center font-mono text-gray-700 whitespace-nowrap">
+                          <td className="border border-gray-300 py-1.5 px-3 text-center font-mono font-medium text-gray-700 whitespace-nowrap">
                             {it.code || '-'}
                           </td>
                         )}

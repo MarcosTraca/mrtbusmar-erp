@@ -90,6 +90,7 @@ export interface ItemValueComposition {
   itemName?: string
   materialValue?: number
   serviceValues?: { [serviceName: string]: number }
+  serviceQuantities?: { [serviceName: string]: number }
 }
 
 export interface ValueCompositionData {
