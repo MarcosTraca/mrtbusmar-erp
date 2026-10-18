@@ -46,6 +46,7 @@ import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
+import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import Busca from '@/pages/Busca'
@@ -112,6 +113,7 @@ function AppRoutes() {
             <Route path="/propostas/:id" element={<PropostaForm />} />
             <Route path="/tipos-producao" element={<TiposProducao />} />
             <Route path="/status-comercial" element={<StatusComercial />} />
+            <Route path="/transportadoras" element={<Transportadoras />} />
             <Route path="/minha-empresa" element={<MinhaEmpresa />} />
             <Route path="/bancos" element={<Bancos />} />
             <Route path="/permissoes" element={<Permissoes />} />

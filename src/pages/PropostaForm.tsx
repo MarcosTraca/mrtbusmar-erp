@@ -102,6 +102,8 @@ import { getClients, updateClient, type ClientModel } from '@/services/clients'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
+import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
+import { getTransportadoras, type TransportadoraModel } from '@/services/transportadoras'
 import { getItems, type ItemModel } from '@/services/items'
 import {
   getPaymentMethods,
@@ -179,6 +181,8 @@ export default function PropostaForm() {
   // Modal de Escolha de Cadastro (Rápido ou Completo) e Modal Rápido
   const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
   const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -534,13 +538,14 @@ export default function PropostaForm() {
   // Carregar dados de apoio
   const loadDependencies = async () => {
     try {
-      const [cls, its, pms, pts, css, sos] = await Promise.all([
+      const [cls, its, pms, pts, css, sos, transps] = await Promise.all([
         getClients(),
         getItems(),
         getPaymentMethods(),
         getProductionTypes(),
         getCommercialStatuses(),
         getServiceOrders(),
+        getTransportadoras('', false),
       ])
       setClients(cls)
       setCatalogItems(its)
@@ -548,6 +553,7 @@ export default function PropostaForm() {
       setProductionTypesList(pts)
       setCommercialStatusesList(css)
       setAvailableOrders(sos)
+      setTransportadorasList(transps)
       return { cls, pms, pts, css }
     } catch (err) {
       console.error('Erro ao carregar dados auxiliares:', err)
@@ -2846,14 +2852,69 @@ export default function PropostaForm() {
               {/* Detalhes do Frete Terceirizado quando selecionado */}
               {frete === 'TERCEIRIZADO' && (
                 <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 animate-fade-in">
-                  <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+                  <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
                     <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
                       Dados do Transporte Terceirizado
                     </span>
-                    <span className="text-[10px] text-[#6E7A68]">
-                      Campos preenchidos sairão na impressão
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setQuickTransportadoraModalOpen(true)}
+                        className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1"
+                        title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Cadastro Rápido
+                      </Button>
+                      <span className="text-[10px] text-[#6E7A68]">
+                        Campos preenchidos sairão na impressão
+                      </span>
+                    </div>
                   </div>
+
+                  {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
+                  {transportadorasList.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-white/70 p-2 rounded-xl border border-[#E3EDE0]">
+                      <span className="font-semibold text-[#22301E]">
+                        Preencher com transportadora cadastrada:
+                      </span>
+                      <select
+                        className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51]"
+                        defaultValue=""
+                        onChange={(e) => {
+                          const chosen = transportadorasList.find((t) => t.id === e.target.value)
+                          if (chosen) {
+                            setFreteTerceirizadoNome(chosen.nome)
+                            setFreteTerceirizadoPlaca(chosen.placa)
+                            setFreteTerceirizadoCpf(chosen.cpf)
+                            if (chosen.telefone) {
+                              setFreteTerceirizadoTelefone(chosen.telefone)
+                            }
+                            if (
+                              freteTipoTerceirizado !== 'Transportadora' &&
+                              freteTipoTerceirizado !== 'O Próprio'
+                            ) {
+                              setFreteTipoTerceirizado('Transportadora')
+                            }
+                            toast({
+                              title: 'Transportadora aplicada',
+                              description: `Dados de ${chosen.nome} preenchidos.`,
+                            })
+                          }
+                          e.target.value = ''
+                        }}
+                      >
+                        <option value="">Selecione uma transportadora para preencher...</option>
+                        {transportadorasList.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.nome} — Placa {t.placa} — CPF {t.cpf}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                     <div className="space-y-1 sm:col-span-1">
@@ -2866,6 +2927,12 @@ export default function PropostaForm() {
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          <SelectItem value="Transportadora" className="text-xs font-medium">
+                            Transportadora
+                          </SelectItem>
+                          <SelectItem value="O Próprio" className="text-xs font-medium">
+                            O Próprio
+                          </SelectItem>
                           <SelectItem value="Lalamove" className="text-xs">
                             Lalamove
                           </SelectItem>
@@ -2884,7 +2951,7 @@ export default function PropostaForm() {
 
                     <div className="space-y-1 sm:col-span-1">
                       <Label className="text-xs font-semibold text-[#22301E]">
-                        Nome do Motorista
+                        Nome Motorista / Transportadora
                       </Label>
                       <Input
                         type="text"
@@ -4479,6 +4546,29 @@ export default function PropostaForm() {
             return [newClient, ...prev]
           })
           setClientId(newClient.id)
+        }}
+      />
+
+      {/* MODAL: CADASTRO RÁPIDO DE TRANSPORTADORA */}
+      <QuickTransportadoraModal
+        open={quickTransportadoraModalOpen}
+        onOpenChange={setQuickTransportadoraModalOpen}
+        defaultName={freteTerceirizadoNome}
+        onCreated={(newTransp) => {
+          setTransportadorasList((prev) => {
+            const exists = prev.some((t) => t.id === newTransp.id)
+            if (exists) return prev.map((t) => (t.id === newTransp.id ? newTransp : t))
+            return [newTransp, ...prev]
+          })
+          setFreteTerceirizadoNome(newTransp.nome)
+          setFreteTerceirizadoPlaca(newTransp.placa)
+          setFreteTerceirizadoCpf(newTransp.cpf)
+          if (newTransp.telefone) {
+            setFreteTerceirizadoTelefone(newTransp.telefone)
+          }
+          if (freteTipoTerceirizado !== 'Transportadora' && freteTipoTerceirizado !== 'O Próprio') {
+            setFreteTipoTerceirizado('Transportadora')
+          }
         }}
       />
 

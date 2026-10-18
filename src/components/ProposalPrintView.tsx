@@ -296,7 +296,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                   )}
                   {proposal.frete_terceirizado_nome && (
                     <div>
-                      Nome:{' '}
+                      Nome Motorista / Transportadora:{' '}
                       <span className="font-medium text-gray-800">
                         {proposal.frete_terceirizado_nome}
                       </span>

@@ -167,6 +167,7 @@ export const APP_MENUS = [
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
+  { key: 'transportadoras', name: 'Transportadoras (Sistema)', path: '/transportadoras' },
   { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
   { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },
   { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },

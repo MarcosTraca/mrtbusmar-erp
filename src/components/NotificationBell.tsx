@@ -244,13 +244,25 @@ export function NotificationBell() {
               )
 
               if (notif.link) {
+                let viewLink = notif.link
+                if (
+                  (viewLink.startsWith('/propostas/') &&
+                    !viewLink.includes('nova') &&
+                    !viewLink.includes('novo')) ||
+                  (viewLink.startsWith('/ordens-servico/') && !viewLink.includes('novo'))
+                ) {
+                  if (!viewLink.includes('view=1') && !viewLink.includes('readonly=1')) {
+                    const sep = viewLink.includes('?') ? '&' : '?'
+                    viewLink = `${viewLink}${sep}view=1`
+                  }
+                }
                 return (
                   <DropdownMenuItem
                     key={notif.id}
                     asChild
                     className="p-0 focus:bg-transparent rounded-none"
                   >
-                    <Link to={notif.link} onClick={() => setOpen(false)}>
+                    <Link to={viewLink} onClick={() => setOpen(false)}>
                       {content}
                     </Link>
                   </DropdownMenuItem>

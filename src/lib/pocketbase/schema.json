@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T05:32:04.520Z",
+  "generatedAt": "2026-10-18T06:04:31.810Z",
   "collections": [
     {
       "name": "users",
@@ -3614,6 +3614,80 @@
       ],
       "indexes": [
         "CREATE INDEX idx_credit_history_client ON credit_analysis_history (client, created)"
+      ]
+    },
+    {
+      "name": "transportadoras",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "placa",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "cpf",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_transportadoras_nome ON transportadoras (nome)",
+        "CREATE INDEX idx_transportadoras_placa ON transportadoras (placa)",
+        "CREATE INDEX idx_transportadoras_cpf ON transportadoras (cpf)"
       ]
     }
   ]

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useParams, Link } from 'react-router-dom'
+import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Calendar,
@@ -89,6 +89,8 @@ import { Ban } from 'lucide-react'
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  const isReadOnly = searchParams.get('view') === '1' || searchParams.get('readonly') === '1'
   const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
@@ -148,10 +150,11 @@ export function OrdemServicoForm() {
   const [status, setStatus] = useState<ServiceOrderStatus>('aberta')
   const [commercialStatus, setCommercialStatus] = useState<string>('Em Produção')
 
-  // Se a OS estiver cancelada, fica em modo somente-leitura definitivo (sem editar nem excluir)
+  // Se a OS estiver cancelada ou em modo visualização (isReadOnly), fica em modo somente-leitura (sem salvar nem excluir)
   const isCancelled = status === 'cancelada' || orderRecord?.status === 'cancelada'
-  const canUpdate = isCancelled ? false : rawCanUpdate
-  const canDelete = isCancelled ? false : rawCanDelete
+  const effectiveReadOnly = isReadOnly || isCancelled
+  const canUpdate = effectiveReadOnly ? false : rawCanUpdate
+  const canDelete = effectiveReadOnly ? false : rawCanDelete
   const [serviceType, setServiceType] = useState<string>('Corte e Dobra')
   const [refProposalNumber, setRefProposalNumber] = useState<string>('')
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().slice(0, 10))
