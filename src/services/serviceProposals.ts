@@ -37,11 +37,19 @@ export interface ProposalInstallment {
   receipt_amount?: number
 }
 
+export interface CommentAttachmentItem {
+  id: string
+  name: string
+  size?: number
+  file_data?: string
+  uploadedAt?: string
+}
+
 export interface ProposalAttachmentItem {
   id: string
   name: string
   size?: number
-  category: 'drawings' | 'fiscal_orders' | 'others'
+  category: 'drawings' | 'fiscal_orders' | 'payment_proof' | 'others'
   uploadedAt: string
   file_data?: string
 }
@@ -53,6 +61,8 @@ export interface ProposalInternalComment {
   author_user?: string
   content: string
   created_at: string
+  updated_at?: string
+  attachments?: CommentAttachmentItem[]
 }
 
 export const INVOICE_TYPES = [
@@ -163,15 +173,18 @@ export function parseProposalInstallments(data: any): ProposalInstallment[] {
 
 export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
   if (!data) return []
+  const normalizeCat = (cat: any): 'drawings' | 'fiscal_orders' | 'payment_proof' | 'others' => {
+    if (cat === 'fiscal' || cat === 'fiscal_orders') return 'fiscal_orders'
+    if (cat === 'payment_proof' || cat === 'payment' || cat === 'comprovantes')
+      return 'payment_proof'
+    if (cat === 'others') return 'others'
+    return 'drawings'
+  }
+
   if (Array.isArray(data)) {
     return data.map((att: any) => ({
       ...att,
-      category:
-        att.category === 'fiscal' || att.category === 'fiscal_orders'
-          ? 'fiscal_orders'
-          : att.category === 'others'
-            ? 'others'
-            : 'drawings',
+      category: normalizeCat(att.category),
       file_data: att.file_data || att.dataUrl || att.url || undefined,
     }))
   }
@@ -181,12 +194,7 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
       if (Array.isArray(parsed)) {
         return parsed.map((att: any) => ({
           ...att,
-          category:
-            att.category === 'fiscal' || att.category === 'fiscal_orders'
-              ? 'fiscal_orders'
-              : att.category === 'others'
-                ? 'others'
-                : 'drawings',
+          category: normalizeCat(att.category),
           file_data: att.file_data || att.dataUrl || att.url || undefined,
         }))
       }
@@ -224,11 +232,32 @@ export function downloadProposalAttachment(att: ProposalAttachmentItem) {
 
 export function parseProposalInternalComments(data: any): ProposalInternalComment[] {
   if (!data) return []
-  if (Array.isArray(data)) return data
+  const sanitize = (list: any[]): ProposalInternalComment[] => {
+    return list.map((c: any) => ({
+      id: c.id || `comm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      author_name: c.author_name || 'Colaborador',
+      author_email: c.author_email,
+      author_user: c.author_user,
+      content: c.content || '',
+      created_at: c.created_at || new Date().toISOString(),
+      updated_at: c.updated_at,
+      attachments: Array.isArray(c.attachments)
+        ? c.attachments.map((a: any) => ({
+            id: a.id || `catt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: a.name || 'arquivo',
+            size: a.size,
+            file_data: a.file_data || a.dataUrl || a.url,
+            uploadedAt: a.uploadedAt,
+          }))
+        : [],
+    }))
+  }
+
+  if (Array.isArray(data)) return sanitize(data)
   if (typeof data === 'string') {
     try {
       const parsed = JSON.parse(data)
-      return Array.isArray(parsed) ? parsed : []
+      return Array.isArray(parsed) ? sanitize(parsed) : []
     } catch {
       return []
     }
@@ -802,6 +831,7 @@ export async function addProposalInternalComment(
     author_name: string
     author_email?: string
     author_user?: string
+    attachments?: CommentAttachmentItem[]
   },
 ): Promise<ProposalInternalComment[]> {
   const current = await getServiceProposalById(proposalId)
@@ -813,12 +843,52 @@ export async function addProposalInternalComment(
     author_email: commentInput.author_email,
     author_user: commentInput.author_user,
     created_at: new Date().toISOString(),
+    attachments: (commentInput.attachments || []).slice(0, 5),
   }
   const updatedComments = [...currentComments, newComment]
   await updateServiceProposal(proposalId, {
     internal_comments: updatedComments,
   })
   return updatedComments
+}
+
+export async function updateProposalInternalComment(
+  proposalId: string,
+  commentId: string,
+  updates: {
+    content?: string
+    attachments?: CommentAttachmentItem[]
+  },
+): Promise<ProposalInternalComment[]> {
+  const current = await getServiceProposalById(proposalId)
+  const currentComments = parseProposalInternalComments(current.internal_comments)
+  const updatedComments = currentComments.map((comm) => {
+    if (comm.id !== commentId) return comm
+    return {
+      ...comm,
+      content: updates.content !== undefined ? updates.content.trim() : comm.content,
+      attachments:
+        updates.attachments !== undefined ? updates.attachments.slice(0, 5) : comm.attachments,
+      updated_at: new Date().toISOString(),
+    }
+  })
+  await updateServiceProposal(proposalId, {
+    internal_comments: updatedComments,
+  })
+  return updatedComments
+}
+
+export async function deleteProposalInternalComment(
+  proposalId: string,
+  commentId: string,
+): Promise<ProposalInternalComment[]> {
+  const current = await getServiceProposalById(proposalId)
+  const currentComments = parseProposalInternalComments(current.internal_comments)
+  const filtered = currentComments.filter((c) => c.id !== commentId)
+  await updateServiceProposal(proposalId, {
+    internal_comments: filtered,
+  })
+  return filtered
 }
 
 export async function duplicateServiceProposal(
