@@ -1,36 +1,297 @@
-import pb from '@/lib/pocketbase/client'
-import type { RecordModel } from 'pocketbase'
+import { pb } from '@/lib/pocketbase/client'
 
-export interface CommercialStatusModel extends RecordModel {
+export interface CommercialStatusModel {
+  id: string
   name: string
   color?: string
   order?: number
-  description?: string
+  active?: boolean
+  created?: string
+  updated?: string
 }
 
-export interface CommercialStatusInput {
-  name: string
-  color?: string
-  order?: number
-  description?: string
+export type CommercialStatusInput = Partial<CommercialStatusModel>
+
+export const COMMERCIAL_STATUS_PALETTE: Record<
+  string,
+  {
+    bg: string
+    border: string
+    text: string
+    hex: string
+    badgeClass: string
+    selectClass: string
+  }
+> = {
+  'em elaboração': {
+    bg: '#F1F5F9',
+    border: '#CBD5E1',
+    text: '#334155',
+    hex: '#64748B',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+    selectClass: 'bg-slate-50 border-slate-300 text-slate-800',
+  },
+  'enviada aguardando aprovação': {
+    bg: '#EFF6FF',
+    border: '#93C5FD',
+    text: '#1D4ED8',
+    hex: '#2563EB',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-semibold',
+    selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
+  },
+  enviada: {
+    bg: '#EFF6FF',
+    border: '#93C5FD',
+    text: '#1D4ED8',
+    hex: '#2563EB',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-semibold',
+    selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
+  },
+  aprovado: {
+    bg: '#ECFDF5',
+    border: '#86EFAC',
+    text: '#15803D',
+    hex: '#16A34A',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+    selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+  },
+  aprovada: {
+    bg: '#ECFDF5',
+    border: '#86EFAC',
+    text: '#15803D',
+    hex: '#16A34A',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+    selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+  },
+  'não aprovado': {
+    bg: '#FEF2F2',
+    border: '#FCA5A5',
+    text: '#B91C1C',
+    hex: '#DC2626',
+    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    selectClass: 'bg-red-50 border-red-300 text-red-900',
+  },
+  'não aprovada': {
+    bg: '#FEF2F2',
+    border: '#FCA5A5',
+    text: '#B91C1C',
+    hex: '#DC2626',
+    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    selectClass: 'bg-red-50 border-red-300 text-red-900',
+  },
+  recusada: {
+    bg: '#FEF2F2',
+    border: '#FCA5A5',
+    text: '#B91C1C',
+    hex: '#DC2626',
+    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    selectClass: 'bg-red-50 border-red-300 text-red-900',
+  },
+  vencida: {
+    bg: '#FFFBEB',
+    border: '#FCD34D',
+    text: '#B45309',
+    hex: '#D97706',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold animate-pulse-subtle',
+    selectClass: 'bg-amber-50 border-amber-300 text-amber-900',
+  },
+  cancelada: {
+    bg: '#F4F4F5',
+    border: '#A1A1AA',
+    text: '#3F3F46',
+    hex: '#52525B',
+    badgeClass: 'bg-zinc-200 text-zinc-800 border-zinc-400 font-medium',
+    selectClass: 'bg-zinc-100 border-zinc-300 text-zinc-800',
+  },
 }
 
-export async function getCommercialStatuses(search = ''): Promise<CommercialStatusModel[]> {
-  const options: { sort: string; filter?: string } = {
-    sort: 'order,name',
+/**
+ * Calcula quantidade de dias úteis entre duas datas (segunda a sexta-feira).
+ */
+export function countBusinessDays(startDate: Date, endDate: Date): number {
+  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return 0
+  if (startDate > endDate) return 0
+
+  let count = 0
+  const cur = new Date(startDate)
+  // Normaliza horas
+  cur.setHours(0, 0, 0, 0)
+  const target = new Date(endDate)
+  target.setHours(0, 0, 0, 0)
+
+  // Começa no dia seguinte ao início
+  cur.setDate(cur.getDate() + 1)
+
+  while (cur <= target) {
+    const dayOfWeek = cur.getDay() // 0 = Domingo, 6 = Sábado
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      count++
+    }
+    cur.setDate(cur.getDate() + 1)
   }
 
-  if (search.trim()) {
-    const q = search.trim().replace(/'/g, "''")
-    options.filter = `name ~ '${q}' || description ~ '${q}'`
+  return count
+}
+
+/**
+ * Verifica se a proposta é considerada "Vencida" (passou mais de 5 dias úteis sem interação após envio).
+ */
+export function isProposalExpiredBusinessDays(proposal: {
+  status?: string
+  commercial_status?: string
+  client_response?: string
+  updated?: string
+  created?: string
+  issue_date?: string
+  notes?: string
+}): { isExpired: boolean; businessDaysPassed: number } {
+  const commStatus = (proposal.commercial_status || '').trim().toLowerCase()
+  const operStatus = (proposal.status || '').trim().toLowerCase()
+  const response = (proposal.client_response || '').trim().toLowerCase()
+
+  // Se já foi aprovada, recusada, cancelada ou tem resposta formal, NÃO é vencida
+  if (
+    commStatus.startsWith('aprovad') ||
+    commStatus.startsWith('não aprovad') ||
+    commStatus === 'recusada' ||
+    commStatus === 'cancelada' ||
+    operStatus === 'aceita' ||
+    operStatus === 'recusada' ||
+    operStatus === 'cancelada' ||
+    response === 'aprovado' ||
+    response === 'não aprovado'
+  ) {
+    return { isExpired: false, businessDaysPassed: 0 }
   }
 
-  try {
-    return await pb.collection('commercial_statuses').getFullList<CommercialStatusModel>(options)
-  } catch (err) {
-    console.error('Erro ao buscar status comerciais:', err)
-    return []
+  // Só verifica expiração se estiver em "enviada", "enviada aguardando aprovação" ou aguardando
+  const isWaiting =
+    commStatus.includes('enviad') || commStatus.includes('aguardando') || operStatus === 'enviada'
+
+  if (!isWaiting) {
+    return { isExpired: false, businessDaysPassed: 0 }
   }
+
+  // Tenta extrair a data do último envio a partir das notas ou do registro updated/created
+  let lastSentDate: Date | null = null
+  if (proposal.notes && proposal.notes.includes('[Último Envio:')) {
+    const match = proposal.notes.match(/\[Último Envio:\s*([^\]]+)\]/)
+    if (match && match[1]) {
+      const parsed = new Date(match[1])
+      if (!isNaN(parsed.getTime())) {
+        lastSentDate = parsed
+      }
+    }
+  }
+
+  if (!lastSentDate) {
+    if (proposal.updated) {
+      lastSentDate = new Date(proposal.updated)
+    } else if (proposal.created) {
+      lastSentDate = new Date(proposal.created)
+    } else if (proposal.issue_date) {
+      lastSentDate = new Date(proposal.issue_date)
+    }
+  }
+
+  if (!lastSentDate || isNaN(lastSentDate.getTime())) {
+    return { isExpired: false, businessDaysPassed: 0 }
+  }
+
+  const now = new Date()
+  const businessDays = countBusinessDays(lastSentDate, now)
+
+  return {
+    isExpired: businessDays > 5,
+    businessDaysPassed: businessDays,
+  }
+}
+
+/**
+ * Retorna o status comercial resolvido (considerando Vencida se ultrapassou 5 dias úteis sem retorno).
+ */
+export function resolveCommercialStatus(proposal: {
+  status?: string
+  commercial_status?: string
+  client_response?: string
+  updated?: string
+  created?: string
+  issue_date?: string
+  notes?: string
+}): string {
+  const current = (proposal.commercial_status || 'Em Elaboração').trim()
+  const { isExpired } = isProposalExpiredBusinessDays(proposal)
+  if (isExpired) {
+    return 'Vencida'
+  }
+  return current
+}
+
+/**
+ * Retorna estilos e classes visuais do status comercial.
+ */
+export function getCommercialStatusStyle(statusName?: string): {
+  bg: string
+  border: string
+  text: string
+  hex: string
+  badgeClass: string
+  selectClass: string
+} {
+  const clean = (statusName || '').trim().toLowerCase()
+  if (COMMERCIAL_STATUS_PALETTE[clean]) {
+    return COMMERCIAL_STATUS_PALETTE[clean]
+  }
+
+  // Fallbacks por prefixo / palavra-chave
+  if (clean.startsWith('aprovad')) {
+    return COMMERCIAL_STATUS_PALETTE['aprovado']
+  }
+  if (clean.startsWith('não aprovad') || clean.includes('recusad')) {
+    return COMMERCIAL_STATUS_PALETTE['não aprovado']
+  }
+  if (clean.includes('vencid')) {
+    return COMMERCIAL_STATUS_PALETTE['vencida']
+  }
+  if (clean.includes('enviad') || clean.includes('aguardando')) {
+    return COMMERCIAL_STATUS_PALETTE['enviada aguardando aprovação']
+  }
+  if (clean.includes('cancelad')) {
+    return COMMERCIAL_STATUS_PALETTE['cancelada']
+  }
+
+  return COMMERCIAL_STATUS_PALETTE['em elaboração']
+}
+
+/**
+ * Verifica de forma segura se o status comercial representa APROVADO.
+ * NUNCA confunde "Enviada aguardando aprovação" com Aprovado.
+ */
+export function isApprovedCommercialStatus(statusName?: string): boolean {
+  if (!statusName) return false
+  const s = statusName.trim().toLowerCase()
+  // Não pode conter "aguardando" ou "enviad"
+  if (s.includes('aguardando') || s.includes('enviad')) return false
+  return s.startsWith('aprovad') || s === 'aprovada' || s === 'aprovado'
+}
+
+/**
+ * Verifica se o status comercial é um status terminal que não deve ser rebaixado automaticamente
+ * por envio ou impressão (Aprovado, Recusada, Não Aprovado, Cancelada).
+ */
+export function isFinalCommercialStatus(statusName?: string): boolean {
+  if (!statusName) return false
+  const s = statusName.trim().toLowerCase()
+  if (isApprovedCommercialStatus(s)) return true
+  if (s.startsWith('não aprovad') || s === 'recusada' || s.startsWith('recusad')) return true
+  if (s.startsWith('cancelad')) return true
+  return false
+}
+
+export async function getCommercialStatuses(): Promise<CommercialStatusModel[]> {
+  return await pb.collection('commercial_statuses').getFullList<CommercialStatusModel>({
+    sort: 'order',
+  })
 }
 
 export async function getCommercialStatusById(id: string): Promise<CommercialStatusModel> {
@@ -45,11 +306,12 @@ export async function createCommercialStatus(
 
 export async function updateCommercialStatus(
   id: string,
-  data: Partial<CommercialStatusInput>,
+  data: CommercialStatusInput,
 ): Promise<CommercialStatusModel> {
   return await pb.collection('commercial_statuses').update<CommercialStatusModel>(id, data)
 }
 
 export async function deleteCommercialStatus(id: string): Promise<boolean> {
-  return await pb.collection('commercial_statuses').delete(id)
+  await pb.collection('commercial_statuses').delete(id)
+  return true
 }

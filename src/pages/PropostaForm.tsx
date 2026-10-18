@@ -115,7 +115,15 @@ import {
   calculateInstallmentDayOffsets,
 } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
-import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import {
+  getCommercialStatuses,
+  type CommercialStatusModel,
+  getCommercialStatusStyle,
+  resolveCommercialStatus,
+  isApprovedCommercialStatus,
+  isFinalCommercialStatus,
+} from '@/services/commercialStatuses'
+import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
 import {
   getServiceOrders,
   createServiceOrder,

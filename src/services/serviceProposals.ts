@@ -1737,3 +1737,65 @@ export function buildProposalMailtoUrl(
     subject,
   )}&body=${encodeURIComponent(emailBody)}`
 }
+
+/**
+ * Registra envio ou impressão de proposta, alterando o status comercial
+ * automaticamente para "Enviada aguardando aprovação" (caso não seja Aprovado/Recusada/Cancelada)
+ * e salvando o timestamp de último envio.
+ */
+export async function recordProposalSentOrPrinted(
+  proposalId: string,
+  method: 'whatsapp' | 'email' | 'print',
+  options?: {
+    currentStatus?: string
+    currentCommercialStatus?: string
+    currentNotes?: string
+  },
+): Promise<ServiceProposalModel | null> {
+  if (!proposalId) return null
+
+  try {
+    const existing = await getServiceProposalById(proposalId)
+    const currentComm = options?.currentCommercialStatus || existing.commercial_status || ''
+    const s = currentComm.trim().toLowerCase()
+
+    // Regra: Não fazer a troca automática se o status atual já for Aprovado/Recusado/Cancelado
+    const isFinal =
+      s.startsWith('aprovad') ||
+      s.startsWith('não aprovad') ||
+      s === 'recusada' ||
+      s.startsWith('recusad') ||
+      s.startsWith('cancelad')
+
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const nowDisplay = now.toLocaleString('pt-BR')
+    const methodLabel =
+      method === 'whatsapp' ? 'WhatsApp' : method === 'email' ? 'E-mail' : 'Impressão'
+
+    let updatedNotes = existing.notes || options?.currentNotes || ''
+    const sendTag = `[Último Envio: ${nowIso} via ${methodLabel} em ${nowDisplay}]`
+
+    if (updatedNotes.includes('[Último Envio:')) {
+      updatedNotes = updatedNotes.replace(/\[Último Envio:[^\]]+\]/, sendTag)
+    } else {
+      updatedNotes = updatedNotes ? `${updatedNotes}\n${sendTag}` : sendTag
+    }
+
+    const payload: Partial<ServiceProposalModel> = {
+      notes: updatedNotes,
+    }
+
+    if (!isFinal) {
+      payload.commercial_status = 'Enviada aguardando aprovação'
+      if (existing.status === 'rascunho') {
+        payload.status = 'enviada'
+      }
+    }
+
+    return await updateServiceProposal(proposalId, payload)
+  } catch (err) {
+    console.warn(`Falha ao registrar envio/impressão da proposta ${proposalId}:`, err)
+    return null
+  }
+}
