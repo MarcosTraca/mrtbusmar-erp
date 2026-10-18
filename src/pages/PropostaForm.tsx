@@ -34,6 +34,7 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
+  Edit,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -634,22 +635,15 @@ export default function PropostaForm() {
 
         setItems([
           {
-            name: 'Corte a laser de precisão e dobra CNC de chapas metálicas',
+            name: '',
+            description: '',
             quantity: 1,
-            unitPrice: 1500,
-            subtotal: 1500,
+            unitPrice: 0,
+            subtotal: 0,
           },
         ])
 
-        setDrawingsAttachments([
-          {
-            id: 'draw-demo-1',
-            name: 'Peca_Corte_Laser_RevA.dxf',
-            size: 420000,
-            category: 'drawings',
-            uploadedAt: todayStr,
-          },
-        ])
+        setDrawingsAttachments([])
         setFiscalAttachments([])
         setOtherAttachments([])
       }
@@ -1575,15 +1569,18 @@ export default function PropostaForm() {
                 {isReadOnly
                   ? 'Visualização (Somente-leitura)'
                   : isEditing
-                    ? 'Edição Técnica'
-                    : 'Nova Proposta'}
+                    ? 'Cadastro de proposta'
+                    : 'Cadastro de proposta'}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-                {officialNumber}
+                Cadastro de proposta
               </h1>
+              <span className="text-sm sm:text-base font-mono font-bold text-[#3F6B37] bg-[#EDF4E9] px-2.5 py-1 rounded-xl border border-[#DCE8D6]">
+                {officialNumber}
+              </span>
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
                 <Check className="h-3.5 w-3.5 stroke-[3]" />
                 {authorizationStatus}
@@ -1619,6 +1616,19 @@ export default function PropostaForm() {
 
           {/* Botões de Ação no Topo alinhados em linha limpa e wrap consistente */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
+            {/* Botão EDITAR no topo quando em modo visualização somente-leitura */}
+            {isReadOnly && id && (
+              <Button
+                type="button"
+                onClick={() => navigate(`/propostas/${id}`)}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                title="Editar esta proposta"
+              >
+                <Edit className="h-4 w-4" />
+                <span>Editar</span>
+              </Button>
+            )}
+
             {/* WhatsApp - Depto. Vendas */}
             <Button
               type="button"
@@ -2516,7 +2526,7 @@ export default function PropostaForm() {
                 </span>
               </div>
 
-              {/* Botão Ocultar / Exibir Serviços (Requisito 3) */}
+              {/* Botão Ocultar / Exibir Valores (oculta Material, Serviços e Totais dos itens) */}
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -2524,202 +2534,234 @@ export default function PropostaForm() {
                   size="sm"
                   onClick={toggleHideServicesList}
                   className="h-7 px-2.5 rounded-lg border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5"
-                  title="Recolhe ou expande a lista de tipos de serviço na composição"
+                  title="Recolhe ou expande os blocos de valores (Material, Serviços e Totais)"
                 >
                   {hideServicesList ? (
                     <>
                       <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
-                      <span>EXIBIR SERVIÇOS</span>
+                      <span>EXIBIR VALORES</span>
                     </>
                   ) : (
                     <>
                       <EyeOff className="h-3.5 w-3.5 text-[#6E7A68]" />
-                      <span>OCULTAR SERVIÇOS</span>
+                      <span>OCULTAR</span>
                     </>
                   )}
                 </Button>
               </div>
             </div>
 
-            {/* Composição por Item (Requisito 4) */}
+            {/* Composição por Item */}
             {items.length === 0 ? (
               <div className="p-3 rounded-xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
                 Adicione itens no item 3 acima para detalhar a composição de valores por item.
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {items.map((item, itemIdx) => {
-                  const comp = itemsCostComposition[itemIdx] || {
-                    materialValue: 0,
-                    serviceValues: {},
-                  }
+              (() => {
+                // Verifica se existe alguma descrição de valores preenchida (material > 0, algum serviço > 0 ou serviço associado)
+                const hasAnyValueDescription = items.some((item, idx) => {
+                  const comp = itemsCostComposition[idx] || { materialValue: 0, serviceValues: {} }
+                  if ((Number(comp.materialValue) || 0) > 0) return true
                   const itemServices = (item.description || '')
                     .split(';')
                     .map((s) => s.trim())
                     .filter(Boolean)
-                  const itemMatVal = comp.materialValue ?? 0
-                  const itemSvcTotal = itemServices.reduce((acc, sName) => {
-                    return acc + (Number(comp.serviceValues?.[sName]) || 0)
-                  }, 0)
-                  const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
-                  const itemProposalSubtotal = Number(item.subtotal) || 0
-                  const hasDifference = Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
+                  if (itemServices.length > 0) return true
+                  const sVals = Object.values(comp.serviceValues || {})
+                  if (sVals.some((v) => (Number(v) || 0) > 0)) return true
+                  return false
+                })
 
+                // Se não existir nenhuma descrição de valores preenchida E o botão ocultar estiver ativo, recolhe a seção inteira
+                if (hideServicesList && !hasAnyValueDescription) {
                   return (
-                    <div
-                      key={itemIdx}
-                      className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
-                    >
-                      {/* Cabeçalho do agrupamento: Item - Descrição do Item (Descrição em NEGRITO) */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono font-bold text-[11px] bg-[#F4F4F5] text-[#22301E] border border-[#E4E4E7] px-2 py-0.5 rounded-md shrink-0">
-                            Item {formatZeroPad(itemIdx + 1, 2)}
-                          </span>{' '}
-                          <span
-                            className="font-bold text-xs text-[#22301E] truncate"
-                            title={item.name || 'Sem nome'}
-                          >
-                            {item.name || (
-                              <span className="italic text-gray-400 font-normal">
-                                Item sem nome definido
-                              </span>
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
-                          <span className="text-[10px] text-[#6E7A68]">
-                            Subtotal do Item na Proposta:
-                          </span>
-                          <span className="font-bold text-[#22301E]">
-                            {formatCurrencyBRL(itemProposalSubtotal)}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Material do Item (Campo de Valor em Moeda Corrente) - Seção Neutra sem bloco/fundo/badge verde */}
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7]">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[#71717A] shrink-0" />
-                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#18181B]">
-                            MATERIAL
-                          </span>
-                          <span className="text-[10px] text-[#71717A]">
-                            (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 sm:w-56">
-                          <span className="text-xs font-semibold text-[#71717A]">R$</span>
-                          <Input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="0,00"
-                            defaultValue={formatCurrencyValue(itemMatVal)}
-                            key={`mat-${itemIdx}-${itemMatVal}`}
-                            onBlur={(e) => {
-                              const val = parseCurrencyInput(e.target.value)
-                              handleUpdateItemMaterial(itemIdx, val)
-                              e.target.value = formatCurrencyValue(val)
-                            }}
-                            onChange={(e) => {
-                              // Atualiza estado reativo enquanto digita
-                              const val = parseCurrencyInput(e.target.value)
-                              handleUpdateItemMaterial(itemIdx, val)
-                            }}
-                            className="h-8 rounded-lg border-[#E4E4E7] text-xs font-mono font-semibold text-right bg-white focus:bg-white"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Lista de Serviços do Item (visível apenas se hideServicesList for false) */}
-                      {!hideServicesList && (
-                        <div className="space-y-1.5 pl-1 sm:pl-2">
-                          {itemServices.length === 0 ? (
-                            <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#DCE8D6] text-[11px] text-[#6E7A68]">
-                              Nenhum tipo de serviço associado a este item. Clique em "Tipo de
-                              Serviço" na tabela acima para vincular.
-                            </div>
-                          ) : (
-                            itemServices.map((svcName) => {
-                              const curVal = comp.serviceValues?.[svcName] ?? 0
-                              return (
-                                <div
-                                  key={svcName}
-                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] transition-colors"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#71717A] shrink-0" />
-                                    {/* Sem R$ junto da descrição do serviço (Requisito 2) */}
-                                    <span className="font-medium text-xs text-[#18181B]">
-                                      {svcName}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 sm:w-56">
-                                    <span className="text-xs font-semibold text-[#71717A]">R$</span>
-                                    <Input
-                                      type="text"
-                                      inputMode="decimal"
-                                      placeholder="0,00"
-                                      defaultValue={formatCurrencyValue(curVal)}
-                                      key={`svc-${itemIdx}-${svcName}-${curVal}`}
-                                      onBlur={(e) => {
-                                        const val = parseCurrencyInput(e.target.value)
-                                        handleUpdateItemService(itemIdx, svcName, val)
-                                        e.target.value = formatCurrencyValue(val)
-                                      }}
-                                      onChange={(e) => {
-                                        const val = parseCurrencyInput(e.target.value)
-                                        handleUpdateItemService(itemIdx, svcName, val)
-                                      }}
-                                      className="h-8 rounded-lg border-[#E4E4E7] text-xs font-mono font-semibold text-right bg-[#FAFAFA] focus:bg-white"
-                                    />
-                                  </div>
-                                </div>
-                              )
-                            })
-                          )}
-                        </div>
-                      )}
-
-                      {/* Total dado POR ITEM (TOTAL DOS ITENS EM NEGRITO PARA DIFERENCIAR DO TOTAL GERAL) - Fundo/Texto Neutro */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1.5 border-t border-[#E4E4E7] text-xs">
-                        <div className="flex items-center gap-2 text-[11px] text-[#52525B]">
-                          <span>
-                            Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
-                            {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
-                            {formatCurrencyBRL(Number(itemMatVal) || 0)})
-                          </span>
-                          {hasDifference && (
-                            <span
-                              className="text-[10px] text-[#A66C06] bg-[#FFF8E6] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
-                              title="Diferença em relação ao subtotal do item"
-                            >
-                              Dif: {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-mono font-extrabold text-xs text-[#18181B]">
-                          TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
-                          <span className="font-bold text-[#18181B]">
-                            {formatCurrencyBRL(itemTotalCalculated)}
-                          </span>
-                        </div>
-                      </div>
+                    <div className="p-3 rounded-xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center text-xs text-[#6E7A68] italic">
+                      Nenhuma composição de valores preenchida para os itens.
                     </div>
                   )
-                })}
-              </div>
+                }
+
+                return (
+                  <div className="space-y-2.5">
+                    {items.map((item, itemIdx) => {
+                      const comp = itemsCostComposition[itemIdx] || {
+                        materialValue: 0,
+                        serviceValues: {},
+                      }
+                      const itemServices = (item.description || '')
+                        .split(';')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                      const itemMatVal = comp.materialValue ?? 0
+                      const itemSvcTotal = itemServices.reduce((acc, sName) => {
+                        return acc + (Number(comp.serviceValues?.[sName]) || 0)
+                      }, 0)
+                      const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
+                      const itemProposalSubtotal = Number(item.subtotal) || 0
+                      const hasDifference =
+                        Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
+
+                      return (
+                        <div
+                          key={itemIdx}
+                          className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
+                        >
+                          {/* Cabeçalho do agrupamento: Rótulo do ITEM na cor predominante do sistema (verde do tema) */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-bold text-[11px] bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7] px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs">
+                                Item {formatZeroPad(itemIdx + 1, 2)}
+                              </span>{' '}
+                              <span
+                                className="font-bold text-xs text-[#1E293B] truncate"
+                                title={item.name || 'Sem nome'}
+                              >
+                                {item.name || (
+                                  <span className="italic text-gray-400 font-normal">
+                                    Item sem nome definido
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
+                              <span className="text-[10px] text-[#64748B]">
+                                Subtotal do Item na Proposta:
+                              </span>
+                              <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
+                                {formatCurrencyBRL(itemProposalSubtotal)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Bloco MATERIAL do Item (ocultado pelo botão Ocultar) - Diferenciado por tom âmbar/terroso suave */}
+                          {!hideServicesList && (
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A]">
+                              <div className="flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
+                                <span className="font-bold text-[11px] uppercase tracking-wide text-[#92400E]">
+                                  MATERIAL
+                                </span>
+                                <span className="text-[10px] text-[#B45309]">
+                                  (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 sm:w-56">
+                                <span className="text-xs font-semibold text-[#B45309]">R$</span>
+                                <Input
+                                  type="text"
+                                  inputMode="decimal"
+                                  placeholder="0,00"
+                                  defaultValue={formatCurrencyValue(itemMatVal)}
+                                  key={`mat-${itemIdx}-${itemMatVal}`}
+                                  onBlur={(e) => {
+                                    const val = parseCurrencyInput(e.target.value)
+                                    handleUpdateItemMaterial(itemIdx, val)
+                                    e.target.value = formatCurrencyValue(val)
+                                  }}
+                                  onChange={(e) => {
+                                    const val = parseCurrencyInput(e.target.value)
+                                    handleUpdateItemMaterial(itemIdx, val)
+                                  }}
+                                  className="h-8 rounded-lg border-[#FCD34D] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#92400E]"
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Lista de Serviços do Item (ocultada pelo botão Ocultar) - Diferenciada por tom azul/índigo suave */}
+                          {!hideServicesList && (
+                            <div className="space-y-1.5 pl-1 sm:pl-2">
+                              {itemServices.length === 0 ? (
+                                <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B]">
+                                  Nenhum tipo de serviço associado a este item. Clique em "Tipo de
+                                  Serviço" na tabela acima para vincular.
+                                </div>
+                              ) : (
+                                itemServices.map((svcName) => {
+                                  const curVal = comp.serviceValues?.[svcName] ?? 0
+                                  return (
+                                    <div
+                                      key={svcName}
+                                      className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#93C5FD] transition-colors"
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
+                                        <span className="font-semibold text-xs text-[#1E3A8A]">
+                                          {svcName}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-2 sm:w-56">
+                                        <span className="text-xs font-semibold text-[#64748B]">
+                                          R$
+                                        </span>
+                                        <Input
+                                          type="text"
+                                          inputMode="decimal"
+                                          placeholder="0,00"
+                                          defaultValue={formatCurrencyValue(curVal)}
+                                          key={`svc-${itemIdx}-${svcName}-${curVal}`}
+                                          onBlur={(e) => {
+                                            const val = parseCurrencyInput(e.target.value)
+                                            handleUpdateItemService(itemIdx, svcName, val)
+                                            e.target.value = formatCurrencyValue(val)
+                                          }}
+                                          onChange={(e) => {
+                                            const val = parseCurrencyInput(e.target.value)
+                                            handleUpdateItemService(itemIdx, svcName, val)
+                                          }}
+                                          className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B]"
+                                        />
+                                      </div>
+                                    </div>
+                                  )
+                                })
+                              )}
+                            </div>
+                          )}
+
+                          {/* Bloco TOTAL DO ITEM (ocultado pelo botão Ocultar) - Diferenciado por tom roxo/ardósia destacado */}
+                          {!hideServicesList && (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#FAF5FF] border border-[#E9D5FF] text-xs">
+                              <div className="flex items-center gap-2 text-[11px] text-[#6B21A8]">
+                                <span>
+                                  Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
+                                  {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
+                                  {formatCurrencyBRL(Number(itemMatVal) || 0)})
+                                </span>
+                                {hasDifference && (
+                                  <span
+                                    className="text-[10px] text-[#B45309] bg-[#FEF3C7] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
+                                    title="Diferença em relação ao subtotal do item"
+                                  >
+                                    Dif:{' '}
+                                    {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono font-extrabold text-xs text-[#581C87]">
+                                TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
+                                <span className="font-black text-[#581C87] text-sm">
+                                  {formatCurrencyBRL(itemTotalCalculated)}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()
             )}
 
             {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta */}
             <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-              {/* Bloco de Totais Gerais: Composição vs Valor Total da Proposta - Neutro */}
-              <div className="p-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#18181B]">
+                  <span className="text-xs font-bold text-[#1E293B]">
                     TOTAL GERAL DA COMPOSIÇÃO:
                   </span>
-                  <span className="font-mono font-bold text-sm text-[#18181B]">
+                  <span className="font-mono font-bold text-sm text-[#0F172A]">
                     {formatCurrencyBRL(totalCompositionSum)}
                   </span>
                   {Math.abs(totalCompositionSum - totalAmount) > 0.01 ? (
@@ -2728,15 +2770,15 @@ export default function PropostaForm() {
                       {formatCurrencyBRL(totalCompositionSum - totalAmount)}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-semibold text-[#18181B] bg-[#F4F4F5] px-2 py-0.5 rounded-full border border-[#E4E4E7]">
+                    <span className="text-[10px] font-semibold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full border border-[#A5D6A7]">
                       ✓ Igual ao Total da Proposta ({formatCurrencyBRL(totalAmount)})
                     </span>
                   )}
                 </div>
 
-                <div className="text-[11px] font-mono text-[#52525B] flex items-center gap-1.5 self-end sm:self-auto">
+                <div className="text-[11px] font-mono text-[#64748B] flex items-center gap-1.5 self-end sm:self-auto">
                   <span>Valor Total da Proposta:</span>
-                  <span className="font-bold text-[#18181B]">{formatCurrencyBRL(totalAmount)}</span>
+                  <span className="font-bold text-[#0F172A]">{formatCurrencyBRL(totalAmount)}</span>
                 </div>
               </div>
             </div>
@@ -3351,6 +3393,19 @@ export default function PropostaForm() {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Botão EDITAR inferior quando em modo somente-leitura */}
+            {isReadOnly && id && (
+              <Button
+                type="button"
+                onClick={() => navigate(`/propostas/${id}`)}
+                className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+                title="Editar esta proposta"
+              >
+                <Edit className="h-4 w-4" />
+                <span>Editar</span>
+              </Button>
+            )}
+
             {canPrintWithValue && canViewValues && (
               <Button
                 type="button"

@@ -193,32 +193,17 @@ export function PropostaServicoModal({
       setPaymentTerm('30/60/90')
       setAuthorizationStatus('Autorizado à Vista')
 
-      // Item padrão inicial para demonstração técnica rápida
+      // Itens zerados/vazios conforme diretriz
       setItems([
         {
-          name: 'Corte a laser de precisão e dobra CNC de chapas',
-          quantity: 12,
-          unitPrice: 1537.5,
-          subtotal: 18450,
+          name: '',
+          quantity: 1,
+          unitPrice: 0,
+          subtotal: 0,
         },
       ])
 
-      setAttachments([
-        {
-          id: 'att-dxf',
-          name: 'Eixo_4340_RevB.dxf',
-          size: 340000,
-          category: 'drawings',
-          uploadedAt: todayStr,
-        },
-        {
-          id: 'att-pdf',
-          name: 'Relatorio_Rugosimetro.pdf',
-          size: 512000,
-          category: 'drawings',
-          uploadedAt: todayStr,
-        },
-      ])
+      setAttachments([])
     }
   }, [open, proposal, clients])
 

@@ -320,7 +320,7 @@ export default function PropostasServico() {
             <span className="text-xs text-[#6E7A68]">Orçamentos e Cotações com Envio WhatsApp</span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Propostas de Serviço
+            Proposta de serviço
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
             Elabore cotações personalizadas com peças e serviços do catálogo, calcule totais e envie

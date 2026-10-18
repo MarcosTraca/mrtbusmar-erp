@@ -212,9 +212,9 @@ export default function Layout() {
     if (path.startsWith('/ordens-servico/')) return 'Ordem de Serviço (OS)'
     if (path.startsWith('/ordens-servico')) return 'Ordens de Serviço (OS)'
     if (path.startsWith('/propostas/nova') || path.startsWith('/propostas/novo'))
-      return 'Nova Proposta de Serviço'
-    if (path.startsWith('/propostas/')) return 'Editar Proposta de Serviço'
-    if (path.startsWith('/propostas')) return 'Propostas de Serviço'
+      return 'Cadastro de proposta'
+    if (path.startsWith('/propostas/')) return 'Proposta de serviço'
+    if (path.startsWith('/propostas')) return 'Proposta de serviço'
     if (path.startsWith('/tipos-producao')) return 'Tipos de Serviço'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
