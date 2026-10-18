@@ -445,6 +445,7 @@ export default function PropostasServico() {
                   <th className="py-4 px-6 font-semibold">Cliente & Proposta</th>
                   <th className="py-4 px-4 font-semibold">Itens</th>
                   <th className="py-4 px-4 font-semibold">Validade</th>
+                  <th className="py-4 px-4 font-semibold">Liberação</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
                   <th className="py-4 px-4 font-semibold text-right">Valor Total</th>
                   <th className="py-4 px-6 font-semibold text-right">Ações</th>
@@ -530,6 +531,38 @@ export default function PropostasServico() {
                         <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
                         <span>{formatDate(prop.valid_until)}</span>
                       </div>
+                    </td>
+
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      {(() => {
+                        const lib = prop.authorization_status || 'Aguardando Financeiro'
+                        if (lib === 'Faturamento Liberado') {
+                          return (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              ✓ Faturamento Liberado
+                            </span>
+                          )
+                        }
+                        if (lib === 'Autorizado à Vista') {
+                          return (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                              ✓ Autorizado à Vista
+                            </span>
+                          )
+                        }
+                        if (lib === 'Bloqueado por Débito') {
+                          return (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">
+                              ✕ Bloqueado por Débito
+                            </span>
+                          )
+                        }
+                        return (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-900 border border-amber-200">
+                            Aguardando Financeiro
+                          </span>
+                        )
+                      })()}
                     </td>
 
                     <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(prop.status)}</td>

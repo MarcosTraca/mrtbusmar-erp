@@ -440,18 +440,22 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <div className="flex items-center justify-between">
               <strong className="block uppercase text-[9.5px] font-bold tracking-wider">
                 {proposal.client_response === 'Aprovado'
-                  ? '✓ Proposta Aprovada pelo Cliente'
+                  ? proposal.client_response_channel
+                    ? `✓ Autorizado por ${proposal.client_response_channel}`
+                    : '✓ Proposta Aprovada pelo Cliente'
                   : '✕ Motivo da Não Aprovação (Registrado pelo Cliente)'}
               </strong>
               {proposal.client_response_date && (
                 <span className="text-[9.5px] opacity-75">
-                  {new Date(proposal.client_response_date).toLocaleString('pt-BR', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                  {proposal.client_response === 'Aprovado' && proposal.client_response_channel
+                    ? `em ${new Date(proposal.client_response_date).toLocaleDateString('pt-BR')} às ${new Date(proposal.client_response_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : new Date(proposal.client_response_date).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                 </span>
               )}
             </div>

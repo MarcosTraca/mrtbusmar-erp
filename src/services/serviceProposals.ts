@@ -610,6 +610,7 @@ export async function submitProposalReview(
  */
 export async function approveProposalByClient(
   proposalIdOrToken: string,
+  channel?: string,
 ): Promise<{ proposal: ServiceProposalModel; orderNumber?: string }> {
   const proposal = await getPublicServiceProposalByToken(proposalIdOrToken)
 
@@ -677,9 +678,21 @@ export async function approveProposalByClient(
     }
   }
 
+  // Normaliza canal se vier como query param whatsapp/email
+  let normalizedChannel = channel ? channel.trim() : ''
+  if (normalizedChannel.toLowerCase() === 'whatsapp') {
+    normalizedChannel = 'WhatsApp'
+  } else if (
+    normalizedChannel.toLowerCase() === 'email' ||
+    normalizedChannel.toLowerCase() === 'e-mail'
+  ) {
+    normalizedChannel = 'E-mail'
+  }
+
   const updatedProposal = await updateServiceProposal(proposal.id, {
     client_response: 'Aprovado',
     client_response_date: nowIso,
+    client_response_channel: normalizedChannel || undefined,
     status: 'aceita',
     commercial_status: 'Aprovado',
     ref_order_number: generatedOrderNumber || proposal.ref_order_number,
@@ -924,6 +937,7 @@ export function buildProposalMessageBody(
   client?: ClientModel,
   customCollaborator?: string,
   customTemplate?: string,
+  channel: 'whatsapp' | 'email' = 'whatsapp',
 ): { subject: string; body: string } {
   const c = client || proposal.expand?.client
   const clientName = c?.name || 'Cliente'
@@ -957,8 +971,8 @@ export function buildProposalMessageBody(
   const reviewUrl = getProposalReviewUrl(proposal.id)
   const shareToken = proposal.share_token || proposal.id
   const shareUrl = getProposalShareUrl(shareToken)
-  const approveUrl = `${shareUrl}?acao=aprovar`
-  const rejectUrl = `${shareUrl}?acao=rejeitar`
+  const approveUrl = `${shareUrl}?acao=aprovar&canal=${channel}`
+  const rejectUrl = `${shareUrl}?acao=rejeitar&canal=${channel}`
   const installmentsList = parseProposalInstallments(proposal.installments_data)
   const installmentsFormattedText =
     installmentsList.length > 0
@@ -1093,7 +1107,13 @@ export function buildProposalWhatsAppUrl(
   if (!cleanNumber) return null
 
   const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
-  const { body } = buildProposalMessageBody(proposal, c, customCollaborator, customTemplate)
+  const { body } = buildProposalMessageBody(
+    proposal,
+    c,
+    customCollaborator,
+    customTemplate,
+    'whatsapp',
+  )
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
 }
@@ -1115,6 +1135,7 @@ export function buildProposalMailtoUrl(
     c,
     customCollaborator,
     customTemplate,
+    'email',
   )
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível

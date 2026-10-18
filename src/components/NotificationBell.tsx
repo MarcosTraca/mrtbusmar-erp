@@ -168,22 +168,21 @@ export function NotificationBell() {
             )}
           </div>
 
-          {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleMarkAllRead}
-              disabled={loading}
-              className="h-7 px-2 text-[11px] font-semibold text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] flex items-center gap-1"
-            >
-              {loading ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <CheckCheck className="h-3.5 w-3.5" />
-              )}
-              Marcar lidas
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleMarkAllRead}
+            disabled={loading || unreadCount === 0}
+            className="h-7 px-2.5 text-[11px] font-semibold text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+            title="Marcar todas as notificações como lidas"
+          >
+            {loading ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <CheckCheck className="h-3.5 w-3.5" />
+            )}
+            Marcar todas como lidas
+          </Button>
         </div>
 
         <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--mrt-theme-border)]/40">

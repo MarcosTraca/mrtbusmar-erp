@@ -579,27 +579,53 @@ export function PropostaServicoModal({
                 </div>
               </div>
 
-              {/* Tipo de Produção */}
+              {/* Situação de Liberação com Badges coloridas (substituindo Tipo de Produção na Linha 2) */}
               <div className="md:col-span-4 space-y-1.5">
-                <Label className="text-[11px] font-semibold text-[#445240]">Tipo de Produção</Label>
-                <Select value={serviceType} onValueChange={setServiceType}>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-semibold text-[#445240]">
+                    Situação de Liberação
+                  </Label>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      authorizationStatus === 'Faturamento Liberado'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold'
+                        : authorizationStatus === 'Autorizado à Vista'
+                          ? 'bg-amber-100 text-amber-800 border border-amber-300 font-semibold'
+                          : authorizationStatus === 'Bloqueado por Débito'
+                            ? 'bg-red-100 text-red-700 border border-red-300 font-bold'
+                            : 'bg-amber-50 text-amber-900 border border-amber-200'
+                    }`}
+                  >
+                    {authorizationStatus || 'Aguardando Financeiro'}
+                  </span>
+                </div>
+                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
                   <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium focus:ring-[#5B8C51]">
-                    <SelectValue placeholder="Selecione o serviço..." />
+                    <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-                    {PRODUCTION_TYPES.map((t) => (
-                      <SelectItem key={t} value={t} className="text-xs">
-                        {t}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    <SelectItem value="Faturamento Liberado">
+                      <span className="font-extrabold text-emerald-700">
+                        ● Faturamento Liberado
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="Autorizado à Vista">
+                      <span className="font-semibold text-amber-700">● Autorizado à Vista</span>
+                    </SelectItem>
+                    <SelectItem value="Aguardando Financeiro">
+                      <span className="text-amber-800">● Aguardando Financeiro</span>
+                    </SelectItem>
+                    <SelectItem value="Bloqueado por Débito">
+                      <span className="font-bold text-red-600">● Bloqueado por Débito</span>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
-            {/* Linha extra compacta: Validade da Proposta & Status Interno */}
+            {/* Linha compacta: Validade da Proposta & Status Comercial */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 pt-1">
-              <div className="md:col-span-4 space-y-1.5">
+              <div className="md:col-span-6 space-y-1.5">
                 <Label className="text-[11px] font-semibold text-[#445240]">
                   Validade da Proposta
                 </Label>
@@ -614,7 +640,7 @@ export function PropostaServicoModal({
                 </div>
               </div>
 
-              <div className="md:col-span-4 space-y-1.5">
+              <div className="md:col-span-6 space-y-1.5">
                 <Label className="text-[11px] font-semibold text-[#445240]">Status Comercial</Label>
                 <Select value={status} onValueChange={(v: any) => setStatus(v)}>
                   <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
@@ -626,23 +652,6 @@ export function PropostaServicoModal({
                     <SelectItem value="aceita">Aceita / Aprovada</SelectItem>
                     <SelectItem value="recusada">Recusada</SelectItem>
                     <SelectItem value="vencida">Vencida</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="md:col-span-4 space-y-1.5">
-                <Label className="text-[11px] font-semibold text-[#445240]">
-                  Situação de Liberação
-                </Label>
-                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    <SelectItem value="Autorizado à Vista">✓ Autorizado à Vista</SelectItem>
-                    <SelectItem value="Faturamento Liberado">✓ Faturamento Liberado</SelectItem>
-                    <SelectItem value="Aguardando Financeiro">Aguardando Financeiro</SelectItem>
-                    <SelectItem value="Bloqueado por Débito">Bloqueado por Débito</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

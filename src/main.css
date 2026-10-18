@@ -400,3 +400,38 @@ body,
 [data-layout-style='industrial-sharp'] .rounded-3xl {
   border-radius: 0px !important;
 }
+
+/* ==========================================================================
+   Espaçamentos Globais (~2mm ≈ 8px de margem interna nas bordas)
+   Aplica espaçamento padronizado e arejado em cards, formulários, tabelas e modais
+   sem quebrar responsividade ou layouts densos/específicos.
+   ========================================================================== */
+.mrt-card-spacing,
+.bg-white.rounded-3xl,
+.bg-white.rounded-2xl {
+  padding-inline: max(1.25rem, calc(1rem + 2mm));
+}
+
+@media (max-width: 640px) {
+  .mrt-card-spacing,
+  .bg-white.rounded-3xl,
+  .bg-white.rounded-2xl {
+    padding-inline: 1rem;
+  }
+}
+
+/* Tabelas: garantia de respiro mínimo interno (~8px / 2mm) nas extremidades */
+table th:first-child,
+table td:first-child {
+  padding-left: max(1rem, 2mm);
+}
+
+table th:last-child,
+table td:last-child {
+  padding-right: max(1rem, 2mm);
+}
+
+/* Modais e Diálogos: respiro equilibrado nas bordas internas */
+[role='dialog'] > div {
+  padding: max(1.25rem, calc(1rem + 2mm));
+}

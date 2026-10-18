@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { UserPlus, Building2, User, Loader2, Search } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { createClient, ClientModel } from '@/services/clients'
-import { getCompanyProfile, CompanyProfileModel } from '@/services/companyProfile'
+
 import {
   formatCnpj,
   formatCpf,
@@ -56,15 +56,6 @@ export function QuickClientModal({
   const [searchingCep, setSearchingCep] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
-  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
-
-  React.useEffect(() => {
-    getCompanyProfile()
-      .then((p) => {
-        if (p) setCompanyProfile(p)
-      })
-      .catch(() => null)
-  }, [])
 
   const resetForm = () => {
     setPersonType('PJ')
@@ -240,22 +231,21 @@ export function QuickClientModal({
 
     if (!trimmedName) {
       newErrors.name =
-        personType === 'PJ'
-          ? 'Razão Social / Nome Fantasia é obrigatório.'
-          : 'Nome Completo é obrigatório.'
+        personType === 'PJ' ? 'Razão Social é obrigatória.' : 'Nome Completo é obrigatório.'
     }
 
-    if (!trimmedPhone) {
-      newErrors.phone = 'Telefone / WhatsApp é obrigatório.'
+    if (!trimmedPhone || phoneDigits.length === 0) {
+      newErrors.phone = 'Informe ao menos um Telefone ou WhatsApp de contato.'
     } else if (phoneDigits.length < 10) {
       newErrors.phone = 'Informe o DDD e pelo menos 8 ou 9 dígitos.'
     }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
+      const desc = newErrors.name || newErrors.phone || 'Preencha os campos obrigatórios.'
       toast({
         title: 'Campos obrigatórios',
-        description: 'Preencha a Razão Social/Nome e o Telefone para continuar.',
+        description: desc,
         variant: 'destructive',
       })
       return
@@ -373,7 +363,7 @@ export function QuickClientModal({
                   <Input
                     id="quickClientDoc"
                     type="text"
-                    placeholder={companyProfile?.cnpj || '00.000.000/0000-00'}
+                    placeholder="00.000.000/0000-00"
                     value={document}
                     onChange={(e) => handleDocChange(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono flex-1"
@@ -424,19 +414,11 @@ export function QuickClientModal({
               <Input
                 id="quickClientName"
                 type="text"
-                placeholder={
-                  personType === 'PJ'
-                    ? (
-                        companyProfile?.trade_name ||
-                        companyProfile?.legal_name ||
-                        'Ex.: MRT BUSMAR CORTE E DOBRA LTDA'
-                      ).toUpperCase()
-                    : 'Ex.: MARCOS AURÉLIO DE SOUZA'
-                }
+                placeholder={personType === 'PJ' ? 'Razão Social da Empresa' : 'Nome Completo'}
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
-                className={`rounded-xl border-[#DCE8D6] text-xs h-10 uppercase ${
-                  errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                className={`rounded-xl text-xs h-10 uppercase ${
+                  errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
                 }`}
               />
               {errors.name && (
@@ -453,13 +435,11 @@ export function QuickClientModal({
                 <Input
                   id="quickClientPhone"
                   type="text"
-                  placeholder={
-                    companyProfile?.phone || companyProfile?.whatsapp || '(00) 00000-0000'
-                  }
+                  placeholder="(00) 00000-0000"
                   value={phone}
                   onChange={(e) => handlePhoneChange(e.target.value)}
-                  className={`rounded-xl border-[#DCE8D6] text-xs h-10 ${
-                    errors.phone ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                  className={`rounded-xl text-xs h-10 ${
+                    errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
                   }`}
                 />
                 {errors.phone && (
@@ -474,7 +454,7 @@ export function QuickClientModal({
                 <Input
                   id="quickClientEmail"
                   type="email"
-                  placeholder={companyProfile?.email || 'contato@cliente.com.br'}
+                  placeholder="contato@cliente.com.br"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="rounded-xl border-[#DCE8D6] text-xs h-10"
@@ -498,7 +478,7 @@ export function QuickClientModal({
                     <Input
                       id="quickClientCep"
                       type="text"
-                      placeholder={companyProfile?.postal_code || '00000-000'}
+                      placeholder="00000-000"
                       value={cep}
                       onChange={(e) => handleCepChange(e.target.value)}
                       className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono flex-1"
@@ -531,7 +511,7 @@ export function QuickClientModal({
                   <Input
                     id="quickClientNumber"
                     type="text"
-                    placeholder={companyProfile?.number || '0000 / S/N'}
+                    placeholder="S/N"
                     value={number}
                     onChange={(e) => setNumber(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
@@ -550,7 +530,7 @@ export function QuickClientModal({
                 <Input
                   id="quickClientAddress"
                   type="text"
-                  placeholder={companyProfile?.address || 'Ex.: Rua ou Avenida...'}
+                  placeholder="Logradouro / Endereço"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   className="rounded-xl border-[#DCE8D6] text-xs h-10"
@@ -569,7 +549,7 @@ export function QuickClientModal({
                   <Input
                     id="quickClientNeighborhood"
                     type="text"
-                    placeholder={companyProfile?.neighborhood || 'Bairro'}
+                    placeholder="Bairro"
                     value={neighborhood}
                     onChange={(e) => setNeighborhood(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10"
@@ -583,7 +563,7 @@ export function QuickClientModal({
                   <Input
                     id="quickClientCity"
                     type="text"
-                    placeholder={companyProfile?.city || 'Cidade'}
+                    placeholder="Cidade"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs h-10"
@@ -600,7 +580,7 @@ export function QuickClientModal({
                   <Input
                     id="quickClientState"
                     type="text"
-                    placeholder={companyProfile?.state || 'RJ'}
+                    placeholder="UF"
                     maxLength={2}
                     value={state}
                     onChange={(e) => setState(e.target.value.toUpperCase())}

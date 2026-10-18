@@ -103,10 +103,11 @@ export default function VisualizacaoPropostaPublica() {
 
         // Se veio com query param de ação (ex: ?acao=aprovar ou ?acao=rejeitar) e ainda não foi respondida
         const acao = searchParams.get('acao')
+        const canal = searchParams.get('canal') || undefined
         if (acao === 'aprovar' && !prop.client_response) {
           try {
             setResponding(true)
-            const res = await approveProposalByClient(token)
+            const res = await approveProposalByClient(token, canal)
             setProposal(res.proposal)
             setFeedbackMessage(
               'Resposta registrada com sucesso! Proposta Aprovada. Nossa equipe foi notificada.',
@@ -137,7 +138,8 @@ export default function VisualizacaoPropostaPublica() {
     if (!token || responding || proposal?.client_response) return
     setResponding(true)
     try {
-      const res = await approveProposalByClient(token)
+      const canal = searchParams.get('canal') || undefined
+      const res = await approveProposalByClient(token, canal)
       setProposal(res.proposal)
       setFeedbackMessage('Resposta registrada com sucesso! Proposta Aprovada. Muito obrigado!')
       setShowRejectForm(false)

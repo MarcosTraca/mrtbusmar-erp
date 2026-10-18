@@ -295,26 +295,30 @@ export default function PropostaForm() {
   const [materialCost, setMaterialCost] = useState<number>(0)
   const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
 
-  // Controle de ocultar/expandir lista de serviços da composição (Requisito 3)
-  const [hideServicesList, setHideServicesList] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        return sessionStorage.getItem('proposta_hide_services') === '1'
-      } catch {
-        return false
-      }
-    }
-    return false
-  })
+  // Controle de ocultar/expandir lista de serviços da composição (Item 3.1)
+  // Estado inicial hideServicesList = true em propostas (inicia recolhido, sem ler sessionStorage)
+  const [hideServicesList, setHideServicesList] = useState<boolean>(true)
+  // Controle individual de expansão por item (cada bloco inicia recolhido)
+  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({})
+
+  const toggleItemExpansion = (idx: number) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [idx]: !prev[idx],
+    }))
+  }
 
   const toggleHideServicesList = () => {
     setHideServicesList((prev) => {
       const next = !prev
-      try {
-        sessionStorage.setItem('proposta_hide_services', next ? '1' : '0')
-      } catch {
-        /* ignore */
-      }
+      // Ao clicar em Exibir ou Ocultar no cabeçalho geral, sincroniza todos os itens
+      setExpandedItems((curr) => {
+        const updated: Record<number, boolean> = {}
+        items.forEach((_, idx) => {
+          updated[idx] = !next
+        })
+        return updated
+      })
       return next
     })
   }
@@ -336,6 +340,10 @@ export default function PropostaForm() {
 
   // Helper para atualizar custo de material de um item específico
   const handleUpdateItemMaterial = (itemIdx: number, val: number) => {
+    if (val > 0) {
+      setExpandedItems((prev) => ({ ...prev, [itemIdx]: true }))
+      setHideServicesList(false)
+    }
     setItemsCostComposition((prev) => {
       const copy = [...prev]
       while (copy.length <= itemIdx) {
@@ -351,6 +359,10 @@ export default function PropostaForm() {
 
   // Helper para atualizar custo de serviço de um item específico
   const handleUpdateItemService = (itemIdx: number, serviceName: string, val: number) => {
+    if (val > 0) {
+      setExpandedItems((prev) => ({ ...prev, [itemIdx]: true }))
+      setHideServicesList(false)
+    }
     setItemsCostComposition((prev) => {
       const copy = [...prev]
       while (copy.length <= itemIdx) {
@@ -1726,7 +1738,9 @@ export default function PropostaForm() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-[#22301E]">
                 {proposalRecord.client_response === 'Aprovado'
-                  ? '✅ Proposta Aprovada pelo Cliente'
+                  ? proposalRecord.client_response_channel
+                    ? `✅ Autorizado por ${proposalRecord.client_response_channel}`
+                    : '✅ Proposta Aprovada pelo Cliente'
                   : '❌ Proposta Não Aprovada pelo Cliente'}
               </span>
               <span className="text-[11px] font-semibold text-[#6E7A68]">
@@ -1735,14 +1749,19 @@ export default function PropostaForm() {
             </div>
             {proposalRecord.client_response_date && (
               <span className="text-xs text-[#6E7A68]">
-                Respondido em:{' '}
-                {new Date(proposalRecord.client_response_date).toLocaleString('pt-BR', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
+                {proposalRecord.client_response === 'Aprovado' &&
+                proposalRecord.client_response_channel
+                  ? `em ${new Date(proposalRecord.client_response_date).toLocaleDateString('pt-BR')} às ${new Date(proposalRecord.client_response_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                  : `Respondido em: ${new Date(proposalRecord.client_response_date).toLocaleString(
+                      'pt-BR',
+                      {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      },
+                    )}`}
               </span>
             )}
           </div>
@@ -1945,31 +1964,45 @@ export default function PropostaForm() {
                 <p className="text-[10px] text-[#6E7A68]">Padrão: 02 a 04 dias úteis (editável)</p>
               </div>
 
-              {/* Tipo de Produção (alimentado pela coleção Tipos de Produção) */}
+              {/* Situação de Liberação (substitui Tipo de Produção na Seção 1) */}
               <div className="md:col-span-4 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#22301E]">Tipo de Produção</Label>
-                  <Link
-                    to="/tipos-producao"
-                    target="_blank"
-                    className="text-[10px] text-[#3F6B37] hover:underline"
+                  <Label className="text-xs font-semibold text-[#22301E]">
+                    Situação de Liberação
+                  </Label>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      authorizationStatus === 'Faturamento Liberado'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold'
+                        : authorizationStatus === 'Autorizado à Vista'
+                          ? 'bg-amber-100 text-amber-800 border border-amber-300 font-semibold'
+                          : authorizationStatus === 'Bloqueado por Débito'
+                            ? 'bg-red-100 text-red-700 border border-red-300 font-bold'
+                            : 'bg-amber-50 text-amber-900 border border-amber-200'
+                    }`}
                   >
-                    Gerenciar tipos
-                  </Link>
+                    {authorizationStatus || 'Aguardando Financeiro'}
+                  </span>
                 </div>
-                <Select value={serviceType} onValueChange={setServiceType}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium focus:ring-[#5B8C51]">
-                    <SelectValue placeholder="Selecione o serviço fabril..." />
+                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
+                    <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-                    {productionTypesList.map((pt) => (
-                      <SelectItem key={pt.id} value={pt.name} className="text-xs">
-                        {pt.name}
-                      </SelectItem>
-                    ))}
-                    {productionTypesList.length === 0 && (
-                      <SelectItem value="Corte a Laser">Corte a Laser</SelectItem>
-                    )}
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    <SelectItem value="Faturamento Liberado">
+                      <span className="font-extrabold text-emerald-700">
+                        ● Faturamento Liberado
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="Autorizado à Vista">
+                      <span className="font-semibold text-amber-700">● Autorizado à Vista</span>
+                    </SelectItem>
+                    <SelectItem value="Aguardando Financeiro">
+                      <span className="text-amber-800">● Aguardando Financeiro</span>
+                    </SelectItem>
+                    <SelectItem value="Bloqueado por Débito">
+                      <span className="font-bold text-red-600">● Bloqueado por Débito</span>
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1977,7 +2010,7 @@ export default function PropostaForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               {/* Validade da proposta (date picker corrigido) */}
-              <div className="md:col-span-4 space-y-1.5">
+              <div className="md:col-span-6 space-y-1.5">
                 <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
                   Validade da Proposta
                 </Label>
@@ -1994,7 +2027,7 @@ export default function PropostaForm() {
               </div>
 
               {/* Status Comercial (alimentado pela pasta Status Comercial) */}
-              <div className="md:col-span-4 space-y-1.5">
+              <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
                   <Link
@@ -2024,24 +2057,6 @@ export default function PropostaForm() {
                     {commercialStatusesList.length === 0 && (
                       <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
                     )}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Situação de Liberação */}
-              <div className="md:col-span-4 space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E]">
-                  Situação de Liberação
-                </Label>
-                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    <SelectItem value="Autorizado à Vista">✓ Autorizado à Vista</SelectItem>
-                    <SelectItem value="Faturamento Liberado">✓ Faturamento Liberado</SelectItem>
-                    <SelectItem value="Aguardando Financeiro">Aguardando Financeiro</SelectItem>
-                    <SelectItem value="Bloqueado por Débito">Bloqueado por Débito</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -2557,201 +2572,186 @@ export default function PropostaForm() {
                 Adicione itens no item 3 acima para detalhar a composição de valores por item.
               </div>
             ) : (
-              (() => {
-                // Verifica se existe alguma descrição de valores preenchida (material > 0, algum serviço > 0 ou serviço associado)
-                const hasAnyValueDescription = items.some((item, idx) => {
-                  const comp = itemsCostComposition[idx] || { materialValue: 0, serviceValues: {} }
-                  if ((Number(comp.materialValue) || 0) > 0) return true
+              <div className="space-y-2.5">
+                {items.map((item, itemIdx) => {
+                  const comp = itemsCostComposition[itemIdx] || {
+                    materialValue: 0,
+                    serviceValues: {},
+                  }
                   const itemServices = (item.description || '')
                     .split(';')
                     .map((s) => s.trim())
                     .filter(Boolean)
-                  if (itemServices.length > 0) return true
-                  const sVals = Object.values(comp.serviceValues || {})
-                  if (sVals.some((v) => (Number(v) || 0) > 0)) return true
-                  return false
-                })
+                  const itemMatVal = comp.materialValue ?? 0
+                  const itemSvcTotal = itemServices.reduce((acc, sName) => {
+                    return acc + (Number(comp.serviceValues?.[sName]) || 0)
+                  }, 0)
+                  const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
+                  const itemProposalSubtotal = Number(item.subtotal) || 0
+                  const hasDifference = Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
 
-                // Se não existir nenhuma descrição de valores preenchida E o botão ocultar estiver ativo, recolhe a seção inteira
-                if (hideServicesList && !hasAnyValueDescription) {
+                  // Bloco expandido se o item individual estiver expandido OU o toggle geral hideServicesList for falso
+                  const isItemExpanded = Boolean(expandedItems[itemIdx]) || !hideServicesList
+
                   return (
-                    <div className="p-3 rounded-xl bg-[#FCFDFC] border border-dashed border-[#DCE8D6] text-center text-xs text-[#6E7A68] italic">
-                      Nenhuma composição de valores preenchida para os itens.
-                    </div>
-                  )
-                }
+                    <div
+                      key={itemIdx}
+                      className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
+                    >
+                      {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleItemExpansion(itemIdx)}
+                            className="font-mono font-bold text-[11px] bg-[#E8F5E9] hover:bg-[#D6EED8] text-[#2E7D32] border border-[#A5D6A7] px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            title={isItemExpanded ? 'Recolher composição' : 'Expandir composição'}
+                          >
+                            <span>Item {formatZeroPad(itemIdx + 1, 2)}</span>
+                            <span className="text-[9px] text-[#2E7D32]">
+                              {isItemExpanded ? '▲' : '▼'}
+                            </span>
+                          </button>{' '}
+                          <span
+                            className="font-bold text-xs text-[#1E293B] truncate"
+                            title={item.name || 'Sem nome'}
+                          >
+                            {item.name || (
+                              <span className="italic text-gray-400 font-normal">
+                                Item sem nome definido
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
+                          <button
+                            type="button"
+                            onClick={() => toggleItemExpansion(itemIdx)}
+                            className="text-[11px] font-semibold text-[#3F6B37] hover:underline cursor-pointer"
+                          >
+                            {isItemExpanded ? 'Ocultar Valores' : 'Exibir Valores'}
+                          </button>
+                          <span className="text-[10px] text-[#64748B]">Subtotal:</span>
+                          <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
+                            {formatCurrencyBRL(itemProposalSubtotal)}
+                          </span>
+                        </div>
+                      </div>
 
-                return (
-                  <div className="space-y-2.5">
-                    {items.map((item, itemIdx) => {
-                      const comp = itemsCostComposition[itemIdx] || {
-                        materialValue: 0,
-                        serviceValues: {},
-                      }
-                      const itemServices = (item.description || '')
-                        .split(';')
-                        .map((s) => s.trim())
-                        .filter(Boolean)
-                      const itemMatVal = comp.materialValue ?? 0
-                      const itemSvcTotal = itemServices.reduce((acc, sName) => {
-                        return acc + (Number(comp.serviceValues?.[sName]) || 0)
-                      }, 0)
-                      const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
-                      const itemProposalSubtotal = Number(item.subtotal) || 0
-                      const hasDifference =
-                        Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
-
-                      return (
-                        <div
-                          key={itemIdx}
-                          className="rounded-xl border border-[#DCE8D6] bg-[#FCFDFC] p-3 space-y-2 transition-colors hover:border-[#8FB887]"
-                        >
-                          {/* Cabeçalho do agrupamento: Rótulo do ITEM na cor predominante do sistema (verde do tema) */}
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-mono font-bold text-[11px] bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7] px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs">
-                                Item {formatZeroPad(itemIdx + 1, 2)}
-                              </span>{' '}
-                              <span
-                                className="font-bold text-xs text-[#1E293B] truncate"
-                                title={item.name || 'Sem nome'}
-                              >
-                                {item.name || (
-                                  <span className="italic text-gray-400 font-normal">
-                                    Item sem nome definido
-                                  </span>
-                                )}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
-                              <span className="text-[10px] text-[#64748B]">
-                                Subtotal do Item na Proposta:
-                              </span>
-                              <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
-                                {formatCurrencyBRL(itemProposalSubtotal)}
-                              </span>
-                            </div>
+                      {/* Bloco MATERIAL do Item (visível apenas quando expandido) */}
+                      {isItemExpanded && (
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A]">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
+                            <span className="font-bold text-[11px] uppercase tracking-wide text-[#92400E]">
+                              MATERIAL
+                            </span>
+                            <span className="text-[10px] text-[#B45309]">
+                              (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
+                            </span>
                           </div>
+                          <div className="flex items-center gap-2 sm:w-56">
+                            <span className="text-xs font-semibold text-[#B45309]">R$</span>
+                            <Input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="0,00"
+                              defaultValue={formatCurrencyValue(itemMatVal)}
+                              key={`mat-${itemIdx}-${itemMatVal}`}
+                              onBlur={(e) => {
+                                const val = parseCurrencyInput(e.target.value)
+                                handleUpdateItemMaterial(itemIdx, val)
+                                e.target.value = formatCurrencyValue(val)
+                              }}
+                              onChange={(e) => {
+                                const val = parseCurrencyInput(e.target.value)
+                                handleUpdateItemMaterial(itemIdx, val)
+                              }}
+                              className="h-8 rounded-lg border-[#FCD34D] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#92400E]"
+                            />
+                          </div>
+                        </div>
+                      )}
 
-                          {/* Bloco MATERIAL do Item (ocultado pelo botão Ocultar) - Diferenciado por tom âmbar/terroso suave */}
-                          {!hideServicesList && (
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#FFFBEB] border border-[#FDE68A]">
-                              <div className="flex items-center gap-2">
-                                <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
-                                <span className="font-bold text-[11px] uppercase tracking-wide text-[#92400E]">
-                                  MATERIAL
-                                </span>
-                                <span className="text-[10px] text-[#B45309]">
-                                  (Matéria-prima / chapa do item {formatZeroPad(itemIdx + 1, 2)})
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2 sm:w-56">
-                                <span className="text-xs font-semibold text-[#B45309]">R$</span>
-                                <Input
-                                  type="text"
-                                  inputMode="decimal"
-                                  placeholder="0,00"
-                                  defaultValue={formatCurrencyValue(itemMatVal)}
-                                  key={`mat-${itemIdx}-${itemMatVal}`}
-                                  onBlur={(e) => {
-                                    const val = parseCurrencyInput(e.target.value)
-                                    handleUpdateItemMaterial(itemIdx, val)
-                                    e.target.value = formatCurrencyValue(val)
-                                  }}
-                                  onChange={(e) => {
-                                    const val = parseCurrencyInput(e.target.value)
-                                    handleUpdateItemMaterial(itemIdx, val)
-                                  }}
-                                  className="h-8 rounded-lg border-[#FCD34D] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#92400E]"
-                                />
-                              </div>
+                      {/* Lista de Serviços do Item (visível apenas quando expandido) */}
+                      {isItemExpanded && (
+                        <div className="space-y-1.5 pl-1 sm:pl-2">
+                          {itemServices.length === 0 ? (
+                            <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B]">
+                              Nenhum tipo de serviço associado a este item. Clique em "Tipo de
+                              Serviço" na tabela acima para vincular.
                             </div>
-                          )}
-
-                          {/* Lista de Serviços do Item (ocultada pelo botão Ocultar) - Diferenciada por tom azul/índigo suave */}
-                          {!hideServicesList && (
-                            <div className="space-y-1.5 pl-1 sm:pl-2">
-                              {itemServices.length === 0 ? (
-                                <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B]">
-                                  Nenhum tipo de serviço associado a este item. Clique em "Tipo de
-                                  Serviço" na tabela acima para vincular.
+                          ) : (
+                            itemServices.map((svcName) => {
+                              const curVal = comp.serviceValues?.[svcName] ?? 0
+                              return (
+                                <div
+                                  key={svcName}
+                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#93C5FD] transition-colors"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
+                                    <span className="font-semibold text-xs text-[#1E3A8A]">
+                                      {svcName}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 sm:w-56">
+                                    <span className="text-xs font-semibold text-[#64748B]">R$</span>
+                                    <Input
+                                      type="text"
+                                      inputMode="decimal"
+                                      placeholder="0,00"
+                                      defaultValue={formatCurrencyValue(curVal)}
+                                      key={`svc-${itemIdx}-${svcName}-${curVal}`}
+                                      onBlur={(e) => {
+                                        const val = parseCurrencyInput(e.target.value)
+                                        handleUpdateItemService(itemIdx, svcName, val)
+                                        e.target.value = formatCurrencyValue(val)
+                                      }}
+                                      onChange={(e) => {
+                                        const val = parseCurrencyInput(e.target.value)
+                                        handleUpdateItemService(itemIdx, svcName, val)
+                                      }}
+                                      className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B]"
+                                    />
+                                  </div>
                                 </div>
-                              ) : (
-                                itemServices.map((svcName) => {
-                                  const curVal = comp.serviceValues?.[svcName] ?? 0
-                                  return (
-                                    <div
-                                      key={svcName}
-                                      className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#93C5FD] transition-colors"
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
-                                        <span className="font-semibold text-xs text-[#1E3A8A]">
-                                          {svcName}
-                                        </span>
-                                      </div>
-                                      <div className="flex items-center gap-2 sm:w-56">
-                                        <span className="text-xs font-semibold text-[#64748B]">
-                                          R$
-                                        </span>
-                                        <Input
-                                          type="text"
-                                          inputMode="decimal"
-                                          placeholder="0,00"
-                                          defaultValue={formatCurrencyValue(curVal)}
-                                          key={`svc-${itemIdx}-${svcName}-${curVal}`}
-                                          onBlur={(e) => {
-                                            const val = parseCurrencyInput(e.target.value)
-                                            handleUpdateItemService(itemIdx, svcName, val)
-                                            e.target.value = formatCurrencyValue(val)
-                                          }}
-                                          onChange={(e) => {
-                                            const val = parseCurrencyInput(e.target.value)
-                                            handleUpdateItemService(itemIdx, svcName, val)
-                                          }}
-                                          className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B]"
-                                        />
-                                      </div>
-                                    </div>
-                                  )
-                                })
-                              )}
-                            </div>
-                          )}
-
-                          {/* Bloco TOTAL DO ITEM (ocultado pelo botão Ocultar) - Diferenciado por tom roxo/ardósia destacado */}
-                          {!hideServicesList && (
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#FAF5FF] border border-[#E9D5FF] text-xs">
-                              <div className="flex items-center gap-2 text-[11px] text-[#6B21A8]">
-                                <span>
-                                  Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
-                                  {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
-                                  {formatCurrencyBRL(Number(itemMatVal) || 0)})
-                                </span>
-                                {hasDifference && (
-                                  <span
-                                    className="text-[10px] text-[#B45309] bg-[#FEF3C7] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
-                                    title="Diferença em relação ao subtotal do item"
-                                  >
-                                    Dif:{' '}
-                                    {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="font-mono font-extrabold text-xs text-[#581C87]">
-                                TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
-                                <span className="font-black text-[#581C87] text-sm">
-                                  {formatCurrencyBRL(itemTotalCalculated)}
-                                </span>
-                              </div>
-                            </div>
+                              )
+                            })
                           )}
                         </div>
-                      )
-                    })}
-                  </div>
-                )
-              })()
+                      )}
+
+                      {/* Bloco TOTAL DO ITEM (visível apenas quando expandido) */}
+                      {isItemExpanded && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#FAF5FF] border border-[#E9D5FF] text-xs">
+                          <div className="flex items-center gap-2 text-[11px] text-[#6B21A8]">
+                            <span>
+                              Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
+                              {formatCurrencyBRL(itemSvcTotal)} + Material:{' '}
+                              {formatCurrencyBRL(Number(itemMatVal) || 0)})
+                            </span>
+                            {hasDifference && (
+                              <span
+                                className="text-[10px] text-[#B45309] bg-[#FEF3C7] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
+                                title="Diferença em relação ao subtotal do item"
+                              >
+                                Dif: {formatCurrencyBRL(itemTotalCalculated - itemProposalSubtotal)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono font-extrabold text-xs text-[#581C87]">
+                            TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
+                            <span className="font-black text-[#581C87] text-sm">
+                              {formatCurrencyBRL(itemTotalCalculated)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             )}
 
             {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta */}

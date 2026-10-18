@@ -183,8 +183,8 @@ export default function ClienteForm() {
   const [responsibleName, setResponsibleName] = useState<string>('')
   const [responsibleUserId, setResponsibleUserId] = useState<string>('')
 
-  // Empresa (dados para placeholders reais)
-  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  // Empresa (dados carregados para referência)
+  const [, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
 
   // Condições de Pagamento & Crédito Aprovado (quando faturamento liberado)
   const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
@@ -1009,9 +1009,11 @@ export default function ClienteForm() {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
       errs.name =
-        personType === 'PJ'
-          ? 'Razão Social / Nome Fantasia é obrigatório.'
-          : 'Nome Completo é obrigatório.'
+        personType === 'PJ' ? 'Razão Social é obrigatória.' : 'Nome Completo é obrigatório.'
+    }
+    const hasContactPhone = cleanDigits(phone).length >= 8 || cleanDigits(whatsapp).length >= 8
+    if (!hasContactPhone) {
+      errs.phone = 'Informe ao menos um Telefone ou WhatsApp de contato.'
     }
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -1020,12 +1022,14 @@ export default function ClienteForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validate()) {
+      const desc = !name.trim()
+        ? personType === 'PJ'
+          ? 'Razão Social é obrigatória.'
+          : 'Nome Completo é obrigatório.'
+        : 'Informe ao menos um Telefone ou WhatsApp de contato.'
       toast({
         title: 'Verifique os campos obrigatórios',
-        description:
-          personType === 'PJ'
-            ? 'Preencha a Razão Social da empresa.'
-            : 'Preencha o Nome Completo da pessoa física.',
+        description: desc,
         variant: 'destructive',
       })
       return
@@ -1980,7 +1984,7 @@ export default function ClienteForm() {
                     <Input
                       id="cnpj"
                       type="text"
-                      placeholder={companyProfile?.cnpj || '00.000.000/0000-00'}
+                      placeholder="00.000.000/0000-00"
                       value={cnpj}
                       onChange={(e) => setCnpj(formatCnpj(e.target.value))}
                       className="h-11 rounded-xl border-[#DCE8D6] flex-1 font-mono text-xs sm:text-sm"
@@ -2011,19 +2015,18 @@ export default function ClienteForm() {
                   <Input
                     id="name"
                     type="text"
-                    placeholder={(
-                      companyProfile?.trade_name ||
-                      companyProfile?.legal_name ||
-                      'Ex.: MRT BUSMAR CORTE E DOBRA LTDA'
-                    ).toUpperCase()}
+                    placeholder="Razão Social da Empresa"
                     value={name}
-                    onChange={(e) => setName(e.target.value.toUpperCase())}
-                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase ${
-                      errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                    onChange={(e) => {
+                      setName(e.target.value.toUpperCase())
+                      if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
+                    }}
+                    className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
+                      errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
                     }`}
                   />
                   {errors.name && (
-                    <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
+                    <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
                   )}
                 </div>
               </div>
@@ -2040,7 +2043,7 @@ export default function ClienteForm() {
                   <Input
                     id="stateRegistration"
                     type="text"
-                    placeholder="00.000.000"
+                    placeholder="00.000.000-0"
                     value={stateRegistration}
                     onChange={(e) => setStateRegistration(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -2057,7 +2060,7 @@ export default function ClienteForm() {
                   <Input
                     id="municipalRegistration"
                     type="text"
-                    placeholder="0.000.000"
+                    placeholder="0.000.000-0"
                     value={municipalRegistration}
                     onChange={(e) => setMunicipalRegistration(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
@@ -2090,15 +2093,18 @@ export default function ClienteForm() {
                   <Input
                     id="pfName"
                     type="text"
-                    placeholder="Ex.: Marcos Aurélio de Souza"
+                    placeholder="Nome Completo"
                     value={name}
-                    onChange={(e) => setName(e.target.value.toUpperCase())}
-                    className={`h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase ${
-                      errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                    onChange={(e) => {
+                      setName(e.target.value.toUpperCase())
+                      if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
+                    }}
+                    className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
+                      errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
                     }`}
                   />
                   {errors.name && (
-                    <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
+                    <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
                   )}
                 </div>
 
@@ -2180,7 +2186,7 @@ export default function ClienteForm() {
                   <Input
                     id="postalCode"
                     type="text"
-                    placeholder={companyProfile?.postal_code || '00000-000'}
+                    placeholder="00000-000"
                     value={postalCode}
                     onChange={(e) => setPostalCode(formatCep(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm flex-1"
@@ -2211,10 +2217,7 @@ export default function ClienteForm() {
                 <Input
                   id="address"
                   type="text"
-                  placeholder={
-                    companyProfile?.address ||
-                    'Ex.: Rua São Cristóvão, Av. Brasil, Rodovia Presidente Dutra...'
-                  }
+                  placeholder="Logradouro / Endereço"
                   value={address}
                   onChange={(e) => setAddress(e.target.value.toUpperCase())}
                   className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
@@ -2231,7 +2234,7 @@ export default function ClienteForm() {
                 <Input
                   id="number"
                   type="text"
-                  placeholder={companyProfile?.number || 'Ex.: 500, S/N'}
+                  placeholder="S/N"
                   value={number}
                   onChange={(e) => setNumber(e.target.value.toUpperCase())}
                   className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
@@ -2262,9 +2265,7 @@ export default function ClienteForm() {
                 <Input
                   id="neighborhood"
                   type="text"
-                  placeholder={
-                    companyProfile?.neighborhood || 'Ex.: São Cristóvão, Caju, Bonsucesso...'
-                  }
+                  placeholder="Bairro"
                   value={neighborhood}
                   onChange={(e) => setNeighborhood(e.target.value.toUpperCase())}
                   className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
@@ -2278,7 +2279,7 @@ export default function ClienteForm() {
                 <Input
                   id="city"
                   type="text"
-                  placeholder={companyProfile?.city || 'Ex.: Rio de Janeiro, Duque de Caxias...'}
+                  placeholder="Cidade"
                   value={city}
                   onChange={(e) => setCity(e.target.value.toUpperCase())}
                   className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
@@ -2324,7 +2325,7 @@ export default function ClienteForm() {
               <Input
                 id="email"
                 type="email"
-                placeholder={companyProfile?.email || 'contato@empresa.com.br'}
+                placeholder="contato@empresa.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2338,10 +2339,15 @@ export default function ClienteForm() {
               <Input
                 id="phone"
                 type="text"
-                placeholder={companyProfile?.phone || '(00) 0000-0000'}
+                placeholder="(00) 0000-0000"
                 value={phone}
-                onChange={(e) => setPhone(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                onChange={(e) => {
+                  setPhone(formatPhone(e.target.value))
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }))
+                }}
+                className={`h-11 rounded-xl text-xs sm:text-sm ${
+                  errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
+                }`}
               />
             </div>
 
@@ -2352,13 +2358,21 @@ export default function ClienteForm() {
               <Input
                 id="whatsapp"
                 type="text"
-                placeholder={companyProfile?.whatsapp || companyProfile?.phone || '(00) 00000-0000'}
+                placeholder="(00) 00000-0000"
                 value={whatsapp}
-                onChange={(e) => setWhatsapp(formatPhone(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                onChange={(e) => {
+                  setWhatsapp(formatPhone(e.target.value))
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }))
+                }}
+                className={`h-11 rounded-xl text-xs sm:text-sm ${
+                  errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
+                }`}
               />
             </div>
           </div>
+          {errors.phone && (
+            <p className="text-[11px] text-red-500 font-medium pt-1">{errors.phone}</p>
+          )}
         </div>
 
         {/* SEÇÕES 4, 5 e 6: EXIBIDAS SOMENTE PARA PESSOA JURÍDICA (PJ). QUANDO PF, SÃO OCULTADAS E AS DEMAIS RENUMERADAS */}
@@ -2381,7 +2395,7 @@ export default function ClienteForm() {
                   <Input
                     id="purchaseEmail"
                     type="email"
-                    placeholder={companyProfile?.email || 'compras@empresa.com.br'}
+                    placeholder="compras@empresa.com.br"
                     value={purchaseEmail}
                     onChange={(e) => setPurchaseEmail(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2395,7 +2409,7 @@ export default function ClienteForm() {
                   <Input
                     id="purchasePhone"
                     type="text"
-                    placeholder={companyProfile?.phone || '(00) 0000-0000'}
+                    placeholder="(00) 0000-0000"
                     value={purchasePhone}
                     onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2412,9 +2426,7 @@ export default function ClienteForm() {
                   <Input
                     id="purchaseWhatsapp"
                     type="text"
-                    placeholder={
-                      companyProfile?.whatsapp || companyProfile?.phone || '(00) 00000-0000'
-                    }
+                    placeholder="(00) 00000-0000"
                     value={purchaseWhatsapp}
                     onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2440,7 +2452,7 @@ export default function ClienteForm() {
                   <Input
                     id="financeEmail"
                     type="email"
-                    placeholder={companyProfile?.email || 'financeiro@empresa.com.br'}
+                    placeholder="financeiro@empresa.com.br"
                     value={financeEmail}
                     onChange={(e) => setFinanceEmail(e.target.value)}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2454,7 +2466,7 @@ export default function ClienteForm() {
                   <Input
                     id="financePhone"
                     type="text"
-                    placeholder={companyProfile?.phone || '(00) 0000-0000'}
+                    placeholder="(00) 0000-0000"
                     value={financePhone}
                     onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2468,9 +2480,7 @@ export default function ClienteForm() {
                   <Input
                     id="financeWhatsapp"
                     type="text"
-                    placeholder={
-                      companyProfile?.whatsapp || companyProfile?.phone || '(00) 00000-0000'
-                    }
+                    placeholder="(00) 00000-0000"
                     value={financeWhatsapp}
                     onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
                     className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
@@ -2495,7 +2505,7 @@ export default function ClienteForm() {
                 <Input
                   id="invoiceEmail"
                   type="email"
-                  placeholder={companyProfile?.email || 'fiscal.nfe@empresa.com.br'}
+                  placeholder="fiscal.nfe@empresa.com.br"
                   value={invoiceEmail}
                   onChange={(e) => setInvoiceEmail(e.target.value)}
                   className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
