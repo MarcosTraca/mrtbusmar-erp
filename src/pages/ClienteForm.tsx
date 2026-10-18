@@ -88,6 +88,7 @@ import {
   type BillingReleaseHistoryModel,
 } from '@/services/billingReleaseHistory'
 import {
+  cleanDigits,
   formatCnpj,
   formatCep,
   formatPhone,

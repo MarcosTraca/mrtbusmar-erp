@@ -2754,34 +2754,38 @@ export default function PropostaForm() {
               </div>
             )}
 
-            {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta */}
-            <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#1E293B]">
-                    TOTAL GERAL DA COMPOSIÇÃO:
-                  </span>
-                  <span className="font-mono font-bold text-sm text-[#0F172A]">
-                    {formatCurrencyBRL(totalCompositionSum)}
-                  </span>
-                  {Math.abs(totalCompositionSum - totalAmount) > 0.01 ? (
-                    <span className="text-[10px] font-semibold text-[#C76A5A] bg-[#FDF0EE] px-2 py-0.5 rounded-full border border-[#F6C6C0]">
-                      Diferença para o Total da Proposta:{' '}
-                      {formatCurrencyBRL(totalCompositionSum - totalAmount)}
+            {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta (ocultado junto com os valores quando o botão Ocultar estiver acionado) */}
+            {!hideServicesList && (
+              <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
+                <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[#1E293B]">
+                      TOTAL GERAL DA COMPOSIÇÃO:
                     </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full border border-[#A5D6A7]">
-                      ✓ Igual ao Total da Proposta ({formatCurrencyBRL(totalAmount)})
+                    <span className="font-mono font-bold text-sm text-[#0F172A]">
+                      {formatCurrencyBRL(totalCompositionSum)}
                     </span>
-                  )}
-                </div>
+                    {Math.abs(totalCompositionSum - totalAmount) > 0.01 ? (
+                      <span className="text-[10px] font-semibold text-[#C76A5A] bg-[#FDF0EE] px-2 py-0.5 rounded-full border border-[#F6C6C0]">
+                        Diferença para o Total da Proposta:{' '}
+                        {formatCurrencyBRL(totalCompositionSum - totalAmount)}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-[#2E7D32] bg-[#E8F5E9] px-2 py-0.5 rounded-full border border-[#A5D6A7]">
+                        ✓ Igual ao Total da Proposta ({formatCurrencyBRL(totalAmount)})
+                      </span>
+                    )}
+                  </div>
 
-                <div className="text-[11px] font-mono text-[#64748B] flex items-center gap-1.5 self-end sm:self-auto">
-                  <span>Valor Total da Proposta:</span>
-                  <span className="font-bold text-[#0F172A]">{formatCurrencyBRL(totalAmount)}</span>
+                  <div className="text-[11px] font-mono text-[#64748B] flex items-center gap-1.5 self-end sm:self-auto">
+                    <span>Valor Total da Proposta:</span>
+                    <span className="font-bold text-[#0F172A]">
+                      {formatCurrencyBRL(totalAmount)}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
