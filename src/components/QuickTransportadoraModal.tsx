@@ -137,7 +137,7 @@ export function QuickTransportadoraModal({
           <div className="space-y-3.5 py-4">
             <div className="space-y-1">
               <Label htmlFor="quick-transp-nome" className="text-xs font-semibold text-[#22301E]">
-                Nome Motorista / Transportadora <span className="text-[#C76A5A]">*</span>
+                Transporte <span className="text-[#C76A5A]">*</span>
               </Label>
               <Input
                 id="quick-transp-nome"

@@ -44,6 +44,7 @@ import {
   Lightbulb,
   Landmark,
   MessageSquare,
+  Truck,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -154,6 +155,7 @@ export default function Layout() {
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
+    { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
@@ -403,7 +405,7 @@ export default function Layout() {
         <aside
           onMouseEnter={handleSidebarMouseEnter}
           onMouseLeave={handleSidebarMouseLeave}
-          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 ${
+          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
             isFloatingHover
               ? 'shadow-[8px_0_30px_rgba(0,0,0,0.18)] dark:shadow-[8px_0_30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10'
               : ''
@@ -415,8 +417,8 @@ export default function Layout() {
             {/* Logo & Marca + Botão de recolher/expandir (Desktop) */}
             <div
               className={`${
-                !isVisuallyExpanded ? 'p-2' : 'px-4 py-5'
-              } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-between min-h-[76px] transition-all`}
+                !isVisuallyExpanded ? 'p-2 flex-col gap-1.5' : 'px-4 py-5 flex-row'
+              } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-between min-h-[76px] transition-all overflow-hidden`}
             >
               <Link
                 to="/painel"
@@ -430,7 +432,7 @@ export default function Layout() {
                     return (
                       <div
                         className={`flex items-center justify-center bg-white rounded-xl p-1 shadow-2xs ${
-                          !isVisuallyExpanded ? 'w-[56px] h-12' : 'max-w-[180px] h-14'
+                          !isVisuallyExpanded ? 'w-[52px] h-11' : 'max-w-[180px] h-14'
                         }`}
                       >
                         <img
@@ -438,7 +440,7 @@ export default function Layout() {
                           alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
                           onError={() => setLogoFailed(true)}
                           className={`w-auto ${
-                            !isVisuallyExpanded ? 'max-h-10 max-w-[50px]' : 'max-h-12 max-w-full'
+                            !isVisuallyExpanded ? 'max-h-9 max-w-[46px]' : 'max-h-12 max-w-full'
                           } h-auto object-contain bg-white transition-transform group-hover:scale-105`}
                         />
                       </div>
@@ -449,7 +451,7 @@ export default function Layout() {
                       <div
                         className={`${
                           !isVisuallyExpanded
-                            ? 'h-11 w-11 text-lg rounded-xl'
+                            ? 'h-10 w-10 text-base rounded-xl'
                             : 'h-12 w-12 text-xl rounded-xl'
                         } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all shrink-0`}
                       >
@@ -470,8 +472,12 @@ export default function Layout() {
                 })()}
               </Link>
 
-              {/* Botão de recolher/expandir a sidebar no desktop (ícone Chevron) */}
-              <div className="hidden md:flex items-center shrink-0 ml-1">
+              {/* Botão de recolher/expandir a sidebar no desktop (ícone Chevron contido e centralizado) */}
+              <div
+                className={`hidden md:flex items-center shrink-0 ${
+                  !isVisuallyExpanded ? 'w-full justify-center mt-1' : 'ml-1'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={toggleSidebarCollapse}

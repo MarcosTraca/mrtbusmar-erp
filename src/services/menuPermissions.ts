@@ -146,6 +146,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
       'Permite gerenciar o cadastro da equipe de vendedores, operadores, cargos e departamentos.',
   },
   {
+    key: 'transportadoras',
+    name: 'Transportadoras',
+    path: '/transportadoras',
+    description:
+      'Permite cadastrar e gerenciar transportadoras, motoristas, placas e dados de frete.',
+  },
+  {
     key: 'webdesk',
     name: 'Webchat MRT',
     path: '/webdesk',

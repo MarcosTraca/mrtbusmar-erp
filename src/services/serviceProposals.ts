@@ -97,6 +97,7 @@ export interface ValueCompositionData {
   serviceValues?: { [serviceName: string]: number }
   itemsComposition?: ItemValueComposition[]
   hiddenServices?: boolean
+  printServiceValues?: boolean
 }
 
 export interface ServiceProposalModel extends RecordModel {

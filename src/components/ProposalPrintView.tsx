@@ -89,6 +89,77 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       })
     }
 
+    // Composição de valores salva na proposta
+    const valueCompositionData = (() => {
+      try {
+        let vc: any = proposal.value_composition
+        if (typeof vc === 'string') {
+          vc = JSON.parse(vc)
+        }
+        return vc && typeof vc === 'object' ? vc : null
+      } catch {
+        return null
+      }
+    })()
+
+    const shouldPrintServiceValues = Boolean(valueCompositionData?.printServiceValues)
+
+    const renderItemDescription = (it: any, idx: number) => {
+      if (!it.description || !it.description.trim()) return null
+
+      // Se printServiceValues estiver ativo, busca os valores dos serviços daquele item
+      if (shouldPrintServiceValues) {
+        const itemComp =
+          valueCompositionData?.itemsComposition?.find(
+            (c: any) =>
+              c.itemIndex === idx ||
+              c.itemId === it.itemId ||
+              (c.itemName && c.itemName === it.name),
+          ) ||
+          valueCompositionData?.itemsComposition?.[idx] ||
+          null
+
+        const svcValuesMap = itemComp?.serviceValues || valueCompositionData?.serviceValues || {}
+
+        // Divide por ponto e vírgula
+        const parts = it.description
+          .split(';')
+          .map((p: string) => p.trim())
+          .filter(Boolean)
+
+        if (parts.length > 0) {
+          return (
+            <div className="text-[9.5px] text-gray-700 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200 space-y-0.5">
+              {parts.map((p: string, pIdx: number) => {
+                // Tenta achar chave exata ou case-insensitive
+                const pLower = p.toLowerCase()
+                const foundKey = Object.keys(svcValuesMap).find((k) => k.toLowerCase() === pLower)
+                const val = foundKey ? Number(svcValuesMap[foundKey]) : undefined
+
+                const formattedVal =
+                  val !== undefined && !isNaN(val) && val > 0 ? ` - ${formatBRL(val)}` : ''
+
+                return (
+                  <div key={pIdx}>
+                    {p}
+                    {formattedVal && (
+                      <span className="font-semibold text-gray-900">{formattedVal}</span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )
+        }
+      }
+
+      return (
+        <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
+          {it.description}
+        </div>
+      )
+    }
+
     return (
       <div
         ref={ref}
@@ -296,7 +367,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                   )}
                   {proposal.frete_terceirizado_nome && (
                     <div>
-                      Nome Motorista / Transportadora:{' '}
+                      Transporte:{' '}
                       <span className="font-medium text-gray-800">
                         {proposal.frete_terceirizado_nome}
                       </span>
@@ -347,14 +418,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 <thead>
                   <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300">
                     <th className="border border-gray-300 py-1.5 px-2 w-10 text-center">Item</th>
-                    {hasAnyCode && (
-                      <th className="border border-gray-300 py-1.5 px-2 w-20 text-center">
-                        Código
-                      </th>
-                    )}
                     <th className="border border-gray-300 py-1.5 px-2.5">
                       Descrição dos Serviços / Peças
                     </th>
+                    {hasAnyCode && (
+                      <th className="border border-gray-300 py-1.5 px-2 w-20 text-center">Cód.</th>
+                    )}
                     <th className="border border-gray-300 py-1.5 px-2 w-24 text-center">
                       Quantidade
                     </th>
@@ -386,19 +455,15 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         <td className="border border-gray-300 py-1.5 px-2 text-center font-mono font-bold text-gray-900">
                           {formatZeroPad(idx + 1, 2)}
                         </td>
+                        <td className="border border-gray-300 py-1.5 px-2.5">
+                          <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
+                          {renderItemDescription(it, idx)}
+                        </td>
                         {hasAnyCode && (
                           <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-700">
                             {it.code || '-'}
                           </td>
                         )}
-                        <td className="border border-gray-300 py-1.5 px-2.5">
-                          <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
-                          {it.description && it.description.trim() && (
-                            <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
-                              {it.description}
-                            </div>
-                          )}
-                        </td>
                         <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap">
                           {formatQty(it.quantity)} {it.unit || 'un'}
                         </td>

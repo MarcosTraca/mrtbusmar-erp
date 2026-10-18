@@ -349,6 +349,8 @@ export default function PropostaForm() {
   // Controle de ocultar/expandir lista de serviços da composição (Item 3.1)
   // Estado inicial hideServicesList = true em propostas (inicia recolhido, sem ler sessionStorage)
   const [hideServicesList, setHideServicesList] = useState<boolean>(true)
+  // Controle de impressão dos valores dos serviços na impressão da proposta
+  const [printServiceValues, setPrintServiceValues] = useState<boolean>(false)
   // Controle individual de expansão por item (cada bloco inicia recolhido)
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({})
 
@@ -652,6 +654,9 @@ export default function PropostaForm() {
 
                 if (typeof compData.hiddenServices === 'boolean') {
                   setHideServicesList(compData.hiddenServices)
+                }
+                if (typeof compData.printServiceValues === 'boolean') {
+                  setPrintServiceValues(compData.printServiceValues)
                 }
               } else {
                 setMaterialCost(0)
@@ -1205,6 +1210,7 @@ export default function PropostaForm() {
             serviceValues: itemsCostComposition[idx]?.serviceValues || {},
           })),
           hiddenServices: hideServicesList,
+          printServiceValues,
         },
         notes,
         responsible: user?.name || user?.email || 'Comercial',
@@ -1490,6 +1496,7 @@ export default function PropostaForm() {
             serviceValues: itemsCostComposition[idx]?.serviceValues || {},
           })),
           hiddenServices: hideServicesList,
+          printServiceValues,
         },
         notes: notes.trim(),
         responsible: user?.name || user?.email || 'Comercial',
@@ -2052,6 +2059,19 @@ export default function PropostaForm() {
             notes,
             items,
             installments_data: installments,
+            value_composition: {
+              materialValue: totalMaterialSum,
+              serviceValues: serviceCosts,
+              itemsComposition: items.map((it, idx) => ({
+                itemId: it.itemId || `item-${idx}`,
+                itemIndex: idx,
+                itemName: it.name || `Item ${formatZeroPad(idx + 1, 2)}`,
+                materialValue: Number(itemsCostComposition[idx]?.materialValue) || 0,
+                serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+              })),
+              hiddenServices: hideServicesList,
+              printServiceValues,
+            },
             expand: { client: selectedClient },
           }}
           hidePrices={printHidePrices || !canViewValues}
@@ -2950,9 +2970,7 @@ export default function PropostaForm() {
                     </div>
 
                     <div className="space-y-1 sm:col-span-1">
-                      <Label className="text-xs font-semibold text-[#22301E]">
-                        Nome Motorista / Transportadora
-                      </Label>
+                      <Label className="text-xs font-semibold text-[#22301E]">Transporte</Label>
                       <Input
                         type="text"
                         placeholder="Nome"
@@ -3035,11 +3053,11 @@ export default function PropostaForm() {
                   <thead>
                     <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                       <th className="py-3.5 px-3 w-12 text-center">Item</th>
-                      <th className="py-3.5 px-2.5 w-24 text-center">Código</th>
                       <th className="py-3.5 px-4 w-[40%]">Descrição do Item / Serviço</th>
-                      <th className="py-3.5 px-3 w-[15%] text-center">Quantidade</th>
-                      <th className="py-3.5 px-3 w-[16%] text-right">Valor Unitário</th>
-                      <th className="py-3.5 px-3 w-[16%] text-right">Subtotal</th>
+                      <th className="py-3.5 px-2.5 w-28 text-center">Código</th>
+                      <th className="py-3.5 px-3 w-[14%] text-center">Quantidade</th>
+                      <th className="py-3.5 px-3 w-[15%] text-right">Valor Unitário</th>
+                      <th className="py-3.5 px-3 w-[15%] text-right">Subtotal</th>
                       <th className="py-3.5 px-3 w-12 text-center"></th>
                     </tr>
                   </thead>
@@ -3056,18 +3074,6 @@ export default function PropostaForm() {
                         <tr key={index} className="hover:bg-[#FAFCF9] transition-colors align-top">
                           <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
                             {formatZeroPad(index + 1, 2)}
-                          </td>
-
-                          {/* Campo Código (letras, números e caracteres especiais) */}
-                          <td className="py-3 px-2.5">
-                            <Input
-                              type="text"
-                              placeholder="Ex: COD-01"
-                              value={item.code || ''}
-                              onChange={(e) => handleUpdateItem(index, 'code', e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center"
-                              title="Código do produto ou serviço"
-                            />
                           </td>
 
                           <td className="py-3 px-4">
@@ -3156,7 +3162,7 @@ export default function PropostaForm() {
                                       >
                                         <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
                                           <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
-                                            Tipos de Serviço (Grid 4 colunas)
+                                            Tipos de Serviço (Máx. 3 por linha)
                                           </span>
                                           <Link
                                             to="/tipos-producao"
@@ -3166,7 +3172,7 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        <div className="grid grid-cols-4 gap-1.5 min-w-[520px]">
+                                        <div className="grid grid-cols-3 gap-1.5">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
                                               .split(';')
@@ -3227,6 +3233,19 @@ export default function PropostaForm() {
                                 </div>
                               )}
                             </div>
+                          </td>
+
+                          {/* Campo Código (letras, números e caracteres especiais) - posicionado após Descrição */}
+                          <td className="py-3 px-2.5">
+                            <Input
+                              type="text"
+                              maxLength={20}
+                              placeholder="Ex: COD-01"
+                              value={item.code || ''}
+                              onChange={(e) => handleUpdateItem(index, 'code', e.target.value)}
+                              className="h-10 min-w-[90px] max-w-[140px] mx-auto rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center"
+                              title="Código do produto ou serviço (máx. 20 caracteres)"
+                            />
                           </td>
 
                           <td className="py-3 px-3">
@@ -3302,7 +3321,7 @@ export default function PropostaForm() {
                 </span>
               </div>
 
-              {/* Botão Ocultar / Exibir Valores (oculta Material, Serviços e Totais dos itens) */}
+              {/* Botão Ocultar / Exibir Valores + Botão/Checkbox Imprimir valores */}
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -3323,6 +3342,24 @@ export default function PropostaForm() {
                       <span>OCULTAR</span>
                     </>
                   )}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPrintServiceValues((prev) => !prev)}
+                  className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors ${
+                    printServiceValues
+                      ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                      : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#6E7A68]'
+                  }`}
+                  title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na proposta impressa"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>
+                    {printServiceValues ? 'IMPRIMIR VALORES: SIM' : 'IMPRIMIR VALORES: NÃO'}
+                  </span>
                 </Button>
               </div>
             </div>
@@ -3466,15 +3503,11 @@ export default function PropostaForm() {
                                     inputMode="decimal"
                                     placeholder="0,00"
                                     defaultValue={formatCurrencyValue(itemMatVal)}
-                                    key={`mat-${itemIdx}-${itemMatVal}`}
+                                    key={`mat-${itemIdx}`}
                                     onBlur={(e) => {
                                       const val = parseCurrencyInput(e.target.value)
                                       handleUpdateItemMaterial(itemIdx, val)
                                       e.target.value = formatCurrencyValue(val)
-                                    }}
-                                    onChange={(e) => {
-                                      const val = parseCurrencyInput(e.target.value)
-                                      handleUpdateItemMaterial(itemIdx, val)
                                     }}
                                     className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B]"
                                   />
@@ -3513,15 +3546,11 @@ export default function PropostaForm() {
                                             inputMode="decimal"
                                             placeholder="0,00"
                                             defaultValue={formatCurrencyValue(curVal)}
-                                            key={`svc-${itemIdx}-${svcName}-${curVal}`}
+                                            key={`svc-${itemIdx}-${svcName}`}
                                             onBlur={(e) => {
                                               const val = parseCurrencyInput(e.target.value)
                                               handleUpdateItemService(itemIdx, svcName, val)
                                               e.target.value = formatCurrencyValue(val)
-                                            }}
-                                            onChange={(e) => {
-                                              const val = parseCurrencyInput(e.target.value)
-                                              handleUpdateItemService(itemIdx, svcName, val)
                                             }}
                                             className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B]"
                                           />
@@ -3561,7 +3590,7 @@ export default function PropostaForm() {
                                   )}
                                 </div>
                                 <div className="font-mono font-extrabold text-xs text-[#0F172A]">
-                                  TOTAL ITEM {formatZeroPad(itemIdx + 1, 2)}:{' '}
+                                  Total do(s) serviço(s):{' '}
                                   <span className="font-black text-[#0F172A] text-sm">
                                     {formatCurrencyBRL(itemTotalCalculated)}
                                   </span>
