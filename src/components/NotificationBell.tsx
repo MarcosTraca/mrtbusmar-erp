@@ -167,7 +167,6 @@ export function NotificationBell() {
               </span>
             )}
           </div>
-
           <Button
             variant="ghost"
             size="sm"
@@ -181,8 +180,8 @@ export function NotificationBell() {
             ) : (
               <CheckCheck className="h-3.5 w-3.5" />
             )}
-            Marcar todas como lidas
-          </Button>
+            Marcar como lida
+          </Button>{' '}
         </div>
 
         <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--mrt-theme-border)]/40">

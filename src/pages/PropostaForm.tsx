@@ -1842,23 +1842,6 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Botão Cancelar na barra superior: visível se canCancel e não estiver cancelada (inclusive modo somente-leitura 'Ver') */}
-            {isEditing && canCancel && !isCancelled && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setCancelReason('')
-                  setCancelModalOpen(true)
-                }}
-                className="h-9 px-3 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-                title="Cancelar esta proposta"
-              >
-                <Ban className="h-4 w-4 text-[#C76A5A]" />
-                <span>Cancelar</span>
-              </Button>
-            )}
-
             {/* Salvar (oculto em modo somente-leitura ou se cancelada) */}
             {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
               <Button
@@ -2057,7 +2040,7 @@ export default function PropostaForm() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Ref. OS nº com botão "Abrir OS" */}
+              {/* Ref. OS nº com botão "Abrir OS" (campo somente-leitura) */}
               <div className="md:col-span-4 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
@@ -2089,8 +2072,9 @@ export default function PropostaForm() {
                     type="text"
                     placeholder="OS-0000"
                     value={refOrderNumber}
-                    onChange={(e) => setRefOrderNumber(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs flex-1 font-mono"
+                    readOnly
+                    tabIndex={-1}
+                    className="h-11 rounded-xl border-[#DCE8D6] bg-[#F4F7F2] text-xs flex-1 font-mono text-[#22301E] font-bold cursor-default select-all focus-visible:ring-0"
                   />
                   <Button
                     type="button"
@@ -2115,7 +2099,6 @@ export default function PropostaForm() {
                   Preenchido automaticamente ao gerar OS ou vincular.
                 </p>
               </div>
-
               {/* Prazo de Execução (substituindo Previsão de Entrega) com default "02 a 04 dias úteis" */}
               <div className="md:col-span-4 space-y-1.5">
                 <Label htmlFor="exec_deadline" className="text-xs font-semibold text-[#22301E]">
@@ -2198,13 +2181,6 @@ export default function PropostaForm() {
               <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
-                  <Link
-                    to="/status-comercial"
-                    target="_blank"
-                    className="text-[10px] text-[#3F6B37] hover:underline"
-                  >
-                    Gerenciar status
-                  </Link>
                 </div>
                 <Select value={commercialStatus} onValueChange={setCommercialStatus}>
                   <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
@@ -3029,13 +3005,6 @@ export default function PropostaForm() {
                   Selecione as opções cadastradas no módulo de Formas de Pagamento
                 </p>
               </div>
-              <Link
-                to="/formas-pagamento"
-                target="_blank"
-                className="text-xs font-semibold text-[#3F6B37] hover:underline"
-              >
-                + Gerenciar Formas de Pagamento
-              </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
@@ -3508,120 +3477,74 @@ export default function PropostaForm() {
           </div>
         </fieldset>
 
-        {/* BARRA FIXA / RODAPÉ DE AÇÃO (fora do fieldset para botões funcionarem sempre no modo somente-leitura) */}
-        <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO: apenas WhatsApp, E-mail, Duplicar e Salvar Proposta (replicando o conjunto superior) */}
+        <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          {/* WhatsApp - Depto. Vendas */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSendWhatsApp}
+            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            title="Enviar Proposta via Linha Vendas (wa.me)"
+          >
+            <MessageCircle className="h-4 w-4 text-[#25D366]" />
+            <span>
+              WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
+            </span>
+          </Button>
+
+          {/* E-mail (mailto) */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSendEmail}
+            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
+          >
+            <Mail className="h-4 w-4 text-[#245D9E]" />
+            <span>E-mail</span>
+          </Button>
+
+          {/* Botão Duplicar */}
+          {canAdd && (
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate('/propostas')}
-              className="rounded-xl border-[#DCE8D6] text-xs"
+              disabled={duplicating || saving}
+              onClick={handleDuplicateProposal}
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
             >
-              Voltar para a Lista
+              {duplicating ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+              ) : (
+                <Copy className="h-4 w-4 text-[#3F6B37]" />
+              )}
+              <span>Duplicar</span>
             </Button>
+          )}
 
-            {/* Botão Cancelar (visível SOMENTE se canCancel, mesmo em modo somente-leitura 'Ver', e se não estiver já cancelada) */}
-            {isEditing && canCancel && !isCancelled && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setCancelReason('')
-                  setCancelModalOpen(true)
-                }}
-                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                title="Cancelar proposta"
-              >
-                <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
-                Cancelar Proposta
-              </Button>
-            )}
-
-            {/* Botão Deletar (oculto se modo somente-leitura/cancelada ou sem permissão) */}
-            {!effectiveReadOnly && canDelete && isEditing && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeleteModalOpen(true)}
-                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Deletar Proposta
-              </Button>
-            )}
-
-            {/* Botão Duplicar posicionado ENTRE Deletar Proposta e Imprimir Proposta */}
-            {canAdd && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleDuplicateProposal}
-                disabled={duplicating}
-                className="rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                title="Criar nova proposta com status Em Elaboração copiando itens, parcelas, anexos e dados"
-              >
-                {duplicating ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Duplicando...
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Duplicar Proposta
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {/* Botão EDITAR inferior quando em modo somente-leitura */}
-            {isReadOnly && id && (
-              <Button
-                type="button"
-                onClick={() => navigate(`/propostas/${id}`)}
-                className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-                title="Editar esta proposta"
-              >
-                <Edit className="h-4 w-4" />
-                <span>Editar</span>
-              </Button>
-            )}
-
-            {canPrintWithValue && canViewValues && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePrint(false)}
-                className="h-10 px-4 rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
-                title="Imprimir Proposta Comercial"
-              >
-                <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Imprimir
-              </Button>
-            )}
-
-            {!effectiveReadOnly && (
-              <Button
-                type="submit"
-                disabled={saving}
-                className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Salvar Documento
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
+          {/* Salvar Proposta (oculto em modo somente-leitura ou se cancelada) */}
+          {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveProposal}
+              className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Salvando...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  <span>Salvar Proposta</span>
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </form>
 
@@ -3885,22 +3808,33 @@ export default function PropostaForm() {
       {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-          <DialogHeader>
+          <DialogHeader className="space-y-2">
             <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
-              <Trash2 className="h-5 w-5" />
+              <Trash2 className="h-5 w-5 text-[#C76A5A]" />
               Excluir Proposta Comercial?
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja remover permanentemente a proposta{' '}
-              <strong className="text-[#22301E]">{officialNumber}</strong>?
+            <DialogDescription className="text-xs text-[#6E7A68] leading-relaxed">
+              Tem certeza que deseja excluir esta proposta?
             </DialogDescription>
+            <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
+              {officialNumber}
+            </div>
+            {refOrderNumber && (
+              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                <span>
+                  Proposta vinculada à Ordem de Serviço <strong>{refOrderNumber}</strong>. Exclua
+                  primeiro a Ordem de Serviço.
+                </span>
+              </div>
+            )}
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] h-10 px-4 text-xs font-semibold"
             >
               Cancelar
             </Button>
@@ -3909,9 +3843,9 @@ export default function PropostaForm() {
               variant="destructive"
               disabled={deleting}
               onClick={handleDeleteProposal}
-              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white h-10 px-4 text-xs font-semibold shadow-xs"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir Proposta'}
+              {deleting ? 'Excluindo...' : 'Confirmar'}
             </Button>
           </DialogFooter>
         </DialogContent>

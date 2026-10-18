@@ -20,6 +20,7 @@ import {
   Mail,
   Tag,
   Star,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -888,18 +889,36 @@ export default function PropostasServico() {
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
-          <DialogHeader>
+          <DialogHeader className="space-y-2">
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5" />
               Excluir Proposta Comercial
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja excluir a proposta{' '}
-              <strong className="text-[#22301E]">{proposalToDelete?.number}</strong>?
+              Tem certeza que deseja excluir esta proposta?
             </DialogDescription>
+            {proposalToDelete && (
+              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
+                {formatProposalOfficialNumber(
+                  proposalToDelete.number,
+                  proposalToDelete.proposal_seq,
+                  proposalToDelete.proposal_year,
+                )}
+              </div>
+            )}
+            {proposalToDelete?.ref_order_number && (
+              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                <span>
+                  Proposta vinculada à Ordem de Serviço{' '}
+                  <strong>{proposalToDelete.ref_order_number}</strong>. Exclua primeiro a Ordem de
+                  Serviço.
+                </span>
+              </div>
+            )}
           </DialogHeader>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
@@ -915,7 +934,7 @@ export default function PropostasServico() {
               onClick={handleDelete}
               className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+              {deleting ? 'Excluindo...' : 'Confirmar'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -891,7 +891,7 @@ export default function Layout() {
 
         {/* Rodapé Institucional */}
         <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.89</p>
+          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.90</p>
         </footer>
       </div>
     </div>
