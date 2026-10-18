@@ -50,6 +50,14 @@ import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   isUserAdmin,
   resolveUserPermissions,
   type ResolvedPermissions,
@@ -720,134 +728,6 @@ export default function Layout() {
               )}
             </nav>
           </div>
-
-          {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
-          <div
-            className={`border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1A2218] ${
-              !isVisuallyExpanded ? 'p-2 space-y-2' : 'p-4 space-y-3'
-            } transition-all`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              {/* Cartão do Usuário Clicável para abrir Personalização */}
-              {renderWithTooltip(
-                formatDisplayName(user) || 'Perfil & Tema',
-                <button
-                  type="button"
-                  onClick={() => setCustomizationModalOpen(true)}
-                  className={`flex items-center ${
-                    !isVisuallyExpanded ? 'justify-center w-full' : 'gap-2.5 min-w-0 flex-1'
-                  } text-left p-1 rounded-xl hover:bg-white/60 dark:hover:bg-[#242D21]/60 transition-colors group`}
-                  title={
-                    isVisuallyExpanded
-                      ? 'Clique para personalizar cores e tema do seu perfil'
-                      : undefined
-                  }
-                >
-                  <div className="relative">
-                    <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] group-hover:border-[#5B8C51] transition-colors">
-                      {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                    </div>
-                    <div
-                      className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-[#1A2218] shadow-2xs"
-                      style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                      title="Cor ativa do perfil"
-                    />
-                  </div>
-                  {isVisuallyExpanded && (
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982]">
-                        {formatDisplayName(user)}
-                      </span>
-                      <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
-                        {user?.email}
-                      </span>
-                    </div>
-                  )}
-                </button>,
-              )}
-
-              {isVisuallyExpanded && (
-                <button
-                  onClick={handleSignOut}
-                  title="Sair do sistema"
-                  className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all shrink-0"
-                  aria-label="Sair"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Atalho de Personalização e Alternador Tema Dark / Claro no cartão do usuário */}
-            {isVisuallyExpanded ? (
-              <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCustomizationModalOpen(true)}
-                  className="text-[11px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline flex items-center gap-1 py-1"
-                  title="Abrir painel completo de personalização de cores e tema"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
-                    style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                  />
-                  <span>Cores & Tema</span>
-                </button>
-                <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setMode('light')}
-                    title="Modo Claro"
-                    className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                      mode === 'light'
-                        ? 'bg-[#5B8C51] text-white shadow-2xs'
-                        : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <Sun className="h-3.5 w-3.5" />
-                    <span className="text-[10px] pr-0.5">Claro</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode('dark')}
-                    title="Modo Escuro"
-                    className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                      mode === 'dark'
-                        ? 'bg-[#5B8C51] text-white shadow-2xs'
-                        : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <Moon className="h-3.5 w-3.5" />
-                    <span className="text-[10px] pr-0.5">Dark</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2 pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60">
-                {renderWithTooltip(
-                  mode === 'light' ? 'Modo Escuro' : 'Modo Claro',
-                  <button
-                    type="button"
-                    onClick={() => setMode(mode === 'light' ? 'dark' : 'light')}
-                    className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:bg-white dark:hover:bg-[#242D21] transition-all"
-                    aria-label="Alternar tema"
-                  >
-                    {mode === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                  </button>,
-                )}
-                {renderWithTooltip(
-                  'Sair do sistema',
-                  <button
-                    onClick={handleSignOut}
-                    className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all"
-                    aria-label="Sair"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>,
-                )}
-              </div>
-            )}
-          </div>
         </aside>
 
         {/* Modal de Personalização de Cores e Tema do Usuário Logado */}
@@ -866,6 +746,61 @@ export default function Layout() {
             {/* Linha Principal do Header */}
             <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
+                {/* Avatar / Crachá de Perfil do Usuário na parte SUPERIOR ESQUERDA com menu dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#5B8C51]/40 transition-all shrink-0 focus:outline-none"
+                      title={formatDisplayName(user) || 'Perfil do Usuário'}
+                      aria-label="Menu do perfil do usuário"
+                    >
+                      <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] transition-colors">
+                        {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
+                      </div>
+                      <div
+                        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#121611] shadow-2xs"
+                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                        title="Status do perfil"
+                      />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-56 rounded-2xl border-[#DCE8D6] p-1.5 shadow-lg"
+                  >
+                    <DropdownMenuLabel className="px-2 py-1.5 font-normal">
+                      <div className="flex flex-col space-y-0.5">
+                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          {formatDisplayName(user)}
+                        </p>
+                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                          {user?.email}
+                        </p>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuItem
+                      onClick={() => setCustomizationModalOpen(true)}
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                      />
+                      <span>Personalizar Cores & Tema</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuItem
+                      onClick={handleSignOut}
+                      className="text-xs font-semibold cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#C76A5A] dark:text-[#E57373] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Sair do sistema</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 {/* No modo navegação pelo topo em desktop, exibe o logo da empresa no cabeçalho */}
                 {isTopNav ? (
                   <Link
@@ -1048,7 +983,7 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.98</p>
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.102</p>
           </footer>
         </div>
       </div>

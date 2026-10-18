@@ -553,9 +553,9 @@ export default function PropostasServico() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Nº Proposta</th>
+                  <th className="py-4 px-6 font-semibold">Nº da Proposta</th>
+                  <th className="py-4 px-4 font-semibold">Cliente</th>
                   <th className="py-4 px-4 font-semibold">Data</th>
-                  <th className="py-4 px-4 font-semibold">Cadastro</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
                   <th className="py-4 px-4 font-semibold text-right">Valor</th>
                   <th className="py-4 px-6 font-semibold text-right">Ações</th>
@@ -568,7 +568,7 @@ export default function PropostasServico() {
                     onClick={() => navigate(`/propostas/${prop.id}`)}
                     className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
                   >
-                    {/* 1. Nº Proposta */}
+                    {/* 1. Nº da Proposta */}
                     <td className="py-4 px-6">
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
@@ -580,22 +580,6 @@ export default function PropostasServico() {
                             )}
                           </span>
                         </div>
-                        {prop.expand?.client ? (
-                          <Link
-                            to={`/clientes/${prop.expand.client.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
-                          >
-                            <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                            <span className="truncate max-w-[220px]">
-                              {prop.expand.client.name}
-                            </span>
-                          </Link>
-                        ) : (
-                          <span className="font-medium text-xs text-[#6E7A68]">
-                            Cliente não informado
-                          </span>
-                        )}
                         <div className="flex items-center gap-2 pt-0.5">
                           {prop.commercial_status && (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
@@ -613,19 +597,29 @@ export default function PropostasServico() {
                       </div>
                     </td>
 
-                    {/* 2. Data (issue_date, pt-BR) */}
+                    {/* 2. Cliente */}
+                    <td className="py-4 px-4">
+                      {prop.expand?.client ? (
+                        <Link
+                          to={`/clientes/${prop.expand.client.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
+                        >
+                          <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                          <span className="truncate max-w-[240px]">{prop.expand.client.name}</span>
+                        </Link>
+                      ) : (
+                        <span className="font-medium text-xs text-[#6E7A68]">
+                          Cliente não informado
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 3. Data (issue_date, pt-BR) */}
                     <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
                         <span>{formatDate(prop.issue_date || prop.created)}</span>
-                      </div>
-                    </td>
-
-                    {/* 3. Cadastro (created do registro, pt-BR) */}
-                    <td className="py-4 px-4 text-[#6E7A68] whitespace-nowrap font-mono text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-[#8FB887]" />
-                        <span>{formatDate(prop.created)}</span>
                       </div>
                     </td>
 
@@ -646,7 +640,7 @@ export default function PropostasServico() {
                       {canViewValues ? formatBRL(prop.total) : '—'}
                     </td>
 
-                    {/* 6. Ações */}
+                    {/* 6. Ações (apenas Ver e Reenviar) */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
@@ -663,53 +657,6 @@ export default function PropostasServico() {
                           <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
                           Ver
                         </Button>
-
-                        {/* Botão Editar */}
-                        {canUpdate && prop.status !== 'cancelada' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigate(`/propostas/${prop.id}`)}
-                            className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title="Editar Proposta"
-                          >
-                            <Edit2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            Editar
-                          </Button>
-                        )}
-
-                        {/* Botão Duplicar */}
-                        {canAdd && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={duplicatingId === prop.id}
-                            onClick={() => handleDuplicateFromList(prop)}
-                            className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                            title="Duplicar proposta com novo número sequencial do ano corrente"
-                          >
-                            {duplicatingId === prop.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3F6B37]" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5 text-[#3F6B37]" />
-                            )}
-                            Duplicar
-                          </Button>
-                        )}
-
-                        {/* Botão Imprimir */}
-                        {canPrintWithValue && canViewValues && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePrintProposalFromList(prop, false)}
-                            className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
-                            title="Imprimir Proposta"
-                          >
-                            <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            Imprimir
-                          </Button>
-                        )}
 
                         {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
                         <DropdownMenu>
@@ -744,33 +691,6 @@ export default function PropostasServico() {
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-
-                        {/* Botão Cancelar */}
-                        {canCancel && prop.status !== 'cancelada' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => confirmCancel(prop)}
-                            className="h-8 px-2.5 rounded-lg border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] font-semibold text-[11px] flex items-center gap-1"
-                            title="Cancelar proposta"
-                          >
-                            <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
-                            Cancelar
-                          </Button>
-                        )}
-
-                        {/* Botão Excluir */}
-                        {canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => confirmDelete(prop)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
-                            title="Excluir"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
                       </div>
                     </td>
                   </tr>

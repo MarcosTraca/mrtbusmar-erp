@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import { useSystemLock } from '@/hooks/use-system-lock'
 import {
   Eye,
@@ -56,6 +61,15 @@ export default function Login() {
   const [resetEmailSent, setResetEmailSent] = useState(false)
   const [collaboratorWhatsapp, setCollaboratorWhatsapp] = useState<string | null>(null)
   const [collaboratorName, setCollaboratorName] = useState<string | null>(null)
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoFailed, setLogoFailed] = useState(false)
+
+  // Carrega dados da empresa (logo)
+  useEffect(() => {
+    getCompanyProfile()
+      .then((cp) => setCompanyProfile(cp))
+      .catch(() => {})
+  }, [])
 
   // Atualiza estado de tentativas sempre que o e-mail mudar
   useEffect(() => {
@@ -363,16 +377,29 @@ export default function Login() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-[#E8F2E4] via-[#F4F8F2] to-[#D6E8CF]">
       <div className="w-full max-w-md bg-white rounded-[24px] shadow-[0_8px_30px_rgba(91,140,81,0.16)] border border-[#DCE8D6] p-8 sm:p-10 transition-all">
-        {/* Logo Monograma & Nome */}
+        {/* Logo Minha Empresa com Fallback para Monograma MB */}
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="h-16 w-16 rounded-full bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border-2 border-[#8FB887]">
-            <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
-          </div>
-          <h1 className="font-serif italic text-3xl font-bold text-[#22301E]">MRT Busmar</h1>
-          <p className="text-xs font-semibold tracking-wider uppercase text-[#5B8C51] mt-1">
-            Corte & Dobra de Chapas Metálicas
-          </p>
-          <div className="h-0.5 w-12 bg-[#8FB887] my-3 rounded-full opacity-60" />
+          {(() => {
+            const logoUrl = getCompanyLogoUrl(companyProfile)
+            if (logoUrl && !logoFailed) {
+              return (
+                <div className="flex items-center justify-center bg-white rounded-2xl p-2.5 shadow-sm border border-[#DCE8D6] mb-3 max-w-[240px] max-h-20">
+                  <img
+                    src={logoUrl}
+                    alt={companyProfile?.legal_name || 'Logo'}
+                    onError={() => setLogoFailed(true)}
+                    className="max-h-16 w-auto max-w-full object-contain"
+                  />
+                </div>
+              )
+            }
+            return (
+              <div className="h-16 w-16 rounded-full bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border-2 border-[#8FB887]">
+                <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
+              </div>
+            )
+          })()}
+          <div className="h-0.5 w-12 bg-[#8FB887] my-2 rounded-full opacity-60" />
           <p className="text-sm font-medium text-[#6E7A68]">
             {mode === 'login' ? 'Acesso de Colaboradores & Gestores' : 'Crie sua conta de acesso'}
           </p>
