@@ -7,7 +7,6 @@ import {
   UploadCloud,
   CheckCircle2,
   Trash2,
-  Calendar,
   AlertCircle,
   Clock,
   Check,
@@ -524,15 +523,12 @@ export function PropostaServicoModal({
               {/* Data de Emissão */}
               <div className="md:col-span-4 space-y-1.5">
                 <Label className="text-[11px] font-semibold text-[#445240]">Data de Emissão</Label>
-                <div className="relative">
-                  <Input
-                    type="date"
-                    value={issueDate}
-                    onChange={(e) => setIssueDate(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9"
-                  />
-                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3 pointer-events-none" />
-                </div>
+                <Input
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) => setIssueDate(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
               </div>
             </div>
 
@@ -568,15 +564,12 @@ export function PropostaServicoModal({
                 <Label className="text-[11px] font-semibold text-[#445240]">
                   Previsão de Entrega
                 </Label>
-                <div className="relative">
-                  <Input
-                    type="date"
-                    value={deliveryForecast}
-                    onChange={(e) => setDeliveryForecast(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9"
-                  />
-                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3 pointer-events-none" />
-                </div>
+                <Input
+                  type="date"
+                  value={deliveryForecast}
+                  onChange={(e) => setDeliveryForecast(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
               </div>
 
               {/* Situação de Liberação com Badges coloridas (substituindo Tipo de Produção na Linha 2) */}
@@ -629,15 +622,12 @@ export function PropostaServicoModal({
                 <Label className="text-[11px] font-semibold text-[#445240]">
                   Validade da Proposta
                 </Label>
-                <div className="relative">
-                  <Input
-                    type="date"
-                    value={validUntil}
-                    onChange={(e) => setValidUntil(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9"
-                  />
-                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3 pointer-events-none" />
-                </div>
+                <Input
+                  type="date"
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                />
               </div>
 
               <div className="md:col-span-6 space-y-1.5">
