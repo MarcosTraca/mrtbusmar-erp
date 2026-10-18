@@ -218,9 +218,12 @@ export default function Layout() {
     if (path.startsWith('/ordens-servico/novo')) return 'Nova Ordem de Serviço'
     if (path.startsWith('/ordens-servico/')) return 'Ordem de Serviço (OS)'
     if (path.startsWith('/ordens-servico')) return 'Ordens de Serviço (OS)'
-    if (path.startsWith('/propostas/nova') || path.startsWith('/propostas/novo'))
+    if (
+      path.startsWith('/propostas/nova') ||
+      path.startsWith('/propostas/novo') ||
+      (path.startsWith('/propostas/') && path !== '/propostas')
+    )
       return 'Cadastro de proposta'
-    if (path.startsWith('/propostas/')) return 'Proposta de serviço'
     if (path.startsWith('/propostas')) return 'Proposta de serviço'
     if (path.startsWith('/tipos-producao')) return 'Tipos de Serviço'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
@@ -247,13 +250,17 @@ export default function Layout() {
     return 'MRT Busmar'
   }
 
-  // Verifica se a rota atual é de formulário de cliente, proposta ou OS em tela cheia
+  // Verifica se a rota atual é de formulário de proposta (/propostas/:id ou /propostas/nova)
+  const isPropostaFormPage =
+    location.pathname === '/propostas/nova' ||
+    location.pathname === '/propostas/novo' ||
+    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas')
+
+  // Verifica se a rota atual é de formulário de cliente ou OS em tela cheia (mantém cabeçalhos internos)
   const isClienteFormPage =
     location.pathname === '/clientes/novo' ||
     (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes') ||
-    location.pathname === '/propostas/nova' ||
-    location.pathname === '/propostas/novo' ||
-    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas') ||
+    isPropostaFormPage ||
     location.pathname === '/ordens-servico/novo' ||
     (location.pathname.startsWith('/ordens-servico/') && location.pathname !== '/ordens-servico')
 
@@ -743,14 +750,24 @@ export default function Layout() {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              {!isClienteFormPage &&
+              {/* Título exibido no cabeçalho superior (alinhado ao menu hambúrguer, ideia e sino). */}
+              {/* Para a tela de PropostaForm, o título 'Cadastro de proposta' é exibido no cabeçalho conforme solicitado pelo usuário. */}
+              {((!isClienteFormPage &&
                 !isClientesListPage &&
                 !isPropostasListPage &&
-                !isOrdensListPage && (
+                !isOrdensListPage) ||
+                isPropostaFormPage) && (
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
                   <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
                     {getPageTitle()}
                   </h2>
-                )}
+                  {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
+                  <div
+                    id="mrt-header-extra"
+                    className="flex items-center gap-2 empty:hidden flex-wrap"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Atalhos Rápidos */}
@@ -874,7 +891,7 @@ export default function Layout() {
 
         {/* Rodapé Institucional */}
         <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.88</p>
+          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.89</p>
         </footer>
       </div>
     </div>

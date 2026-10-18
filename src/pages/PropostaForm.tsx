@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   FileText,
@@ -190,6 +191,11 @@ export default function PropostaForm() {
   const [printHidePrices, setPrintHidePrices] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
   const printAreaRef = useRef<HTMLDivElement>(null)
+  const [headerPortalEl, setHeaderPortalEl] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    setHeaderPortalEl(document.getElementById('mrt-header-extra'))
+  }, [])
 
   // 1. Dados do Cabeçalho & Documento
   const [officialNumber, setOfficialNumber] = useState('PS nº 1/26')
@@ -1687,11 +1693,8 @@ export default function PropostaForm() {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
-                Cadastro de proposta
-              </h1>
-              <span className="text-base sm:text-xl font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-3.5 py-1.5 rounded-xl border-2 border-[#8FB887] shadow-sm tracking-wide">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <span className="text-base sm:text-lg font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-xl border-2 border-[#8FB887] shadow-2xs tracking-wide">
                 {officialNumber}
               </span>
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
@@ -1709,6 +1712,36 @@ export default function PropostaForm() {
                 <Tag className="h-3 w-3 text-[#5B8C51]" />
                 {commercialStatus}
               </span>
+
+              {/* Oblongo compacto de Avaliação do Cliente ao lado de Elaboração / Status Comercial */}
+              {rating ? (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs"
+                  title={`Avaliação do cliente: ${rating} de 5 estrelas${ratingDate ? ` · Registrada em ${formatDate2Digits(ratingDate)}` : ''}${ratingComment ? ` · "${ratingComment}"` : ''}`}
+                >
+                  <span className="flex items-center text-[#F59E0B] tracking-tight">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-3 w-3 ${
+                          i < rating
+                            ? 'fill-current text-[#F59E0B]'
+                            : 'text-amber-200 fill-amber-100'
+                        }`}
+                      />
+                    ))}
+                  </span>
+                  <span className="font-extrabold text-xs text-[#92400E] ml-0.5">{rating}</span>
+                </span>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#F4F7F2] text-[#6E7A68] border border-[#DCE8D6]"
+                  title="O link de avaliação é enviado automaticamente ao cliente. Aguardando resposta."
+                >
+                  <Star className="h-3 w-3 text-[#9AAB96]" />
+                  <span>Sem avaliação</span>
+                </span>
+              )}
 
               {proposalRecord?.client_response && (
                 <span
@@ -1912,94 +1945,18 @@ export default function PropostaForm() {
         </div>
       )}
 
+      {/* Portal para o cabeçalho superior: Crachá oficial da Proposta PS nº X/26 ao lado de "Cadastro de proposta" */}
+      {headerPortalEl &&
+        createPortal(
+          <span className="text-xs sm:text-sm font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-2.5 py-0.5 rounded-lg border border-[#8FB887] shadow-2xs tracking-wide shrink-0">
+            {officialNumber}
+          </span>,
+          headerPortalEl,
+        )}
+
       {/* FORMULÁRIO COMPLETO */}
       <form onSubmit={handleSaveProposal} className="space-y-4 sm:space-y-5 print:hidden">
         <fieldset disabled={isReadOnly} className="space-y-4 sm:space-y-5 contents">
-          {/* BLOCO EM DESTAQUE NO TOPO: AVALIAÇÃO DO ATENDIMENTO */}
-          <div className="bg-gradient-to-r from-[#FAFCF8] via-white to-[#F4F8F2] rounded-2xl p-4 sm:p-5 border-2 border-[#8FB887]/60 shadow-[0_4px_20px_rgba(91,140,81,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <div className="h-7 w-7 rounded-lg bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center">
-                  <Star className="h-4 w-4 fill-current text-[#F59E0B]" />
-                </div>
-                <h2 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E]">
-                  Avaliação do Atendimento
-                </h2>
-                {rating ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
-                    ★ {rating} / 5
-                  </span>
-                ) : (
-                  <span className="text-[11px] font-medium text-[#6E7A68] bg-white px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                    Aguardando avaliação do cliente
-                  </span>
-                )}
-              </div>
-              {rating ? (
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center text-[#F59E0B]">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-4 w-4 ${
-                            i < rating ? 'fill-current text-[#F59E0B]' : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
-                    {ratingDate && (
-                      <span className="text-[11px] text-[#6E7A68]">
-                        · Registrada em {formatDate2Digits(ratingDate)}
-                      </span>
-                    )}
-                  </div>
-                  {ratingComment && (
-                    <p className="text-xs italic text-[#22301E] bg-white p-2.5 rounded-xl border border-[#DCE8D6] shadow-2xs">
-                      "{ratingComment}"
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-[#6E7A68] max-w-xl">
-                  A nota e o feedback enviados pelo cliente através do link público da proposta
-                  (WhatsApp / E-mail) são exibidos aqui em tempo real.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {reviewUrl && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      navigator.clipboard.writeText(reviewUrl)
-                      toast({
-                        title: 'Link copiado!',
-                        description: 'Link da avaliação copiado para a área de transferência.',
-                      })
-                    }}
-                    className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold hover:bg-[#EDF4E9]"
-                  >
-                    Copiar Link da Avaliação
-                  </Button>
-                  <a
-                    href={reviewUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="h-8 px-3 rounded-xl border border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>Abrir Tela</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </>
-              )}
-            </div>
-          </div>
-
           {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
