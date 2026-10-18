@@ -140,6 +140,8 @@ export interface ServiceProposalModel extends RecordModel {
   rating?: number
   rating_comment?: string
   rating_date?: string
+  show_installments_on_print?: boolean
+  showInstallmentsOnPrint?: boolean
   client_response?: 'Aprovado' | 'Não Aprovado' | string
   client_response_date?: string
   rejection_reason?: string
@@ -562,8 +564,16 @@ export async function createServiceProposal(
 
   const shareToken = data.share_token || generateShareToken()
 
+  const showInstPrint =
+    typeof data.show_installments_on_print === 'boolean'
+      ? data.show_installments_on_print
+      : typeof (data as any).showInstallmentsOnPrint === 'boolean'
+        ? (data as any).showInstallmentsOnPrint
+        : true
+
   const payload: any = {
     ...data,
+    show_installments_on_print: showInstPrint,
     number: proposalNumber,
     proposal_seq: proposalSeq,
     proposal_year: proposalYear,
@@ -604,6 +614,12 @@ export async function updateServiceProposal(
   data: Partial<ServiceProposalModel>,
 ): Promise<ServiceProposalModel> {
   const payload: any = { ...data }
+  if (
+    typeof payload.showInstallmentsOnPrint === 'boolean' &&
+    payload.show_installments_on_print === undefined
+  ) {
+    payload.show_installments_on_print = payload.showInstallmentsOnPrint
+  }
   if (!payload.share_token) {
     // Garante que a proposta sempre tenha share_token persistido
     try {

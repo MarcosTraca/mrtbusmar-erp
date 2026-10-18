@@ -540,13 +540,16 @@ export default function PropostaForm() {
   const totalCompositionSum = useMemo(() => {
     return Math.round((totalMaterialSum + totalServicesSum) * 100) / 100
   }, [totalMaterialSum, totalServicesSum])
+  void totalCompositionSum
 
   // Subtotal dos serviços da composição de valores (legado/fallback)
   const totalServicesCost = totalServicesSum
+  void totalServicesCost
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
   const [installments, setInstallments] = useState<ProposalInstallment[]>([])
+  const [showInstallmentsOnPrint, setShowInstallmentsOnPrint] = useState(true)
 
   // 5. Quatro grupos de anexos solicitados
   const [drawingsAttachments, setDrawingsAttachments] = useState<ProposalAttachmentItem[]>([])
@@ -655,6 +658,13 @@ export default function PropostaForm() {
             setCommercialStatus(prop.commercial_status || 'Em Elaboração')
             setPaymentTerm(prop.payment_term || (deps?.pms[0]?.name ?? 'À vista'))
             setAuthorizationStatus(prop.authorization_status || 'Autorizado à Vista')
+            if (typeof prop.show_installments_on_print === 'boolean') {
+              setShowInstallmentsOnPrint(prop.show_installments_on_print)
+            } else if (typeof prop.showInstallmentsOnPrint === 'boolean') {
+              setShowInstallmentsOnPrint(prop.showInstallmentsOnPrint)
+            } else {
+              setShowInstallmentsOnPrint(true)
+            }
 
             // Novos campos
             setOrderResponsible(prop.order_responsible || '')
@@ -795,6 +805,7 @@ export default function PropostaForm() {
 
         setIssueDate(todayStr)
         setValidUntil(in10Days)
+        setShowInstallmentsOnPrint(true)
         setExecutionDeadline('02 a 04 dias úteis')
         setServiceType('Corte a Laser')
         setStatus('rascunho')
@@ -1533,6 +1544,8 @@ export default function PropostaForm() {
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
         payment_term: paymentTerm.trim(),
         authorization_status: authorizationStatus,
+        show_installments_on_print: showInstallmentsOnPrint,
+        showInstallmentsOnPrint: showInstallmentsOnPrint,
         order_responsible: orderResponsible.trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
         requester_name: requesterName.trim(),
@@ -2151,6 +2164,7 @@ export default function PropostaForm() {
           }}
           hidePrices={printHidePrices || !canViewValues}
           hidePaymentTerms={!canViewPaymentTerms}
+          showInstallments={showInstallmentsOnPrint}
         />
       </div>
 
@@ -2685,6 +2699,22 @@ export default function PropostaForm() {
                     </SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              {/* Opção de Impressão: Desmembramento das Parcelas */}
+              <div className="md:col-span-12 pt-1 border-t border-[#EDF4E9]">
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#22301E] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={showInstallmentsOnPrint}
+                    onChange={(e) => setShowInstallmentsOnPrint(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32] cursor-pointer"
+                  />
+                  <span>Exibir desmembramento das parcelas na impressão</span>
+                  <span className="text-[11px] font-normal text-[#6E7A68]">
+                    (se desmarcado, a impressão mostra apenas o resumo da condição, sem as parcelas)
+                  </span>
+                </label>
               </div>
             </div>
           </div>
@@ -3651,7 +3681,7 @@ export default function PropostaForm() {
                           <>
                             {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0 flex-1">
                                 <button
                                   type="button"
                                   onClick={() => toggleItemExpansion(itemIdx)}
@@ -3674,7 +3704,28 @@ export default function PropostaForm() {
                                   )}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 text-xs shrink-0 font-mono">
+
+                              <div className="flex flex-wrap items-center gap-2 text-xs shrink-0 font-mono">
+                                {/* Total geral da composição deste item na linha do cabeçalho (visível quando expandido) */}
+                                {isItemExpanded && (
+                                  <div className="inline-flex items-center gap-1 text-[11px] bg-[#F4F8F2] px-2.5 py-1 rounded-lg border border-[#DCE8D6] text-[#22301E]">
+                                    <span>Serviços</span>
+                                    <strong className="font-bold text-[#1E293B]">
+                                      {formatCurrencyBRL(itemSvcTotal)}
+                                    </strong>
+                                    <span className="text-[#64748B]">
+                                      (Material automático {formatCurrencyBRL(derivedItemMat)})
+                                    </span>
+                                    <span className="text-[#64748B]">=</span>
+                                    <span className="font-semibold text-[#22301E]">
+                                      Total Unit.
+                                    </span>
+                                    <strong className="font-extrabold text-[#2E7D32]">
+                                      {formatCurrencyBRL(itemSvcTotal + derivedItemMat)}
+                                    </strong>
+                                  </div>
+                                )}
+
                                 <button
                                   type="button"
                                   onClick={() => toggleItemExpansion(itemIdx)}
@@ -3850,29 +3901,6 @@ export default function PropostaForm() {
                 })}
               </div>
             )}
-
-            {/* Rodapé da Composição: Totais gerais essenciais mantendo conferência com Total da Proposta (ocultado junto com os valores quando o botão Ocultar estiver acionado) */}
-            {!hideServicesList && (
-              <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-                <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[#1E293B]">
-                      TOTAL GERAL DA COMPOSIÇÃO:
-                    </span>
-                    <span className="font-mono font-bold text-sm text-[#0F172A]">
-                      {formatCurrencyBRL(totalCompositionSum)}
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] font-mono text-[#64748B] flex items-center gap-1.5 self-end sm:self-auto">
-                    <span>Valor Total da Proposta:</span>
-                    <span className="font-bold text-[#0F172A]">
-                      {formatCurrencyBRL(totalAmount)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
@@ -3910,6 +3938,23 @@ export default function PropostaForm() {
                     )}
                   </SelectContent>
                 </Select>
+
+                {/* Controle: Exibir desmembramento das parcelas na impressão */}
+                <div className="pt-2">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[#22301E] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showInstallmentsOnPrint}
+                      onChange={(e) => setShowInstallmentsOnPrint(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32] cursor-pointer"
+                    />
+                    <span>Exibir desmembramento das parcelas na impressão</span>
+                  </label>
+                  <p className="text-[10px] text-[#6E7A68] pl-6">
+                    Quando marcado (padrão), o quadro com parcelas e vencimentos sai no
+                    PDF/impressão. Quando desmarcado, exibe apenas o resumo da condição.
+                  </p>
+                </div>
               </div>
 
               {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}

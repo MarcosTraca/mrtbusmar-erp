@@ -21,6 +21,7 @@ interface ProposalPrintViewProps {
   proposal: ServiceProposalModel
   hidePrices?: boolean
   hidePaymentTerms?: boolean
+  showInstallments?: boolean
 }
 
 /**
@@ -58,10 +59,18 @@ function formatCompanyAddress(profile?: CompanyProfileModel | null): string {
 }
 
 export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintViewProps>(
-  ({ proposal, hidePrices = false, hidePaymentTerms = false }, ref) => {
+  ({ proposal, hidePrices = false, hidePaymentTerms = false, showInstallments }, ref) => {
     const client = proposal.expand?.client
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
+    const shouldShowInstallments =
+      typeof showInstallments === 'boolean'
+        ? showInstallments
+        : typeof proposal.show_installments_on_print === 'boolean'
+          ? proposal.show_installments_on_print
+          : typeof proposal.showInstallmentsOnPrint === 'boolean'
+            ? proposal.showInstallmentsOnPrint
+            : true
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
 
@@ -519,7 +528,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 </p>
               )}
             </div>
-            {installments.length > 0 && (
+            {shouldShowInstallments && installments.length > 0 && (
               <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
                 <table className="w-full text-left text-[10px] border-collapse">
                   <thead>
