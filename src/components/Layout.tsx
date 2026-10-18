@@ -32,6 +32,7 @@ import {
   Tag,
   ChevronDown,
   ChevronRight,
+  ChevronLeft,
   MessageSquareQuote,
   ShieldCheck,
   Settings,
@@ -46,6 +47,7 @@ import {
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   isUserAdmin,
   resolveUserPermissions,
@@ -295,605 +297,755 @@ export default function Layout() {
 
   const { layoutStyle } = useTheme()
   const isTopNav = layoutStyle === 'top-navigation'
-  const isCompactSidebar = layoutStyle === 'sidebar-compact'
+
+  // Estado de recolhimento da sidebar desktop persistido no localStorage
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('mrt_busmar_sidebar_collapsed')
+      if (saved !== null) {
+        return saved === 'true'
+      }
+    } catch {
+      /* ignore */
+    }
+    return layoutStyle === 'sidebar-compact'
+  })
+
+  // Estado de expansão temporária por hover quando a sidebar está recolhida
+  const [isSidebarHovered, setIsSidebarHovered] = useState(false)
+
+  // Salva no localStorage quando o usuário alternar recolher/expandir
+  const toggleSidebarCollapse = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('mrt_busmar_sidebar_collapsed', String(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+    // Ao clicar para alternar, cancela hover temporário para evitar inconsistência
+    setIsSidebarHovered(false)
+  }
+
+  // A sidebar está no modo recolhido (ícones) se estiver configurada para compact ou collapsed pelo usuário
+  const isCompactMode = isSidebarCollapsed || layoutStyle === 'sidebar-compact'
+
+  // Visualmente expandida (exibe rótulos, logo completo, etc) se não estiver recolhida OU se estiver em hover temporário
+  const isVisuallyExpanded = !isCompactMode || isSidebarHovered
+
+  // Se estiver recolhida e com hover ativo, ela flutua sobre o layout como overlay (com sombra profunda sem empurrar o layout)
+  const isFloatingHover = isCompactMode && isSidebarHovered
+
+  // Handlers para hover da sidebar recolhida
+  const handleSidebarMouseEnter = () => {
+    if (isCompactMode) {
+      setIsSidebarHovered(true)
+    }
+  }
+
+  const handleSidebarMouseLeave = () => {
+    if (isCompactMode) {
+      setIsSidebarHovered(false)
+    }
+  }
+
+  // Largura visual da sidebar no desktop
+  // Se estiver visualmente expandida (ou em hover flutuante): w-[260px], senão w-[72px]
+  const sidebarWidthClass = isVisuallyExpanded ? 'w-[260px]' : 'w-[72px]'
+
+  // Padding do conteúdo principal (NÃO empurra layout quando em hover flutuante!)
+  // Quando isCompactMode for true, o conteúdo sempre fica recuado a 72px no desktop, mantendo o layout fixo
+  const contentPaddingClass = isTopNav
+    ? 'md:pl-0'
+    : isCompactMode
+      ? 'md:pl-[72px]'
+      : 'md:pl-[260px]'
+
+  // Helper para envolver itens com Tooltip quando a sidebar estiver estritamente recolhida e NÃO em hover
+  const renderWithTooltip = (label: string, children: React.ReactNode) => {
+    if (!isCompactMode || isSidebarHovered) {
+      return children
+    }
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent
+          side="right"
+          sideOffset={10}
+          className="bg-[#1E291B] text-white text-xs font-semibold px-2.5 py-1 rounded-lg shadow-lg border border-[#3E4F39] z-50 animate-in fade-in-0 zoom-in-95"
+        >
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
 
   return (
-    <div
-      data-layout-style={layoutStyle}
-      className={`min-h-screen flex flex-col ${
-        isTopNav ? 'mrt-layout-top' : 'md:flex-row'
-      } bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]`}
-      style={{ backgroundColor: 'var(--mrt-custom-bg, #ffffff)' }}
-    >
-      {/* Overlay Mobile */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Sidebar Desktop & Drawer Mobile */}
-      <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 ${
-          isCompactSidebar ? 'w-[72px]' : 'w-[260px]'
-        } bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 ${
-          isTopNav ? 'hidden md:hidden' : ''
-        } ${mobileMenuOpen ? '!flex translate-x-0 shadow-2xl !w-[260px]' : '-translate-x-full'}`}
+    <TooltipProvider delayDuration={150}>
+      <div
+        data-layout-style={layoutStyle}
+        className={`min-h-screen flex flex-col ${
+          isTopNav ? 'mrt-layout-top' : 'md:flex-row'
+        } bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]`}
+        style={{ backgroundColor: 'var(--mrt-custom-bg, #ffffff)' }}
       >
-        <div className="flex flex-col flex-1 overflow-y-auto">
-          {/* Logo & Marca: Logo no topo da sidebar sem moldura/cartão, aproveitando a largura útil */}
+        {/* Overlay Mobile */}
+        {mobileMenuOpen && (
           <div
-            className={`${
-              isCompactSidebar ? 'p-2' : 'px-4 py-5'
-            } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-center min-h-[76px]`}
-          >
-            <Link
-              to="/painel"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center group w-full"
-              title="MRT Busmar - Ir para o Painel"
-            >
-              {(() => {
-                const logoUrl = getCompanyLogoUrl(companyProfile)
-                if (logoUrl && !logoFailed) {
-                  return (
-                    <div
-                      className={`w-full flex items-center justify-center bg-white rounded-xl p-1 shadow-2xs ${
-                        isCompactSidebar ? 'max-w-[56px] h-12' : 'max-w-[228px] h-16'
-                      }`}
-                    >
-                      <img
-                        src={logoUrl}
-                        alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
-                        onError={() => setLogoFailed(true)}
-                        className={`w-auto ${
-                          isCompactSidebar ? 'max-h-11 max-w-[52px]' : 'max-h-16 max-w-full'
-                        } h-auto object-contain bg-white transition-transform group-hover:scale-105`}
-                      />
-                    </div>
-                  )
-                }
-                return (
-                  <div
-                    className={`${
-                      isCompactSidebar
-                        ? 'h-11 w-11 text-lg rounded-xl'
-                        : 'h-14 w-14 text-2xl rounded-2xl'
-                    } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all`}
-                  >
-                    <span className="font-serif italic font-bold tracking-tight">MB</span>
-                  </div>
-                )
-              })()}
-            </Link>
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        )}
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-2 top-3 p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
-              aria-label="Fechar menu"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          {/* Links de Navegação */}
-          <nav className="p-4 space-y-1.5 flex-1">
+        {/* Sidebar Desktop & Drawer Mobile */}
+        <aside
+          onMouseEnter={handleSidebarMouseEnter}
+          onMouseLeave={handleSidebarMouseLeave}
+          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 ${
+            isFloatingHover
+              ? 'shadow-[8px_0_30px_rgba(0,0,0,0.18)] dark:shadow-[8px_0_30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10'
+              : ''
+          } ${isTopNav ? 'hidden md:hidden' : ''} ${
+            mobileMenuOpen ? '!flex translate-x-0 shadow-2xl !w-[260px]' : '-translate-x-full'
+          }`}
+        >
+          <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
+            {/* Logo & Marca + Botão de recolher/expandir (Desktop) */}
             <div
-              className={`px-3 py-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider ${isCompactSidebar ? 'hidden' : ''}`}
+              className={`${
+                !isVisuallyExpanded ? 'p-2' : 'px-4 py-5'
+              } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-between min-h-[76px] transition-all`}
             >
-              Navegação Principal
-            </div>
-
-            {/* Menus Principais */}
-            {mainNavItems.map((item) => {
-              const Icon = item.icon
-
-              // Se o item for Financeiro, renderizamos como pasta expansível contendo Geral e Análise de Crédito
-              if (item.key === 'financeiro') {
-                const isFinanceiroActive = location.pathname.startsWith('/financeiro')
-                return (
-                  <div key="financeiro-group" className="space-y-1">
-                    <div
-                      className={`flex items-center ${
-                        isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3.5 py-2'
-                      } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
-                        isFinanceiroActive
-                          ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                          : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
-                      }`}
-                      onClick={() => {
-                        if (isCompactSidebar) {
-                          navigate('/financeiro')
-                          setMobileMenuOpen(false)
-                        } else {
-                          setFinanceiroFolderOpen(!financeiroFolderOpen)
-                        }
-                      }}
-                      title={isCompactSidebar ? 'Módulo Financeiro' : undefined}
-                    >
+              <Link
+                to="/painel"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center ${!isVisuallyExpanded ? 'justify-center w-full' : 'justify-start min-w-0 flex-1'} group`}
+                title="MRT Busmar - Ir para o Painel"
+              >
+                {(() => {
+                  const logoUrl = getCompanyLogoUrl(companyProfile)
+                  if (logoUrl && !logoFailed) {
+                    return (
                       <div
-                        className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-3'}`}
+                        className={`flex items-center justify-center bg-white rounded-xl p-1 shadow-2xs ${
+                          !isVisuallyExpanded ? 'w-[56px] h-12' : 'max-w-[180px] h-14'
+                        }`}
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span className={isCompactSidebar ? 'hidden' : ''}>Financeiro</span>
+                        <img
+                          src={logoUrl}
+                          alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
+                          onError={() => setLogoFailed(true)}
+                          className={`w-auto ${
+                            !isVisuallyExpanded ? 'max-h-10 max-w-[50px]' : 'max-h-12 max-w-full'
+                          } h-auto object-contain bg-white transition-transform group-hover:scale-105`}
+                        />
                       </div>
-                      {!isCompactSidebar && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setFinanceiroFolderOpen(!financeiroFolderOpen)
-                            }}
-                            className="p-0.5 rounded hover:bg-black/10 transition-colors"
-                          >
-                            {financeiroFolderOpen ? (
-                              <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5 opacity-80" />
-                            )}
-                          </button>
+                    )
+                  }
+                  return (
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`${
+                          !isVisuallyExpanded
+                            ? 'h-11 w-11 text-lg rounded-xl'
+                            : 'h-12 w-12 text-xl rounded-xl'
+                        } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all shrink-0`}
+                      >
+                        <span className="font-serif italic font-bold tracking-tight">MB</span>
+                      </div>
+                      {isVisuallyExpanded && (
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-serif italic font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] truncate">
+                            {companyProfile?.legal_name || 'MRT Busmar'}
+                          </span>
+                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                            Corte e Dobra
+                          </span>
                         </div>
                       )}
                     </div>
+                  )
+                })()}
+              </Link>
 
-                    {/* Subitens / Pasta Financeiro */}
-                    {!isCompactSidebar && financeiroFolderOpen && (
-                      <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
-                        {isMenuVisible('financeiro') && (
-                          <NavLink
-                            to="/financeiro"
-                            end
-                            onClick={() => setMobileMenuOpen(false)}
-                            className={({ isActive }) =>
-                              `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                isActive
-                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                              }`
-                            }
-                          >
-                            <DollarSign className="h-3.5 w-3.5 shrink-0" />
-                            <span>Contas & Caixa</span>
-                          </NavLink>
-                        )}
-
-                        {isMenuVisible('analise_credito') && (
-                          <NavLink
-                            to="/financeiro/analise-credito"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className={({ isActive }) =>
-                              `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                isActive
-                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                              }`
-                            }
-                          >
-                            <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                            <span>Análise de Crédito</span>
-                          </NavLink>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              }
-
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  title={isCompactSidebar ? item.name : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center ${
-                      isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3.5 py-2'
-                    } rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                      isActive
-                        ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                        : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
-                    }`
+              {/* Botão de recolher/expandir a sidebar no desktop (ícone Chevron) */}
+              <div className="hidden md:flex items-center shrink-0 ml-1">
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapse}
+                  className="p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] hover:bg-[#DCE8D6]/60 dark:hover:bg-[#242E20] transition-colors"
+                  title={
+                    isCompactMode
+                      ? 'Fixar sidebar expandida'
+                      : 'Recolher sidebar (ícones compactos)'
                   }
+                  aria-label={isCompactMode ? 'Expandir barra lateral' : 'Recolher barra lateral'}
                 >
-                  <div
-                    className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-3'}`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className={isCompactSidebar ? 'hidden' : ''}>{item.name}</span>
-                  </div>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C76A5A] text-white ${isCompactSidebar ? 'hidden' : ''}`}
-                    >
-                      {item.badge}
-                    </span>
+                  {isCompactMode ? (
+                    <ChevronRight className="h-4 w-4" />
+                  ) : (
+                    <ChevronLeft className="h-4 w-4" />
                   )}
-                </NavLink>
-              )
-            })}
-
-            {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) — só exibe se houver subitens permitidos */}
-            {sistemaNavItems.length > 0 && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSistemaFolderOpen(!sistemaFolderOpen)}
-                  title={isCompactSidebar ? 'Módulo Sistema' : undefined}
-                  className={`w-full flex items-center ${
-                    isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                  } text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors`}
-                >
-                  <div
-                    className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-2'}`}
-                  >
-                    <Settings className="h-4 w-4 text-[#5B8C51]" />
-                    <span className={isCompactSidebar ? 'hidden' : ''}>Sistema</span>
-                  </div>
-                  {!isCompactSidebar &&
-                    (sistemaFolderOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
-                    ))}
                 </button>
-
-                {sistemaFolderOpen && (
-                  <div
-                    className={`${isCompactSidebar ? 'space-y-1 pt-1' : 'pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5'}`}
-                  >
-                    {sistemaNavItems.map((item) => {
-                      const Icon = item.icon
-                      return (
-                        <NavLink
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setMobileMenuOpen(false)}
-                          title={isCompactSidebar ? item.name : undefined}
-                          className={({ isActive }) =>
-                            `flex items-center ${
-                              isCompactSidebar ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'
-                            } rounded-lg text-xs font-medium transition-all ${
-                              isActive
-                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                            }`
-                          }
-                        >
-                          <Icon className="h-3.5 w-3.5 shrink-0" />
-                          <span className={`truncate ${isCompactSidebar ? 'hidden' : ''}`}>
-                            {item.name}
-                          </span>
-                        </NavLink>
-                      )
-                    })}
-                  </div>
-                )}
               </div>
-            )}
-          </nav>
-        </div>
 
-        {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
-        <div
-          className={`border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1A2218] ${isCompactSidebar ? 'p-2 space-y-2' : 'p-4 space-y-3'}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            {/* Cartão do Usuário Clicável para abrir Personalização */}
-            <button
-              type="button"
-              onClick={() => setCustomizationModalOpen(true)}
-              className={`flex items-center ${isCompactSidebar ? 'justify-center w-full' : 'gap-2.5 min-w-0 flex-1'} text-left p-1 rounded-xl hover:bg-white/60 dark:hover:bg-[#242D21]/60 transition-colors group`}
-              title="Clique para personalizar cores e tema do seu perfil"
+              {/* Botão fechar drawer no mobile */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
+                aria-label="Fechar menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Links de Navegação */}
+            <nav
+              className={`${!isVisuallyExpanded ? 'p-2' : 'p-4'} space-y-1.5 flex-1 transition-all`}
             >
-              <div className="relative">
-                <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] group-hover:border-[#5B8C51] transition-colors">
-                  {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-                </div>
-                <div
-                  className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-[#1A2218] shadow-2xs"
-                  style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                  title="Cor ativa do perfil"
-                />
-              </div>
-              {!isCompactSidebar && (
-                <div className="flex flex-col min-w-0">
-                  <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982]">
-                    {formatDisplayName(user)}
-                  </span>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
-                    {user?.email}
-                  </span>
+              {isVisuallyExpanded && (
+                <div className="px-3 py-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider">
+                  Navegação Principal
                 </div>
               )}
-            </button>
 
-            {!isCompactSidebar && (
-              <button
-                onClick={handleSignOut}
-                title="Sair do sistema"
-                className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all shrink-0"
-                aria-label="Sair"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Atalho de Personalização e Alternador Tema Dark / Claro no cartão do usuário */}
-          {!isCompactSidebar ? (
-            <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCustomizationModalOpen(true)}
-                className="text-[11px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline flex items-center gap-1 py-1"
-                title="Abrir painel completo de personalização de cores e tema"
-              >
-                <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
-                  style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                />
-                <span>Cores & Tema</span>
-              </button>
-              <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMode('light')}
-                  title="Modo Claro"
-                  className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                    mode === 'light'
-                      ? 'bg-[#5B8C51] text-white shadow-2xs'
-                      : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
-                  }`}
-                >
-                  <Sun className="h-3.5 w-3.5" />
-                  <span className="text-[10px] pr-0.5">Claro</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('dark')}
-                  title="Modo Escuro"
-                  className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
-                    mode === 'dark'
-                      ? 'bg-[#5B8C51] text-white shadow-2xs'
-                      : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
-                  }`}
-                >
-                  <Moon className="h-3.5 w-3.5" />
-                  <span className="text-[10px] pr-0.5">Dark</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-2 pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60">
-              <button
-                type="button"
-                onClick={() => setMode(mode === 'light' ? 'dark' : 'light')}
-                title={mode === 'light' ? 'Alternar para Modo Escuro' : 'Alternar para Modo Claro'}
-                className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:bg-white dark:hover:bg-[#242D21] transition-all"
-              >
-                {mode === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-              </button>
-              <button
-                onClick={handleSignOut}
-                title="Sair do sistema"
-                className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all"
-                aria-label="Sair"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
-      </aside>
-
-      {/* Modal de Personalização de Cores e Tema do Usuário Logado */}
-      <UserCustomizationModal
-        open={customizationModalOpen}
-        onOpenChange={setCustomizationModalOpen}
-      />
-
-      {/* Modal de Envio de Sugestões e Ideias */}
-      <SuggestionsModal open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen} />
-
-      {/* Área Principal de Conteúdo */}
-      <div
-        className={`flex-1 flex flex-col min-w-0 transition-all ${
-          isTopNav ? 'md:pl-0' : isCompactSidebar ? 'md:pl-[72px]' : 'md:pl-[260px]'
-        }`}
-      >
-        {/* Header Superior Fixo */}
-        <header className="sticky top-0 z-30 bg-white dark:bg-[#121611] shadow-xs border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
-          {/* Linha Principal do Header */}
-          <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              {/* No modo navegação pelo topo em desktop, exibe o logo da empresa no cabeçalho */}
-              {isTopNav ? (
-                <Link
-                  to="/painel"
-                  className="hidden md:flex items-center gap-2 mr-3 shrink-0 group"
-                  title="MRT Busmar - Ir para o Painel"
-                >
-                  {(() => {
-                    const logoUrl = getCompanyLogoUrl(companyProfile)
-                    if (logoUrl && !logoFailed) {
-                      return (
-                        <div className="p-1 bg-white rounded-lg shadow-2xs">
-                          <img
-                            src={logoUrl}
-                            alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
-                            onError={() => setLogoFailed(true)}
-                            className="h-9 w-auto max-w-[130px] object-contain bg-white"
-                          />
-                        </div>
-                      )
-                    }
-                    return (
-                      <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
-                        MB
-                      </div>
-                    )
-                  })()}{' '}
-                  <span className="font-serif italic font-bold text-base text-[#1E291B] dark:text-[#F0F6EE]">
-                    {companyProfile?.legal_name || 'MRT Busmar'}
-                  </span>
-                </Link>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
-                aria-label="Abrir menu lateral"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              {/* Título exibido no cabeçalho superior (alinhado ao menu hambúrguer, ideia e sino). */}
-              {/* Para a tela de PropostaForm, o título 'Cadastro de proposta' é exibido no cabeçalho conforme solicitado pelo usuário. */}
-              {((!isClienteFormPage &&
-                !isClientesListPage &&
-                !isPropostasListPage &&
-                !isOrdensListPage) ||
-                isPropostaFormPage) && (
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
-                  <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
-                    {getPageTitle()}
-                  </h2>
-                  {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
-                  <div
-                    id="mrt-header-extra"
-                    className="flex items-center gap-2 empty:hidden flex-wrap"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Atalhos Rápidos */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Botão de personalização rápido visível no topo caso esteja em Top Navigation */}
-              {isTopNav && (
-                <button
-                  type="button"
-                  onClick={() => setCustomizationModalOpen(true)}
-                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] bg-white dark:bg-[#1A2218] hover:bg-[#F4F8F2] dark:hover:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all"
-                  title="Personalizar Cores e Layout"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
-                    style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                  />
-                  <span>Tema</span>
-                </button>
-              )}{' '}
-              {/* Ícone de Sugestões e Ideias (Lâmpada) */}
-              <button
-                type="button"
-                onClick={() => setSuggestionsModalOpen(true)}
-                className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
-                title="Enviar Sugestão ou Ideia para o Sistema"
-                aria-label="Enviar Sugestão ou Ideia"
-              >
-                <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
-                <span className="sr-only">Sugestões e Ideias</span>
-              </button>
-              {/* Sino de Notificações */}
-              <NotificationBell />
-              {!hideGlobalHeaderActions && (
-                <>
-                  {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
-                    <Link to="/clientes/novo">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-9 px-3 rounded-xl bg-white dark:bg-[#1A2218] border-[#8FB887] dark:border-[#4B5E46] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Novo</span> Cliente
-                      </Button>
-                    </Link>
-                  )}
-
-                  {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
-                    <Link to="/itens/novo">
-                      <Button
-                        size="sm"
-                        className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Novo</span> Produto/Serviço
-                      </Button>
-                    </Link>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Barra de Navegação Horizontal exclusiva do modelo "Navegação pelo Topo" */}
-          {isTopNav && (
-            <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white/95 dark:bg-[#161D15]">
+              {/* Menus Principais */}
               {mainNavItems.map((item) => {
                 const Icon = item.icon
-                return (
+
+                // Se o item for Financeiro, renderizamos como pasta expansível contendo Geral e Análise de Crédito
+                if (item.key === 'financeiro') {
+                  const isFinanceiroActive = location.pathname.startsWith('/financeiro')
+                  return (
+                    <div key="financeiro-group" className="space-y-1">
+                      {renderWithTooltip(
+                        'Módulo Financeiro',
+                        <div
+                          className={`flex items-center ${
+                            !isVisuallyExpanded
+                              ? 'justify-center p-2.5'
+                              : 'justify-between px-3.5 py-2'
+                          } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                            isFinanceiroActive
+                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                          }`}
+                          onClick={() => {
+                            if (!isVisuallyExpanded) {
+                              navigate('/financeiro')
+                              setMobileMenuOpen(false)
+                            } else {
+                              setFinanceiroFolderOpen(!financeiroFolderOpen)
+                            }
+                          }}
+                        >
+                          <div
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-3'}`}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>Financeiro</span>
+                          </div>
+                          {isVisuallyExpanded && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setFinanceiroFolderOpen(!financeiroFolderOpen)
+                                }}
+                                className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                              >
+                                {financeiroFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>,
+                      )}
+
+                      {/* Subitens / Pasta Financeiro */}
+                      {isVisuallyExpanded && financeiroFolderOpen && (
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                          {isMenuVisible('financeiro') && (
+                            <NavLink
+                              to="/financeiro"
+                              end
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={({ isActive }) =>
+                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                  isActive
+                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                }`
+                              }
+                            >
+                              <DollarSign className="h-3.5 w-3.5 shrink-0" />
+                              <span>Contas & Caixa</span>
+                            </NavLink>
+                          )}
+
+                          {isMenuVisible('analise_credito') && (
+                            <NavLink
+                              to="/financeiro/analise-credito"
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={({ isActive }) =>
+                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                  isActive
+                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                }`
+                              }
+                            >
+                              <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                              <span>Análise de Crédito</span>
+                            </NavLink>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                const navLink = (
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
-                      `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                      `flex items-center ${
+                        !isVisuallyExpanded
+                          ? 'justify-center p-2.5 relative'
+                          : 'justify-between px-3.5 py-2'
+                      } rounded-xl text-xs sm:text-sm font-medium transition-all ${
                         isActive
-                          ? 'bg-[#5B8C51] text-white shadow-xs font-semibold'
-                          : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37]'
+                          ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                          : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
                       }`
                     }
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{item.name}</span>
+                    <div
+                      className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-3'}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className={!isVisuallyExpanded ? 'hidden' : ''}>{item.name}</span>
+                    </div>
                     {item.badge !== undefined && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#C76A5A] text-white">
+                      <span
+                        className={`${
+                          !isVisuallyExpanded
+                            ? 'absolute -top-1 -right-1 px-1.5 py-0.2 min-w-4 text-[9px]'
+                            : 'px-2 py-0.5 text-[10px]'
+                        } rounded-full font-bold bg-[#C76A5A] text-white flex items-center justify-center`}
+                      >
                         {item.badge}
                       </span>
                     )}
                   </NavLink>
                 )
+
+                return renderWithTooltip(item.name, navLink)
               })}
 
-              {/* Menus do Sistema em dropdown inline na barra horizontal */}
-              <div className="h-4 w-px bg-[#DCE8D6] dark:border-[#2C3629] mx-1 shrink-0" />
-              {sistemaNavItems.slice(0, 5).map((item) => {
-                const Icon = item.icon
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
-                        isActive
-                          ? 'bg-[#5B8C51] text-white font-semibold'
-                          : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{item.name}</span>
-                  </NavLink>
-                )
-              })}
+              {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) — só exibe se houver subitens permitidos */}
+              {sistemaNavItems.length > 0 && (
+                <div className="pt-2">
+                  {renderWithTooltip(
+                    'Módulo Sistema',
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isVisuallyExpanded) {
+                          navigate('/minha-empresa')
+                          setMobileMenuOpen(false)
+                        } else {
+                          setSistemaFolderOpen(!sistemaFolderOpen)
+                        }
+                      }}
+                      className={`w-full flex items-center ${
+                        !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                      } text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors`}
+                    >
+                      <div
+                        className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
+                      >
+                        <Settings className="h-4 w-4 text-[#5B8C51]" />
+                        <span className={!isVisuallyExpanded ? 'hidden' : ''}>Sistema</span>
+                      </div>
+                      {isVisuallyExpanded &&
+                        (sistemaFolderOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                        ))}
+                    </button>,
+                  )}
+
+                  {isVisuallyExpanded && sistemaFolderOpen && (
+                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5">
+                      {sistemaNavItems.map((item) => {
+                        const Icon = item.icon
+                        return (
+                          <NavLink
+                            key={item.path}
+                            to={item.path}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{item.name}</span>
+                          </NavLink>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </nav>
+          </div>
+
+          {/* Rodapé da Sidebar: Usuário + Botão de Personalização + Seletor Dark/Claro + Logout */}
+          <div
+            className={`border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#1A2218] ${
+              !isVisuallyExpanded ? 'p-2 space-y-2' : 'p-4 space-y-3'
+            } transition-all`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              {/* Cartão do Usuário Clicável para abrir Personalização */}
+              {renderWithTooltip(
+                formatDisplayName(user) || 'Perfil & Tema',
+                <button
+                  type="button"
+                  onClick={() => setCustomizationModalOpen(true)}
+                  className={`flex items-center ${
+                    !isVisuallyExpanded ? 'justify-center w-full' : 'gap-2.5 min-w-0 flex-1'
+                  } text-left p-1 rounded-xl hover:bg-white/60 dark:hover:bg-[#242D21]/60 transition-colors group`}
+                  title={
+                    isVisuallyExpanded
+                      ? 'Clique para personalizar cores e tema do seu perfil'
+                      : undefined
+                  }
+                >
+                  <div className="relative">
+                    <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] group-hover:border-[#5B8C51] transition-colors">
+                      {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                    <div
+                      className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-[#1A2218] shadow-2xs"
+                      style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                      title="Cor ativa do perfil"
+                    />
+                  </div>
+                  {isVisuallyExpanded && (
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982]">
+                        {formatDisplayName(user)}
+                      </span>
+                      <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                        {user?.email}
+                      </span>
+                    </div>
+                  )}
+                </button>,
+              )}
+
+              {isVisuallyExpanded && (
+                <button
+                  onClick={handleSignOut}
+                  title="Sair do sistema"
+                  className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all shrink-0"
+                  aria-label="Sair"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              )}
             </div>
-          )}
-        </header>
 
-        {/* Conteúdo da Página */}
-        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in">
-          <Outlet />
-        </main>
+            {/* Atalho de Personalização e Alternador Tema Dark / Claro no cartão do usuário */}
+            {isVisuallyExpanded ? (
+              <div className="pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60 flex items-center justify-between gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCustomizationModalOpen(true)}
+                  className="text-[11px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline flex items-center gap-1 py-1"
+                  title="Abrir painel completo de personalização de cores e tema"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                    style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                  />
+                  <span>Cores & Tema</span>
+                </button>
+                <div className="flex items-center p-0.5 rounded-xl bg-white/80 dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMode('light')}
+                    title="Modo Claro"
+                    className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                      mode === 'light'
+                        ? 'bg-[#5B8C51] text-white shadow-2xs'
+                        : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5" />
+                    <span className="text-[10px] pr-0.5">Claro</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('dark')}
+                    title="Modo Escuro"
+                    className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all ${
+                      mode === 'dark'
+                        ? 'bg-[#5B8C51] text-white shadow-2xs'
+                        : 'text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E]'
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5" />
+                    <span className="text-[10px] pr-0.5">Dark</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2 pt-2 border-t border-[#DCE8D6]/60 dark:border-[#2C3629]/60">
+                {renderWithTooltip(
+                  mode === 'light' ? 'Modo Escuro' : 'Modo Claro',
+                  <button
+                    type="button"
+                    onClick={() => setMode(mode === 'light' ? 'dark' : 'light')}
+                    className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:bg-white dark:hover:bg-[#242D21] transition-all"
+                    aria-label="Alternar tema"
+                  >
+                    {mode === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                  </button>,
+                )}
+                {renderWithTooltip(
+                  'Sair do sistema',
+                  <button
+                    onClick={handleSignOut}
+                    className="p-2 rounded-xl text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#C76A5A] dark:hover:text-[#E57373] hover:bg-white dark:hover:bg-[#242D21] transition-all"
+                    aria-label="Sair"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>,
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
 
-        {/* Rodapé Institucional */}
-        <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.95</p>
-        </footer>
+        {/* Modal de Personalização de Cores e Tema do Usuário Logado */}
+        <UserCustomizationModal
+          open={customizationModalOpen}
+          onOpenChange={setCustomizationModalOpen}
+        />
+
+        {/* Modal de Envio de Sugestões e Ideias */}
+        <SuggestionsModal open={suggestionsModalOpen} onOpenChange={setSuggestionsModalOpen} />
+
+        {/* Área Principal de Conteúdo */}
+        <div className={`flex-1 flex flex-col min-w-0 transition-all ${contentPaddingClass}`}>
+          {/* Header Superior Fixo */}
+          <header className="sticky top-0 z-30 bg-white dark:bg-[#121611] shadow-xs border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
+            {/* Linha Principal do Header */}
+            <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                {/* No modo navegação pelo topo em desktop, exibe o logo da empresa no cabeçalho */}
+                {isTopNav ? (
+                  <Link
+                    to="/painel"
+                    className="hidden md:flex items-center gap-2 mr-3 shrink-0 group"
+                    title="MRT Busmar - Ir para o Painel"
+                  >
+                    {(() => {
+                      const logoUrl = getCompanyLogoUrl(companyProfile)
+                      if (logoUrl && !logoFailed) {
+                        return (
+                          <div className="p-1 bg-white rounded-lg shadow-2xs">
+                            <img
+                              src={logoUrl}
+                              alt={companyProfile?.legal_name || 'Logo MRT Busmar'}
+                              onError={() => setLogoFailed(true)}
+                              className="h-9 w-auto max-w-[130px] object-contain bg-white"
+                            />
+                          </div>
+                        )
+                      }
+                      return (
+                        <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
+                          MB
+                        </div>
+                      )
+                    })()}{' '}
+                    <span className="font-serif italic font-bold text-base text-[#1E291B] dark:text-[#F0F6EE]">
+                      {companyProfile?.legal_name || 'MRT Busmar'}
+                    </span>
+                  </Link>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
+                  aria-label="Abrir menu lateral"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                {/* Título exibido no cabeçalho superior (alinhado ao menu hambúrguer, ideia e sino). */}
+                {/* Para a tela de PropostaForm, o título 'Cadastro de proposta' é exibido no cabeçalho conforme solicitado pelo usuário. */}
+                {((!isClienteFormPage &&
+                  !isClientesListPage &&
+                  !isPropostasListPage &&
+                  !isOrdensListPage) ||
+                  isPropostaFormPage) && (
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
+                    <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
+                      {getPageTitle()}
+                    </h2>
+                    {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
+                    <div
+                      id="mrt-header-extra"
+                      className="flex items-center gap-2 empty:hidden flex-wrap"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Atalhos Rápidos */}
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {/* Botão de personalização rápido visível no topo caso esteja em Top Navigation */}
+                {isTopNav && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomizationModalOpen(true)}
+                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] bg-white dark:bg-[#1A2218] hover:bg-[#F4F8F2] dark:hover:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all"
+                    title="Personalizar Cores e Layout"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                      style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                    />
+                    <span>Tema</span>
+                  </button>
+                )}{' '}
+                {/* Ícone de Sugestões e Ideias (Lâmpada) */}
+                <button
+                  type="button"
+                  onClick={() => setSuggestionsModalOpen(true)}
+                  className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
+                  title="Enviar Sugestão ou Ideia para o Sistema"
+                  aria-label="Enviar Sugestão ou Ideia"
+                >
+                  <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
+                  <span className="sr-only">Sugestões e Ideias</span>
+                </button>
+                {/* Sino de Notificações */}
+                <NotificationBell />
+                {!hideGlobalHeaderActions && (
+                  <>
+                    {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
+                      <Link to="/clientes/novo">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-9 px-3 rounded-xl bg-white dark:bg-[#1A2218] border-[#8FB887] dark:border-[#4B5E46] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Novo</span> Cliente
+                        </Button>
+                      </Link>
+                    )}
+
+                    {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
+                      <Link to="/itens/novo">
+                        <Button
+                          size="sm"
+                          className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Novo</span> Produto/Serviço
+                        </Button>
+                      </Link>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Barra de Navegação Horizontal exclusiva do modelo "Navegação pelo Topo" */}
+            {isTopNav && (
+              <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white/95 dark:bg-[#161D15]">
+                {mainNavItems.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      className={({ isActive }) =>
+                        `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                          isActive
+                            ? 'bg-[#5B8C51] text-white shadow-xs font-semibold'
+                            : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37]'
+                        }`
+                      }
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.name}</span>
+                      {item.badge !== undefined && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#C76A5A] text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                    </NavLink>
+                  )
+                })}
+
+                {/* Menus do Sistema em dropdown inline na barra horizontal */}
+                <div className="h-4 w-px bg-[#DCE8D6] dark:border-[#2C3629] mx-1 shrink-0" />
+                {sistemaNavItems.slice(0, 5).map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      className={({ isActive }) =>
+                        `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                          isActive
+                            ? 'bg-[#5B8C51] text-white font-semibold'
+                            : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20]'
+                        }`
+                      }
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.name}</span>
+                    </NavLink>
+                  )
+                })}
+              </div>
+            )}
+          </header>
+
+          {/* Conteúdo da Página */}
+          <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in">
+            <Outlet />
+          </main>
+
+          {/* Rodapé Institucional */}
+          <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.98</p>
+          </footer>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   )
 }
