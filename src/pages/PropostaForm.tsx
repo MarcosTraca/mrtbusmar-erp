@@ -71,6 +71,7 @@ import {
   createServiceProposal,
   updateServiceProposal,
   deleteServiceProposal,
+  cancelServiceProposal,
   formatProposalOfficialNumber,
   parseProposalNumberParts,
   getNextProposalNumber,
@@ -115,6 +116,7 @@ import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { Ban } from 'lucide-react'
 
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
@@ -128,6 +130,7 @@ export default function PropostaForm() {
     canAdd,
     canUpdate: rawCanUpdate,
     canDelete: rawCanDelete,
+    canCancel,
     canViewValues,
     canPrintWithValue,
     canPrintWithoutValue,
@@ -135,10 +138,6 @@ export default function PropostaForm() {
     canViewFiles,
     canDeleteFiles,
   } = useModulePermission('propostas')
-
-  // Se estiver em modo somente-leitura (botão "Ver" da lista), nenhum campo é editável nem ação de salvar/deletar
-  const canUpdate = isReadOnly ? false : rawCanUpdate
-  const canDelete = isReadOnly ? false : rawCanDelete
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -178,6 +177,15 @@ export default function PropostaForm() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // Modal Cancelamento da Proposta
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+
+  // Modal Confirmação de Reenvio para Proposta Cancelada
+  const [resendConfirmDialogOpen, setResendConfirmDialogOpen] = useState(false)
+  const [pendingResendAction, setPendingResendAction] = useState<'whatsapp' | 'email' | null>(null)
+
   // Impressão e Diálogo Pós-Impressão
   const [printHidePrices, setPrintHidePrices] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
@@ -196,6 +204,13 @@ export default function PropostaForm() {
   const [status, setStatus] = useState<ServiceProposalStatus>('rascunho')
   const [commercialStatus, setCommercialStatus] = useState('Em Elaboração')
   const [authorizationStatus, setAuthorizationStatus] = useState('Autorizado à Vista')
+
+  // Se a proposta estiver cancelada, ela é estritamente somente-leitura
+  // Se estiver em modo somente-leitura (botão "Ver" da lista ou proposta cancelada), nenhum campo é editável nem ação de salvar/deletar
+  const isCancelled = status === 'cancelada' || proposalRecord?.status === 'cancelada'
+  const effectiveReadOnly = isReadOnly || isCancelled
+  const canUpdate = effectiveReadOnly ? false : rawCanUpdate
+  const canDelete = effectiveReadOnly ? false : rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
   const [orderResponsible, setOrderResponsible] = useState('')
@@ -1118,9 +1133,53 @@ export default function PropostaForm() {
     }
   }
 
+  // Cancela a proposta atual registrando motivo obrigatório
+  const handleConfirmCancelProposal = async () => {
+    if (!id || id === 'nova' || id === 'novo') return
+    const trimmed = cancelReason.trim()
+    if (!trimmed) {
+      toast({
+        title: 'Motivo obrigatório',
+        description: 'Informe o motivo do cancelamento da proposta.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setCancelling(true)
+    try {
+      const updated = await cancelServiceProposal(id, trimmed)
+      setProposalRecord(updated)
+      setStatus('cancelada')
+      toast({
+        title: 'Proposta cancelada',
+        description: `A proposta ${officialNumber} foi cancelada com sucesso.`,
+      })
+      setCancelModalOpen(false)
+      setCancelReason('')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cancelar',
+        description: err?.message || 'Falha ao cancelar a proposta.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   // Salvar Proposta (Criar ou Atualizar) e tratar aprovação -> gerar OS espelho
   const handleSaveProposal = async (e?: React.FormEvent, bypassValidation = false) => {
     if (e) e.preventDefault()
+
+    if (isCancelled) {
+      toast({
+        title: 'Proposta cancelada',
+        description: 'Proposta cancelada — não é possível alterar ou gerar Ordem de Serviço.',
+        variant: 'destructive',
+      })
+      return
+    }
 
     if (!clientId) {
       toast({
@@ -1152,6 +1211,17 @@ export default function PropostaForm() {
       const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
 
       let generatedOrderInfo: string | null = null
+
+      // Bloqueio rigoroso: se proposta for cancelada, jamais gera OS
+      if (isApprovedStatus && isCancelled) {
+        toast({
+          title: 'Bloqueio de Ordem de Serviço',
+          description: 'Proposta cancelada — não é possível gerar Ordem de Serviço.',
+          variant: 'destructive',
+        })
+        setSaving(false)
+        return
+      }
 
       // Se o status comercial é Aprovada/Aprovado e ainda não tem OS vinculada gerada
       if (isApprovedStatus && !currentRefOrder) {
@@ -1377,16 +1447,8 @@ export default function PropostaForm() {
     }, 250)
   }
 
-  // Envio WhatsApp unificado via dizer "envio_proposta"
-  const handleSendWhatsApp = async () => {
-    if (!id || id === 'nova' || id === 'novo') {
-      toast({
-        title: 'Salve a proposta antes de enviar',
-        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
-        variant: 'destructive',
-      })
-      return
-    }
+  // Execução direta do envio WhatsApp
+  const executeSendWhatsApp = async () => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -1447,16 +1509,8 @@ export default function PropostaForm() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
-  // Envio E-mail unificado via dizer "envio_proposta"
-  const handleSendEmail = async () => {
-    if (!id || id === 'nova' || id === 'novo') {
-      toast({
-        title: 'Salve a proposta antes de enviar',
-        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
-        variant: 'destructive',
-      })
-      return
-    }
+  // Execução direta do envio E-mail
+  const executeSendEmail = async () => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -1515,6 +1569,41 @@ export default function PropostaForm() {
     }).catch(() => null)
 
     window.location.href = mailUrl
+  }
+
+  // Intercepta reenvio se proposta estiver cancelada (alerta de confirmação)
+  const handleSendWhatsApp = async () => {
+    if (!id || id === 'nova' || id === 'novo') {
+      toast({
+        title: 'Salve a proposta antes de enviar',
+        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (isCancelled) {
+      setPendingResendAction('whatsapp')
+      setResendConfirmDialogOpen(true)
+      return
+    }
+    await executeSendWhatsApp()
+  }
+
+  const handleSendEmail = async () => {
+    if (!id || id === 'nova' || id === 'novo') {
+      toast({
+        title: 'Salve a proposta antes de enviar',
+        description: 'É necessário salvar a proposta para gerar o link e efetuar o envio.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (isCancelled) {
+      setPendingResendAction('email')
+      setResendConfirmDialogOpen(true)
+      return
+    }
+    await executeSendEmail()
   }
 
   const reviewUrl = id && id !== 'nova' ? getProposalReviewUrl(id) : ''
@@ -1620,6 +1709,14 @@ export default function PropostaForm() {
                   Cliente: {proposalRecord.client_response}
                 </span>
               )}
+
+              {/* Badge Cancelado */}
+              {(status === 'cancelada' || proposalRecord?.status === 'cancelada') && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
+                  <Ban className="h-3.5 w-3.5" />
+                  Cancelado
+                </span>
+              )}
             </div>
             <p className="text-xs text-[#6E7A68]">
               Ficha técnica ampliada da Proposta de Serviço · MRT Busmar Corte e Dobra RJ
@@ -1700,8 +1797,25 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Salvar (oculto em modo somente-leitura) */}
-            {!isReadOnly && (isEditing ? canUpdate : canAdd) && (
+            {/* Botão Cancelar na barra superior: visível se canCancel e não estiver cancelada (inclusive modo somente-leitura 'Ver') */}
+            {isEditing && canCancel && !isCancelled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCancelReason('')
+                  setCancelModalOpen(true)
+                }}
+                className="h-9 px-3 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                title="Cancelar esta proposta"
+              >
+                <Ban className="h-4 w-4 text-[#C76A5A]" />
+                <span>Cancelar</span>
+              </Button>
+            )}
+
+            {/* Salvar (oculto em modo somente-leitura ou se cancelada) */}
+            {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
                 disabled={saving}
@@ -3420,8 +3534,25 @@ export default function PropostaForm() {
               Voltar para a Lista
             </Button>
 
-            {/* Botão Deletar (oculto se modo somente-leitura ou sem permissão) */}
-            {!isReadOnly && canDelete && isEditing && (
+            {/* Botão Cancelar (visível SOMENTE se canCancel, mesmo em modo somente-leitura 'Ver', e se não estiver já cancelada) */}
+            {isEditing && canCancel && !isCancelled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCancelReason('')
+                  setCancelModalOpen(true)
+                }}
+                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                title="Cancelar proposta"
+              >
+                <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
+                Cancelar Proposta
+              </Button>
+            )}
+
+            {/* Botão Deletar (oculto se modo somente-leitura/cancelada ou sem permissão) */}
+            {!effectiveReadOnly && canDelete && isEditing && (
               <Button
                 type="button"
                 variant="outline"
@@ -3485,7 +3616,7 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {!isReadOnly && (
+            {!effectiveReadOnly && (
               <Button
                 type="submit"
                 disabled={saving}
@@ -3650,6 +3781,116 @@ export default function PropostaForm() {
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
             >
               Sim, Imprimir Sem Valor
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE CANCELAMENTO DA PROPOSTA (MOTIVO OBRIGATÓRIO) */}
+      <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
+              <Ban className="h-5 w-5" />
+              Cancelar Proposta Comercial?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Tem certeza que deseja cancelar a proposta{' '}
+              <strong className="text-[#22301E]">{officialNumber}</strong>? Ela passará para
+              somente-leitura e não poderá gerar Ordem de Serviço.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-2">
+            <Label className="text-xs font-semibold text-[#22301E]">
+              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+            </Label>
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Descreva o motivo do cancelamento da proposta..."
+              className="rounded-xl border-[#DCE8D6] min-h-[95px] text-xs resize-none"
+            />
+            {!cancelReason.trim() && (
+              <p className="text-[11px] text-[#C76A5A]">
+                O motivo é obrigatório para confirmar o cancelamento.
+              </p>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCancelModalOpen(false)
+                setCancelReason('')
+              }}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling || !cancelReason.trim()}
+              onClick={handleConfirmCancelProposal}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-semibold"
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Cancelando...
+                </>
+              ) : (
+                'Cancelar Proposta'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE CONFIRMAÇÃO DE REENVIO DE PROPOSTA CANCELADA */}
+      <Dialog open={resendConfirmDialogOpen} onOpenChange={setResendConfirmDialogOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-lg text-[#B85D19] flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-[#B85D19]" />
+              Proposta Cancelada — Confirmar Envio
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#22301E] pt-1 leading-relaxed">
+              Esta proposta <strong className="font-mono">{officialNumber}</strong> encontra-se{' '}
+              <strong className="text-[#C76A5A]">CANCELADA</strong> no sistema. Deseja realmente
+              enviá-la ao cliente via {pendingResendAction === 'whatsapp' ? 'WhatsApp' : 'E-mail'}?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setResendConfirmDialogOpen(false)
+                setPendingResendAction(null)
+              }}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              onClick={async () => {
+                const action = pendingResendAction
+                setResendConfirmDialogOpen(false)
+                setPendingResendAction(null)
+                if (action === 'whatsapp') {
+                  await executeSendWhatsApp()
+                } else if (action === 'email') {
+                  await executeSendEmail()
+                }
+              }}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+            >
+              Sim, Enviar Mesmo Assim
             </Button>
           </DialogFooter>
         </DialogContent>

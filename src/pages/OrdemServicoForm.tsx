@@ -46,6 +46,7 @@ import {
   createServiceOrder,
   updateServiceOrder,
   deleteServiceOrder,
+  cancelServiceOrder,
   getNextServiceOrderNumber,
   formatOrderOfficialNumber,
   buildOrderFinishedWhatsAppUrl,
@@ -84,6 +85,7 @@ import {
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { createNotification } from '@/services/notifications'
+import { Ban } from 'lucide-react'
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
@@ -92,8 +94,9 @@ export function OrdemServicoForm() {
   const { user } = useAuth()
   const {
     canAdd,
-    canUpdate,
-    canDelete,
+    canUpdate: rawCanUpdate,
+    canDelete: rawCanDelete,
+    canCancel,
     canViewValues,
     canPrintWithValue,
     canPrintWithoutValue,
@@ -109,6 +112,11 @@ export function OrdemServicoForm() {
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+
+  // Modal Cancelamento da OS (motivo obrigatório)
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
 
   // Modal de Notificação ao Finalizar OS
   const [finishNotificationModalOpen, setFinishNotificationModalOpen] = useState(false)
@@ -139,6 +147,11 @@ export function OrdemServicoForm() {
   const [clientId, setClientId] = useState<string>('')
   const [status, setStatus] = useState<ServiceOrderStatus>('aberta')
   const [commercialStatus, setCommercialStatus] = useState<string>('Em Produção')
+
+  // Se a OS estiver cancelada, fica em modo somente-leitura definitivo (sem editar nem excluir)
+  const isCancelled = status === 'cancelada' || orderRecord?.status === 'cancelada'
+  const canUpdate = isCancelled ? false : rawCanUpdate
+  const canDelete = isCancelled ? false : rawCanDelete
   const [serviceType, setServiceType] = useState<string>('Corte e Dobra')
   const [refProposalNumber, setRefProposalNumber] = useState<string>('')
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().slice(0, 10))
@@ -536,9 +549,53 @@ export function OrdemServicoForm() {
     }
   }
 
+  // Cancela a OS registrando motivo obrigatório
+  const handleConfirmCancelOrder = async () => {
+    if (!id || id === 'novo') return
+    const trimmed = cancelReason.trim()
+    if (!trimmed) {
+      toast({
+        title: 'Motivo obrigatório',
+        description: 'Informe o motivo do cancelamento da ordem de serviço.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setCancelling(true)
+    try {
+      const updated = await cancelServiceOrder(id, trimmed)
+      setOrderRecord(updated)
+      setStatus('cancelada')
+      toast({
+        title: 'Ordem de Serviço cancelada',
+        description: `A ordem ${officialNumber} foi cancelada com sucesso.`,
+      })
+      setCancelModalOpen(false)
+      setCancelReason('')
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cancelar OS',
+        description: err?.message || 'Falha ao cancelar a ordem de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   // Salvar OS (Criar ou Atualizar)
   const handleSaveOrder = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+
+    if (isCancelled) {
+      toast({
+        title: 'Ordem cancelada',
+        description: 'Ordem de serviço cancelada — não é possível editar.',
+        variant: 'destructive',
+      })
+      return
+    }
 
     if (!clientId) {
       toast({
@@ -734,13 +791,21 @@ export function OrdemServicoForm() {
                 <Tag className="h-3 w-3 text-[#5B8C51]" />
                 {commercialStatus}
               </span>
+
+              {/* Badge Cancelado */}
+              {isCancelled && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
+                  <X className="h-3.5 w-3.5 stroke-[2.5]" />
+                  Cancelado
+                </span>
+              )}
             </div>
             <p className="text-xs text-[#6E7A68]">
               Ficha técnica da Ordem de Serviço (OS) · MRT Busmar Corte e Dobra RJ
             </p>
           </div>
 
-          {/* Botões de Ação no Topo: Imprimir c/ valor, Imprimir s/ valor, Salvar */}
+          {/* Botões de Ação no Topo: Imprimir c/ valor, Imprimir s/ valor, Cancelar, Salvar */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
             {canPrintWithValue && canViewValues && (
               <Button
@@ -764,7 +829,23 @@ export function OrdemServicoForm() {
                 Imprimir s/ valor
               </Button>
             )}
-            {(isEditing ? canUpdate : canAdd) && (
+            {/* Botão Cancelar: visível se canCancel e não estiver já cancelada */}
+            {isEditing && canCancel && !isCancelled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCancelReason('')
+                  setCancelModalOpen(true)
+                }}
+                className="h-9 px-3 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                title="Cancelar Ordem de Serviço"
+              >
+                <Ban className="h-4 w-4 text-[#C76A5A]" />
+                <span>Cancelar</span>
+              </Button>
+            )}
+            {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
                 disabled={saving}
@@ -1810,7 +1891,25 @@ export function OrdemServicoForm() {
               Voltar para a Lista
             </Button>
 
-            {isEditing && (
+            {/* Botão Cancelar OS (visível somente se canCancel e OS não estiver cancelada) */}
+            {isEditing && canCancel && !isCancelled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCancelReason('')
+                  setCancelModalOpen(true)
+                }}
+                className="rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                title="Cancelar Ordem de Serviço"
+              >
+                <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
+                Cancelar OS
+              </Button>
+            )}
+
+            {/* Botão Deletar OS (oculto se cancelada ou sem permissão) */}
+            {!isCancelled && canDelete && isEditing && (
               <Button
                 type="button"
                 variant="outline"
@@ -1844,23 +1943,25 @@ export function OrdemServicoForm() {
               Imprimir s/ valor
             </Button>
 
-            <Button
-              type="submit"
-              disabled={saving}
-              className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-            >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Salvando...
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Salvar Ordem de Serviço
-                </>
-              )}
-            </Button>
+            {!isCancelled && (
+              <Button
+                type="submit"
+                disabled={saving}
+                className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Salvar Ordem de Serviço
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </form>
@@ -2123,6 +2224,70 @@ export function OrdemServicoForm() {
               className="rounded-xl border-[#DCE8D6]"
             >
               Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE CANCELAMENTO DA ORDEM DE SERVIÇO (MOTIVO OBRIGATÓRIO) */}
+      <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
+              <Ban className="h-5 w-5 text-[#C76A5A]" />
+              Cancelar Ordem de Serviço?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Tem certeza que deseja cancelar a OS{' '}
+              <strong className="text-[#22301E]">{officialNumber}</strong>? Ela passará para
+              somente-leitura definitiva e o motivo será gravado no histórico.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-2">
+            <Label className="text-xs font-semibold text-[#22301E]">
+              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+            </Label>
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Descreva o motivo pelo qual a OS está sendo cancelada..."
+              className="rounded-xl border-[#DCE8D6] min-h-[95px] text-xs resize-none"
+            />
+            {!cancelReason.trim() && (
+              <p className="text-[11px] text-[#C76A5A]">
+                O motivo é obrigatório para confirmar o cancelamento.
+              </p>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCancelModalOpen(false)
+                setCancelReason('')
+              }}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling || !cancelReason.trim()}
+              onClick={handleConfirmCancelOrder}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-semibold"
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Cancelando...
+                </>
+              ) : (
+                'Cancelar Ordem de Serviço'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

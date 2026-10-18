@@ -43,11 +43,13 @@ import {
   createServiceOrder,
   updateServiceOrder,
   deleteServiceOrder,
+  cancelServiceOrder,
   parseOrderItems,
   type ServiceOrderModel,
   type ServiceOrderStatus,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
+import { Ban, X } from 'lucide-react'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
 import { useAuth } from '@/hooks/use-auth'
@@ -60,7 +62,8 @@ export default function OrdensServico() {
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { canAdd, canUpdate, canDelete, canViewValues } = useModulePermission('ordens_servico')
+  const { canAdd, canUpdate, canDelete, canCancel, canViewValues } =
+    useModulePermission('ordens_servico')
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -94,6 +97,12 @@ export default function OrdensServico() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [orderToDelete, setOrderToDelete] = useState<ServiceOrderModel | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Modal Cancelamento
+  const [cancelModalOpen, setCancelModalOpen] = useState(false)
+  const [orderToCancel, setOrderToCancel] = useState<ServiceOrderModel | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
   const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
   const loadData = async () => {
@@ -245,6 +254,46 @@ export default function OrdensServico() {
     }
   }
 
+  const confirmCancel = (order: ServiceOrderModel) => {
+    setOrderToCancel(order)
+    setCancelReason('')
+    setCancelModalOpen(true)
+  }
+
+  const handleCancelOrder = async () => {
+    if (!orderToCancel) return
+    const trimmed = cancelReason.trim()
+    if (!trimmed) {
+      toast({
+        title: 'Motivo obrigatório',
+        description: 'Informe o motivo do cancelamento da ordem de serviço.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setCancelling(true)
+    try {
+      await cancelServiceOrder(orderToCancel.id, trimmed)
+      toast({
+        title: 'Ordem de serviço cancelada',
+        description: `A ordem ${orderToCancel.number} foi cancelada com sucesso.`,
+      })
+      setCancelModalOpen(false)
+      setOrderToCancel(null)
+      setCancelReason('')
+      loadData()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao cancelar',
+        description: err?.message || 'Falha ao cancelar a ordem de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   const confirmDelete = (order: ServiceOrderModel) => {
     setOrderToDelete(order)
     setDeleteModalOpen(true)
@@ -302,7 +351,7 @@ export default function OrdensServico() {
       case 'cancelada':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
-            Cancelada
+            <X className="h-3 w-3 stroke-[2.5]" /> Cancelado
           </span>
         )
     }
@@ -499,13 +548,27 @@ export default function OrdensServico() {
 
                     <td className="py-4 px-6 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Botão Cancelar na listagem: visível se canCancel e ordem não estiver cancelada */}
+                        {canCancel && ord.status !== 'cancelada' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => confirmCancel(ord)}
+                            className="h-8 px-2 rounded-lg border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] font-semibold text-[11px] flex items-center gap-1"
+                            title="Cancelar Ordem de Serviço"
+                          >
+                            <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
+                            Cancelar
+                          </Button>
+                        )}
+
                         {canUpdate && (
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditModal(ord)}
                             className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
-                            title="Editar"
+                            title={ord.status === 'cancelada' ? 'Visualizar' : 'Editar'}
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </Button>
@@ -804,6 +867,71 @@ export default function OrdensServico() {
           setFormClientId(newClient.id)
         }}
       />
+
+      {/* Modal Cancelamento da OS (motivo obrigatório) */}
+      <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+              <Ban className="h-5 w-5 text-[#C76A5A]" />
+              Cancelar Ordem de Serviço
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Tem certeza que deseja cancelar a ordem de serviço{' '}
+              <strong className="text-[#22301E]">{orderToCancel?.number}</strong>? Ela passará para
+              somente-leitura definitiva e o motivo será gravado no histórico.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-2">
+            <Label className="text-xs font-semibold text-[#22301E]">
+              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+            </Label>
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Descreva o motivo pelo qual a OS está sendo cancelada..."
+              className="rounded-xl border-[#DCE8D6] min-h-[90px] text-xs resize-none"
+            />
+            {!cancelReason.trim() && (
+              <p className="text-[11px] text-[#C76A5A]">
+                O motivo é obrigatório para confirmar o cancelamento.
+              </p>
+            )}
+          </div>
+
+          <DialogFooter className="pt-2 gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCancelModalOpen(false)
+                setOrderToCancel(null)
+                setCancelReason('')
+              }}
+              className="h-9 rounded-xl border-[#DCE8D6]"
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelling || !cancelReason.trim()}
+              onClick={handleCancelOrder}
+              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244] text-white"
+            >
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Cancelando...
+                </>
+              ) : (
+                'Cancelar Ordem de Serviço'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

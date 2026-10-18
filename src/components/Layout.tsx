@@ -131,9 +131,9 @@ export default function Layout() {
 
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
-    if (!userPermissions) return true
+    if (!userPermissions) return false
     const mod = userPermissions.modules[key]
-    if (!mod) return true
+    if (!mod) return false
     return Boolean(mod.visible_in_sidebar)
   }
 
@@ -141,7 +141,14 @@ export default function Layout() {
   const mainNavItems = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
-    { key: 'financeiro', name: 'Financeiro', path: '/financeiro', icon: DollarSign },
+    {
+      key: 'financeiro',
+      name: 'Financeiro',
+      path: '/financeiro',
+      icon: DollarSign,
+      // Se tiver permissão em financeiro OU analise_credito, o menu pai Financeiro deve ser considerado
+      visible: isMenuVisible('financeiro') || isMenuVisible('analise_credito'),
+    },
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
@@ -154,7 +161,7 @@ export default function Layout() {
       icon: LifeBuoy,
       badge: pendingWebdeskCount > 0 ? pendingWebdeskCount : undefined,
     },
-  ].filter((item) => isMenuVisible(item.key))
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
   // Pasta Sistema (itens administrativos agrupados)
   // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema
@@ -428,36 +435,40 @@ export default function Layout() {
                     {/* Subitens / Pasta Financeiro */}
                     {!isCompactSidebar && financeiroFolderOpen && (
                       <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
-                        <NavLink
-                          to="/financeiro"
-                          end
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                              isActive
-                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                            }`
-                          }
-                        >
-                          <DollarSign className="h-3.5 w-3.5 shrink-0" />
-                          <span>Contas & Caixa</span>
-                        </NavLink>
+                        {isMenuVisible('financeiro') && (
+                          <NavLink
+                            to="/financeiro"
+                            end
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <DollarSign className="h-3.5 w-3.5 shrink-0" />
+                            <span>Contas & Caixa</span>
+                          </NavLink>
+                        )}
 
-                        <NavLink
-                          to="/financeiro/analise-credito"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                              isActive
-                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                            }`
-                          }
-                        >
-                          <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                          <span>Análise de Crédito</span>
-                        </NavLink>
+                        {isMenuVisible('analise_credito') && (
+                          <NavLink
+                            to="/financeiro/analise-credito"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                isActive
+                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                              }`
+                            }
+                          >
+                            <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                            <span>Análise de Crédito</span>
+                          </NavLink>
+                        )}
                       </div>
                     )}
                   </div>
@@ -497,62 +508,64 @@ export default function Layout() {
               )
             })}
 
-            {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) */}
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setSistemaFolderOpen(!sistemaFolderOpen)}
-                title={isCompactSidebar ? 'Módulo Sistema' : undefined}
-                className={`w-full flex items-center ${
-                  isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                } text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors`}
-              >
-                <div
-                  className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-2'}`}
+            {/* PASTA SISTEMA (Grupo colapsável contendo cadastros administrativos) — só exibe se houver subitens permitidos */}
+            {sistemaNavItems.length > 0 && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSistemaFolderOpen(!sistemaFolderOpen)}
+                  title={isCompactSidebar ? 'Módulo Sistema' : undefined}
+                  className={`w-full flex items-center ${
+                    isCompactSidebar ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                  } text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors`}
                 >
-                  <Settings className="h-4 w-4 text-[#5B8C51]" />
-                  <span className={isCompactSidebar ? 'hidden' : ''}>Sistema</span>
-                </div>
-                {!isCompactSidebar &&
-                  (sistemaFolderOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
-                  ))}
-              </button>
+                  <div
+                    className={`flex items-center ${isCompactSidebar ? 'justify-center' : 'gap-2'}`}
+                  >
+                    <Settings className="h-4 w-4 text-[#5B8C51]" />
+                    <span className={isCompactSidebar ? 'hidden' : ''}>Sistema</span>
+                  </div>
+                  {!isCompactSidebar &&
+                    (sistemaFolderOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                    ))}
+                </button>
 
-              {sistemaFolderOpen && (
-                <div
-                  className={`${isCompactSidebar ? 'space-y-1 pt-1' : 'pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5'}`}
-                >
-                  {sistemaNavItems.map((item) => {
-                    const Icon = item.icon
-                    return (
-                      <NavLink
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setMobileMenuOpen(false)}
-                        title={isCompactSidebar ? item.name : undefined}
-                        className={({ isActive }) =>
-                          `flex items-center ${
-                            isCompactSidebar ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'
-                          } rounded-lg text-xs font-medium transition-all ${
-                            isActive
-                              ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                              : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                          }`
-                        }
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className={`truncate ${isCompactSidebar ? 'hidden' : ''}`}>
-                          {item.name}
-                        </span>
-                      </NavLink>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
+                {sistemaFolderOpen && (
+                  <div
+                    className={`${isCompactSidebar ? 'space-y-1 pt-1' : 'pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5'}`}
+                  >
+                    {sistemaNavItems.map((item) => {
+                      const Icon = item.icon
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={item.path}
+                          onClick={() => setMobileMenuOpen(false)}
+                          title={isCompactSidebar ? item.name : undefined}
+                          className={({ isActive }) =>
+                            `flex items-center ${
+                              isCompactSidebar ? 'justify-center p-2' : 'gap-2.5 px-3 py-1.5'
+                            } rounded-lg text-xs font-medium transition-all ${
+                              isActive
+                                ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                            }`
+                          }
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span className={`truncate ${isCompactSidebar ? 'hidden' : ''}`}>
+                            {item.name}
+                          </span>
+                        </NavLink>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
         </div>
 
@@ -861,7 +874,7 @@ export default function Layout() {
 
         {/* Rodapé Institucional */}
         <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.83</p>
+          <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.86</p>
         </footer>
       </div>
     </div>
