@@ -2434,16 +2434,13 @@ export default function PropostaForm() {
                 <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
                   Data de Emissão *
                 </Label>
-                <div className="relative">
-                  <Input
-                    id="issue_date"
-                    type="date"
-                    value={issueDate}
-                    onChange={(e) => handleIssueDateChange(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
-                  />
-                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
-                </div>
+                <Input
+                  id="issue_date"
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) => handleIssueDateChange(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+                />
               </div>
             </div>
 
@@ -2573,16 +2570,13 @@ export default function PropostaForm() {
                 <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
                   Validade da Proposta
                 </Label>
-                <div className="relative">
-                  <Input
-                    id="valid_until"
-                    type="date"
-                    value={validUntil}
-                    onChange={(e) => setValidUntil(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
-                  />
-                  <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
-                </div>
+                <Input
+                  id="valid_until"
+                  type="date"
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+                />
               </div>
 
               {/* Status Comercial (alimentado pela pasta Status Comercial) */}
@@ -3162,7 +3156,7 @@ export default function PropostaForm() {
                                       >
                                         <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
                                           <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
-                                            Tipos de Serviço (Máx. 3 por linha)
+                                            Tipos de Serviço
                                           </span>
                                           <Link
                                             to="/tipos-producao"
@@ -3172,7 +3166,7 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        <div className="grid grid-cols-3 gap-1.5">
+                                        <div className="grid grid-cols-4 gap-1.5 !grid-cols-4">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
                                               .split(';')
@@ -3385,8 +3379,8 @@ export default function PropostaForm() {
                     return acc + (Number(comp.serviceValues?.[sName]) || 0)
                   }, 0)
                   const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
-                  const itemProposalSubtotal = Number(item.subtotal) || 0
-                  const hasDifference = Math.abs(itemTotalCalculated - itemProposalSubtotal) > 0.01
+                  const itemUnitPrice = Number(item.unitPrice) || 0
+                  const hasUnitPriceMismatch = Math.abs(itemTotalCalculated - itemUnitPrice) > 0.01
 
                   // Bloco expandido se o item individual estiver expandido OU o toggle geral hideServicesList for falso
                   const isItemExpanded = Boolean(expandedItems[itemIdx]) || !hideServicesList
@@ -3477,10 +3471,19 @@ export default function PropostaForm() {
                                 >
                                   {isItemExpanded ? 'Ocultar Valores' : 'Exibir Valores'}
                                 </button>
-                                <span className="text-[10px] text-[#64748B]">Subtotal:</span>
+                                <span className="text-[10px] text-[#64748B]">Valor Unitário:</span>
                                 <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
-                                  {formatCurrencyBRL(itemProposalSubtotal)}
+                                  {formatCurrencyBRL(itemUnitPrice)}
                                 </span>
+                                {hasUnitPriceMismatch && (
+                                  <span
+                                    className="text-[10px] text-[#B91C1C] bg-[#FEF2F2] px-1.5 py-0.5 rounded font-medium border border-[#FCA5A5]"
+                                    title="A soma da composição (serviços + material) diverge do valor unitário do item"
+                                  >
+                                    Dif. Unit.:{' '}
+                                    {formatCurrencyBRL(itemTotalCalculated - itemUnitPrice)}
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -3577,17 +3580,6 @@ export default function PropostaForm() {
                                     </strong>
                                     )
                                   </span>
-                                  {hasDifference && (
-                                    <span
-                                      className="text-[10px] text-[#B45309] bg-[#FEF3C7] px-1.5 py-0.5 rounded font-semibold border border-[#FDE68A]"
-                                      title="Diferença em relação ao subtotal do item"
-                                    >
-                                      Dif:{' '}
-                                      {formatCurrencyBRL(
-                                        itemTotalCalculated - itemProposalSubtotal,
-                                      )}
-                                    </span>
-                                  )}
                                 </div>
                                 <div className="font-mono font-extrabold text-xs text-[#0F172A]">
                                   Total do(s) serviço(s):{' '}

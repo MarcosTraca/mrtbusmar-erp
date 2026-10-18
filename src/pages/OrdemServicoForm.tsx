@@ -1031,16 +1031,13 @@ export function OrdemServicoForm() {
               <Label htmlFor="order_issue_date" className="text-xs font-semibold text-[#22301E]">
                 Data de Emissão *
               </Label>
-              <div className="relative">
-                <Input
-                  id="order_issue_date"
-                  type="date"
-                  value={issueDate}
-                  onChange={(e) => handleIssueDateChange(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs pr-9 font-medium"
-                />
-                <Calendar className="h-4 w-4 text-[#8FB887] absolute right-3 top-3.5 pointer-events-none" />
-              </div>
+              <Input
+                id="order_issue_date"
+                type="date"
+                value={issueDate}
+                onChange={(e) => handleIssueDateChange(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+              />
             </div>
           </div>
 
