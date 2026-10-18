@@ -572,11 +572,11 @@ export function PropostaServicoModal({
                 />
               </div>
 
-              {/* Situação de Liberação com Badges coloridas (substituindo Tipo de Produção na Linha 2) */}
+              {/* Condição de Faturamento com Badges coloridas (substituindo Tipo de Produção na Linha 2) */}
               <div className="md:col-span-4 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-[11px] font-semibold text-[#445240]">
-                    Situação de Liberação
+                    Condição de Faturamento
                   </Label>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${

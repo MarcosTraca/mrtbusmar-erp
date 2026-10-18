@@ -556,7 +556,12 @@ export default function PropostasServico() {
                   <th className="py-4 px-6 font-semibold">Nº da Proposta</th>
                   <th className="py-4 px-4 font-semibold">Cliente</th>
                   <th className="py-4 px-4 font-semibold">Data</th>
-                  <th className="py-4 px-4 font-semibold">Status</th>
+                  <th
+                    className="py-4 px-4 font-semibold"
+                    title="Status Comercial e Condição de Faturamento"
+                  >
+                    Status / Faturamento
+                  </th>
                   <th className="py-4 px-4 font-semibold text-right">Valor</th>
                   <th className="py-4 px-6 font-semibold text-right">Ações</th>
                 </tr>
@@ -623,12 +628,15 @@ export default function PropostasServico() {
                       </div>
                     </td>
 
-                    {/* 4. Status */}
+                    {/* 4. Status & Condição de Faturamento */}
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1 items-start">
                         {getStatusBadge(prop.status)}
                         {prop.authorization_status && (
-                          <span className="text-[9.5px] text-[#6E7A68]">
+                          <span
+                            className="text-[9.5px] text-[#6E7A68]"
+                            title={`Condição de Faturamento: ${prop.authorization_status}`}
+                          >
                             {prop.authorization_status}
                           </span>
                         )}

@@ -504,9 +504,19 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1">
               Condições Comerciais e Pagamento
             </h3>
-            <p className="text-[10px] text-gray-700 mb-1.5">
-              <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-700 mb-1.5">
+              <p>
+                <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
+              </p>
+              {proposal.authorization_status && (
+                <p>
+                  <strong>Condição de Faturamento:</strong>{' '}
+                  <span className="font-semibold text-[#2E7D32]">
+                    {proposal.authorization_status}
+                  </span>
+                </p>
+              )}
+            </div>
             {installments.length > 0 && (
               <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
                 <table className="w-full text-left text-[10px] border-collapse">
