@@ -37,6 +37,7 @@ import {
   AlertTriangle,
   Edit,
   Paperclip,
+  Search,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -282,6 +283,9 @@ export default function PropostaForm() {
     const combined = Array.from(new Set([...defaults, ...custom]))
     return combined.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
   }, [productionTypesList])
+
+  // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)
+  const [serviceTypeSearchTerms, setServiceTypeSearchTerms] = useState<Record<number, string>>({})
 
   // Helper para alternar tipo de serviço em um item específico
   const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
@@ -3052,9 +3056,9 @@ export default function PropostaForm() {
                   <thead>
                     <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                       <th className="py-3.5 px-3 w-12 text-center">Item</th>
-                      <th className="py-3.5 px-4 w-[40%]">Descrição do Item / Serviço</th>
-                      <th className="py-3.5 px-2.5 w-28 text-center">Código</th>
-                      <th className="py-3.5 px-3 w-[14%] text-center">Quantidade</th>
+                      <th className="py-3.5 px-4 w-[36%]">Descrição do Item / Serviço</th>
+                      <th className="py-3.5 px-3 w-36 text-center">Código</th>
+                      <th className="py-3.5 px-3 w-[13%] text-center">Quantidade</th>
                       <th className="py-3.5 px-3 w-[15%] text-right">Valor Unitário</th>
                       <th className="py-3.5 px-3 w-[15%] text-right">Subtotal</th>
                       <th className="py-3.5 px-3 w-12 text-center"></th>
@@ -3097,16 +3101,34 @@ export default function PropostaForm() {
                                 </div>
 
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2">
-                                  {/* Textarea redimensionável (ajustável horizontal e verticalmente, limite de 20 linhas) */}
+                                  {/* Textarea reativa com auto-expansão ao digitar até no máximo 20 linhas e scroll */}
                                   <div className="flex-1 min-w-0">
                                     <Textarea
                                       placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
                                       value={item.description || ''}
-                                      onChange={(e) =>
+                                      onChange={(e) => {
                                         handleUpdateItem(index, 'description', e.target.value)
-                                      }
+                                        // Auto-expansão reativa conforme o usuário digita
+                                        const el = e.target
+                                        el.style.height = 'auto'
+                                        const maxHeight = 20 * 22 + 16 // 20 linhas line-height ~22px + padding
+                                        el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
+                                      }}
+                                      onInput={(e) => {
+                                        const el = e.currentTarget
+                                        el.style.height = 'auto'
+                                        const maxHeight = 20 * 22 + 16
+                                        el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
+                                      }}
+                                      ref={(el) => {
+                                        if (el) {
+                                          el.style.height = 'auto'
+                                          const maxHeight = 20 * 22 + 16
+                                          el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
+                                        }
+                                      }}
                                       rows={2}
-                                      className="min-h-[52px] min-w-full max-w-full max-h-[440px] resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both] overflow-y-auto leading-relaxed"
+                                      className="min-h-[52px] min-w-full max-w-full max-h-[456px] resize-y rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 overflow-y-auto leading-relaxed transition-[height] duration-75"
                                       style={{ maxHeight: 'calc(20 * 1.5em + 1.25rem)' }}
                                     />
                                   </div>
@@ -3157,11 +3179,12 @@ export default function PropostaForm() {
                                         </Button>
                                       </PopoverTrigger>
                                       <PopoverContent
-                                        className="w-[min(94vw,740px)] p-2.5 rounded-2xl border-[#DCE8D6] shadow-xl max-h-80 overflow-y-auto overflow-x-auto z-50 bg-white"
+                                        className="w-[min(94vw,740px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl max-h-96 overflow-y-auto overflow-x-auto z-50 bg-white"
                                         align="end"
                                       >
                                         <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
-                                          <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
+                                          <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                            <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
                                             Tipos de Serviço (até 4 por linha)
                                           </span>
                                           <Link
@@ -3172,41 +3195,95 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
-                                          {availableServiceTypeNames.map((svcName) => {
-                                            const descTypes = (item.description || '')
-                                              .split(';')
-                                              .map((s) => s.trim().toLowerCase())
-                                              .filter(Boolean)
-                                            const isChecked = descTypes.includes(
-                                              svcName.trim().toLowerCase(),
-                                            )
-                                            return (
-                                              <label
-                                                key={svcName}
-                                                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
-                                                  isChecked
-                                                    ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
-                                                    : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
-                                                }`}
+
+                                        {/* Campo de pesquisa dentro do card com ícone de lupa */}
+                                        <div className="mb-2.5 px-0.5">
+                                          <div className="relative">
+                                            <Search className="h-3.5 w-3.5 text-[#6E7A68] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <Input
+                                              type="text"
+                                              placeholder="Buscar tipo de serviço..."
+                                              value={serviceTypeSearchTerms[index] || ''}
+                                              onChange={(e) =>
+                                                setServiceTypeSearchTerms((prev) => ({
+                                                  ...prev,
+                                                  [index]: e.target.value,
+                                                }))
+                                              }
+                                              className="h-8 pl-8 pr-7 text-xs rounded-lg border-[#DCE8D6] bg-[#FCFDFC] focus:bg-white"
+                                            />
+                                            {serviceTypeSearchTerms[index] && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setServiceTypeSearchTerms((prev) => ({
+                                                    ...prev,
+                                                    [index]: '',
+                                                  }))
+                                                }
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
                                               >
-                                                <Checkbox
-                                                  checked={isChecked}
-                                                  onCheckedChange={() =>
-                                                    handleToggleItemServiceType(index, svcName)
-                                                  }
-                                                  className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
-                                                />
-                                                <span
-                                                  className="truncate text-[11px] whitespace-nowrap"
-                                                  title={svcName}
-                                                >
-                                                  {svcName}
-                                                </span>
-                                              </label>
-                                            )
-                                          })}
+                                                <X className="h-3 w-3" />
+                                              </button>
+                                            )}
+                                          </div>
                                         </div>
+
+                                        {(() => {
+                                          const term = (serviceTypeSearchTerms[index] || '')
+                                            .trim()
+                                            .toLowerCase()
+                                          const filteredTypes = availableServiceTypeNames.filter(
+                                            (s) => !term || s.toLowerCase().includes(term),
+                                          )
+
+                                          if (filteredTypes.length === 0) {
+                                            return (
+                                              <div className="py-6 px-3 text-center text-xs text-[#6E7A68] bg-[#F8FAF7] rounded-xl border border-dashed border-[#DCE8D6]">
+                                                Nenhum serviço encontrado para "
+                                                {serviceTypeSearchTerms[index]}".
+                                              </div>
+                                            )
+                                          }
+
+                                          return (
+                                            <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
+                                              {filteredTypes.map((svcName) => {
+                                                const descTypes = (item.description || '')
+                                                  .split(';')
+                                                  .map((s) => s.trim().toLowerCase())
+                                                  .filter(Boolean)
+                                                const isChecked = descTypes.includes(
+                                                  svcName.trim().toLowerCase(),
+                                                )
+                                                return (
+                                                  <label
+                                                    key={svcName}
+                                                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
+                                                      isChecked
+                                                        ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
+                                                        : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
+                                                    }`}
+                                                  >
+                                                    <Checkbox
+                                                      checked={isChecked}
+                                                      onCheckedChange={() =>
+                                                        handleToggleItemServiceType(index, svcName)
+                                                      }
+                                                      className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
+                                                    />
+                                                    <span
+                                                      className="truncate text-[11px] whitespace-nowrap"
+                                                      title={svcName}
+                                                    >
+                                                      {svcName}
+                                                    </span>
+                                                  </label>
+                                                )
+                                              })}
+                                            </div>
+                                          )
+                                        })()}
                                       </PopoverContent>
                                     </Popover>
                                   </div>

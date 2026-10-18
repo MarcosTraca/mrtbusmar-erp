@@ -79,22 +79,25 @@ export function parseCurrencyInput(value: string | number | undefined | null): n
   const trimmed = String(value).trim()
   if (!trimmed) return 0
 
-  // Se já for numérico puro (ex: "1500" ou "1500.5")
+  // Remove caracteres alfabéticos e de formatação (ex: "R$", espaços, etc.) mantendo números, separadores e sinal
+  const clean = trimmed.replace(/[^\d.,-]/g, '')
+  if (!clean) return 0
+
   // Caso tenha ponto e vírgula, ex: "1.250,50" -> tira ponto de milhar e substitui vírgula por ponto
-  if (trimmed.includes(',') && trimmed.includes('.')) {
-    const sanitized = trimmed.replace(/\./g, '').replace(',', '.')
+  if (clean.includes(',') && clean.includes('.')) {
+    const sanitized = clean.replace(/\./g, '').replace(',', '.')
     const parsed = parseFloat(sanitized)
     return isNaN(parsed) ? 0 : parsed
   }
 
   // Se só tiver vírgula, ex: "1250,50" -> troca por "."
-  if (trimmed.includes(',')) {
-    const sanitized = trimmed.replace(',', '.')
+  if (clean.includes(',')) {
+    const sanitized = clean.replace(',', '.')
     const parsed = parseFloat(sanitized)
     return isNaN(parsed) ? 0 : parsed
   }
 
-  const parsed = parseFloat(trimmed)
+  const parsed = parseFloat(clean)
   return isNaN(parsed) ? 0 : parsed
 }
 
