@@ -2446,7 +2446,7 @@ export default function PropostaForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               {/* Ref. OS nº com botão "Abrir OS" (campo somente-leitura) */}
-              <div className="md:col-span-6 space-y-1.5">
+              <div className="md:col-span-12 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
                     Ref. OS nº
@@ -2504,7 +2504,10 @@ export default function PropostaForm() {
                   Preenchido automaticamente ao gerar OS ou vincular.
                 </p>
               </div>
+            </div>
 
+            {/* Linha: Prazo de Execução à ESQUERDA e Validade da Proposta à DIREITA */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               {/* Prazo de Execução com default "02 a 04 dias úteis" */}
               <div className="md:col-span-6 space-y-1.5">
                 <Label htmlFor="exec_deadline" className="text-xs font-semibold text-[#22301E]">
@@ -2520,11 +2523,9 @@ export default function PropostaForm() {
                 />
                 <p className="text-[10px] text-[#6E7A68]">Padrão: 02 a 04 dias úteis (editável)</p>
               </div>
-            </div>
 
-            {/* Linha: Validade da Proposta (logo abaixo do Prazo de Execução) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              <div className="md:col-span-6 md:col-start-7 space-y-1.5">
+              {/* Validade da Proposta ao lado direito */}
+              <div className="md:col-span-6 space-y-1.5">
                 <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
                   Validade da Proposta
                 </Label>
@@ -3096,7 +3097,7 @@ export default function PropostaForm() {
                                 </div>
 
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2">
-                                  {/* Textarea redimensionável */}
+                                  {/* Textarea redimensionável (ajustável horizontal e verticalmente, limite de 20 linhas) */}
                                   <div className="flex-1 min-w-0">
                                     <Textarea
                                       placeholder="Descreva os serviços a serem prestados neste item (corte laser, espessura, dobra cnc, chanfro, furação, solda, acabamento etc.)..."
@@ -3105,7 +3106,8 @@ export default function PropostaForm() {
                                         handleUpdateItem(index, 'description', e.target.value)
                                       }
                                       rows={2}
-                                      className="min-h-[52px] min-w-full max-w-full resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both]"
+                                      className="min-h-[52px] min-w-full max-w-full max-h-[440px] resize rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white placeholder:text-gray-400 [resize:both] overflow-y-auto leading-relaxed"
+                                      style={{ maxHeight: 'calc(20 * 1.5em + 1.25rem)' }}
                                     />
                                   </div>
 
@@ -3155,12 +3157,12 @@ export default function PropostaForm() {
                                         </Button>
                                       </PopoverTrigger>
                                       <PopoverContent
-                                        className="w-auto max-w-[95vw] sm:max-w-none p-2.5 rounded-2xl border-[#DCE8D6] shadow-xl max-h-80 overflow-y-auto z-50 bg-white"
+                                        className="w-[min(94vw,740px)] p-2.5 rounded-2xl border-[#DCE8D6] shadow-xl max-h-80 overflow-y-auto overflow-x-auto z-50 bg-white"
                                         align="end"
                                       >
                                         <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
                                           <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider">
-                                            Tipos de Serviço
+                                            Tipos de Serviço (até 4 por linha)
                                           </span>
                                           <Link
                                             to="/tipos-producao"
@@ -3170,7 +3172,7 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        <div className="grid grid-cols-4 gap-1.5 !grid-cols-4">
+                                        <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
                                               .split(';')
@@ -3237,12 +3239,12 @@ export default function PropostaForm() {
                           <td className="py-3 px-2.5">
                             <Input
                               type="text"
-                              maxLength={20}
+                              maxLength={15}
                               placeholder="Ex: COD-01"
                               value={item.code || ''}
                               onChange={(e) => handleUpdateItem(index, 'code', e.target.value)}
                               className="h-10 min-w-[90px] max-w-[140px] mx-auto rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center"
-                              title="Código do produto ou serviço (máx. 20 caracteres)"
+                              title="Código do produto ou serviço (máx. 15 caracteres)"
                             />
                           </td>
 
@@ -3382,7 +3384,8 @@ export default function PropostaForm() {
                   const itemSvcTotal = itemServices.reduce((acc, sName) => {
                     return acc + (Number(comp.serviceValues?.[sName]) || 0)
                   }, 0)
-                  const itemTotalCalculated = (Number(itemMatVal) || 0) + itemSvcTotal
+                  // Material não entra no somatório do valor unitário (total dos serviços)
+                  const itemTotalCalculated = itemSvcTotal
                   const itemUnitPrice = Number(item.unitPrice) || 0
                   const hasUnitPriceMismatch = Math.abs(itemTotalCalculated - itemUnitPrice) > 0.01
 
@@ -3482,9 +3485,9 @@ export default function PropostaForm() {
                                 {hasUnitPriceMismatch && (
                                   <span
                                     className="text-[10px] text-[#B91C1C] bg-[#FEF2F2] px-1.5 py-0.5 rounded font-medium border border-[#FCA5A5]"
-                                    title="A soma da composição (serviços + material) diverge do valor unitário do item"
+                                    title="A soma dos serviços diverge do valor unitário do item (material não entra no somatório)"
                                   >
-                                    Dif. Unit.:{' '}
+                                    Diferença:{' '}
                                     {formatCurrencyBRL(itemTotalCalculated - itemUnitPrice)}
                                   </span>
                                 )}
@@ -3569,24 +3572,29 @@ export default function PropostaForm() {
                               </div>
                             )}
 
-                            {/* Bloco TOTAL DO ITEM (estilo neutro consistente, mantendo totais em negrito) */}
+                            {/* Bloco TOTAL DO SERVIÇO (exibindo apenas o somatório dos serviços, sem material) */}
                             {isItemExpanded && (
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
                                 <div className="flex items-center gap-2 text-[11px] text-[#475569]">
                                   <span>
-                                    Total do Item {formatZeroPad(itemIdx + 1, 2)} (Serviços:{' '}
+                                    Item {formatZeroPad(itemIdx + 1, 2)} — Serviços:{' '}
                                     <strong className="text-[#1E293B]">
                                       {formatCurrencyBRL(itemSvcTotal)}
-                                    </strong>{' '}
-                                    + Material:{' '}
-                                    <strong className="text-[#1E293B]">
-                                      {formatCurrencyBRL(Number(itemMatVal) || 0)}
                                     </strong>
-                                    )
+                                    {Number(itemMatVal) > 0 && (
+                                      <span className="text-[#64748B]">
+                                        {' '}
+                                        (Material à parte:{' '}
+                                        <strong className="text-[#475569]">
+                                          {formatCurrencyBRL(Number(itemMatVal) || 0)}
+                                        </strong>
+                                        )
+                                      </span>
+                                    )}
                                   </span>
                                 </div>
                                 <div className="font-mono font-extrabold text-xs text-[#0F172A]">
-                                  Total do(s) serviço(s):{' '}
+                                  Total do Serviço:{' '}
                                   <span className="font-black text-[#0F172A] text-sm">
                                     {formatCurrencyBRL(itemTotalCalculated)}
                                   </span>

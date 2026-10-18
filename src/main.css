@@ -469,3 +469,18 @@ input[type='date']::-webkit-datetime-edit {
 input[type='date']::-webkit-datetime-edit-fields-wrapper {
   padding: 0;
 }
+
+/* ==========================================================================
+   Remoção de setas de rolagem (spinners) em inputs numéricos e campos de moeda:
+   Garante que nenhum campo com valor numérico/moeda exiba spinners.
+   ========================================================================== */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
