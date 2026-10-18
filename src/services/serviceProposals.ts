@@ -45,11 +45,20 @@ export interface CommentAttachmentItem {
   uploadedAt?: string
 }
 
+export type ProposalAttachmentCategory =
+  | 'drawings'
+  | 'fiscal_orders'
+  | 'payment_receipts'
+  | 'client_docs'
+  // aliases compatíveis
+  | 'payment_proof'
+  | 'others'
+
 export interface ProposalAttachmentItem {
   id: string
   name: string
   size?: number
-  category: 'drawings' | 'fiscal_orders' | 'payment_proof' | 'others'
+  category: ProposalAttachmentCategory
   uploadedAt: string
   file_data?: string
 }
@@ -173,11 +182,16 @@ export function parseProposalInstallments(data: any): ProposalInstallment[] {
 
 export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
   if (!data) return []
-  const normalizeCat = (cat: any): 'drawings' | 'fiscal_orders' | 'payment_proof' | 'others' => {
+  const normalizeCat = (cat: any): ProposalAttachmentCategory => {
     if (cat === 'fiscal' || cat === 'fiscal_orders') return 'fiscal_orders'
-    if (cat === 'payment_proof' || cat === 'payment' || cat === 'comprovantes')
-      return 'payment_proof'
-    if (cat === 'others') return 'others'
+    if (
+      cat === 'payment_receipts' ||
+      cat === 'payment_proof' ||
+      cat === 'payment' ||
+      cat === 'comprovantes'
+    )
+      return 'payment_receipts'
+    if (cat === 'client_docs' || cat === 'others' || cat === 'client') return 'client_docs'
     return 'drawings'
   }
 
