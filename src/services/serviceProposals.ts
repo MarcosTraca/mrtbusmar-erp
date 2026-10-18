@@ -18,6 +18,7 @@ export type ServiceProposalStatus =
 
 export interface ProposalItem {
   itemId?: string
+  code?: string
   name: string
   unit?: string
   quantity: number
@@ -123,9 +124,15 @@ export interface ServiceProposalModel extends RecordModel {
   requester_email?: string
   invoice_number?: string
   invoice_type?: string
+  invoice_notes?: string
   local_execucao?: 'Matriz' | 'Filial' | 'Matriz e Filial' | 'Terceirizado' | string
   fornecedor_terceirizado?: string
-  frete?: 'FOB' | 'CIF' | string
+  frete?: 'FOB' | 'CIF' | 'TERCEIRIZADO' | string
+  frete_tipo_terceirizado?: 'Lalamove' | 'Uber carro' | 'Uber moto' | 'Outros' | string
+  frete_terceirizado_nome?: string
+  frete_terceirizado_placa?: string
+  frete_terceirizado_cpf?: string
+  frete_terceirizado_telefone?: string
   proposal_seq?: number
   proposal_year?: number
   rating?: number
@@ -941,7 +948,13 @@ export async function duplicateServiceProposal(
     requester_email: sourceProposal.requester_email || '',
     invoice_number: '',
     invoice_type: sourceProposal.invoice_type || '',
+    invoice_notes: sourceProposal.invoice_notes || '',
     frete: sourceProposal.frete || 'FOB',
+    frete_tipo_terceirizado: sourceProposal.frete_tipo_terceirizado || '',
+    frete_terceirizado_nome: sourceProposal.frete_terceirizado_nome || '',
+    frete_terceirizado_placa: sourceProposal.frete_terceirizado_placa || '',
+    frete_terceirizado_cpf: sourceProposal.frete_terceirizado_cpf || '',
+    frete_terceirizado_telefone: sourceProposal.frete_terceirizado_telefone || '',
     items: items.map((it) => ({ ...it })),
     total: sourceProposal.total || 0,
     installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),

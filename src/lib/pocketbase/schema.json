@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T04:25:51.305Z",
+  "generatedAt": "2026-10-18T05:15:34.053Z",
   "collections": [
     {
       "name": "users",
@@ -1581,6 +1581,42 @@
         },
         {
           "name": "client_response_channel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "invoice_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_tipo_terceirizado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_placa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_telefone",
           "type": "text",
           "required": false,
           "system": false
