@@ -1436,7 +1436,7 @@ export default function PropostaForm() {
       return
     }
 
-    const isApprovedStatus = commercialStatus.toLowerCase().startsWith('aprovad')
+    const isApprovedStatus = isApprovedCommercialStatus(commercialStatus)
     let currentRefOrder = refOrderNumber.trim()
 
     // 1 & 2. Intercepta fluxo de faturamento se for pagamento FATURADO e cliente sem compras há > 6 meses
@@ -1953,6 +1953,27 @@ export default function PropostaForm() {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
 
+    // Registra envio ou impressão na proposta
+    if (id && id !== 'nova' && id !== 'novo') {
+      recordProposalSentOrPrinted(id, 'print', {
+        currentStatus: status,
+        currentCommercialStatus: commercialStatus,
+        currentNotes: notes,
+      })
+        .then((updated) => {
+          if (updated) {
+            setProposalRecord(updated)
+            if (updated.commercial_status) {
+              setCommercialStatus(updated.commercial_status)
+            }
+            if (updated.notes) {
+              setNotes(updated.notes)
+            }
+          }
+        })
+        .catch(() => null)
+    }
+
     // Ajusta o document.title temporariamente antes do print e restaura depois
     const originalTitle = document.title
     const printDocTitle = `Prop. Comercial PS nº ${proposalSeq}/${String(proposalYear).slice(-2)}`
@@ -2018,6 +2039,27 @@ export default function PropostaForm() {
       return
     }
 
+    // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
+    if (id && id !== 'nova' && id !== 'novo') {
+      recordProposalSentOrPrinted(id, 'whatsapp', {
+        currentStatus: status,
+        currentCommercialStatus: commercialStatus,
+        currentNotes: notes,
+      })
+        .then((updated) => {
+          if (updated) {
+            setProposalRecord(updated)
+            if (updated.commercial_status) {
+              setCommercialStatus(updated.commercial_status)
+            }
+            if (updated.notes) {
+              setNotes(updated.notes)
+            }
+          }
+        })
+        .catch(() => null)
+    }
+
     // Registra notificação para o vendedor sobre o envio via WhatsApp
     const clientName = selectedClient?.name || 'Cliente'
     createNotification({
@@ -2079,6 +2121,27 @@ export default function PropostaForm() {
         variant: 'destructive',
       })
       return
+    }
+
+    // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
+    if (id && id !== 'nova' && id !== 'novo') {
+      recordProposalSentOrPrinted(id, 'email', {
+        currentStatus: status,
+        currentCommercialStatus: commercialStatus,
+        currentNotes: notes,
+      })
+        .then((updated) => {
+          if (updated) {
+            setProposalRecord(updated)
+            if (updated.commercial_status) {
+              setCommercialStatus(updated.commercial_status)
+            }
+            if (updated.notes) {
+              setNotes(updated.notes)
+            }
+          }
+        })
+        .catch(() => null)
     }
 
     // Registra notificação para o vendedor sobre o envio via E-mail
@@ -2284,17 +2347,31 @@ export default function PropostaForm() {
                 <Check className="h-3.5 w-3.5 stroke-[3]" />
                 {authorizationStatus}
               </span>
-              <span
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border"
-                style={{
-                  borderColor: '#5B8C51',
-                  color: '#22301E',
-                  backgroundColor: '#EDF4E9',
-                }}
-              >
-                <Tag className="h-3 w-3 text-[#5B8C51]" />
-                {commercialStatus}
-              </span>
+              {(() => {
+                const effectiveStatus = resolveCommercialStatus({
+                  status,
+                  commercial_status: commercialStatus,
+                  client_response: proposalRecord?.client_response,
+                  notes,
+                  updated: proposalRecord?.updated,
+                  created: proposalRecord?.created,
+                  issue_date: issueDate,
+                })
+                const style = getCommercialStatusStyle(effectiveStatus)
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${style.badgeClass}`}
+                    style={{
+                      backgroundColor: style.bg,
+                      borderColor: style.border,
+                      color: style.text,
+                    }}
+                  >
+                    <Tag className="h-3 w-3 shrink-0" style={{ color: style.hex }} />
+                    {effectiveStatus}
+                  </span>
+                )
+              })()}
 
               {/* Oblongo compacto de Avaliação do Cliente ao lado de Elaboração / Status Comercial */}
               {rating ? (
@@ -2722,27 +2799,42 @@ export default function PropostaForm() {
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
                 </div>
-                <Select value={commercialStatus} onValueChange={setCommercialStatus}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {commercialStatusesList.map((cs) => (
-                      <SelectItem key={cs.id} value={cs.name} className="text-xs">
-                        <span className="flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 rounded-full inline-block"
-                            style={{ backgroundColor: cs.color || '#5B8C51' }}
-                          />
-                          {cs.name}
-                        </span>
-                      </SelectItem>
-                    ))}
-                    {commercialStatusesList.length === 0 && (
-                      <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                {(() => {
+                  const selStyle = getCommercialStatusStyle(commercialStatus)
+                  return (
+                    <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                      <SelectTrigger
+                        className={`h-11 rounded-xl text-xs font-semibold border transition-all ${selStyle.selectClass}`}
+                        style={{
+                          backgroundColor: selStyle.bg,
+                          borderColor: selStyle.border,
+                          color: selStyle.text,
+                        }}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                        {commercialStatusesList.map((cs) => {
+                          const itemStyle = getCommercialStatusStyle(cs.name)
+                          return (
+                            <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                              <span className="flex items-center gap-2">
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full inline-block shrink-0 shadow-xs"
+                                  style={{ backgroundColor: cs.color || itemStyle.hex }}
+                                />
+                                <span className="font-medium">{cs.name}</span>
+                              </span>
+                            </SelectItem>
+                          )
+                        })}
+                        {commercialStatusesList.length === 0 && (
+                          <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  )
+                })()}
               </div>
 
               {/* Condição de Faturamento (renomeado de Situação de Liberação) */}

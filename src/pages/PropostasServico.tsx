@@ -67,7 +67,13 @@ import { Ban, X, Paperclip, Upload } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
-import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import {
+  getCommercialStatuses,
+  resolveCommercialStatus,
+  getCommercialStatusStyle,
+  type CommercialStatusModel,
+} from '@/services/commercialStatuses'
+import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
@@ -293,6 +299,19 @@ export default function PropostasServico() {
     setResendAttachDialogOpen(false)
     setPendingResendTarget(null)
     setResendSelectedFiles([])
+
+    // Registra envio ou impressão da proposta para atualizar timestamp e status
+    if (proposal.id) {
+      recordProposalSentOrPrinted(proposal.id, channel, {
+        currentStatus: proposal.status,
+        currentCommercialStatus: proposal.commercial_status,
+        currentNotes: proposal.notes,
+      })
+        .then(() => {
+          loadData()
+        })
+        .catch(() => null)
+    }
 
     if (channel === 'whatsapp') {
       await executeSendWhatsApp(proposal, finalAttachments)
@@ -668,16 +687,25 @@ export default function PropostasServico() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2 pt-0.5">
-                          {prop.commercial_status && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
-                              {prop.commercial_status.toLowerCase() === 'aceita'
-                                ? 'Aprovado'
-                                : prop.commercial_status}
-                            </span>
-                          )}
+                          {(() => {
+                            const resolvedComm = resolveCommercialStatus(prop)
+                            const style = getCommercialStatusStyle(resolvedComm)
+                            return (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold border ${style.badgeClass}`}
+                                style={{
+                                  backgroundColor: style.bg,
+                                  borderColor: style.border,
+                                  color: style.text,
+                                }}
+                              >
+                                {resolvedComm}
+                              </span>
+                            )
+                          })()}
                           {prop.local_execucao && (
                             <span className="text-[10px] text-[#6E7A68]">
-                              • Local: {prop.local_execucao}
+                              • {prop.local_execucao}
                             </span>
                           )}
                         </div>
@@ -710,17 +738,34 @@ export default function PropostasServico() {
                       </div>
                     </td>
 
-                    {/* 4. Status & Condição de Faturamento */}
+                    {/* 4. Status Comercial Resolvido & Condição de Faturamento */}
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1 items-start">
-                        {getStatusBadge(prop.status)}
-                        {prop.authorization_status && (
+                        {(() => {
+                          const resolvedComm = resolveCommercialStatus(prop)
+                          const style = getCommercialStatusStyle(resolvedComm)
+                          return (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold border ${style.badgeClass}`}
+                              style={{
+                                backgroundColor: style.bg,
+                                borderColor: style.border,
+                                color: style.text,
+                              }}
+                            >
+                              {resolvedComm}
+                            </span>
+                          )
+                        })()}
+                        {prop.authorization_status ? (
                           <span
                             className="text-[9.5px] text-[#6E7A68]"
                             title={`Condição de Faturamento: ${prop.authorization_status}`}
                           >
                             {prop.authorization_status}
                           </span>
+                        ) : (
+                          getStatusBadge(prop.status)
                         )}
                       </div>
                     </td>

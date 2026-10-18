@@ -1,9 +1,10 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 export interface CommercialStatusModel {
   id: string
   name: string
   color?: string
+  description?: string
   order?: number
   active?: boolean
   created?: string
@@ -288,10 +289,14 @@ export function isFinalCommercialStatus(statusName?: string): boolean {
   return false
 }
 
-export async function getCommercialStatuses(): Promise<CommercialStatusModel[]> {
-  return await pb.collection('commercial_statuses').getFullList<CommercialStatusModel>({
+export async function getCommercialStatuses(search?: string): Promise<CommercialStatusModel[]> {
+  const options: Record<string, any> = {
     sort: 'order',
-  })
+  }
+  if (search && search.trim()) {
+    options.filter = `name ~ "${search.trim()}" || description ~ "${search.trim()}"`
+  }
+  return await pb.collection('commercial_statuses').getFullList<CommercialStatusModel>(options)
 }
 
 export async function getCommercialStatusById(id: string): Promise<CommercialStatusModel> {

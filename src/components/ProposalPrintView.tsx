@@ -10,6 +10,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+import { resolveCommercialStatus, getCommercialStatusStyle } from '@/services/commercialStatuses'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
@@ -270,6 +271,24 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {officialNum}
               </span>
             </div>
+            {(() => {
+              const commStatus = resolveCommercialStatus(proposal)
+              const style = getCommercialStatusStyle(commStatus)
+              return (
+                <div className="mt-1 flex justify-end">
+                  <span
+                    className="inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border print:border-gray-400"
+                    style={{
+                      backgroundColor: style.bg,
+                      borderColor: style.border,
+                      color: style.text,
+                    }}
+                  >
+                    {commStatus}
+                  </span>
+                </div>
+              )
+            })()}
             <p className="text-[9.5px] text-gray-500 mt-0.5 font-medium">
               Emissão: {formatDateBR(proposal.issue_date || proposal.created)}
             </p>
