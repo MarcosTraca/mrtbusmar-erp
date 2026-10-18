@@ -222,7 +222,7 @@ export default function PropostasServico() {
       loadData()
     } catch (err: any) {
       toast({
-        title: 'Erro ao excluir',
+        title: 'Exclusão bloqueada',
         description: err?.message || 'Falha ao excluir a proposta.',
         variant: 'destructive',
       })

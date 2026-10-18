@@ -864,7 +864,77 @@ export async function duplicateServiceProposal(
   return await createServiceProposal(newPayload)
 }
 
+/**
+ * Verifica se a proposta possui alguma Ordem de Serviço (OS) vinculada.
+ * Retorna o registro da OS encontrada ou null.
+ */
+export async function checkProposalLinkedServiceOrder(
+  proposalIdOrNumber: string,
+): Promise<{ id: string; number: string } | null> {
+  try {
+    // 1. Busca os dados da proposta para ter tanto o ID quanto o número oficial / variações
+    let propRec: ServiceProposalModel | null = null
+    try {
+      propRec = await pb
+        .collection('service_proposals')
+        .getOne<ServiceProposalModel>(proposalIdOrNumber)
+    } catch {
+      // Ignora erro se não encontrar pelo ID direto
+    }
+
+    const searchNumbers: string[] = []
+    if (propRec?.number) searchNumbers.push(propRec.number)
+    if (propRec) {
+      const offNum = formatProposalOfficialNumber(
+        propRec.number,
+        propRec.proposal_seq,
+        propRec.proposal_year,
+      )
+      if (offNum && !searchNumbers.includes(offNum)) searchNumbers.push(offNum)
+    }
+    if (!searchNumbers.includes(proposalIdOrNumber)) searchNumbers.push(proposalIdOrNumber)
+
+    // Filtra ordens de serviço buscando vínculo pelo campo ref_proposal_number
+    for (const num of searchNumbers) {
+      const clean = num.replace(/'/g, "''").trim()
+      if (!clean) continue
+      const filter = `ref_proposal_number = '${clean}' || ref_proposal_number ~ '${clean}'`
+      const linked = await pb.collection('service_orders').getFullList({
+        filter,
+        limit: 1,
+        fields: 'id,number,order_seq,order_year,ref_proposal_number',
+      })
+      if (linked.length > 0) {
+        return {
+          id: linked[0].id,
+          number: linked[0].number || 'OS',
+        }
+      }
+    }
+
+    // Se a própria proposta guardava ref_order_number
+    if (propRec?.ref_order_number && propRec.ref_order_number.trim()) {
+      return {
+        id: propRec.ref_order_number,
+        number: propRec.ref_order_number,
+      }
+    }
+
+    return null
+  } catch (err) {
+    console.warn('Erro ao verificar OS vinculada à proposta:', err)
+    return null
+  }
+}
+
 export async function deleteServiceProposal(id: string): Promise<boolean> {
+  // Validação: bloquear exclusão se houver OS vinculada
+  const linkedOs = await checkProposalLinkedServiceOrder(id)
+  if (linkedOs) {
+    throw new Error(
+      `Não é possível excluir: esta proposta está vinculada à Ordem de Serviço OS nº ${linkedOs.number}. Exclua primeiro a Ordem de Serviço para depois excluir a proposta.`,
+    )
+  }
   return await pb.collection('service_proposals').delete(id)
 }
 

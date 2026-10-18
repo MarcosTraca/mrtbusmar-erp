@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T01:35:02.226Z",
+  "generatedAt": "2026-10-18T01:58:34.354Z",
   "collections": [
     {
       "name": "users",
@@ -1334,7 +1334,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["rascunho", "enviada", "aceita", "recusada", "vencida"]
+          "selectValues": ["rascunho", "enviada", "aceita", "recusada", "vencida", "cancelada"]
         },
         {
           "name": "items",
