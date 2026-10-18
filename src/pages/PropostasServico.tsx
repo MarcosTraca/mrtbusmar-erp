@@ -21,6 +21,7 @@ import {
   Tag,
   Star,
   AlertTriangle,
+  RotateCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   getServiceProposals,
   createServiceProposal,
@@ -108,6 +115,13 @@ export default function PropostasServico() {
   const [proposalToCancel, setProposalToCancel] = useState<ServiceProposalModel | null>(null)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelling, setCancelling] = useState(false)
+
+  // Modal Confirmação de Reenvio de Proposta Cancelada
+  const [resendCancelledModalOpen, setResendCancelledModalOpen] = useState(false)
+  const [pendingResendAction, setPendingResendAction] = useState<{
+    proposal: ServiceProposalModel
+    channel: 'whatsapp' | 'email'
+  } | null>(null)
 
   // Estado de duplicação pela listagem
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
@@ -191,7 +205,7 @@ export default function PropostasServico() {
 
   useRealtime('service_proposals', () => loadData())
 
-  const handleSendWhatsApp = async (proposal: ServiceProposalModel) => {
+  const executeSendWhatsApp = async (proposal: ServiceProposalModel) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
@@ -212,6 +226,15 @@ export default function PropostasServico() {
       return
     }
     window.open(waUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleSendWhatsApp = async (proposal: ServiceProposalModel) => {
+    if (proposal.status === 'cancelada') {
+      setPendingResendAction({ proposal, channel: 'whatsapp' })
+      setResendCancelledModalOpen(true)
+      return
+    }
+    await executeSendWhatsApp(proposal)
   }
 
   const confirmCancel = (proposal: ServiceProposalModel) => {
@@ -360,7 +383,7 @@ export default function PropostasServico() {
     }, 250)
   }
 
-  const handleSendEmail = async (proposal: ServiceProposalModel) => {
+  const executeSendEmail = async (proposal: ServiceProposalModel) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
@@ -381,6 +404,15 @@ export default function PropostasServico() {
       return
     }
     window.location.href = mailUrl
+  }
+
+  const handleSendEmail = async (proposal: ServiceProposalModel) => {
+    if (proposal.status === 'cancelada') {
+      setPendingResendAction({ proposal, channel: 'email' })
+      setResendCancelledModalOpen(true)
+      return
+    }
+    await executeSendEmail(proposal)
   }
 
   const formatBRL = (val?: number) => formatCurrencyBRL(val)
@@ -521,12 +553,11 @@ export default function PropostasServico() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Cliente & Proposta</th>
-                  <th className="py-4 px-4 font-semibold">Itens</th>
-                  <th className="py-4 px-4 font-semibold">Validade</th>
-                  <th className="py-4 px-4 font-semibold">Liberação</th>
+                  <th className="py-4 px-6 font-semibold">Nº Proposta</th>
+                  <th className="py-4 px-4 font-semibold">Data</th>
+                  <th className="py-4 px-4 font-semibold">Cadastro</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
-                  <th className="py-4 px-4 font-semibold text-right">Valor Total</th>
+                  <th className="py-4 px-4 font-semibold text-right">Valor</th>
                   <th className="py-4 px-6 font-semibold text-right">Ações</th>
                 </tr>
               </thead>
@@ -537,8 +568,18 @@ export default function PropostasServico() {
                     onClick={() => navigate(`/propostas/${prop.id}`)}
                     className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
                   >
+                    {/* 1. Nº Proposta */}
                     <td className="py-4 px-6">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                            {formatProposalOfficialNumber(
+                              prop.number,
+                              prop.proposal_seq,
+                              prop.proposal_year,
+                            )}
+                          </span>
+                        </div>
                         {prop.expand?.client ? (
                           <Link
                             to={`/clientes/${prop.expand.client.id}`}
@@ -551,111 +592,67 @@ export default function PropostasServico() {
                             </span>
                           </Link>
                         ) : (
-                          <span className="font-bold text-sm text-[#22301E]">
+                          <span className="font-medium text-xs text-[#6E7A68]">
                             Cliente não informado
                           </span>
                         )}
-
-                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                          {formatProposalOfficialNumber(
-                            prop.number,
-                            prop.proposal_seq,
-                            prop.proposal_year,
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 pt-1">
-                        {prop.commercial_status && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
-                            {prop.commercial_status.toLowerCase() === 'aceita'
-                              ? 'Aprovado'
-                              : prop.commercial_status}
-                          </span>
-                        )}
-                        {prop.local_execucao && (
-                          <span className="text-[10px] text-[#6E7A68]">
-                            • Local: {prop.local_execucao}
-                            {prop.local_execucao === 'Terceirizado' && prop.fornecedor_terceirizado
-                              ? ` (${prop.fornecedor_terceirizado})`
-                              : ''}
-                          </span>
-                        )}
-                        {prop.rating && (
-                          <div className="flex items-center gap-1 text-[#F59E0B]">
-                            <Star className="h-3 w-3 fill-current" />
-                            <span className="text-[10px] font-bold text-[#22301E]">
-                              {prop.rating}
+                        <div className="flex items-center gap-2 pt-0.5">
+                          {prop.commercial_status && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#EDF4E9] text-[#2E7D32] border border-[#DCE8D6]">
+                              {prop.commercial_status.toLowerCase() === 'aceita'
+                                ? 'Aprovado'
+                                : prop.commercial_status}
                             </span>
-                          </div>
-                        )}
+                          )}
+                          {prop.local_execucao && (
+                            <span className="text-[10px] text-[#6E7A68]">
+                              • Local: {prop.local_execucao}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 max-w-xs">
-                      {(() => {
-                        const itemsList = parseProposalItems(prop.items)
-                        return itemsList.length > 0 ? (
-                          <p className="text-[11px] text-[#22301E] truncate">
-                            {itemsList.map((i) => i.name).join(', ')}
-                          </p>
-                        ) : (
-                          <p className="text-[11px] text-[#6E7A68] italic">Serviços sob medida</p>
-                        )
-                      })()}
-                    </td>
-
-                    <td className="py-4 px-4 text-[#6E7A68] whitespace-nowrap font-mono text-[11px]">
+                    {/* 2. Data (issue_date, pt-BR) */}
+                    <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
-                        <span>{formatDate(prop.valid_until)}</span>
+                        <span>{formatDate(prop.issue_date || prop.created)}</span>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {(() => {
-                        const lib = prop.authorization_status || 'Aguardando Financeiro'
-                        if (lib === 'Faturamento Liberado') {
-                          return (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                              ✓ Faturamento Liberado
-                            </span>
-                          )
-                        }
-                        if (lib === 'Autorizado à Vista') {
-                          return (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                              ✓ Autorizado à Vista
-                            </span>
-                          )
-                        }
-                        if (lib === 'Bloqueado por Débito') {
-                          return (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">
-                              ✕ Bloqueado por Débito
-                            </span>
-                          )
-                        }
-                        return (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-900 border border-amber-200">
-                            Aguardando Financeiro
-                          </span>
-                        )
-                      })()}
+                    {/* 3. Cadastro (created do registro, pt-BR) */}
+                    <td className="py-4 px-4 text-[#6E7A68] whitespace-nowrap font-mono text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-[#8FB887]" />
+                        <span>{formatDate(prop.created)}</span>
+                      </div>
                     </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(prop.status)}</td>
+                    {/* 4. Status */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1 items-start">
+                        {getStatusBadge(prop.status)}
+                        {prop.authorization_status && (
+                          <span className="text-[9.5px] text-[#6E7A68]">
+                            {prop.authorization_status}
+                          </span>
+                        )}
+                      </div>
+                    </td>
 
+                    {/* 5. Valor */}
                     <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap font-mono">
                       {canViewValues ? formatBRL(prop.total) : '—'}
                     </td>
 
+                    {/* 6. Ações */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Botão Ver (abre a proposta em modo somente-leitura) */}
+                        {/* Botão Ver */}
                         <Button
                           variant="outline"
                           size="sm"
@@ -667,7 +664,21 @@ export default function PropostasServico() {
                           Ver
                         </Button>
 
-                        {/* Botão Duplicar (duplica proposta com cópia de itens, parcelas, anexos...) */}
+                        {/* Botão Editar */}
+                        {canUpdate && prop.status !== 'cancelada' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigate(`/propostas/${prop.id}`)}
+                            className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-[11px] flex items-center gap-1"
+                            title="Editar Proposta"
+                          >
+                            <Edit2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            Editar
+                          </Button>
+                        )}
+
+                        {/* Botão Duplicar */}
                         {canAdd && (
                           <Button
                             variant="outline"
@@ -686,7 +697,7 @@ export default function PropostasServico() {
                           </Button>
                         )}
 
-                        {/* Botão Imprimir (removido o sufixo "c/ valor", passando a chamar-se apenas "Imprimir") */}
+                        {/* Botão Imprimir */}
                         {canPrintWithValue && canViewValues && (
                           <Button
                             variant="outline"
@@ -700,31 +711,41 @@ export default function PropostasServico() {
                           </Button>
                         )}
 
-                        {/* WhatsApp */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleSendWhatsApp(prop)}
-                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
-                          title="Enviar Proposta pelo WhatsApp"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                          WhatsApp
-                        </Button>
+                        {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
+                              title="Reenviar proposta ao cliente"
+                            >
+                              <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
+                              Reenviar
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="rounded-xl border-[#DCE8D6] min-w-[140px]"
+                          >
+                            <DropdownMenuItem
+                              onClick={() => handleSendWhatsApp(prop)}
+                              className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                              WhatsApp
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleSendEmail(prop)}
+                              className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
+                              E-mail
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
 
-                        {/* E-mail */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleSendEmail(prop)}
-                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] font-semibold text-[11px] flex items-center gap-1"
-                          title="Enviar Proposta por E-mail"
-                        >
-                          <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
-                          E-mail
-                        </Button>
-
-                        {/* Botão Cancelar (outline destrutivo, visível se canCancel e proposta não estiver já cancelada) */}
+                        {/* Botão Cancelar */}
                         {canCancel && prop.status !== 'cancelada' && (
                           <Button
                             variant="outline"
@@ -738,6 +759,7 @@ export default function PropostasServico() {
                           </Button>
                         )}
 
+                        {/* Botão Excluir */}
                         {canDelete && (
                           <Button
                             variant="ghost"
@@ -881,6 +903,54 @@ export default function PropostasServico() {
               ) : (
                 'Cancelar Proposta'
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Confirmação de Reenvio para Proposta Cancelada */}
+      <Dialog open={resendCancelledModalOpen} onOpenChange={setResendCancelledModalOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+              Proposta Cancelada
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Esta proposta está marcada como <strong>Cancelada</strong>. Deseja realmente
+              reenviá-la ao cliente via{' '}
+              {pendingResendAction?.channel === 'whatsapp' ? 'WhatsApp' : 'E-mail'}?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2 gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setResendCancelledModalOpen(false)
+                setPendingResendAction(null)
+              }}
+              className="h-9 rounded-xl border-[#DCE8D6]"
+            >
+              Não Reenviar
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                const action = pendingResendAction
+                setResendCancelledModalOpen(false)
+                setPendingResendAction(null)
+                if (action) {
+                  if (action.channel === 'whatsapp') {
+                    executeSendWhatsApp(action.proposal)
+                  } else {
+                    executeSendEmail(action.proposal)
+                  }
+                }
+              }}
+              className="h-9 px-4 rounded-xl font-semibold bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+            >
+              Sim, Reenviar
             </Button>
           </DialogFooter>
         </DialogContent>

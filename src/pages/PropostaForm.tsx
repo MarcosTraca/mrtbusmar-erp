@@ -99,6 +99,7 @@ import {
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
 import { getClients, updateClient, type ClientModel } from '@/services/clients'
+import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { getItems, type ItemModel } from '@/services/items'
@@ -232,7 +233,27 @@ export default function PropostaForm() {
   const [requesterEmail, setRequesterEmail] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceType, setInvoiceType] = useState('')
-  const [frete, setFrete] = useState<'FOB' | 'CIF' | string>('FOB')
+  const [invoiceNotes, setInvoiceNotes] = useState('')
+  const [frete, setFrete] = useState<'FOB' | 'CIF' | 'TERCEIRIZADO' | string>('FOB')
+  const [freteTipoTerceirizado, setFreteTipoTerceirizado] = useState<
+    'Lalamove' | 'Uber carro' | 'Uber moto' | 'Outros' | string
+  >('Lalamove')
+  const [freteTerceirizadoNome, setFreteTerceirizadoNome] = useState('')
+  const [freteTerceirizadoPlaca, setFreteTerceirizadoPlaca] = useState('')
+  const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState('')
+  const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState('')
+
+  // Formatador de placa veicular brasileira (Padrão Antigo ABC-1234 e Mercosul ABC1D23)
+  const formatLicensePlate = (val: string) => {
+    const clean = val
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 7)
+    if (clean.length > 3) {
+      return `${clean.slice(0, 3)}-${clean.slice(3)}`
+    }
+    return clean
+  }
 
   // 3. Itens discriminados
   const [items, setItems] = useState<ProposalItem[]>([])
@@ -575,7 +596,13 @@ export default function PropostaForm() {
             setRequesterEmail(prop.requester_email || '')
             setInvoiceNumber(prop.invoice_number || '')
             setInvoiceType(prop.invoice_type || '')
+            setInvoiceNotes(prop.invoice_notes || '')
             setFrete(prop.frete || 'FOB')
+            setFreteTipoTerceirizado(prop.frete_tipo_terceirizado || 'Lalamove')
+            setFreteTerceirizadoNome(prop.frete_terceirizado_nome || '')
+            setFreteTerceirizadoPlaca(prop.frete_terceirizado_placa || '')
+            setFreteTerceirizadoCpf(prop.frete_terceirizado_cpf || '')
+            setFreteTerceirizadoTelefone(prop.frete_terceirizado_telefone || '')
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
 
@@ -698,7 +725,13 @@ export default function PropostaForm() {
         setCommercialStatus('Em Elaboração')
         setAuthorizationStatus('Autorizado à Vista')
         setInvoiceType('')
+        setInvoiceNotes('')
         setFrete('FOB')
+        setFreteTipoTerceirizado('Lalamove')
+        setFreteTerceirizadoNome('')
+        setFreteTerceirizadoPlaca('')
+        setFreteTerceirizadoCpf('')
+        setFreteTerceirizadoTelefone('')
         setOrderResponsible(user?.name || '')
         setRequesterName('')
         setRequesterContact('')
@@ -934,12 +967,48 @@ export default function PropostaForm() {
       ...prev,
       {
         name: '',
+        code: '',
         description: '',
         quantity: 1,
         unitPrice: 0,
         subtotal: 0,
       },
     ])
+  }
+
+  // Duplicar item individual (código, descrição, valores e fatia de composição) logo abaixo
+  const handleDuplicateItem = (itemIndex: number) => {
+    const sourceItem = items[itemIndex]
+    if (!sourceItem) return
+
+    const duplicatedItem: ProposalItem = {
+      ...sourceItem,
+      name: sourceItem.name ? `${sourceItem.name}` : '',
+      code: sourceItem.code || '',
+      description: sourceItem.description || '',
+      quantity: sourceItem.quantity || 1,
+      unitPrice: sourceItem.unitPrice || 0,
+      subtotal: sourceItem.subtotal || 0,
+      unit: sourceItem.unit,
+      itemId: sourceItem.itemId,
+    }
+
+    setItems((prev) => {
+      const copy = [...prev]
+      copy.splice(itemIndex + 1, 0, duplicatedItem)
+      return copy
+    })
+
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      const sourceComp = copy[itemIndex] || { materialValue: 0, serviceValues: {} }
+      const duplicatedComp = {
+        materialValue: Number(sourceComp.materialValue) || 0,
+        serviceValues: { ...(sourceComp.serviceValues || {}) },
+      }
+      copy.splice(itemIndex + 1, 0, duplicatedComp)
+      return copy
+    })
   }
 
   const handleUpdateItem = (index: number, field: keyof ProposalItem, value: string | number) => {
@@ -949,6 +1018,8 @@ export default function PropostaForm() {
 
       if (field === 'name') {
         cur.name = String(value)
+      } else if (field === 'code') {
+        cur.code = String(value)
       } else if (field === 'description') {
         cur.description = String(value)
       } else if (field === 'quantity') {
@@ -980,6 +1051,7 @@ export default function PropostaForm() {
 
   const handleRemoveItem = (index: number) => {
     setItems((prev) => prev.filter((_, i) => i !== index))
+    setItemsCostComposition((prev) => prev.filter((_, i) => i !== index))
   }
 
   const handleToggleInstallmentStatus = (index: number) => {
@@ -1103,7 +1175,14 @@ export default function PropostaForm() {
         requester_email: requesterEmail,
         invoice_number: '',
         invoice_type: invoiceType,
+        invoice_notes: invoiceNotes,
         frete,
+        frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+        frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+        frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+        frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+        frete_terceirizado_telefone:
+          frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
         items: items.map((it) => ({ ...it })),
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
@@ -1322,6 +1401,12 @@ export default function PropostaForm() {
             invoice_type: invoiceType,
             invoice_number: invoiceNumber,
             frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+            frete_terceirizado_telefone:
+              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
             items: items.map((it) => ({
               itemId: it.itemId,
               name: it.name,
@@ -1375,7 +1460,14 @@ export default function PropostaForm() {
         requester_email: requesterEmail.trim(),
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
+        invoice_notes: invoiceNotes.trim(),
         frete,
+        frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+        frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+        frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+        frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+        frete_terceirizado_telefone:
+          frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
         items,
         total: totalAmount,
         installments_data: installments,
@@ -1734,7 +1826,7 @@ export default function PropostaForm() {
 
     // Ajusta o document.title temporariamente antes do print e restaura depois
     const originalTitle = document.title
-    const printDocTitle = `Prop. Comercial ${officialNumber}`
+    const printDocTitle = `Prop. Comercial PS nº ${proposalSeq}/${String(proposalYear).slice(-2)}`
     document.title = printDocTitle
 
     setTimeout(() => {
@@ -1944,7 +2036,13 @@ export default function PropostaForm() {
             requester_email: requesterEmail,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
+            invoice_notes: invoiceNotes,
             frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf : '',
+            frete_terceirizado_telefone: frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone : '',
             notes,
             items,
             installments_data: installments,
@@ -2642,12 +2740,36 @@ export default function PropostaForm() {
               </div>
             </div>
 
-            {/* Campo de Frete CIF / FOB com descrições explicativas */}
-            <div className="pt-2 border-t border-[#EDF4E9]">
-              <Label className="text-xs font-semibold text-[#22301E] block mb-2">
-                Condição de Frete (Transporte) *
+            {/* Quadro: Observação no corpo da nota fiscal (abaixo do Solicitante do Pedido) */}
+            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2">
+              <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-[#5B8C51]" />
+                  <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                    Observação no corpo da nota fiscal
+                  </h3>
+                </div>
+                <span className="text-[10px] text-[#6E7A68]">
+                  Texto que será destacado para constar nas informações complementares da NF
+                </span>
+              </div>
+              <div>
+                <Textarea
+                  value={invoiceNotes}
+                  onChange={(e) => setInvoiceNotes(e.target.value)}
+                  placeholder="Informe os dizeres ou observações a serem impressos no corpo da nota fiscal..."
+                  rows={2}
+                  className="w-full min-h-[38px] max-h-[84px] resize-y rounded-xl border-[#DCE8D6] bg-white text-xs leading-relaxed placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            {/* Campo Transporte / Frete (FOB, CIF, TERCEIRIZADO) */}
+            <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
+              <Label className="text-xs font-semibold text-[#22301E] block">
+                Transporte / Frete *
               </Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label
                   className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                     frete === 'FOB'
@@ -2696,16 +2818,136 @@ export default function PropostaForm() {
                     <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
                   </div>
                 </label>
+
+                <label
+                  className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                    frete === 'TERCEIRIZADO'
+                      ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                      : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="frete"
+                    value="TERCEIRIZADO"
+                    checked={frete === 'TERCEIRIZADO'}
+                    onChange={() => setFrete('TERCEIRIZADO')}
+                    className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
+                    <p className="text-xs text-[#556350]">
+                      Transporte via parceiro / aplicativo terceirizado
+                    </p>
+                  </div>
+                </label>
               </div>
+
+              {/* Detalhes do Frete Terceirizado quando selecionado */}
+              {frete === 'TERCEIRIZADO' && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 animate-fade-in">
+                  <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+                    <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                      Dados do Transporte Terceirizado
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Campos preenchidos sairão na impressão
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-xs font-semibold text-[#22301E]">Modalidade</Label>
+                      <Select
+                        value={freteTipoTerceirizado}
+                        onValueChange={setFreteTipoTerceirizado}
+                      >
+                        <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          <SelectItem value="Lalamove" className="text-xs">
+                            Lalamove
+                          </SelectItem>
+                          <SelectItem value="Uber carro" className="text-xs">
+                            Uber carro
+                          </SelectItem>
+                          <SelectItem value="Uber moto" className="text-xs">
+                            Uber moto
+                          </SelectItem>
+                          <SelectItem value="Outros" className="text-xs">
+                            Outros
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-xs font-semibold text-[#22301E]">
+                        Nome do Motorista
+                      </Label>
+                      <Input
+                        type="text"
+                        placeholder="Nome"
+                        value={freteTerceirizadoNome}
+                        onChange={(e) => setFreteTerceirizadoNome(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-xs font-semibold text-[#22301E]">
+                        Placa do Veículo
+                      </Label>
+                      <Input
+                        type="text"
+                        placeholder="ABC-1234 / ABC1D23"
+                        value={freteTerceirizadoPlaca}
+                        onChange={(e) =>
+                          setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
+                        }
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                        maxLength={8}
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-xs font-semibold text-[#22301E]">
+                        CPF do Motorista
+                      </Label>
+                      <Input
+                        type="text"
+                        placeholder="000.000.000-00"
+                        value={freteTerceirizadoCpf}
+                        onChange={(e) => setFreteTerceirizadoCpf(formatCpf(e.target.value))}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                        maxLength={14}
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-xs font-semibold text-[#22301E]">Telefone</Label>
+                      <Input
+                        type="text"
+                        placeholder="(00) 00000-0000"
+                        value={freteTerceirizadoTelefone}
+                        onChange={(e) => setFreteTerceirizadoTelefone(formatPhone(e.target.value))}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                        maxLength={15}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
+          {/* CARD 3: PRODUTOS E SERVIÇOS */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  3. Itens e Serviços Discriminados
+                  3. Produtos e Serviços
                 </h2>
                 <p className="text-xs text-[#6E7A68]">
                   Detalhamento de corte, chapas, furações, dobras e usinagem
@@ -2726,17 +2968,18 @@ export default function PropostaForm() {
                   <thead>
                     <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                       <th className="py-3.5 px-3 w-12 text-center">Item</th>
-                      <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
-                      <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
-                      <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
-                      <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
+                      <th className="py-3.5 px-2.5 w-24 text-center">Código</th>
+                      <th className="py-3.5 px-4 w-[40%]">Descrição do Item / Serviço</th>
+                      <th className="py-3.5 px-3 w-[15%] text-center">Quantidade</th>
+                      <th className="py-3.5 px-3 w-[16%] text-right">Valor Unitário</th>
+                      <th className="py-3.5 px-3 w-[16%] text-right">Subtotal</th>
                       <th className="py-3.5 px-3 w-12 text-center"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F0F5EE]">
                     {items.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
+                        <td colSpan={7} className="py-8 text-center text-[#6E7A68]">
                           Nenhum item inserido. Clique em "+ Inserir Item" para adicionar peças ou
                           serviços.
                         </td>
@@ -2747,6 +2990,19 @@ export default function PropostaForm() {
                           <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
                             {formatZeroPad(index + 1, 2)}
                           </td>
+
+                          {/* Campo Código (letras, números e caracteres especiais) */}
+                          <td className="py-3 px-2.5">
+                            <Input
+                              type="text"
+                              placeholder="Ex: COD-01"
+                              value={item.code || ''}
+                              onChange={(e) => handleUpdateItem(index, 'code', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center"
+                              title="Código do produto ou serviço"
+                            />
+                          </td>
+
                           <td className="py-3 px-4">
                             <div className="space-y-2">
                               <Input
@@ -2782,7 +3038,7 @@ export default function PropostaForm() {
                                     />
                                   </div>
 
-                                  {/* Campo "Tipo de Serviço" ao lado da caixa ajustável: ao clicar, abre lista multi-seleção com checkboxes */}
+                                  {/* Campo "Tipo de Serviço" ao lado da caixa ajustável */}
                                   <div className="sm:w-52 shrink-0">
                                     <Popover>
                                       <PopoverTrigger asChild>
@@ -2843,7 +3099,6 @@ export default function PropostaForm() {
                                             Gerenciar
                                           </Link>
                                         </div>
-                                        {/* Grid rigorosamente fixo de 4 colunas: 5º item quebra sempre para a linha seguinte */}
                                         <div className="grid grid-cols-4 gap-1.5 min-w-[520px]">
                                           {availableServiceTypeNames.map((svcName) => {
                                             const descTypes = (item.description || '')
@@ -2936,14 +3191,25 @@ export default function PropostaForm() {
                           </td>
 
                           <td className="py-3 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveItem(index)}
-                              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto mt-1"
-                              title="Remover linha"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
+                            <div className="flex flex-col items-center justify-between gap-1.5 h-full pt-1">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(index)}
+                                className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors"
+                                title="Remover linha"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                              {/* Botão com ícone Copy no canto inferior direito para duplicar o item inteiro */}
+                              <button
+                                type="button"
+                                onClick={() => handleDuplicateItem(index)}
+                                className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
+                                title="Duplicar este item (cópia logo abaixo)"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -4150,6 +4416,20 @@ export default function PropostaForm() {
                   <Copy className="h-4 w-4 text-[#3F6B37]" />
                 )}
                 <span>Duplicar</span>
+              </Button>
+            )}
+
+            {/* Botão Imprimir no rodapé ENTRE Duplicar e Salvar Proposta */}
+            {canPrintWithValue && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handlePrint(false)}
+                className="h-10 px-3.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="Imprimir Proposta"
+              >
+                <Printer className="h-4 w-4 text-[#5B8C51]" />
+                <span>Imprimir</span>
               </Button>
             )}
 

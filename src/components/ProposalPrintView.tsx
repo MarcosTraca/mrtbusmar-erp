@@ -277,95 +277,161 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 {proposal.requester_phone ? ` (${proposal.requester_phone})` : ''}
               </p>
             )}
-            <p className="text-[10px] text-gray-700 leading-tight">
-              <strong className="text-gray-900">Condição de Frete:</strong>{' '}
+            <div className="text-[10px] text-gray-700 leading-tight">
+              <strong className="text-gray-900">Transporte / Frete:</strong>{' '}
               {proposal.frete === 'CIF'
                 ? 'CIF — Por conta da contratada'
-                : 'FOB — Por conta do contratante (cliente)'}
-            </p>
+                : proposal.frete === 'TERCEIRIZADO'
+                  ? 'TERCEIRIZADO'
+                  : 'FOB — Por conta do contratante (cliente)'}
+              {proposal.frete === 'TERCEIRIZADO' && (
+                <div className="text-[9.5px] text-gray-600 mt-0.5 space-y-0.5">
+                  {proposal.frete_tipo_terceirizado && (
+                    <div>
+                      Tipo:{' '}
+                      <span className="font-medium text-gray-800">
+                        {proposal.frete_tipo_terceirizado}
+                      </span>
+                    </div>
+                  )}
+                  {proposal.frete_terceirizado_nome && (
+                    <div>
+                      Nome:{' '}
+                      <span className="font-medium text-gray-800">
+                        {proposal.frete_terceirizado_nome}
+                      </span>
+                    </div>
+                  )}
+                  {proposal.frete_terceirizado_placa && (
+                    <div>
+                      Placa:{' '}
+                      <span className="font-medium text-gray-800">
+                        {proposal.frete_terceirizado_placa}
+                      </span>
+                    </div>
+                  )}
+                  {proposal.frete_terceirizado_cpf && (
+                    <div>
+                      CPF:{' '}
+                      <span className="font-medium text-gray-800">
+                        {proposal.frete_terceirizado_cpf}
+                      </span>
+                    </div>
+                  )}
+                  {proposal.frete_terceirizado_telefone && (
+                    <div>
+                      Telefone:{' '}
+                      <span className="font-medium text-gray-800">
+                        {proposal.frete_terceirizado_telefone}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* TABELA DE ITENS (PADDINGS OTIMIZADOS PARA A4) */}
-        <div className="mb-3 break-inside-avoid">
-          <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1.5 border-b border-gray-300 pb-1">
-            ITENS E SERVIÇOS DISCRIMINADOS
-          </h3>
-          <table className="w-full text-left border-collapse border border-gray-300 text-[10.5px]">
-            <thead>
-              <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300">
-                <th className="border border-gray-300 py-1.5 px-2 w-10 text-center">Item</th>
-                <th className="border border-gray-300 py-1.5 px-2.5">
-                  Descrição dos Serviços / Peças
-                </th>
-                <th className="border border-gray-300 py-1.5 px-2 w-24 text-center">Quantidade</th>
-                {!hidePrices && (
-                  <>
-                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
-                      Valor Unitário
+        {(() => {
+          const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
+          const baseCols = hidePrices ? 3 : 5
+          const totalCols = hasAnyCode ? baseCols + 1 : baseCols
+
+          return (
+            <div className="mb-3 break-inside-avoid">
+              <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1.5 border-b border-gray-300 pb-1">
+                3. PRODUTOS E SERVIÇOS
+              </h3>
+              <table className="w-full text-left border-collapse border border-gray-300 text-[10.5px]">
+                <thead>
+                  <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300">
+                    <th className="border border-gray-300 py-1.5 px-2 w-10 text-center">Item</th>
+                    {hasAnyCode && (
+                      <th className="border border-gray-300 py-1.5 px-2 w-20 text-center">
+                        Código
+                      </th>
+                    )}
+                    <th className="border border-gray-300 py-1.5 px-2.5">
+                      Descrição dos Serviços / Peças
                     </th>
-                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
-                      Subtotal
+                    <th className="border border-gray-300 py-1.5 px-2 w-24 text-center">
+                      Quantidade
                     </th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={hidePrices ? 3 : 5}
-                    className="border border-gray-300 p-3 text-center text-gray-500 italic"
-                  >
-                    Nenhum item discriminado na proposta.
-                  </td>
-                </tr>
-              ) : (
-                items.map((it, idx) => (
-                  <tr key={idx} className="border-b border-gray-300 align-middle">
-                    <td className="border border-gray-300 py-1.5 px-2 text-center font-mono font-bold text-gray-900">
-                      {formatZeroPad(idx + 1, 2)}
-                    </td>
-                    <td className="border border-gray-300 py-1.5 px-2.5">
-                      <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
-                      {it.description && it.description.trim() && (
-                        <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
-                          {it.description}
-                        </div>
-                      )}
-                    </td>
-                    <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap">
-                      {formatQty(it.quantity)} {it.unit || 'un'}
-                    </td>
                     {!hidePrices && (
                       <>
-                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                          {formatBRL(it.unitPrice)}
-                        </td>
-                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                          {formatBRL(it.subtotal)}
-                        </td>
+                        <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
+                          Valor Unitário
+                        </th>
+                        <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
+                          Subtotal
+                        </th>
                       </>
                     )}
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {items.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={totalCols}
+                        className="border border-gray-300 p-3 text-center text-gray-500 italic"
+                      >
+                        Nenhum item discriminado na proposta.
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((it, idx) => (
+                      <tr key={idx} className="border-b border-gray-300 align-middle">
+                        <td className="border border-gray-300 py-1.5 px-2 text-center font-mono font-bold text-gray-900">
+                          {formatZeroPad(idx + 1, 2)}
+                        </td>
+                        {hasAnyCode && (
+                          <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-700">
+                            {it.code || '-'}
+                          </td>
+                        )}
+                        <td className="border border-gray-300 py-1.5 px-2.5">
+                          <div className="font-semibold text-gray-900 leading-snug">{it.name}</div>
+                          {it.description && it.description.trim() && (
+                            <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
+                              {it.description}
+                            </div>
+                          )}
+                        </td>
+                        <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap">
+                          {formatQty(it.quantity)} {it.unit || 'un'}
+                        </td>
+                        {!hidePrices && (
+                          <>
+                            <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                              {formatBRL(it.unitPrice)}
+                            </td>
+                            <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                              {formatBRL(it.subtotal)}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
 
-          {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (SEM LINHAS EXTRAS NEM BORDAS DE TABELA) */}
-          {!hidePrices && (
-            <div className="flex items-center justify-end gap-3 pt-1.5 pb-0.5 px-1">
-              <span className="font-bold text-[11px] uppercase text-gray-900 tracking-wide">
-                VALOR TOTAL DA PROPOSTA:
-              </span>
-              <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                {formatBRL(proposal.total)}
-              </span>
+              {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA */}
+              {!hidePrices && (
+                <div className="flex items-center justify-end gap-3 pt-1.5 pb-0.5 px-1">
+                  <span className="font-bold text-[11px] uppercase text-gray-900 tracking-wide">
+                    VALOR TOTAL DA PROPOSTA:
+                  </span>
+                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                    {formatBRL(proposal.total)}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          )
+        })()}
 
         {/* CONDIÇÃO DE PAGAMENTO & PARCELAMENTO (exibido tanto com valor quanto sem valor se houver parcelas configuradas) */}
         {!hidePaymentTerms && (
@@ -420,11 +486,23 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         )}
 
         {/* DADOS FISCAIS SE HOUVER */}
-        {(proposal.invoice_number || proposal.invoice_type) && (
-          <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid">
-            <strong>Dados Fiscais de Faturamento:</strong>{' '}
-            {proposal.invoice_number ? `NF nº ${proposal.invoice_number} · ` : ''}
-            {proposal.invoice_type ? `Tipo: ${proposal.invoice_type}` : ''}
+        {(proposal.invoice_number || proposal.invoice_type || proposal.invoice_notes) && (
+          <div className="mb-3 text-[10.5px] text-gray-700 bg-gray-50 p-2 rounded-lg border border-gray-200 break-inside-avoid space-y-1">
+            {(proposal.invoice_number || proposal.invoice_type) && (
+              <div>
+                <strong>Dados Fiscais de Faturamento:</strong>{' '}
+                {proposal.invoice_number ? `NF nº ${proposal.invoice_number} · ` : ''}
+                {proposal.invoice_type ? `Tipo: ${proposal.invoice_type}` : ''}
+              </div>
+            )}
+            {proposal.invoice_notes && (
+              <div>
+                <strong className="block text-[10px] text-gray-800">
+                  Observação no corpo da nota fiscal:
+                </strong>
+                <p className="whitespace-pre-line text-gray-700 mt-0.5">{proposal.invoice_notes}</p>
+              </div>
+            )}
           </div>
         )}
 
