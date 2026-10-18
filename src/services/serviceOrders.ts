@@ -426,6 +426,31 @@ export async function deleteServiceOrder(id: string): Promise<boolean> {
 }
 
 /**
+ * Cancela uma Ordem de Serviço, alterando seu status para 'cancelada'
+ * e registrando o motivo opcional nas observações da OS.
+ */
+export async function cancelServiceOrder(id: string, reason?: string): Promise<ServiceOrderModel> {
+  const current = await pb.collection('service_orders').getOne<ServiceOrderModel>(id)
+  const cancelNote = reason?.trim()
+    ? `[Cancelada em ${new Date().toLocaleDateString('pt-BR')} - Motivo: ${reason.trim()}]`
+    : `[Cancelada em ${new Date().toLocaleDateString('pt-BR')}]`
+
+  const updatedNotes = current.notes ? `${current.notes}\n${cancelNote}` : cancelNote
+
+  const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, {
+    status: 'cancelada',
+    notes: updatedNotes,
+  })
+
+  return {
+    ...updated,
+    items: parseOrderItems(updated.items),
+    installments_data: parseOrderInstallments(updated.installments_data),
+    attachments_data: parseOrderAttachments(updated.attachments_data),
+  }
+}
+
+/**
  * Monta o corpo de mensagem de conclusão/finalização da OS
  */
 export function buildOrderFinishedMessageBody(

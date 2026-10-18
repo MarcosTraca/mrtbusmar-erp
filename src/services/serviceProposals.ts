@@ -8,7 +8,13 @@ import {
   formatInstallmentLabel,
 } from '@/lib/formatters'
 
-export type ServiceProposalStatus = 'rascunho' | 'enviada' | 'aceita' | 'recusada' | 'vencida'
+export type ServiceProposalStatus =
+  | 'rascunho'
+  | 'enviada'
+  | 'aceita'
+  | 'recusada'
+  | 'vencida'
+  | 'cancelada'
 
 export interface ProposalItem {
   itemId?: string
@@ -936,6 +942,35 @@ export async function deleteServiceProposal(id: string): Promise<boolean> {
     )
   }
   return await pb.collection('service_proposals').delete(id)
+}
+
+/**
+ * Cancela uma Proposta de Serviço, alterando seu status para 'cancelada'
+ * e registrando o motivo opcional nas notas/histórico da proposta.
+ */
+export async function cancelServiceProposal(
+  id: string,
+  reason?: string,
+): Promise<ServiceProposalModel> {
+  const current = await pb.collection('service_proposals').getOne<ServiceProposalModel>(id)
+  const cancelNote = reason?.trim()
+    ? `[Cancelada em ${new Date().toLocaleDateString('pt-BR')} - Motivo: ${reason.trim()}]`
+    : `[Cancelada em ${new Date().toLocaleDateString('pt-BR')}]`
+
+  const updatedNotes = current.notes ? `${current.notes}\n${cancelNote}` : cancelNote
+
+  const updated = await pb.collection('service_proposals').update<ServiceProposalModel>(id, {
+    status: 'cancelada',
+    notes: updatedNotes,
+  })
+
+  return {
+    ...updated,
+    items: parseProposalItems(updated.items),
+    installments_data: parseProposalInstallments(updated.installments_data),
+    attachments_data: parseProposalAttachments(updated.attachments_data),
+    internal_comments: parseProposalInternalComments(updated.internal_comments),
+  }
 }
 
 /**

@@ -11,6 +11,7 @@ export interface DepartmentPermissionModel extends RecordModel {
   can_add: boolean
   can_update: boolean
   can_delete: boolean
+  can_cancel?: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
   can_view_values?: boolean
@@ -32,6 +33,7 @@ export interface GroupPermissionModel extends RecordModel {
   can_add: boolean
   can_update: boolean
   can_delete: boolean
+  can_cancel?: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
   can_view_values?: boolean
@@ -55,6 +57,7 @@ export interface MenuPermissionModel extends RecordModel {
   can_add?: boolean
   can_update?: boolean
   can_delete?: boolean
+  can_cancel?: boolean
   can_configure?: boolean
   visible_in_sidebar: boolean
   custom_notes?: string
@@ -329,6 +332,7 @@ export interface ModulePermissionRule {
   can_add: boolean
   can_update: boolean
   can_delete: boolean
+  can_cancel: boolean
   can_configure: boolean
   visible_in_sidebar: boolean
   can_view_values: boolean
@@ -367,6 +371,7 @@ export function getAdminFullPermissions(): ResolvedPermissions {
       can_add: true,
       can_update: true,
       can_delete: true,
+      can_cancel: true,
       can_configure: true,
       visible_in_sidebar: true,
       can_view_values: true,
@@ -436,6 +441,10 @@ export async function resolveUserPermissions(
           can_add: Boolean(found.can_add),
           can_update: Boolean(found.can_update),
           can_delete: Boolean(found.can_delete),
+          can_cancel:
+            found.can_cancel !== undefined
+              ? Boolean(found.can_cancel)
+              : Boolean(found.can_update || found.can_delete),
           can_configure: Boolean(found.can_configure),
           visible_in_sidebar: Boolean(found.visible_in_sidebar),
           can_view_values:
@@ -467,6 +476,7 @@ export async function resolveUserPermissions(
           can_add: true,
           can_update: true,
           can_delete: m.key !== 'financeiro',
+          can_cancel: true,
           can_configure: false,
           visible_in_sidebar: true,
           can_view_values: true,
@@ -543,6 +553,10 @@ export async function resolveUserPermissions(
           can_update:
             found.can_update !== undefined ? Boolean(found.can_update) : Boolean(found.can_edit),
           can_delete: found.can_delete !== undefined ? Boolean(found.can_delete) : false,
+          can_cancel:
+            found.can_cancel !== undefined
+              ? Boolean(found.can_cancel)
+              : Boolean(found.can_edit || found.can_delete),
           can_configure: found.can_configure !== undefined ? Boolean(found.can_configure) : false,
           visible_in_sidebar: Boolean(found.visible_in_sidebar),
           can_view_values:
@@ -573,6 +587,7 @@ export async function resolveUserPermissions(
           can_add: true,
           can_update: true,
           can_delete: false,
+          can_cancel: true,
           can_configure: false,
           visible_in_sidebar: true,
           can_view_values: true,
@@ -594,6 +609,7 @@ export async function resolveUserPermissions(
         can_add: true,
         can_update: true,
         can_delete: false,
+        can_cancel: true,
         can_configure: false,
         visible_in_sidebar: true,
         can_view_values: true,

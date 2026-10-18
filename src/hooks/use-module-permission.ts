@@ -11,6 +11,7 @@ export interface ModulePermissionCheck {
   canAdd: boolean
   canUpdate: boolean
   canDelete: boolean
+  canCancel: boolean
   canConfigure: boolean
   visibleInSidebar: boolean
   canViewValues: boolean
@@ -60,6 +61,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canAdd: true,
       canUpdate: true,
       canDelete: true,
+      canCancel: true,
       canConfigure: true,
       visibleInSidebar: true,
       canViewValues: true,
@@ -84,6 +86,11 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     canAdd: mod ? Boolean(mod.can_add) : true,
     canUpdate: mod ? Boolean(mod.can_update) : true,
     canDelete: mod ? Boolean(mod.can_delete) : false,
+    canCancel: mod
+      ? mod.can_cancel !== undefined
+        ? Boolean(mod.can_cancel)
+        : Boolean(mod.can_update || mod.can_delete)
+      : true,
     canConfigure: mod ? Boolean(mod.can_configure) : false,
     visibleInSidebar: mod ? Boolean(mod.visible_in_sidebar) : true,
     canViewValues: mod ? Boolean(mod.can_view_values) : (permissions?.canViewValues ?? true),
