@@ -454,7 +454,7 @@ export default function PropostaForm() {
   const [fiscalAttachments, setFiscalAttachments] = useState<ProposalAttachmentItem[]>([])
   const [otherAttachments, setOtherAttachments] = useState<ProposalAttachmentItem[]>([])
 
-  // 6. Observações & Avaliação
+  // 6. Observações
   const [notes, setNotes] = useState('')
   const [internalComments, setInternalComments] = useState<ProposalInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
@@ -1442,8 +1442,20 @@ export default function PropostaForm() {
   const handlePrint = (hidePrices: boolean = false) => {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
+
+    // Ajusta o document.title temporariamente antes do print e restaura depois
+    const originalTitle = document.title
+    const printDocTitle = `Prop. Comercial ${officialNumber}`
+    document.title = printDocTitle
+
     setTimeout(() => {
-      window.print()
+      try {
+        window.print()
+      } finally {
+        setTimeout(() => {
+          document.title = originalTitle
+        }, 1000)
+      }
     }, 250)
   }
 
@@ -1679,7 +1691,7 @@ export default function PropostaForm() {
               <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
                 Cadastro de proposta
               </h1>
-              <span className="text-sm sm:text-base font-mono font-bold text-[#3F6B37] bg-[#EDF4E9] px-2.5 py-1 rounded-xl border border-[#DCE8D6]">
+              <span className="text-base sm:text-xl font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-3.5 py-1.5 rounded-xl border-2 border-[#8FB887] shadow-sm tracking-wide">
                 {officialNumber}
               </span>
               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
@@ -1903,6 +1915,91 @@ export default function PropostaForm() {
       {/* FORMULÁRIO COMPLETO */}
       <form onSubmit={handleSaveProposal} className="space-y-4 sm:space-y-5 print:hidden">
         <fieldset disabled={isReadOnly} className="space-y-4 sm:space-y-5 contents">
+          {/* BLOCO EM DESTAQUE NO TOPO: AVALIAÇÃO DO ATENDIMENTO */}
+          <div className="bg-gradient-to-r from-[#FAFCF8] via-white to-[#F4F8F2] rounded-2xl p-4 sm:p-5 border-2 border-[#8FB887]/60 shadow-[0_4px_20px_rgba(91,140,81,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-lg bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center">
+                  <Star className="h-4 w-4 fill-current text-[#F59E0B]" />
+                </div>
+                <h2 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E]">
+                  Avaliação do Atendimento
+                </h2>
+                {rating ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+                    ★ {rating} / 5
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-medium text-[#6E7A68] bg-white px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                    Aguardando avaliação do cliente
+                  </span>
+                )}
+              </div>
+              {rating ? (
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center text-[#F59E0B]">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < rating ? 'fill-current text-[#F59E0B]' : 'text-gray-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
+                    {ratingDate && (
+                      <span className="text-[11px] text-[#6E7A68]">
+                        · Registrada em {formatDate2Digits(ratingDate)}
+                      </span>
+                    )}
+                  </div>
+                  {ratingComment && (
+                    <p className="text-xs italic text-[#22301E] bg-white p-2.5 rounded-xl border border-[#DCE8D6] shadow-2xs">
+                      "{ratingComment}"
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-[#6E7A68] max-w-xl">
+                  A nota e o feedback enviados pelo cliente através do link público da proposta
+                  (WhatsApp / E-mail) são exibidos aqui em tempo real.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {reviewUrl && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard.writeText(reviewUrl)
+                      toast({
+                        title: 'Link copiado!',
+                        description: 'Link da avaliação copiado para a área de transferência.',
+                      })
+                    }}
+                    className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold hover:bg-[#EDF4E9]"
+                  >
+                    Copiar Link da Avaliação
+                  </Button>
+                  <a
+                    href={reviewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="h-8 px-3 rounded-xl border border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <span>Abrir Tela</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
+
           {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
@@ -1914,7 +2011,7 @@ export default function PropostaForm() {
                   Identificação da proposta, cliente e prazos de execução
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-bold">
+              <span className="text-xs font-mono text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-lg font-bold border border-[#8FB887]">
                 {officialNumber}
               </span>
             </div>
@@ -2189,10 +2286,10 @@ export default function PropostaForm() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Responsável pelo pedido */}
+              {/* Responsável pela Proposta */}
               <div className="md:col-span-3 space-y-1.5">
                 <Label htmlFor="order_resp" className="text-xs font-semibold text-[#22301E]">
-                  Responsável pelo Pedido
+                  Responsável pela Proposta
                 </Label>
                 <Input
                   id="order_resp"
@@ -2207,7 +2304,7 @@ export default function PropostaForm() {
               {/* Ordem de compra nº */}
               <div className="md:col-span-3 space-y-1.5">
                 <Label htmlFor="po_number" className="text-xs font-semibold text-[#22301E]">
-                  Ordem de Compra nº (OC / PO)
+                  Ordem de Compra nº (OC / PC)
                 </Label>
                 <Input
                   id="po_number"
@@ -2269,7 +2366,7 @@ export default function PropostaForm() {
               </div>
             </div>
 
-            {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pelo Pedido) - sem cargo e sem contato */}
+            {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pela Proposta) - sem cargo e sem contato */}
             <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
               <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
                 <div className="flex items-center gap-2">
@@ -2291,7 +2388,7 @@ export default function PropostaForm() {
                   <Input
                     id="req_name"
                     type="text"
-                    placeholder="Ex.: Carlos Eduardo"
+                    placeholder="Nome"
                     value={requesterName}
                     onChange={(e) => setRequesterName(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
@@ -3315,27 +3412,17 @@ export default function PropostaForm() {
             </div>
           )}
 
-          {/* CARD 6: OBSERVAÇÕES & AVALIAÇÃO DO ATENDIMENTO (ITEM 17 DO RELATO) */}
+          {/* CARD 6: OBSERVAÇÕES (TEXTO GERAL E COMENTÁRIOS INTERNOS) */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
             <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  6. Observações & Avaliação do Atendimento
+                  6. Observações
                 </h2>
                 <p className="text-xs text-[#6E7A68]">
-                  Instruções complementares e nota enviada pelo cliente através do link público
+                  Instruções complementares impressas e anotações internas da equipe
                 </p>
               </div>
-              {reviewUrl && (
-                <a
-                  href={reviewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
-                >
-                  Abrir tela de avaliação <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -3458,64 +3545,6 @@ export default function PropostaForm() {
                       )}
                     </Button>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Feedback de Avaliação Armazenada */}
-            <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-bold text-[#6E7A68] uppercase tracking-wider block">
-                  Avaliação do Cliente
-                </span>
-                {rating ? (
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="flex items-center text-[#F59E0B]">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-4 w-4 ${
-                            i < rating ? 'fill-current text-[#F59E0B]' : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="font-bold text-xs text-[#22301E]">{rating} de 5 estrelas</span>
-                    {ratingDate && (
-                      <span className="text-[11px] text-[#6E7A68]">
-                        em {formatDate2Digits(ratingDate)}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#6E7A68] mt-0.5">
-                    Nenhuma avaliação submetida ainda. O link público acompanha o envio de WhatsApp
-                    e e-mail.
-                  </p>
-                )}
-                {ratingComment && (
-                  <p className="text-xs italic text-[#22301E] mt-1 bg-white p-2.5 rounded-xl border border-[#EDF4E9]">
-                    "{ratingComment}"
-                  </p>
-                )}
-              </div>
-
-              {reviewUrl && (
-                <div className="shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      navigator.clipboard.writeText(reviewUrl)
-                      toast({
-                        title: 'Link copiado!',
-                        description: 'Link da avaliação copiado para a área de transferência.',
-                      })
-                    }}
-                    className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold"
-                  >
-                    Copiar Link de Avaliação
-                  </Button>
                 </div>
               )}
             </div>

@@ -267,7 +267,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             )}
             {proposal.order_responsible && (
               <p className="text-[10px] text-gray-700 leading-tight">
-                <strong className="text-gray-900">Resp. pelo Pedido:</strong>{' '}
+                <strong className="text-gray-900">Resp. pela Proposta:</strong>{' '}
                 {proposal.order_responsible}
               </p>
             )}

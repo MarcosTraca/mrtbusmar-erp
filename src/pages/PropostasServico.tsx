@@ -333,8 +333,23 @@ export default function PropostasServico() {
     setPrintHidePrices(hidePrices)
     // Fecha qualquer modal aberto antes de imprimir para evitar conflito de renderização
     setPostPrintDialogOpen(false)
+
+    const originalTitle = document.title
+    const officialNum = formatProposalOfficialNumber(
+      proposal.number,
+      proposal.proposal_seq,
+      proposal.proposal_year,
+    )
+    document.title = `Prop. Comercial ${officialNum}`
+
     setTimeout(() => {
-      window.print()
+      try {
+        window.print()
+      } finally {
+        setTimeout(() => {
+          document.title = originalTitle
+        }, 1000)
+      }
       // Se acabou de imprimir com valor, abre diálogo perguntando se deseja imprimir sem valor
       if (!hidePrices) {
         setTimeout(() => {

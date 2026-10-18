@@ -175,7 +175,17 @@ export default function VisualizacaoPropostaPublica() {
   }
 
   const handlePrint = () => {
-    window.print()
+    const originalTitle = document.title
+    document.title = `Prop. Comercial ${officialNum}`
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        setTimeout(() => {
+          document.title = originalTitle
+        }, 1000)
+      }
+    }, 150)
   }
 
   const handleReviewSubmit = async (e: React.FormEvent) => {

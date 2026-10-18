@@ -700,7 +700,7 @@ export async function approveProposalByClient(
     client_response_date: nowIso,
     client_response_channel: normalizedChannel || undefined,
     status: 'aceita',
-    commercial_status: 'Aprovado',
+    commercial_status: 'Aprovada',
     ref_order_number: generatedOrderNumber || proposal.ref_order_number,
   })
 
@@ -761,7 +761,7 @@ export async function rejectProposalByClient(
     client_response: 'Não Aprovado',
     client_response_date: nowIso,
     rejection_reason: cleanReason,
-    commercial_status: 'Não Aprovado',
+    commercial_status: 'Não Aprovada',
     status: 'recusada',
   })
 

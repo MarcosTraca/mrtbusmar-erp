@@ -175,6 +175,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null)
   }
 
+  // Logout automático por inatividade de 90 minutos
+  useEffect(() => {
+    if (!user) return
+
+    const INACTIVITY_TIMEOUT_MS = 90 * 60 * 1000 // 90 minutos
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const handleInactivityLogout = () => {
+      console.warn('Sessão encerrada por inatividade de 90 minutos.')
+      signOut()
+      window.location.href = '/login?expired=1'
+    }
+
+    const resetTimer = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(handleInactivityLogout, INACTIVITY_TIMEOUT_MS)
+    }
+
+    const activityEvents = [
+      'mousedown',
+      'mousemove',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'click',
+      'focus',
+    ]
+    activityEvents.forEach((evt) => {
+      window.addEventListener(evt, resetTimer, { passive: true })
+    })
+
+    // Inicia o timer
+    resetTimer()
+
+    return () => {
+      if (timer) clearTimeout(timer)
+      activityEvents.forEach((evt) => {
+        window.removeEventListener(evt, resetTimer)
+      })
+    }
+  }, [user])
+
   const requestPasswordReset = async (email: string) => {
     try {
       await pb.collection('users').requestPasswordReset(email)
