@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
+import type { ServiceOrderModel } from './serviceOrders'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
@@ -1048,6 +1049,343 @@ export async function checkProposalLinkedServiceOrder(
   }
 }
 
+// Flag em memória para evitar loops de sincronização entre Proposta e OS
+const syncLock = new Set<string>()
+
+export interface SyncProposalToOrderOptions {
+  proposalId: string
+  proposalData: Partial<ServiceProposalModel>
+}
+
+export interface SyncOrderToProposalOptions {
+  orderId: string
+  orderData: Partial<ServiceOrderModel>
+}
+
+/**
+ * Sincroniza campos compartilhados da Proposta para a OS vinculada.
+ * Campos compartilhados: client, items, total, execution_deadline, frete, payment_term, installments_data.
+ * NÃO sobrescreve status, authorized_status, notes da OS.
+ * Retorna o número da OS atualizada ou null se não houver OS vinculada ou nada a atualizar.
+ */
+export async function syncProposalToLinkedOrder(
+  proposalId: string,
+  sourceProposal: Partial<ServiceProposalModel>,
+): Promise<{ orderId: string; orderNumber: string } | null> {
+  const lockKey = `p2o_${proposalId}`
+  if (syncLock.has(lockKey)) return null
+  syncLock.add(lockKey)
+
+  try {
+    const linked = await checkProposalLinkedServiceOrder(proposalId)
+    if (!linked || !linked.id) return null
+
+    // Busca a OS para verificar status e dados atuais
+    let orderRec: ServiceOrderModel
+    try {
+      orderRec = await pb.collection('service_orders').getOne<ServiceOrderModel>(linked.id)
+    } catch {
+      return null
+    }
+
+    // Se OS estiver cancelada, não sincroniza
+    if (orderRec.status === 'cancelada') {
+      return null
+    }
+
+    // Monta payload apenas com campos compartilhados
+    const updatePayload: Record<string, any> = {}
+
+    if (sourceProposal.client && sourceProposal.client !== orderRec.client) {
+      updatePayload.client = sourceProposal.client
+    }
+
+    if (sourceProposal.items !== undefined) {
+      const srcItemsJson =
+        typeof sourceProposal.items === 'string'
+          ? sourceProposal.items
+          : JSON.stringify(sourceProposal.items)
+      const currentItemsJson =
+        typeof orderRec.items === 'string' ? orderRec.items : JSON.stringify(orderRec.items)
+      if (srcItemsJson !== currentItemsJson) {
+        updatePayload.items = srcItemsJson
+      }
+    }
+
+    if (sourceProposal.total !== undefined && sourceProposal.total !== orderRec.total) {
+      updatePayload.total = sourceProposal.total
+    }
+
+    if (
+      sourceProposal.execution_deadline !== undefined &&
+      sourceProposal.execution_deadline !== orderRec.execution_deadline
+    ) {
+      updatePayload.execution_deadline = sourceProposal.execution_deadline
+    }
+
+    if (sourceProposal.frete !== undefined && sourceProposal.frete !== orderRec.frete) {
+      updatePayload.frete = sourceProposal.frete
+    }
+
+    if (
+      sourceProposal.payment_term !== undefined &&
+      sourceProposal.payment_term !== orderRec.payment_term
+    ) {
+      updatePayload.payment_term = sourceProposal.payment_term
+    }
+
+    if (sourceProposal.installments_data !== undefined) {
+      const srcInstJson =
+        typeof sourceProposal.installments_data === 'string'
+          ? sourceProposal.installments_data
+          : JSON.stringify(sourceProposal.installments_data)
+      const currentInstJson =
+        typeof orderRec.installments_data === 'string'
+          ? orderRec.installments_data
+          : JSON.stringify(orderRec.installments_data)
+      if (srcInstJson !== currentInstJson) {
+        updatePayload.installments_data = srcInstJson
+      }
+    }
+
+    // Se houver alteração real, aplica o update
+    if (Object.keys(updatePayload).length > 0) {
+      // Bloqueia re-sincronização reversa durante este ciclo
+      const reverseLock = `o2p_${orderRec.id}`
+      syncLock.add(reverseLock)
+      try {
+        await pb.collection('service_orders').update(orderRec.id, updatePayload)
+      } finally {
+        setTimeout(() => syncLock.delete(reverseLock), 2000)
+      }
+      return {
+        orderId: orderRec.id,
+        orderNumber: orderRec.number || linked.number,
+      }
+    }
+
+    return null
+  } catch (err) {
+    console.warn('Erro ao sincronizar Proposta com OS vinculada:', err)
+    return null
+  } finally {
+    setTimeout(() => syncLock.delete(lockKey), 2000)
+  }
+}
+
+/**
+ * Localiza a proposta vinculada a uma OS a partir do ref_proposal_number ou id da OS.
+ */
+export async function findOrderLinkedProposal(
+  orderIdOrRef: string,
+  refProposalNumber?: string,
+): Promise<{ id: string; number: string } | null> {
+  try {
+    const searchTerms: string[] = []
+    if (refProposalNumber && refProposalNumber.trim()) {
+      searchTerms.push(refProposalNumber.trim())
+    }
+
+    // Se tiver apenas o orderId, busca a OS primeiro para pegar o ref_proposal_number
+    if (searchTerms.length === 0 && orderIdOrRef) {
+      try {
+        const order = await pb.collection('service_orders').getOne<ServiceOrderModel>(orderIdOrRef)
+        if (order.ref_proposal_number && order.ref_proposal_number.trim()) {
+          searchTerms.push(order.ref_proposal_number.trim())
+        }
+      } catch {
+        // Ignora
+      }
+    }
+
+    for (const term of searchTerms) {
+      const clean = term.replace(/'/g, "''").trim()
+      if (!clean) continue
+      // Tenta busca exata pelo campo number ou similar
+      const found = await pb.collection('service_proposals').getFullList<ServiceProposalModel>({
+        filter: `number = '${clean}' || number ~ '${clean}'`,
+        limit: 1,
+        fields: 'id,number,proposal_seq,proposal_year,status',
+      })
+      if (found.length > 0) {
+        return {
+          id: found[0].id,
+          number: found[0].number || 'Proposta',
+        }
+      }
+    }
+
+    // Fallback: busca propostas cujo ref_order_number seja o número da OS ou id
+    if (orderIdOrRef) {
+      const clean = orderIdOrRef.replace(/'/g, "''").trim()
+      const found = await pb.collection('service_proposals').getFullList<ServiceProposalModel>({
+        filter: `ref_order_number = '${clean}' || ref_order_number ~ '${clean}'`,
+        limit: 1,
+        fields: 'id,number,proposal_seq,proposal_year,status',
+      })
+      if (found.length > 0) {
+        return {
+          id: found[0].id,
+          number: found[0].number || 'Proposta',
+        }
+      }
+    }
+
+    return null
+  } catch (err) {
+    console.warn('Erro ao buscar Proposta vinculada à OS:', err)
+    return null
+  }
+}
+
+/**
+ * Sincroniza campos compartilhados da OS para a Proposta vinculada.
+ * Retorna o número da proposta atualizada ou null se não houver vínculo ou nada a atualizar.
+ */
+export async function syncOrderToLinkedProposal(
+  orderId: string,
+  sourceOrder: Partial<ServiceOrderModel>,
+): Promise<{ proposalId: string; proposalNumber: string } | null> {
+  const lockKey = `o2p_${orderId}`
+  if (syncLock.has(lockKey)) return null
+  syncLock.add(lockKey)
+
+  try {
+    const linked = await findOrderLinkedProposal(orderId, sourceOrder.ref_proposal_number)
+    if (!linked || !linked.id) return null
+
+    let propRec: ServiceProposalModel
+    try {
+      propRec = await pb.collection('service_proposals').getOne<ServiceProposalModel>(linked.id)
+    } catch {
+      return null
+    }
+
+    // Se proposta estiver cancelada, não sincroniza
+    if (propRec.status === 'cancelada') {
+      return null
+    }
+
+    const updatePayload: Record<string, any> = {}
+
+    if (sourceOrder.client && sourceOrder.client !== propRec.client) {
+      updatePayload.client = sourceOrder.client
+    }
+
+    if (sourceOrder.items !== undefined) {
+      const srcItemsJson =
+        typeof sourceOrder.items === 'string'
+          ? sourceOrder.items
+          : JSON.stringify(sourceOrder.items)
+      const currentItemsJson =
+        typeof propRec.items === 'string' ? propRec.items : JSON.stringify(propRec.items)
+      if (srcItemsJson !== currentItemsJson) {
+        updatePayload.items = srcItemsJson
+      }
+    }
+
+    if (sourceOrder.total !== undefined && sourceOrder.total !== propRec.total) {
+      updatePayload.total = sourceOrder.total
+    }
+
+    if (
+      sourceOrder.execution_deadline !== undefined &&
+      sourceOrder.execution_deadline !== propRec.execution_deadline
+    ) {
+      updatePayload.execution_deadline = sourceOrder.execution_deadline
+    }
+
+    if (sourceOrder.frete !== undefined && sourceOrder.frete !== propRec.frete) {
+      updatePayload.frete = sourceOrder.frete
+    }
+
+    if (
+      sourceOrder.payment_term !== undefined &&
+      sourceOrder.payment_term !== propRec.payment_term
+    ) {
+      updatePayload.payment_term = sourceOrder.payment_term
+    }
+
+    if (sourceOrder.installments_data !== undefined) {
+      const srcInstJson =
+        typeof sourceOrder.installments_data === 'string'
+          ? sourceOrder.installments_data
+          : JSON.stringify(sourceOrder.installments_data)
+      const currentInstJson =
+        typeof propRec.installments_data === 'string'
+          ? propRec.installments_data
+          : JSON.stringify(propRec.installments_data)
+      if (srcInstJson !== currentInstJson) {
+        updatePayload.installments_data = srcInstJson
+      }
+    }
+
+    if (Object.keys(updatePayload).length > 0) {
+      const reverseLock = `p2o_${propRec.id}`
+      syncLock.add(reverseLock)
+      try {
+        await pb.collection('service_proposals').update(propRec.id, updatePayload)
+      } finally {
+        setTimeout(() => syncLock.delete(reverseLock), 2000)
+      }
+      return {
+        proposalId: propRec.id,
+        proposalNumber: propRec.number || linked.number,
+      }
+    }
+
+    return null
+  } catch (err) {
+    console.warn('Erro ao sincronizar OS com Proposta vinculada:', err)
+    return null
+  } finally {
+    setTimeout(() => syncLock.delete(lockKey), 2000)
+  }
+}
+
+/**
+ * Salva um ou mais arquivos nos anexos da proposta (attachments_data) sob a categoria indicada.
+ * Retorna os itens de anexo gerados.
+ */
+export async function uploadProposalAttachment(
+  proposalId: string,
+  files: File[],
+  category: ProposalAttachmentCategory = 'client_docs',
+): Promise<ProposalAttachmentItem[]> {
+  if (!proposalId || files.length === 0) return []
+
+  const current = await pb.collection('service_proposals').getOne<ServiceProposalModel>(proposalId)
+  const existingAttachments = parseProposalAttachments(current.attachments_data)
+
+  const newItems: ProposalAttachmentItem[] = []
+
+  for (const file of files) {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
+
+    const item: ProposalAttachmentItem = {
+      id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      size: file.size,
+      category,
+      uploadedAt: new Date().toISOString().slice(0, 10),
+      file_data: dataUrl,
+    }
+    newItems.push(item)
+  }
+
+  const merged = [...existingAttachments, ...newItems]
+  await pb.collection('service_proposals').update(proposalId, {
+    attachments_data: JSON.stringify(merged),
+  })
+
+  return newItems
+}
+
 export async function deleteServiceProposal(id: string): Promise<boolean> {
   // Validação: bloquear exclusão se houver OS vinculada
   const linkedOs = await checkProposalLinkedServiceOrder(id)
@@ -1158,6 +1496,7 @@ export function buildProposalMessageBody(
   customCollaborator?: string,
   customTemplate?: string,
   channel: 'whatsapp' | 'email' = 'whatsapp',
+  attachedFiles?: ProposalAttachmentItem[],
 ): { subject: string; body: string } {
   const c = client || proposal.expand?.client
   const clientName = c?.name || 'Cliente'
@@ -1305,6 +1644,35 @@ export function buildProposalMessageBody(
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
   }
 
+  // Se houver arquivos anexados para o envio, insere abaixo da proposta
+  const filesToAppend = attachedFiles && attachedFiles.length > 0 ? attachedFiles : []
+
+  if (filesToAppend.length > 0) {
+    const isWa = channel === 'whatsapp'
+    const headerTitle = isWa
+      ? `\n\n📎 *Arquivos e Desenhos Anexados (${filesToAppend.length}):*`
+      : `\n\n📎 Arquivos e Desenhos Anexados (${filesToAppend.length}):`
+
+    const fileLines = filesToAppend
+      .map((att, idx) => {
+        const num = formatZeroPad(idx + 1, 2)
+        const isPublicUrl =
+          att.file_data &&
+          (att.file_data.startsWith('http://') || att.file_data.startsWith('https://'))
+        if (isPublicUrl) {
+          return isWa
+            ? `  ${num}. *${att.name}*\n     🔗 ${att.file_data}`
+            : `  ${num}. ${att.name}\n     Link: ${att.file_data}`
+        }
+        return isWa
+          ? `  ${num}. *${att.name}* (Anexo enviado junto)`
+          : `  ${num}. ${att.name} (Anexo enviado junto)`
+      })
+      .join('\n')
+
+    body += `${headerTitle}\n${fileLines}`
+  }
+
   return { subject, body }
 }
 
@@ -1317,6 +1685,7 @@ export function buildProposalWhatsAppUrl(
   client?: ClientModel,
   customCollaborator?: string,
   customTemplate?: string,
+  attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || proposal.expand?.client
   if (!c) return null
@@ -1333,6 +1702,7 @@ export function buildProposalWhatsAppUrl(
     customCollaborator,
     customTemplate,
     'whatsapp',
+    attachedFiles,
   )
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
@@ -1346,6 +1716,7 @@ export function buildProposalMailtoUrl(
   client?: ClientModel,
   customCollaborator?: string,
   customTemplate?: string,
+  attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || proposal.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
@@ -1356,6 +1727,7 @@ export function buildProposalMailtoUrl(
     customCollaborator,
     customTemplate,
     'email',
+    attachedFiles,
   )
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível

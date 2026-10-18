@@ -38,6 +38,7 @@ import {
   Edit,
   Paperclip,
   Search,
+  Upload,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -96,6 +97,8 @@ import {
   type ProposalInternalComment,
   type CommentAttachmentItem,
   downloadProposalAttachment,
+  syncProposalToLinkedOrder,
+  uploadProposalAttachment,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
@@ -570,6 +573,18 @@ export default function PropostaForm() {
   // Modal pós-salvamento: "Enviar a proposta?"
   const [postSaveModalOpen, setPostSaveModalOpen] = useState(false)
   const [sendingPostSave, setSendingPostSave] = useState(false)
+
+  // Diálogo para perguntar e anexar arquivos antes do envio (WhatsApp / E-mail / Ambos)
+  const [attachPromptDialogOpen, setAttachPromptDialogOpen] = useState(false)
+  const [pendingSendTarget, setPendingSendTarget] = useState<'whatsapp' | 'email' | 'both' | null>(
+    null,
+  )
+  const [pendingSendAttachedFiles, setPendingSendAttachedFiles] = useState<
+    ProposalAttachmentItem[]
+  >([])
+  const [selectedLocalFilesForSend, setSelectedLocalFilesForSend] = useState<File[]>([])
+  const [uploadingSendFiles, setUploadingSendFiles] = useState(false)
+  const sendFilesInputRef = useRef<HTMLInputElement>(null)
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -1571,11 +1586,38 @@ export default function PropostaForm() {
       let saved: ServiceProposalModel
       if (isEditing && id) {
         saved = await updateServiceProposal(id, payload)
+
+        // Sincronização automática Proposta -> OS vinculada (se houver)
+        let syncedOsInfo: { orderId: string; orderNumber: string } | null = null
+        try {
+          syncedOsInfo = await syncProposalToLinkedOrder(id, {
+            ...payload,
+            client: clientId,
+            items,
+            total: totalAmount,
+            execution_deadline: executionDeadline.trim(),
+            frete,
+            payment_term: paymentTerm.trim(),
+            installments_data: installments,
+          })
+        } catch (syncErr) {
+          console.warn('Falha na sincronização Proposta -> OS vinculada:', syncErr)
+          toast({
+            title: 'Aviso de sincronização',
+            description: 'Proposta salva, mas houve falha ao atualizar a OS vinculada.',
+            variant: 'destructive',
+          })
+        }
+
+        const successDesc = syncedOsInfo
+          ? `Proposta salva — OS nº ${syncedOsInfo.orderNumber} atualizada automaticamente.`
+          : generatedOrderInfo
+            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva! OS ${generatedOrderInfo} gerada automaticamente.`
+            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`
+
         toast({
           title: 'Proposta atualizada',
-          description: generatedOrderInfo
-            ? `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva! OS ${generatedOrderInfo} gerada automaticamente.`
-            : `${formatProposalOfficialNumber(saved.number, saved.proposal_seq, saved.proposal_year)} salva com sucesso.`,
+          description: successDesc,
         })
       } else {
         saved = await createServiceProposal(payload)
@@ -1919,8 +1961,8 @@ export default function PropostaForm() {
     }, 250)
   }
 
-  // Execução direta do envio WhatsApp
-  const executeSendWhatsApp = async () => {
+  // Execução do envio WhatsApp com suporte a anexos selecionados
+  const executeSendWhatsApp = async (attachedFiles?: ProposalAttachmentItem[]) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -1957,6 +1999,7 @@ export default function PropostaForm() {
       selectedClient,
       collaboratorName,
       customTemplate,
+      attachedFiles,
     )
     if (!waUrl) {
       toast({
@@ -1981,8 +2024,8 @@ export default function PropostaForm() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
-  // Execução direta do envio E-mail
-  const executeSendEmail = async () => {
+  // Execução do envio E-mail com suporte a anexos selecionados
+  const executeSendEmail = async (attachedFiles?: ProposalAttachmentItem[]) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -2019,6 +2062,7 @@ export default function PropostaForm() {
       selectedClient,
       collaboratorName,
       customTemplate,
+      attachedFiles,
     )
     if (!mailUrl) {
       toast({
@@ -2043,7 +2087,61 @@ export default function PropostaForm() {
     window.location.href = mailUrl
   }
 
-  // Intercepta reenvio se proposta estiver cancelada (alerta de confirmação)
+  // Abre o prompt perguntando se deseja anexar arquivos antes do envio
+  const promptAttachAndSend = (target: 'whatsapp' | 'email' | 'both') => {
+    setPendingSendTarget(target)
+    setSelectedLocalFilesForSend([])
+    setPendingSendAttachedFiles([])
+    setAttachPromptDialogOpen(true)
+  }
+
+  // Confirmação de envio com ou sem upload de anexos
+  const handleProceedSend = async (withFiles: boolean) => {
+    let finalAttachments: ProposalAttachmentItem[] = []
+
+    if (withFiles && selectedLocalFilesForSend.length > 0 && id && id !== 'nova' && id !== 'novo') {
+      setUploadingSendFiles(true)
+      try {
+        const uploaded = await uploadProposalAttachment(
+          id,
+          selectedLocalFilesForSend,
+          'client_docs',
+        )
+        finalAttachments = uploaded
+        setClientDocsAttachments((prev) => [...prev, ...uploaded])
+        toast({
+          title: 'Arquivos anexados',
+          description: `${uploaded.length} arquivo(s) vinculado(s) à proposta e incluído(s) no envio.`,
+        })
+      } catch (err: any) {
+        console.warn('Erro ao anexar arquivos no envio:', err)
+        toast({
+          title: 'Aviso de anexo',
+          description:
+            'Houve falha ao fazer upload dos arquivos, enviando proposta sem os novos anexos.',
+          variant: 'destructive',
+        })
+      } finally {
+        setUploadingSendFiles(false)
+      }
+    }
+
+    const target = pendingSendTarget
+    setAttachPromptDialogOpen(false)
+    setPendingSendTarget(null)
+    setSelectedLocalFilesForSend([])
+
+    if (target === 'whatsapp') {
+      await executeSendWhatsApp(finalAttachments)
+    } else if (target === 'email') {
+      await executeSendEmail(finalAttachments)
+    } else if (target === 'both') {
+      await executeSendWhatsApp(finalAttachments)
+      await executeSendEmail(finalAttachments)
+    }
+  }
+
+  // Intercepta envio pelo botão WhatsApp no topo
   const handleSendWhatsApp = async () => {
     if (!id || id === 'nova' || id === 'novo') {
       toast({
@@ -2058,7 +2156,7 @@ export default function PropostaForm() {
       setResendConfirmDialogOpen(true)
       return
     }
-    await executeSendWhatsApp()
+    promptAttachAndSend('whatsapp')
   }
 
   const handleSendEmail = async () => {
@@ -2075,7 +2173,7 @@ export default function PropostaForm() {
       setResendConfirmDialogOpen(true)
       return
     }
-    await executeSendEmail()
+    promptAttachAndSend('email')
   }
 
   const reviewUrl = id && id !== 'nova' ? getProposalReviewUrl(id) : ''
@@ -5029,14 +5127,9 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               disabled={sendingPostSave}
-              onClick={async () => {
-                setSendingPostSave(true)
-                try {
-                  await executeSendWhatsApp()
-                } finally {
-                  setSendingPostSave(false)
-                  setPostSaveModalOpen(false)
-                }
+              onClick={() => {
+                setPostSaveModalOpen(false)
+                promptAttachAndSend('whatsapp')
               }}
               className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#E8F5E9] text-xs font-semibold text-[#2E7D32] flex items-center gap-2.5"
             >
@@ -5049,14 +5142,9 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               disabled={sendingPostSave}
-              onClick={async () => {
-                setSendingPostSave(true)
-                try {
-                  await executeSendEmail()
-                } finally {
-                  setSendingPostSave(false)
-                  setPostSaveModalOpen(false)
-                }
+              onClick={() => {
+                setPostSaveModalOpen(false)
+                promptAttachAndSend('email')
               }}
               className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EFF5FC] text-xs font-semibold text-[#245D9E] flex items-center gap-2.5"
             >
@@ -5069,15 +5157,9 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               disabled={sendingPostSave}
-              onClick={async () => {
-                setSendingPostSave(true)
-                try {
-                  await executeSendWhatsApp()
-                  await executeSendEmail()
-                } finally {
-                  setSendingPostSave(false)
-                  setPostSaveModalOpen(false)
-                }
+              onClick={() => {
+                setPostSaveModalOpen(false)
+                promptAttachAndSend('both')
               }}
               className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EDF4E9] text-xs font-semibold text-[#3F6B37] flex items-center gap-2.5"
             >
@@ -5098,6 +5180,119 @@ export default function PropostaForm() {
               className="w-full rounded-xl text-xs text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F4F7F2] h-9"
             >
               Agora não
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO ENVIO (WhatsApp / E-mail) */}
+      <Dialog open={attachPromptDialogOpen} onOpenChange={setAttachPromptDialogOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#3F6B37]">
+              <div className="p-2.5 rounded-2xl bg-[#EBF3E8] border border-[#C5DDC0] shrink-0">
+                <Paperclip className="h-5 w-5 text-[#3F6B37]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                  Anexar arquivos à proposta?
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  {pendingSendTarget === 'whatsapp'
+                    ? 'Envio via WhatsApp'
+                    : pendingSendTarget === 'email'
+                      ? 'Envio via E-mail'
+                      : 'Envio via WhatsApp e E-mail'}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Deseja anexar arquivos (PDF, desenhos DWG/DXF, fotos ou comprovantes) para serem
+              enviados junto abaixo da proposta?
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Área de seleção de arquivos caso o usuário queira anexar */}
+          <div className="space-y-3 py-2">
+            <input
+              ref={sendFilesInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.zip,.rar,.doc,.docx,.xls,.xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files
+                if (files && files.length > 0) {
+                  const arr = Array.from(files)
+                  setSelectedLocalFilesForSend((prev) => [...prev, ...arr])
+                }
+                if (sendFilesInputRef.current) sendFilesInputRef.current.value = ''
+              }}
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => sendFilesInputRef.current?.click()}
+              className="w-full h-11 rounded-xl border-dashed border-2 border-[#8FB887] hover:bg-[#F4F9F2] text-xs font-semibold text-[#3F6B37] flex items-center justify-center gap-2"
+            >
+              <Upload className="h-4 w-4" />
+              <span>Escolher Arquivos para Anexar</span>
+            </Button>
+
+            {selectedLocalFilesForSend.length > 0 && (
+              <div className="rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                <p className="text-[11px] font-bold text-[#22301E] flex items-center justify-between">
+                  <span>Arquivos selecionados ({selectedLocalFilesForSend.length}):</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLocalFilesForSend([])}
+                    className="text-[10px] text-[#C76A5A] hover:underline"
+                  >
+                    Limpar
+                  </button>
+                </p>
+                {selectedLocalFilesForSend.map((file, idx) => (
+                  <div
+                    key={`${file.name}_${idx}`}
+                    className="flex items-center justify-between text-[11px] bg-white p-1.5 rounded-lg border border-[#E3ECE0]"
+                  >
+                    <span className="truncate max-w-[260px] font-mono text-[#3F6B37]">
+                      {file.name}
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      {(file.size / 1024).toFixed(0)} KB
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={uploadingSendFiles}
+              onClick={() => handleProceedSend(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs h-10 px-4 text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Não, Enviar sem Anexos
+            </Button>
+            <Button
+              type="button"
+              disabled={uploadingSendFiles || selectedLocalFilesForSend.length === 0}
+              onClick={() => handleProceedSend(true)}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4"
+            >
+              {uploadingSendFiles ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Enviando...
+                </>
+              ) : (
+                `Sim, Enviar com ${selectedLocalFilesForSend.length} Anexo(s)`
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

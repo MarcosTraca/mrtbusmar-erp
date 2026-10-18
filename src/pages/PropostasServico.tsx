@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   FileText,
@@ -57,11 +57,13 @@ import {
   buildProposalMailtoUrl,
   parseProposalItems,
   formatProposalOfficialNumber,
+  uploadProposalAttachment,
   type ServiceProposalModel,
   type ServiceProposalStatus,
+  type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
 import { Textarea } from '@/components/ui/textarea'
-import { Ban, X } from 'lucide-react'
+import { Ban, X, Paperclip, Upload } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -122,6 +124,16 @@ export default function PropostasServico() {
     proposal: ServiceProposalModel
     channel: 'whatsapp' | 'email'
   } | null>(null)
+
+  // Diálogo para perguntar e anexar arquivos antes do reenvio
+  const [resendAttachDialogOpen, setResendAttachDialogOpen] = useState(false)
+  const [pendingResendTarget, setPendingResendTarget] = useState<{
+    proposal: ServiceProposalModel
+    channel: 'whatsapp' | 'email'
+  } | null>(null)
+  const [resendSelectedFiles, setResendSelectedFiles] = useState<File[]>([])
+  const [uploadingResendFiles, setUploadingResendFiles] = useState(false)
+  const resendFilesInputRef = useRef<HTMLInputElement>(null)
 
   // Estado de duplicação pela listagem
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
@@ -205,7 +217,10 @@ export default function PropostasServico() {
 
   useRealtime('service_proposals', () => loadData())
 
-  const executeSendWhatsApp = async (proposal: ServiceProposalModel) => {
+  const executeSendWhatsApp = async (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
@@ -216,7 +231,13 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildProposalWhatsAppUrl(proposal, client, collaboratorName, customTemplate)
+    const waUrl = buildProposalWhatsAppUrl(
+      proposal,
+      client,
+      collaboratorName,
+      customTemplate,
+      attachedFiles,
+    )
     if (!waUrl) {
       toast({
         title: 'Telefone não cadastrado',
@@ -228,13 +249,65 @@ export default function PropostasServico() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
+  const promptResendWithAttachments = (
+    proposal: ServiceProposalModel,
+    channel: 'whatsapp' | 'email',
+  ) => {
+    setPendingResendTarget({ proposal, channel })
+    setResendSelectedFiles([])
+    setResendAttachDialogOpen(true)
+  }
+
+  const handleProceedResend = async (withFiles: boolean) => {
+    if (!pendingResendTarget) return
+
+    const { proposal, channel } = pendingResendTarget
+    let finalAttachments: ProposalAttachmentItem[] = []
+
+    if (withFiles && resendSelectedFiles.length > 0 && proposal.id) {
+      setUploadingResendFiles(true)
+      try {
+        const uploaded = await uploadProposalAttachment(
+          proposal.id,
+          resendSelectedFiles,
+          'client_docs',
+        )
+        finalAttachments = uploaded
+        toast({
+          title: 'Arquivos anexados',
+          description: `${uploaded.length} arquivo(s) anexado(s) e incluído(s) no reenvio.`,
+        })
+      } catch (err: any) {
+        console.warn('Erro ao anexar arquivos no reenvio:', err)
+        toast({
+          title: 'Aviso de anexo',
+          description:
+            'Houve falha ao fazer upload dos arquivos, reenviando proposta sem os novos anexos.',
+          variant: 'destructive',
+        })
+      } finally {
+        setUploadingResendFiles(false)
+      }
+    }
+
+    setResendAttachDialogOpen(false)
+    setPendingResendTarget(null)
+    setResendSelectedFiles([])
+
+    if (channel === 'whatsapp') {
+      await executeSendWhatsApp(proposal, finalAttachments)
+    } else {
+      await executeSendEmail(proposal, finalAttachments)
+    }
+  }
+
   const handleSendWhatsApp = async (proposal: ServiceProposalModel) => {
     if (proposal.status === 'cancelada') {
       setPendingResendAction({ proposal, channel: 'whatsapp' })
       setResendCancelledModalOpen(true)
       return
     }
-    await executeSendWhatsApp(proposal)
+    promptResendWithAttachments(proposal, 'whatsapp')
   }
 
   const confirmCancel = (proposal: ServiceProposalModel) => {
@@ -383,7 +456,10 @@ export default function PropostasServico() {
     }, 250)
   }
 
-  const executeSendEmail = async (proposal: ServiceProposalModel) => {
+  const executeSendEmail = async (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
@@ -394,7 +470,13 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const mailUrl = buildProposalMailtoUrl(proposal, client, collaboratorName, customTemplate)
+    const mailUrl = buildProposalMailtoUrl(
+      proposal,
+      client,
+      collaboratorName,
+      customTemplate,
+      attachedFiles,
+    )
     if (!mailUrl) {
       toast({
         title: 'E-mail não cadastrado',
@@ -412,7 +494,7 @@ export default function PropostasServico() {
       setResendCancelledModalOpen(true)
       return
     }
-    await executeSendEmail(proposal)
+    promptResendWithAttachments(proposal, 'email')
   }
 
   const formatBRL = (val?: number) => formatCurrencyBRL(val)
@@ -836,6 +918,123 @@ export default function PropostasServico() {
         </DialogContent>
       </Dialog>
 
+      {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO REENVIO (WhatsApp / E-mail) */}
+      <Dialog open={resendAttachDialogOpen} onOpenChange={setResendAttachDialogOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#3F6B37]">
+              <div className="p-2.5 rounded-2xl bg-[#EBF3E8] border border-[#C5DDC0] shrink-0">
+                <Paperclip className="h-5 w-5 text-[#3F6B37]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                  Anexar arquivos ao reenvio?
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  {pendingResendTarget?.channel === 'whatsapp'
+                    ? 'Reenvio via WhatsApp'
+                    : 'Reenvio via E-mail'}
+                  {pendingResendTarget?.proposal
+                    ? ` · ${formatProposalOfficialNumber(
+                        pendingResendTarget.proposal.number,
+                        pendingResendTarget.proposal.proposal_seq,
+                        pendingResendTarget.proposal.proposal_year,
+                      )}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Deseja anexar arquivos (PDF, desenhos DWG/DXF, fotos ou comprovantes) para serem
+              enviados junto abaixo da proposta?
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <input
+              ref={resendFilesInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.zip,.rar,.doc,.docx,.xls,.xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files
+                if (files && files.length > 0) {
+                  const arr = Array.from(files)
+                  setResendSelectedFiles((prev) => [...prev, ...arr])
+                }
+                if (resendFilesInputRef.current) resendFilesInputRef.current.value = ''
+              }}
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => resendFilesInputRef.current?.click()}
+              className="w-full h-11 rounded-xl border-dashed border-2 border-[#8FB887] hover:bg-[#F4F9F2] text-xs font-semibold text-[#3F6B37] flex items-center justify-center gap-2"
+            >
+              <Upload className="h-4 w-4" />
+              <span>Escolher Arquivos para Anexar</span>
+            </Button>
+
+            {resendSelectedFiles.length > 0 && (
+              <div className="rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                <p className="text-[11px] font-bold text-[#22301E] flex items-center justify-between">
+                  <span>Arquivos selecionados ({resendSelectedFiles.length}):</span>
+                  <button
+                    type="button"
+                    onClick={() => setResendSelectedFiles([])}
+                    className="text-[10px] text-[#C76A5A] hover:underline"
+                  >
+                    Limpar
+                  </button>
+                </p>
+                {resendSelectedFiles.map((file, idx) => (
+                  <div
+                    key={`${file.name}_${idx}`}
+                    className="flex items-center justify-between text-[11px] bg-white p-1.5 rounded-lg border border-[#E3ECE0]"
+                  >
+                    <span className="truncate max-w-[260px] font-mono text-[#3F6B37]">
+                      {file.name}
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      {(file.size / 1024).toFixed(0)} KB
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={uploadingResendFiles}
+              onClick={() => handleProceedResend(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs h-10 px-4 text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Não, Enviar sem Anexos
+            </Button>
+            <Button
+              type="button"
+              disabled={uploadingResendFiles || resendSelectedFiles.length === 0}
+              onClick={() => handleProceedResend(true)}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4"
+            >
+              {uploadingResendFiles ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Enviando...
+                </>
+              ) : (
+                `Sim, Enviar com ${resendSelectedFiles.length} Anexo(s)`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal Confirmação de Reenvio para Proposta Cancelada */}
       <Dialog open={resendCancelledModalOpen} onOpenChange={setResendCancelledModalOpen}>
         <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
@@ -869,11 +1068,7 @@ export default function PropostasServico() {
                 setResendCancelledModalOpen(false)
                 setPendingResendAction(null)
                 if (action) {
-                  if (action.channel === 'whatsapp') {
-                    executeSendWhatsApp(action.proposal)
-                  } else {
-                    executeSendEmail(action.proposal)
-                  }
+                  promptResendWithAttachments(action.proposal, action.channel)
                 }
               }}
               className="h-9 px-4 rounded-xl font-semibold bg-[#5B8C51] hover:bg-[#3F6B37] text-white"

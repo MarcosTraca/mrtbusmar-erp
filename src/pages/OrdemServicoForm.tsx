@@ -74,13 +74,15 @@ import {
 } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
-import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
 import {
+  getServiceProposals,
+  type ServiceProposalModel,
   INVOICE_TYPES,
   formatProposalOfficialNumber,
   type ProposalItem,
   type ProposalInstallment,
   type ProposalAttachmentItem,
+  syncOrderToLinkedProposal,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -655,12 +657,66 @@ export function OrdemServicoForm() {
       let saved: ServiceOrderModel
       if (isEditing && id) {
         saved = await updateServiceOrder(id, payload)
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+          syncedPropInfo = await syncOrderToLinkedProposal(id, {
+            ...payload,
+            client: clientId,
+            items,
+            total: totalAmount,
+            execution_deadline: executionDeadline.trim(),
+            frete,
+            payment_term: paymentTerm.trim(),
+            installments_data: installments,
+            ref_proposal_number: refProposalNumber.trim(),
+          })
+        } catch (syncErr) {
+          console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
+          toast({
+            title: 'Aviso de sincronização',
+            description: 'OS salva, mas houve falha ao atualizar a proposta vinculada.',
+            variant: 'destructive',
+          })
+        }
+
+        const successDesc = syncedPropInfo
+          ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
+          : `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`
+
         toast({
           title: 'Ordem de Serviço atualizada',
-          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`,
+          description: successDesc,
         })
       } else {
         saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        if (refProposalNumber && refProposalNumber.trim()) {
+          try {
+            const syncedProp = await syncOrderToLinkedProposal(saved.id, {
+              ...payload,
+              client: clientId,
+              items,
+              total: totalAmount,
+              execution_deadline: executionDeadline.trim(),
+              frete,
+              payment_term: paymentTerm.trim(),
+              installments_data: installments,
+              ref_proposal_number: refProposalNumber.trim(),
+            })
+            if (syncedProp) {
+              toast({
+                title: 'Sincronização realizada',
+                description: `Proposta nº ${syncedProp.proposalNumber} sincronizada com esta nova OS.`,
+              })
+            }
+          } catch {
+            // Ignora falha de sincronização na criação inicial
+          }
+        }
+
         toast({
           title: 'Ordem de Serviço gerada',
           description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso.`,
