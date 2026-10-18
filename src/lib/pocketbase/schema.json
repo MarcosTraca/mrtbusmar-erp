@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T00:07:20.281Z",
+  "generatedAt": "2026-10-18T00:51:38.378Z",
   "collections": [
     {
       "name": "users",
@@ -1576,6 +1576,12 @@
         {
           "name": "value_composition",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "client_response_channel",
+          "type": "text",
           "required": false,
           "system": false
         }
