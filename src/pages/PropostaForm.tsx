@@ -36,6 +36,7 @@ import {
   EyeOff,
   AlertTriangle,
   Edit,
+  Paperclip,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -81,7 +82,10 @@ import {
   getProposalReviewUrl,
   getProposalShareUrl,
   addProposalInternalComment,
+  updateProposalInternalComment,
+  deleteProposalInternalComment,
   parseProposalInternalComments,
+  checkProposalLinkedServiceOrder,
   INVOICE_TYPES,
   type ServiceProposalModel,
   type ServiceProposalStatus,
@@ -89,6 +93,7 @@ import {
   type ProposalInstallment,
   type ProposalAttachmentItem,
   type ProposalInternalComment,
+  type CommentAttachmentItem,
   downloadProposalAttachment,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
@@ -455,23 +460,55 @@ export default function PropostaForm() {
   const [paymentTerm, setPaymentTerm] = useState('')
   const [installments, setInstallments] = useState<ProposalInstallment[]>([])
 
-  // 5. Três grupos de anexos solicitados
+  // 5. Quatro grupos de anexos solicitados
   const [drawingsAttachments, setDrawingsAttachments] = useState<ProposalAttachmentItem[]>([])
   const [fiscalAttachments, setFiscalAttachments] = useState<ProposalAttachmentItem[]>([])
-  const [otherAttachments, setOtherAttachments] = useState<ProposalAttachmentItem[]>([])
+  const [receiptAttachments, setReceiptAttachments] = useState<ProposalAttachmentItem[]>([])
+  const [clientDocsAttachments, setClientDocsAttachments] = useState<ProposalAttachmentItem[]>([])
 
   // 6. Observações
   const [notes, setNotes] = useState('')
   const [internalComments, setInternalComments] = useState<ProposalInternalComment[]>([])
   const [newCommentText, setNewCommentText] = useState('')
+  const [newCommentAttachments, setNewCommentAttachments] = useState<CommentAttachmentItem[]>([])
   const [savingComment, setSavingComment] = useState(false)
   const [rating, setRating] = useState<number | undefined>(undefined)
   const [ratingComment, setRatingComment] = useState('')
   const [ratingDate, setRatingDate] = useState('')
 
+  // Edição inline de comentários
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentText, setEditingCommentText] = useState('')
+  const [editingCommentAttachments, setEditingCommentAttachments] = useState<
+    CommentAttachmentItem[]
+  >([])
+  const [updatingComment, setUpdatingComment] = useState(false)
+
+  // Modais de comentários: exclusão e remoção de anexo
+  const [deleteCommentModalOpen, setDeleteCommentModalOpen] = useState(false)
+  const [commentToDeleteId, setCommentToDeleteId] = useState<string | null>(null)
+  const [deletingComment, setDeletingComment] = useState(false)
+
+  const [deleteCommentAttModalOpen, setDeleteCommentAttModalOpen] = useState(false)
+  const [commentAttToDelete, setCommentAttToDelete] = useState<{
+    target: 'new' | 'editing'
+    attId: string
+  } | null>(null)
+
+  // Modal pós-salvamento: "Enviar a proposta?"
+  const [postSaveModalOpen, setPostSaveModalOpen] = useState(false)
+  const [sendingPostSave, setSendingPostSave] = useState(false)
+
+  // Alerta de OS vinculada no modal de exclusão da proposta
+  const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
+  const [checkingLinkedOs, setCheckingLinkedOs] = useState(false)
+
   const drawingsInputRef = useRef<HTMLInputElement>(null)
   const fiscalInputRef = useRef<HTMLInputElement>(null)
-  const othersInputRef = useRef<HTMLInputElement>(null)
+  const receiptsInputRef = useRef<HTMLInputElement>(null)
+  const clientDocsInputRef = useRef<HTMLInputElement>(null)
+  const newCommentFileInputRef = useRef<HTMLInputElement>(null)
+  const editCommentFileInputRef = useRef<HTMLInputElement>(null)
 
   // Carregar dados de apoio
   const loadDependencies = async () => {
@@ -613,11 +650,26 @@ export default function PropostaForm() {
               ])
             }
 
-            // Anexos em 3 grupos
+            // Anexos em 4 grupos: drawings, fiscal_orders, payment_receipts, client_docs
             const rawAtts = Array.isArray(prop.attachments_data) ? prop.attachments_data : []
             setDrawingsAttachments(rawAtts.filter((a) => a.category === 'drawings'))
             setFiscalAttachments(rawAtts.filter((a) => a.category === 'fiscal_orders'))
-            setOtherAttachments(rawAtts.filter((a) => a.category === 'others'))
+            setReceiptAttachments(
+              rawAtts.filter(
+                (a) =>
+                  a.category === 'payment_receipts' ||
+                  (a.category as any) === 'payment_proof' ||
+                  (a.category as any) === 'payment',
+              ),
+            )
+            setClientDocsAttachments(
+              rawAtts.filter(
+                (a) =>
+                  a.category === 'client_docs' ||
+                  (a.category as any) === 'others' ||
+                  (a.category as any) === 'client',
+              ),
+            )
           })
           .catch((err) => {
             console.error('Erro ao buscar proposta:', err)
@@ -678,7 +730,8 @@ export default function PropostaForm() {
 
         setDrawingsAttachments([])
         setFiscalAttachments([])
-        setOtherAttachments([])
+        setReceiptAttachments([])
+        setClientDocsAttachments([])
       }
     })
   }, [id, isEditing])
@@ -939,9 +992,9 @@ export default function PropostaForm() {
     })
   }
 
-  // Manipulação de Anexos nos 3 grupos
+  // Manipulação de Anexos nos 4 grupos (drawings, fiscal_orders, payment_receipts, client_docs)
   const handleUploadGroup = (
-    category: 'drawings' | 'fiscal_orders' | 'others',
+    category: 'drawings' | 'fiscal_orders' | 'payment_receipts' | 'client_docs',
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const files = e.target.files
@@ -964,8 +1017,10 @@ export default function PropostaForm() {
           setDrawingsAttachments((prev) => [...prev, newItem])
         } else if (category === 'fiscal_orders') {
           setFiscalAttachments((prev) => [...prev, newItem])
+        } else if (category === 'payment_receipts') {
+          setReceiptAttachments((prev) => [...prev, newItem])
         } else {
-          setOtherAttachments((prev) => [...prev, newItem])
+          setClientDocsAttachments((prev) => [...prev, newItem])
         }
       }
       reader.readAsDataURL(f)
@@ -973,19 +1028,24 @@ export default function PropostaForm() {
 
     if (category === 'drawings' && drawingsInputRef.current) drawingsInputRef.current.value = ''
     if (category === 'fiscal_orders' && fiscalInputRef.current) fiscalInputRef.current.value = ''
-    if (category === 'others' && othersInputRef.current) othersInputRef.current.value = ''
+    if (category === 'payment_receipts' && receiptsInputRef.current)
+      receiptsInputRef.current.value = ''
+    if (category === 'client_docs' && clientDocsInputRef.current)
+      clientDocsInputRef.current.value = ''
   }
 
   const handleRemoveAttachment = (
-    category: 'drawings' | 'fiscal_orders' | 'others',
+    category: 'drawings' | 'fiscal_orders' | 'payment_receipts' | 'client_docs',
     id: string,
   ) => {
     if (category === 'drawings') {
       setDrawingsAttachments((prev) => prev.filter((a) => a.id !== id))
     } else if (category === 'fiscal_orders') {
       setFiscalAttachments((prev) => prev.filter((a) => a.id !== id))
+    } else if (category === 'payment_receipts') {
+      setReceiptAttachments((prev) => prev.filter((a) => a.id !== id))
     } else {
-      setOtherAttachments((prev) => prev.filter((a) => a.id !== id))
+      setClientDocsAttachments((prev) => prev.filter((a) => a.id !== id))
     }
   }
 
@@ -1014,7 +1074,12 @@ export default function PropostaForm() {
     try {
       const currentYear = new Date().getFullYear()
       const nextNum = await getNextProposalNumber(currentYear)
-      const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
+      const allAttachments = [
+        ...drawingsAttachments,
+        ...fiscalAttachments,
+        ...receiptAttachments,
+        ...clientDocsAttachments,
+      ]
 
       const newPayload: Partial<ServiceProposalModel> = {
         number: nextNum.number,
@@ -1214,7 +1279,12 @@ export default function PropostaForm() {
 
     setSaving(true)
     try {
-      const allAttachments = [...drawingsAttachments, ...fiscalAttachments, ...otherAttachments]
+      const allAttachments = [
+        ...drawingsAttachments,
+        ...fiscalAttachments,
+        ...receiptAttachments,
+        ...clientDocsAttachments,
+      ]
 
       let generatedOrderInfo: string | null = null
 
@@ -1348,6 +1418,8 @@ export default function PropostaForm() {
       }
 
       setProposalRecord(saved)
+      // Item 2: Abrir modal pós-salvamento "Enviar a proposta?" com 4 opções
+      setPostSaveModalOpen(true)
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
@@ -1369,9 +1441,41 @@ export default function PropostaForm() {
     }
   }, [officialNumber])
 
+  // Abre o modal de exclusão da proposta e faz a checagem de vínculo com OS
+  const handleOpenDeleteProposalModal = async () => {
+    if (!id || id === 'nova' || id === 'novo') return
+    setDeleteModalOpen(true)
+    setCheckingLinkedOs(true)
+    try {
+      // Prioridade 1: se já tem refOrderNumber carregado
+      if (refOrderNumber && refOrderNumber.trim()) {
+        setLinkedOsInfo({ id: refOrderNumber, number: refOrderNumber })
+      } else {
+        const linked = await checkProposalLinkedServiceOrder(id)
+        setLinkedOsInfo(linked)
+      }
+    } catch {
+      setLinkedOsInfo(null)
+    } finally {
+      setCheckingLinkedOs(false)
+    }
+  }
+
   // Excluir proposta com verificação de vínculo a OS
   const handleDeleteProposal = async () => {
-    if (!id) return
+    if (!id || id === 'nova' || id === 'novo') return
+
+    // Bloqueio rigoroso se houver OS vinculada
+    if (linkedOsInfo || (refOrderNumber && refOrderNumber.trim())) {
+      const osNum = linkedOsInfo?.number || refOrderNumber
+      toast({
+        title: 'Exclusão bloqueada',
+        description: `Proposta vinculada à Ordem de Serviço ${osNum}. Exclua primeiro a Ordem de Serviço.`,
+        variant: 'destructive',
+      })
+      return
+    }
+
     setDeleting(true)
     try {
       await deleteServiceProposal(id)
@@ -1379,6 +1483,7 @@ export default function PropostaForm() {
         title: 'Proposta excluída',
         description: 'A proposta comercial foi removida com sucesso.',
       })
+      setDeleteModalOpen(false)
       navigate('/propostas')
     } catch (err: any) {
       toast({
@@ -1388,8 +1493,73 @@ export default function PropostaForm() {
       })
     } finally {
       setDeleting(false)
-      setDeleteModalOpen(false)
     }
+  }
+
+  // Upload de arquivos para comentários (limite 5 arquivos por comentário)
+  const handleCommentFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: 'new' | 'editing',
+  ) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    const currentList = target === 'new' ? newCommentAttachments : editingCommentAttachments
+    const fileArray = Array.from(files)
+
+    if (currentList.length + fileArray.length > 5) {
+      toast({
+        title: 'Limite de arquivos atingido',
+        description: 'Máximo de 5 arquivos por comentário.',
+        variant: 'destructive',
+      })
+    }
+
+    const availableSlots = Math.max(0, 5 - currentList.length)
+    const filesToProcess = fileArray.slice(0, availableSlots)
+
+    filesToProcess.forEach((f) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const dataUrl = reader.result as string
+        const item: CommentAttachmentItem = {
+          id: `catt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: f.name,
+          size: f.size,
+          file_data: dataUrl,
+          uploadedAt: new Date().toISOString(),
+        }
+        if (target === 'new') {
+          setNewCommentAttachments((prev) => (prev.length < 5 ? [...prev, item] : prev))
+        } else {
+          setEditingCommentAttachments((prev) => (prev.length < 5 ? [...prev, item] : prev))
+        }
+      }
+      reader.readAsDataURL(f)
+    })
+
+    if (target === 'new' && newCommentFileInputRef.current)
+      newCommentFileInputRef.current.value = ''
+    if (target === 'editing' && editCommentFileInputRef.current)
+      editCommentFileInputRef.current.value = ''
+  }
+
+  // Confirmação para remover anexo de comentário
+  const handleRequestRemoveCommentAttachment = (target: 'new' | 'editing', attId: string) => {
+    setCommentAttToDelete({ target, attId })
+    setDeleteCommentAttModalOpen(true)
+  }
+
+  const handleConfirmRemoveCommentAttachment = () => {
+    if (!commentAttToDelete) return
+    const { target, attId } = commentAttToDelete
+    if (target === 'new') {
+      setNewCommentAttachments((prev) => prev.filter((a) => a.id !== attId))
+    } else {
+      setEditingCommentAttachments((prev) => prev.filter((a) => a.id !== attId))
+    }
+    setDeleteCommentAttModalOpen(false)
+    setCommentAttToDelete(null)
   }
 
   // Adicionar comentário interno da equipe (não impresso)
@@ -1409,9 +1579,11 @@ export default function PropostaForm() {
           author_name: authorName,
           author_email: authorEmail,
           author_user: authorUser,
+          attachments: newCommentAttachments,
         })
         setInternalComments(updated)
         setNewCommentText('')
+        setNewCommentAttachments([])
         toast({
           title: 'Comentário adicionado',
           description: 'Comentário interno registrado na proposta com sucesso.',
@@ -1434,12 +1606,123 @@ export default function PropostaForm() {
         author_email: authorEmail,
         author_user: authorUser,
         created_at: new Date().toISOString(),
+        attachments: [...newCommentAttachments],
       }
       setInternalComments((prev) => [...prev, localComment])
       setNewCommentText('')
+      setNewCommentAttachments([])
       toast({
         title: 'Comentário adicionado',
         description: 'Comentário interno incluído. Ele será persistido ao salvar a proposta.',
+      })
+    }
+  }
+
+  // Iniciar edição inline de um comentário
+  const handleStartEditComment = (comm: ProposalInternalComment) => {
+    setEditingCommentId(comm.id)
+    setEditingCommentText(comm.content)
+    setEditingCommentAttachments(comm.attachments ? [...comm.attachments] : [])
+  }
+
+  const handleCancelEditComment = () => {
+    setEditingCommentId(null)
+    setEditingCommentText('')
+    setEditingCommentAttachments([])
+  }
+
+  // Salvar edição inline de um comentário
+  const handleSaveEditComment = async (commId: string) => {
+    if (!editingCommentText.trim()) {
+      toast({
+        title: 'Comentário vazio',
+        description: 'O texto do comentário não pode ficar vazio.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (isEditing && id) {
+      setUpdatingComment(true)
+      try {
+        const updated = await updateProposalInternalComment(id, commId, {
+          content: editingCommentText,
+          attachments: editingCommentAttachments,
+        })
+        setInternalComments(updated)
+        handleCancelEditComment()
+        toast({
+          title: 'Comentário atualizado',
+          description: 'Comentário interno alterado com sucesso.',
+        })
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao atualizar',
+          description: err?.message || 'Falha ao atualizar comentário interno.',
+          variant: 'destructive',
+        })
+      } finally {
+        setUpdatingComment(false)
+      }
+    } else {
+      // Proposta em memória
+      setInternalComments((prev) =>
+        prev.map((c) =>
+          c.id === commId
+            ? {
+                ...c,
+                content: editingCommentText.trim(),
+                attachments: [...editingCommentAttachments],
+                updated_at: new Date().toISOString(),
+              }
+            : c,
+        ),
+      )
+      handleCancelEditComment()
+      toast({
+        title: 'Comentário atualizado',
+        description: 'Alteração salva em memória.',
+      })
+    }
+  }
+
+  // Pedido de exclusão de comentário com confirmação
+  const handleRequestDeleteComment = (commId: string) => {
+    setCommentToDeleteId(commId)
+    setDeleteCommentModalOpen(true)
+  }
+
+  // Confirmação de exclusão do comentário
+  const handleConfirmDeleteComment = async () => {
+    if (!commentToDeleteId) return
+
+    if (isEditing && id) {
+      setDeletingComment(true)
+      try {
+        const updated = await deleteProposalInternalComment(id, commentToDeleteId)
+        setInternalComments(updated)
+        toast({
+          title: 'Comentário excluído',
+          description: 'Comentário interno removido com sucesso.',
+        })
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao excluir',
+          description: err?.message || 'Falha ao remover comentário.',
+          variant: 'destructive',
+        })
+      } finally {
+        setDeletingComment(false)
+        setDeleteCommentModalOpen(false)
+        setCommentToDeleteId(null)
+      }
+    } else {
+      setInternalComments((prev) => prev.filter((c) => c.id !== commentToDeleteId))
+      setDeleteCommentModalOpen(false)
+      setCommentToDeleteId(null)
+      toast({
+        title: 'Comentário excluído',
+        description: 'Comentário interno removido.',
       })
     }
   }
@@ -1768,7 +2051,7 @@ export default function PropostaForm() {
             </p>
           </div>
 
-          {/* Botões de Ação no Topo alinhados em linha limpa e wrap consistente */}
+          {/* Botões de Ação no Topo: WhatsApp, E-mail, Imprimir e Duplicar SÓ COM ÍCONES */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
             {/* Botão EDITAR no topo quando em modo visualização somente-leitura */}
             {isReadOnly && id && (
@@ -1777,78 +2060,79 @@ export default function PropostaForm() {
                 onClick={() => navigate(`/propostas/${id}`)}
                 className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
                 title="Editar esta proposta"
+                aria-label="Editar esta proposta"
               >
                 <Edit className="h-4 w-4" />
                 <span>Editar</span>
               </Button>
             )}
 
-            {/* WhatsApp - Depto. Vendas */}
+            {/* WhatsApp - Depto. Vendas (apenas ícone) */}
             <Button
               type="button"
               variant="outline"
               onClick={handleSendWhatsApp}
-              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-              title="Enviar Proposta via Linha Vendas (wa.me)"
+              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] inline-flex items-center justify-center shrink-0"
+              title="Enviar Proposta via WhatsApp (Linha Vendas)"
+              aria-label="Enviar Proposta via WhatsApp (Linha Vendas)"
             >
               <MessageCircle className="h-4 w-4 text-[#25D366]" />
-              <span>
-                WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
-              </span>
             </Button>
 
-            {/* E-mail (mailto) */}
+            {/* E-mail (mailto) (apenas ícone) */}
             <Button
               type="button"
               variant="outline"
               onClick={handleSendEmail}
-              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-              title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
+              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
+              title="Enviar Proposta por E-mail"
+              aria-label="Enviar Proposta por E-mail"
             >
               <Mail className="h-4 w-4 text-[#245D9E]" />
-              <span>E-mail</span>
             </Button>
 
-            {/* Único botão de impressão: "Imprimir" (imprime com valor) */}
+            {/* Único botão de impressão: "Imprimir" (apenas ícone) */}
             {canPrintWithValue && canViewValues && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => handlePrint(false)}
-                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="Imprimir Proposta Comercial"
+                aria-label="Imprimir Proposta Comercial"
               >
                 <Printer className="h-4 w-4 text-[#5B8C51]" />
-                <span>Imprimir</span>
               </Button>
             )}
 
-            {/* Botão Duplicar */}
+            {/* Botão Duplicar (apenas ícone) */}
             {canAdd && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={duplicating || saving}
                 onClick={handleDuplicateProposal}
-                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
+                aria-label="Duplicar proposta"
               >
                 {duplicating ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
                 ) : (
                   <Copy className="h-4 w-4 text-[#3F6B37]" />
                 )}
-                <span>Duplicar</span>
               </Button>
             )}
 
-            {/* Salvar (oculto em modo somente-leitura ou se cancelada) */}
+            {/* Salvar Proposta mantém ícone + texto */}
             {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProposal}
                 className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                title="Salvar Proposta"
+                aria-label="Salvar Proposta"
               >
                 {saving ? (
                   <>
@@ -3107,28 +3391,31 @@ export default function PropostaForm() {
             )}
           </div>
 
-          {/* CARD 5: ANEXOS REORGANIZADOS EM TRÊS GRUPOS (Respeita canViewFiles / canDeleteFiles) */}
+          {/* CARD 5: 5. Arquivos e Anexos (Grid responsivo: 1 col mobile, 2 em md, 4 em lg) */}
           {canViewFiles && (
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
               <div className="border-b border-[#EDF4E9] pb-3">
                 <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  5. Documentos e Arquivos Anexados
+                  5. Arquivos e Anexos
                 </h2>
                 <p className="text-xs text-[#6E7A68]">
-                  Três grupos independentes com upload dedicado para desenhos, pedidos de compra e
-                  outros arquivos
+                  Quatro blocos independentes: Desenhos e Projetos, Nota do cliente, Comprovantes de
+                  pagamento e Doc. Cliente e Img.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                {/* GRUPO 1: Anexar desenhos, arquivos em DWG/DXF/PDF */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* BLOCO 1: Desenhos e Projetos (drawings) */}
                 <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                      <h3 className="font-bold text-xs text-[#22301E]">
-                        Anexar desenhos, arquivos em DWG/DXF/PDF
+                      <h3
+                        className="font-bold text-xs text-[#22301E] truncate"
+                        title="Desenhos e Projetos"
+                      >
+                        Desenhos e Projetos
                       </h3>
-                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded shrink-0">
                         {drawingsAttachments.length}
                       </span>
                     </div>
@@ -3136,7 +3423,7 @@ export default function PropostaForm() {
                     <div className="space-y-1.5 pt-3 min-h-[90px]">
                       {drawingsAttachments.length === 0 ? (
                         <p className="text-[11px] text-[#6E7A68] italic py-2">
-                          Nenhum arquivo de desenho ou projeto anexado.
+                          Nenhum arquivo anexado.
                         </p>
                       ) : (
                         drawingsAttachments.map((att) => (
@@ -3146,7 +3433,9 @@ export default function PropostaForm() {
                           >
                             <div className="flex items-center gap-1.5 truncate min-w-0">
                               <FileText className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                              <span className="truncate font-mono text-[11px]" title={att.name}>
+                                {att.name}
+                              </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -3188,19 +3477,22 @@ export default function PropostaForm() {
                       onClick={() => drawingsInputRef.current?.click()}
                       className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
-                      <Plus className="h-4 w-4" />+ Anexar Desenhos (DWG/DXF/PDF)
+                      <Plus className="h-4 w-4" /> Anexar Desenhos
                     </Button>
                   </div>
                 </div>
 
-                {/* GRUPO 2: Anexar Pedido de Compra e Nota do Cliente */}
+                {/* BLOCO 2: Nota do cliente (fiscal_orders) */}
                 <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                      <h3 className="font-bold text-xs text-[#22301E]">
-                        Anexar Pedido de Compra e Nota do Cliente
+                      <h3
+                        className="font-bold text-xs text-[#22301E] truncate"
+                        title="Nota do cliente"
+                      >
+                        Nota do cliente
                       </h3>
-                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded shrink-0">
                         {fiscalAttachments.length}
                       </span>
                     </div>
@@ -3208,7 +3500,7 @@ export default function PropostaForm() {
                     <div className="space-y-1.5 pt-3 min-h-[90px]">
                       {fiscalAttachments.length === 0 ? (
                         <p className="text-[11px] text-[#6E7A68] italic py-2">
-                          Nenhum pedido de compra ou nota fiscal anexada.
+                          Nenhuma nota fiscal anexada.
                         </p>
                       ) : (
                         fiscalAttachments.map((att) => (
@@ -3218,7 +3510,9 @@ export default function PropostaForm() {
                           >
                             <div className="flex items-center gap-1.5 truncate min-w-0">
                               <FileText className="h-3.5 w-3.5 text-[#245D9E] shrink-0" />
-                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                              <span className="truncate font-mono text-[11px]" title={att.name}>
+                                {att.name}
+                              </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -3260,35 +3554,119 @@ export default function PropostaForm() {
                       onClick={() => fiscalInputRef.current?.click()}
                       className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
-                      <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
+                      <Plus className="h-4 w-4" /> Anexar Nota
                     </Button>
                   </div>
                 </div>
 
-                {/* GRUPO 3: Anexar Outros */}
+                {/* BLOCO 3: Comprovantes de pagamento (payment_receipts) — NOVO bloco */}
                 <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
                   <div>
                     <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
-                      <h3 className="font-bold text-xs text-[#22301E]">Anexar Outros</h3>
-                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded">
-                        {otherAttachments.length}
+                      <h3
+                        className="font-bold text-xs text-[#22301E] truncate"
+                        title="Comprovantes de pagamento"
+                      >
+                        Comprovantes de pagamento
+                      </h3>
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded shrink-0">
+                        {receiptAttachments.length}
                       </span>
                     </div>
 
                     <div className="space-y-1.5 pt-3 min-h-[90px]">
-                      {otherAttachments.length === 0 ? (
+                      {receiptAttachments.length === 0 ? (
                         <p className="text-[11px] text-[#6E7A68] italic py-2">
-                          Nenhum outro documento ou anexo inserido.
+                          Nenhum comprovante anexado.
                         </p>
                       ) : (
-                        otherAttachments.map((att) => (
+                        receiptAttachments.map((att) => (
+                          <div
+                            key={att.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 truncate min-w-0">
+                              <FileText className="h-3.5 w-3.5 text-[#2E7D32] shrink-0" />
+                              <span className="truncate font-mono text-[11px]" title={att.name}>
+                                {att.name}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => downloadProposalAttachment(att)}
+                                className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                title="Baixar comprovante"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              {canDeleteFiles && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveAttachment('payment_receipts', att.id)}
+                                  className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
+                                  title="Remover comprovante"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      ref={receiptsInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleUploadGroup('payment_receipts', e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => receiptsInputRef.current?.click()}
+                      className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="h-4 w-4" /> Anexar Comprovante
+                    </Button>
+                  </div>
+                </div>
+
+                {/* BLOCO 4: Doc. Cliente e Img. (client_docs) — renomeado de "Anexar Outros" */}
+                <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between pb-2 border-b border-[#E3EDE0]">
+                      <h3
+                        className="font-bold text-xs text-[#22301E] truncate"
+                        title="Doc. Cliente e Img."
+                      >
+                        Doc. Cliente e Img.
+                      </h3>
+                      <span className="text-[10px] font-mono font-bold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded shrink-0">
+                        {clientDocsAttachments.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 pt-3 min-h-[90px]">
+                      {clientDocsAttachments.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] italic py-2">
+                          Nenhum documento ou imagem anexada.
+                        </p>
+                      ) : (
+                        clientDocsAttachments.map((att) => (
                           <div
                             key={att.id}
                             className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#DCE8D6] text-xs"
                           >
                             <div className="flex items-center gap-1.5 truncate min-w-0">
                               <FileText className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                              <span className="truncate font-mono text-[11px]">{att.name}</span>
+                              <span className="truncate font-mono text-[11px]" title={att.name}>
+                                {att.name}
+                              </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -3302,7 +3680,7 @@ export default function PropostaForm() {
                               {canDeleteFiles && (
                                 <button
                                   type="button"
-                                  onClick={() => handleRemoveAttachment('others', att.id)}
+                                  onClick={() => handleRemoveAttachment('client_docs', att.id)}
                                   className="text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md transition-colors"
                                   title="Remover anexo"
                                 >
@@ -3318,19 +3696,19 @@ export default function PropostaForm() {
 
                   <div>
                     <input
-                      ref={othersInputRef}
+                      ref={clientDocsInputRef}
                       type="file"
                       multiple
                       className="hidden"
-                      onChange={(e) => handleUploadGroup('others', e)}
+                      onChange={(e) => handleUploadGroup('client_docs', e)}
                     />
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => othersInputRef.current?.click()}
+                      onClick={() => clientDocsInputRef.current?.click()}
                       className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
-                      <Plus className="h-4 w-4" />+ Anexar Outros
+                      <Plus className="h-4 w-4" /> Anexar Documentos
                     </Button>
                   </div>
                 </div>
@@ -3394,40 +3772,214 @@ export default function PropostaForm() {
                 </span>
               </div>
 
-              {/* Lista de comentários já adicionados */}
-              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {/* Lista de comentários já adicionados (Item 4: Edição inline, Excluir com confirmação, Anexos com chip + lixeira) */}
+              <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                 {internalComments.length === 0 ? (
                   <div className="py-4 text-center text-xs text-[#6E7A68] bg-white/70 rounded-xl border border-[#EDF4E9]">
                     Nenhum comentário interno registrado ainda. Use o campo abaixo para adicionar
                     anotações internas para a equipe.
                   </div>
                 ) : (
-                  internalComments.map((comm) => (
-                    <div
-                      key={comm.id}
-                      className="p-3 bg-white rounded-xl border border-[#DCE8D6] shadow-xs space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-[#5B8C51]" />
-                          <span className="text-xs font-bold text-[#22301E]">
-                            {comm.author_name}
-                          </span>
-                          {comm.author_email && (
-                            <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
-                              ({comm.author_email})
+                  internalComments.map((comm) => {
+                    const isBeingEdited = editingCommentId === comm.id
+
+                    return (
+                      <div
+                        key={comm.id}
+                        className="p-3 bg-white rounded-xl border border-[#DCE8D6] shadow-xs space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="h-2 w-2 rounded-full bg-[#5B8C51]" />
+                            <span className="text-xs font-bold text-[#22301E]">
+                              {comm.author_name}
                             </span>
-                          )}
+                            {comm.author_email && (
+                              <span className="text-[10px] text-[#6E7A68] hidden sm:inline">
+                                ({comm.author_email})
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-[#6E7A68] font-mono">
+                              {comm.created_at ? formatDateTime2Digits(comm.created_at) : ''}
+                            </span>
+
+                            {/* Botões Editar / Excluir (apenas se não estiver em visualização somente-leitura) */}
+                            {!isReadOnly && !isBeingEdited && (
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleStartEditComment(comm)}
+                                  className="h-7 px-2 text-[11px] text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg"
+                                  title="Editar comentário"
+                                >
+                                  <Edit className="h-3 w-3 mr-1" />
+                                  Editar
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRequestDeleteComment(comm.id)}
+                                  className="h-7 px-2 text-[11px] text-[#C76A5A] hover:bg-[#FDF2F0] rounded-lg"
+                                  title="Excluir comentário"
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Excluir
+                                </Button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <span className="text-[10px] text-[#6E7A68] font-mono">
-                          {comm.created_at ? formatDateTime2Digits(comm.created_at) : ''}
-                        </span>
+
+                        {/* MODO EDIÇÃO INLINE */}
+                        {isBeingEdited ? (
+                          <div className="space-y-2 pt-1 border-t border-[#EDF4E9]">
+                            <Textarea
+                              rows={2}
+                              value={editingCommentText}
+                              onChange={(e) => setEditingCommentText(e.target.value)}
+                              className="rounded-xl border-[#8FB887] text-xs focus:ring-[#5B8C51]"
+                              placeholder="Editar comentário..."
+                            />
+
+                            {/* Anexos em edição: chips com lixeira */}
+                            {editingCommentAttachments.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {editingCommentAttachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-[#F4F7F2] border border-[#DCE8D6] text-[#22301E]"
+                                  >
+                                    <FileText className="h-3 w-3 text-[#5B8C51]" />
+                                    <span
+                                      className="font-mono truncate max-w-[140px]"
+                                      title={att.name}
+                                    >
+                                      {att.name}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleRequestRemoveCommentAttachment('editing', att.id)
+                                      }
+                                      className="text-[#C76A5A] hover:text-[#9B3222] p-0.5 rounded ml-0.5"
+                                      title="Remover anexo do comentário"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between pt-1">
+                              <div>
+                                <input
+                                  ref={editCommentFileInputRef}
+                                  type="file"
+                                  multiple
+                                  accept=".dwg,.dxf,.zip,.pdf,.jpg,.jpeg,.png,.webp,.xlsx,.docx,.csv,.txt"
+                                  className="hidden"
+                                  onChange={(e) => handleCommentFileUpload(e, 'editing')}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={editingCommentAttachments.length >= 5}
+                                  onClick={() => {
+                                    if (editingCommentAttachments.length >= 5) {
+                                      toast({
+                                        title: 'Limite de arquivos atingido',
+                                        description: 'Máximo de 5 arquivos por comentário.',
+                                        variant: 'destructive',
+                                      })
+                                      return
+                                    }
+                                    editCommentFileInputRef.current?.click()
+                                  }}
+                                  className="h-7 px-2.5 rounded-lg border-[#DCE8D6] text-xs text-[#3F6B37] hover:bg-[#EDF4E9]"
+                                  title="Anexar arquivo ao comentário (máx. 5)"
+                                >
+                                  <Paperclip className="h-3 w-3 mr-1" />
+                                  Anexar arquivo ({editingCommentAttachments.length}/5)
+                                </Button>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={handleCancelEditComment}
+                                  disabled={updatingComment}
+                                  className="h-7 px-3 rounded-lg border-[#DCE8D6] text-xs"
+                                >
+                                  Cancelar
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleSaveEditComment(comm.id)}
+                                  disabled={updatingComment || !editingCommentText.trim()}
+                                  className="h-7 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                                >
+                                  {updatingComment ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                      Salvando...
+                                    </>
+                                  ) : (
+                                    'Salvar'
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
+                              {comm.content}
+                            </p>
+
+                            {/* Anexos do comentário visualizados abaixo do texto como chips */}
+                            {Array.isArray(comm.attachments) && comm.attachments.length > 0 && (
+                              <div className="pl-4 pt-1 flex flex-wrap gap-1.5">
+                                {comm.attachments.map((att) => (
+                                  <div
+                                    key={att.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-[#F4F7F2] border border-[#DCE8D6] text-[#22301E]"
+                                  >
+                                    <FileText className="h-3 w-3 text-[#5B8C51]" />
+                                    <span
+                                      className="font-mono truncate max-w-[140px]"
+                                      title={att.name}
+                                    >
+                                      {att.name}
+                                    </span>
+                                    {att.file_data && (
+                                      <a
+                                        href={att.file_data}
+                                        download={att.name}
+                                        className="text-[#3F6B37] hover:text-[#2E5028] p-0.5 rounded ml-0.5"
+                                        title="Baixar anexo"
+                                      >
+                                        <Download className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
-                      <p className="text-xs text-[#33412B] whitespace-pre-wrap pl-4 border-l-2 border-[#DCE8D6]">
-                        {comm.content}
-                      </p>
-                    </div>
-                  ))
+                    )
+                  })
                 )}
               </div>
 
@@ -3451,7 +4003,66 @@ export default function PropostaForm() {
                     onChange={(e) => setNewCommentText(e.target.value)}
                     className="rounded-xl border-[#DCE8D6] text-xs"
                   />
-                  <div className="flex justify-end">
+
+                  {/* Chips de arquivos anexados ao novo comentário */}
+                  {newCommentAttachments.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {newCommentAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-[#F4F7F2] border border-[#DCE8D6] text-[#22301E]"
+                        >
+                          <FileText className="h-3 w-3 text-[#5B8C51]" />
+                          <span className="font-mono truncate max-w-[140px]" title={att.name}>
+                            {att.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRequestRemoveCommentAttachment('new', att.id)}
+                            className="text-[#C76A5A] hover:text-[#9B3222] p-0.5 rounded ml-0.5"
+                            title="Remover anexo do comentário"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <input
+                        ref={newCommentFileInputRef}
+                        type="file"
+                        multiple
+                        accept=".dwg,.dxf,.zip,.pdf,.jpg,.jpeg,.png,.webp,.xlsx,.docx,.csv,.txt"
+                        className="hidden"
+                        onChange={(e) => handleCommentFileUpload(e, 'new')}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={newCommentAttachments.length >= 5}
+                        onClick={() => {
+                          if (newCommentAttachments.length >= 5) {
+                            toast({
+                              title: 'Limite de arquivos atingido',
+                              description: 'Máximo de 5 arquivos por comentário.',
+                              variant: 'destructive',
+                            })
+                            return
+                          }
+                          newCommentFileInputRef.current?.click()
+                        }}
+                        className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-xs text-[#3F6B37] hover:bg-[#EDF4E9]"
+                        title="Anexar arquivo ao comentário (máx. 5)"
+                      >
+                        <Paperclip className="h-3.5 w-3.5 mr-1" />
+                        Anexar arquivo ({newCommentAttachments.length}/5)
+                      </Button>
+                    </div>
+
                     <Button
                       type="button"
                       disabled={!newCommentText.trim() || savingComment}
@@ -3477,74 +4088,93 @@ export default function PropostaForm() {
           </div>
         </fieldset>
 
-        {/* BARRA FIXA / RODAPÉ DE AÇÃO: apenas WhatsApp, E-mail, Duplicar e Salvar Proposta (replicando o conjunto superior) */}
-        <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-          {/* WhatsApp - Depto. Vendas */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleSendWhatsApp}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-            title="Enviar Proposta via Linha Vendas (wa.me)"
-          >
-            <MessageCircle className="h-4 w-4 text-[#25D366]" />
-            <span>
-              WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
-            </span>
-          </Button>
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO: Excluir (com canDelete), WhatsApp, E-mail, Duplicar e Salvar Proposta */}
+        <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          {/* Botão Excluir no rodapé (visível só com canDelete em proposta existente) */}
+          <div>
+            {isEditing && id && canDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleOpenDeleteProposalModal}
+                disabled={deleting}
+                className="h-10 px-4 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] hover:text-[#9B3222] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="Excluir esta proposta comercial"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Excluir</span>
+              </Button>
+            )}
+          </div>
 
-          {/* E-mail (mailto) */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleSendEmail}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-            title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
-          >
-            <Mail className="h-4 w-4 text-[#245D9E]" />
-            <span>E-mail</span>
-          </Button>
-
-          {/* Botão Duplicar */}
-          {canAdd && (
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            {/* WhatsApp - Depto. Vendas */}
             <Button
               type="button"
               variant="outline"
-              disabled={duplicating || saving}
-              onClick={handleDuplicateProposal}
-              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
-              title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
+              onClick={handleSendWhatsApp}
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              title="Enviar Proposta via Linha Vendas (wa.me)"
             >
-              {duplicating ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
-              ) : (
-                <Copy className="h-4 w-4 text-[#3F6B37]" />
-              )}
-              <span>Duplicar</span>
+              <MessageCircle className="h-4 w-4 text-[#25D366]" />
+              <span>
+                WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
+              </span>
             </Button>
-          )}
 
-          {/* Salvar Proposta (oculto em modo somente-leitura ou se cancelada) */}
-          {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
+            {/* E-mail (mailto) */}
             <Button
               type="button"
-              disabled={saving}
-              onClick={handleSaveProposal}
-              className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+              variant="outline"
+              onClick={handleSendEmail}
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+              title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
             >
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Salvando...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  <span>Salvar Proposta</span>
-                </>
-              )}
+              <Mail className="h-4 w-4 text-[#245D9E]" />
+              <span>E-mail</span>
             </Button>
-          )}
+
+            {/* Botão Duplicar */}
+            {canAdd && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={duplicating || saving}
+                onClick={handleDuplicateProposal}
+                className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
+              >
+                {duplicating ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                ) : (
+                  <Copy className="h-4 w-4 text-[#3F6B37]" />
+                )}
+                <span>Duplicar</span>
+              </Button>
+            )}
+
+            {/* Salvar Proposta (oculto em modo somente-leitura ou se cancelada) */}
+            {!effectiveReadOnly && (isEditing ? canUpdate : canAdd) && (
+              <Button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveProposal}
+                className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    <span>Salvar Proposta</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
       </form>
 
@@ -3805,7 +4435,207 @@ export default function PropostaForm() {
         </DialogContent>
       </Dialog>
 
-      {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
+      {/* ITEM 2: MODAL PÓS-SALVAMENTO: "Enviar a proposta?" com 4 opções */}
+      <Dialog open={postSaveModalOpen} onOpenChange={setPostSaveModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#2E7D32]">
+              <div className="p-2.5 rounded-2xl bg-[#E8F5E9] border border-[#A5D6A7] shrink-0">
+                <Check className="h-5 w-5 text-[#2E7D32] stroke-[3]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                  Enviar a proposta?
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  Proposta {officialNumber} salva com sucesso!
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Deseja transmitir a proposta comercial ao cliente agora? Escolha uma das opções
+              abaixo:
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 gap-2.5 py-3">
+            {/* Opção 1: WhatsApp */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sendingPostSave}
+              onClick={async () => {
+                setSendingPostSave(true)
+                try {
+                  await executeSendWhatsApp()
+                } finally {
+                  setSendingPostSave(false)
+                  setPostSaveModalOpen(false)
+                }
+              }}
+              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#E8F5E9] text-xs font-semibold text-[#2E7D32] flex items-center gap-2.5"
+            >
+              <MessageCircle className="h-4 w-4 text-[#25D366] shrink-0" />
+              <span>Enviar via WhatsApp</span>
+            </Button>
+
+            {/* Opção 2: E-mail */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sendingPostSave}
+              onClick={async () => {
+                setSendingPostSave(true)
+                try {
+                  await executeSendEmail()
+                } finally {
+                  setSendingPostSave(false)
+                  setPostSaveModalOpen(false)
+                }
+              }}
+              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EFF5FC] text-xs font-semibold text-[#245D9E] flex items-center gap-2.5"
+            >
+              <Mail className="h-4 w-4 text-[#245D9E] shrink-0" />
+              <span>Enviar via E-mail</span>
+            </Button>
+
+            {/* Opção 3: WhatsApp e E-mail (ambos sequencialmente) */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={sendingPostSave}
+              onClick={async () => {
+                setSendingPostSave(true)
+                try {
+                  await executeSendWhatsApp()
+                  await executeSendEmail()
+                } finally {
+                  setSendingPostSave(false)
+                  setPostSaveModalOpen(false)
+                }
+              }}
+              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EDF4E9] text-xs font-semibold text-[#3F6B37] flex items-center gap-2.5"
+            >
+              <div className="flex items-center -space-x-1 shrink-0">
+                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                <Mail className="h-4 w-4 text-[#245D9E]" />
+              </div>
+              <span>Enviar por WhatsApp e E-mail</span>
+            </Button>
+          </div>
+
+          <DialogFooter className="mt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={sendingPostSave}
+              onClick={() => setPostSaveModalOpen(false)}
+              className="w-full rounded-xl text-xs text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F4F7F2] h-9"
+            >
+              Agora não
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ITEM 4: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE COMENTÁRIO */}
+      <Dialog open={deleteCommentModalOpen} onOpenChange={setDeleteCommentModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#C76A5A]">
+              <div className="p-2.5 rounded-2xl bg-[#FFF8F7] border border-[#F6C6C0] shrink-0">
+                <Trash2 className="h-5 w-5 text-[#C76A5A]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-lg text-[#22301E]">
+                  Excluir Comentário Interno
+                </DialogTitle>
+                <p className="text-[11px] text-[#6E7A68]">Esta ação não poderá ser desfeita</p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#22301E] pt-2 font-medium leading-relaxed">
+              Tem certeza que deseja excluir este comentário?
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingComment}
+              onClick={() => {
+                setDeleteCommentModalOpen(false)
+                setCommentToDeleteId(null)
+              }}
+              className="rounded-xl border-[#DCE8D6] text-xs h-9 px-4"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deletingComment}
+              onClick={handleConfirmDeleteComment}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white text-xs font-semibold h-9 px-4"
+            >
+              {deletingComment ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Excluindo...
+                </>
+              ) : (
+                'Confirmar'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ITEM 4: MODAL DE CONFIRMAÇÃO DE REMOÇÃO DE ANEXO DO COMENTÁRIO */}
+      <Dialog open={deleteCommentAttModalOpen} onOpenChange={setDeleteCommentAttModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#C76A5A]">
+              <div className="p-2.5 rounded-2xl bg-[#FFF8F7] border border-[#F6C6C0] shrink-0">
+                <Trash2 className="h-5 w-5 text-[#C76A5A]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-lg text-[#22301E]">
+                  Remover Anexo do Comentário
+                </DialogTitle>
+                <p className="text-[11px] text-[#6E7A68]">Confirmação de remoção</p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#22301E] pt-2 font-medium leading-relaxed">
+              Tem certeza que deseja remover este anexo do comentário?
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteCommentAttModalOpen(false)
+                setCommentAttToDelete(null)
+              }}
+              className="rounded-xl border-[#DCE8D6] text-xs h-9 px-4"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmRemoveCommentAttachment}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white text-xs font-semibold h-9 px-4"
+            >
+              Confirmar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ITEM 5: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DA PROPOSTA COM VERIFICAÇÃO DE OS VINCULADA */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
           <DialogHeader className="space-y-2">
@@ -3819,13 +4649,21 @@ export default function PropostaForm() {
             <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
               {officialNumber}
             </div>
-            {refOrderNumber && (
-              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
-                <span>
-                  Proposta vinculada à Ordem de Serviço <strong>{refOrderNumber}</strong>. Exclua
-                  primeiro a Ordem de Serviço.
-                </span>
+
+            {/* Alerta em destaque se houver OS vinculada (bloqueia o botão Confirmar) */}
+            {(linkedOsInfo || (refOrderNumber && refOrderNumber.trim())) && (
+              <div className="p-3.5 rounded-2xl bg-[#FFF8F7] border-2 border-[#F6C6C0] text-xs text-[#C76A5A] font-medium space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-sm">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                  <span>Proposta vinculada à Ordem de Serviço</span>
+                </div>
+                <p className="leading-relaxed">
+                  Proposta vinculada à Ordem de Serviço{' '}
+                  <strong className="font-mono text-[#9B3222]">
+                    {linkedOsInfo?.number || refOrderNumber}
+                  </strong>
+                  . Exclua primeiro a Ordem de Serviço.
+                </p>
               </div>
             )}
           </DialogHeader>
@@ -3841,11 +4679,23 @@ export default function PropostaForm() {
             <Button
               type="button"
               variant="destructive"
-              disabled={deleting}
+              disabled={
+                deleting ||
+                checkingLinkedOs ||
+                Boolean(linkedOsInfo) ||
+                Boolean(refOrderNumber && refOrderNumber.trim())
+              }
               onClick={handleDeleteProposal}
-              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white h-10 px-4 text-xs font-semibold shadow-xs"
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white h-10 px-4 text-xs font-semibold shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {deleting ? 'Excluindo...' : 'Confirmar'}
+              {deleting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Excluindo...
+                </>
+              ) : (
+                'Confirmar'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
