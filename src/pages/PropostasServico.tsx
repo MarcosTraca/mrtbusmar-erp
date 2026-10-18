@@ -55,6 +55,7 @@ import {
   cancelServiceProposal,
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
+  buildProposalMessageBody,
   parseProposalItems,
   formatProposalOfficialNumber,
   uploadProposalAttachment,
@@ -62,8 +63,15 @@ import {
   type ServiceProposalStatus,
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
+import {
+  EmailClientChoiceModal,
+  getPreferredEmailClient,
+  setPreferredEmailClient,
+  openEmailComposer,
+  type EmailClientOption,
+} from '@/components/EmailClientChoiceModal'
 import { Textarea } from '@/components/ui/textarea'
-import { Ban, X, Paperclip, Upload } from 'lucide-react'
+import { Ban, X, Paperclip, Upload, RotateCcw } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -140,6 +148,15 @@ export default function PropostasServico() {
   const [resendSelectedFiles, setResendSelectedFiles] = useState<File[]>([])
   const [uploadingResendFiles, setUploadingResendFiles] = useState(false)
   const resendFilesInputRef = useRef<HTMLInputElement>(null)
+
+  // Modal e estado para cliente de e-mail na listagem
+  const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
+  const [pendingEmailProposal, setPendingEmailProposal] = useState<ServiceProposalModel | null>(
+    null,
+  )
+  const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
+    [],
+  )
 
   // Estado de duplicação pela listagem
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
@@ -475,7 +492,8 @@ export default function PropostasServico() {
     }, 250)
   }
 
-  const executeSendEmail = async (
+  const dispatchEmailWithClient = (
+    clientOption: EmailClientOption,
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
   ) => {
@@ -483,20 +501,45 @@ export default function PropostasServico() {
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
     let customTemplate: string | undefined
     try {
-      const docText = await getDocumentTextByKey('envio_proposta')
-      if (docText?.content) customTemplate = docText.content
+      const docText = (window as any).__mrt_list_doc_template
+      if (docText) customTemplate = docText
     } catch {
       /* intentionally ignored */
     }
 
-    const mailUrl = buildProposalMailtoUrl(
+    const { subject, body } = buildProposalMessageBody(
       proposal,
       client,
       collaboratorName,
       customTemplate,
+      'email',
       attachedFiles,
     )
-    if (!mailUrl) {
+
+    const targetEmail =
+      client?.purchase_email ||
+      client?.finance_email ||
+      client?.invoice_email ||
+      client?.email ||
+      ''
+
+    const emailBody = body.replace(/\*/g, '')
+    openEmailComposer(clientOption, targetEmail, subject, emailBody)
+  }
+
+  const executeSendEmail = async (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === proposal.client)
+    const targetEmail =
+      client?.purchase_email ||
+      client?.finance_email ||
+      client?.invoice_email ||
+      client?.email ||
+      ''
+
+    if (!targetEmail) {
       toast({
         title: 'E-mail não cadastrado',
         description: 'O cliente não possui e-mail informado na ficha cadastral.',
@@ -504,7 +547,24 @@ export default function PropostasServico() {
       })
       return
     }
-    window.location.href = mailUrl
+
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) {
+        ;(window as any).__mrt_list_doc_template = docText.content
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const preferred = getPreferredEmailClient()
+    if (preferred) {
+      dispatchEmailWithClient(preferred, proposal, attachedFiles)
+    } else {
+      setPendingEmailProposal(proposal)
+      setPendingEmailAttachments(attachedFiles || [])
+      setEmailChoiceModalOpen(true)
+    }
   }
 
   const handleSendEmail = async (proposal: ServiceProposalModel) => {
@@ -794,38 +854,58 @@ export default function PropostasServico() {
                         </Button>
 
                         {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
-                              title="Reenviar proposta ao cliente"
+                        <div className="inline-flex items-center gap-0.5">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
+                                title="Reenviar proposta ao cliente"
+                              >
+                                <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                Reenviar
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="rounded-xl border-[#DCE8D6] min-w-[140px]"
                             >
-                              <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
-                              Reenviar
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="rounded-xl border-[#DCE8D6] min-w-[140px]"
-                          >
-                            <DropdownMenuItem
-                              onClick={() => handleSendWhatsApp(prop)}
-                              className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                              <DropdownMenuItem
+                                onClick={() => handleSendWhatsApp(prop)}
+                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                WhatsApp
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleSendEmail(prop)}
+                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                              >
+                                <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
+                                E-mail
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          {getPreferredEmailClient() && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreferredEmailClient(null)
+                                toast({
+                                  title: 'Cliente de e-mail redefinido',
+                                  description:
+                                    'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
+                                })
+                              }}
+                              className="h-6 w-6 rounded-md text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
+                              title="Alterar cliente de e-mail padrão (limpar preferência)"
+                              aria-label="Alterar cliente de e-mail padrão"
                             >
-                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                              WhatsApp
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleSendEmail(prop)}
-                              className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
-                            >
-                              <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
-                              E-mail
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                              <RotateCcw className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -1123,6 +1203,21 @@ export default function PropostasServico() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal Escolha de Cliente de E-mail */}
+      <EmailClientChoiceModal
+        open={emailChoiceModalOpen}
+        onOpenChange={setEmailChoiceModalOpen}
+        currentPreference={getPreferredEmailClient()}
+        onSelect={(clientOption, remember) => {
+          if (remember) {
+            setPreferredEmailClient(clientOption)
+          }
+          if (pendingEmailProposal) {
+            dispatchEmailWithClient(clientOption, pendingEmailProposal, pendingEmailAttachments)
+          }
+        }}
+      />
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-18T22:44:03.514Z",
+  "generatedAt": "2026-10-18T23:10:38.859Z",
   "collections": [
     {
       "name": "users",
@@ -1624,6 +1624,12 @@
         {
           "name": "show_installments_on_print",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "files",
+          "type": "file",
           "required": false,
           "system": false
         }

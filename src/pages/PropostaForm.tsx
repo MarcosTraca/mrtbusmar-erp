@@ -81,6 +81,7 @@ import {
   getNextProposalNumber,
   buildProposalWhatsAppUrl,
   buildProposalMailtoUrl,
+  buildProposalMessageBody,
   getProposalReviewUrl,
   getProposalShareUrl,
   addProposalInternalComment,
@@ -137,7 +138,14 @@ import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { Ban } from 'lucide-react'
+import { Ban, RotateCcw } from 'lucide-react'
+import {
+  EmailClientChoiceModal,
+  getPreferredEmailClient,
+  setPreferredEmailClient,
+  openEmailComposer,
+  type EmailClientOption,
+} from '@/components/EmailClientChoiceModal'
 
 export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
@@ -593,6 +601,12 @@ export default function PropostaForm() {
   const [selectedLocalFilesForSend, setSelectedLocalFilesForSend] = useState<File[]>([])
   const [uploadingSendFiles, setUploadingSendFiles] = useState(false)
   const sendFilesInputRef = useRef<HTMLInputElement>(null)
+
+  // Modal e preferência de cliente de e-mail
+  const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
+  const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
+    [],
+  )
 
   // Alerta de OS vinculada no modal de exclusão da proposta
   const [linkedOsInfo, setLinkedOsInfo] = useState<{ id: string; number: string } | null>(null)
@@ -2074,8 +2088,11 @@ export default function PropostaForm() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
-  // Execução do envio E-mail com suporte a anexos selecionados
-  const executeSendEmail = async (attachedFiles?: ProposalAttachmentItem[]) => {
+  // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
+  const dispatchEmailWithClient = (
+    clientOption: EmailClientOption,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -2101,27 +2118,30 @@ export default function PropostaForm() {
 
     let customTemplate: string | undefined
     try {
-      const docText = await getDocumentTextByKey('envio_proposta')
-      if (docText?.content) customTemplate = docText.content
+      const docText = (window as any).__mrt_doc_template
+      if (docText) customTemplate = docText
     } catch {
       /* intentionally ignored */
     }
 
-    const mailUrl = buildProposalMailtoUrl(
+    const { subject, body } = buildProposalMessageBody(
       currentProp,
       selectedClient,
       collaboratorName,
       customTemplate,
+      'email',
       attachedFiles,
     )
-    if (!mailUrl) {
-      toast({
-        title: 'E-mail não encontrado',
-        description: 'O cliente não possui e-mail cadastrado na ficha.',
-        variant: 'destructive',
-      })
-      return
-    }
+
+    const targetEmail =
+      selectedClient?.purchase_email ||
+      selectedClient?.finance_email ||
+      selectedClient?.invoice_email ||
+      selectedClient?.email ||
+      ''
+
+    // Remove asteriscos para formato texto limpo de e-mail
+    const emailBody = body.replace(/\*/g, '')
 
     // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
     if (id && id !== 'nova' && id !== 'novo') {
@@ -2155,7 +2175,44 @@ export default function PropostaForm() {
       metadata: { proposalNumber: officialNumber, clientName },
     }).catch(() => null)
 
-    window.location.href = mailUrl
+    openEmailComposer(clientOption, targetEmail, subject, emailBody)
+  }
+
+  // Execução do envio E-mail com suporte a anexos selecionados e preferência de cliente
+  const executeSendEmail = async (attachedFiles?: ProposalAttachmentItem[]) => {
+    const targetEmail =
+      selectedClient?.purchase_email ||
+      selectedClient?.finance_email ||
+      selectedClient?.invoice_email ||
+      selectedClient?.email ||
+      ''
+
+    if (!targetEmail) {
+      toast({
+        title: 'E-mail não encontrado',
+        description: 'O cliente não possui e-mail cadastrado na ficha.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // Pré-carrega o template para uso no disparo
+    try {
+      const docText = await getDocumentTextByKey('envio_proposta')
+      if (docText?.content) {
+        ;(window as any).__mrt_doc_template = docText.content
+      }
+    } catch {
+      /* ignore */
+    }
+
+    const preferred = getPreferredEmailClient()
+    if (preferred) {
+      dispatchEmailWithClient(preferred, attachedFiles)
+    } else {
+      setPendingEmailAttachments(attachedFiles || [])
+      setEmailChoiceModalOpen(true)
+    }
   }
 
   // Abre o prompt perguntando se deseja anexar arquivos antes do envio
@@ -2456,17 +2513,37 @@ export default function PropostaForm() {
               <MessageCircle className="h-4 w-4 text-[#25D366]" />
             </Button>
 
-            {/* E-mail (mailto) (apenas ícone) */}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSendEmail}
-              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
-              title="Enviar Proposta por E-mail"
-              aria-label="Enviar Proposta por E-mail"
-            >
-              <Mail className="h-4 w-4 text-[#245D9E]" />
-            </Button>
+            {/* E-mail com botão e ação discreta para alterar cliente padrão */}
+            <div className="inline-flex items-center gap-0.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSendEmail}
+                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
+                title={`Enviar Proposta por E-mail${getPreferredEmailClient() ? ` (${getPreferredEmailClient() === 'desktop' ? 'Cliente do computador' : getPreferredEmailClient() === 'gmail' ? 'Gmail web' : 'Outlook web'})` : ''}`}
+                aria-label="Enviar Proposta por E-mail"
+              >
+                <Mail className="h-4 w-4 text-[#245D9E]" />
+              </Button>
+              {getPreferredEmailClient() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreferredEmailClient(null)
+                    toast({
+                      title: 'Cliente de e-mail redefinido',
+                      description:
+                        'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
+                    })
+                  }}
+                  className="h-7 w-7 rounded-lg text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
+                  title="Alterar cliente de e-mail padrão (limpar preferência)"
+                  aria-label="Alterar cliente de e-mail padrão"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              )}
+            </div>
 
             {/* Único botão de impressão: "Imprimir" (apenas ícone) */}
             {canPrintWithValue && canViewValues && (
@@ -5494,6 +5571,19 @@ export default function PropostaForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DE ESCOLHA DO CLIENTE DE E-MAIL */}
+      <EmailClientChoiceModal
+        open={emailChoiceModalOpen}
+        onOpenChange={setEmailChoiceModalOpen}
+        currentPreference={getPreferredEmailClient()}
+        onSelect={(clientOption, remember) => {
+          if (remember) {
+            setPreferredEmailClient(clientOption)
+          }
+          dispatchEmailWithClient(clientOption, pendingEmailAttachments)
+        }}
+      />
 
       {/* ITEM 5: MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DA PROPOSTA COM VERIFICAÇÃO DE OS VINCULADA */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

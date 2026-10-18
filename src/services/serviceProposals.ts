@@ -1354,36 +1354,98 @@ export async function uploadProposalAttachment(
 ): Promise<ProposalAttachmentItem[]> {
   if (!proposalId || files.length === 0) return []
 
-  const current = await pb.collection('service_proposals').getOne<ServiceProposalModel>(proposalId)
+  const current = await pb.collection('service_proposals').getOne<any>(proposalId)
   const existingAttachments = parseProposalAttachments(current.attachments_data)
 
   const newItems: ProposalAttachmentItem[] = []
 
-  for (const file of files) {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result as string)
-      reader.onerror = reject
-      reader.readAsDataURL(file)
+  try {
+    // 1. Tenta upload no campo de arquivos do PocketBase 'files'
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file)
+    }
+
+    const updatedRecord = await pb.collection('service_proposals').update<any>(proposalId, formData)
+    const storedFiles: string[] = Array.isArray(updatedRecord.files)
+      ? updatedRecord.files
+      : updatedRecord.files
+        ? [updatedRecord.files]
+        : []
+
+    // Para cada arquivo enviado nesta rodada, pega os últimos N gravados ou constrói as URLs
+    const filesCount = files.length
+    const latestUploadedFilenames = storedFiles.slice(-filesCount)
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      const serverFilename = latestUploadedFilenames[i] || file.name
+      let publicUrl = ''
+
+      if (latestUploadedFilenames[i]) {
+        try {
+          publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
+        } catch {
+          publicUrl = ''
+        }
+      }
+
+      const item: ProposalAttachmentItem = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
+        name: file.name,
+        size: file.size,
+        category,
+        uploadedAt: new Date().toISOString().slice(0, 10),
+        file_data: publicUrl || '',
+      }
+      newItems.push(item)
+    }
+
+    // Grava no attachments_data com as URLs públicas resolvidas
+    const merged = [...existingAttachments, ...newItems]
+    await pb.collection('service_proposals').update(proposalId, {
+      attachments_data: JSON.stringify(merged),
     })
 
-    const item: ProposalAttachmentItem = {
-      id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: file.name,
-      size: file.size,
-      category,
-      uploadedAt: new Date().toISOString().slice(0, 10),
-      file_data: dataUrl,
+    return newItems
+  } catch (uploadErr) {
+    console.warn(
+      'Falha no upload para o campo files do PocketBase, usando fallback em attachments_data:',
+      uploadErr,
+    )
+
+    // Fallback: Converte arquivos para DataURL ou guarda no attachments_data para não perder a referência
+    for (const file of files) {
+      let dataUrl = ''
+      try {
+        dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result as string)
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+      } catch {
+        dataUrl = ''
+      }
+
+      const item: ProposalAttachmentItem = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        size: file.size,
+        category,
+        uploadedAt: new Date().toISOString().slice(0, 10),
+        file_data: dataUrl,
+      }
+      newItems.push(item)
     }
-    newItems.push(item)
+
+    const merged = [...existingAttachments, ...newItems]
+    await pb.collection('service_proposals').update(proposalId, {
+      attachments_data: JSON.stringify(merged),
+    })
+
+    return newItems
   }
-
-  const merged = [...existingAttachments, ...newItems]
-  await pb.collection('service_proposals').update(proposalId, {
-    attachments_data: JSON.stringify(merged),
-  })
-
-  return newItems
 }
 
 export async function deleteServiceProposal(id: string): Promise<boolean> {
