@@ -746,60 +746,14 @@ export default function Layout() {
             {/* Linha Principal do Header */}
             <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                {/* Avatar / Crachá de Perfil do Usuário na parte SUPERIOR ESQUERDA com menu dropdown */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#5B8C51]/40 transition-all shrink-0 focus:outline-none"
-                      title={formatDisplayName(user) || 'Perfil do Usuário'}
-                      aria-label="Menu do perfil do usuário"
-                    >
-                      <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] transition-colors">
-                        {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
-                      </div>
-                      <div
-                        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#121611] shadow-2xs"
-                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                        title="Status do perfil"
-                      />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    className="w-56 rounded-2xl border-[#DCE8D6] p-1.5 shadow-lg"
-                  >
-                    <DropdownMenuLabel className="px-2 py-1.5 font-normal">
-                      <div className="flex flex-col space-y-0.5">
-                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
-                          {formatDisplayName(user)}
-                        </p>
-                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
-                          {user?.email}
-                        </p>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
-                    <DropdownMenuItem
-                      onClick={() => setCustomizationModalOpen(true)}
-                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0]"
-                    >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
-                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
-                      />
-                      <span>Personalizar Cores & Tema</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
-                    <DropdownMenuItem
-                      onClick={handleSignOut}
-                      className="text-xs font-semibold cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#C76A5A] dark:text-[#E57373] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D]"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>Sair do sistema</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
+                  aria-label="Abrir menu lateral"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
 
                 {/* No modo navegação pelo topo em desktop, exibe o logo da empresa no cabeçalho */}
                 {isTopNav ? (
@@ -834,14 +788,6 @@ export default function Layout() {
                   </Link>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
-                  aria-label="Abrir menu lateral"
-                >
-                  <Menu className="h-5 w-5" />
-                </button>
                 {/* Título exibido no cabeçalho superior (alinhado ao menu hambúrguer, ideia e sino). */}
                 {/* Para a tela de PropostaForm, o título 'Cadastro de proposta' é exibido no cabeçalho conforme solicitado pelo usuário. */}
                 {((!isClienteFormPage &&
@@ -892,6 +838,60 @@ export default function Layout() {
                 </button>
                 {/* Sino de Notificações */}
                 <NotificationBell />
+                {/* Avatar / Crachá de Perfil do Usuário "M" realocado para o topo direito, ao lado do sino */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#5B8C51]/40 transition-all shrink-0 focus:outline-none"
+                      title={formatDisplayName(user) || 'Perfil do Usuário'}
+                      aria-label="Menu do perfil do usuário"
+                    >
+                      <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] transition-colors">
+                        {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
+                      </div>
+                      <div
+                        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#121611] shadow-2xs"
+                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                        title="Status do perfil"
+                      />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-56 rounded-2xl border-[#DCE8D6] p-1.5 shadow-lg"
+                  >
+                    <DropdownMenuLabel className="px-2 py-1.5 font-normal">
+                      <div className="flex flex-col space-y-0.5">
+                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          {formatDisplayName(user)}
+                        </p>
+                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                          {user?.email}
+                        </p>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuItem
+                      onClick={() => setCustomizationModalOpen(true)}
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                        style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
+                      />
+                      <span>Personalizar Cores & Tema</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuItem
+                      onClick={handleSignOut}
+                      className="text-xs font-semibold cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#C76A5A] dark:text-[#E57373] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Sair do sistema</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 {!hideGlobalHeaderActions && (
                   <>
                     {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
@@ -983,7 +983,7 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.103</p>
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.104</p>
           </footer>
         </div>
       </div>

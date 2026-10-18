@@ -435,3 +435,37 @@ table td:last-child {
 [role='dialog'] > div {
   padding: max(1.25rem, calc(1rem + 2mm));
 }
+
+/* ==========================================================================
+   Padronização de inputs de data (type="date") em todo o sistema:
+   Garante altura h-10 (40px) ou h-11 onde especificado, mesmo padding px-3,
+   borda e centralização idênticos aos demais inputs do sistema.
+   ========================================================================== */
+input[type='date'] {
+  min-height: 2.5rem; /* 40px = h-10 padrão */
+  padding-left: 0.75rem; /* px-3 */
+  padding-right: 0.75rem; /* px-3 */
+  line-height: normal;
+  display: inline-flex;
+  align-items: center;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease-in-out;
+  padding: 0;
+  margin-left: 0.5rem;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+input[type='date']::-webkit-datetime-edit {
+  padding: 0;
+}
+
+input[type='date']::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}

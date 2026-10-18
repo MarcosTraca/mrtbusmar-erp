@@ -2446,7 +2446,7 @@ export default function PropostaForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               {/* Ref. OS nº com botão "Abrir OS" (campo somente-leitura) */}
-              <div className="md:col-span-4 space-y-1.5">
+              <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
                     Ref. OS nº
@@ -2504,8 +2504,9 @@ export default function PropostaForm() {
                   Preenchido automaticamente ao gerar OS ou vincular.
                 </p>
               </div>
-              {/* Prazo de Execução (substituindo Previsão de Entrega) com default "02 a 04 dias úteis" */}
-              <div className="md:col-span-4 space-y-1.5">
+
+              {/* Prazo de Execução com default "02 a 04 dias úteis" */}
+              <div className="md:col-span-6 space-y-1.5">
                 <Label htmlFor="exec_deadline" className="text-xs font-semibold text-[#22301E]">
                   Prazo de Execução *
                 </Label>
@@ -2519,12 +2520,59 @@ export default function PropostaForm() {
                 />
                 <p className="text-[10px] text-[#6E7A68]">Padrão: 02 a 04 dias úteis (editável)</p>
               </div>
+            </div>
 
-              {/* Situação de Liberação (substitui Tipo de Produção na Seção 1) */}
-              <div className="md:col-span-4 space-y-1.5">
+            {/* Linha: Validade da Proposta (logo abaixo do Prazo de Execução) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-6 md:col-start-7 space-y-1.5">
+                <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
+                  Validade da Proposta
+                </Label>
+                <Input
+                  id="valid_until"
+                  type="date"
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+                />
+              </div>
+            </div>
+
+            {/* Linha alinhada na mesma direção: Status Comercial e Condição de Faturamento (mesma coluna / largura) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Status Comercial (alimentado pela pasta Status Comercial) */}
+              <div className="md:col-span-6 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
+                </div>
+                <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {commercialStatusesList.map((cs) => (
+                      <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 rounded-full inline-block"
+                            style={{ backgroundColor: cs.color || '#5B8C51' }}
+                          />
+                          {cs.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                    {commercialStatusesList.length === 0 && (
+                      <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Condição de Faturamento (renomeado de Situação de Liberação) */}
+              <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-semibold text-[#22301E]">
-                    Situação de Liberação
+                    Condição de Faturamento
                   </Label>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -2559,50 +2607,6 @@ export default function PropostaForm() {
                     <SelectItem value="Bloqueado por Débito">
                       <span className="font-bold text-red-600">● Bloqueado por Débito</span>
                     </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Validade da proposta (date picker corrigido) */}
-              <div className="md:col-span-6 space-y-1.5">
-                <Label htmlFor="valid_until" className="text-xs font-semibold text-[#22301E]">
-                  Validade da Proposta
-                </Label>
-                <Input
-                  id="valid_until"
-                  type="date"
-                  value={validUntil}
-                  onChange={(e) => setValidUntil(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
-                />
-              </div>
-
-              {/* Status Comercial (alimentado pela pasta Status Comercial) */}
-              <div className="md:col-span-6 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
-                </div>
-                <Select value={commercialStatus} onValueChange={setCommercialStatus}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {commercialStatusesList.map((cs) => (
-                      <SelectItem key={cs.id} value={cs.name} className="text-xs">
-                        <span className="flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 rounded-full inline-block"
-                            style={{ backgroundColor: cs.color || '#5B8C51' }}
-                          />
-                          {cs.name}
-                        </span>
-                      </SelectItem>
-                    ))}
-                    {commercialStatusesList.length === 0 && (
-                      <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
-                    )}
                   </SelectContent>
                 </Select>
               </div>
