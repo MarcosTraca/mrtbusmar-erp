@@ -295,6 +295,48 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           </div>
         </div>
 
+        {/* CAIXA DESTACADA SE A PROPOSTA ESTIVER CANCELADA */}
+        {(proposal.status === 'cancelada' ||
+          proposal.commercial_status === 'Cancelada' ||
+          proposal.cancel_reason) && (
+          <div className="mb-3 p-3 rounded-xl border-2 border-red-500 bg-red-50/90 text-red-950 break-inside-avoid print:border-red-600">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-600 shrink-0" />
+              <strong className="text-xs uppercase font-extrabold tracking-wider text-red-900">
+                CANCELADA EM{' '}
+                {proposal.updated ? formatDateBR(proposal.updated) : formatDateBR(proposal.created)}
+              </strong>
+            </div>
+            <div className="text-[10.5px] leading-relaxed space-y-0.5 pl-4">
+              <p>
+                <strong className="font-semibold text-red-900">Motivo:</strong>{' '}
+                <span className="italic">{proposal.cancel_reason || 'Não informado'}</span>
+              </p>
+              {(proposal.authorized_by_name ||
+                proposal.cancelled_authorized_by ||
+                proposal.cancelled_by_name) && (
+                <p>
+                  <strong className="font-semibold text-red-900">Autorizada por:</strong>{' '}
+                  <span className="font-medium">
+                    {proposal.authorized_by_name ||
+                      proposal.cancelled_authorized_by ||
+                      proposal.cancelled_by_name}
+                  </span>
+                  {proposal.cancelled_by_name &&
+                    (proposal.authorized_by_name || proposal.cancelled_authorized_by) &&
+                    proposal.cancelled_by_name !==
+                      (proposal.authorized_by_name || proposal.cancelled_authorized_by) && (
+                      <span className="text-red-800 text-[10px]">
+                        {' '}
+                        (Solicitada por vendedor: {proposal.cancelled_by_name})
+                      </span>
+                    )}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* DADOS DO CLIENTE & PROPOSTA (LAYOUT COMPACTO E DENSO) */}
         <div className="grid grid-cols-2 gap-3 bg-gray-50 p-2.5 rounded-xl border border-gray-200 mb-3 break-inside-avoid">
           <div className="space-y-0.5">
@@ -538,14 +580,39 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               <p>
                 <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
               </p>
-              {proposal.authorization_status && (
-                <p>
-                  <strong>Condição de Faturamento:</strong>{' '}
-                  <span className="font-semibold text-[#2E7D32]">
-                    {proposal.authorization_status}
-                  </span>
-                </p>
-              )}
+              {/* Semáforo da Condição de Faturamento visível no documento impresso */}
+              {(() => {
+                const authSt = proposal.authorization_status || 'Autorizado à Vista'
+                const isGreen = authSt === 'Autorizado à Vista' || authSt === 'Faturamento Liberado'
+                const isAmber =
+                  authSt === 'Enviado para Análise de Crédito' || authSt === 'Aguardando Financeiro'
+                const isRed = authSt === 'Bloqueado por Débito'
+                const semColor = isRed
+                  ? { bg: '#FEE2E2', border: '#F87171', text: '#991B1B', dot: '#DC2626' }
+                  : isAmber
+                    ? { bg: '#FEF3C7', border: '#FBBF24', text: '#92400E', dot: '#D97706' }
+                    : { bg: '#DCFCE7', border: '#86EFAC', text: '#166534', dot: '#16A34A' }
+
+                return (
+                  <p className="flex items-center gap-1.5">
+                    <strong>Condição de Faturamento:</strong>
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold border print:border-gray-400"
+                      style={{
+                        backgroundColor: semColor.bg,
+                        borderColor: semColor.border,
+                        color: semColor.text,
+                      }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full inline-block shrink-0"
+                        style={{ backgroundColor: semColor.dot }}
+                      />
+                      <span>{authSt}</span>
+                    </span>
+                  </p>
+                )
+              })()}
             </div>
             {shouldShowInstallments && installments.length > 0 && (
               <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">

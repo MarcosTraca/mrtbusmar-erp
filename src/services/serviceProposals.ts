@@ -122,6 +122,7 @@ export interface ServiceProposalModel extends RecordModel {
   read_at?: string
   cancelled_by_name?: string
   cancelled_authorized_by?: string
+  authorized_by_name?: string
   cancel_reason?: string
   credit_requested_by?: string
   credit_requested_by_name?: string
@@ -1494,6 +1495,7 @@ export async function cancelServiceProposal(
     cancel_reason: reason?.trim() || undefined,
     cancelled_by_name: options?.cancelledByName || undefined,
     cancelled_authorized_by: options?.authorizedBy || undefined,
+    authorized_by_name: options?.authorizedBy || undefined,
   })
 
   return {
