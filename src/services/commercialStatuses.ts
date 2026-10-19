@@ -57,12 +57,12 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
   lida: {
-    bg: '#F0FDFA',
-    border: '#99F6E4',
-    text: '#0F766E',
-    hex: '#0D9488',
-    badgeClass: 'bg-teal-100 text-teal-800 border-teal-300 font-semibold',
-    selectClass: 'bg-teal-50 border-teal-300 text-teal-900',
+    bg: '#EEF2FF',
+    border: '#C7D2FE',
+    text: '#4338CA',
+    hex: '#4F46E5',
+    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold',
+    selectClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
   },
   aprovada: {
     bg: '#ECFDF5',
@@ -114,11 +114,11 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
   },
   cancelada: {
     bg: '#F4F4F5',
-    border: '#A1A1AA',
-    text: '#3F3F46',
+    border: '#71717A',
+    text: '#27272A',
     hex: '#52525B',
-    badgeClass: 'bg-zinc-200 text-zinc-800 border-zinc-400 font-medium',
-    selectClass: 'bg-zinc-100 border-zinc-300 text-zinc-800',
+    badgeClass: 'bg-zinc-200 text-zinc-900 border-zinc-400 font-medium',
+    selectClass: 'bg-zinc-100 border-zinc-400 text-zinc-900',
   },
 }
 

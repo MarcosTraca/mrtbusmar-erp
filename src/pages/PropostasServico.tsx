@@ -422,38 +422,38 @@ export default function PropostasServico() {
     switch (status) {
       case 'rascunho':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#F8FAF7] text-[#6E7A68] border border-[#DCE8D6]">
-            Rascunho
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+            Em Digitação
           </span>
         )
       case 'enviada':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
             <Send className="h-3 w-3" /> Enviada
           </span>
         )
       case 'aceita':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-            <CheckCircle2 className="h-3 w-3" /> Aprovado
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+            <CheckCircle2 className="h-3 w-3" /> Aprovada
           </span>
         )
       case 'recusada':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
-            <XCircle className="h-3 w-3" /> Recusada
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-red-100 text-red-800 border border-red-300">
+            <XCircle className="h-3 w-3" /> Não Aprovada
           </span>
         )
       case 'vencida':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
             <Clock className="h-3 w-3" /> Vencida
           </span>
         )
       case 'cancelada':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
-            <X className="h-3 w-3 stroke-[2.5]" /> Cancelado
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-zinc-200 text-zinc-900 border border-zinc-400">
+            <X className="h-3 w-3 stroke-[2.5]" /> Cancelada
           </span>
         )
       default:
@@ -657,10 +657,10 @@ export default function PropostasServico() {
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6]">
               <SelectItem value="all">Todos os Status</SelectItem>
-              <SelectItem value="rascunho">Rascunho</SelectItem>
+              <SelectItem value="rascunho">Em Digitação</SelectItem>
               <SelectItem value="enviada">Enviada</SelectItem>
-              <SelectItem value="aceita">Aprovado</SelectItem>
-              <SelectItem value="recusada">Recusada</SelectItem>
+              <SelectItem value="aceita">Aprovada</SelectItem>
+              <SelectItem value="recusada">Não Aprovada</SelectItem>
               <SelectItem value="vencida">Vencida</SelectItem>
               <SelectItem value="cancelada">Cancelada</SelectItem>
             </SelectContent>
