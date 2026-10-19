@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-19T01:10:09.429Z",
+  "generatedAt": "2026-10-19T01:33:06.461Z",
   "collections": [
     {
       "name": "users",
@@ -1678,6 +1678,12 @@
         {
           "name": "credit_reviewed_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cancel_reason",
+          "type": "text",
           "required": false,
           "system": false
         }
