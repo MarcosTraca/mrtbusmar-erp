@@ -3297,7 +3297,7 @@ export default function PropostaForm() {
 
                   {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
                   {authorizationStatus !== 'Faturamento Liberado' &&
-                    !billingPerm.canReleaseBilling && (
+                    !billingPermission.canRelease && (
                       <Button
                         type="button"
                         size="sm"
