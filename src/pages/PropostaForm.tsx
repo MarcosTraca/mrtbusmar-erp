@@ -134,6 +134,13 @@ import {
 } from '@/services/serviceOrders'
 import { logProposalBillingValidation } from '@/services/creditAnalysis'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  type ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
+import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance'
+import { requestBillingReleaseFromProposal } from '@/services/creditAnalysis'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -186,6 +193,16 @@ export default function PropostaForm() {
     })
   }, [user])
 
+  // Resumo de débitos em atraso do cliente selecionado (identificação automática pelo Financeiro)
+  const [clientDebtSummary, setClientDebtSummary] = useState<ClientDebtSummary>({
+    hasDebts: false,
+    overdueCount: 0,
+    overdueTotal: 0,
+    entries: [],
+  })
+  const [loadingDebtSummary, setLoadingDebtSummary] = useState(false)
+  const [sendingCreditAnalysis, setSendingCreditAnalysis] = useState(false)
+
   // Modal de Aviso e Validação de Faturamento para clientes sem compras há > 6 meses
   const [billingValidationModalOpen, setBillingValidationModalOpen] = useState(false)
   const [validatingBilling, setValidatingBilling] = useState(false)
@@ -212,6 +229,10 @@ export default function PropostaForm() {
   // Modal Cancelamento da Proposta
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
+  const [cancelResponsibleName, setCancelResponsibleName] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
   const [cancelling, setCancelling] = useState(false)
 
   // Modal Confirmação de Reenvio para Proposta Cancelada
@@ -889,18 +910,191 @@ export default function PropostaForm() {
     }
   }
 
-  // Ajusta status de autorização quando cliente muda
+  // Carrega e atualiza o resumo financeiro de débitos do cliente selecionado
   useEffect(() => {
-    if (!clientId) return
-    const sel = clients.find((c) => c.id === clientId)
-    if (sel) {
-      if (sel.billing_released) {
-        setAuthorizationStatus('Faturamento Liberado')
-      } else {
-        setAuthorizationStatus('Autorizado à Vista')
-      }
+    if (!clientId) {
+      setClientDebtSummary({
+        hasDebts: false,
+        overdueCount: 0,
+        overdueTotal: 0,
+        entries: [],
+      })
+      return
+    }
+
+    let active = true
+    setLoadingDebtSummary(true)
+
+    getClientDebtSummary(clientId)
+      .then((debt) => {
+        if (!active) return
+        setClientDebtSummary(debt)
+
+        // Se tiver recebimentos vencidos em aberto no módulo Financeiro, atualiza automaticamente a condição para "Bloqueado por Débito"
+        if (debt.hasDebts) {
+          setAuthorizationStatus('Bloqueado por Débito')
+        } else {
+          // Se não há débito, define com base no cadastro do cliente se faturamento está liberado ou à vista
+          const sel = clients.find((c) => c.id === clientId)
+          if (sel) {
+            setAuthorizationStatus((prev) => {
+              if (prev === 'Bloqueado por Débito' || !prev) {
+                return sel.billing_released ? 'Faturamento Liberado' : 'Autorizado à Vista'
+              }
+              return prev
+            })
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Erro ao consultar débitos em atraso do cliente:', err)
+      })
+      .finally(() => {
+        if (active) setLoadingDebtSummary(false)
+      })
+
+    return () => {
+      active = false
     }
   }, [clientId, clients])
+
+  // Ação para vendedor solicitar Análise de Crédito ao Financeiro
+  const handleRequestCreditAnalysis = async () => {
+    if (!clientId) {
+      toast({
+        title: 'Selecione um cliente',
+        description: 'É necessário selecionar um cliente antes de enviar para análise de crédito.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const sel = clients.find((c) => c.id === clientId)
+    const clientName = sel?.name || 'Cliente'
+    const clientPhone = sel?.phone || sel?.whatsapp || ''
+
+    setSendingCreditAnalysis(true)
+    try {
+      await requestBillingReleaseFromProposal({
+        clientId,
+        clientName,
+        clientPhone,
+        proposalId: id && id !== 'nova' && id !== 'novo' ? id : undefined,
+        proposalNumber: officialNumber,
+        requestedByName: user?.name || user?.email || 'Vendedor',
+        requestedByUserId: user?.id,
+        notes: `Solicitação de análise de crédito para a proposta ${officialNumber} (Valor Total: ${formatCurrencyBRL(totalAmount)}).`,
+      })
+
+      setAuthorizationStatus('Enviado para Análise de Crédito')
+
+      // Se já estiver editando uma proposta existente salva no banco, atualiza nela também
+      if (isEditing && id) {
+        await updateServiceProposal(id, {
+          authorization_status: 'Enviado para Análise de Crédito',
+        }).catch(() => null)
+      }
+
+      toast({
+        title: 'Enviado para Análise de Crédito',
+        description: `A solicitação referente à proposta ${officialNumber} foi transmitida para a equipe financeira.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao solicitar análise',
+        description: err?.message || 'Falha ao enviar para análise de crédito.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingCreditAnalysis(false)
+    }
+  }
+
+  // Ação para financeiro/administrador alterar a condição de faturamento (com notificação ao vendedor)
+  const handleChangeAuthorizationStatus = async (newStatus: string) => {
+    // Regra: alteração/liberação da condição de faturamento só pode ser efetuada por financeiro ou administrador
+    if (!billingPermission.canRelease) {
+      toast({
+        title: 'Acesso restrito',
+        description:
+          'A alteração ou liberação da condição de faturamento só pode ser efetuada por usuários do Financeiro ou Administradores.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const oldStatus = authorizationStatus
+    setAuthorizationStatus(newStatus)
+
+    // Se liberou faturamento para o cliente ("Faturamento Liberado")
+    if (newStatus === 'Faturamento Liberado' && clientId) {
+      const clientObj = clients.find((c) => c.id === clientId)
+      if (clientObj && !clientObj.billing_released) {
+        try {
+          await updateClient(clientObj.id, {
+            billing_released: true,
+            release_responsible: user?.name || user?.email || 'Financeiro / Administrador',
+            release_date: new Date().toISOString(),
+          })
+          setClients((prev) =>
+            prev.map((c) =>
+              c.id === clientObj.id
+                ? {
+                    ...c,
+                    billing_released: true,
+                    release_responsible: user?.name || user?.email || 'Financeiro / Administrador',
+                    release_date: new Date().toISOString(),
+                  }
+                : c,
+            ),
+          )
+        } catch (upErr) {
+          console.warn('Erro ao atualizar billing_released no cliente:', upErr)
+        }
+      }
+
+      // Notificar no sino o vendedor / responsável que solicitou ou elaborou a proposta
+      try {
+        const targetUserId = proposalRecord?.responsible_user || undefined
+        const respName = orderResponsible || proposalRecord?.order_responsible || 'Vendedor'
+
+        await createNotification({
+          title: `Faturamento Liberado — Proposta ${officialNumber}`,
+          message: `A condição de faturamento da proposta ${officialNumber} (${selectedClient?.name || 'Cliente'}) foi liberada por ${user?.name || user?.email || 'Financeiro'}. A proposta já está apta para geração de Ordem de Serviço.`,
+          target_user: targetUserId,
+          type: 'credit_analysis_completed',
+          link: id && id !== 'nova' && id !== 'novo' ? `/propostas/${id}` : '/propostas',
+          metadata: {
+            proposalNumber: officialNumber,
+            authorizedBy: user?.name || user?.email,
+            clientId,
+            clientName: selectedClient?.name,
+            recipientRole: 'vendedor',
+            recipientName: respName,
+          },
+        })
+      } catch (notifErr) {
+        console.warn('Erro ao enviar notificação de liberação ao vendedor:', notifErr)
+      }
+
+      toast({
+        title: 'Condição atualizada',
+        description: `Condição alterada para "${newStatus}". O vendedor foi notificado no sino.`,
+      })
+    } else {
+      toast({
+        title: 'Condição atualizada',
+        description: `Condição de faturamento alterada de "${oldStatus}" para "${newStatus}".`,
+      })
+    }
+
+    // Se estiver editando proposta salva, atualiza de imediato
+    if (isEditing && id) {
+      updateServiceProposal(id, {
+        authorization_status: newStatus,
+      }).catch(() => null)
+    }
+  }
 
   // Vincula número de OS se houver alguma ordem de serviço com o mesmo cliente ou selecionada
   const selectedClient = clients.find((c) => c.id === clientId)
@@ -1394,14 +1588,55 @@ export default function PropostaForm() {
     }
   }
 
-  // Cancela a proposta atual registrando motivo obrigatório
+  // Abre o modal de cancelamento carregando a lista de gerentes/administradores e pré-preenchendo responsável
+  const handleOpenCancelModal = async () => {
+    const currentUserName = user?.name || user?.email || 'Usuário Atual'
+    setCancelResponsibleName(currentUserName)
+    setCancelReason('')
+    setManagerPassword('')
+    setCancelModalOpen(true)
+
+    try {
+      const list = await getManagersAndAdminsList()
+      setManagersAndAdminsList(list)
+      if (list.length > 0) {
+        // Se o próprio usuário for gerente/admin, seleciona por padrão; senão, o primeiro da lista
+        const matchingUser = list.find(
+          (m) => m.email.toLowerCase() === (user?.email || '').toLowerCase(),
+        )
+        setSelectedManagerOrAdminEmail(matchingUser ? matchingUser.email : list[0].email)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar gerentes e administradores:', err)
+    }
+  }
+
+  // Cancela a proposta atual registrando motivo obrigatório, responsável e autorização de gerente/admin via validação de senha
   const handleConfirmCancelProposal = async () => {
     if (!id || id === 'nova' || id === 'novo') return
-    const trimmed = cancelReason.trim()
-    if (!trimmed) {
+    const trimmedReason = cancelReason.trim()
+    if (!trimmedReason) {
       toast({
         title: 'Motivo obrigatório',
-        description: 'Informe o motivo do cancelamento da proposta.',
+        description: 'Informe o motivo do cancelamento da proposta comercial.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!selectedManagerOrAdminEmail) {
+      toast({
+        title: 'Gerente/Administrador obrigatório',
+        description: 'Selecione o gerente ou administrador responsável pela autorização.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!managerPassword) {
+      toast({
+        title: 'Senha obrigatória',
+        description: 'Digite a senha do gerente ou administrador para autorizar o cancelamento.',
         variant: 'destructive',
       })
       return
@@ -1409,15 +1644,49 @@ export default function PropostaForm() {
 
     setCancelling(true)
     try {
-      const updated = await cancelServiceProposal(id, trimmed)
+      // 1. Validação da senha do gerente/administrador selecionado via serviço
+      const passResult = await verifyManagerOrAdminPassword(
+        selectedManagerOrAdminEmail,
+        managerPassword,
+      )
+
+      if (!passResult.valid) {
+        toast({
+          title: 'Autorização recusada',
+          description:
+            passResult.error || 'Senha inválida ou sem permissão de gerente/administrador.',
+          variant: 'destructive',
+        })
+        setCancelling(false)
+        return
+      }
+
+      const authorizedByName =
+        passResult.authorizedBy ||
+        managersAndAdminsList.find((m) => m.email === selectedManagerOrAdminEmail)?.name ||
+        selectedManagerOrAdminEmail
+
+      const respName = cancelResponsibleName.trim() || user?.name || user?.email || 'Usuário'
+
+      // 2. Chama cancelServiceProposal com status Cancelada, motivo, responsável e autorizador atomicamente
+      const updated = await cancelServiceProposal(id, trimmedReason, {
+        cancelledByName: respName,
+        authorizedBy: authorizedByName,
+      })
+
+      // 3. Atualiza estado da tela para Cancelada (somente-leitura)
       setProposalRecord(updated)
       setStatus('cancelada')
+      setCommercialStatus('Cancelada')
+
       toast({
         title: 'Proposta cancelada',
-        description: `A proposta ${officialNumber} foi cancelada com sucesso.`,
+        description: `A proposta ${officialNumber} foi cancelada com autorização de ${authorizedByName}.`,
       })
+
       setCancelModalOpen(false)
       setCancelReason('')
+      setManagerPassword('')
     } catch (err: any) {
       toast({
         title: 'Erro ao cancelar',
@@ -1489,8 +1758,24 @@ export default function PropostaForm() {
         return
       }
 
-      // Se o status comercial é Aprovada/Aprovado e ainda não tem OS vinculada gerada
+      // Regra de negócio: Liberação de faturamento/crédito só por financeiro ou administrador.
+      // Sem liberação ("Faturamento Liberado"), não pode gerar Ordem de Serviço com aviso amigável.
       if (isApprovedStatus && !currentRefOrder) {
+        const isBillingAuthorized = authorizationStatus === 'Faturamento Liberado'
+
+        if (!isBillingAuthorized) {
+          toast({
+            title: 'Liberação de faturamento necessária',
+            description:
+              authorizationStatus === 'Bloqueado por Débito'
+                ? 'Cliente possui débitos em atraso no Financeiro. A Ordem de Serviço não pode ser gerada até a regularização e liberação pelo Financeiro ou Administrador.'
+                : 'A geração de Ordem de Serviço requer liberação de faturamento pelo Financeiro ou Administrador. Solicite a liberação ou envie para Análise de Crédito.',
+            variant: 'destructive',
+          })
+          setSaving(false)
+          return
+        }
+
         try {
           const currentYear = new Date().getFullYear()
           const nextOs = await getNextServiceOrderNumber(currentYear)
@@ -2866,47 +3151,194 @@ export default function PropostaForm() {
                 })()}
               </div>
 
-              {/* Condição de Faturamento (renomeado de Situação de Liberação) */}
+              {/* Condição de Faturamento: Semáforo com dot colorido + rótulo na mesma linha do Status Comercial */}
               <div className="md:col-span-6 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#22301E]">
-                    Condição de Faturamento
-                  </Label>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      authorizationStatus === 'Faturamento Liberado'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold'
-                        : authorizationStatus === 'Autorizado à Vista'
-                          ? 'bg-amber-100 text-amber-800 border border-amber-300 font-semibold'
-                          : authorizationStatus === 'Bloqueado por Débito'
-                            ? 'bg-red-100 text-red-700 border border-red-300 font-bold'
-                            : 'bg-amber-50 text-amber-900 border border-amber-200'
-                    }`}
-                  >
-                    {authorizationStatus || 'Aguardando Financeiro'}
-                  </span>
-                </div>
-                <Select value={authorizationStatus} onValueChange={setAuthorizationStatus}>
-                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    <SelectItem value="Faturamento Liberado">
-                      <span className="font-extrabold text-emerald-700">
-                        ● Faturamento Liberado
+                  <Label className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
+                    <span>Condição de Faturamento</span>
+                    {loadingDebtSummary && (
+                      <span className="text-[10px] text-gray-400 font-normal">
+                        (checando débitos...)
                       </span>
-                    </SelectItem>
-                    <SelectItem value="Autorizado à Vista">
-                      <span className="font-semibold text-amber-700">● Autorizado à Vista</span>
-                    </SelectItem>
-                    <SelectItem value="Aguardando Financeiro">
-                      <span className="text-amber-800">● Aguardando Financeiro</span>
-                    </SelectItem>
-                    <SelectItem value="Bloqueado por Débito">
-                      <span className="font-bold text-red-600">● Bloqueado por Débito</span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                    )}
+                  </Label>
+
+                  {/* Dot colorido + rótulo (Semáforo da Condição de Faturamento) */}
+                  {(() => {
+                    const isGreen =
+                      authorizationStatus === 'Faturamento Liberado' ||
+                      authorizationStatus === 'Liberado'
+                    const isAmber =
+                      authorizationStatus === 'Enviado para Análise de Crédito' ||
+                      authorizationStatus === 'Autorizado à Vista' ||
+                      authorizationStatus === 'Aguardando Financeiro'
+                    const isRed =
+                      authorizationStatus === 'Bloqueado por Débito' ||
+                      clientDebtSummary.hasDebts ||
+                      authorizationStatus === 'Bloqueado'
+
+                    const dotColor = isRed
+                      ? 'bg-red-500'
+                      : isAmber
+                        ? 'bg-amber-500'
+                        : isGreen
+                          ? 'bg-emerald-500'
+                          : 'bg-gray-400'
+
+                    const badgeClass = isRed
+                      ? 'bg-red-50 text-red-700 border-red-300'
+                      : isAmber
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : isGreen
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
+                          : 'bg-gray-50 text-gray-700 border-gray-200'
+
+                    const labelText = isRed
+                      ? 'Bloqueado por Débito'
+                      : authorizationStatus === 'Enviado para Análise de Crédito'
+                        ? 'Enviado para Análise de Crédito'
+                        : isGreen
+                          ? 'Faturamento Liberado'
+                          : authorizationStatus || 'Aguardando Financeiro'
+
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
+                        title={
+                          clientDebtSummary.hasDebts
+                            ? `Cliente com ${clientDebtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(clientDebtSummary.overdueTotal)}.`
+                            : billingPermission.canRelease
+                              ? 'Você possui permissão de Financeiro/Administrador para alterar.'
+                              : 'Alteração restrita ao Financeiro ou Administrador.'
+                        }
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
+                        />
+                        <span>{labelText}</span>
+                      </span>
+                    )
+                  })()}
+                </div>
+
+                {/* Controle de alteração: Financeiro/Administrador pode alterar via Select; Vendedor vê campo informativo com ação de envio para Análise de Crédito */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="flex-1">
+                    {billingPermission.canRelease ? (
+                      <Select
+                        value={authorizationStatus}
+                        onValueChange={handleChangeAuthorizationStatus}
+                      >
+                        <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          <SelectItem value="Faturamento Liberado">
+                            <span className="flex items-center gap-2 font-bold text-emerald-700">
+                              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" />
+                              Faturamento Liberado (Verde)
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="Enviado para Análise de Crédito">
+                            <span className="flex items-center gap-2 font-medium text-amber-700">
+                              <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" />
+                              Enviado para Análise de Crédito (Âmbar)
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="Autorizado à Vista">
+                            <span className="flex items-center gap-2 font-medium text-amber-800">
+                              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block" />
+                              Autorizado à Vista (Âmbar)
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="Aguardando Financeiro">
+                            <span className="flex items-center gap-2 font-medium text-gray-700">
+                              <span className="h-2.5 w-2.5 rounded-full bg-gray-400 inline-block" />
+                              Aguardando Financeiro
+                            </span>
+                          </SelectItem>
+                          <SelectItem value="Bloqueado por Débito">
+                            <span className="flex items-center gap-2 font-bold text-red-600">
+                              <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
+                              Bloqueado por Débito (Vermelho)
+                            </span>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <div
+                        className="h-11 rounded-xl border border-[#DCE8D6] bg-gray-50/70 px-3 flex items-center justify-between text-xs font-medium text-gray-700 cursor-not-allowed"
+                        title="Alteração restrita a usuários do Financeiro ou Administradores"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${
+                              authorizationStatus === 'Bloqueado por Débito' ||
+                              clientDebtSummary.hasDebts
+                                ? 'bg-red-500'
+                                : authorizationStatus === 'Enviado para Análise de Crédito' ||
+                                    authorizationStatus === 'Autorizado à Vista'
+                                  ? 'bg-amber-500'
+                                  : authorizationStatus === 'Faturamento Liberado'
+                                    ? 'bg-emerald-500'
+                                    : 'bg-gray-400'
+                            }`}
+                          />
+                          <span className="font-semibold text-[#22301E]">
+                            {authorizationStatus || 'Aguardando Financeiro'}
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-gray-400 italic">
+                          (somente Financeiro / Admin)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ação "Enviar para Análise de Crédito" disponível ao vendedor */}
+                  {authorizationStatus !== 'Faturamento Liberado' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleRequestCreditAnalysis}
+                      disabled={sendingCreditAnalysis || !clientId}
+                      className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                      title="Enviar solicitação de liberação/análise de faturamento para o Financeiro"
+                    >
+                      {sendingCreditAnalysis ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Enviando...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Enviar para Análise de Crédito</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+
+                {/* Alerta contextual se o cliente estiver bloqueado por débito no Financeiro */}
+                {clientDebtSummary.hasDebts && (
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-bold">
+                        Cliente com débitos vencidos em aberto no Financeiro
+                      </p>
+                      <p className="text-[11px] text-red-700 leading-tight">
+                        Constam {clientDebtSummary.overdueCount} recebimento(s) vencido(s) somando{' '}
+                        <strong className="underline">
+                          {formatCurrencyBRL(clientDebtSummary.overdueTotal)}
+                        </strong>
+                        . Não é permitido gerar OS antes da regularização e liberação.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Opção de Impressão: Desmembramento das Parcelas */}
@@ -4843,10 +5275,10 @@ export default function PropostaForm() {
           </div>
         </fieldset>
 
-        {/* BARRA FIXA / RODAPÉ DE AÇÃO: Excluir (com canDelete), WhatsApp, E-mail, Duplicar e Salvar Proposta */}
+        {/* BARRA FIXA / RODAPÉ DE AÇÃO: Excluir, Cancelar Proposta, WhatsApp, E-mail, Duplicar e Salvar Proposta */}
         <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          {/* Botão Excluir no rodapé (visível só com canDelete em proposta existente) */}
-          <div>
+          {/* Ações destrutivas / críticas à esquerda: Excluir e Cancelar Proposta */}
+          <div className="flex items-center gap-2">
             {isEditing && id && canDelete && (
               <Button
                 type="button"
@@ -4858,6 +5290,20 @@ export default function PropostaForm() {
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Excluir</span>
+              </Button>
+            )}
+
+            {/* Botão Cancelar do rodapé: abre o modal de cancelamento com validação de senha */}
+            {isEditing && id && !isCancelled && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleOpenCancelModal}
+                className="h-10 px-4 rounded-xl border-[#FED7AA] text-[#C2410C] hover:bg-[#FFF7ED] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="Cancelar esta proposta comercial com justificativa e senha de gerente/administrador"
+              >
+                <Ban className="h-4 w-4 text-[#EA580C]" />
+                <span>Cancelar</span>
               </Button>
             )}
           </div>
@@ -5117,64 +5563,144 @@ export default function PropostaForm() {
         </DialogContent>
       </Dialog>
 
-      {/* MODAL DE CANCELAMENTO DA PROPOSTA (MOTIVO OBRIGATÓRIO) */}
+      {/* MODAL DE CANCELAMENTO DA PROPOSTA COM VALIDAÇÃO DE SENHA DE GERENTE/ADMIN */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg p-6 bg-white shadow-2xl">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#C76A5A] flex items-center gap-2">
-              <Ban className="h-5 w-5" />
-              Cancelar Proposta Comercial?
+              <Ban className="h-5 w-5 text-[#C76A5A]" />
+              Cancelar Proposta Comercial
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja cancelar a proposta{' '}
-              <strong className="text-[#22301E]">{officialNumber}</strong>? Ela passará para
-              somente-leitura e não poderá gerar Ordem de Serviço.
+            <DialogDescription className="text-xs text-[#6E7A68] leading-relaxed pt-1">
+              Confirme o cancelamento da proposta comercial{' '}
+              <strong className="text-[#22301E] font-mono">{officialNumber}</strong>. O cancelamento
+              torna a proposta somente-leitura, impede geração de Ordem de Serviço e exige
+              autorização de um gerente ou administrador com validação de senha.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2 py-2">
-            <Label className="text-xs font-semibold text-[#22301E]">
-              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
-            </Label>
-            <Textarea
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Descreva o motivo do cancelamento da proposta..."
-              className="rounded-xl border-[#DCE8D6] min-h-[95px] text-xs resize-none"
-            />
-            {!cancelReason.trim() && (
-              <p className="text-[11px] text-[#C76A5A]">
-                O motivo é obrigatório para confirmar o cancelamento.
+          <div className="space-y-3.5 py-2">
+            {/* 1. Motivo do Cancelamento (obrigatório) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="cancel_reason" className="text-xs font-semibold text-[#22301E]">
+                Motivo do cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+              </Label>
+              <Textarea
+                id="cancel_reason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Descreva detalhadamente o motivo do cancelamento da proposta..."
+                rows={3}
+                className="rounded-xl border-[#DCE8D6] text-xs resize-y min-h-[72px]"
+              />
+              {!cancelReason.trim() && (
+                <p className="text-[11px] text-[#C76A5A]">
+                  O preenchimento do motivo do cancelamento é obrigatório.
+                </p>
+              )}
+            </div>
+
+            {/* 2. Responsável pelo Cancelamento (pré-preenchido com usuário logado) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="cancel_resp" className="text-xs font-semibold text-[#22301E]">
+                Responsável pelo cancelamento
+              </Label>
+              <Input
+                id="cancel_resp"
+                type="text"
+                value={cancelResponsibleName}
+                onChange={(e) => setCancelResponsibleName(e.target.value)}
+                placeholder="Nome do responsável"
+                className="h-10 rounded-xl border-[#DCE8D6] bg-gray-50/60 text-xs font-medium"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                Pré-preenchido automaticamente com o usuário atualmente autenticado.
               </p>
-            )}
+            </div>
+
+            {/* 3. Autorização: Select de Gerentes/Administradores */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Gerente ou Administrador autorizador <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Select
+                value={selectedManagerOrAdminEmail}
+                onValueChange={setSelectedManagerOrAdminEmail}
+              >
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue placeholder="Selecione um gerente ou administrador..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {managersAndAdminsList.map((m) => (
+                    <SelectItem key={m.email} value={m.email} className="text-xs">
+                      <span className="font-medium text-[#22301E]">{m.name}</span>{' '}
+                      <span className="text-[#6E7A68]">
+                        ({m.roleTitle || 'Gerente/Administrador'})
+                      </span>
+                    </SelectItem>
+                  ))}
+                  {managersAndAdminsList.length === 0 && (
+                    <SelectItem value={user?.email || 'admin@busmar.com'} className="text-xs">
+                      {user?.name || 'Administrador Atual'} ({user?.email})
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 4. Campo de Senha do Gerente/Administrador */}
+            <div className="space-y-1.5">
+              <Label htmlFor="mgr_pass" className="text-xs font-semibold text-[#22301E]">
+                Senha do Gerente ou Administrador <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Input
+                id="mgr_pass"
+                type="password"
+                value={managerPassword}
+                onChange={(e) => setManagerPassword(e.target.value)}
+                placeholder="Digite a senha para confirmar..."
+                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                autoComplete="current-password"
+              />
+              <p className="text-[10px] text-[#6E7A68]">
+                A validação será realizada de forma segura pelo serviço de credenciais.
+              </p>
+            </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+          <DialogFooter className="gap-2 sm:gap-0 mt-3 border-t border-[#EDF4E9] pt-3">
             <Button
               type="button"
               variant="outline"
+              disabled={cancelling}
               onClick={() => {
                 setCancelModalOpen(false)
                 setCancelReason('')
+                setManagerPassword('')
               }}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] text-xs h-10 px-4"
             >
               Voltar
             </Button>
             <Button
               type="button"
               variant="destructive"
-              disabled={cancelling || !cancelReason.trim()}
+              disabled={
+                cancelling ||
+                !cancelReason.trim() ||
+                !selectedManagerOrAdminEmail ||
+                !managerPassword
+              }
               onClick={handleConfirmCancelProposal}
-              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-semibold"
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-semibold text-xs h-10 px-4"
             >
               {cancelling ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                  Cancelando...
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  Validando e Cancelando...
                 </>
               ) : (
-                'Cancelar Proposta'
+                'Confirmar Cancelamento'
               )}
             </Button>
           </DialogFooter>
