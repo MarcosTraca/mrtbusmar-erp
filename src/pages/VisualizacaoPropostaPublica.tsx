@@ -6,6 +6,7 @@ import {
   getProposalReviewUrl,
   approveProposalByClient,
   rejectProposalByClient,
+  updateServiceProposal,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
