@@ -139,7 +139,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { Ban, RotateCcw } from 'lucide-react'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import {
   EmailClientChoiceModal,
   getPreferredEmailClient,

@@ -261,7 +261,7 @@ export default function Transportadoras() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
-                <th className="py-3 px-4">Nome Motorista / Transportadora</th>
+                <th className="py-3 px-4">Transporte</th>
                 <th className="py-3 px-4">Placa</th>
                 <th className="py-3 px-4">CPF</th>
                 <th className="py-3 px-4">Contato</th>
@@ -410,7 +410,7 @@ export default function Transportadoras() {
             <div className="space-y-3.5 py-4">
               <div className="space-y-1">
                 <Label htmlFor="transp-nome" className="text-xs font-semibold text-[#22301E]">
-                  Nome Motorista / Transportadora <span className="text-[#C76A5A]">*</span>
+                  Transporte <span className="text-[#C76A5A]">*</span>
                 </Label>
                 <Input
                   id="transp-nome"
