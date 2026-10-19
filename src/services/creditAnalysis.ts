@@ -205,6 +205,8 @@ export async function updateCreditAnalysisStatus(params: {
     clientUpdate.billing_released = false
   }
 
+  const isSameStatus = client.credit_status === params.status
+
   const updatedClient = await pb
     .collection('clients')
     .update<ClientModel>(params.clientId, clientUpdate)
@@ -222,20 +224,119 @@ export async function updateCreditAnalysisStatus(params: {
     action_type: 'analise',
   })
 
-  // Se houver responsável / vendedor vinculado, notifica no sino
-  const targetUserId = client.responsible_user || client.credit_requested_by_user
-  if (targetUserId) {
+  // 1 & 4. Propagação automática da Condição de Faturamento nas propostas em aberto do cliente
+  let targetAuthStatus: string | null = null
+  if (isApprovedWithLimit) {
+    targetAuthStatus = 'Faturamento Liberado'
+  } else if (isBlocked || isOnlyCash) {
+    targetAuthStatus = 'Bloqueado por Débito'
+  }
+
+  if (targetAuthStatus) {
+    try {
+      const openProposals = await pb.collection('service_proposals').getFullList({
+        filter: `client = '${params.clientId}'`,
+        requestKey: null,
+      })
+
+      const nowIso = new Date().toISOString()
+
+      for (const prop of openProposals) {
+        // Proteções: NÃO alterar propostas canceladas ou recusadas
+        const rawStatus = (prop.status || '').toLowerCase()
+        const commStatus = (prop.commercial_status || '').toLowerCase()
+        const isCancelled = rawStatus === 'cancelada' || commStatus.includes('cancelad')
+        const isRefused = rawStatus === 'recusada' || commStatus.includes('recusad')
+
+        if (isCancelled || isRefused) {
+          continue
+        }
+
+        // Idempotência: não re-gravar propostas que já estejam com a condição alvo
+        if (prop.authorization_status === targetAuthStatus) {
+          continue
+        }
+
+        await pb
+          .collection('service_proposals')
+          .update(
+            prop.id,
+            {
+              authorization_status: targetAuthStatus,
+              credit_reviewed_at: nowIso,
+              credit_reviewed_by_name: params.operatorName,
+            },
+            { requestKey: null },
+          )
+          .catch((propErr) => {
+            console.warn(`Erro ao propagar condição para proposta ${prop.id}:`, propErr)
+          })
+      }
+    } catch (errProp) {
+      console.warn('Erro ao consultar propostas para propagação da condição de crédito:', errProp)
+    }
+  }
+
+  // 2. Notificação no sino para o vendedor que solicitou a análise (sem duplicar se já salvo c/ mesmo resultado)
+  let targetUserId = client.credit_requested_by_user || client.responsible_user
+  if (!targetUserId && client.credit_requested_by_name) {
+    try {
+      const sellers = await pb.collection('sellers').getList(1, 1, {
+        filter: `name ~ '${client.credit_requested_by_name}' && user_account != ''`,
+        requestKey: null,
+      })
+      if (sellers.items[0]?.user_account) {
+        targetUserId = sellers.items[0].user_account
+      }
+    } catch {
+      /* ignore seller lookup fallback */
+    }
+  }
+
+  // Idempotência de notificação: verificar se já existe notificação recente com mesmo status
+  let isAlreadyNotified = isSameStatus
+  if (!isAlreadyNotified && targetUserId) {
+    try {
+      const recentNotifs = await pb.collection('notifications').getList(1, 1, {
+        filter: `target_user = '${targetUserId}' && metadata ~ '${params.clientId}' && metadata ~ '${params.status}'`,
+        requestKey: null,
+      })
+      if (recentNotifs.items.length > 0) {
+        isAlreadyNotified = true
+      }
+    } catch {
+      /* ignore check failure */
+    }
+  }
+
+  if (targetUserId && !isAlreadyNotified) {
     const statusText = CREDIT_STATUS_LABELS[params.status]
     const limitInfo =
       isApprovedWithLimit && params.creditLimit
         ? ` Limite: R$ ${params.creditLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.`
         : ''
+
+    let notifType: 'credit_approved' | 'credit_rejected' | 'credit_analysis_completed' =
+      'credit_analysis_completed'
+    let notifTitle = `Análise de Crédito Concluída: ${statusText}`
+    let notifMessage = `Cliente ${client.name} agora está como "${statusText}".${limitInfo} Analisado por ${params.operatorName}.`
+
+    if (isApprovedWithLimit) {
+      notifType = 'credit_approved'
+      notifTitle = `Crédito Aprovado — ${client.name}`
+      notifMessage = `A análise de crédito de ${client.name} foi APROVADA por ${params.operatorName}.${limitInfo} A condição de faturamento foi liberada para as propostas em aberto.`
+    } else if (isBlocked || isOnlyCash) {
+      notifType = 'credit_rejected'
+      notifTitle = `Crédito Recusado — ${client.name}`
+      notifMessage = `A análise de crédito de ${client.name} foi definida como "${statusText}" por ${params.operatorName}. As propostas em aberto foram marcadas como Bloqueado por Débito.`
+    }
+
     try {
       await createNotification({
-        title: `Análise de Crédito Concluída: ${statusText}`,
-        message: `Cliente ${client.name} agora está como "${statusText}".${limitInfo} Analisado por ${params.operatorName}.`,
+        title: notifTitle,
+        message: notifMessage,
         target_user: targetUserId,
-        type: 'credit_analysis_completed',
+        type: notifType,
         link: `/clientes/${client.id}`,
         metadata: {
           clientId: client.id,

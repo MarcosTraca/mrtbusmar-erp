@@ -938,8 +938,12 @@ export default function PropostaForm() {
           const sel = clients.find((c) => c.id === clientId)
           if (sel) {
             setAuthorizationStatus((prev) => {
+              // Se o cliente tem faturamento liberado no cadastro (ou aprovado pelo financeiro), adota Faturamento Liberado
+              if (sel.billing_released) {
+                return 'Faturamento Liberado'
+              }
               if (prev === 'Bloqueado por Débito' || !prev) {
-                return sel.billing_released ? 'Faturamento Liberado' : 'Autorizado à Vista'
+                return 'Autorizado à Vista'
               }
               return prev
             })
