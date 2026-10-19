@@ -64,6 +64,11 @@ import {
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
 import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  type ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
+import {
   EmailClientChoiceModal,
   getPreferredEmailClient,
   setPreferredEmailClient,
@@ -126,10 +131,14 @@ export default function PropostasServico() {
   const [proposalToDelete, setProposalToDelete] = useState<ServiceProposalModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  // Modal Cancelamento
+  // Modal Cancelamento com senha de gerente/administrador
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [proposalToCancel, setProposalToCancel] = useState<ServiceProposalModel | null>(null)
   const [cancelReason, setCancelReason] = useState('')
+  const [cancelResponsibleName, setCancelResponsibleName] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
   const [cancelling, setCancelling] = useState(false)
 
   // Modal Confirmação de Reenvio de Proposta Cancelada
@@ -229,6 +238,12 @@ export default function PropostasServico() {
 
   useEffect(() => {
     loadData()
+    getManagersAndAdminsList().then((list) => {
+      setManagersAndAdminsList(list)
+      if (list.length > 0 && !selectedManagerOrAdminEmail) {
+        setSelectedManagerOrAdminEmail(list[0].email)
+      }
+    })
   }, [statusFilter, commercialFilter, clientFilter])
 
   useEffect(() => {
@@ -349,6 +364,11 @@ export default function PropostasServico() {
   const confirmCancel = (proposal: ServiceProposalModel) => {
     setProposalToCancel(proposal)
     setCancelReason('')
+    setManagerPassword('')
+    setCancelResponsibleName(user?.name || user?.email || '')
+    if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
+      setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
+    }
     setCancelModalOpen(true)
   }
 
@@ -364,20 +384,66 @@ export default function PropostasServico() {
       return
     }
 
+    if (!selectedManagerOrAdminEmail) {
+      toast({
+        title: 'Autorizador obrigatório',
+        description: 'Selecione o gerente ou administrador responsável pela autorização.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!managerPassword) {
+      toast({
+        title: 'Senha obrigatória',
+        description: 'Digite a senha do gerente ou administrador para autorizar o cancelamento.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setCancelling(true)
     try {
-      await cancelServiceProposal(proposalToCancel.id, trimmed)
+      const passResult = await verifyManagerOrAdminPassword(
+        selectedManagerOrAdminEmail,
+        managerPassword,
+      )
+
+      if (!passResult.valid) {
+        toast({
+          title: 'Autorização recusada',
+          description:
+            passResult.error || 'Senha inválida ou sem permissão de gerente/administrador.',
+          variant: 'destructive',
+        })
+        setCancelling(false)
+        return
+      }
+
+      const authorizedByName =
+        passResult.authorizedBy ||
+        managersAndAdminsList.find((m) => m.email === selectedManagerOrAdminEmail)?.name ||
+        selectedManagerOrAdminEmail
+
+      const respName = cancelResponsibleName.trim() || user?.name || user?.email || 'Usuário'
+
+      await cancelServiceProposal(proposalToCancel.id, trimmed, {
+        cancelledByName: respName,
+        authorizedBy: authorizedByName,
+      })
+
       toast({
         title: 'Proposta cancelada',
         description: `A proposta ${formatProposalOfficialNumber(
           proposalToCancel.number,
           proposalToCancel.proposal_seq,
           proposalToCancel.proposal_year,
-        )} foi cancelada com sucesso.`,
+        )} foi cancelada com autorização de ${authorizedByName}.`,
       })
       setCancelModalOpen(false)
       setProposalToCancel(null)
       setCancelReason('')
+      setManagerPassword('')
       loadData()
     } catch (err: any) {
       toast({
@@ -970,9 +1036,9 @@ export default function PropostasServico() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal Cancelamento da Proposta (motivo obrigatório) */}
+      {/* Modal Cancelamento da Proposta com Senha de Gerente/Admin */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Ban className="h-5 w-5 text-[#C76A5A]" />
@@ -989,25 +1055,69 @@ export default function PropostasServico() {
                     )
                   : ''}
               </strong>
-              ? A proposta passará para somente-leitura e não poderá gerar Ordem de Serviço.
+              ? O cancelamento exige autorização de um gerente ou administrador com validação de
+              senha.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2 py-2">
-            <label className="text-xs font-semibold text-[#22301E]">
-              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
-            </label>
-            <Textarea
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Descreva o motivo pelo qual a proposta está sendo cancelada..."
-              className="rounded-xl border-[#DCE8D6] min-h-[90px] text-xs resize-none"
-            />
-            {!cancelReason.trim() && (
-              <p className="text-[11px] text-[#C76A5A]">
-                O motivo é obrigatório para confirmar o cancelamento.
-              </p>
-            )}
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#22301E]">
+                Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+              </label>
+              <Textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Descreva o motivo pelo qual a proposta está sendo cancelada..."
+                className="rounded-xl border-[#DCE8D6] min-h-[75px] text-xs resize-none"
+              />
+              {!cancelReason.trim() && (
+                <p className="text-[11px] text-[#C76A5A]">
+                  O motivo é obrigatório para confirmar o cancelamento.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#22301E]">
+                Gerente ou Administrador autorizador <span className="text-[#C76A5A]">*</span>
+              </label>
+              <Select
+                value={selectedManagerOrAdminEmail}
+                onValueChange={setSelectedManagerOrAdminEmail}
+              >
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue placeholder="Selecione um gerente ou administrador..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {managersAndAdminsList.map((m) => (
+                    <SelectItem key={m.email} value={m.email} className="text-xs">
+                      <span className="font-medium text-[#22301E]">{m.name}</span>{' '}
+                      <span className="text-[#6E7A68]">({m.roleTitle})</span>
+                    </SelectItem>
+                  ))}
+                  {managersAndAdminsList.length === 0 && (
+                    <SelectItem value={user?.email || 'admin@busmar.com'} className="text-xs">
+                      {user?.name || 'Administrador Atual'} ({user?.email})
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#22301E]">
+                Senha do Gerente ou Administrador <span className="text-[#C76A5A]">*</span>
+              </label>
+              <Input
+                type="password"
+                value={managerPassword}
+                onChange={(e) => setManagerPassword(e.target.value)}
+                placeholder="Digite a senha para confirmar..."
+                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                autoComplete="current-password"
+              />
+            </div>
           </div>
 
           <DialogFooter className="pt-2 gap-2 sm:gap-0">
@@ -1018,6 +1128,7 @@ export default function PropostasServico() {
                 setCancelModalOpen(false)
                 setProposalToCancel(null)
                 setCancelReason('')
+                setManagerPassword('')
               }}
               className="h-9 rounded-xl border-[#DCE8D6]"
             >
@@ -1026,17 +1137,22 @@ export default function PropostasServico() {
             <Button
               type="button"
               variant="destructive"
-              disabled={cancelling || !cancelReason.trim()}
+              disabled={
+                cancelling ||
+                !cancelReason.trim() ||
+                !selectedManagerOrAdminEmail ||
+                !managerPassword
+              }
               onClick={handleCancelProposal}
               className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244] text-white"
             >
               {cancelling ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                  Cancelando...
+                  Validando e Cancelando...
                 </>
               ) : (
-                'Cancelar Proposta'
+                'Confirmar Cancelamento'
               )}
             </Button>
           </DialogFooter>

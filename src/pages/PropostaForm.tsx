@@ -3295,30 +3295,31 @@ export default function PropostaForm() {
                     )}
                   </div>
 
-                  {/* Ação "Enviar para Análise de Crédito" disponível ao vendedor */}
-                  {authorizationStatus !== 'Faturamento Liberado' && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={handleRequestCreditAnalysis}
-                      disabled={sendingCreditAnalysis || !clientId}
-                      className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                      title="Enviar solicitação de liberação/análise de faturamento para o Financeiro"
-                    >
-                      {sendingCreditAnalysis ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Enviando...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-3.5 w-3.5" />
-                          <span>Enviar para Análise de Crédito</span>
-                        </>
-                      )}
-                    </Button>
-                  )}
+                  {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
+                  {authorizationStatus !== 'Faturamento Liberado' &&
+                    !billingPerm.canReleaseBilling && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleRequestCreditAnalysis}
+                        disabled={sendingCreditAnalysis || !clientId}
+                        className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                        title="Solicitar análise de crédito ao Financeiro"
+                      >
+                        {sendingCreditAnalysis ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Enviando...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            <span>Solicitar Análise de Crédito</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
                 </div>
 
                 {/* Alerta contextual se o cliente estiver bloqueado por débito no Financeiro */}

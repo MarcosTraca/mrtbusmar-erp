@@ -49,6 +49,11 @@ import {
   type ServiceOrderStatus,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  type ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
 import { Ban, X } from 'lucide-react'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
@@ -98,10 +103,13 @@ export default function OrdensServico() {
   const [orderToDelete, setOrderToDelete] = useState<ServiceOrderModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  // Modal Cancelamento
+  // Modal Cancelamento com senha de gerente/administrador
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [orderToCancel, setOrderToCancel] = useState<ServiceOrderModel | null>(null)
   const [cancelReason, setCancelReason] = useState('')
+  const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
+  const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
+  const [managerPassword, setManagerPassword] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
@@ -133,6 +141,12 @@ export default function OrdensServico() {
 
   useEffect(() => {
     loadData()
+    getManagersAndAdminsList().then((list) => {
+      setManagersAndAdminsList(list)
+      if (list.length > 0 && !selectedManagerOrAdminEmail) {
+        setSelectedManagerOrAdminEmail(list[0].email)
+      }
+    })
   }, [statusFilter, clientFilter])
 
   useEffect(() => {
@@ -257,6 +271,10 @@ export default function OrdensServico() {
   const confirmCancel = (order: ServiceOrderModel) => {
     setOrderToCancel(order)
     setCancelReason('')
+    setManagerPassword('')
+    if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
+      setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
+    }
     setCancelModalOpen(true)
   }
 
@@ -272,16 +290,51 @@ export default function OrdensServico() {
       return
     }
 
+    if (!selectedManagerOrAdminEmail) {
+      toast({
+        title: 'Autorizador obrigatório',
+        description: 'Selecione o gerente ou administrador autorizador.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!managerPassword) {
+      toast({
+        title: 'Senha obrigatória',
+        description: 'Digite a senha do gerente ou administrador para autorizar o cancelamento.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setCancelling(true)
     try {
+      const passResult = await verifyManagerOrAdminPassword(
+        selectedManagerOrAdminEmail,
+        managerPassword,
+      )
+
+      if (!passResult.valid) {
+        toast({
+          title: 'Autorização recusada',
+          description:
+            passResult.error || 'Senha inválida ou sem permissão de gerente/administrador.',
+          variant: 'destructive',
+        })
+        setCancelling(false)
+        return
+      }
+
       await cancelServiceOrder(orderToCancel.id, trimmed)
       toast({
         title: 'Ordem de serviço cancelada',
-        description: `A ordem ${orderToCancel.number} foi cancelada com sucesso.`,
+        description: `A ordem ${orderToCancel.number} foi cancelada com autorização de ${passResult.authorizedBy || selectedManagerOrAdminEmail}.`,
       })
       setCancelModalOpen(false)
       setOrderToCancel(null)
       setCancelReason('')
+      setManagerPassword('')
       loadData()
     } catch (err: any) {
       toast({
@@ -868,9 +921,9 @@ export default function OrdensServico() {
         }}
       />
 
-      {/* Modal Cancelamento da OS (motivo obrigatório) */}
+      {/* Modal Cancelamento da OS com validação de senha de gerente/administrador */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Ban className="h-5 w-5 text-[#C76A5A]" />
@@ -878,26 +931,69 @@ export default function OrdensServico() {
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68]">
               Tem certeza que deseja cancelar a ordem de serviço{' '}
-              <strong className="text-[#22301E]">{orderToCancel?.number}</strong>? Ela passará para
-              somente-leitura definitiva e o motivo será gravado no histórico.
+              <strong className="text-[#22301E]">{orderToCancel?.number}</strong>? O cancelamento
+              exige autorização de um gerente ou administrador com validação de senha.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2 py-2">
-            <Label className="text-xs font-semibold text-[#22301E]">
-              Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
-            </Label>
-            <Textarea
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Descreva o motivo pelo qual a OS está sendo cancelada..."
-              className="rounded-xl border-[#DCE8D6] min-h-[90px] text-xs resize-none"
-            />
-            {!cancelReason.trim() && (
-              <p className="text-[11px] text-[#C76A5A]">
-                O motivo é obrigatório para confirmar o cancelamento.
-              </p>
-            )}
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
+              </Label>
+              <Textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Descreva o motivo pelo qual a OS está sendo cancelada..."
+                className="rounded-xl border-[#DCE8D6] min-h-[75px] text-xs resize-none"
+              />
+              {!cancelReason.trim() && (
+                <p className="text-[11px] text-[#C76A5A]">
+                  O motivo é obrigatório para confirmar o cancelamento.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Gerente ou Administrador autorizador <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Select
+                value={selectedManagerOrAdminEmail}
+                onValueChange={setSelectedManagerOrAdminEmail}
+              >
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                  <SelectValue placeholder="Selecione um gerente ou administrador..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {managersAndAdminsList.map((m) => (
+                    <SelectItem key={m.email} value={m.email} className="text-xs">
+                      <span className="font-medium text-[#22301E]">{m.name}</span>{' '}
+                      <span className="text-[#6E7A68]">({m.roleTitle})</span>
+                    </SelectItem>
+                  ))}
+                  {managersAndAdminsList.length === 0 && (
+                    <SelectItem value={user?.email || 'admin@busmar.com'} className="text-xs">
+                      {user?.name || 'Administrador Atual'} ({user?.email})
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Senha do Gerente ou Administrador <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Input
+                type="password"
+                value={managerPassword}
+                onChange={(e) => setManagerPassword(e.target.value)}
+                placeholder="Digite a senha para confirmar..."
+                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                autoComplete="current-password"
+              />
+            </div>
           </div>
 
           <DialogFooter className="pt-2 gap-2 sm:gap-0">
@@ -908,6 +1004,7 @@ export default function OrdensServico() {
                 setCancelModalOpen(false)
                 setOrderToCancel(null)
                 setCancelReason('')
+                setManagerPassword('')
               }}
               className="h-9 rounded-xl border-[#DCE8D6]"
             >
@@ -916,17 +1013,22 @@ export default function OrdensServico() {
             <Button
               type="button"
               variant="destructive"
-              disabled={cancelling || !cancelReason.trim()}
+              disabled={
+                cancelling ||
+                !cancelReason.trim() ||
+                !selectedManagerOrAdminEmail ||
+                !managerPassword
+              }
               onClick={handleCancelOrder}
               className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244] text-white"
             >
               {cancelling ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                  Cancelando...
+                  Validando e Cancelando...
                 </>
               ) : (
-                'Cancelar Ordem de Serviço'
+                'Confirmar Cancelamento'
               )}
             </Button>
           </DialogFooter>
