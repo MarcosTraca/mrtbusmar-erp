@@ -886,10 +886,17 @@ export function OrdemServicoForm() {
               <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
                 {officialNumber}
               </h1>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-                <Check className="h-3.5 w-3.5 stroke-[3]" />
-                {authorizationStatus}
-              </span>
+              {commercialStatus && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                  <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  {commercialStatus}
+                  {authorizationStatus && authorizationStatus !== commercialStatus && (
+                    <span className="text-[10px] font-normal text-[#1B5E20] opacity-80 border-l border-[#A5D6A7] pl-1.5 ml-0.5">
+                      {authorizationStatus}
+                    </span>
+                  )}
+                </span>
+              )}
 
               {/* Badge Cancelado */}
               {isCancelled && (

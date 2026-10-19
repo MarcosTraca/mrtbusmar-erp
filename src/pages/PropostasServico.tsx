@@ -867,28 +867,12 @@ export default function PropostasServico() {
                     {/* 4. Status Comercial Resolvido & Condição de Faturamento */}
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1 items-start">
-                        {(() => {
-                          const resolvedComm = resolveCommercialStatus(prop)
-                          const style = getCommercialStatusStyle(resolvedComm)
-                          return (
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold border ${style.badgeClass}`}
-                              style={{
-                                backgroundColor: style.bg,
-                                borderColor: style.border,
-                                color: style.text,
-                              }}
-                            >
-                              {resolvedComm}
-                            </span>
-                          )
-                        })()}
                         {prop.authorization_status ? (
                           <span
-                            className="text-[9.5px] text-[#6E7A68]"
+                            className="text-[10px] text-[#6E7A68] font-medium"
                             title={`Condição de Faturamento: ${prop.authorization_status}`}
                           >
-                            {prop.authorization_status}
+                            Condição: {prop.authorization_status}
                           </span>
                         ) : (
                           getStatusBadge(prop.status)
