@@ -2401,37 +2401,8 @@ export default function PropostaForm() {
               <span className="text-base sm:text-lg font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-xl border-2 border-[#8FB887] shadow-2xs tracking-wide">
                 {officialNumber}
               </span>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-                <Check className="h-3.5 w-3.5 stroke-[3]" />
-                {authorizationStatus}
-              </span>
-              {(() => {
-                const effectiveStatus = resolveCommercialStatus({
-                  status,
-                  commercial_status: commercialStatus,
-                  client_response: proposalRecord?.client_response,
-                  notes,
-                  updated: proposalRecord?.updated,
-                  created: proposalRecord?.created,
-                  issue_date: issueDate,
-                })
-                const style = getCommercialStatusStyle(effectiveStatus)
-                return (
-                  <span
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${style.badgeClass}`}
-                    style={{
-                      backgroundColor: style.bg,
-                      borderColor: style.border,
-                      color: style.text,
-                    }}
-                  >
-                    <Tag className="h-3 w-3 shrink-0" style={{ color: style.hex }} />
-                    {effectiveStatus}
-                  </span>
-                )
-              })()}
 
-              {/* Oblongo compacto de Avaliação do Cliente ao lado de Elaboração / Status Comercial */}
+              {/* Nota de avaliação do cliente mantida no cabeçalho */}
               {rating ? (
                 <span
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs"
@@ -2458,26 +2429,6 @@ export default function PropostaForm() {
                 >
                   <Star className="h-3 w-3 text-[#9AAB96]" />
                   <span>Sem avaliação</span>
-                </span>
-              )}
-
-              {proposalRecord?.client_response && (
-                <span
-                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${
-                    proposalRecord.client_response === 'Aprovado'
-                      ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
-                      : 'bg-[#FDF0EE] text-[#C76A5A] border-[#F6C6C0]'
-                  }`}
-                >
-                  Cliente: {proposalRecord.client_response}
-                </span>
-              )}
-
-              {/* Badge Cancelado */}
-              {(status === 'cancelada' || proposalRecord?.status === 'cancelada') && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
-                  <Ban className="h-3.5 w-3.5" />
-                  Cancelado
                 </span>
               )}
             </div>
