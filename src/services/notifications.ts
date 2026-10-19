@@ -73,6 +73,10 @@ export async function getNotifications(params?: {
     )
   }
 
+  // Retenção de 30 dias: filtra notificações criadas nos últimos 30 dias
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+  filters.push(`created >= '${thirtyDaysAgoIso}'`)
+
   const filterString = filters.join(' && ')
 
   try {
@@ -131,6 +135,28 @@ export async function markAllNotificationsAsRead(ids: string[]): Promise<boolean
           .catch(() => null),
       ),
     )
+
+    // Limpeza de retenção: remove notificações antigas com mais de 30 dias
+    try {
+      const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+      const expired = await pb.collection('notifications').getFullList<NotificationModel>({
+        filter: `created < '${thirtyDaysAgoIso}'`,
+        requestKey: null,
+      })
+      if (expired.length > 0) {
+        await Promise.all(
+          expired.map((e) =>
+            pb
+              .collection('notifications')
+              .delete(e.id)
+              .catch(() => null),
+          ),
+        )
+      }
+    } catch (cleanErr) {
+      console.warn('Aviso na limpeza de retenção do sino:', cleanErr)
+    }
+
     return true
   } catch (err) {
     console.warn('Falha ao marcar notificações como lidas:', err)

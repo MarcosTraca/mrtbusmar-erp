@@ -24,7 +24,7 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     selectClass: string
   }
 > = {
-  'em elaboração': {
+  'em digitação': {
     bg: '#F1F5F9',
     border: '#CBD5E1',
     text: '#334155',
@@ -32,13 +32,13 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
     selectClass: 'bg-slate-50 border-slate-300 text-slate-800',
   },
-  'enviada aguardando aprovação': {
-    bg: '#EFF6FF',
-    border: '#93C5FD',
-    text: '#1D4ED8',
-    hex: '#2563EB',
-    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-semibold',
-    selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
+  'em elaboração': {
+    bg: '#F1F5F9',
+    border: '#CBD5E1',
+    text: '#334155',
+    hex: '#64748B',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+    selectClass: 'bg-slate-50 border-slate-300 text-slate-800',
   },
   enviada: {
     bg: '#EFF6FF',
@@ -48,13 +48,21 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-semibold',
     selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
-  aprovado: {
-    bg: '#ECFDF5',
-    border: '#86EFAC',
-    text: '#15803D',
-    hex: '#16A34A',
-    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
-    selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+  'enviada aguardando aprovação': {
+    bg: '#EFF6FF',
+    border: '#93C5FD',
+    text: '#1D4ED8',
+    hex: '#2563EB',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-semibold',
+    selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
+  },
+  lida: {
+    bg: '#F0FDFA',
+    border: '#99F6E4',
+    text: '#0F766E',
+    hex: '#0D9488',
+    badgeClass: 'bg-teal-100 text-teal-800 border-teal-300 font-semibold',
+    selectClass: 'bg-teal-50 border-teal-300 text-teal-900',
   },
   aprovada: {
     bg: '#ECFDF5',
@@ -64,7 +72,15 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
     selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
   },
-  'não aprovado': {
+  aprovado: {
+    bg: '#ECFDF5',
+    border: '#86EFAC',
+    text: '#15803D',
+    hex: '#16A34A',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+    selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
+  },
+  'não aprovada': {
     bg: '#FEF2F2',
     border: '#FCA5A5',
     text: '#B91C1C',
@@ -72,7 +88,7 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
     selectClass: 'bg-red-50 border-red-300 text-red-900',
   },
-  'não aprovada': {
+  'não aprovado': {
     bg: '#FEF2F2',
     border: '#FCA5A5',
     text: '#B91C1C',
@@ -165,9 +181,12 @@ export function isProposalExpiredBusinessDays(proposal: {
     return { isExpired: false, businessDaysPassed: 0 }
   }
 
-  // Só verifica expiração se estiver em "enviada", "enviada aguardando aprovação" ou aguardando
+  // Só verifica expiração se estiver em "enviada", "lida", "enviada aguardando aprovação" ou aguardando
   const isWaiting =
-    commStatus.includes('enviad') || commStatus.includes('aguardando') || operStatus === 'enviada'
+    commStatus.includes('enviad') ||
+    commStatus.includes('lida') ||
+    commStatus.includes('aguardando') ||
+    operStatus === 'enviada'
 
   if (!isWaiting) {
     return { isExpired: false, businessDaysPassed: 0 }
@@ -220,7 +239,13 @@ export function resolveCommercialStatus(proposal: {
   issue_date?: string
   notes?: string
 }): string {
-  const current = (proposal.commercial_status || 'Em Elaboração').trim()
+  let current = (proposal.commercial_status || 'Em Digitação').trim()
+  // Normalização de nomenclaturas legadas
+  if (current === 'Em Elaboração') current = 'Em Digitação'
+  if (current === 'Enviada aguardando aprovação') current = 'Enviada'
+  if (current === 'Aprovado') current = 'Aprovada'
+  if (current === 'Não Aprovado' || current === 'Recusada') current = 'Não Aprovada'
+
   const { isExpired } = isProposalExpiredBusinessDays(proposal)
   if (isExpired) {
     return 'Vencida'
@@ -254,14 +279,17 @@ export function getCommercialStatusStyle(statusName?: string): {
   if (clean.includes('vencid')) {
     return COMMERCIAL_STATUS_PALETTE['vencida']
   }
+  if (clean.includes('lida')) {
+    return COMMERCIAL_STATUS_PALETTE['lida']
+  }
   if (clean.includes('enviad') || clean.includes('aguardando')) {
-    return COMMERCIAL_STATUS_PALETTE['enviada aguardando aprovação']
+    return COMMERCIAL_STATUS_PALETTE['enviada']
   }
   if (clean.includes('cancelad')) {
     return COMMERCIAL_STATUS_PALETTE['cancelada']
   }
 
-  return COMMERCIAL_STATUS_PALETTE['em elaboração']
+  return COMMERCIAL_STATUS_PALETTE['em digitação']
 }
 
 /**

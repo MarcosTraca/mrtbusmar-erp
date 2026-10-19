@@ -119,6 +119,14 @@ export interface ServiceProposalModel extends RecordModel {
   attachments_data?: ProposalAttachmentItem[] | string
   authorization_status?: string
   commercial_status?: string
+  read_at?: string
+  cancelled_by_name?: string
+  cancelled_authorized_by?: string
+  credit_requested_by?: string
+  credit_requested_by_name?: string
+  credit_requested_at?: string
+  credit_reviewed_by_name?: string
+  credit_reviewed_at?: string
   order_responsible?: string
   purchase_order_number?: string
   requester_name?: string
@@ -949,7 +957,7 @@ export async function duplicateServiceProposal(
     proposal_year: nextNum.year,
     client: sourceProposal.client,
     status: 'rascunho',
-    commercial_status: 'Em Elaboração',
+    commercial_status: 'Em Digitação',
     local_execucao: sourceProposal.local_execucao || 'Matriz',
     fornecedor_terceirizado: sourceProposal.fornecedor_terceirizado || '',
     service_type: sourceProposal.service_type || 'Corte a Laser',
@@ -1466,17 +1474,24 @@ export async function deleteServiceProposal(id: string): Promise<boolean> {
 export async function cancelServiceProposal(
   id: string,
   reason?: string,
+  options?: {
+    cancelledByName?: string
+    authorizedBy?: string
+  },
 ): Promise<ServiceProposalModel> {
   const current = await pb.collection('service_proposals').getOne<ServiceProposalModel>(id)
   const cancelNote = reason?.trim()
-    ? `[Cancelada em ${new Date().toLocaleDateString('pt-BR')} - Motivo: ${reason.trim()}]`
-    : `[Cancelada em ${new Date().toLocaleDateString('pt-BR')}]`
+    ? `[Cancelada em ${new Date().toLocaleDateString('pt-BR')} por ${options?.cancelledByName || 'Usuário'} - Motivo: ${reason.trim()}${options?.authorizedBy ? ` - Autorizado por: ${options.authorizedBy}` : ''}]`
+    : `[Cancelada em ${new Date().toLocaleDateString('pt-BR')} por ${options?.cancelledByName || 'Usuário'}${options?.authorizedBy ? ` - Autorizado por: ${options.authorizedBy}` : ''}]`
 
   const updatedNotes = current.notes ? `${current.notes}\n${cancelNote}` : cancelNote
 
   const updated = await pb.collection('service_proposals').update<ServiceProposalModel>(id, {
     status: 'cancelada',
+    commercial_status: 'Cancelada',
     notes: updatedNotes,
+    cancelled_by_name: options?.cancelledByName || undefined,
+    cancelled_authorized_by: options?.authorizedBy || undefined,
   })
 
   return {
@@ -1849,7 +1864,7 @@ export async function recordProposalSentOrPrinted(
     }
 
     if (!isFinal) {
-      payload.commercial_status = 'Enviada aguardando aprovação'
+      payload.commercial_status = 'Enviada'
       if (existing.status === 'rascunho') {
         payload.status = 'enviada'
       }
