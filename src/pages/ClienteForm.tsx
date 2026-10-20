@@ -1561,88 +1561,107 @@ export default function ClienteForm() {
               </p>
             </div>
 
-            {/* CONTROLE FÍSICO DE LIBERAÇÃO PARA FATURAMENTO (MOVIDO DO TOPO PARA DENTRO DESTA SEÇÃO) */}
+            {/* SEMÁFORO DA CONDIÇÃO DE FATURAMENTO (SOMENTE-LEITURA / SEM INTERAÇÃO MANUAL) */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
-                  Liberado para faturamento (Sim/Não)
-                </Label>
-                {billingReleased ? (
-                  <span className="text-[10px] font-bold text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#8FB887]/40">
-                    Liberado
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-bold text-[#B85D19] bg-[#FFF7ED] px-2 py-0.5 rounded-md border border-[#FED7AA]">
-                    Somente à vista
-                  </span>
-                )}
-              </div>
+              {(() => {
+                const isUnderAnalysis =
+                  creditStatus === 'enviado_analise' || creditStatus === 'em_analise'
+                const isDebtBlocked = debtSummary.hasDebts || creditStatus === 'bloqueado'
+                const isReleased =
+                  !isDebtBlocked &&
+                  !isUnderAnalysis &&
+                  (billingReleased || creditStatus === 'liberado_limite')
 
-              <div className="min-h-11 rounded-2xl p-2 bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-                <div className="flex flex-col pl-1">
-                  <span className="text-xs font-bold text-[#22301E]">
-                    {billingReleased ? 'Liberado para faturamento' : 'Somente à vista'}
-                  </span>
-                  {billingReleased ? (
-                    releaseResponsible ? (
-                      <span className="text-[10px] text-[#5B8C51] font-medium">
-                        Por {releaseResponsible}{' '}
-                        {formattedReleaseDate ? `(${formattedReleaseDate})` : ''}
+                const isGreen = isReleased
+                const isAmber = !isDebtBlocked && isUnderAnalysis
+                const isRed = isDebtBlocked
+
+                const dotColor = isRed
+                  ? 'bg-red-500'
+                  : isAmber
+                    ? 'bg-amber-500'
+                    : isGreen
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500'
+
+                const badgeClass = isRed
+                  ? 'bg-red-50 text-red-700 border-red-300'
+                  : isAmber
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : isGreen
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
+                      : 'bg-amber-50 text-amber-800 border-amber-300'
+
+                const labelText = isRed
+                  ? 'Bloqueado por Débito'
+                  : isAmber
+                    ? 'Enviado para Análise de Crédito'
+                    : isGreen
+                      ? 'Faturamento Liberado'
+                      : 'Aguardando Análise de Crédito'
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
+                        <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
+                        <span>Condição de Faturamento</span>
+                      </Label>
+
+                      {/* Dot colorido + rótulo (mesmo estilo do PropostaForm.tsx) */}
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
+                        title={
+                          debtSummary.hasDebts
+                            ? `Cliente com ${debtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(debtSummary.overdueTotal)}.`
+                            : isAmber
+                              ? 'Solicitação de crédito em tramitação no Financeiro.'
+                              : isGreen
+                                ? 'Faturamento liberado sem pendências.'
+                                : 'Condição de faturamento sob gestão do Financeiro/Administrador.'
+                        }
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
+                        />
+                        <span>{labelText}</span>
                       </span>
-                    ) : (
-                      <span className="text-[10px] text-[#5B8C51] font-medium">
-                        Autorizado para compras a prazo
-                      </span>
-                    )
-                  ) : (
-                    <span className="text-[10px] text-[#6E7A68]">
-                      Vendas faturadas a prazo não autorizadas
-                    </span>
-                  )}
-                </div>
+                    </div>
 
-                {permission.canRelease ? (
-                  <div className="inline-flex rounded-xl p-1 bg-white border border-[#DCE8D6] shadow-xs shrink-0 self-end sm:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBillingReleased(true)}
-                      className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                        billingReleased
-                          ? 'bg-[#5B8C51] text-white shadow-xs'
-                          : 'text-[#6E7A68] hover:text-[#22301E]'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Sim
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBillingReleased(false)}
-                      className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                        !billingReleased
-                          ? 'bg-[#C76A5A] text-white shadow-xs'
-                          : 'text-[#6E7A68] hover:text-[#22301E]'
-                      }`}
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      Não
-                    </button>
-                  </div>
-                ) : (
-                  <div className="px-3 py-1.5 rounded-xl bg-white border border-[#DCE8D6] text-xs font-semibold text-[#6E7A68] self-end sm:self-auto">
-                    {billingReleased
-                      ? 'Liberado (Somente Leitura)'
-                      : 'Somente à vista (Somente Leitura)'}
-                  </div>
-                )}
-              </div>
+                    <div className="min-h-11 rounded-2xl p-3 bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 pl-1">
+                        <span className={`h-3 w-3 rounded-full shrink-0 ${dotColor} shadow-xs`} />
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-[#22301E]">{labelText}</span>
+                          <span className="text-[10px] text-[#6E7A68]">
+                            {isRed
+                              ? debtSummary.hasDebts
+                                ? `Identificado(s) ${debtSummary.overdueCount} recebimento(s) vencido(s) em aberto no Financeiro (${formatCurrencyBRL(debtSummary.overdueTotal)})`
+                                : 'Cadastro bloqueado pelo Financeiro'
+                              : isAmber
+                                ? `Solicitação enviada por ${creditRequestedByName || 'vendedor'}${creditRequestedAt ? ` em ${formatDateTime2Digits(creditRequestedAt)}` : ''}`
+                                : isGreen
+                                  ? releaseResponsible
+                                    ? `Liberado por ${releaseResponsible}${formattedReleaseDate ? ` (${formattedReleaseDate})` : ''}`
+                                    : 'Faturamento a prazo liberado pelo Financeiro/Administrador'
+                                  : 'Liberação exclusiva pelo Financeiro ou Administrador'}
+                          </span>
+                        </div>
+                      </div>
 
-              <p className="text-[11px] text-[#6E7A68]">
-                {permission.canRelease
-                  ? 'Liberação restrita: ao marcar "Sim", grava automaticamente o usuário logado e a data/hora da liberação.'
-                  : 'A liberação pode ser feita apenas pelo responsável do Financeiro ou administrador.'}
-              </p>
+                      <div className="px-3 py-1.5 rounded-xl bg-white border border-[#DCE8D6] text-xs font-semibold text-[#6E7A68] self-end sm:self-auto shrink-0 select-none cursor-default">
+                        Somente Leitura (Financeiro / Admin)
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Campo 100% não-editável na ficha: a liberação e alteração da condição de
+                      faturamento é exclusiva do módulo Financeiro ou do Administrador através da
+                      Análise de Crédito.
+                    </p>
+                  </>
+                )
+              })()}
             </div>
           </div>
 
@@ -1803,7 +1822,7 @@ export default function ClienteForm() {
                   <p className="text-[11px] text-[#6E7A68]">
                     {billingReleased
                       ? 'Faturamento liberado: selecione a condição de pagamento autorizada e o valor de crédito aprovado.'
-                      : 'Faturamento não liberado: compras somente à vista. Libere o faturamento na seção acima para habilitar pagamento a prazo.'}
+                      : 'Faturamento não liberado: compras sob gestão do Financeiro via Análise de Crédito.'}
                   </p>
                 </div>
               </div>
@@ -1823,7 +1842,7 @@ export default function ClienteForm() {
                 ) : (
                   <>
                     <XCircle className="h-3.5 w-3.5 text-[#B85D19]" />
-                    Somente à vista
+                    Faturamento Não Liberado
                   </>
                 )}
               </span>
@@ -1859,9 +1878,7 @@ export default function ClienteForm() {
                     disabled
                     value={
                       paymentTerm ||
-                      (billingReleased
-                        ? 'Condição padrão'
-                        : 'Somente à vista (faturamento não liberado)')
+                      (billingReleased ? 'Condição padrão' : 'Sob gestão do Financeiro')
                     }
                     className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed font-medium"
                   />
@@ -1869,7 +1886,7 @@ export default function ClienteForm() {
                 <p className="text-[11px] text-[#6E7A68]">
                   {billingReleased
                     ? 'Opções cadastradas em "Formas de Pagamento" no menu lateral.'
-                    : 'Somente à vista. Alterne "Liberado para faturamento: Sim" no card acima para autorizar faturamento a prazo.'}
+                    : 'Definido pelo Financeiro ou Administrador via Análise de Crédito.'}
                 </p>{' '}
               </div>
 
