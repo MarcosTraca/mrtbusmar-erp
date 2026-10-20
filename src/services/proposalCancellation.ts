@@ -5,6 +5,7 @@ export interface ManagerOrAdminOption {
   name: string
   email: string
   roleTitle: string
+  role?: string
 }
 
 /**

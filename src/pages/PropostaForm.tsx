@@ -6543,7 +6543,7 @@ export default function PropostaForm() {
                 <SelectContent className="rounded-xl border-[#DCE8D6]">
                   {passwordReleaseManagersList.map((m) => (
                     <SelectItem key={m.id || m.email} value={m.email} className="text-xs">
-                      {m.name} ({m.email}) {m.role ? `— ${m.role}` : ''}
+                      {m.name} ({m.email}) {m.roleTitle ? `— ${m.roleTitle}` : ''}
                     </SelectItem>
                   ))}
                   {passwordReleaseManagersList.length === 0 && (

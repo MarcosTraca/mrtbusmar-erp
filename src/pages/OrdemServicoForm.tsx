@@ -1453,70 +1453,8 @@ export function OrdemServicoForm() {
             </div>
           </div>
 
-          {/* Status Operacional & Status Comercial */}
+          {/* Status Comercial & Status Operacional (Item 4: invertida a posição) */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-[#EDF4E9]">
-            <div className="md:col-span-6 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">
-                Status Operacional da OS *
-              </Label>
-              {(() => {
-                const operationalClasses: Record<string, string> = {
-                  aberta: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
-                  'em producao': 'bg-[#DBEAFE] text-[#1E40AF] border-[#93C5FD]',
-                  pronta: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
-                  entregue: 'bg-[#E8F5E9] text-[#1B5E20] border-[#A5D6A7]',
-                  cancelada: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
-                }
-                const currentOpClass =
-                  operationalClasses[status] || 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
-
-                return (
-                  <Select
-                    value={status}
-                    onValueChange={(v: any) => {
-                      setStatus(v)
-                      if (v === 'pronta' || v === 'entregue') {
-                        // Prepara modal de notificação de conclusão
-                        setNotificationOrderRecord({
-                          ...(orderRecord || ({} as any)),
-                          number: officialNumber,
-                          order_seq: orderSeq,
-                          order_year: orderYear,
-                          client: clientId,
-                          status: v,
-                          commercial_status: commercialStatus,
-                          service_type: serviceType,
-                          execution_deadline: executionDeadline,
-                          total: totalAmount,
-                          items,
-                          notes,
-                          expand: { client: selectedClient },
-                        } as any)
-                        setFinishNotificationModalOpen(true)
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      className={`h-11 rounded-xl border text-xs font-bold shadow-xs ${currentOpClass}`}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      <SelectItem value="aberta">Aberta</SelectItem>
-                      <SelectItem value="em producao">Em Produção</SelectItem>
-                      <SelectItem value="pronta">✓ Pronta / Finalizada (Peças Prontas)</SelectItem>
-                      <SelectItem value="entregue">✓ Entregue ao Cliente</SelectItem>
-                      <SelectItem value="cancelada">Cancelada</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )
-              })()}
-              <p className="text-[10px] text-[#6E7A68]">
-                Ao marcar como Pronta / Entregue, o sistema oferece notificação automática via
-                WhatsApp ou E-mail.
-              </p>
-            </div>
-
             <div className="md:col-span-6 space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold text-[#22301E]">Status Comercial</Label>
@@ -1587,6 +1525,68 @@ export function OrdemServicoForm() {
                   </Select>
                 )
               })()}
+            </div>
+
+            <div className="md:col-span-6 space-y-1.5">
+              <Label className="text-xs font-semibold text-[#22301E]">
+                Status Operacional da OS *
+              </Label>
+              {(() => {
+                const operationalClasses: Record<string, string> = {
+                  aberta: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
+                  'em producao': 'bg-[#DBEAFE] text-[#1E40AF] border-[#93C5FD]',
+                  pronta: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
+                  entregue: 'bg-[#E8F5E9] text-[#1B5E20] border-[#A5D6A7]',
+                  cancelada: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
+                }
+                const currentOpClass =
+                  operationalClasses[status] || 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
+
+                return (
+                  <Select
+                    value={status}
+                    onValueChange={(v: any) => {
+                      setStatus(v)
+                      if (v === 'pronta' || v === 'entregue') {
+                        // Prepara modal de notificação de conclusão
+                        setNotificationOrderRecord({
+                          ...(orderRecord || ({} as any)),
+                          number: officialNumber,
+                          order_seq: orderSeq,
+                          order_year: orderYear,
+                          client: clientId,
+                          status: v,
+                          commercial_status: commercialStatus,
+                          service_type: serviceType,
+                          execution_deadline: executionDeadline,
+                          total: totalAmount,
+                          items,
+                          notes,
+                          expand: { client: selectedClient },
+                        } as any)
+                        setFinishNotificationModalOpen(true)
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      className={`h-11 rounded-xl border text-xs font-bold shadow-xs ${currentOpClass}`}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      <SelectItem value="aberta">Aberta</SelectItem>
+                      <SelectItem value="em producao">Em Produção</SelectItem>
+                      <SelectItem value="pronta">✓ Pronta / Finalizada (Peças Prontas)</SelectItem>
+                      <SelectItem value="entregue">✓ Entregue ao Cliente</SelectItem>
+                      <SelectItem value="cancelada">Cancelada</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )
+              })()}
+              <p className="text-[10px] text-[#6E7A68]">
+                Ao marcar como Pronta / Entregue, o sistema oferece notificação automática via
+                WhatsApp ou E-mail.
+              </p>
             </div>
           </div>
         </div>
