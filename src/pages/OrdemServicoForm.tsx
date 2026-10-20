@@ -107,6 +107,7 @@ import {
   syncOrderToLinkedProposal,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { generateReceivablesFromServiceOrder } from '@/services/finance'
 import { createNotification } from '@/services/notifications'
@@ -143,6 +144,7 @@ export function OrdemServicoForm() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
   const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
 
@@ -1312,6 +1314,19 @@ export function OrdemServicoForm() {
               aria-label="Imprimir Ordem de Serviço"
             >
               <Printer className="h-4 w-4 text-[#5B8C51]" />
+            </Button>
+
+            {/* Imprimir Etiqueta */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setLabelModalOpen(true)}
+              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
+              title="Imprimir Etiqueta da Ordem de Serviço"
+              aria-label="Imprimir Etiqueta da Ordem de Serviço"
+            >
+              <Tag className="h-4 w-4 text-[#5B8C51]" />
             </Button>
 
             {/* Reenviar (DropdownMenu com WhatsApp e E-mail) */}
@@ -3298,6 +3313,17 @@ export function OrdemServicoForm() {
             <Button
               type="button"
               variant="outline"
+              onClick={() => setLabelModalOpen(true)}
+              className="rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              title="Imprimir etiqueta desta Ordem de Serviço diretamente"
+            >
+              <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
+              Imprimir Etiqueta
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => handlePrint(false)}
               className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
             >
@@ -3859,6 +3885,105 @@ export function OrdemServicoForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DE IMPRESSÃO RÁPIDA DE ETIQUETA DA OS */}
+      {(() => {
+        const clientName = selectedClient?.trade_name || selectedClient?.name || ''
+        let dateStr = ''
+        if (issueDate) {
+          try {
+            const parts = issueDate.split('-')
+            if (parts.length === 3) {
+              dateStr = `${parts[2]}/${parts[1]}/${parts[0]}`
+            } else {
+              const d = new Date(issueDate)
+              if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('pt-BR')
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        if (!dateStr) dateStr = new Date().toLocaleDateString('pt-BR')
+
+        const seller =
+          orderResponsible ||
+          orderRecord?.order_responsible ||
+          orderRecord?.responsible ||
+          user?.name ||
+          'Marcos Traça'
+
+        const ocValue = purchaseOrderNumber || orderRecord?.purchase_order_number || 'e-mail'
+        const propostaValue = refProposalNumber || orderRecord?.ref_proposal_number || '-'
+
+        let descrPeca = notes || orderRecord?.description || ''
+        let totalQt = 0
+        if (items && Array.isArray(items) && items.length > 0) {
+          const validItemNames = items.map((it) => it.name).filter(Boolean)
+          if (validItemNames.length > 0) {
+            descrPeca = validItemNames.join(' / ')
+          }
+          totalQt = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+        }
+        if (!descrPeca) {
+          descrPeca = 'Serviço de corte e dobra chapa metálica'
+        }
+
+        const qtPecasStr = totalQt > 0 ? `${totalQt} UND` : '0 UND'
+
+        const clientAddress = selectedClient
+          ? [
+              selectedClient.address,
+              selectedClient.number,
+              selectedClient.neighborhood,
+              selectedClient.city,
+              selectedClient.state,
+            ]
+              .filter(Boolean)
+              .join(' - ')
+          : ''
+        const enderecoObra =
+          orderRecord?.delivery_address || clientAddress || 'A retirar na fábrica'
+
+        const solicitante =
+          selectedClient?.contact_person ||
+          selectedClient?.purchase_contact ||
+          orderRecord?.solicitante ||
+          'Comercial'
+
+        const firstItemCode =
+          items.length > 0
+            ? (items[0] as any).code || (items[0] as any).itemId
+              ? String((items[0] as any).itemId)
+                  .slice(-8)
+                  .toUpperCase()
+              : ''
+            : ''
+        const codigoVal = firstItemCode || officialNumber
+
+        return (
+          <QuickLabelPrintModal
+            isOpen={labelModalOpen}
+            onClose={() => setLabelModalOpen(false)}
+            title={`Imprimir Etiqueta — OS ${officialNumber}`}
+            description="Etiqueta padrão para identificação de peças e volumes desta Ordem de Serviço."
+            targetType="os"
+            defaultVariables={{
+              os_numero: officialNumber,
+              cliente: clientName,
+              data: dateStr,
+              vendedor: seller,
+              proposta: propostaValue,
+              oc: ocValue,
+              descricao_peca: descrPeca,
+              qt_pecas: qtPecasStr,
+              endereco_obra: enderecoObra,
+              solicitante,
+              codigo: codigoVal,
+              elev: 'E-01',
+            }}
+          />
+        )
+      })()}
 
       {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
