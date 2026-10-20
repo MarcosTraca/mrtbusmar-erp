@@ -306,11 +306,41 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                     </td>
                     <td className="border border-gray-300 py-2 px-3 font-medium text-gray-900">
                       {item.name}
-                      {item.description && item.description.trim() && (
-                        <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1 rounded border border-gray-200">
-                          {item.description}
-                        </div>
-                      )}
+                      {(() => {
+                        const descServices = (item.description || '')
+                          .split(';')
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                        const extraService = (item as any).service_type
+                          ? String((item as any).service_type).trim()
+                          : ''
+                        const allServices = Array.from(
+                          new Set([...(extraService ? [extraService] : []), ...descServices]),
+                        )
+                        return (
+                          <>
+                            {allServices.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1 mt-1">
+                                {allServices.map((svc) => (
+                                  <span
+                                    key={svc}
+                                    className="inline-block px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 text-[9px] font-semibold"
+                                  >
+                                    #{svc}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {item.description &&
+                              item.description.trim() &&
+                              !allServices.includes(item.description.trim()) && (
+                                <div className="text-[10px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1 rounded border border-gray-200">
+                                  {item.description}
+                                </div>
+                              )}
+                          </>
+                        )
+                      })()}
                     </td>
                     <td className="border border-gray-300 py-2 px-3 text-center font-mono text-gray-800">
                       {item.quantity} {item.unit || 'un'}

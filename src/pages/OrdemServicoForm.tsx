@@ -21,6 +21,7 @@ import {
   Download,
   Send,
   Eye,
+  EyeOff,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -201,6 +202,9 @@ export function OrdemServicoForm() {
   const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState<string>('')
   const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
+
+  // Controle de visibilidade de valores na tabela de itens da OS (em tela)
+  const [showItemValues, setShowItemValues] = useState<boolean>(true)
 
   // Itens da OS
   const [items, setItems] = useState<ProposalItem[]>([
@@ -1914,13 +1918,43 @@ export function OrdemServicoForm() {
                 Detalhamento técnico de peças, corte, furação e dobras programadas
               </p>
             </div>
-            <Button
-              type="button"
-              onClick={handleAddItem}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" />+ Inserir Item
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowItemValues((prev) => !prev)}
+                className={`h-9 px-3 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                  showItemValues
+                    ? 'border-[#8FB887] bg-[#EDF4E9] text-[#2E7D32] hover:bg-[#E2EEDD]'
+                    : 'border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2]'
+                }`}
+                title={
+                  showItemValues
+                    ? 'Ocultar valores na tabela da OS'
+                    : 'Exibir valores na tabela da OS'
+                }
+              >
+                {showItemValues ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Ocultar Valores</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" />
+                    <span>Exibir Valores</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                onClick={handleAddItem}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4" />+ Inserir Item
+              </Button>
+            </div>
           </div>
 
           <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
@@ -1932,15 +1966,22 @@ export function OrdemServicoForm() {
                     <th className="py-3.5 px-3 w-28 text-left">Código</th>
                     <th className="py-3.5 px-4">Descrição do Item / Serviço</th>
                     <th className="py-3.5 px-3 w-24 text-center">Quantidade</th>
-                    <th className="py-3.5 px-3 w-32 text-right">Valor Unitário</th>
-                    <th className="py-3.5 px-3 w-32 text-right">Subtotal</th>
+                    {showItemValues && (
+                      <>
+                        <th className="py-3.5 px-3 w-32 text-right">Valor Unitário</th>
+                        <th className="py-3.5 px-3 w-32 text-right">Subtotal</th>
+                      </>
+                    )}
                     <th className="py-3.5 px-3 w-12 text-center"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE]">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-[#6E7A68]">
+                      <td
+                        colSpan={showItemValues ? 7 : 5}
+                        className="py-8 text-center text-[#6E7A68]"
+                      >
                         Nenhum item inserido na OS. Clique em "+ Inserir Item".
                       </td>
                     </tr>
@@ -1953,9 +1994,13 @@ export function OrdemServicoForm() {
                             {formatZeroPad(index + 1, 2)}
                           </td>
                           <td className="py-3 px-3 font-mono text-xs text-[#22301E]">
-                            <span className="bg-[#F4F7F2] border border-[#DCE8D6] px-2 py-1 rounded-md inline-block">
-                              {itemCode}
-                            </span>
+                            <Input
+                              type="text"
+                              placeholder="Código"
+                              value={(item as any).code || ''}
+                              onChange={(e) => handleUpdateItem(index, 'code', e.target.value)}
+                              className="h-8 rounded-lg border-[#DCE8D6] text-xs font-mono bg-white"
+                            />
                           </td>
                           <td className="py-3 px-4">
                             {(() => {
@@ -2036,21 +2081,27 @@ export function OrdemServicoForm() {
                             />
                           </td>
 
-                          <td className="py-3 px-3 text-right">
-                            <Input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              placeholder="0,00"
-                              value={item.unitPrice}
-                              onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
-                            />
-                          </td>
+                          {showItemValues && (
+                            <>
+                              <td className="py-3 px-3 text-right">
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  placeholder="0,00"
+                                  value={item.unitPrice}
+                                  onChange={(e) =>
+                                    handleUpdateItem(index, 'unitPrice', e.target.value)
+                                  }
+                                  className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
+                                />
+                              </td>
 
-                          <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
-                            {formatCurrencyBRL(item.subtotal)}
-                          </td>
+                              <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
+                                {formatCurrencyBRL(item.subtotal)}
+                              </td>
+                            </>
+                          )}
 
                           <td className="py-3 px-3 text-center">
                             <button

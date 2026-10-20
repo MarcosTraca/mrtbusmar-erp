@@ -52,15 +52,22 @@ export async function getManagersAndAdminsList(): Promise<ManagerOrAdminOption[]
       const isGerente =
         (u as any).role === 'gerente' ||
         (u as any).role === 'manager' ||
+        (u as any).role === 'financeiro' ||
         email.includes('gerente') ||
+        email.includes('financeiro') ||
         email === 'marcos@mrtbusmar.com.br'
 
       if (isAdmin || isGerente) {
+        const title = isAdmin
+          ? 'Administrador'
+          : (u as any).role === 'financeiro' || email.includes('financeiro')
+            ? 'Financeiro'
+            : 'Gerente'
         result.push({
           id: u.id,
-          name: u.name || (isAdmin ? 'Administrador' : 'Gerente'),
+          name: u.name || title,
           email,
-          roleTitle: isAdmin ? 'Administrador' : 'Gerente',
+          roleTitle: title,
         })
         seenEmails.add(email)
       }
@@ -69,10 +76,11 @@ export async function getManagersAndAdminsList(): Promise<ManagerOrAdminOption[]
     console.warn('Erro ao consultar users para gerentes/admins:', err)
   }
 
-  // 4. Consulta colaboradores na tabela sellers com papel Gerente/Diretor
+  // 4. Consulta colaboradores na tabela sellers com papel Gerente/Diretor/Financeiro/Admin
   try {
     const sellers = await pb.collection('sellers').getFullList({
-      filter: "role ~ 'gerente' || role ~ 'Gerente' || role ~ 'Administrador' || role ~ 'Diretor'",
+      filter:
+        "role ~ 'gerente' || role ~ 'Gerente' || role ~ 'Administrador' || role ~ 'Diretor' || role ~ 'financeiro' || role ~ 'Financeiro'",
       requestKey: null,
     })
 
@@ -89,7 +97,7 @@ export async function getManagersAndAdminsList(): Promise<ManagerOrAdminOption[]
       seenEmails.add(email)
     }
   } catch (err) {
-    console.warn('Erro ao consultar sellers para gerentes:', err)
+    console.warn('Erro ao consultar sellers para gerentes/financeiro:', err)
   }
 
   return result
@@ -133,14 +141,20 @@ export async function verifyManagerOrAdminPassword(
     const record = authData.record
 
     const recEmail = (record.email || '').trim().toLowerCase()
+    const recRole = ((record as any).role || '').toLowerCase()
     const isAdmin =
       recEmail === 'marcostraca@icloud.com' ||
       recEmail === 'marcos@mrtbusmar.com.br' ||
       recEmail.includes('admin') ||
-      (record as any).role === 'admin' ||
+      recRole === 'admin' ||
+      recRole === 'administrador' ||
       (record as any).is_admin === true
 
-    let isGerente = recEmail === 'marcos@mrtbusmar.com.br' || (record as any).role === 'gerente'
+    let isGerente =
+      recEmail === 'marcos@mrtbusmar.com.br' ||
+      recRole === 'gerente' ||
+      recRole === 'financeiro' ||
+      recRole.includes('finance')
 
     if (!isAdmin && !isGerente) {
       try {
@@ -151,19 +165,24 @@ export async function verifyManagerOrAdminPassword(
         })
         if (sellerList.length > 0) {
           const sRole = (sellerList[0].role || '').toLowerCase()
-          if (sRole.includes('gerente') || sRole.includes('diretor') || sRole.includes('admin')) {
+          if (
+            sRole.includes('gerente') ||
+            sRole.includes('diretor') ||
+            sRole.includes('admin') ||
+            sRole.includes('financeiro')
+          ) {
             isGerente = true
           }
         }
       } catch (sellerErr) {
-        console.warn('Erro ao checar papel de gerente em sellers:', sellerErr)
+        console.warn('Erro ao checar papel de gerente/financeiro em sellers:', sellerErr)
       }
     }
 
     if (!isAdmin && !isGerente) {
       return {
         valid: false,
-        error: 'Senha inválida ou sem permissão de gerente/administrador',
+        error: 'Senha inválida ou sem permissão de gerente, administrador ou financeiro',
       }
     }
 

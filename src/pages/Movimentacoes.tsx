@@ -13,6 +13,9 @@ import {
   Building,
   Package,
   Eye,
+  Trash2,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,18 +26,54 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getMovements, type MovementModel, type MovementType } from '@/services/movements'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  getMovements,
+  deleteMovement,
+  type MovementModel,
+  type MovementType,
+} from '@/services/movements'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
 
 export default function Movimentacoes() {
-  const { canAdd } = useModulePermission('movimentacoes')
+  const { canAdd, canDelete: canDeleteModule } = useModulePermission('movimentacoes')
+  const { canDelete: canDeleteFinance } = useModulePermission('financeiro')
+  const { user } = useAuth()
+  const { toast } = useToast()
+
+  const userRole = ((user as any)?.role || '').toLowerCase()
+  const userEmail = (user?.email || '').toLowerCase()
+  const isMasterOrAdmin =
+    userEmail === 'marcostraca@icloud.com' ||
+    userEmail === 'marcos@mrtbusmar.com.br' ||
+    userRole.includes('admin') ||
+    userRole.includes('gerente') ||
+    userRole.includes('financeiro') ||
+    (user as any)?.is_admin === true
+
+  const canDeleteMovementAction = canDeleteModule || canDeleteFinance || isMasterOrAdmin
+
   const [movements, setMovements] = useState<MovementModel[]>([])
   const [typeFilter, setTypeFilter] = useState('Todas')
   const [periodFilter, setPeriodFilter] = useState('todos')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+
+  // Modal de Exclusão
+  const [movementToDelete, setMovementToDelete] = useState<MovementModel | null>(null)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const fetchMovementsList = async () => {
     try {
@@ -75,6 +114,35 @@ export default function Movimentacoes() {
   }, [typeFilter, periodFilter, search])
 
   useRealtime('movements', () => fetchMovementsList())
+
+  const handleOpenDelete = (e: React.MouseEvent, mov: MovementModel) => {
+    e.stopPropagation()
+    setMovementToDelete(mov)
+    setDeleteModalOpen(true)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!movementToDelete) return
+    setDeleting(true)
+    try {
+      await deleteMovement(movementToDelete.id)
+      toast({
+        title: 'Movimentação excluída',
+        description: 'A movimentação foi removida e o saldo de estoque revertido.',
+      })
+      setDeleteModalOpen(false)
+      setMovementToDelete(null)
+      fetchMovementsList()
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao excluir',
+        description: err?.message || 'Falha ao excluir movimentação.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const formatDateTime = (dateStr: string) => {
     if (!dateStr) return '-'
@@ -284,18 +352,32 @@ export default function Movimentacoes() {
                       </td>
 
                       <td className="py-4 px-4 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            navigate(`/movimentacoes/${mov.id}`)
-                          }}
-                          className="h-8 px-2.5 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
-                        >
-                          <Eye className="h-3.5 w-3.5 mr-1" />
-                          Ver
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/movimentacoes/${mov.id}`)
+                            }}
+                            className="h-8 px-2.5 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
+                            title="Ver detalhes"
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            Ver
+                          </Button>
+                          {canDeleteMovementAction && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => handleOpenDelete(e, mov)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
+                              title="Excluir movimentação"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -331,9 +413,21 @@ export default function Movimentacoes() {
                     <span className="font-bold text-[#22301E]">
                       Qtd: {mov.quantity} {mov.expand?.item?.unit || ''}
                     </span>
-                    <span className="text-[11px] text-[#6E7A68] truncate max-w-[180px]">
-                      {mov.notes || 'Sem observação'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-[#6E7A68] truncate max-w-[140px]">
+                        {mov.notes || 'Sem observação'}
+                      </span>
+                      {canDeleteMovementAction && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenDelete(e, mov)}
+                          className="p-1 rounded-md text-[#C76A5A] hover:bg-[#FDF0EE]"
+                          title="Excluir"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -341,6 +435,80 @@ export default function Movimentacoes() {
           </>
         )}
       </div>
+
+      {/* Modal de Confirmação de Exclusão */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6]">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+              Excluir movimentação?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 space-y-2">
+              <p>
+                Esta ação <strong>não pode ser desfeita</strong>.
+              </p>
+              {movementToDelete && (
+                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs space-y-1 text-[#22301E]">
+                  <div>
+                    <span className="text-[#6E7A68]">Tipo: </span>
+                    <strong>{movementToDelete.type}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#6E7A68]">Item: </span>
+                    <strong>{movementToDelete.expand?.item?.name || 'Item'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[#6E7A68]">Quantidade: </span>
+                    <strong>
+                      {movementToDelete.quantity} {movementToDelete.expand?.item?.unit || ''}
+                    </strong>
+                  </div>
+                  {movementToDelete.expand?.client?.name && (
+                    <div>
+                      <span className="text-[#6E7A68]">Cliente: </span>
+                      <strong>{movementToDelete.expand.client.name}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="text-[11px] text-[#556350] bg-[#FFF8E6] border border-[#FCE19D] p-2.5 rounded-xl">
+                O saldo do estoque do item será <strong>revertido automaticamente</strong>: entradas
+                serão subtraídas e saídas/produção serão devolvidas ao estoque. Se esta movimentação
+                estiver vinculada a lançamentos financeiros ou ordens, os saldos físicos serão
+                recalculados.
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white flex items-center gap-1.5"
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Excluindo...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="h-4 w-4" />
+                  Sim, Excluir Movimentação
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
