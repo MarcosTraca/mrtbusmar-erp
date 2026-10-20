@@ -14,6 +14,8 @@ export interface LabelElement {
   fontFamily?: 'Arial' | 'Courier New' | 'Times New Roman' | 'sans-serif' | 'monospace'
   fontWeight?: 'normal' | 'bold'
   textAlign?: 'left' | 'center' | 'right'
+  borderWidth_px?: number
+  borderColor?: string
   // Opções para barcode
   barcodeFormat?: 'CODE128' | 'EAN13' | 'CODE39'
   displayValue?: boolean

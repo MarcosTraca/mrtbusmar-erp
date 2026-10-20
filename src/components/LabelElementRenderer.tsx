@@ -80,6 +80,11 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
   const heightPx = element.height_mm * scale
 
   if (element.type === 'text') {
+    const hasBorder = Boolean(element.borderWidth_px && element.borderWidth_px > 0)
+    const borderStyle = hasBorder
+      ? `${element.borderWidth_px}px solid ${element.borderColor || '#000000'}`
+      : 'none'
+
     return (
       <div
         style={{
@@ -97,8 +102,11 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'flex-start',
+          justifyContent: 'center',
           color: '#000000',
+          border: borderStyle,
+          boxSizing: 'border-box',
+          padding: hasBorder ? '2px 6px' : '0',
         }}
       >
         {resolved ||

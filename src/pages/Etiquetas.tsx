@@ -21,10 +21,8 @@ import {
   RefreshCw,
   Maximize2,
   X,
-  Upload,
-  Download,
-  FileUp,
-  FileDown,
+  ClipboardList,
+  Search,
   Layers,
   ArrowUp,
   ArrowDown,
@@ -53,6 +51,11 @@ import { useToast } from '@/hooks/use-toast'
 import { getItems, type ItemModel } from '@/services/items'
 import { getClients, type ClientModel } from '@/services/clients'
 import {
+  getServiceOrders,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
+import {
   getLabelTemplates,
   createLabelTemplate,
   updateLabelTemplate,
@@ -61,6 +64,11 @@ import {
   type LabelConfig,
   type LabelTemplateModel,
 } from '@/services/labelTemplates'
+import {
+  MRT_OS_LABEL_TEMPLATE_NAME,
+  MRT_OS_LABEL_CONFIG,
+  buildMrtOsLabelElements,
+} from '@/services/mrtOsLabelTemplate'
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
 import { formatCurrencyBRL } from '@/lib/formatters'
@@ -73,6 +81,7 @@ const PRESETS = [
   { label: '75 x 50 mm (Média)', width: 75, height: 50 },
   { label: '100 x 50 mm (Grande)', width: 100, height: 50 },
   { label: '100 x 150 mm (4x6" Transporte/Envio)', width: 100, height: 150 },
+  { label: '210 x 100 mm (OS MRT Busmar)', width: 210, height: 100 },
   { label: 'A4 (210 x 297 mm)', width: 210, height: 297 },
 ]
 
@@ -154,12 +163,22 @@ export default function Etiquetas() {
 
   const [selectedElementId, setSelectedElementId] = useState<string | null>('el_1')
 
-  // 3. Variáveis de vinculação dinâmica
+  // 3. Variáveis de vinculação dinâmica (incluindo variáveis de Ordem de Serviço)
   const [variables, setVariables] = useState<Record<string, string>>({
     codigo: 'PRD-00142',
     descricao: 'BARRA CHATA FERRO 1" x 1/8"',
     preco: '45,90',
     cliente: 'MRT Busmar Indústria',
+    os_numero: '01/2026',
+    data: '15/09/2026',
+    vendedor: 'Marcos Traça',
+    proposta: 'PS nº 1/26',
+    oc: 'e-mail',
+    descricao_peca: 'Serviço de corte e dobra chapa metálica 1/4"',
+    qt_pecas: '0 UND',
+    endereco_obra: 'Rua Maba, 381 - Parada de Lucas - RJ',
+    solicitante: 'Comercial',
+    elev: 'E-01',
   })
 
   // 4. Produtos e Clientes do PocketBase para preenchimento rápido
@@ -170,13 +189,20 @@ export default function Etiquetas() {
   const [selectedClientForBind, setSelectedClientForBind] = useState<string>('')
   const [loadingItems, setLoadingItems] = useState(false)
 
-  // 5. Modelos (Templates) salvos no PocketBase
+  // 5. Arquivos (Templates) salvos no PocketBase
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [templateNameInput, setTemplateNameInput] = useState('')
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [loadingTemplates, setLoadingTemplates] = useState(false)
+
+  // 6. Vinculação de Ordem de Serviço
+  const [isOsModalOpen, setIsOsModalOpen] = useState(false)
+  const [serviceOrdersList, setServiceOrdersList] = useState<ServiceOrderModel[]>([])
+  const [loadingServiceOrders, setLoadingServiceOrders] = useState(false)
+  const [osSearchQuery, setOsSearchQuery] = useState('')
+  const [selectedOsId, setSelectedOsId] = useState<string>('')
 
   // Zoom da pré-visualização (escala visual em pixels por mm)
   // 1 mm em 96 DPI é aprox 3.78px. Para telas grandes damos zoom configurável.
@@ -187,34 +213,37 @@ export default function Etiquetas() {
   const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
   const dragStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
 
-  // Estados para importação de imagem como base da etiqueta
-  const [isImportImageModalOpen, setIsImportImageModalOpen] = useState(false)
-  const [pendingBaseImageData, setPendingBaseImageData] = useState<{
-    dataUrl: string
-    fileName: string
-    imgWidth: number
-    imgHeight: number
-  } | null>(null)
-  const [importPresetChoice, setImportPresetChoice] = useState<string>('50x25')
-  const [customImportWidth, setCustomImportWidth] = useState<number>(50)
-  const [customImportHeight, setCustomImportHeight] = useState<number>(25)
-  const [importClearOtherElements, setImportClearOtherElements] = useState<boolean>(false)
-  const fileInputImageRef = useRef<HTMLInputElement | null>(null)
-  const fileInputJsonRef = useRef<HTMLInputElement | null>(null)
-
-  // Carregar produtos e templates ao abrir a tela
+  // Carregar produtos, arquivos e templates ao abrir a tela
   useEffect(() => {
-    loadTemplates()
+    loadTemplatesAndSeed()
     loadItems()
   }, [])
 
-  const loadTemplates = async () => {
+  const loadTemplatesAndSeed = async () => {
     setLoadingTemplates(true)
     try {
-      const list = await getLabelTemplates()
+      let list = await getLabelTemplates()
+      // Se ainda não existir o template oficial da OS MRT Busmar, auto-salva para ficar disponível em Arquivos
+      const alreadyHasMrtTemplate = list.some(
+        (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
+      )
+      if (!alreadyHasMrtTemplate) {
+        try {
+          const seeded = await createLabelTemplate({
+            name: MRT_OS_LABEL_TEMPLATE_NAME,
+            width_mm: MRT_OS_LABEL_CONFIG.width_mm,
+            height_mm: MRT_OS_LABEL_CONFIG.height_mm,
+            elements: buildMrtOsLabelElements(),
+            config: MRT_OS_LABEL_CONFIG,
+          })
+          list = [seeded, ...list]
+        } catch (seedErr) {
+          console.warn('Erro ao criar template padrão MRT no banco:', seedErr)
+        }
+      }
       setTemplates(list)
     } catch (err) {
-      console.warn('Erro ao carregar templates de etiquetas:', err)
+      console.warn('Erro ao carregar arquivos de etiquetas:', err)
     } finally {
       setLoadingTemplates(false)
     }
@@ -233,6 +262,25 @@ export default function Etiquetas() {
     }
   }
 
+  // Abre modal de vincular Ordem de Serviço e busca lista atualizada
+  const handleOpenOsModal = async () => {
+    setIsOsModalOpen(true)
+    setLoadingServiceOrders(true)
+    try {
+      const list = await getServiceOrders()
+      setServiceOrdersList(list)
+    } catch (err) {
+      console.warn('Erro ao carregar ordens de serviço:', err)
+      toast({
+        title: 'Erro ao carregar ordens de serviço',
+        description: 'Não foi possível listar as ordens cadastradas.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoadingServiceOrders(false)
+    }
+  }
+
   // Preset de tamanho
   const handleApplyPreset = (width: number, height: number) => {
     setConfig((prev) => ({
@@ -243,6 +291,31 @@ export default function Etiquetas() {
     toast({
       title: 'Tamanho atualizado',
       description: `Etiqueta configurada para ${width} x ${height} mm.`,
+    })
+  }
+
+  // Carrega imediatamente o layout pronto da Etiqueta de Ordem de Serviço (MRT) 210x100mm
+  const handleApplyMrtOsTemplate = () => {
+    setConfig({
+      ...MRT_OS_LABEL_CONFIG,
+    })
+    const osElements = buildMrtOsLabelElements()
+    setElements(osElements)
+    setSelectedElementId('os_el_numero_box')
+    setTemplateNameInput(MRT_OS_LABEL_TEMPLATE_NAME)
+
+    // Se o template já estiver salvo nos Arquivos, vincula o ID ativo
+    const found = templates.find(
+      (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
+    )
+    if (found) {
+      setActiveTemplateId(found.id)
+    }
+
+    toast({
+      title: 'Etiqueta de Ordem de Serviço (MRT) carregada!',
+      description:
+        'Layout 210x100mm com variáveis ({os_numero}, {cliente}, etc.) e QR Codes aplicado.',
     })
   }
 
@@ -344,35 +417,6 @@ export default function Etiquetas() {
     })
   }
 
-  // Ajustar elemento de imagem para preencher toda a área útil da etiqueta
-  const handleFitImageToLabel = (elId: string) => {
-    const usableWidth = Math.max(
-      1,
-      config.width_mm - (config.marginLeft_mm || 0) - (config.marginRight_mm || 0),
-    )
-    const usableHeight = Math.max(
-      1,
-      config.height_mm - (config.marginTop_mm || 0) - (config.marginBottom_mm || 0),
-    )
-    setElements((prev) =>
-      prev.map((el) =>
-        el.id === elId
-          ? {
-              ...el,
-              x_mm: 0,
-              y_mm: 0,
-              width_mm: usableWidth,
-              height_mm: usableHeight,
-            }
-          : el,
-      ),
-    )
-    toast({
-      title: 'Ajustado à etiqueta',
-      description: `Imagem redimensionada para ocupar a área útil (${usableWidth}x${usableHeight}mm).`,
-    })
-  }
-
   // Atualizar elemento selecionado
   const updateSelectedElement = (fields: Partial<LabelElement>) => {
     if (!selectedElementId) return
@@ -427,246 +471,6 @@ export default function Etiquetas() {
     reader.readAsDataURL(file)
   }
 
-  // 1. IMPORTAR IMAGEM COMO BASE DA ETIQUETA (arte pronta em arquivo)
-  const handleSelectBaseImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    if (file.size > 2.5 * 1024 * 1024) {
-      toast({
-        title: 'Arquivo de imagem acima de 2.5MB',
-        description:
-          'Recomendamos imagens de até ~2MB para melhor desempenho de salvamento e renderização térmica.',
-        variant: 'destructive',
-      })
-      e.target.value = ''
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string
-      // Carregar a imagem para inspecionar proporções nativas
-      const img = new Image()
-      img.onload = () => {
-        setPendingBaseImageData({
-          dataUrl,
-          fileName: file.name,
-          imgWidth: img.width,
-          imgHeight: img.height,
-        })
-        // Sugere tamanho compatível ou o tamanho atual da etiqueta
-        const currentMatch = PRESETS.find(
-          (p) => p.width === config.width_mm && p.height === config.height_mm,
-        )
-        if (currentMatch) {
-          setImportPresetChoice(`${currentMatch.width}x${currentMatch.height}`)
-        } else {
-          setImportPresetChoice('custom')
-          setCustomImportWidth(config.width_mm)
-          setCustomImportHeight(config.height_mm)
-        }
-        setIsImportImageModalOpen(true)
-      }
-      img.src = dataUrl
-      e.target.value = ''
-    }
-    reader.readAsDataURL(file)
-  }
-
-  // Confirmação da importação da arte base como elemento de fundo
-  const handleConfirmBaseImageImport = () => {
-    if (!pendingBaseImageData) return
-
-    let finalWidth = config.width_mm
-    let finalHeight = config.height_mm
-
-    if (importPresetChoice === 'custom') {
-      finalWidth = Math.max(10, customImportWidth)
-      finalHeight = Math.max(10, customImportHeight)
-    } else {
-      const presetFound = PRESETS.find((p) => `${p.width}x${p.height}` === importPresetChoice)
-      if (presetFound) {
-        finalWidth = presetFound.width
-        finalHeight = presetFound.height
-      }
-    }
-
-    // Atualiza o tamanho da etiqueta
-    setConfig((prev) => ({
-      ...prev,
-      width_mm: finalWidth,
-      height_mm: finalHeight,
-    }))
-
-    // Área útil respeitando margens
-    const leftMargin = config.marginLeft_mm || 0
-    const topMargin = config.marginTop_mm || 0
-    const rightMargin = config.marginRight_mm || 0
-    const bottomMargin = config.marginBottom_mm || 0
-
-    const usableWidth = Math.max(1, finalWidth - leftMargin - rightMargin)
-    const usableHeight = Math.max(1, finalHeight - topMargin - bottomMargin)
-
-    const baseElementId = `base_img_${Date.now()}`
-    const baseElement: LabelElement = {
-      id: baseElementId,
-      type: 'image',
-      x_mm: 0,
-      y_mm: 0,
-      width_mm: usableWidth,
-      height_mm: usableHeight,
-      content: `Base: ${pendingBaseImageData.fileName}`,
-      imageData: pendingBaseImageData.dataUrl,
-    }
-
-    if (importClearOtherElements) {
-      // Começa limpo só com a imagem base e adiciona sugestões úteis
-      setElements([baseElement])
-    } else {
-      // Inserir no início do array para ficar no fundo (atrás dos textos e códigos)
-      setElements((prev) => [baseElement, ...prev])
-    }
-
-    setSelectedElementId(baseElementId)
-    setIsImportImageModalOpen(false)
-    setPendingBaseImageData(null)
-
-    toast({
-      title: 'Etiqueta pronta importada!',
-      description: `Imagem inserida como base (${finalWidth}x${finalHeight}mm). Agora você pode sobrepor códigos de barra, QR Code e textos.`,
-    })
-  }
-
-  // 2. EXPORTAR MODELO SALVO (.json)
-  const handleExportTemplateJson = (tpl?: LabelTemplateModel) => {
-    try {
-      const templateToExport = tpl
-        ? {
-            name: tpl.name,
-            width_mm: tpl.width_mm,
-            height_mm: tpl.height_mm,
-            elements: tpl.elements,
-            config: tpl.config || {},
-            exportedAt: new Date().toISOString(),
-            app: 'MRT Busmar',
-            version: '0.0.165',
-          }
-        : {
-            name: templateNameInput.trim() || `Modelo ${config.width_mm}x${config.height_mm}`,
-            width_mm: config.width_mm,
-            height_mm: config.height_mm,
-            elements,
-            config,
-            exportedAt: new Date().toISOString(),
-            app: 'MRT Busmar',
-            version: '0.0.165',
-          }
-
-      const jsonStr = JSON.stringify(templateToExport, null, 2)
-      const blob = new Blob([jsonStr], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const sanitizedName = (templateToExport.name || 'modelo_etiqueta')
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]/g, '_')
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `etiqueta_${sanitizedName}.json`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
-
-      toast({
-        title: 'Modelo exportado',
-        description: `Arquivo .json de "${templateToExport.name}" baixado com sucesso.`,
-      })
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao exportar modelo',
-        description: err?.message || 'Falha ao gerar arquivo .json.',
-        variant: 'destructive',
-      })
-    }
-  }
-
-  // 2. IMPORTAR MODELO (.json)
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = async (event) => {
-      try {
-        const text = event.target?.result as string
-        const parsed = JSON.parse(text)
-
-        if (!parsed || (!parsed.elements && !parsed.width_mm)) {
-          throw new Error('Arquivo JSON inválido. Formato não reconhecido como modelo de etiqueta.')
-        }
-
-        const importedName = parsed.name ? String(parsed.name).trim() : 'Modelo Importado'
-        const existingNames = templates.map((t) => t.name.toLowerCase())
-        const finalName = existingNames.includes(importedName.toLowerCase())
-          ? `${importedName} (importado)`
-          : importedName
-
-        const width = Number(parsed.width_mm) || 50
-        const height = Number(parsed.height_mm) || 25
-        const rawElements = Array.isArray(parsed.elements) ? parsed.elements : []
-        const parsedConfig = parsed.config && typeof parsed.config === 'object' ? parsed.config : {}
-
-        // Cria o modelo no PocketBase
-        const created = await createLabelTemplate({
-          name: finalName,
-          width_mm: width,
-          height_mm: height,
-          elements: rawElements,
-          config: {
-            width_mm: width,
-            height_mm: height,
-            marginTop_mm: parsedConfig.marginTop_mm ?? 1,
-            marginBottom_mm: parsedConfig.marginBottom_mm ?? 1,
-            marginLeft_mm: parsedConfig.marginLeft_mm ?? 1,
-            marginRight_mm: parsedConfig.marginRight_mm ?? 1,
-            rotation: parsedConfig.rotation ?? 0,
-            copies: parsedConfig.copies ?? 1,
-          },
-        })
-
-        // Aplica o modelo importado imediatamente no editor
-        setActiveTemplateId(created.id)
-        setTemplateNameInput(created.name)
-        setConfig((prev) => ({
-          ...prev,
-          width_mm: width,
-          height_mm: height,
-          ...parsedConfig,
-        }))
-        setElements(rawElements)
-        if (rawElements.length > 0) {
-          setSelectedElementId(rawElements[0].id)
-        }
-
-        await loadTemplates()
-
-        toast({
-          title: 'Modelo importado com sucesso!',
-          description: `O modelo "${created.name}" foi salvo na lista e carregado no editor.`,
-        })
-      } catch (err: any) {
-        toast({
-          title: 'Erro ao importar arquivo JSON',
-          description: err?.message || 'Arquivo corrompido ou inválido.',
-          variant: 'destructive',
-        })
-      } finally {
-        e.target.value = ''
-      }
-    }
-    reader.readAsText(file)
-  }
-
   // Drag and drop do elemento no canvas em escala real
   const handleMouseDown = (e: React.MouseEvent, el: LabelElement) => {
     e.stopPropagation()
@@ -709,12 +513,12 @@ export default function Etiquetas() {
     setDraggingElementId(null)
   }
 
-  // Salvar Template no PocketBase
+  // Salvar Arquivo (Template) no PocketBase
   const handleSaveTemplate = async () => {
     if (!templateNameInput.trim()) {
       toast({
         title: 'Nome obrigatório',
-        description: 'Por favor, informe um nome para o modelo.',
+        description: 'Por favor, informe um nome para o arquivo.',
         variant: 'destructive',
       })
       return
@@ -732,8 +536,8 @@ export default function Etiquetas() {
           config,
         })
         toast({
-          title: 'Modelo atualizado',
-          description: `O modelo "${templateNameInput}" foi salvo com sucesso no banco.`,
+          title: 'Arquivo atualizado',
+          description: `O arquivo "${templateNameInput}" foi salvo com sucesso.`,
         })
       } else {
         // Cria novo
@@ -746,17 +550,17 @@ export default function Etiquetas() {
         })
         setActiveTemplateId(created.id)
         toast({
-          title: 'Modelo salvo',
-          description: `O modelo "${created.name}" foi salvo com sucesso.`,
+          title: 'Arquivo salvo',
+          description: `O arquivo "${created.name}" foi salvo com sucesso.`,
         })
       }
       setIsTemplateModalOpen(false)
-      loadTemplates()
+      loadTemplatesAndSeed()
     } catch (err: any) {
       console.error(err)
       toast({
-        title: 'Erro ao salvar modelo',
-        description: err?.message || 'Falha ao persistir template.',
+        title: 'Erro ao salvar arquivo',
+        description: err?.message || 'Falha ao persistir arquivo.',
         variant: 'destructive',
       })
     } finally {
@@ -764,7 +568,7 @@ export default function Etiquetas() {
     }
   }
 
-  // Carregar Template selecionado
+  // Carregar Arquivo selecionado
   const handleLoadTemplate = (tpl: LabelTemplateModel) => {
     setActiveTemplateId(tpl.id)
     setTemplateNameInput(tpl.name)
@@ -782,27 +586,27 @@ export default function Etiquetas() {
     }
     setIsTemplateModalOpen(false)
     toast({
-      title: 'Modelo carregado',
-      description: `O modelo "${tpl.name}" está pronto para edição ou impressão.`,
+      title: 'Arquivo carregado',
+      description: `O arquivo "${tpl.name}" está pronto para edição ou impressão.`,
     })
   }
 
-  // Excluir Template
+  // Excluir Arquivo
   const handleDeleteTemplate = async (id: string, name: string) => {
-    if (!confirm(`Deseja realmente excluir o modelo "${name}"?`)) return
+    if (!confirm(`Deseja realmente excluir o arquivo "${name}"?`)) return
     try {
       await deleteLabelTemplate(id)
       if (activeTemplateId === id) {
         setActiveTemplateId(null)
       }
       toast({
-        title: 'Modelo excluído',
-        description: `O modelo "${name}" foi removido do sistema.`,
+        title: 'Arquivo excluído',
+        description: `O arquivo "${name}" foi removido do sistema.`,
       })
-      loadTemplates()
+      loadTemplatesAndSeed()
     } catch (err: any) {
       toast({
-        title: 'Erro ao excluir modelo',
+        title: 'Erro ao excluir arquivo',
         description: err?.message,
         variant: 'destructive',
       })
@@ -841,12 +645,118 @@ export default function Etiquetas() {
     })
   }
 
+  // Vinculação automática com Ordem de Serviço cadastrada
+  const handleApplyOsBind = () => {
+    const os = serviceOrdersList.find((o) => o.id === selectedOsId)
+    if (!os) {
+      toast({
+        title: 'Selecione uma Ordem de Serviço',
+        description: 'Escolha uma OS da lista para vincular os dados.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const officialNum = formatOrderOfficialNumber(os.number, os.order_seq, os.order_year)
+    const c = os.expand?.client
+    const clientName = c?.trade_name || c?.name || os.client || ''
+
+    // Data formatada
+    let dateStr = ''
+    if (os.issue_date) {
+      try {
+        const d = new Date(os.issue_date)
+        if (!isNaN(d.getTime())) {
+          dateStr = d.toLocaleDateString('pt-BR')
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!dateStr) {
+      dateStr = new Date().toLocaleDateString('pt-BR')
+    }
+
+    // Vendedor / Responsável
+    const seller =
+      os.order_responsible || os.responsible || os.expand?.responsible_user?.name || 'Marcos Traça'
+
+    // Pedido de compra / OC
+    const ocValue = os.purchase_order_number || 'e-mail'
+
+    // Proposta
+    const propostaValue = os.ref_proposal_number || '-'
+
+    // Descrição da peça & Quantidade de peças
+    const items = os.items && Array.isArray(os.items) ? os.items : []
+    let descrPeca = os.description || ''
+    let totalQt = 0
+
+    if (items.length > 0) {
+      if (!descrPeca) {
+        descrPeca = items
+          .map((it) => it.name)
+          .filter(Boolean)
+          .join(' / ')
+      }
+      totalQt = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    }
+
+    const qtPecasStr = totalQt > 0 ? `${totalQt} UND` : '0 UND'
+
+    // Endereço da obra
+    const clientAddress = c
+      ? [c.address, c.number, c.neighborhood, c.city, c.state].filter(Boolean).join(' - ')
+      : ''
+    const enderecoObra = os.delivery_address || clientAddress || 'A retirar na fábrica'
+
+    // Solicitante
+    const solicitante = c?.contact_person || 'Comercial'
+
+    // Código representativo
+    const codigoVal =
+      items.length > 0 && items[0].id ? String(items[0].id).slice(-8).toUpperCase() : officialNum
+
+    setVariables((prev) => ({
+      ...prev,
+      os_numero: officialNum,
+      cliente: clientName || prev.cliente,
+      data: dateStr,
+      vendedor: seller,
+      proposta: propostaValue,
+      oc: ocValue,
+      descricao_peca: descrPeca || prev.descricao_peca,
+      qt_pecas: qtPecasStr,
+      endereco_obra: enderecoObra,
+      solicitante,
+      codigo: codigoVal,
+      elev: 'E-01',
+    }))
+
+    setIsOsModalOpen(false)
+    toast({
+      title: 'Ordem de Serviço vinculada!',
+      description: `Variáveis da OS ${officialNum} aplicadas com sucesso.`,
+    })
+  }
+
   // Disparo da impressão via navegador
   const handlePrint = () => {
     window.print()
   }
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
+
+  // Filtro de Ordens de Serviço na busca
+  const filteredServiceOrders = serviceOrdersList.filter((os) => {
+    if (!osSearchQuery.trim()) return true
+    const q = osSearchQuery.toLowerCase()
+    const clientName = os.expand?.client?.name?.toLowerCase() || ''
+    const num = (os.number || '').toLowerCase()
+    const desc = (os.description || '').toLowerCase()
+    const oc = (os.purchase_order_number || '').toLowerCase()
+    return clientName.includes(q) || num.includes(q) || desc.includes(q) || oc.includes(q)
+  })
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in print:p-0">
@@ -861,7 +771,7 @@ export default function Etiquetas() {
               Impressão Térmica & Etiquetas
             </span>
             <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
-              Elgin L42 Pro Full · Zebra · Argox · Folha A4
+              Elgin L42 Pro Full · Zebra · Argox · Folha A4 · 210x100mm
             </span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
@@ -875,59 +785,18 @@ export default function Etiquetas() {
 
         {/* Botões de Ação Rápidos no Topo */}
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-          {/* Input oculto para carregar arquivo de imagem como base */}
-          <input
-            ref={fileInputImageRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            onChange={handleSelectBaseImageFile}
-            className="hidden"
-          />
-
-          {/* Input oculto para importar modelo .json */}
-          <input
-            ref={fileInputJsonRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportJsonFile}
-            className="hidden"
-          />
-
-          {/* 1. IMPORTAR ETIQUETA PRONTA (IMAGEM) */}
+          {/* BOTÃO TEMPLATE PRONTO ETIQUETA ORDEM DE SERVIÇO MRT */}
           <Button
             type="button"
-            onClick={() => fileInputImageRef.current?.click()}
+            onClick={handleApplyMrtOsTemplate}
             className="h-10 px-3.5 rounded-xl bg-[#2D5A27] hover:bg-[#22451D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs"
-            title="Importar imagem pronta (PNG/JPG/SVG) como arte base da etiqueta"
+            title="Carregar o modelo padrão horizontal (210x100mm) de Ordem de Serviço da MRT Busmar"
           >
-            <Upload className="h-4 w-4" />
-            <span>Importar Etiqueta (imagem)</span>
+            <Sparkles className="h-4 w-4 text-amber-300" />
+            <span>Etiqueta Ordem de Serviço (MRT)</span>
           </Button>
 
-          {/* 2. IMPORTAR MODELO JSON */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => fileInputJsonRef.current?.click()}
-            className="h-10 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            title="Importar modelo salvo a partir de um arquivo .json"
-          >
-            <FileUp className="h-4 w-4" />
-            <span>Importar (.json)</span>
-          </Button>
-
-          {/* EXPORTAR MODELO ATUAL JSON */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => handleExportTemplateJson()}
-            className="h-10 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            title="Exportar a etiqueta atual como arquivo .json portátil"
-          >
-            <Download className="h-4 w-4" />
-            <span>Exportar (.json)</span>
-          </Button>
-
+          {/* ARQUIVOS SALVOS */}
           <Button
             type="button"
             variant="outline"
@@ -935,9 +804,10 @@ export default function Etiquetas() {
             className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Modelos ({templates.length})</span>
+            <span>Arquivos ({templates.length})</span>
           </Button>
 
+          {/* VINCULAR PRODUTO */}
           <Button
             type="button"
             variant="outline"
@@ -948,6 +818,19 @@ export default function Etiquetas() {
             <span>Vincular Produto</span>
           </Button>
 
+          {/* VINCULAR ORDEM DE SERVIÇO */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleOpenOsModal}
+            className="h-10 px-3.5 rounded-xl border-[#5B8C51] bg-[#FAFDF9] dark:bg-[#1A2318] text-[#2D5A27] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Vincular dados de uma Ordem de Serviço cadastrada ({os_numero}, {cliente}, {vendedor}, etc.)"
+          >
+            <ClipboardList className="h-4 w-4 text-[#5B8C51]" />
+            <span>Vincular Ordem de Serviço</span>
+          </Button>
+
+          {/* IMPRIMIR */}
           <Button
             type="button"
             onClick={handlePrint}
