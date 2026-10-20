@@ -258,7 +258,7 @@ export default function OrdensServico() {
     openEmailComposer(clientChoice, targetEmail, subject, body)
     toast({
       title: 'E-mail preparado',
-      description: `Compositor aberto via ${clientChoice === 'default' ? 'aplicativo padrão' : clientChoice}.`,
+      description: `Compositor aberto via ${clientChoice === 'desktop' ? 'aplicativo padrão' : clientChoice}.`,
     })
   }
 

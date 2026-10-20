@@ -7,6 +7,7 @@ export type ServiceOrderStatus = 'aberta' | 'em producao' | 'pronta' | 'entregue
 
 export interface ServiceOrderItem {
   itemId?: string
+  code?: string
   name: string
   unit?: string
   quantity: number

@@ -272,14 +272,15 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
             <thead>
               <tr className="bg-gray-50 text-gray-800 font-semibold border-b border-gray-300 text-left">
                 <th className="border border-gray-300 py-2 px-2.5 w-12 text-center">Item</th>
+                <th className="border border-gray-300 py-2 px-2.5 w-24 text-center">Código</th>
                 <th className="border border-gray-300 py-2 px-3">Descrição dos Serviços / Peças</th>
-                <th className="border border-gray-300 py-2 px-3 w-28 text-center">Quantidade</th>
+                <th className="border border-gray-300 py-2 px-3 w-24 text-center">Quantidade</th>
                 {!hidePrices && (
                   <>
-                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">
+                    <th className="border border-gray-300 py-2 px-3 w-28 text-right">
                       Valor Unitário
                     </th>
-                    <th className="border border-gray-300 py-2 px-3 w-32 text-right">Subtotal</th>
+                    <th className="border border-gray-300 py-2 px-3 w-28 text-right">Subtotal</th>
                   </>
                 )}
               </tr>
@@ -288,7 +289,7 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
               {items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={hidePrices ? 3 : 5}
+                    colSpan={hidePrices ? 4 : 6}
                     className="border border-gray-300 p-4 text-center text-gray-500 italic"
                   >
                     Nenhum item discriminado.
@@ -299,6 +300,9 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                   <tr key={idx} className="border-b border-gray-300 align-middle">
                     <td className="border border-gray-300 py-2 px-2 text-center text-gray-900 font-mono font-bold">
                       {formatZeroPad(idx + 1, 2)}
+                    </td>
+                    <td className="border border-gray-300 py-2 px-2 text-center font-mono text-[10px] text-gray-700">
+                      {item.code || '-'}
                     </td>
                     <td className="border border-gray-300 py-2 px-3 font-medium text-gray-900">
                       {item.name}
