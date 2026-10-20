@@ -166,6 +166,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const effectiveVariables = useMemo(() => {
     const vars: Record<string, string> = { ...defaultVariables }
 
+    // Garantir que a variável {data} sempre esteja preenchida
+    // Se não fornecida em defaultVariables (ou vier vazia/em branco), preenche com a data atual formatada (DD/MM/AAAA)
+    if (!vars.data || !vars.data.trim()) {
+      vars.data = new Date().toLocaleDateString('pt-BR')
+    }
+
     if (targetType === 'os' && items.length > 0) {
       const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
 
@@ -416,7 +422,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     ) : (
                       <>
                         <div>
-                          <strong>Código:</strong> {effectiveVariables.codigo || '-'}
+                          <strong>Código:</strong> {effectiveVariables.codigo || '-'} ·{' '}
+                          <strong>Data:</strong> {effectiveVariables.data || '-'}
                         </div>
                         <div>
                           <strong>Descrição:</strong> {effectiveVariables.descricao || '-'}

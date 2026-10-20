@@ -33,6 +33,7 @@ import {
   Bold,
   Italic,
   Underline,
+  Calendar,
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
@@ -1799,6 +1800,50 @@ export default function Etiquetas() {
                   imprimir ou puxar dados de uma OS/Produto, elas são substituídas automaticamente
                   pelos valores reais:
                 </p>
+
+                {/* Botão de atalho rápido para inserir elemento com a variável Data */}
+                <div className="p-2.5 rounded-xl bg-[#F4F8F2] dark:bg-[#1A2318] border border-[#8FB887]/40 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-[#2D5A27] dark:text-[#9AD88F] flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                      Variável de Data
+                    </span>
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                      Insere na etiqueta um campo de texto com a tag {'{data}'}.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const newId = `el_${Date.now()}`
+                      const newEl: LabelElement = {
+                        id: newId,
+                        type: 'text',
+                        x_mm: 2,
+                        y_mm: Math.min(20, config.height_mm - 8),
+                        width_mm: Math.min(45, config.width_mm - 4),
+                        height_mm: 5.5,
+                        content: 'Data: {data}',
+                        fontSize: 8,
+                        fontFamily: 'Arial',
+                        fontWeight: 'normal',
+                        fontStyle: 'normal',
+                        textAlign: 'left',
+                      }
+                      setElements((prev) => [...prev, newEl])
+                      setSelectedElementId(newId)
+                      toast({
+                        title: 'Campo de data adicionado!',
+                        description: 'Elemento com a tag {data} inserido na etiqueta.',
+                      })
+                    }}
+                    className="h-8 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>+ Data</span>
+                  </Button>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <div>
