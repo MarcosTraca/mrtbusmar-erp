@@ -4,7 +4,6 @@ import {
   FileCheck2,
   Plus,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -12,7 +11,6 @@ import {
   Building,
   Wrench,
   Loader2,
-  UserCheck,
   Package,
   UserPlus,
   Eye,
@@ -20,6 +18,7 @@ import {
   MessageCircle,
   Mail,
   RotateCcw,
+  Trash2,
 } from 'lucide-react'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { Button } from '@/components/ui/button'
@@ -1203,7 +1202,11 @@ export default function OrdensServico() {
       <EmailClientChoiceModal
         open={emailChoiceModalOpen}
         onOpenChange={setEmailChoiceModalOpen}
-        onSelectClient={(clientOption) => {
+        currentPreference={getPreferredEmailClient()}
+        onSelect={(clientOption, remember) => {
+          if (remember) {
+            setPreferredEmailClient(clientOption)
+          }
           if (pendingEmailOrder) {
             dispatchOrderEmailWithClient(pendingEmailOrder, clientOption)
           }
