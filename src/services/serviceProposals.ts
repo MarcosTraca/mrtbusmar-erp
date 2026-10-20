@@ -770,6 +770,24 @@ export async function approveProposalByClient(
       })
 
       generatedOrderNumber = newOrder.number || formattedOsNum
+
+      // Geração automática de Contas a Receber no Financeiro ao aprovar
+      try {
+        const { generateReceivablesFromServiceOrder } = await import('./finance')
+        await generateReceivablesFromServiceOrder({
+          orderId: newOrder.id,
+          orderNumber: newOrder.number || formattedOsNum,
+          client: proposal.client,
+          total: proposal.total || 0,
+          paymentTerm: proposal.payment_term || 'À vista',
+          installmentsData: installments,
+          refProposalNumber: officialProposalNumber,
+          issueDate: new Date().toISOString(),
+          responsibleName: proposal.order_responsible || proposal.responsible || 'Comercial',
+        })
+      } catch (finErr) {
+        console.warn('Erro ao gerar contas a receber na aprovação da proposta:', finErr)
+      }
     } catch (osErr) {
       console.error('Erro ao gerar Ordem de Serviço na aprovação pelo cliente:', osErr)
     }

@@ -1,7 +1,14 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
-import type { PaymentMethodModel } from './paymentMethods'
+import {
+  type PaymentMethodModel,
+  getPaymentMethods,
+  formatPaymentMethodLabel,
+  stripColorNamesFromCondition,
+  calculateInstallmentDayOffsets,
+  calculateDueDatePreviews,
+} from './paymentMethods'
 
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
@@ -776,5 +783,243 @@ export async function downloadFinanceAttachment(
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
+  }
+}
+
+export interface GenerateReceivablesFromOrderOptions {
+  orderId?: string
+  orderNumber: string
+  client: string
+  total: number
+  paymentTerm?: string
+  installmentsData?: any[] | string
+  refProposalNumber?: string
+  issueDate?: string
+  responsibleName?: string
+}
+
+/**
+ * Gera automaticamente e com idempotência os títulos de Contas a Receber
+ * no Financeiro a partir de uma Ordem de Serviço (ou Proposta convertida em OS).
+ *
+ * - Respeita a Condição de Pagamento: à vista = 1 título; parcelado = N títulos.
+ * - Idempotente: se já existirem títulos para a mesma service_order (ou mesmo order_number),
+ *   não duplica ao re-salvar.
+ * - Vincula client, type: 'receivable', order_number, service_order, payment_method,
+ *   installment_number e total_installments.
+ */
+export async function generateReceivablesFromServiceOrder(
+  options: GenerateReceivablesFromOrderOptions,
+): Promise<{ createdCount: number; existingCount: number; entries: FinanceEntryModel[] }> {
+  const {
+    orderId,
+    orderNumber,
+    client: clientId,
+    total,
+    paymentTerm,
+    installmentsData,
+    refProposalNumber,
+    issueDate,
+    responsibleName,
+  } = options
+
+  if (!orderNumber || !clientId || !total || total <= 0) {
+    return { createdCount: 0, existingCount: 0, entries: [] }
+  }
+
+  // 1. Verificação de idempotência: busca títulos já existentes vinculados a esta OS
+  const cleanNum = orderNumber.replace(/'/g, "''").trim()
+  const filterParts = [`type = 'receivable'`, `client = '${clientId}'`]
+
+  if (orderId) {
+    filterParts.push(`(service_order = '${orderId}' || order_number = '${cleanNum}')`)
+  } else {
+    filterParts.push(`order_number = '${cleanNum}'`)
+  }
+
+  const existing = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
+    filter: filterParts.join(' && '),
+    sort: 'installment_number,due_date',
+  })
+
+  if (existing.length > 0) {
+    // Se a OS tiver um ID agora mas os registros antigos estavam só com order_number, vincula o service_order
+    if (orderId) {
+      for (const ent of existing) {
+        if (!ent.service_order) {
+          try {
+            await pb.collection('finance_entries').update(ent.id, { service_order: orderId })
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    }
+    return { createdCount: 0, existingCount: existing.length, entries: existing }
+  }
+
+  // 2. Localiza método de pagamento cadastrado para vincular relation se houver
+  let matchedPaymentMethodId: string | undefined = undefined
+  let paymentMethodsList: PaymentMethodModel[] = []
+  try {
+    paymentMethodsList = await getPaymentMethods()
+    if (paymentTerm && paymentTerm.trim()) {
+      const cleanTerm = paymentTerm.toLowerCase().trim()
+      const found = paymentMethodsList.find(
+        (pm) =>
+          pm.name.toLowerCase().trim() === cleanTerm ||
+          formatPaymentMethodLabel(pm).toLowerCase().trim() === cleanTerm ||
+          stripColorNamesFromCondition(pm.name).toLowerCase().trim() === cleanTerm,
+      )
+      if (found) {
+        matchedPaymentMethodId = found.id
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar métodos de pagamento para título financeiro:', err)
+  }
+
+  // 3. Normaliza parcelas
+  let parsedInstallments: any[] = []
+  if (Array.isArray(installmentsData)) {
+    parsedInstallments = installmentsData
+  } else if (typeof installmentsData === 'string' && installmentsData.trim()) {
+    try {
+      parsedInstallments = JSON.parse(installmentsData)
+    } catch {
+      parsedInstallments = []
+    }
+  }
+
+  const baseDate = issueDate ? new Date(issueDate) : new Date()
+  const validBaseDate = isNaN(baseDate.getTime()) ? new Date() : baseDate
+  const baseDateIso = validBaseDate.toISOString()
+
+  const entriesToCreate: Partial<FinanceEntryModel>[] = []
+
+  if (parsedInstallments.length > 1) {
+    // Caso parcelado com dados já calculados de parcelas
+    const totalInst = parsedInstallments.length
+    parsedInstallments.forEach((inst, index) => {
+      const instNum = index + 1
+      const instAmount = Number(inst.amount) || Number((total / totalInst).toFixed(2))
+      let dueDateIso = inst.dueDate ? new Date(inst.dueDate).toISOString() : baseDateIso
+
+      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
+      const instLabel = inst.label || `Parcela ${instNum}/${totalInst}`
+
+      entriesToCreate.push({
+        type: 'receivable',
+        client: clientId,
+        service_order: orderId || undefined,
+        order_number: orderNumber,
+        installment_number: instNum,
+        total_installments: totalInst,
+        payment_method: matchedPaymentMethodId,
+        category: 'Recebimento Comercial',
+        description: `Recebimento OS ${orderNumber} (${instLabel})${refLabel}`,
+        amount: instAmount,
+        due_date: dueDateIso,
+        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}.`,
+        created_by_name: responsibleName || 'Sistema / Comercial',
+      })
+    })
+  } else if (parsedInstallments.length === 1) {
+    // Parcela única explícita
+    const inst = parsedInstallments[0]
+    const dueDateIso = inst.dueDate ? new Date(inst.dueDate).toISOString() : baseDateIso
+    const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
+
+    entriesToCreate.push({
+      type: 'receivable',
+      client: clientId,
+      service_order: orderId || undefined,
+      order_number: orderNumber,
+      installment_number: 1,
+      total_installments: 1,
+      payment_method: matchedPaymentMethodId,
+      category: 'Recebimento Comercial',
+      description: `Recebimento OS ${orderNumber}${refLabel}`,
+      amount: Number(inst.amount) || total,
+      due_date: dueDateIso,
+      notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+      created_by_name: responsibleName || 'Sistema / Comercial',
+    })
+  } else {
+    // Sem parcelas gravadas explicitamente: verifica a condição de pagamento
+    let isSinglePayment = true
+    let installmentsCount = 1
+    let dayOffsets = [0]
+
+    if (matchedPaymentMethodId) {
+      const pm = paymentMethodsList.find((p) => p.id === matchedPaymentMethodId)
+      if (pm && (pm.installments || 1) > 1) {
+        isSinglePayment = false
+        installmentsCount = pm.installments || 1
+        dayOffsets = calculateInstallmentDayOffsets(pm)
+      }
+    }
+
+    if (isSinglePayment || installmentsCount <= 1) {
+      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
+      entriesToCreate.push({
+        type: 'receivable',
+        client: clientId,
+        service_order: orderId || undefined,
+        order_number: orderNumber,
+        installment_number: 1,
+        total_installments: 1,
+        payment_method: matchedPaymentMethodId,
+        category: 'Recebimento Comercial',
+        description: `Recebimento OS ${orderNumber}${refLabel}`,
+        amount: total,
+        due_date: baseDateIso,
+        notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'}.`,
+        created_by_name: responsibleName || 'Sistema / Comercial',
+      })
+    } else {
+      const dueDates = calculateDueDatePreviews(validBaseDate, dayOffsets)
+      const portion = Math.floor((total / installmentsCount) * 100) / 100
+      const remainder = Math.round((total - portion * installmentsCount) * 100) / 100
+      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
+
+      for (let i = 0; i < installmentsCount; i++) {
+        const instNum = i + 1
+        const instVal = i === 0 ? portion + remainder : portion
+        const d = dueDates[i] || validBaseDate
+        entriesToCreate.push({
+          type: 'receivable',
+          client: clientId,
+          service_order: orderId || undefined,
+          order_number: orderNumber,
+          installment_number: instNum,
+          total_installments: installmentsCount,
+          payment_method: matchedPaymentMethodId,
+          category: 'Recebimento Comercial',
+          description: `Recebimento OS ${orderNumber} (Parcela ${instNum}/${installmentsCount})${refLabel}`,
+          amount: instVal,
+          due_date: d.toISOString(),
+          notes: `Gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'Parcelado'}.`,
+          created_by_name: responsibleName || 'Sistema / Comercial',
+        })
+      }
+    }
+  }
+
+  // 4. Criação dos títulos via createFinanceEntry
+  const createdList: FinanceEntryModel[] = []
+  for (const entryPayload of entriesToCreate) {
+    try {
+      const created = await createFinanceEntry(entryPayload)
+      createdList.push(created)
+    } catch (createErr) {
+      console.error('Erro ao gerar parcela de Contas a Receber para OS:', createErr)
+    }
+  }
+
+  return {
+    createdCount: createdList.length,
+    existingCount: 0,
+    entries: createdList,
   }
 }

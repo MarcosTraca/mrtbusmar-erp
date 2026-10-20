@@ -147,7 +147,11 @@ import {
   verifyManagerOrAdminPassword,
   type ManagerOrAdminOption,
 } from '@/services/proposalCancellation'
-import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance'
+import {
+  getClientDebtSummary,
+  generateReceivablesFromServiceOrder,
+  type ClientDebtSummary,
+} from '@/services/finance'
 import {
   requestBillingReleaseFromProposal,
   requestCreditLimitIncrease,
@@ -1913,6 +1917,23 @@ export default function PropostaForm() {
           currentRefOrder = osCreated.number || formattedOsNum
           setRefOrderNumber(currentRefOrder)
           generatedOrderInfo = currentRefOrder
+
+          // Geração automática de Contas a Receber no Financeiro
+          try {
+            await generateReceivablesFromServiceOrder({
+              orderId: osCreated.id,
+              orderNumber: osCreated.number || formattedOsNum,
+              client: clientId,
+              total: totalAmount,
+              paymentTerm: paymentTerm.trim(),
+              installmentsData: installments,
+              refProposalNumber: officialNumber,
+              issueDate: issueDate || new Date().toISOString(),
+              responsibleName: user?.name || user?.email || 'Comercial',
+            })
+          } catch (finErr) {
+            console.warn('Erro ao gerar contas a receber para a OS espelho:', finErr)
+          }
         } catch (osErr: any) {
           console.error('Falha ao gerar Ordem de Serviço espelho:', osErr)
           toast({

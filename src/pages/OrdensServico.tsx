@@ -344,9 +344,26 @@ export default function OrdensServico() {
         })
       } else {
         const created = await createServiceOrder(payload)
+
+        // Geração automática de Contas a Receber no Financeiro
+        try {
+          const { generateReceivablesFromServiceOrder } = await import('@/services/finance')
+          await generateReceivablesFromServiceOrder({
+            orderId: created.id,
+            orderNumber: created.number || 'OS',
+            client: formClientId,
+            total: calculateTotal(),
+            paymentTerm: 'À vista',
+            issueDate: new Date().toISOString(),
+            responsibleName: formResponsible.trim() || user?.name || user?.email || 'Comercial',
+          })
+        } catch (finErr) {
+          console.warn('Erro ao gerar Contas a Receber da OS rápida:', finErr)
+        }
+
         toast({
           title: 'Ordem de Serviço criada',
-          description: `${created.number} gerada com sucesso.`,
+          description: `${created.number} gerada com sucesso e títulos de contas a receber integrados ao Financeiro.`,
         })
       }
 

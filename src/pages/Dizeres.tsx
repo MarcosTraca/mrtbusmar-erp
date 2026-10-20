@@ -9,14 +9,15 @@ import {
   Loader2,
   UserCheck,
   Building2,
-  Info,
   Check,
-  ExternalLink,
-  Send,
   Play,
   Phone,
   Receipt,
-  RotateCcw,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Cake,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,13 +61,17 @@ export function Dizeres() {
   const [savingId, setSavingId] = useState<string | null>(null)
   const [texts, setTexts] = useState<DocumentTextModel[]>([])
 
-  // Formulário para novo dizer
+  // Formulário para novo dizer / nota simples
   const [showNewModal, setShowNewModal] = useState(false)
   const [newKey, setNewKey] = useState('')
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState<DocumentTextCategory>('whatsapp')
   const [newContent, setNewContent] = useState('')
   const [newDescription, setNewDescription] = useState('')
+  const [advancedMode, setAdvancedMode] = useState(false)
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [generatingPrompt, setGeneratingPrompt] = useState(false)
+  const [copiedMessageIndex, setCopiedMessageIndex] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
 
   // Modal de Teste do Dizer
@@ -130,41 +135,75 @@ export function Dizeres() {
     }
   }
 
+  const handleCopyText = (textToCopy: string, identifier: string, label: string = 'Texto') => {
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(textToCopy)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = textToCopy
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    setCopiedMessageIndex(identifier)
+    setTimeout(() => {
+      setCopiedMessageIndex(null)
+    }, 2500)
+    toast({
+      title: 'Copiado para a área de transferência!',
+      description: `${label} copiado. Pronto para colar no WhatsApp.`,
+    })
+  }
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newKey.trim() || !newTitle.trim()) {
+    if (!newTitle.trim()) {
       toast({
-        title: 'Preencha os campos obrigatórios',
-        description: 'Chave e título são obrigatórios.',
+        title: 'Título obrigatório',
+        description: 'Informe o título da nota.',
         variant: 'destructive',
       })
       return
     }
 
+    // Se chave não preenchida (modo simples), gera slug a partir do título
+    const generatedKey =
+      newKey.trim() ||
+      newTitle
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') ||
+      `nota_${Date.now()}`
+
     setCreating(true)
     try {
       await createDocumentText({
-        key: newKey.trim(),
+        key: generatedKey,
         title: newTitle.trim(),
         category: newCategory,
         content: newContent,
         description: newDescription.trim(),
-        company_phone: '(21) 97993-0116',
-        company_email: 'vendas@mrtbusmar.com.br',
+        company_phone: companyWhatsAppNumber || '(21) 97993-0116',
+        company_email: companyEmailAddress || 'vendas@mrtbusmar.com.br',
       })
       toast({
-        title: 'Dizer cadastrado com sucesso!',
-        description: 'Novo modelo adicionado ao sistema.',
+        title: 'Nota salva com sucesso!',
+        description: `"${newTitle.trim()}" foi cadastrada nas Notas do Sistema.`,
       })
       setShowNewModal(false)
       setNewKey('')
       setNewTitle('')
       setNewContent('')
       setNewDescription('')
+      setAiPrompt('')
+      setAdvancedMode(false)
       loadData()
     } catch (err: any) {
       toast({
-        title: 'Erro ao criar dizer',
+        title: 'Erro ao criar nota',
         description: err?.message || 'Falha ao salvar novo modelo.',
         variant: 'destructive',
       })
@@ -278,7 +317,26 @@ export function Dizeres() {
     )
   }
 
+  // Decomposição das mensagens de aniversariantes para botões individuais de copiar
+  const parseAniversarianteSuggestions = (content: string) => {
+    // Procura por blocos de sugestões (ex: • Sugestão N: ou quebras de parágrafo)
+    const blocks = content.split(/(?=•\s*Sugest[ãa]o\s*\d+:)/i)
+    if (blocks.length > 1) {
+      return blocks.map((b) => b.trim()).filter(Boolean)
+    }
+    // Caso contrário quebra por linhas duplas
+    return content
+      .split(/\n\s*\n/)
+      .map((b) => b.trim())
+      .filter(Boolean)
+  }
+
   const renderCard = (item: DocumentTextModel) => {
+    const isBirthdayNote = item.key === 'aniversariantes'
+    const isUnifiedProposal = item.key === 'envio_proposta'
+    const isEnvioNotas = item.key === 'envio_notas'
+    const isOsFinalizada = item.key === 'os_finalizada_notificacao'
+
     const preview = renderDocumentTemplate(item.content, {
       colaborador: loggedUserName,
       empresa: companyTradeName,
@@ -300,41 +358,44 @@ export function Dizeres() {
       email: item.company_email || companyEmailAddress,
     })
 
-    const isUnifiedProposal = item.key === 'envio_proposta'
-    const isEnvioNotas = item.key === 'envio_notas'
-    const isOsFinalizada = item.key === 'os_finalizada_notificacao'
+    const birthdaySuggestions = isBirthdayNote ? parseAniversarianteSuggestions(item.content) : []
 
     return (
       <div
         key={item.id}
-        className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5"
+        className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] space-y-4 hover:border-[#B5D2AD] transition-all"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDF4E9] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EDF4E9] pb-3.5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-xs uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#EDF4E9] text-[#3F6B37]">
+              <span className="font-bold text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#EDF4E9] text-[#3F6B37]">
                 {item.category.toUpperCase()}
               </span>
+              {isBirthdayNote && (
+                <span className="font-bold text-[11px] px-2 py-0.5 rounded-full bg-pink-50 text-pink-800 border border-pink-200 flex items-center gap-1">
+                  <Cake className="h-3 w-3 text-pink-600" /> Felicitações & WhatsApp
+                </span>
+              )}
               {isUnifiedProposal && (
-                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                <span className="font-bold text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
                   <Check className="h-3 w-3" /> WhatsApp Comercial
                 </span>
               )}
               {isEnvioNotas && (
-                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                <span className="font-bold text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
                   <Receipt className="h-3 w-3" /> Financeiro / Notas Fiscais
                 </span>
               )}
               {isOsFinalizada && (
-                <span className="font-bold text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                  OS Finalizada (Canal Único)
+                <span className="font-bold text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                  OS Finalizada
                 </span>
               )}
-              <span className="text-[11px] font-mono text-[#6E7A68] bg-[#F4F8F2] px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono text-[#6E7A68] bg-[#F4F8F2] px-2 py-0.5 rounded">
                 chave: {item.key}
               </span>
             </div>
-            <h3 className="font-serif italic font-bold text-xl text-[#22301E] mt-1.5">
+            <h3 className="font-serif italic font-bold text-lg text-[#22301E] mt-1">
               {item.title}
             </h3>
             {item.description && (
@@ -343,239 +404,257 @@ export function Dizeres() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Botão de TESTE */}
+            {/* Botão Copiar Geral da Nota */}
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleOpenTest(item)}
-              className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-              title="Testar envio deste dizer preenchendo as variáveis de exemplo"
+              size="sm"
+              onClick={() =>
+                handleCopyText(item.content, `full_${item.id}`, `Conteúdo de "${item.title}"`)
+              }
+              className="h-8 px-2.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+              title="Copiar todo o texto desta nota"
             >
-              <Play className="h-3.5 w-3.5 fill-[#2E7D32]" />
-              <span>Testar</span>
-            </Button>
-
-            <Button
-              type="button"
-              onClick={() => handleSaveItem(item)}
-              disabled={savingId === item.id}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
-            >
-              {savingId === item.id ? (
+              {copiedMessageIndex === `full_${item.id}` ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Copiado!</span>
                 </>
               ) : (
                 <>
-                  <Save className="h-4 w-4" /> Salvar Dizer
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copiar Nota</span>
+                </>
+              )}
+            </Button>
+
+            {/* Botão de TESTE */}
+            {!isBirthdayNote && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleOpenTest(item)}
+                className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1"
+                title="Testar preenchimento das variáveis de exemplo"
+              >
+                <Play className="h-3 w-3 fill-current text-[#5B8C51]" />
+                <span>Testar</span>
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleSaveItem(item)}
+              disabled={savingId === item.id}
+              className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              {savingId === item.id ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando...
+                </>
+              ) : (
+                <>
+                  <Save className="h-3.5 w-3.5" /> Salvar
                 </>
               )}
             </Button>
           </div>
         </div>
 
-        {/* Dados de Contato Associados */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <Label className="text-xs font-semibold text-[#22301E]">WhatsApp de Referência</Label>
-            <Input
-              type="text"
-              value={item.company_phone || ''}
-              onChange={(e) => handleUpdateField(item.id, 'company_phone', e.target.value)}
-              placeholder="(00) 00000-0000"
-              className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs font-semibold text-[#22301E]">E-mail de Referência</Label>
-            <Input
-              type="email"
-              value={item.company_email || ''}
-              onChange={(e) => handleUpdateField(item.id, 'company_email', e.target.value)}
-              placeholder="vendas@mrtbusmar.com.br"
-              className="h-10 rounded-xl border-[#DCE8D6] text-xs"
-            />
-          </div>
-        </div>
+        {/* Destaque especial na nota Aniversariantes: botões individuais de copiar cada mensagem */}
+        {isBirthdayNote && birthdaySuggestions.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#F8FAF7] to-pink-50/40 border border-pink-200/80 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-pink-900 uppercase tracking-wider flex items-center gap-1.5">
+                <Cake className="h-3.5 w-3.5 text-pink-600" />
+                Mensagens de Felicitação Prontas (Copie em 1 clique para o WhatsApp)
+              </span>
+              <span className="text-[10px] text-[#6E7A68]">
+                {birthdaySuggestions.length} opções disponíveis
+              </span>
+            </div>
 
-        {/* Editor de Texto com Marcadores / Placeholders */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+              {birthdaySuggestions.map((sug, idx) => {
+                const sugKey = `sug_${item.id}_${idx}`
+                const isCopied = copiedMessageIndex === sugKey
+                return (
+                  <div
+                    key={idx}
+                    className="p-3 bg-white rounded-xl border border-pink-100 shadow-2xs flex flex-col justify-between gap-2 hover:border-pink-300 transition-colors"
+                  >
+                    <p className="text-xs text-[#22301E] whitespace-pre-line leading-relaxed font-sans">
+                      {sug}
+                    </p>
+                    <div className="flex items-center justify-end pt-1 border-t border-gray-100">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          handleCopyText(sug, sugKey, `Mensagem de aniversário ${idx + 1}`)
+                        }
+                        className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                          isCopied
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                            : 'border-pink-200 text-pink-700 hover:bg-pink-50'
+                        }`}
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            Copiado!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copiar para WhatsApp
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Editor de Conteúdo da Nota */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-bold text-[#22301E]">Texto / Template do Dizer</Label>
-            <span className="text-[10px] text-[#3F6B37] font-semibold">
-              Colaborador logado atual: <strong className="underline">{loggedUserName}</strong>
+            <Label className="text-xs font-bold text-[#22301E]">Conteúdo da Nota</Label>
+            <span className="text-[10px] text-[#6E7A68]">
+              {item.content?.length || 0} caracteres
             </span>
           </div>
           <Textarea
-            rows={8}
+            rows={isBirthdayNote ? 6 : 5}
             value={item.content}
             onChange={(e) => handleUpdateField(item.id, 'content', e.target.value)}
-            className="rounded-2xl border-[#DCE8D6] text-xs font-mono leading-relaxed"
+            className="rounded-xl border-[#DCE8D6] text-xs font-mono leading-relaxed"
+            placeholder="Digite o texto da nota..."
           />
-          <div className="p-3 bg-[#F8FAF7] rounded-xl border border-[#DCE8D6] text-[11px] text-[#556350] flex flex-wrap gap-2 items-center">
-            <span className="font-bold text-[#22301E]">Placeholders disponíveis:</span>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#3F6B37]">
-              {'{colaborador}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{cliente}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{numero}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{validade}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{prazo}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{condicao_pagamento}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{itens}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{total}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{tipo_producao}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6]">
-              {'{observacoes}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#245D9E]">
-              {'{link_proposta}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#245D9E]">
-              {'{link_avaliacao}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#2E7D32] font-bold">
-              {'{link_aprovado}'}
-            </code>
-            <code className="bg-white px-1.5 py-0.5 rounded border border-[#DCE8D6] text-[#C76A5A] font-bold">
-              {'{link_rejeitado}'}
-            </code>
-          </div>
         </div>
 
-        {/* Pré-visualização Dinâmica com Nome do Logado */}
-        <div className="p-4 rounded-2xl bg-[#F4F8F2] border border-[#DCE8D6] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wider flex items-center gap-1.5">
-              <UserCheck className="h-3.5 w-3.5" />
-              Pré-visualização gerada para você ({loggedUserName})
-            </span>
-            <span className="text-[10px] text-[#6E7A68]">
-              (Substituição automática do placeholder {'{colaborador}'})
-            </span>
+        {/* Pré-visualização simples apenas se tiver placeholders e não for nota pura */}
+        {!isBirthdayNote && item.content?.includes('{') && (
+          <div className="p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-[#3F6B37] uppercase tracking-wider flex items-center gap-1">
+                <UserCheck className="h-3 w-3" />
+                Prévia com variáveis ({loggedUserName}):
+              </span>
+            </div>
+            <div className="bg-white p-2.5 rounded-lg border border-[#EDF4E9] text-[11px] text-[#22301E] whitespace-pre-line font-sans">
+              {preview}
+            </div>
           </div>
-          <div className="bg-white p-3.5 rounded-xl border border-[#DCE8D6] text-xs text-[#22301E] whitespace-pre-line font-sans leading-relaxed">
-            {preview}
-          </div>
-        </div>
+        )}
       </div>
     )
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto animate-fade-in pb-12">
-      {/* Topo */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5 max-w-5xl mx-auto animate-fade-in pb-12">
+      {/* Topo Limpo */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
-              Comunicação & Mensagens
+              Modelos & Textos
             </span>
             <span className="text-xs text-[#6E7A68]">
               {companyProfile?.legal_name || 'MRT Busmar'}
             </span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Dizeres dos Documentos
+            Notas do Sistema
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Configure as mensagens padrão de envio por WhatsApp, Propostas de Serviço, Envio de
-            Notas Fiscais do Financeiro e link de avaliação. Cada card conta com o botão{' '}
-            <strong>"Testar"</strong> para simular o resultado final antes do envio.
+            Textos padrões utilizados em envios por WhatsApp, Propostas de Serviço, Notas Fiscais e
+            felicitações a aniversariantes. Clique em <strong>Copiar</strong> para colar no
+            WhatsApp.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <Button
             type="button"
-            onClick={() => setShowNewModal(true)}
-            variant="outline"
-            className="h-10 px-4 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+            onClick={() => {
+              setNewKey('')
+              setNewTitle('')
+              setNewContent('')
+              setNewDescription('')
+              setAiPrompt('')
+              setAdvancedMode(false)
+              setShowNewModal(true)
+            }}
+            className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
           >
-            <Plus className="h-4 w-4" />+ Novo Dizer
+            <Plus className="h-4 w-4" />+ Nova Nota
           </Button>
         </div>
       </div>
 
-      {/* Caixa Informativa sobre Dados da Empresa e Login */}
-      <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex items-start gap-3 text-xs text-[#556350]">
-        <Info className="h-5 w-5 text-[#5B8C51] shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-semibold text-[#22301E]">
-            Identidade da Empresa no Envio & Botões de Teste
-          </p>
-          <p className="text-[11px] text-[#6E7A68] leading-relaxed">
-            • <strong>Remetente / Identidade:</strong> O teste e os envios utilizam a Razão Social (
-            <strong>{companyProfile?.legal_name || 'MRT Busmar'}</strong>) e o WhatsApp oficial (
-            <strong>{companyWhatsAppNumber}</strong>) cadastrados em Minha Empresa.
-            <br />• <strong>Envio Proposta:</strong> Modelo oficial para envio ao cliente com botões
-            interativos de resposta (Aprovado e Não Aprovado).
-            <br />• <strong>Botão Testar:</strong> Abre modal interativo com preview do texto gerado
-            e permite disparar o teste diretamente para o WhatsApp ou cliente de e-mail.
-          </p>
-        </div>
-      </div>
       {/* TABS POR CATEGORIA */}
       <Tabs defaultValue="todos" className="w-full">
-        <TabsList className="bg-[#EDF4E9] p-1 rounded-2xl h-auto flex flex-wrap gap-1">
+        <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto flex flex-wrap gap-1">
           <TabsTrigger
             value="todos"
-            className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E]"
+            className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E]"
           >
-            Todos os Dizeres ({texts.length})
+            Todas as Notas ({texts.length})
           </TabsTrigger>
           <TabsTrigger
             value="whatsapp"
-            className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
+            className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
           >
             <MessageCircle className="h-3.5 w-3.5 text-[#2E7D32]" />
             WhatsApp & Envio ({texts.filter((t) => t.category === 'whatsapp').length})
           </TabsTrigger>
           <TabsTrigger
+            value="aniversariantes"
+            className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
+          >
+            <Cake className="h-3.5 w-3.5 text-pink-600" />
+            Aniversariantes ({texts.filter((t) => t.key === 'aniversariantes').length})
+          </TabsTrigger>
+          <TabsTrigger
             value="proposta"
-            className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
+            className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
           >
             <FileText className="h-3.5 w-3.5 text-[#5B8C51]" />
-            Observações & Proposta ({texts.filter((t) => t.category === 'proposta').length})
+            Propostas ({texts.filter((t) => t.category === 'proposta').length})
           </TabsTrigger>
           <TabsTrigger
             value="avaliacao"
-            className="rounded-xl text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
+            className="rounded-lg text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-[#22301E] flex items-center gap-1.5"
           >
             <Star className="h-3.5 w-3.5 text-[#A66C06]" />
             Avaliação ({texts.filter((t) => t.category === 'avaliacao').length})
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="todos" className="space-y-6 mt-6">
+        <TabsContent value="todos" className="space-y-4 mt-4">
           {texts.map(renderCard)}
         </TabsContent>
 
-        <TabsContent value="whatsapp" className="space-y-6 mt-6">
+        <TabsContent value="whatsapp" className="space-y-4 mt-4">
           {texts.filter((t) => t.category === 'whatsapp').map(renderCard)}
         </TabsContent>
 
-        <TabsContent value="proposta" className="space-y-6 mt-6">
+        <TabsContent value="aniversariantes" className="space-y-4 mt-4">
+          {texts.filter((t) => t.key === 'aniversariantes').map(renderCard)}
+        </TabsContent>
+
+        <TabsContent value="proposta" className="space-y-4 mt-4">
           {texts.filter((t) => t.category === 'proposta').map(renderCard)}
         </TabsContent>
 
-        <TabsContent value="avaliacao" className="space-y-6 mt-6">
+        <TabsContent value="avaliacao" className="space-y-4 mt-4">
           {texts.filter((t) => t.category === 'avaliacao').map(renderCard)}
         </TabsContent>
       </Tabs>
@@ -717,88 +796,152 @@ export function Dizeres() {
         </DialogContent>
       </Dialog>
 
-      {/* MODAL PARA NOVO DIZER */}
+      {/* MODAL SIMPLES PARA NOVA NOTA */}
       {showNewModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full border border-[#DCE8D6] shadow-xl space-y-4">
-            <h3 className="font-serif italic font-bold text-xl text-[#22301E]">
-              Criar Novo Modelo de Dizer
-            </h3>
+            <div className="flex items-center justify-between border-b border-[#EDF4E9] pb-3">
+              <div>
+                <h3 className="font-serif italic font-bold text-xl text-[#22301E]">
+                  Nova Nota do Sistema
+                </h3>
+                <p className="text-xs text-[#6E7A68]">
+                  Formulário simples: título e conteúdo da mensagem.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-sm font-bold p-1"
+              >
+                ✕
+              </button>
+            </div>
+
             <form onSubmit={handleCreate} className="space-y-3.5">
+              {/* Formulário Simples Padrão: Título + Conteúdo */}
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">Título *</Label>
+                <Label className="text-xs font-semibold text-[#22301E]">Título da Nota *</Label>
                 <Input
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Ex.: Mensagem de Agradecimento"
+                  placeholder="Ex: Felicitações de Aniversário"
                   className="rounded-xl border-[#DCE8D6] text-xs h-10"
                   required
+                  autoFocus
                 />
               </div>
 
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-[#22301E]">
-                  Chave única (ex: envio_notas / envio_proposta) *
+                  Conteúdo da Mensagem *
                 </Label>
-                <Input
-                  value={newKey}
-                  onChange={(e) => setNewKey(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
-                  placeholder="chave_do_texto"
-                  className="rounded-xl border-[#DCE8D6] text-xs h-10 font-mono"
+                <Textarea
+                  rows={6}
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                  placeholder="Digite aqui o texto da nota..."
+                  className="rounded-xl border-[#DCE8D6] text-xs font-mono leading-relaxed"
                   required
                 />
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">Categoria</Label>
-                <Select value={newCategory} onValueChange={(v: any) => setNewCategory(v)}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    <SelectItem value="whatsapp">WhatsApp & Envio Geral</SelectItem>
-                    <SelectItem value="proposta">Observações / Impressa / Notas</SelectItem>
-                    <SelectItem value="avaliacao">Avaliação</SelectItem>
-                  </SelectContent>
-                </Select>
+              {/* Botão Discreto de Modo Avançado (Expande Prompt e Detalhes Técnicos) */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedMode(!advancedMode)}
+                  className="text-[11px] text-[#5B8C51] hover:text-[#3F6B37] font-semibold inline-flex items-center gap-1 transition-colors"
+                >
+                  {advancedMode ? (
+                    <>
+                      <ChevronUp className="h-3.5 w-3.5" />
+                      <span>Ocultar modo avançado</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                      <span>Modo avançado (prompt de IA e chave técnica)</span>
+                    </>
+                  )}
+                </button>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">Descrição / Objetivo</Label>
-                <Input
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder="Quando este modelo é acionado..."
-                  className="rounded-xl border-[#DCE8D6] text-xs h-10"
-                />
-              </div>
+              {/* BLOCO AVANÇADO (OCULTO POR PADRÃO) */}
+              {advancedMode && (
+                <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 text-xs animate-fade-in">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-[#22301E] flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-amber-600" />
+                      Prompt / Instrução de IA (Opcional)
+                    </Label>
+                    <Textarea
+                      rows={2}
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="Instruções adicionais para geração automatizada..."
+                      className="rounded-xl border-[#DCE8D6] text-xs bg-white"
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-[#22301E]">Texto / Template</Label>
-                <Textarea
-                  rows={5}
-                  value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  placeholder="Olá {cliente}! Atenciosamente, {colaborador}..."
-                  className="rounded-xl border-[#DCE8D6] text-xs font-mono"
-                />
-              </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-semibold text-[#22301E]">
+                        Chave do Sistema
+                      </Label>
+                      <Input
+                        value={newKey}
+                        onChange={(e) =>
+                          setNewKey(e.target.value.toLowerCase().replace(/\s+/g, '_'))
+                        }
+                        placeholder="gerada_automaticamente"
+                        className="rounded-xl border-[#DCE8D6] text-[11px] h-9 font-mono bg-white"
+                      />
+                    </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] font-semibold text-[#22301E]">Categoria</Label>
+                      <Select value={newCategory} onValueChange={(v: any) => setNewCategory(v)}>
+                        <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] text-xs bg-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          <SelectItem value="whatsapp">WhatsApp & Envio</SelectItem>
+                          <SelectItem value="geral">Geral / Aniversários</SelectItem>
+                          <SelectItem value="proposta">Proposta Comercial</SelectItem>
+                          <SelectItem value="avaliacao">Avaliação</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-semibold text-[#22301E]">Descrição</Label>
+                    <Input
+                      value={newDescription}
+                      onChange={(e) => setNewDescription(e.target.value)}
+                      placeholder="Quando esta nota deve ser utilizada..."
+                      className="rounded-xl border-[#DCE8D6] text-xs h-9 bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#EDF4E9]">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowNewModal(false)}
-                  className="rounded-xl border-[#DCE8D6]"
+                  className="rounded-xl border-[#DCE8D6] text-xs h-9"
                 >
                   Cancelar
                 </Button>
                 <Button
                   type="submit"
                   disabled={creating}
-                  className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+                  className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs h-9 px-4 font-semibold"
                 >
-                  {creating ? 'Salvando...' : 'Criar Modelo'}
+                  {creating ? 'Salvando...' : 'Salvar Nota'}
                 </Button>
               </div>
             </form>

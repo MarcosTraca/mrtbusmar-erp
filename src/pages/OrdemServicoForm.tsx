@@ -98,6 +98,7 @@ import {
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { generateReceivablesFromServiceOrder } from '@/services/finance'
 import { createNotification } from '@/services/notifications'
 import {
   getManagersAndAdminsList,
@@ -782,9 +783,26 @@ export function OrdemServicoForm() {
           }
         }
 
+        // Geração automática de Contas a Receber no Financeiro para a nova OS
+        try {
+          await generateReceivablesFromServiceOrder({
+            orderId: saved.id,
+            orderNumber: formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year),
+            client: clientId,
+            total: totalAmount,
+            paymentTerm: paymentTerm.trim(),
+            installmentsData: installments,
+            refProposalNumber: refProposalNumber.trim() || undefined,
+            issueDate: issueDate || new Date().toISOString(),
+            responsibleName: user?.name || user?.email || 'Comercial',
+          })
+        } catch (finErr) {
+          console.warn('Erro ao gerar Contas a Receber da nova OS:', finErr)
+        }
+
         toast({
           title: 'Ordem de Serviço gerada',
-          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso.`,
+          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso e títulos de contas a receber gerados no Financeiro.`,
         })
         setPostSaveSendModalOpen(true)
         navigate(`/ordens-servico/${saved.id}`, { replace: true })
