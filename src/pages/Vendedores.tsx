@@ -26,6 +26,7 @@ import {
   UserCheck2,
   ShieldAlert,
   History,
+  Cake,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,6 +97,7 @@ export default function Vendedores() {
   const [department, setDepartment] = useState('')
   const [role, setRole] = useState('')
   const [cpf, setCpf] = useState('')
+  const [birthDate, setBirthDate] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [commissionRate, setCommissionRate] = useState<number | string>('')
@@ -175,6 +177,7 @@ export default function Vendedores() {
     setDepartment(departments[0]?.id || '')
     setRole('')
     setCpf('')
+    setBirthDate('')
     setPhone('')
     setWhatsapp('')
     setCommissionRate('')
@@ -192,6 +195,7 @@ export default function Vendedores() {
     setDepartment(collab.department || '')
     setRole(collab.role || '')
     setCpf(collab.cpf ? formatCpf(collab.cpf) : '')
+    setBirthDate(collab.birth_date ? collab.birth_date.substring(0, 10) : '')
     setPhone(collab.phone ? formatPhone(collab.phone) : '')
     setWhatsapp(collab.whatsapp ? formatPhone(collab.whatsapp) : '')
     setCommissionRate(collab.commission_rate ?? '')
@@ -266,6 +270,7 @@ export default function Vendedores() {
       department: department || undefined,
       role: role.trim(),
       cpf: cpf.trim(),
+      birth_date: birthDate || undefined,
       phone: phone.trim(),
       whatsapp: whatsapp.trim(),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
@@ -802,6 +807,19 @@ export default function Vendedores() {
                         CPF: {formatCpf(collab.cpf)}
                       </p>
                     )}
+                    {collab.birth_date && (
+                      <p className="text-[11px] text-[#5B8C51] flex items-center gap-1.5 font-medium">
+                        <Cake className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                        <span>
+                          Aniversário:{' '}
+                          {(() => {
+                            const raw = collab.birth_date.substring(0, 10)
+                            const [y, m, d] = raw.split('-')
+                            return d && m && y ? `${d}/${m}/${y}` : raw
+                          })()}
+                        </span>
+                      </p>
+                    )}
                     {collab.whatsapp && (
                       <div className="flex items-center gap-2">
                         <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
@@ -1061,7 +1079,7 @@ export default function Vendedores() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="collabCpf" className="text-xs font-semibold text-[#22301E]">
                     CPF
@@ -1077,11 +1095,24 @@ export default function Vendedores() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <Label htmlFor="collabBirthDate" className="text-xs font-semibold text-[#22301E]">
+                    Data de Aniversário
+                  </Label>
+                  <Input
+                    id="collabBirthDate"
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
                   <Label
                     htmlFor="collabCommission"
                     className="text-xs font-semibold text-[#22301E]"
                   >
-                    % de Comissão (se aplicável)
+                    % de Comissão
                   </Label>
                   <div className="relative">
                     <Input

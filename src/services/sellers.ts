@@ -7,6 +7,7 @@ export interface SellerModel extends RecordModel {
   cpf?: string
   phone?: string
   whatsapp?: string
+  birth_date?: string
   commission_rate?: number
   email?: string
   notes?: string

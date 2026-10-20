@@ -66,10 +66,8 @@ import {
 } from '@/services/clients'
 import {
   CREDIT_STATUS_LABELS,
-  CREDIT_STATUS_BADGE_CLASSES,
   getCreditAnalysisHistory,
   requestCreditAnalysis,
-  updateCreditAnalysisStatus,
   type CreditAnalysisHistoryModel,
 } from '@/services/creditAnalysis'
 import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
@@ -2168,43 +2166,22 @@ export default function ClienteForm() {
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Condição de Pagamento */}
               <div className="space-y-1.5">
-                <Label htmlFor="paymentTermSelect" className="text-xs font-semibold text-[#22301E]">
+                <Label className="text-xs font-semibold text-[#22301E]">
                   Condição de Pagamento
                 </Label>
-                {billingReleased && permission.canRelease ? (
-                  <Select value={paymentTerm} onValueChange={setPaymentTerm}>
-                    <SelectTrigger
-                      id="paymentTermSelect"
-                      className="h-11 rounded-xl border-[#8FB887] bg-white text-xs sm:text-sm font-semibold text-[#22301E]"
-                    >
-                      <SelectValue placeholder="Selecione a condição de pagamento..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      {paymentMethodsList.map((pm) => {
-                        const label = formatPaymentMethodLabel(pm)
-                        return (
-                          <SelectItem key={pm.id} value={label}>
-                            {label}
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    disabled
-                    value={
-                      paymentTerm ||
-                      (billingReleased ? 'Condição padrão' : 'Sob gestão do Financeiro')
-                    }
-                    className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed font-medium"
-                  />
-                )}
+                <Input
+                  disabled
+                  value={
+                    paymentTerm ||
+                    (billingReleased ? 'Condição padrão' : 'Sob gestão do Financeiro')
+                  }
+                  className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed font-medium"
+                />
                 <p className="text-[11px] text-[#6E7A68]">
                   {billingReleased
-                    ? 'Opções cadastradas em "Formas de Pagamento" no menu lateral.'
+                    ? 'Visualização da condição definida pelo Financeiro na Análise de Crédito.'
                     : 'Definido pelo Financeiro ou Administrador via Análise de Crédito.'}
-                </p>{' '}
+                </p>
               </div>
 
               {/* Valor de Crédito Aprovado */}

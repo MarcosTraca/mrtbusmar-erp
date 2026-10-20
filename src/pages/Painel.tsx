@@ -15,10 +15,17 @@ import {
   Plus,
   Truck,
   XCircle,
+  Cake,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getClients, type ClientModel } from '@/services/clients'
+import {
+  getClients,
+  parseClientContactList,
+  type ClientModel,
+  type ClientContactPerson,
+} from '@/services/clients'
+import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
 import { getItems, type ItemModel } from '@/services/items'
 import { getMovements, type MovementModel } from '@/services/movements'
 import { getFinanceMetrics, type FinanceSummaryMetrics } from '@/services/finance'
@@ -31,8 +38,19 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { DraggableWidget, useDraggablePositions } from '@/components/DraggableWidget'
 import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
 
+interface BirthdayPerson {
+  id: string
+  name: string
+  type: 'client_contact' | 'collaborator'
+  sectorOrRole: string
+  companyName?: string
+  clientId?: string
+  dateDisplay: string
+}
+
 export default function Painel() {
   const [clients, setClients] = useState<ClientModel[]>([])
+  const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [items, setItems] = useState<ItemModel[]>([])
   const [movements, setMovements] = useState<MovementModel[]>([])
   const [financeMetrics, setFinanceMetrics] = useState<FinanceSummaryMetrics>({
@@ -59,9 +77,10 @@ export default function Painel() {
 
   const loadData = async () => {
     try {
-      const [allClients, allItems, allMovements, finMetrics, orders, proposals] = await Promise.all(
-        [
+      const [allClients, allCollabs, allItems, allMovements, finMetrics, orders, proposals] =
+        await Promise.all([
           getClients(),
+          getCollaborators().catch(() => []),
           getItems(),
           getMovements({ limit: 8 }),
           getFinanceMetrics().catch(() => ({
@@ -74,10 +93,10 @@ export default function Painel() {
           })),
           getServiceOrders().catch(() => []),
           getServiceProposals().catch(() => []),
-        ],
-      )
+        ])
 
       setClients(allClients)
+      setCollaborators(allCollabs)
       setItems(allItems)
       setMovements(allMovements)
       setFinanceMetrics(finMetrics)
@@ -120,11 +139,96 @@ export default function Painel() {
 
   // Atualização em tempo real para as coleções
   useRealtime('clients', () => loadData())
+  useRealtime('sellers', () => loadData())
   useRealtime('items', () => loadData())
   useRealtime('movements', () => loadData())
   useRealtime('finance_entries', () => loadData())
   useRealtime('service_orders', () => loadData())
   useRealtime('service_proposals', () => loadData())
+
+  // Aniversariantes do dia (dia + mês = hoje)
+  const today = new Date()
+  const todayDay = today.getDate()
+  const todayMonth = today.getMonth() + 1 // 1 a 12
+
+  const checkIsBirthdayToday = (dateStr?: string): { isToday: boolean; display: string } => {
+    if (!dateStr || !dateStr.trim()) return { isToday: false, display: '' }
+    const cleaned = dateStr.trim().substring(0, 10)
+    let d = 0
+    let m = 0
+
+    if (cleaned.includes('-')) {
+      const parts = cleaned.split('-')
+      if (parts.length >= 3) {
+        // YYYY-MM-DD
+        m = parseInt(parts[1], 10)
+        d = parseInt(parts[2], 10)
+      }
+    } else if (cleaned.includes('/')) {
+      const parts = cleaned.split('/')
+      if (parts.length >= 2) {
+        // DD/MM ou DD/MM/YYYY
+        d = parseInt(parts[0], 10)
+        m = parseInt(parts[1], 10)
+      }
+    }
+
+    if (!d || !m || isNaN(d) || isNaN(m)) return { isToday: false, display: '' }
+
+    const isToday = d === todayDay && m === todayMonth
+    const display = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+    return { isToday, display }
+  }
+
+  const todayBirthdays: BirthdayPerson[] = []
+
+  // 1. Contatos de clientes nos três setores
+  clients.forEach((c) => {
+    const companyName = c.name || 'Cliente'
+
+    const checkContact = (contact: ClientContactPerson, sector: string) => {
+      const { isToday, display } = checkIsBirthdayToday(contact.birthday)
+      if (isToday && (contact.name?.trim() || contact.email || contact.phone)) {
+        todayBirthdays.push({
+          id: `client_contact_${c.id}_${contact.id || contact.name || sector}`,
+          name: contact.name?.trim() || 'Contato',
+          type: 'client_contact',
+          sectorOrRole: sector,
+          companyName,
+          clientId: c.id,
+          dateDisplay: display,
+        })
+      }
+    }
+
+    // Setor de Compras
+    const purchaseList = parseClientContactList(
+      c.purchase_contacts || (c as any).contact_purchasing,
+    )
+    purchaseList.forEach((ct) => checkContact(ct, 'Compras'))
+
+    // Setor Financeiro
+    const financeList = parseClientContactList(c.finance_contacts || (c as any).contact_financial)
+    financeList.forEach((ct) => checkContact(ct, 'Financeiro'))
+
+    // Contatos da Empresa / Geral
+    const generalList = parseClientContactList(c.company_contacts || (c as any).contact_general)
+    generalList.forEach((ct) => checkContact(ct, ct.role?.trim() || 'Contato Geral'))
+  })
+
+  // 2. Colaboradores (coleção sellers)
+  collaborators.forEach((collab) => {
+    const { isToday, display } = checkIsBirthdayToday(collab.birth_date)
+    if (isToday && collab.name?.trim()) {
+      todayBirthdays.push({
+        id: `collab_${collab.id}`,
+        name: collab.name.trim(),
+        type: 'collaborator',
+        sectorOrRole: 'Colaboradores',
+        dateDisplay: display,
+      })
+    }
+  })
 
   // Cálculos de resumo
   const totalClients = clients.length
@@ -190,6 +294,89 @@ export default function Painel() {
           MRT Busmar — Solução em Corte e Dobra
         </h1>
       </div>
+
+      {/* BLOCO: Aniversariantes do dia */}
+      <DraggableWidget
+        id="widget_aniversariantes_dia"
+        title="Aniversariantes do Dia"
+        disabled={isMobile}
+        position={positions['widget_aniversariantes_dia']}
+        onPositionChange={updatePosition}
+        onResetModule={resetModule}
+        minWidth={280}
+        minHeight={180}
+      >
+        <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3 pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+              <div className="flex items-center gap-2.5">
+                <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center">
+                  <Cake className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                    Aniversariantes do Dia
+                  </h3>
+                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                    Contatos de clientes e colaboradores que comemoram aniversário hoje
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F] bg-[#EDF4E9] dark:bg-[#253022] px-3 py-1 rounded-full border border-[#8FB887]/30 shrink-0">
+                {todayBirthdays.length}{' '}
+                {todayBirthdays.length === 1 ? 'comemoração' : 'comemorações'}
+              </span>
+            </div>
+
+            {todayBirthdays.length === 0 ? (
+              <div className="py-6 text-center bg-[#F9FCF8] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
+                <Cake className="h-7 w-7 text-[#8FB887] dark:text-[#5B8C51] mx-auto mb-1.5 opacity-70" />
+                <p className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F]">
+                  Nenhum aniversariante hoje
+                </p>
+                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                  Não há contatos cadastrados ou colaboradores celebrando aniversário nesta data.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {todayBirthdays.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3 hover:border-[#8FB887] transition-all"
+                  >
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      <div className="h-8 w-8 rounded-xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center shrink-0">
+                        <Cake className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          {b.name}
+                        </p>
+                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                          {b.type === 'collaborator' ? (
+                            <span className="font-medium text-[#3F6B37] dark:text-[#9AD88F]">
+                              {b.sectorOrRole}
+                            </span>
+                          ) : (
+                            <>
+                              <span>{b.sectorOrRole}</span>
+                              {b.companyName && <span> · {b.companyName}</span>}
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-bold text-[#5B8C51] dark:text-[#9AD88F] bg-[#EDF4E9] dark:bg-[#253022] px-2 py-0.5 rounded-lg border border-[#8FB887]/30 shrink-0 font-mono">
+                      {b.dateDisplay}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </DraggableWidget>
 
       {/* Cards de Resumo (4 colunas desktop, 1 coluna mobile) — Módulos Flutuantes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
