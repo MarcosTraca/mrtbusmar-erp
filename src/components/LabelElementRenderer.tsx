@@ -95,6 +95,8 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
             : `${element.fontSize || 10}pt`,
           fontFamily: element.fontFamily || 'Arial, sans-serif',
           fontWeight: element.fontWeight || 'normal',
+          fontStyle: element.fontStyle || 'normal',
+          textDecoration: element.textDecoration || 'none',
           textAlign: element.textAlign || 'left',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',

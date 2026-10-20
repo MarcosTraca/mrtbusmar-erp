@@ -11,8 +11,10 @@ export interface LabelElement {
   content: string
   // Opções para texto
   fontSize?: number // em pt ou mm
-  fontFamily?: 'Arial' | 'Courier New' | 'Times New Roman' | 'sans-serif' | 'monospace'
+  fontFamily?: string
   fontWeight?: 'normal' | 'bold'
+  fontStyle?: 'normal' | 'italic'
+  textDecoration?: 'none' | 'underline'
   textAlign?: 'left' | 'center' | 'right'
   borderWidth_px?: number
   borderColor?: string
