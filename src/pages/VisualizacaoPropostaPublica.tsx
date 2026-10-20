@@ -445,17 +445,23 @@ export default function VisualizacaoPropostaPublica() {
             {proposal.client_response && (
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
-                  proposal.client_response === 'Aprovado'
+                  proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
                     : 'bg-[#FDF0EE] text-[#C76A5A] border-[#F6C6C0]'
                 }`}
               >
-                {proposal.client_response === 'Aprovado' ? (
+                {proposal.client_response === 'Aprovado' ||
+                proposal.client_response === 'Aprovada' ? (
                   <CheckCircle className="h-3.5 w-3.5 stroke-[2.5]" />
                 ) : (
                   <XCircle className="h-3.5 w-3.5 stroke-[2.5]" />
                 )}
-                Resposta registrada: {proposal.client_response}
+                Resposta registrada:{' '}
+                {proposal.client_response === 'Aprovado'
+                  ? 'Aprovada'
+                  : proposal.client_response === 'Não Aprovado'
+                    ? 'Não Aprovada'
+                    : proposal.client_response}
               </span>
             )}
           </div>
@@ -557,14 +563,15 @@ export default function VisualizacaoPropostaPublica() {
             /* Estado já respondido */
             <div
               className={`p-4 rounded-2xl border ${
-                proposal.client_response === 'Aprovado'
+                proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
                   ? 'bg-[#F4F9F2] border-[#C8E6C9]'
                   : 'bg-[#FFF8F7] border-[#FFCDD2]'
               } space-y-2`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#22301E]">
-                  {proposal.client_response === 'Aprovado' ? (
+                  {proposal.client_response === 'Aprovado' ||
+                  proposal.client_response === 'Aprovada' ? (
                     <>
                       <CheckCircle className="h-4 w-4 text-[#2E7D32]" />
                       <span className="text-[#2E7D32]">Proposta aprovada por você</span>
@@ -591,22 +598,26 @@ export default function VisualizacaoPropostaPublica() {
                 )}
               </div>
 
-              {proposal.client_response === 'Aprovado' && proposal.ref_order_number && (
-                <p className="text-xs text-[#2E7D32] font-medium">
-                  Ordem de Serviço vinculada gerada:{' '}
-                  <span className="font-bold font-mono">{proposal.ref_order_number}</span>. Nossa
-                  produção já foi acionada.
-                </p>
-              )}
+              {(proposal.client_response === 'Aprovado' ||
+                proposal.client_response === 'Aprovada') &&
+                proposal.ref_order_number && (
+                  <p className="text-xs text-[#2E7D32] font-medium">
+                    Ordem de Serviço vinculada gerada:{' '}
+                    <span className="font-bold font-mono">{proposal.ref_order_number}</span>. Nossa
+                    produção já foi acionada.
+                  </p>
+                )}
 
-              {proposal.client_response === 'Não Aprovado' && proposal.rejection_reason && (
-                <div className="pt-2 border-t border-[#F6C6C0]/50 text-xs text-[#22301E]">
-                  <span className="font-bold text-[#C76A5A] block text-[11px] uppercase tracking-wider">
-                    Motivo registrado:
-                  </span>
-                  <p className="italic text-[#445240] mt-0.5">"{proposal.rejection_reason}"</p>
-                </div>
-              )}
+              {(proposal.client_response === 'Não Aprovado' ||
+                proposal.client_response === 'Não Aprovada') &&
+                proposal.rejection_reason && (
+                  <div className="pt-2 border-t border-[#F6C6C0]/50 text-xs text-[#22301E]">
+                    <span className="font-bold text-[#C76A5A] block text-[11px] uppercase tracking-wider">
+                      Motivo registrado:
+                    </span>
+                    <p className="italic text-[#445240] mt-0.5">"{proposal.rejection_reason}"</p>
+                  </div>
+                )}
             </div>
           )}
         </div>

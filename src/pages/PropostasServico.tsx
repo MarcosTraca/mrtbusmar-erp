@@ -705,10 +705,9 @@ export default function PropostasServico() {
             <SelectContent className="rounded-xl border-[#DCE8D6]">
               <SelectItem value="all">Todos os Status Comerciais</SelectItem>
               {commercialStatuses.map((cs) => {
-                const label = cs.name.toLowerCase() === 'aceita' ? 'Aprovado' : cs.name
                 return (
                   <SelectItem key={cs.id} value={cs.name}>
-                    {label}
+                    {cs.name}
                   </SelectItem>
                 )
               })}

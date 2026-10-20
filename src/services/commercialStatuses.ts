@@ -13,6 +13,78 @@ export interface CommercialStatusModel {
 
 export type CommercialStatusInput = Partial<CommercialStatusModel>
 
+/**
+ * 7 Status Comerciais Canônicos oficiais do projeto MRT Busmar:
+ * Em Digitação, Enviada, Lida, Aprovada, Não Aprovada, Vencida, Cancelada
+ */
+export const CANONICAL_COMMERCIAL_STATUSES = [
+  'Em Digitação',
+  'Enviada',
+  'Lida',
+  'Aprovada',
+  'Não Aprovada',
+  'Vencida',
+  'Cancelada',
+] as const
+
+export type CanonicalCommercialStatus = (typeof CANONICAL_COMMERCIAL_STATUSES)[number]
+
+/**
+ * Normaliza qualquer valor antigo/variante para o nome canônico correspondente:
+ * - "Aprovado" -> "Aprovada"
+ * - "Não Aprovado" / "Recusada" / "Recusado" -> "Não Aprovada"
+ * - "Em Elaboração" -> "Em Digitação"
+ * - "Enviada aguardando aprovação" -> "Enviada"
+ * - "Vencido" -> "Vencida"
+ * - "Cancelado" -> "Cancelada"
+ */
+export function normalizeCommercialStatusName(raw?: string | null): string {
+  if (!raw || !raw.trim()) return 'Em Digitação'
+  const trimmed = raw.trim()
+  const lower = trimmed.toLowerCase()
+
+  if (lower === 'aprovado' || lower === 'aprovada' || lower === 'aceita') {
+    return 'Aprovada'
+  }
+  if (
+    lower === 'não aprovado' ||
+    lower === 'não aprovada' ||
+    lower === 'nao aprovado' ||
+    lower === 'nao aprovada' ||
+    lower === 'recusada' ||
+    lower === 'recusado'
+  ) {
+    return 'Não Aprovada'
+  }
+  if (
+    lower === 'em elaboração' ||
+    lower === 'em elaboracao' ||
+    lower === 'em digitação' ||
+    lower === 'em digitacao' ||
+    lower === 'rascunho'
+  ) {
+    return 'Em Digitação'
+  }
+  if (
+    lower === 'enviada aguardando aprovação' ||
+    lower === 'enviada aguardando aprovacao' ||
+    lower === 'enviada'
+  ) {
+    return 'Enviada'
+  }
+  if (lower === 'lida' || lower === 'lido') {
+    return 'Lida'
+  }
+  if (lower === 'vencido' || lower === 'vencida') {
+    return 'Vencida'
+  }
+  if (lower === 'cancelado' || lower === 'cancelada') {
+    return 'Cancelada'
+  }
+
+  return trimmed
+}
+
 export const COMMERCIAL_STATUS_PALETTE: Record<
   string,
   {
@@ -60,9 +132,9 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     bg: '#EEF2FF',
     border: '#C7D2FE',
     text: '#4338CA',
-    hex: '#4F46E5',
-    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-300 font-semibold',
-    selectClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
+    hex: '#0D9488',
+    badgeClass: 'bg-teal-100 text-teal-800 border-teal-300 font-semibold',
+    selectClass: 'bg-teal-50 border-teal-300 text-teal-900',
   },
   aprovada: {
     bg: '#ECFDF5',
@@ -239,12 +311,7 @@ export function resolveCommercialStatus(proposal: {
   issue_date?: string
   notes?: string
 }): string {
-  let current = (proposal.commercial_status || 'Em Digitação').trim()
-  // Normalização de nomenclaturas legadas
-  if (current === 'Em Elaboração') current = 'Em Digitação'
-  if (current === 'Enviada aguardando aprovação') current = 'Enviada'
-  if (current === 'Aprovado') current = 'Aprovada'
-  if (current === 'Não Aprovado' || current === 'Recusada') current = 'Não Aprovada'
+  const current = normalizeCommercialStatusName(proposal.commercial_status || 'Em Digitação')
 
   const { isExpired } = isProposalExpiredBusinessDays(proposal)
   if (isExpired) {
@@ -324,7 +391,39 @@ export async function getCommercialStatuses(search?: string): Promise<Commercial
   if (search && search.trim()) {
     options.filter = `name ~ "${search.trim()}" || description ~ "${search.trim()}"`
   }
-  return await pb.collection('commercial_statuses').getFullList<CommercialStatusModel>(options)
+  const list = await pb
+    .collection('commercial_statuses')
+    .getFullList<CommercialStatusModel>(options)
+
+  // Filtra e deduplica em memória contra registros legados não canônicos ("Aprovado", "Não Aprovado", "Recusada")
+  // Garantindo que a lista sempre reflita apenas os 7 status canônicos
+  const seen = new Set<string>()
+  const sanitized: CommercialStatusModel[] = []
+
+  for (const item of list) {
+    const canonical = normalizeCommercialStatusName(item.name)
+    // Se o item tiver nome exatamente legado já mapeado e o canônico já está na lista ou é outro, unifica
+    if (
+      [
+        'Aprovado',
+        'Não Aprovado',
+        'Recusada',
+        'Em Elaboração',
+        'Enviada aguardando aprovação',
+      ].includes(item.name)
+    ) {
+      continue
+    }
+    if (!seen.has(canonical.toLowerCase())) {
+      seen.add(canonical.toLowerCase())
+      sanitized.push({
+        ...item,
+        name: canonical,
+      })
+    }
+  }
+
+  return sanitized.length > 0 ? sanitized : list
 }
 
 export async function getCommercialStatusById(id: string): Promise<CommercialStatusModel> {

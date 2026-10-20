@@ -123,6 +123,7 @@ import {
   resolveCommercialStatus,
   isApprovedCommercialStatus,
   isFinalCommercialStatus,
+  normalizeCommercialStatusName,
 } from '@/services/commercialStatuses'
 import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
 import {
@@ -695,7 +696,9 @@ export default function PropostaForm() {
             setValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : in10Days)
             setServiceType(prop.service_type || 'Corte a Laser')
             setStatus(prop.status || 'rascunho')
-            setCommercialStatus(prop.commercial_status || 'Em Digitação')
+            setCommercialStatus(
+              normalizeCommercialStatusName(prop.commercial_status) || 'Em Digitação',
+            )
             setPaymentTerm(prop.payment_term || (deps?.pms[0]?.name ?? 'À vista'))
             setAuthorizationStatus(prop.authorization_status || 'Autorizado à Vista')
             if (typeof prop.show_installments_on_print === 'boolean') {
@@ -3121,20 +3124,31 @@ export default function PropostaForm() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {commercialStatusesList.map((cs) => {
-                          const itemStyle = getCommercialStatusStyle(cs.name)
-                          return (
-                            <SelectItem key={cs.id} value={cs.name} className="text-xs">
-                              <span className="flex items-center gap-2">
-                                <span
-                                  className="h-2.5 w-2.5 rounded-full inline-block shrink-0 shadow-xs"
-                                  style={{ backgroundColor: cs.color || itemStyle.hex }}
-                                />
-                                <span className="font-medium">{cs.name}</span>
-                              </span>
-                            </SelectItem>
-                          )
-                        })}
+                        {(() => {
+                          // Garante unicidade dos 7 status canônicos no select
+                          const seenNames = new Set<string>()
+                          const filtered = commercialStatusesList.filter((cs) => {
+                            const canonical = normalizeCommercialStatusName(cs.name)
+                            if (seenNames.has(canonical.toLowerCase())) return false
+                            seenNames.add(canonical.toLowerCase())
+                            return true
+                          })
+                          return filtered.map((cs) => {
+                            const canonicalName = normalizeCommercialStatusName(cs.name)
+                            const itemStyle = getCommercialStatusStyle(canonicalName)
+                            return (
+                              <SelectItem key={cs.id} value={canonicalName} className="text-xs">
+                                <span className="flex items-center gap-2">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full inline-block shrink-0 shadow-xs"
+                                    style={{ backgroundColor: cs.color || itemStyle.hex }}
+                                  />
+                                  <span className="font-medium">{canonicalName}</span>
+                                </span>
+                              </SelectItem>
+                            )
+                          })
+                        })()}
                         {commercialStatusesList.length === 0 && (
                           <SelectItem value="Em Digitação">Em Digitação</SelectItem>
                         )}

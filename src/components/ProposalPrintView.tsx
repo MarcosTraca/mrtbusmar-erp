@@ -682,14 +682,14 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         {proposal.client_response && (
           <div
             className={`mb-3 text-[10.5px] p-2 rounded-lg border break-inside-avoid ${
-              proposal.client_response === 'Aprovado'
+              proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
                 ? 'bg-green-50/70 border-green-300 text-green-900'
                 : 'bg-red-50/70 border-red-300 text-red-900'
             }`}
           >
             <div className="flex items-center justify-between">
               <strong className="block uppercase text-[9.5px] font-bold tracking-wider">
-                {proposal.client_response === 'Aprovado'
+                {proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada'
                   ? proposal.client_response_channel
                     ? `✓ Autorizado por ${proposal.client_response_channel}`
                     : '✓ Proposta Aprovada pelo Cliente'
@@ -697,7 +697,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               </strong>
               {proposal.client_response_date && (
                 <span className="text-[9.5px] opacity-75">
-                  {proposal.client_response === 'Aprovado' && proposal.client_response_channel
+                  {(proposal.client_response === 'Aprovado' ||
+                    proposal.client_response === 'Aprovada') &&
+                  proposal.client_response_channel
                     ? `em ${new Date(proposal.client_response_date).toLocaleDateString('pt-BR')} às ${new Date(proposal.client_response_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
                     : new Date(proposal.client_response_date).toLocaleString('pt-BR', {
                         day: '2-digit',
@@ -709,15 +711,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                 </span>
               )}
             </div>
-            {proposal.client_response === 'Não Aprovado' && proposal.rejection_reason && (
-              <p className="mt-1 italic text-gray-800 font-medium">"{proposal.rejection_reason}"</p>
-            )}
-            {proposal.client_response === 'Aprovado' && proposal.ref_order_number && (
-              <p className="mt-0.5 text-green-800 text-[9.5px]">
-                Ordem de Serviço gerada:{' '}
-                <strong className="font-mono">{proposal.ref_order_number}</strong>
-              </p>
-            )}
+            {(proposal.client_response === 'Não Aprovado' ||
+              proposal.client_response === 'Não Aprovada') &&
+              proposal.rejection_reason && (
+                <p className="mt-1 italic text-gray-800 font-medium">
+                  "{proposal.rejection_reason}"
+                </p>
+              )}
+            {(proposal.client_response === 'Aprovado' || proposal.client_response === 'Aprovada') &&
+              proposal.ref_order_number && (
+                <p className="mt-0.5 text-green-800 text-[9.5px]">
+                  Ordem de Serviço gerada:{' '}
+                  <strong className="font-mono">{proposal.ref_order_number}</strong>
+                </p>
+              )}
           </div>
         )}
 

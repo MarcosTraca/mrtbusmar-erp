@@ -607,9 +607,12 @@ export async function createServiceProposal(
     payload.value_composition = JSON.stringify(payload.value_composition)
   }
 
-  // Garante status comercial default "Em Digitação" se não informado
+  // Garante status comercial normalizado para um dos 7 canônicos
   if (!payload.commercial_status || !payload.commercial_status.trim()) {
     payload.commercial_status = 'Em Digitação'
+  } else {
+    const { normalizeCommercialStatusName } = await import('./commercialStatuses')
+    payload.commercial_status = normalizeCommercialStatusName(payload.commercial_status)
   }
 
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
@@ -662,6 +665,11 @@ export async function updateServiceProposal(
   }
   if (payload.value_composition && typeof payload.value_composition !== 'string') {
     payload.value_composition = JSON.stringify(payload.value_composition)
+  }
+
+  if (payload.commercial_status) {
+    const { normalizeCommercialStatusName } = await import('./commercialStatuses')
+    payload.commercial_status = normalizeCommercialStatusName(payload.commercial_status)
   }
 
   const updated = await pb
