@@ -29,6 +29,9 @@ import {
   Download,
   Send,
   Clock,
+  ShoppingBag,
+  Calendar,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1190,7 +1193,7 @@ export default function ClienteForm() {
     const effectiveFinanceEmail = financeContact.email?.trim() || financeEmail.trim()
     const effectiveFinancePhone = financeContact.phone?.trim() || financePhone.trim()
 
-    const primaryCompany = companyContactsList[0] || {}
+    const primaryCompany: Partial<ClientContactPerson> = companyContactsList[0] || {}
     const effectiveCompanyEmail = primaryCompany.email?.trim() || email.trim()
     const effectiveCompanyPhone = primaryCompany.phone?.trim() || phone.trim()
     const effectiveCompanyWhatsapp = primaryCompany.whatsapp?.trim() || whatsapp.trim()
@@ -1476,10 +1479,7 @@ export default function ClienteForm() {
 
       {/* BANNER DE SEMÁFORO NO TOPO DA FICHA */}
       {(() => {
-        const isDebtBlocked =
-          creditStatus === 'bloqueado' ||
-          creditStatus === 'bloqueado_debito' ||
-          debtSummary.hasDebts
+        const isDebtBlocked = creditStatus === 'bloqueado' || debtSummary.hasDebts
         const isUnderAnalysis =
           !isDebtBlocked &&
           (creditStatus === 'em_analise' ||
@@ -2076,9 +2076,10 @@ export default function ClienteForm() {
                             ? `PS nº ${prop.proposal_number}`
                             : 'Sem nº'
                       const isApproved =
-                        prop.status === 'aprovada' ||
-                        prop.status === 'aprovado' ||
-                        prop.commercial_status_canonical === 'Aprovada'
+                        prop.status === 'aceita' ||
+                        (prop.commercial_status &&
+                          prop.commercial_status.trim().toLowerCase().startsWith('aprovad')) ||
+                        (prop as any).commercial_status_canonical === 'Aprovada'
                       const issueFormatted = prop.issue_date
                         ? formatDate2Digits(prop.issue_date)
                         : prop.created
