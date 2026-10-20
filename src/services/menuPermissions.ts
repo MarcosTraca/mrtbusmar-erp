@@ -170,7 +170,7 @@ export const APP_MENUS = [
   { key: 'itens', name: 'Produtos e Serviços (Catálogo / Estoque)', path: '/itens' },
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
-  { key: 'dizeres', name: 'Dizeres dos Documentos', path: '/dizeres' },
+  { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
@@ -196,7 +196,7 @@ export const APP_MENUS = [
   { key: 'formas_pagamento', name: 'Formas de Pagamento (Sistema)', path: '/formas-pagamento' },
   { key: 'bancos', name: 'Cadastro de Bancos (Sistema)', path: '/bancos' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
-  { key: 'dizeres', name: 'Dizeres dos Documentos (Sistema)', path: '/dizeres' },
+  { key: 'dizeres', name: 'Notas do Sistema (Sistema)', path: '/dizeres' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
 ] as const
 

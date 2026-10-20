@@ -202,7 +202,7 @@ export default function Layout() {
       icon: MessageSquare,
     },
     { key: 'minha_empresa', name: 'Minha Empresa', path: '/minha-empresa', icon: Building2 },
-    { key: 'dizeres', name: 'Dizeres', path: '/dizeres', icon: MessageSquareQuote },
+    { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres', icon: MessageSquareQuote },
     {
       key: 'alteracoes_sistema',
       name: 'Alterações do Sistema',
@@ -253,7 +253,7 @@ export default function Layout() {
     if (path.startsWith('/movimentacoes')) return 'Movimentações de Estoque & Atendimento'
     if (path.startsWith('/busca')) return 'Busca & Filtros Globais'
     if (path.startsWith('/minha-empresa')) return 'Minha Empresa'
-    if (path.startsWith('/dizeres')) return 'Dizeres dos Documentos'
+    if (path.startsWith('/dizeres')) return 'Notas do Sistema'
     if (path.startsWith('/grupos')) return 'Grupos de Colaboradores'
     if (path.startsWith('/webdesk')) return 'Webchat MRT — Central de Chamadas Internas'
     if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
@@ -983,7 +983,7 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.151</p>
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.152</p>
           </footer>
         </div>
       </div>
