@@ -260,7 +260,7 @@ export default function PropostaForm() {
   const [validUntil, setValidUntil] = useState('')
   const [serviceType, setServiceType] = useState('Corte a Laser')
   const [status, setStatus] = useState<ServiceProposalStatus>('rascunho')
-  const [commercialStatus, setCommercialStatus] = useState('Em Elaboração')
+  const [commercialStatus, setCommercialStatus] = useState('Em Digitação')
   const [authorizationStatus, setAuthorizationStatus] = useState('Autorizado à Vista')
 
   // Se a proposta estiver cancelada, ela é estritamente somente-leitura
@@ -695,7 +695,7 @@ export default function PropostaForm() {
             setValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : in10Days)
             setServiceType(prop.service_type || 'Corte a Laser')
             setStatus(prop.status || 'rascunho')
-            setCommercialStatus(prop.commercial_status || 'Em Elaboração')
+            setCommercialStatus(prop.commercial_status || 'Em Digitação')
             setPaymentTerm(prop.payment_term || (deps?.pms[0]?.name ?? 'À vista'))
             setAuthorizationStatus(prop.authorization_status || 'Autorizado à Vista')
             if (typeof prop.show_installments_on_print === 'boolean') {
@@ -849,7 +849,7 @@ export default function PropostaForm() {
         setExecutionDeadline('02 a 04 dias úteis')
         setServiceType('Corte a Laser')
         setStatus('rascunho')
-        setCommercialStatus('Em Elaboração')
+        setCommercialStatus('Em Digitação')
         setAuthorizationStatus('Autorizado à Vista')
         setInvoiceType('')
         setInvoiceNotes('')
@@ -1464,7 +1464,7 @@ export default function PropostaForm() {
         proposal_year: nextNum.year,
         client: clientId,
         status: 'rascunho',
-        commercial_status: 'Em Elaboração',
+        commercial_status: 'Em Digitação',
         service_type: serviceType,
         ref_order_number: '',
         execution_deadline: executionDeadline,
@@ -2846,7 +2846,7 @@ export default function PropostaForm() {
         </div>
       </div>
 
-      {/* BANNER DE RESPOSTA DO CLIENTE (APROVADO / NÃO APROVADO COM MOTIVO) */}
+      {/* BANNER DE RESPOSTA DO CLIENTE */}
       {proposalRecord?.client_response && (
         <div
           className={`rounded-3xl p-5 border print:hidden shadow-xs ${
@@ -2856,33 +2856,26 @@ export default function PropostaForm() {
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-black/5 pb-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-[#22301E]">
-                {proposalRecord.client_response === 'Aprovado'
-                  ? proposalRecord.client_response_channel
-                    ? `✅ Autorizado por ${proposalRecord.client_response_channel}`
-                    : '✅ Proposta Aprovada pelo Cliente'
-                  : '❌ Proposta Não Aprovada pelo Cliente'}
+                Resposta registrada pelo cliente
               </span>
-              <span className="text-[11px] font-semibold text-[#6E7A68]">
-                (resposta gravada no link público)
-              </span>
+              {proposalRecord.client_response_channel && (
+                <span className="text-xs font-medium text-[#4D5A47]">
+                  via {proposalRecord.client_response_channel}
+                </span>
+              )}
+              <span className="text-[11px] font-semibold text-[#6E7A68]">(link público)</span>
             </div>
             {proposalRecord.client_response_date && (
               <span className="text-xs text-[#6E7A68]">
-                {proposalRecord.client_response === 'Aprovado' &&
-                proposalRecord.client_response_channel
-                  ? `em ${new Date(proposalRecord.client_response_date).toLocaleDateString('pt-BR')} às ${new Date(proposalRecord.client_response_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-                  : `Respondido em: ${new Date(proposalRecord.client_response_date).toLocaleString(
-                      'pt-BR',
-                      {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      },
-                    )}`}
+                {new Date(proposalRecord.client_response_date).toLocaleString('pt-BR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </span>
             )}
           </div>
@@ -3147,7 +3140,7 @@ export default function PropostaForm() {
                           )
                         })}
                         {commercialStatusesList.length === 0 && (
-                          <SelectItem value="Em Elaboração">Em Elaboração</SelectItem>
+                          <SelectItem value="Em Digitação">Em Digitação</SelectItem>
                         )}
                       </SelectContent>
                     </Select>

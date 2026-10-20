@@ -607,10 +607,14 @@ export async function createServiceProposal(
     payload.value_composition = JSON.stringify(payload.value_composition)
   }
 
+  // Garante status comercial default "Em Digitação" se não informado
+  if (!payload.commercial_status || !payload.commercial_status.trim()) {
+    payload.commercial_status = 'Em Digitação'
+  }
+
   const created = await pb.collection('service_proposals').create<ServiceProposalModel>(payload, {
     expand: 'client',
   })
-
   return {
     ...created,
     items: parseProposalItems(created.items),
