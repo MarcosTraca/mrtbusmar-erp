@@ -21,6 +21,14 @@ import {
   RefreshCw,
   Maximize2,
   X,
+  Upload,
+  Download,
+  FileUp,
+  FileDown,
+  Layers,
+  ArrowUp,
+  ArrowDown,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -179,6 +187,21 @@ export default function Etiquetas() {
   const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
   const dragStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
 
+  // Estados para importação de imagem como base da etiqueta
+  const [isImportImageModalOpen, setIsImportImageModalOpen] = useState(false)
+  const [pendingBaseImageData, setPendingBaseImageData] = useState<{
+    dataUrl: string
+    fileName: string
+    imgWidth: number
+    imgHeight: number
+  } | null>(null)
+  const [importPresetChoice, setImportPresetChoice] = useState<string>('50x25')
+  const [customImportWidth, setCustomImportWidth] = useState<number>(50)
+  const [customImportHeight, setCustomImportHeight] = useState<number>(25)
+  const [importClearOtherElements, setImportClearOtherElements] = useState<boolean>(false)
+  const fileInputImageRef = useRef<HTMLInputElement | null>(null)
+  const fileInputJsonRef = useRef<HTMLInputElement | null>(null)
+
   // Carregar produtos e templates ao abrir a tela
   useEffect(() => {
     loadTemplates()
@@ -302,6 +325,54 @@ export default function Etiquetas() {
     setSelectedElementId(duplicated.id)
   }
 
+  // Mover ordem de camada (trazer para frente / enviar para trás)
+  const handleMoveLayer = (id: string, direction: 'up' | 'down') => {
+    setElements((prev) => {
+      const idx = prev.findIndex((el) => el.id === id)
+      if (idx === -1) return prev
+      const newArr = [...prev]
+      if (direction === 'down' && idx > 0) {
+        // Enviar para trás (fundo)
+        const [item] = newArr.splice(idx, 1)
+        newArr.splice(idx - 1, 0, item)
+      } else if (direction === 'up' && idx < newArr.length - 1) {
+        // Trazer para frente (topo)
+        const [item] = newArr.splice(idx, 1)
+        newArr.splice(idx + 1, 0, item)
+      }
+      return newArr
+    })
+  }
+
+  // Ajustar elemento de imagem para preencher toda a área útil da etiqueta
+  const handleFitImageToLabel = (elId: string) => {
+    const usableWidth = Math.max(
+      1,
+      config.width_mm - (config.marginLeft_mm || 0) - (config.marginRight_mm || 0),
+    )
+    const usableHeight = Math.max(
+      1,
+      config.height_mm - (config.marginTop_mm || 0) - (config.marginBottom_mm || 0),
+    )
+    setElements((prev) =>
+      prev.map((el) =>
+        el.id === elId
+          ? {
+              ...el,
+              x_mm: 0,
+              y_mm: 0,
+              width_mm: usableWidth,
+              height_mm: usableHeight,
+            }
+          : el,
+      ),
+    )
+    toast({
+      title: 'Ajustado à etiqueta',
+      description: `Imagem redimensionada para ocupar a área útil (${usableWidth}x${usableHeight}mm).`,
+    })
+  }
+
   // Atualizar elemento selecionado
   const updateSelectedElement = (fields: Partial<LabelElement>) => {
     if (!selectedElementId) return
@@ -310,16 +381,27 @@ export default function Etiquetas() {
     )
   }
 
-  // Upload de imagem do computador para elemento image
+  // Upload de imagem do computador para elemento image (inserção pontual)
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
+    // Limite amigável de ~2.5MB para evitar peso excessivo no JSON
+    if (file.size > 2.5 * 1024 * 1024) {
+      toast({
+        title: 'Arquivo muito grande',
+        description: 'Por favor, selecione uma imagem de até 2.5MB.',
+        variant: 'destructive',
+      })
+      e.target.value = ''
+      return
+    }
+
     const reader = new FileReader()
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string
-      if (selectedElement) {
-        updateSelectedElement({ imageData: dataUrl })
+      if (selectedElement && selectedElement.type === 'image') {
+        updateSelectedElement({ imageData: dataUrl, content: file.name })
       } else {
         // Cria elemento de imagem
         const newId = `el_${Date.now()}`
@@ -340,8 +422,249 @@ export default function Etiquetas() {
         title: 'Imagem carregada',
         description: 'A imagem foi incluída na etiqueta com sucesso.',
       })
+      e.target.value = ''
     }
     reader.readAsDataURL(file)
+  }
+
+  // 1. IMPORTAR IMAGEM COMO BASE DA ETIQUETA (arte pronta em arquivo)
+  const handleSelectBaseImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (file.size > 2.5 * 1024 * 1024) {
+      toast({
+        title: 'Arquivo de imagem acima de 2.5MB',
+        description:
+          'Recomendamos imagens de até ~2MB para melhor desempenho de salvamento e renderização térmica.',
+        variant: 'destructive',
+      })
+      e.target.value = ''
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result as string
+      // Carregar a imagem para inspecionar proporções nativas
+      const img = new Image()
+      img.onload = () => {
+        setPendingBaseImageData({
+          dataUrl,
+          fileName: file.name,
+          imgWidth: img.width,
+          imgHeight: img.height,
+        })
+        // Sugere tamanho compatível ou o tamanho atual da etiqueta
+        const currentMatch = PRESETS.find(
+          (p) => p.width === config.width_mm && p.height === config.height_mm,
+        )
+        if (currentMatch) {
+          setImportPresetChoice(`${currentMatch.width}x${currentMatch.height}`)
+        } else {
+          setImportPresetChoice('custom')
+          setCustomImportWidth(config.width_mm)
+          setCustomImportHeight(config.height_mm)
+        }
+        setIsImportImageModalOpen(true)
+      }
+      img.src = dataUrl
+      e.target.value = ''
+    }
+    reader.readAsDataURL(file)
+  }
+
+  // Confirmação da importação da arte base como elemento de fundo
+  const handleConfirmBaseImageImport = () => {
+    if (!pendingBaseImageData) return
+
+    let finalWidth = config.width_mm
+    let finalHeight = config.height_mm
+
+    if (importPresetChoice === 'custom') {
+      finalWidth = Math.max(10, customImportWidth)
+      finalHeight = Math.max(10, customImportHeight)
+    } else {
+      const presetFound = PRESETS.find((p) => `${p.width}x${p.height}` === importPresetChoice)
+      if (presetFound) {
+        finalWidth = presetFound.width
+        finalHeight = presetFound.height
+      }
+    }
+
+    // Atualiza o tamanho da etiqueta
+    setConfig((prev) => ({
+      ...prev,
+      width_mm: finalWidth,
+      height_mm: finalHeight,
+    }))
+
+    // Área útil respeitando margens
+    const leftMargin = config.marginLeft_mm || 0
+    const topMargin = config.marginTop_mm || 0
+    const rightMargin = config.marginRight_mm || 0
+    const bottomMargin = config.marginBottom_mm || 0
+
+    const usableWidth = Math.max(1, finalWidth - leftMargin - rightMargin)
+    const usableHeight = Math.max(1, finalHeight - topMargin - bottomMargin)
+
+    const baseElementId = `base_img_${Date.now()}`
+    const baseElement: LabelElement = {
+      id: baseElementId,
+      type: 'image',
+      x_mm: 0,
+      y_mm: 0,
+      width_mm: usableWidth,
+      height_mm: usableHeight,
+      content: `Base: ${pendingBaseImageData.fileName}`,
+      imageData: pendingBaseImageData.dataUrl,
+    }
+
+    if (importClearOtherElements) {
+      // Começa limpo só com a imagem base e adiciona sugestões úteis
+      setElements([baseElement])
+    } else {
+      // Inserir no início do array para ficar no fundo (atrás dos textos e códigos)
+      setElements((prev) => [baseElement, ...prev])
+    }
+
+    setSelectedElementId(baseElementId)
+    setIsImportImageModalOpen(false)
+    setPendingBaseImageData(null)
+
+    toast({
+      title: 'Etiqueta pronta importada!',
+      description: `Imagem inserida como base (${finalWidth}x${finalHeight}mm). Agora você pode sobrepor códigos de barra, QR Code e textos.`,
+    })
+  }
+
+  // 2. EXPORTAR MODELO SALVO (.json)
+  const handleExportTemplateJson = (tpl?: LabelTemplateModel) => {
+    try {
+      const templateToExport = tpl
+        ? {
+            name: tpl.name,
+            width_mm: tpl.width_mm,
+            height_mm: tpl.height_mm,
+            elements: tpl.elements,
+            config: tpl.config || {},
+            exportedAt: new Date().toISOString(),
+            app: 'MRT Busmar',
+            version: '0.0.165',
+          }
+        : {
+            name: templateNameInput.trim() || `Modelo ${config.width_mm}x${config.height_mm}`,
+            width_mm: config.width_mm,
+            height_mm: config.height_mm,
+            elements,
+            config,
+            exportedAt: new Date().toISOString(),
+            app: 'MRT Busmar',
+            version: '0.0.165',
+          }
+
+      const jsonStr = JSON.stringify(templateToExport, null, 2)
+      const blob = new Blob([jsonStr], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const sanitizedName = (templateToExport.name || 'modelo_etiqueta')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `etiqueta_${sanitizedName}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+
+      toast({
+        title: 'Modelo exportado',
+        description: `Arquivo .json de "${templateToExport.name}" baixado com sucesso.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao exportar modelo',
+        description: err?.message || 'Falha ao gerar arquivo .json.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // 2. IMPORTAR MODELO (.json)
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = async (event) => {
+      try {
+        const text = event.target?.result as string
+        const parsed = JSON.parse(text)
+
+        if (!parsed || (!parsed.elements && !parsed.width_mm)) {
+          throw new Error('Arquivo JSON inválido. Formato não reconhecido como modelo de etiqueta.')
+        }
+
+        const importedName = parsed.name ? String(parsed.name).trim() : 'Modelo Importado'
+        const existingNames = templates.map((t) => t.name.toLowerCase())
+        const finalName = existingNames.includes(importedName.toLowerCase())
+          ? `${importedName} (importado)`
+          : importedName
+
+        const width = Number(parsed.width_mm) || 50
+        const height = Number(parsed.height_mm) || 25
+        const rawElements = Array.isArray(parsed.elements) ? parsed.elements : []
+        const parsedConfig = parsed.config && typeof parsed.config === 'object' ? parsed.config : {}
+
+        // Cria o modelo no PocketBase
+        const created = await createLabelTemplate({
+          name: finalName,
+          width_mm: width,
+          height_mm: height,
+          elements: rawElements,
+          config: {
+            width_mm: width,
+            height_mm: height,
+            marginTop_mm: parsedConfig.marginTop_mm ?? 1,
+            marginBottom_mm: parsedConfig.marginBottom_mm ?? 1,
+            marginLeft_mm: parsedConfig.marginLeft_mm ?? 1,
+            marginRight_mm: parsedConfig.marginRight_mm ?? 1,
+            rotation: parsedConfig.rotation ?? 0,
+            copies: parsedConfig.copies ?? 1,
+          },
+        })
+
+        // Aplica o modelo importado imediatamente no editor
+        setActiveTemplateId(created.id)
+        setTemplateNameInput(created.name)
+        setConfig((prev) => ({
+          ...prev,
+          width_mm: width,
+          height_mm: height,
+          ...parsedConfig,
+        }))
+        setElements(rawElements)
+        if (rawElements.length > 0) {
+          setSelectedElementId(rawElements[0].id)
+        }
+
+        await loadTemplates()
+
+        toast({
+          title: 'Modelo importado com sucesso!',
+          description: `O modelo "${created.name}" foi salvo na lista e carregado no editor.`,
+        })
+      } catch (err: any) {
+        toast({
+          title: 'Erro ao importar arquivo JSON',
+          description: err?.message || 'Arquivo corrompido ou inválido.',
+          variant: 'destructive',
+        })
+      } finally {
+        e.target.value = ''
+      }
+    }
+    reader.readAsText(file)
   }
 
   // Drag and drop do elemento no canvas em escala real
@@ -552,6 +875,59 @@ export default function Etiquetas() {
 
         {/* Botões de Ação Rápidos no Topo */}
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+          {/* Input oculto para carregar arquivo de imagem como base */}
+          <input
+            ref={fileInputImageRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            onChange={handleSelectBaseImageFile}
+            className="hidden"
+          />
+
+          {/* Input oculto para importar modelo .json */}
+          <input
+            ref={fileInputJsonRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportJsonFile}
+            className="hidden"
+          />
+
+          {/* 1. IMPORTAR ETIQUETA PRONTA (IMAGEM) */}
+          <Button
+            type="button"
+            onClick={() => fileInputImageRef.current?.click()}
+            className="h-10 px-3.5 rounded-xl bg-[#2D5A27] hover:bg-[#22451D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+            title="Importar imagem pronta (PNG/JPG/SVG) como arte base da etiqueta"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Importar Etiqueta (imagem)</span>
+          </Button>
+
+          {/* 2. IMPORTAR MODELO JSON */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => fileInputJsonRef.current?.click()}
+            className="h-10 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Importar modelo salvo a partir de um arquivo .json"
+          >
+            <FileUp className="h-4 w-4" />
+            <span>Importar (.json)</span>
+          </Button>
+
+          {/* EXPORTAR MODELO ATUAL JSON */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => handleExportTemplateJson()}
+            className="h-10 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Exportar a etiqueta atual como arquivo .json portátil"
+          >
+            <Download className="h-4 w-4" />
+            <span>Exportar (.json)</span>
+          </Button>
+
           <Button
             type="button"
             variant="outline"
@@ -559,7 +935,7 @@ export default function Etiquetas() {
             className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Modelos (Templates)</span>
+            <span>Modelos ({templates.length})</span>
           </Button>
 
           <Button
@@ -867,6 +1243,31 @@ export default function Etiquetas() {
                             <span className="truncate">{el.content || `(${el.type})`}</span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            {/* Ordenação de Camadas */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleMoveLayer(el.id, 'down')
+                              }}
+                              disabled={idx === 0}
+                              className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-20 rounded"
+                              title="Enviar para trás (fundo)"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleMoveLayer(el.id, 'up')
+                              }}
+                              disabled={idx === elements.length - 1}
+                              className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-20 rounded"
+                              title="Trazer para frente (topo)"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -911,15 +1312,47 @@ export default function Etiquetas() {
                     {/* Conteúdo */}
                     <div>
                       <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                        Conteúdo / Texto (aceita variáveis)
+                        {selectedElement.type === 'image'
+                          ? 'Identificação / Nome da Imagem'
+                          : 'Conteúdo / Texto (aceita variáveis)'}
                       </Label>
                       <Input
                         value={selectedElement.content}
                         onChange={(e) => updateSelectedElement({ content: e.target.value })}
                         className="mt-1 h-8 text-xs rounded-lg"
-                        placeholder="Ex.: {descricao} ou Código 1234"
+                        placeholder={
+                          selectedElement.type === 'image'
+                            ? 'Ex.: Arte Base Elgin'
+                            : 'Ex.: {descricao} ou Código 1234'
+                        }
                       />
                     </div>
+
+                    {/* Botões rápidos para Imagem */}
+                    {selectedElement.type === 'image' && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleFitImageToLabel(selectedElement.id)}
+                          className="h-7 text-[11px] rounded-lg border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] flex items-center gap-1"
+                        >
+                          <Maximize2 className="h-3 w-3" />
+                          Preencher Etiqueta Toda
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleMoveLayer(selectedElement.id, 'down')}
+                          className="h-7 text-[11px] rounded-lg border-gray-300 text-gray-700 dark:text-gray-300 flex items-center gap-1"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                          Enviar p/ Fundo
+                        </Button>
+                      </div>
+                    )}
 
                     {/* Dimensões em mm */}
                     <div className="grid grid-cols-4 gap-2">
@@ -1338,6 +1771,14 @@ export default function Etiquetas() {
                       </Button>
                       <button
                         type="button"
+                        onClick={() => handleExportTemplateJson(tpl)}
+                        className="p-1.5 text-gray-600 hover:text-[#2D5A27] rounded-lg"
+                        title="Exportar como .json"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
                         className="p-1.5 text-red-500 hover:text-red-700 rounded-lg"
                         title="Excluir Modelo"
@@ -1351,7 +1792,17 @@ export default function Etiquetas() {
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="flex flex-row items-center justify-between sm:justify-between w-full pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputJsonRef.current?.click()}
+              className="rounded-xl text-xs border-[#8FB887] text-[#3F6B37] flex items-center gap-1.5"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              Importar arquivo .json
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -1359,6 +1810,168 @@ export default function Etiquetas() {
               className="rounded-xl text-xs"
             >
               Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 3: IMPORTAR IMAGEM COMO BASE DA ETIQUETA */}
+      <Dialog open={isImportImageModalOpen} onOpenChange={setIsImportImageModalOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl flex items-center gap-2">
+              <Upload className="h-5 w-5 text-[#3F6B37]" />
+              <span>Importar Etiqueta Pronta (Imagem Base)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              A imagem selecionada será inserida como elemento base na etiqueta. Você poderá
+              sobrepor códigos de barras, QR Codes e variáveis ({'{codigo}'}, {'{descricao}'},{' '}
+              {'{preco}'}, {'{cliente}'}).
+            </DialogDescription>
+          </DialogHeader>
+
+          {pendingBaseImageData && (
+            <div className="space-y-4 py-1">
+              {/* Pré-visualização da imagem escolhida */}
+              <div className="p-3 bg-[#F4F8F2] dark:bg-[#1A2218] rounded-xl border border-[#DCE8D6] flex items-center gap-3">
+                <div className="w-20 h-16 bg-white dark:bg-black/20 rounded-lg border border-[#8FB887]/40 flex items-center justify-center overflow-hidden shrink-0">
+                  <img
+                    src={pendingBaseImageData.dataUrl}
+                    alt="Arte da etiqueta"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                </div>
+                <div className="text-xs space-y-1 min-w-0">
+                  <div className="font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                    {pendingBaseImageData.fileName}
+                  </div>
+                  <div className="text-[11px] text-[#6E7A68]">
+                    Dimensões da imagem original: {pendingBaseImageData.imgWidth} ×{' '}
+                    {pendingBaseImageData.imgHeight} px
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-[10px] text-[#3F6B37] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full">
+                    <Sparkles className="h-3 w-3" /> Fundo pronto para impressão térmica
+                  </div>
+                </div>
+              </div>
+
+              {/* Escolha do Tamanho / Preset */}
+              <div>
+                <Label className="text-xs font-bold text-[#6E7A68] uppercase tracking-wider block mb-2">
+                  Escolha o Tamanho da Etiqueta
+                </Label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {PRESETS.map((p) => {
+                    const val = `${p.width}x${p.height}`
+                    const isSelected = importPresetChoice === val
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => {
+                          setImportPresetChoice(val)
+                          setCustomImportWidth(p.width)
+                          setCustomImportHeight(p.height)
+                        }}
+                        className={`p-2 rounded-xl text-left text-xs border transition-all ${
+                          isSelected
+                            ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
+                            : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
+                        }`}
+                      >
+                        <div className="truncate font-semibold">
+                          {p.width}x{p.height} mm
+                        </div>
+                        <div className="text-[10px] opacity-70 truncate">
+                          {p.label.split('(')[1]?.replace(')', '') || p.label}
+                        </div>
+                      </button>
+                    )
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setImportPresetChoice('custom')}
+                    className={`p-2 rounded-xl text-left text-xs border transition-all ${
+                      importPresetChoice === 'custom'
+                        ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
+                        : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
+                    }`}
+                  >
+                    <div className="font-semibold">Personalizado</div>
+                    <div className="text-[10px] opacity-70">Definir largura × altura</div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Dimensões customizadas se selecionado */}
+              {importPresetChoice === 'custom' && (
+                <div className="grid grid-cols-2 gap-3 p-3 bg-[#FAFDF9] rounded-xl border border-[#DCE8D6]">
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E]">Largura (mm)</Label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={300}
+                      value={customImportWidth}
+                      onChange={(e) => setCustomImportWidth(Number(e.target.value) || 10)}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E]">Altura (mm)</Label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={400}
+                      value={customImportHeight}
+                      onChange={(e) => setCustomImportHeight(Number(e.target.value) || 10)}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Opções adicionais */}
+              <div className="pt-2 border-t border-[#F0F5EE] dark:border-[#222B20] space-y-2">
+                <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={importClearOtherElements}
+                    onChange={(e) => setImportClearOtherElements(e.target.checked)}
+                    className="rounded border-gray-300 text-[#5B8C51] focus:ring-[#5B8C51]"
+                  />
+                  <span>
+                    Substituir elementos atuais (iniciar etiqueta limpa apenas com esta imagem base)
+                  </span>
+                </label>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Ao desmarcar, a imagem será posicionada no fundo e os elementos de texto e códigos
+                  atuais continuarão por cima dela.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setIsImportImageModalOpen(false)
+                setPendingBaseImageData(null)
+              }}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmBaseImageImport}
+              className="rounded-xl text-xs bg-[#2D5A27] hover:bg-[#22451D] text-white flex items-center gap-1.5"
+            >
+              <Check className="h-4 w-4" />
+              Inserir na Etiqueta
             </Button>
           </DialogFooter>
         </DialogContent>
