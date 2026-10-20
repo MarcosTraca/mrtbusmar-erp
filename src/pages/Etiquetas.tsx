@@ -64,16 +64,22 @@ import {
   type LabelConfig,
   type LabelTemplateModel,
 } from '@/services/labelTemplates'
-import {
-  MRT_OS_LABEL_TEMPLATE_NAME,
-  MRT_OS_LABEL_CONFIG,
-  buildMrtOsLabelElements,
-} from '@/services/mrtOsLabelTemplate'
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
 import { formatCurrencyBRL } from '@/lib/formatters'
 
 const STORAGE_CONFIG_KEY = 'mrt_busmar_label_config_v1'
+
+const DEFAULT_LABEL_CONFIG: LabelConfig = {
+  width_mm: 100,
+  height_mm: 50,
+  marginTop_mm: 0,
+  marginBottom_mm: 0,
+  marginLeft_mm: 0,
+  marginRight_mm: 0,
+  rotation: 0,
+  copies: 1,
+}
 
 const PRESETS = [
   { label: '50 x 30 mm', width: 50, height: 30 },
@@ -96,7 +102,7 @@ export default function Etiquetas() {
       /* ignore */
     }
     return {
-      ...MRT_OS_LABEL_CONFIG,
+      ...DEFAULT_LABEL_CONFIG,
     }
   })
 
@@ -109,10 +115,10 @@ export default function Etiquetas() {
     }
   }, [config])
 
-  // 2. Elementos da etiqueta (inicia com o modelo padrão MRT OS simplificado)
-  const [elements, setElements] = useState<LabelElement[]>(() => buildMrtOsLabelElements())
+  // 2. Elementos da etiqueta (inicia em branco para novo modelo do zero)
+  const [elements, setElements] = useState<LabelElement[]>([])
 
-  const [selectedElementId, setSelectedElementId] = useState<string | null>('os_el_numero_box')
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
 
   // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada e campos extras)
   const [variables, setVariables] = useState<Record<string, string>>({
@@ -251,31 +257,6 @@ export default function Etiquetas() {
     toast({
       title: 'Imagem ajustada',
       description: 'A imagem agora ocupa toda a área da etiqueta.',
-    })
-  }
-
-  // Carrega imediatamente o layout pronto da Etiqueta de Ordem de Serviço (MRT) 100x50mm simplificada
-  const handleApplyMrtOsTemplate = () => {
-    setConfig({
-      ...MRT_OS_LABEL_CONFIG,
-    })
-    const osElements = buildMrtOsLabelElements()
-    setElements(osElements)
-    setSelectedElementId('os_el_numero_box')
-    setTemplateNameInput(MRT_OS_LABEL_TEMPLATE_NAME)
-
-    // Se o template já estiver salvo nos Arquivos, vincula o ID ativo
-    const found = templates.find(
-      (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
-    )
-    if (found) {
-      setActiveTemplateId(found.id)
-    }
-
-    toast({
-      title: 'Etiqueta de Ordem de Serviço (MRT) carregada!',
-      description:
-        'Modelo padrão 100x50 mm aplicado: cabeçalho, OS nº, Data de emissão, Cliente, Vendedor, Proposta, OC/PC, Código, Qt. Peças, Descrição e 3 campos editáveis.',
     })
   }
 
@@ -475,7 +456,7 @@ export default function Etiquetas() {
 
   // Salvar Arquivo (Template) no PocketBase
   const handleSaveTemplate = async () => {
-    const targetName = templateNameInput.trim() || MRT_OS_LABEL_TEMPLATE_NAME
+    const targetName = templateNameInput.trim() || 'Nova Etiqueta'
     setSavingTemplate(true)
     try {
       if (activeTemplateId) {
@@ -544,8 +525,8 @@ export default function Etiquetas() {
     if (!templateNameInput.trim()) {
       setTemplateNameInput(
         activeTemplateId
-          ? templates.find((t) => t.id === activeTemplateId)?.name || MRT_OS_LABEL_TEMPLATE_NAME
-          : MRT_OS_LABEL_TEMPLATE_NAME,
+          ? templates.find((t) => t.id === activeTemplateId)?.name || 'Nova Etiqueta'
+          : 'Nova Etiqueta',
       )
     }
     setIsTemplateModalOpen(true)
@@ -814,18 +795,6 @@ export default function Etiquetas() {
           >
             <FolderOpen className="h-4 w-4" />
             <span>Arquivos Salvos ({templates.length})</span>
-          </Button>
-
-          {/* MODELO PADRÃO MRT OS */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleApplyMrtOsTemplate}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            title="Recarregar o modelo padrão de Ordem de Serviço"
-          >
-            <Sparkles className="h-4 w-4 text-amber-500" />
-            <span>Modelo OS (Padrão)</span>
           </Button>
 
           {/* VINCULAR PRODUTO */}

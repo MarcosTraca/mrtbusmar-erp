@@ -18,11 +18,6 @@ import {
   type LabelConfig,
   type LabelElement,
 } from '@/services/labelTemplates'
-import {
-  MRT_OS_LABEL_TEMPLATE_NAME,
-  MRT_OS_LABEL_CONFIG,
-  buildMrtOsLabelElements,
-} from '@/services/mrtOsLabelTemplate'
 import { LabelPrintSheet } from './LabelPrintSheet'
 import { LabelElementRenderer } from './LabelElementRenderer'
 
@@ -97,32 +92,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       .then((list) => {
         if (!isMounted) return
         // Ignora modelos com nomes legados se houver
-        let effectiveList = list.filter((t) => {
+        const effectiveList = list.filter((t) => {
           const lower = (t.name || '').trim().toLowerCase()
           return lower !== 'modelo mrt (100x50)'
         })
-
-        // Se a lista não tiver o template MRT OS e targetType for 'os', assegurar que existe em memória
-        if (targetType === 'os') {
-          const hasMrt = effectiveList.some(
-            (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
-          )
-          if (!hasMrt) {
-            const fallbackMrt: LabelTemplateModel = {
-              id: 'local_mrt_os',
-              name: MRT_OS_LABEL_TEMPLATE_NAME,
-              width_mm: MRT_OS_LABEL_CONFIG.width_mm,
-              height_mm: MRT_OS_LABEL_CONFIG.height_mm,
-              elements: buildMrtOsLabelElements(),
-              config: MRT_OS_LABEL_CONFIG,
-              created: new Date().toISOString(),
-              updated: new Date().toISOString(),
-              collectionId: '',
-              collectionName: 'label_templates',
-            }
-            effectiveList = [fallbackMrt, ...effectiveList]
-          }
-        }
 
         setTemplates(effectiveList)
 
@@ -133,16 +106,6 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           )
           if (foundSuggested) {
             setSelectedTemplateId(foundSuggested.id)
-            return
-          }
-        }
-
-        if (targetType === 'os') {
-          const mrt = effectiveList.find(
-            (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
-          )
-          if (mrt) {
-            setSelectedTemplateId(mrt.id)
             return
           }
         }
