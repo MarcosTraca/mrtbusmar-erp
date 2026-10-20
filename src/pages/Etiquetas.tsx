@@ -695,7 +695,7 @@ export default function Etiquetas() {
     if (items.length > 0) {
       if (!descrPeca) {
         descrPeca = items
-          .map((it) => it.name)
+          .map((it) => it.description || it.name)
           .filter(Boolean)
           .join(' / ')
       }
@@ -713,9 +713,12 @@ export default function Etiquetas() {
     // Solicitante
     const solicitante = c?.contact_person || 'Comercial'
 
-    // Código representativo
-    const codigoVal =
-      items.length > 0 && items[0].id ? String(items[0].id).slice(-8).toUpperCase() : officialNum
+    // Código representativo (código do item ou itemId ou número oficial da OS)
+    const firstItemCode =
+      items.length > 0
+        ? items[0].code || (items[0].itemId ? String(items[0].itemId).slice(-8).toUpperCase() : '')
+        : ''
+    const codigoVal = firstItemCode || officialNum
 
     setVariables((prev) => ({
       ...prev,
