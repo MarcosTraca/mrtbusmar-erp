@@ -2,14 +2,14 @@ import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
 import {
-  type PaymentMethodModel,
   getPaymentMethods,
+  type PaymentMethodModel,
   formatPaymentMethodLabel,
   stripColorNamesFromCondition,
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
+  calculateDividedCashAmounts,
 } from './paymentMethods'
-
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
@@ -960,7 +960,53 @@ export async function generateReceivablesFromServiceOrder(
       }
     }
 
-    if (isSinglePayment || installmentsCount <= 1) {
+    // Verifica se a condição à vista possui a flag "permite_dividir" ativa (sinal + restante na retirada)
+    const matchedMethodObj = matchedPaymentMethodId
+      ? paymentMethodsList.find((p) => p.id === matchedPaymentMethodId)
+      : undefined
+    const isDividedCash = Boolean(matchedMethodObj?.permite_dividir)
+
+    if (isDividedCash) {
+      const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
+      const { sinalAmount, restanteAmount, percent } = calculateDividedCashAmounts(
+        total,
+        matchedMethodObj,
+      )
+
+      // 1. Título do Sinal (no ato / data da emissão)
+      entriesToCreate.push({
+        type: 'receivable',
+        client: clientId,
+        service_order: orderId || undefined,
+        order_number: orderNumber,
+        installment_number: 1,
+        total_installments: 2,
+        payment_method: matchedPaymentMethodId,
+        category: 'Recebimento Comercial',
+        description: `Recebimento OS ${orderNumber} (Sinal ${percent}%)${refLabel}`,
+        amount: sinalAmount,
+        due_date: baseDateIso,
+        notes: `Sinal gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        created_by_name: responsibleName || 'Sistema / Comercial',
+      })
+
+      // 2. Título do Restante (na retirada/entrega do serviço)
+      entriesToCreate.push({
+        type: 'receivable',
+        client: clientId,
+        service_order: orderId || undefined,
+        order_number: orderNumber,
+        installment_number: 2,
+        total_installments: 2,
+        payment_method: matchedPaymentMethodId,
+        category: 'Recebimento Comercial',
+        description: `Recebimento OS ${orderNumber} (Restante na Retirada)${refLabel}`,
+        amount: restanteAmount,
+        due_date: baseDateIso,
+        notes: `Restante na entrega gerado automaticamente da OS ${orderNumber}${refProposalNumber ? ` (Proposta ${refProposalNumber})` : ''} · Condição: ${paymentTerm || 'À vista'} (Sinal + Restante).`,
+        created_by_name: responsibleName || 'Sistema / Comercial',
+      })
+    } else if (isSinglePayment || installmentsCount <= 1) {
       const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       entriesToCreate.push({
         type: 'receivable',

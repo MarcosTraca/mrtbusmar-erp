@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-20T15:56:28.020Z",
+  "generatedAt": "2026-10-20T16:13:14.966Z",
   "collections": [
     {
       "name": "users",
@@ -821,6 +821,30 @@
         {
           "name": "intervalos_custom",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "formas_selecionadas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "permite_dividir",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tipo_sinal",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_sinal",
+          "type": "number",
           "required": false,
           "system": false
         }

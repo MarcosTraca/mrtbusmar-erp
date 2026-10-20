@@ -32,8 +32,10 @@ import {
   deletePaymentMethod,
   type PaymentMethodModel,
   type PaymentIntervalType,
+  AVAILABLE_PAYMENT_TYPES,
   formatPaymentMethodLabel,
   parseCustomIntervals,
+  parseFormasSelecionadas,
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
 } from '@/services/paymentMethods'
@@ -58,6 +60,12 @@ export default function FormasPagamento() {
   const [tipoIntervalo, setTipoIntervalo] = useState<PaymentIntervalType>('fixo')
   const [intervalosCustom, setIntervalosCustom] = useState<string>('')
   const [customIntervalList, setCustomIntervalList] = useState<number[]>([7, 18, 35])
+  // Formas de pagamento selecionadas (Dinheiro, Cartão de Crédito, Cartão de Débito, Link, Transferência, Pix)
+  const [formasSelecionadas, setFormasSelecionadas] = useState<string[]>([])
+  // Flag de divisão de sinal + restante para condição À Vista
+  const [permiteDividir, setPermiteDividir] = useState<boolean>(false)
+  const [tipoSinal, setTipoSinal] = useState<'percentual' | 'valor'>('percentual')
+  const [valorSinal, setValorSinal] = useState<string>('50')
   // Data base para pré-visualização (padrão hoje)
   const [baseDateStr, setBaseDateStr] = useState<string>(() =>
     new Date().toISOString().slice(0, 10),
@@ -98,6 +106,10 @@ export default function FormasPagamento() {
     setTipoIntervalo('fixo')
     setIntervalosCustom('')
     setCustomIntervalList([7, 18, 35])
+    setFormasSelecionadas([])
+    setPermiteDividir(false)
+    setTipoSinal('percentual')
+    setValorSinal('50')
     setBaseDateStr(new Date().toISOString().slice(0, 10))
     setTargetDateInput('')
     setFormErrors({})
@@ -123,6 +135,14 @@ export default function FormasPagamento() {
     setIntervalosCustom(rawCust)
     const parsed = parseCustomIntervals(rawCust)
     setCustomIntervalList(parsed.length > 0 ? parsed : [7, 18, 35])
+    setFormasSelecionadas(parseFormasSelecionadas(method.formas_selecionadas))
+    setPermiteDividir(Boolean(method.permite_dividir))
+    setTipoSinal(method.tipo_sinal === 'valor' ? 'valor' : 'percentual')
+    setValorSinal(
+      method.valor_sinal !== undefined && method.valor_sinal !== null
+        ? String(method.valor_sinal)
+        : '50',
+    )
     setBaseDateStr(new Date().toISOString().slice(0, 10))
     setTargetDateInput('')
     setFormErrors({})
@@ -138,15 +158,28 @@ export default function FormasPagamento() {
     if (installments && (isNaN(instNum) || instNum < 1 || !Number.isInteger(instNum))) {
       errs.installments = 'Quantidade de parcelas deve ser um número inteiro maior ou igual a 1.'
     }
-    if (tipoIntervalo === 'fixo') {
-      const daysNum = Number(intervaloDias)
-      if (intervaloDias && (isNaN(daysNum) || daysNum < 1 || !Number.isInteger(daysNum))) {
-        errs.intervaloDias = 'Dias entre parcelas deve ser um número inteiro maior ou igual a 1.'
+    const isCashCondition = instNum <= 1 || name.toLowerCase().includes('vista')
+
+    if (!isCashCondition) {
+      if (tipoIntervalo === 'fixo') {
+        const daysNum = Number(intervaloDias)
+        if (intervaloDias && (isNaN(daysNum) || daysNum < 1 || !Number.isInteger(daysNum))) {
+          errs.intervaloDias = 'Dias entre parcelas deve ser um número inteiro maior ou igual a 1.'
+        }
+      } else {
+        const intervals = parseCustomIntervals(intervalosCustom)
+        if (intervals.length === 0 && customIntervalList.length === 0) {
+          errs.intervalosCustom = 'Informe ao menos um intervalo de dias (ex.: 7, 18, 35).'
+        }
       }
-    } else {
-      const intervals = parseCustomIntervals(intervalosCustom)
-      if (intervals.length === 0 && customIntervalList.length === 0) {
-        errs.intervalosCustom = 'Informe ao menos um intervalo de dias (ex.: 7, 18, 35).'
+    }
+
+    if (isCashCondition && permiteDividir) {
+      const sVal = Number(valorSinal)
+      if (isNaN(sVal) || sVal <= 0) {
+        errs.valorSinal = 'Informe um valor ou percentual de sinal válido maior que zero.'
+      } else if (tipoSinal === 'percentual' && sVal >= 100) {
+        errs.valorSinal = 'O percentual de sinal deve ser menor que 100% para permitir a divisão.'
       }
     }
     setFormErrors(errs)
@@ -254,12 +287,20 @@ export default function FormasPagamento() {
         ? (intervalosCustom || customIntervalList.join(', ')).trim()
         : ''
 
+    const isCash = instNum <= 1 || name.toLowerCase().includes('vista')
+    const finalPermiteDividir = isCash ? permiteDividir : false
+    const parsedSinalNum = Number(valorSinal) || 50
+
     const payload = {
       name: name.trim(),
       installments: isNaN(instNum) ? 1 : instNum,
       intervalo_dias: isNaN(daysNum) ? 30 : daysNum,
       tipo_intervalo: tipoIntervalo,
       intervalos_custom: finalCustomStr,
+      formas_selecionadas: isCash ? formasSelecionadas : [],
+      permite_dividir: finalPermiteDividir,
+      tipo_sinal: finalPermiteDividir ? tipoSinal : 'percentual',
+      valor_sinal: finalPermiteDividir ? parsedSinalNum : undefined,
     }
 
     try {
@@ -461,6 +502,32 @@ export default function FormasPagamento() {
                       </div>
                     )
                   })()}
+                  {/* Se tiver formas selecionadas (à vista) ou sinal dividido */}
+                  {parseFormasSelecionadas(pm.formas_selecionadas).length > 0 && (
+                    <div className="pt-1.5 border-t border-[#EDF4E9]/60">
+                      <span className="text-[10px] text-[#6E7A68] block mb-1">Formas aceitas:</span>
+                      <div className="flex flex-wrap gap-1">
+                        {parseFormasSelecionadas(pm.formas_selecionadas).map((f, i) => (
+                          <span
+                            key={i}
+                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32]"
+                          >
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {pm.permite_dividir && (
+                    <div className="p-2 rounded-xl bg-[#F0F7EE] border border-[#CDE3C8] text-[11px] text-[#2E7D32]">
+                      <span className="font-bold">Divisão ativada:</span>{' '}
+                      {pm.tipo_sinal === 'valor'
+                        ? `Sinal fixo de R$ ${(pm.valor_sinal || 0).toFixed(2)} + restante na retirada (2 vencimentos)`
+                        : `Sinal de ${pm.valor_sinal || 50}% na data + restante na retirada (2 vencimentos)`}
+                    </div>
+                  )}
+
                   <div>
                     <p className="text-[11px] text-[#6E7A68]">Exibição no cadastro de cliente:</p>
                     <p className="font-semibold text-[#22301E] mt-0.5">
@@ -556,41 +623,188 @@ export default function FormasPagamento() {
                   <p className="text-[11px] text-[#6E7A68]">Ex.: 1 para à vista, 2, 3...</p>
                 </div>
 
-                {/* Seletor de Modo de Intervalo: Fixo vs Alternado */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#22301E]">Modo de Intervalo</Label>
-                  <div className="grid grid-cols-2 gap-2 h-11">
-                    <button
-                      type="button"
-                      onClick={() => setTipoIntervalo('fixo')}
-                      className={`rounded-xl text-xs font-semibold border transition-all ${
-                        tipoIntervalo === 'fixo'
-                          ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
-                      }`}
-                    >
-                      Dias Fixos
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTipoIntervalo('alternado')}
-                      className={`rounded-xl text-xs font-semibold border transition-all ${
-                        tipoIntervalo === 'alternado'
-                          ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                          : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
-                      }`}
-                    >
-                      Dias Alternados
-                    </button>
+                {/* Seletor de Modo de Intervalo: Fixo vs Alternado (relevante para parcelados) */}
+                {Number(installments) > 1 && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Modo de Intervalo
+                    </Label>
+                    <div className="grid grid-cols-2 gap-2 h-11">
+                      <button
+                        type="button"
+                        onClick={() => setTipoIntervalo('fixo')}
+                        className={`rounded-xl text-xs font-semibold border transition-all ${
+                          tipoIntervalo === 'fixo'
+                            ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                        }`}
+                      >
+                        Dias Fixos
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTipoIntervalo('alternado')}
+                        className={`rounded-xl text-xs font-semibold border transition-all ${
+                          tipoIntervalo === 'alternado'
+                            ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                            : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F8FAF7]'
+                        }`}
+                      >
+                        Dias Alternados
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      {tipoIntervalo === 'fixo' ? 'Ex: 30/30/30' : 'Ex: 7, 18, 35 dias'}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-[#6E7A68]">
-                    {tipoIntervalo === 'fixo' ? 'Ex: 30/30/30' : 'Ex: 7, 18, 35 dias'}
-                  </p>
-                </div>
+                )}
               </div>
 
-              {/* Configuração no Modo FIXO */}
-              {tipoIntervalo === 'fixo' ? (
+              {/* ITEM 2: CONFIGURAÇÃO DE CONDIÇÕES À VISTA (FORMAS E PIX/SINAL DIVIDIDO) */}
+              {(Number(installments) <= 1 || name.toLowerCase().includes('vista')) && (
+                <div className="space-y-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                  <div>
+                    <Label className="text-xs font-bold text-[#22301E] block">
+                      Formas de Pagamento Aceitas nesta Condição À Vista
+                    </Label>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Selecione uma ou mais formas aceitas (Dinheiro, Cartão, Boleto, Link,
+                      Transferência, Pix):
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {AVAILABLE_PAYMENT_TYPES.map((type) => {
+                      const isSelected = formasSelecionadas.includes(type)
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) {
+                              setFormasSelecionadas((prev) => prev.filter((t) => t !== type))
+                            } else {
+                              setFormasSelecionadas((prev) => [...prev, type])
+                            }
+                          }}
+                          className={`p-2.5 rounded-xl border text-xs font-semibold text-left transition-all flex items-center justify-between ${
+                            isSelected
+                              ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32] shadow-xs'
+                              : 'bg-white border-[#DCE8D6] text-[#556350] hover:bg-[#F4F8F2]'
+                          }`}
+                        >
+                          <span>{type}</span>
+                          <span
+                            className={`h-4 w-4 rounded-full border flex items-center justify-center text-[10px] ${
+                              isSelected
+                                ? 'bg-[#2E7D32] border-[#2E7D32] text-white'
+                                : 'border-[#C5DDC0] bg-white'
+                            }`}
+                          >
+                            {isSelected ? '✓' : ''}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* Flag: Permite dividir (sinal + restante na retirada) */}
+                  <div className="pt-2 border-t border-[#E3EDE0] space-y-2">
+                    <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={permiteDividir}
+                        onChange={(e) => setPermiteDividir(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32]"
+                      />
+                      <div>
+                        <span className="text-xs font-bold text-[#22301E] block">
+                          Permite dividir (sinal + restante na retirada)
+                        </span>
+                        <span className="text-[11px] text-[#6E7A68] block">
+                          Gera exatamente 2 vencimentos: sinal na data da proposta/OS e restante na
+                          retirada/entrega.
+                        </span>
+                      </div>
+                    </label>
+
+                    {permiteDividir && (
+                      <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2.5 animate-fade-in">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-[#22301E]">
+                            Cálculo do Sinal
+                          </Label>
+                          <div className="flex rounded-lg border border-[#DCE8D6] overflow-hidden text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => setTipoSinal('percentual')}
+                              className={`px-2.5 py-1 font-semibold ${
+                                tipoSinal === 'percentual'
+                                  ? 'bg-[#2E7D32] text-white'
+                                  : 'bg-white text-[#6E7A68]'
+                              }`}
+                            >
+                              Percentual (%)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTipoSinal('valor')}
+                              className={`px-2.5 py-1 font-semibold ${
+                                tipoSinal === 'valor'
+                                  ? 'bg-[#2E7D32] text-white'
+                                  : 'bg-white text-[#6E7A68]'
+                              }`}
+                            >
+                              Valor Fixo (R$)
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor="sinalVal"
+                            className="text-[11px] font-medium text-[#556350]"
+                          >
+                            {tipoSinal === 'percentual'
+                              ? 'Percentual do sinal (%)'
+                              : 'Valor do sinal (R$)'}{' '}
+                            *
+                          </Label>
+                          <div className="relative">
+                            <Input
+                              id="sinalVal"
+                              type="number"
+                              min="1"
+                              max={tipoSinal === 'percentual' ? '99' : undefined}
+                              step="any"
+                              value={valorSinal}
+                              onChange={(e) => setValorSinal(e.target.value)}
+                              placeholder={tipoSinal === 'percentual' ? '50' : '0,00'}
+                              className={`h-9 text-xs rounded-xl border-[#DCE8D6] ${
+                                formErrors.valorSinal ? 'border-[#C76A5A]' : ''
+                              }`}
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
+                              {tipoSinal === 'percentual' ? '%' : 'R$'}
+                            </span>
+                          </div>
+                          {formErrors.valorSinal && (
+                            <p className="text-[11px] text-[#C76A5A]">{formErrors.valorSinal}</p>
+                          )}
+                          <p className="text-[10px] text-[#6E7A68]">
+                            {tipoSinal === 'percentual'
+                              ? `Exemplo: 50% de sinal agora e os 50% restantes no momento da retirada.`
+                              : `Exemplo: R$ ${valorSinal || '0'} de sinal na contratação e o saldo restante na entrega.`}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Configuração no Modo FIXO (para quando tiver mais de 1 parcela e não for à vista dividida) */}
+              {Number(installments) > 1 && tipoIntervalo === 'fixo' ? (
                 <div className="space-y-1.5 p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
                   <Label htmlFor="intervaloDias" className="text-xs font-semibold text-[#22301E]">
                     Dias Fixos entre Parcelas *
@@ -762,27 +976,59 @@ export default function FormasPagamento() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto">
-                  {previewDueDates.map((dueDate, idx) => {
-                    const offset = previewOffsets[idx] || 0
-                    return (
-                      <div
-                        key={idx}
-                        className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono"
-                      >
+                  {permiteDividir &&
+                  (Number(installments) <= 1 || name.toLowerCase().includes('vista')) ? (
+                    <>
+                      <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
                         <span className="font-bold text-[#22301E]">
-                          Parcela {String(idx + 1).padStart(2, '0')}:
+                          Sinal (
+                          {tipoSinal === 'percentual'
+                            ? `${valorSinal || 50}%`
+                            : `R$ ${valorSinal || '0'}`}
+                          ):
                         </span>
                         <div className="text-right">
                           <span className="font-bold text-[#2E7D32] block">
-                            {formatDate2Digits(dueDate)}
+                            {formatDate2Digits(baseDateStr)}
                           </span>
                           <span className="text-[10px] text-[#6E7A68] font-normal block">
-                            +{offset} dias da emissão
+                            No ato / emissão
                           </span>
                         </div>
                       </div>
-                    )
-                  })}
+                      <div className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono">
+                        <span className="font-bold text-[#22301E]">Restante:</span>
+                        <div className="text-right">
+                          <span className="font-bold text-[#2E7D32] block">Na entrega</span>
+                          <span className="text-[10px] text-[#6E7A68] font-normal block">
+                            Retirada do serviço
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    previewDueDates.map((dueDate, idx) => {
+                      const offset = previewOffsets[idx] || 0
+                      return (
+                        <div
+                          key={idx}
+                          className="p-2 rounded-xl bg-white border border-[#DCE8D6] flex items-center justify-between text-xs font-mono"
+                        >
+                          <span className="font-bold text-[#22301E]">
+                            Parcela {String(idx + 1).padStart(2, '0')}:
+                          </span>
+                          <div className="text-right">
+                            <span className="font-bold text-[#2E7D32] block">
+                              {formatDate2Digits(dueDate)}
+                            </span>
+                            <span className="text-[10px] text-[#6E7A68] font-normal block">
+                              +{offset} dias da emissão
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
               </div>
             </div>

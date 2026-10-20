@@ -40,6 +40,7 @@ import {
   Paperclip,
   Search,
   Upload,
+  KeyRound,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -121,6 +122,7 @@ import {
   getPaymentMethods,
   type PaymentMethodModel,
   calculateInstallmentDayOffsets,
+  calculateDividedCashAmounts,
 } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import {
@@ -259,6 +261,17 @@ export default function PropostaForm() {
   const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
   const [managerPassword, setManagerPassword] = useState('')
   const [cancelling, setCancelling] = useState(false)
+
+  // Modal Liberação por Senha no Bloqueio por Débito
+  const [passwordReleaseModalOpen, setPasswordReleaseModalOpen] = useState(false)
+  const [passwordReleaseManagersList, setPasswordReleaseManagersList] = useState<
+    ManagerOrAdminOption[]
+  >([])
+  const [selectedReleaseManagerEmail, setSelectedReleaseManagerEmail] = useState('')
+  const [releasePasswordInput, setReleasePasswordInput] = useState('')
+  const [showReleasePassword, setShowReleasePassword] = useState(false)
+  const [passwordReleaseError, setPasswordReleaseError] = useState('')
+  const [releasingWithPassword, setReleasingWithPassword] = useState(false)
 
   // Modal Confirmação de Reenvio para Proposta Cancelada
   const [resendConfirmDialogOpen, setResendConfirmDialogOpen] = useState(false)
@@ -1838,6 +1851,113 @@ export default function PropostaForm() {
       })
     } finally {
       setCancelling(false)
+    }
+  }
+
+  // Abre o modal de Liberação por Senha (carrega lista de gerentes/administradores)
+  const handleOpenPasswordReleaseModal = async () => {
+    setPasswordReleaseError('')
+    setReleasePasswordInput('')
+    setShowReleasePassword(false)
+    setPasswordReleaseModalOpen(true)
+
+    try {
+      const list = await getManagersAndAdminsList()
+      setPasswordReleaseManagersList(list)
+      if (list.length > 0) {
+        const matching = list.find(
+          (m) => m.email.toLowerCase() === (user?.email || '').toLowerCase(),
+        )
+        setSelectedReleaseManagerEmail(matching ? matching.email : list[0].email)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar lista de administradores/gerentes:', err)
+    }
+  }
+
+  // Confirma a liberação por senha
+  const handleConfirmPasswordRelease = async () => {
+    if (!selectedReleaseManagerEmail) {
+      setPasswordReleaseError('Selecione o usuário autorizado.')
+      return
+    }
+    if (!releasePasswordInput) {
+      setPasswordReleaseError('Digite a senha para autorizar a liberação.')
+      return
+    }
+
+    setReleasingWithPassword(true)
+    setPasswordReleaseError('')
+
+    try {
+      const verifyResult = await verifyManagerOrAdminPassword(
+        selectedReleaseManagerEmail,
+        releasePasswordInput,
+      )
+
+      if (!verifyResult.valid) {
+        setPasswordReleaseError('Usuário ou senha inválidos.')
+        setReleasingWithPassword(false)
+        return
+      }
+
+      const authorizedByName =
+        verifyResult.authorizedBy ||
+        passwordReleaseManagersList.find((m) => m.email === selectedReleaseManagerEmail)?.name ||
+        selectedReleaseManagerEmail
+
+      // Atualiza o semáforo/status de autorização na tela para liberado
+      setAuthorizationStatus('Faturamento Liberado')
+
+      // Registra no histórico / log de comentários internos da proposta
+      const nowStr = new Date().toLocaleString('pt-BR')
+      const commentLogText = `Liberado por senha por ${authorizedByName} em ${nowStr}. Faturamento e geração de OS desbloqueados.`
+      const authorEmail = user?.email || selectedReleaseManagerEmail
+
+      if (id && id !== 'nova' && id !== 'novo') {
+        try {
+          const updatedComments = await addProposalInternalComment(id, {
+            content: commentLogText,
+            author_name: authorizedByName,
+            author_email: authorEmail,
+            author_user: user?.id,
+          })
+          setInternalComments(updatedComments)
+
+          // Persiste a liberação na proposta salva
+          await updateServiceProposal(id, {
+            authorization_status: 'Faturamento Liberado',
+            internal_comments: updatedComments,
+          })
+        } catch (commErr) {
+          console.warn('Erro ao registrar log de liberação por senha na proposta:', commErr)
+        }
+      } else {
+        // Nova proposta não salva ainda: adiciona em memória
+        const localComment: ProposalInternalComment = {
+          id: `comm_${Date.now()}_pwdrel`,
+          content: commentLogText,
+          author_name: authorizedByName,
+          author_email: authorEmail,
+          created_at: new Date().toISOString(),
+        }
+        setInternalComments((prev) => [...prev, localComment])
+      }
+
+      toast({
+        title: 'Faturamento Liberado por Senha',
+        description: `Proposta liberada com sucesso por ${authorizedByName}.`,
+      })
+
+      setPasswordReleaseModalOpen(false)
+      setReleasePasswordInput('')
+      setShowReleasePassword(false)
+      setPasswordReleaseError('')
+    } catch (err: any) {
+      console.error('Erro na validação de liberação por senha:', err)
+      setPasswordReleaseError('Usuário ou senha inválidos.')
+    } finally {
+      setReleasingWithPassword(false)
     }
   }
 
@@ -3536,6 +3656,23 @@ export default function PropostaForm() {
                         </Select>
                       </div>
 
+                      {/* ITEM 1: Botão "Liberar com senha" no bloqueio por débito */}
+                      {(authorizationStatus === 'Bloqueado por Débito' ||
+                        clientDebtSummary.hasDebts ||
+                        authorizationStatus === 'Bloqueado') &&
+                        authorizationStatus !== 'Faturamento Liberado' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleOpenPasswordReleaseModal}
+                            className="h-11 px-3.5 rounded-xl bg-[#2E7D32] hover:bg-[#256327] text-white text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-xs"
+                            title="Liberar faturamento com senha de Gerente, Administrador ou Financeiro"
+                          >
+                            <KeyRound className="h-4 w-4 text-emerald-200" />
+                            <span>Liberar com senha</span>
+                          </Button>
+                        )}
+
                       {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
                       {authorizationStatus !== 'Faturamento Liberado' &&
                         !billingPermission.canRelease && (
@@ -3567,20 +3704,43 @@ export default function PropostaForm() {
 
                 {/* Alerta contextual se o cliente estiver bloqueado por débito no Financeiro */}
                 {clientDebtSummary.hasDebts && (
-                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-                    <div className="space-y-0.5">
-                      <p className="font-bold">
-                        Cliente com débitos vencidos em aberto no Financeiro
-                      </p>
-                      <p className="text-[11px] text-red-700 leading-tight">
-                        Constam {clientDebtSummary.overdueCount} recebimento(s) vencido(s) somando{' '}
-                        <strong className="underline">
-                          {formatCurrencyBRL(clientDebtSummary.overdueTotal)}
-                        </strong>
-                        . Não é permitido gerar OS antes da regularização e liberação.
-                      </p>
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-bold flex items-center gap-2">
+                          <span>Cliente com débitos vencidos em aberto no Financeiro</span>
+                          {authorizationStatus === 'Faturamento Liberado' && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              Liberado por senha nesta proposta
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-red-700 leading-tight">
+                          Constam {clientDebtSummary.overdueCount} recebimento(s) vencido(s) somando{' '}
+                          <strong className="underline">
+                            {formatCurrencyBRL(clientDebtSummary.overdueTotal)}
+                          </strong>
+                          .{' '}
+                          {authorizationStatus === 'Faturamento Liberado'
+                            ? 'Faturamento autorizado com credenciais de gerência/financeiro.'
+                            : 'Não é permitido gerar OS antes da regularização ou liberação por senha.'}
+                        </p>
+                      </div>
                     </div>
+
+                    {/* Botão de liberação por senha também embutido diretamente no banner de alerta se ainda bloqueado */}
+                    {authorizationStatus !== 'Faturamento Liberado' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleOpenPasswordReleaseModal}
+                        className="h-8 px-3 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-xs"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>Liberar com senha</span>
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -4814,6 +4974,35 @@ export default function PropostaForm() {
               </div>
             </div>
 
+            {/* ITEM 2: Resumo de Condição À Vista com Sinal Dividido (Sinal + Restante na Retirada) */}
+            {(() => {
+              const matchedPm = paymentMethodsList.find(
+                (p) =>
+                  p.name.trim().toLowerCase() === (paymentTerm || '').trim().toLowerCase() ||
+                  p.id === paymentTerm,
+              )
+              if (matchedPm?.permite_dividir) {
+                const divided = calculateDividedCashAmounts(totalAmount, matchedPm)
+                return (
+                  <div className="p-3.5 rounded-xl bg-[#F0F7EE] border border-[#A5D6A7] text-xs text-[#22301E] space-y-1">
+                    <div className="flex items-center gap-2 font-bold text-[#2E7D32]">
+                      <Check className="h-4 w-4" />
+                      <span>Condição À Vista Dividida Ativa:</span>
+                    </div>
+                    <p className="text-sm font-semibold text-[#1B5E20]">
+                      Sinal de {formatCurrencyBRL(divided.sinalAmount)} agora + restante de{' '}
+                      {formatCurrencyBRL(divided.restanteAmount)} na retirada
+                    </p>
+                    <p className="text-[11px] text-[#556350]">
+                      Gera exatamente 2 vencimentos na Ordem de Serviço: sinal na contratação e o
+                      saldo final no momento da entrega do serviço.
+                    </p>
+                  </div>
+                )
+              }
+              return null
+            })()}
+
             {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
             {paymentTerm && paymentTerm.trim() ? (
               <div className="pt-2">
@@ -4822,11 +5011,21 @@ export default function PropostaForm() {
                     Desmembramento das Parcelas
                   </h3>
                   <span className="text-[11px] text-[#6E7A68]">
-                    {paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
-                      ? 'Pagamento integral / à vista'
-                      : `Parcelado em ${paymentDaysInfo.count}x`}
+                    {(() => {
+                      const matched = paymentMethodsList.find(
+                        (p) =>
+                          p.name.trim().toLowerCase() ===
+                            (paymentTerm || '').trim().toLowerCase() || p.id === paymentTerm,
+                      )
+                      if (matched?.permite_dividir) {
+                        return 'À vista com sinal + restante (2 vencimentos)'
+                      }
+                      return paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
+                        ? 'Pagamento integral / à vista'
+                        : `Parcelado em ${paymentDaysInfo.count}x`
+                    })()}
                   </span>
-                </div>
+                </div>{' '}
                 <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
                   <table className="w-full text-left text-xs">
                     <thead>
@@ -6294,6 +6493,150 @@ export default function PropostaForm() {
               className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
             >
               Sim, Enviar Mesmo Assim
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ITEM 1: MODAL DE LIBERAÇÃO POR SENHA NO BLOQUEIO POR DÉBITO */}
+      <Dialog open={passwordReleaseModalOpen} onOpenChange={setPasswordReleaseModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#2E7D32]">
+              <div className="p-2.5 rounded-2xl bg-[#E8F5E9] border border-[#A5D6A7] shrink-0">
+                <KeyRound className="h-5 w-5 text-[#2E7D32]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                  Liberar com senha
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  Autorização de faturamento para {officialNumber}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Informe as credenciais de um usuário autorizado (Gerente, Administrador ou Financeiro)
+              para liberar o faturamento e a geração de Ordem de Serviço desta proposta.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3.5 py-2">
+            {/* Usuário autorizado via getManagersAndAdminsList */}
+            <div className="space-y-1.5">
+              <Label htmlFor="release_user_sel" className="text-xs font-semibold text-[#22301E]">
+                Usuário Autorizado *
+              </Label>
+              <Select
+                value={selectedReleaseManagerEmail}
+                onValueChange={(val) => {
+                  setSelectedReleaseManagerEmail(val)
+                  setPasswordReleaseError('')
+                }}
+              >
+                <SelectTrigger
+                  id="release_user_sel"
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium text-[#22301E]"
+                >
+                  <SelectValue placeholder="Selecione o usuário autorizado..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {passwordReleaseManagersList.map((m) => (
+                    <SelectItem key={m.id || m.email} value={m.email} className="text-xs">
+                      {m.name} ({m.email}) {m.role ? `— ${m.role}` : ''}
+                    </SelectItem>
+                  ))}
+                  {passwordReleaseManagersList.length === 0 && (
+                    <SelectItem value="__none__" disabled className="text-xs text-[#6E7A68]">
+                      Carregando usuários autorizados...
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Senha com mostrar/ocultar */}
+            <div className="space-y-1.5">
+              <Label htmlFor="release_pwd_in" className="text-xs font-semibold text-[#22301E]">
+                Senha de Acesso *
+              </Label>
+              <div className="relative">
+                <Input
+                  id="release_pwd_in"
+                  type={showReleasePassword ? 'text' : 'password'}
+                  placeholder="Digite a senha..."
+                  value={releasePasswordInput}
+                  onChange={(e) => {
+                    setReleasePasswordInput(e.target.value)
+                    setPasswordReleaseError('')
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleConfirmPasswordRelease()
+                    }
+                  }}
+                  className="h-11 pr-10 rounded-xl border-[#DCE8D6] text-xs"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowReleasePassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E] p-1 transition-colors"
+                  title={showReleasePassword ? 'Ocultar senha' : 'Ver senha'}
+                >
+                  {showReleasePassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Mensagem de Erro "Usuário ou senha inválidos" */}
+            {passwordReleaseError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                <span className="font-semibold">{passwordReleaseError}</span>
+              </div>
+            )}
+
+            <p className="text-[11px] text-[#6E7A68] bg-[#F8FAF7] p-2.5 rounded-xl border border-[#DCE8D6]">
+              A liberação registrará automaticamente no histórico de eventos da proposta o nome do
+              usuário e a data/hora da liberação.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPasswordReleaseModalOpen(false)}
+              disabled={releasingWithPassword}
+              className="rounded-xl border-[#DCE8D6] text-xs h-10 px-4 text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmPasswordRelease}
+              disabled={
+                releasingWithPassword || !selectedReleaseManagerEmail || !releasePasswordInput
+              }
+              className="rounded-xl bg-[#2E7D32] hover:bg-[#256327] text-white text-xs font-semibold h-10 px-4 flex items-center gap-1.5"
+            >
+              {releasingWithPassword ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Validando...</span>
+                </>
+              ) : (
+                <>
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>Confirmar Liberação</span>
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

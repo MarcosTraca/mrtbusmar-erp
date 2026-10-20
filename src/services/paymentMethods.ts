@@ -3,12 +3,27 @@ import type { RecordModel } from 'pocketbase'
 
 export type PaymentIntervalType = 'fixo' | 'alternado'
 
+export const AVAILABLE_PAYMENT_TYPES = [
+  'Dinheiro',
+  'Cartão de Crédito',
+  'Cartão de Débito',
+  'Link de Pagamento',
+  'Transferência Bancária',
+  'Pix',
+] as const
+
+export type PaymentSubtype = (typeof AVAILABLE_PAYMENT_TYPES)[number]
+
 export interface PaymentMethodModel extends RecordModel {
   name: string
   installments?: number
   intervalo_dias?: number
   tipo_intervalo?: PaymentIntervalType | string
   intervalos_custom?: string // ex: "7, 18, 35"
+  formas_selecionadas?: string[] | string // ex: ["Dinheiro", "Pix"]
+  permite_dividir?: boolean
+  tipo_sinal?: 'percentual' | 'valor'
+  valor_sinal?: number
 }
 
 export interface PaymentMethodInput {
@@ -17,6 +32,10 @@ export interface PaymentMethodInput {
   intervalo_dias?: number
   tipo_intervalo?: PaymentIntervalType | string
   intervalos_custom?: string
+  formas_selecionadas?: string[]
+  permite_dividir?: boolean
+  tipo_sinal?: 'percentual' | 'valor'
+  valor_sinal?: number
 }
 
 /**
@@ -142,9 +161,16 @@ export function stripColorNamesFromCondition(name: string): string {
     .trim()
 }
 
-export function formatPaymentMethodLabel(method: { name: string; installments?: number }): string {
+export function formatPaymentMethodLabel(method: {
+  name: string
+  installments?: number
+  permite_dividir?: boolean
+}): string {
   const cleanName = stripColorNamesFromCondition(method.name)
-  if (method.installments && method.installments > 0) {
+  if (method.permite_dividir) {
+    return `${cleanName} (Sinal + Retirada)`
+  }
+  if (method.installments && method.installments > 1) {
     // Se o nome já tiver parênteses com (Nx), não duplica
     if (/\(\d+x\)/i.test(cleanName)) {
       return cleanName
@@ -152,4 +178,63 @@ export function formatPaymentMethodLabel(method: { name: string; installments?: 
     return `${cleanName} (${method.installments}x)`
   }
   return cleanName
+}
+
+/**
+ * Normaliza o array de formas selecionadas que pode vir do PocketBase como string JSON ou array
+ */
+export function parseFormasSelecionadas(raw?: string[] | string | null): string[] {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    }
+  }
+  return []
+}
+
+/**
+ * Calcula os valores de sinal e restante para uma condição à vista com divisão (sinal + retirada)
+ */
+export function calculateDividedCashAmounts(
+  total: number,
+  method?: {
+    permite_dividir?: boolean
+    tipo_sinal?: 'percentual' | 'valor' | string
+    valor_sinal?: number
+  } | null,
+): { isDivided: boolean; sinalAmount: number; restanteAmount: number; percent: number } {
+  if (!method || !method.permite_dividir || total <= 0) {
+    return { isDivided: false, sinalAmount: total, restanteAmount: 0, percent: 100 }
+  }
+
+  const rawVal = Number(method.valor_sinal) || 0
+  const tipo = method.tipo_sinal === 'valor' ? 'valor' : 'percentual'
+
+  let sinal = 0
+  let percent = 50
+
+  if (tipo === 'valor') {
+    sinal = Math.min(total, Math.max(0, rawVal))
+    percent = total > 0 ? Math.round((sinal / total) * 100) : 0
+  } else {
+    // Percentual (padrão 50% se não especificado ou <= 0)
+    percent = rawVal > 0 ? Math.min(100, Math.max(0, rawVal)) : 50
+    sinal = Math.round(total * (percent / 100) * 100) / 100
+  }
+
+  const restante = Math.max(0, Math.round((total - sinal) * 100) / 100)
+  return {
+    isDivided: true,
+    sinalAmount: sinal,
+    restanteAmount: restante,
+    percent,
+  }
 }
