@@ -3960,6 +3960,16 @@ export function OrdemServicoForm() {
             : ''
         const codigoVal = firstItemCode || officialNumber
 
+        const rawItemsForLabel = (items && Array.isArray(items) ? items : []).map(
+          (it: any, index: number) => ({
+            id: it.id || `item_${index}`,
+            code: it.code || (it.itemId ? String(it.itemId).slice(-8).toUpperCase() : ''),
+            name: it.name || it.description || `Item ${index + 1}`,
+            quantity: Number(it.quantity) || 0,
+            unit: it.unit || 'UND',
+          }),
+        )
+
         return (
           <QuickLabelPrintModal
             isOpen={labelModalOpen}
@@ -3967,6 +3977,7 @@ export function OrdemServicoForm() {
             title={`Imprimir Etiqueta — OS ${officialNumber}`}
             description="Etiqueta padrão para identificação de peças e volumes desta Ordem de Serviço."
             targetType="os"
+            items={rawItemsForLabel}
             defaultVariables={{
               os_numero: officialNumber,
               cliente: clientName,

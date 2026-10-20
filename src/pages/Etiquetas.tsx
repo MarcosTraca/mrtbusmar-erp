@@ -76,13 +76,10 @@ import { formatCurrencyBRL } from '@/lib/formatters'
 const STORAGE_CONFIG_KEY = 'mrt_busmar_label_config_v1'
 
 const PRESETS = [
-  { label: '100 x 50 mm (Padrão Elgin L42 Pro / OS MRT)', width: 100, height: 50 },
-  { label: '50 x 25 mm (Pequena Elgin)', width: 50, height: 25 },
-  { label: '58 x 30 mm (Mini Térmica)', width: 58, height: 30 },
-  { label: '75 x 50 mm (Média)', width: 75, height: 50 },
-  { label: '100 x 150 mm (4x6" Transporte/Envio)', width: 100, height: 150 },
-  { label: '210 x 100 mm (OS MRT Ampliada)', width: 210, height: 100 },
-  { label: 'A4 (210 x 297 mm)', width: 210, height: 297 },
+  { label: '50 x 30 mm', width: 50, height: 30 },
+  { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
+  { label: '100 x 100 mm', width: 100, height: 100 },
+  { label: '150 x 100 mm', width: 150, height: 100 },
 ]
 
 export default function Etiquetas() {
@@ -117,7 +114,7 @@ export default function Etiquetas() {
 
   const [selectedElementId, setSelectedElementId] = useState<string | null>('os_el_numero_box')
 
-  // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada)
+  // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada e campos extras)
   const [variables, setVariables] = useState<Record<string, string>>({
     codigo: 'PRD-00142',
     descricao: 'BARRA CHATA FERRO 1" x 1/8"',
@@ -125,15 +122,16 @@ export default function Etiquetas() {
     cliente: 'MRT Busmar Indústria',
     os_numero: '01/2026',
     vendedor: 'Marcos Traça',
-    responsavel_pedido: 'Comercial MRT',
+    proposta: 'PS nº 1/26',
+    oc: '',
+    descricao_peca: 'Serviço de corte e dobra',
+    qt_pecas: '10 UND',
     campo_1: '',
     campo_2: '',
     campo_3: '',
-    data: '15/09/2026',
-    proposta: 'PS nº 1/26',
-    oc: 'e-mail',
-    descricao_peca: 'Serviço de corte e dobra',
-    qt_pecas: '0 UND',
+    campo_extra_1: '',
+    campo_extra_2: '',
+    data: new Date().toLocaleDateString('pt-BR'),
     endereco_obra: 'Rua Maba, 381 - RJ',
     solicitante: 'Comercial',
     elev: 'E-01',
@@ -180,44 +178,15 @@ export default function Etiquetas() {
   const loadTemplatesAndSeed = async () => {
     setLoadingTemplates(true)
     try {
-      let list = await getLabelTemplates()
-      // Se ainda não existir ou se o template MRT padrão for de versão anterior (ex: 210mm ou mais de 10 elementos), atualiza para o novo padrão simplificado de 100x50mm
-      const existingMrtIndex = list.findIndex(
-        (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
-      )
-
-      if (existingMrtIndex === -1) {
-        try {
-          const seeded = await createLabelTemplate({
-            name: MRT_OS_LABEL_TEMPLATE_NAME,
-            width_mm: MRT_OS_LABEL_CONFIG.width_mm,
-            height_mm: MRT_OS_LABEL_CONFIG.height_mm,
-            elements: buildMrtOsLabelElements(),
-            config: MRT_OS_LABEL_CONFIG,
-          })
-          list = [seeded, ...list]
-        } catch (seedErr) {
-          console.warn('Erro ao criar template padrão MRT no banco:', seedErr)
-        }
-      } else {
-        const existingTpl = list[existingMrtIndex]
-        // Se a largura for != 100 ou altura != 50 ou contiver elementos legados, atualiza no banco
-        if (existingTpl.width_mm !== 100 || existingTpl.height_mm !== 50) {
-          try {
-            const updated = await updateLabelTemplate(existingTpl.id, {
-              name: MRT_OS_LABEL_TEMPLATE_NAME,
-              width_mm: MRT_OS_LABEL_CONFIG.width_mm,
-              height_mm: MRT_OS_LABEL_CONFIG.height_mm,
-              elements: buildMrtOsLabelElements(),
-              config: MRT_OS_LABEL_CONFIG,
-            })
-            list[existingMrtIndex] = updated
-          } catch (updateErr) {
-            console.warn('Erro ao atualizar template padrão MRT no banco:', updateErr)
-          }
-        }
-      }
-      setTemplates(list)
+      const list = await getLabelTemplates()
+      // O usuário solicitou eliminar todos os modelos da lista de Arquivos Salvos
+      // e não recriar automaticamente o "Modelo MRT (100x50)".
+      // Filtramos qualquer resíduo legado para que a lista de Arquivos Salvos inicie limpa.
+      const filtered = list.filter((t) => {
+        const lower = (t.name || '').trim().toLowerCase()
+        return lower !== 'modelo mrt (100x50)'
+      })
+      setTemplates(filtered)
     } catch (err) {
       console.warn('Erro ao carregar arquivos de etiquetas:', err)
     } finally {
@@ -306,7 +275,7 @@ export default function Etiquetas() {
     toast({
       title: 'Etiqueta de Ordem de Serviço (MRT) carregada!',
       description:
-        'Modelo padrão 100x50 mm simplificado aplicado: cabeçalho, OS nº, Cliente, Resp. Pedido, Vendedor, QR Code e 3 campos editáveis.',
+        'Modelo padrão 100x50 mm aplicado: cabeçalho, OS nº, Data de emissão, Cliente, Vendedor, Proposta, OC/PC, Código, Qt. Peças, Descrição e 3 campos editáveis.',
     })
   }
 
@@ -723,17 +692,14 @@ export default function Etiquetas() {
     // Vendedor / Responsável
     const seller =
       os.order_responsible || os.responsible || os.expand?.responsible_user?.name || 'Marcos Traça'
-    const respPedido =
-      c?.contact_person ||
-      os.expand?.responsible_user?.name ||
-      os.order_responsible ||
-      'Comercial MRT'
 
-    // Pedido de compra / OC
-    const ocValue = os.purchase_order_number || 'e-mail'
+    // Pedido de compra / OC: caso tenha traz, se não vir em branco
+    const rawOc = os.purchase_order_number || ''
+    const ocValue =
+      rawOc && rawOc.trim().toLowerCase() !== 'e-mail' && rawOc.trim() !== '-' ? rawOc.trim() : ''
 
     // Proposta
-    const propostaValue = os.ref_proposal_number || '-'
+    const propostaValue = os.ref_proposal_number || ''
 
     // Descrição da peça & Quantidade de peças
     const items = os.items && Array.isArray(os.items) ? os.items : []
@@ -761,19 +727,18 @@ export default function Etiquetas() {
     // Solicitante
     const solicitante = c?.contact_person || 'Comercial'
 
-    // Código representativo (código do item ou itemId ou número oficial da OS)
+    // Código representativo: trazer o código caso tenha, se não vir em branco
     const firstItemCode =
       items.length > 0
         ? items[0].code || (items[0].itemId ? String(items[0].itemId).slice(-8).toUpperCase() : '')
         : ''
-    const codigoVal = firstItemCode || officialNum
+    const codigoVal = firstItemCode || ''
 
     setVariables((prev) => ({
       ...prev,
       os_numero: officialNum,
       cliente: clientName || prev.cliente,
       vendedor: seller,
-      responsavel_pedido: respPedido,
       data: dateStr,
       proposta: propostaValue,
       oc: ocValue,
@@ -823,13 +788,7 @@ export default function Etiquetas() {
             <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
               Etiquetas
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] border border-[#8FB887]/40">
-              Elgin L42 Pro Full · 100 × 50 mm
-            </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96]">
-            Editor visual e impressão de modelos de etiquetas da MRT Busmar (100x50 mm padrão).
-          </p>
         </div>
 
         {/* Botões de Ação na Horizontal */}
@@ -863,10 +822,10 @@ export default function Etiquetas() {
             variant="outline"
             onClick={handleApplyMrtOsTemplate}
             className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            title="Recarregar o modelo padrão simplificado 100x50mm da Ordem de Serviço"
+            title="Recarregar o modelo padrão de Ordem de Serviço"
           >
             <Sparkles className="h-4 w-4 text-amber-500" />
-            <span>Modelo MRT (100x50)</span>
+            <span>Modelo OS (Padrão)</span>
           </Button>
 
           {/* VINCULAR PRODUTO */}
@@ -957,6 +916,47 @@ export default function Etiquetas() {
                     >
                       <Type className="h-4 w-4" />
                       <span>+ Texto Livre</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const newId = `el_${Date.now()}`
+                        const hasExtra1 = elements.some((el) =>
+                          el.content.includes('{campo_extra_1}'),
+                        )
+                        const extraKey = hasExtra1 ? 'campo_extra_2' : 'campo_extra_1'
+                        const extraLabel = hasExtra1 ? 'Campo Extra 2' : 'Campo Extra 1'
+                        const newEl: LabelElement = {
+                          id: newId,
+                          type: 'text',
+                          x_mm: 2,
+                          y_mm: Math.min(44, config.height_mm - 5),
+                          width_mm: 95,
+                          height_mm: 4.5,
+                          content: `${extraLabel}: {${extraKey}}`,
+                          fontSize: 6,
+                          fontFamily: 'Arial',
+                          fontWeight: 'normal',
+                          fontStyle: 'normal',
+                          textAlign: 'left',
+                          borderWidth_px: 1,
+                          borderColor: '#CCCCCC',
+                        }
+                        setElements((prev) => [...prev, newEl])
+                        setSelectedElementId(newId)
+                        toast({
+                          title: 'Campo de texto incluído!',
+                          description: `${extraLabel} inserido na etiqueta. Você pode editá-lo ou reposicioná-lo livremente.`,
+                        })
+                      }}
+                      className="h-9 rounded-xl border-[#5B8C51] bg-[#FAFDF9] dark:bg-[#1A2218] text-[#2D5A27] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2 shadow-2xs"
+                      title="Inserir um novo campo de texto livre/extra opcional na etiqueta"
+                    >
+                      <Plus className="h-4 w-4 text-[#5B8C51]" />
+                      <span>+ Campo Texto Extra</span>
                     </Button>
 
                     <Button
@@ -1476,13 +1476,11 @@ export default function Etiquetas() {
                   </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{responsavel_pedido}'}
+                      {'{data}'} (Emissão da OS)
                     </Label>
                     <Input
-                      value={variables.responsavel_pedido || ''}
-                      onChange={(e) =>
-                        setVariables({ ...variables, responsavel_pedido: e.target.value })
-                      }
+                      value={variables.data || ''}
+                      onChange={(e) => setVariables({ ...variables, data: e.target.value })}
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
@@ -1493,6 +1491,60 @@ export default function Etiquetas() {
                     <Input
                       value={variables.vendedor || ''}
                       onChange={(e) => setVariables({ ...variables, vendedor: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{proposta}'}
+                    </Label>
+                    <Input
+                      value={variables.proposta || ''}
+                      onChange={(e) => setVariables({ ...variables, proposta: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{oc}'} (Ordem de Compra/PC)
+                    </Label>
+                    <Input
+                      value={variables.oc || ''}
+                      onChange={(e) => setVariables({ ...variables, oc: e.target.value })}
+                      placeholder="Em branco se não houver"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{codigo}'} (Código da Peça)
+                    </Label>
+                    <Input
+                      value={variables.codigo || ''}
+                      onChange={(e) => setVariables({ ...variables, codigo: e.target.value })}
+                      placeholder="Em branco se não houver"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{qt_pecas}'} (Quantidade Total)
+                    </Label>
+                    <Input
+                      value={variables.qt_pecas || ''}
+                      onChange={(e) => setVariables({ ...variables, qt_pecas: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{descricao_peca}'} (Descrição da Peça)
+                    </Label>
+                    <Input
+                      value={variables.descricao_peca || ''}
+                      onChange={(e) =>
+                        setVariables({ ...variables, descricao_peca: e.target.value })
+                      }
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
@@ -1531,31 +1583,27 @@ export default function Etiquetas() {
                   </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{codigo}'}
+                      {'{campo_extra_1}'} (Livre / Inicialmente oculto)
                     </Label>
                     <Input
-                      value={variables.codigo || ''}
-                      onChange={(e) => setVariables({ ...variables, codigo: e.target.value })}
+                      value={variables.campo_extra_1 || ''}
+                      onChange={(e) =>
+                        setVariables({ ...variables, campo_extra_1: e.target.value })
+                      }
+                      placeholder="Insira quando quiser via '+ Campo Texto Extra'"
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{descricao}'}
+                      {'{campo_extra_2}'} (Livre / Inicialmente oculto)
                     </Label>
                     <Input
-                      value={variables.descricao || ''}
-                      onChange={(e) => setVariables({ ...variables, descricao: e.target.value })}
-                      className="mt-1 h-8 text-xs rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{preco}'}
-                    </Label>
-                    <Input
-                      value={variables.preco || ''}
-                      onChange={(e) => setVariables({ ...variables, preco: e.target.value })}
+                      value={variables.campo_extra_2 || ''}
+                      onChange={(e) =>
+                        setVariables({ ...variables, campo_extra_2: e.target.value })
+                      }
+                      placeholder="Insira quando quiser via '+ Campo Texto Extra'"
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>

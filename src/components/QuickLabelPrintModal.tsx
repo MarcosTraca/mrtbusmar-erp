@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Printer, Tag, Loader2, FileText, Copy, Info, Check } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Printer, Tag, Loader2, Info, Check, CheckSquare, Square, Layers } from 'lucide-react'
 import {
   getLabelTemplates,
   type LabelTemplateModel,
@@ -25,6 +26,14 @@ import {
 import { LabelPrintSheet } from './LabelPrintSheet'
 import { LabelElementRenderer } from './LabelElementRenderer'
 
+export interface QuickLabelItemOption {
+  id: string
+  code?: string
+  name: string
+  quantity?: number
+  unit?: string
+}
+
 export interface QuickLabelPrintModalProps {
   isOpen: boolean
   onClose: () => void
@@ -33,6 +42,7 @@ export interface QuickLabelPrintModalProps {
   defaultVariables: Record<string, string>
   targetType?: 'item' | 'os'
   suggestedTemplateName?: string
+  items?: QuickLabelItemOption[]
 }
 
 export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
@@ -43,12 +53,39 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   defaultVariables,
   targetType = 'item',
   suggestedTemplateName,
+  items = [],
 }) => {
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const [copies, setCopies] = useState<number>(1)
   const [loading, setLoading] = useState<boolean>(false)
   const [isPrinting, setIsPrinting] = useState<boolean>(false)
+
+  // Seleção de itens da OS para compor a etiqueta
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
+
+  // Inicializar itens selecionados quando o modal abrir ou a lista de itens mudar
+  useEffect(() => {
+    if (isOpen && items.length > 0) {
+      setSelectedItemIds(items.map((it) => it.id))
+    }
+  }, [isOpen, items])
+
+  // Alternar seleção de um item individual
+  const handleToggleItem = (itemId: string) => {
+    setSelectedItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId],
+    )
+  }
+
+  // Selecionar todos / desmarcar todos
+  const handleToggleAllItems = () => {
+    if (selectedItemIds.length === items.length) {
+      setSelectedItemIds([])
+    } else {
+      setSelectedItemIds(items.map((it) => it.id))
+    }
+  }
 
   // Carregar templates ao abrir
   useEffect(() => {
@@ -59,7 +96,11 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     getLabelTemplates()
       .then((list) => {
         if (!isMounted) return
-        let effectiveList = [...list]
+        // Ignora modelos com nomes legados se houver
+        let effectiveList = list.filter((t) => {
+          const lower = (t.name || '').trim().toLowerCase()
+          return lower !== 'modelo mrt (100x50)'
+        })
 
         // Se a lista não tiver o template MRT OS e targetType for 'os', assegurar que existe em memória
         if (targetType === 'os') {
@@ -158,6 +199,40 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     ? (activeTemplate!.elements as LabelElement[])
     : []
 
+  // Variáveis dinâmicas calculadas com base nos itens selecionados da OS
+  const effectiveVariables = useMemo(() => {
+    const vars: Record<string, string> = { ...defaultVariables }
+
+    if (targetType === 'os' && items.length > 0) {
+      const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
+
+      if (selectedItems.length > 0) {
+        // Descrições concatenadas
+        vars.descricao_peca = selectedItems.map((it) => it.name).join(' / ')
+
+        // Quantidade total somada
+        const totalQt = selectedItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+        vars.qt_pecas = totalQt > 0 ? `${totalQt} UND` : '0 UND'
+
+        // Código do primeiro item selecionado ou em branco
+        const firstWithCode = selectedItems.find((it) => it.code && it.code.trim().length > 0)
+        vars.codigo = firstWithCode?.code || ''
+      } else {
+        // Nenhum item marcado
+        vars.descricao_peca = ''
+        vars.qt_pecas = '0 UND'
+        vars.codigo = ''
+      }
+    }
+
+    // Tratar oc: caso não tenha ou seja traço/vazio, fica em branco
+    if (vars.oc && (vars.oc.trim() === '-' || vars.oc.trim().toLowerCase() === 'e-mail')) {
+      // Se não for uma OC explícita, pode deixar conforme o usuário desejar
+    }
+
+    return vars
+  }, [defaultVariables, targetType, items, selectedItemIds])
+
   // Acionar impressão direta
   const handlePrint = () => {
     if (!activeTemplate) return
@@ -175,12 +250,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         <LabelPrintSheet
           config={activeConfig}
           elements={activeElements}
-          variables={defaultVariables}
+          variables={effectiveVariables}
         />
       )}
 
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-2xl rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E]">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 border-[#DCE8D6] bg-white text-[#22301E]">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-2xl font-bold flex items-center gap-2 text-[#22301E]">
               <Printer className="h-6 w-6 text-[#5B8C51]" />
@@ -212,7 +287,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 <Label className="text-xs font-bold text-[#22301E] uppercase tracking-wider block mb-2">
                   1. Selecione o Modelo de Etiqueta Salvo
                 </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-48 overflow-y-auto p-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-40 overflow-y-auto p-1">
                   {templates.map((tpl) => {
                     const isSelected = tpl.id === selectedTemplateId
                     return (
@@ -252,6 +327,76 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 </div>
               </div>
 
+              {/* SELEÇÃO DE ITENS DA OS (QUANDO TARGET TYPE É OS E HOUVER ITENS) */}
+              {targetType === 'os' && items.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <Layers className="h-4 w-4 text-[#5B8C51]" />
+                      <Label className="text-xs font-bold text-[#22301E]">
+                        2. Selecionar Peças/Itens da OS para a Etiqueta ({selectedItemIds.length}/
+                        {items.length})
+                      </Label>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleToggleAllItems}
+                      className="h-7 px-2 text-xs text-[#2D5A27] hover:bg-[#EDF4E9] flex items-center gap-1"
+                    >
+                      {selectedItemIds.length === items.length ? (
+                        <>
+                          <Square className="h-3.5 w-3.5" />
+                          <span>Desmarcar Todos</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckSquare className="h-3.5 w-3.5" />
+                          <span>Selecionar Todos</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  <p className="text-[11px] text-[#6E7A68]">
+                    Marque apenas os itens que você deseja imprimir nesta etiqueta. A descrição,
+                    código e quantidade serão recalculados automaticamente:
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
+                    {items.map((it, idx) => {
+                      const isChecked = selectedItemIds.includes(it.id)
+                      return (
+                        <label
+                          key={it.id || idx}
+                          className={`flex items-start gap-2.5 p-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                            isChecked
+                              ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#22301E]'
+                              : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2]'
+                          }`}
+                        >
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={() => handleToggleItem(it.id)}
+                            className="mt-0.5 data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-xs leading-tight line-clamp-2">
+                              {it.name}
+                            </div>
+                            <div className="text-[10px] text-[#6E7A68] mt-0.5">
+                              Qt: <strong>{it.quantity || 0}</strong> {it.unit || 'UND'}
+                              {it.code ? ` · Cód: ${it.code}` : ''}
+                            </div>
+                          </div>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Quantidade de Cópias & Dados */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
                 <div className="space-y-1 sm:col-span-1">
@@ -273,42 +418,51 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                   <Label className="text-xs font-bold text-[#22301E]">
                     Dados que serão impressos:
                   </Label>
-                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6] text-[11px] text-[#445240] space-y-0.5 max-h-20 overflow-y-auto font-mono">
+                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6] text-[11px] text-[#445240] space-y-0.5 max-h-24 overflow-y-auto font-mono">
                     {targetType === 'os' ? (
                       <>
                         <div>
-                          <strong>OS nº:</strong> {defaultVariables.os_numero || '-'} ·{' '}
-                          <strong>Vendedor:</strong> {defaultVariables.vendedor || '-'}
+                          <strong>OS nº:</strong> {effectiveVariables.os_numero || '-'} ·{' '}
+                          <strong>Data OS:</strong> {effectiveVariables.data || '-'}
                         </div>
                         <div>
-                          <strong>Cliente:</strong> {defaultVariables.cliente || '-'}
+                          <strong>Cliente:</strong> {effectiveVariables.cliente || '-'}
                         </div>
                         <div>
-                          <strong>Resp. Pedido:</strong>{' '}
-                          {defaultVariables.responsavel_pedido ||
-                            defaultVariables.solicitante ||
-                            '-'}
+                          <strong>Vendedor:</strong> {effectiveVariables.vendedor || '-'} ·{' '}
+                          <strong>Proposta:</strong> {effectiveVariables.proposta || '-'}
                         </div>
-                        {defaultVariables.campo_1 && (
+                        <div>
+                          <strong>OC/PC:</strong> {effectiveVariables.oc || '(em branco)'} ·{' '}
+                          <strong>Cód:</strong> {effectiveVariables.codigo || '(em branco)'}
+                        </div>
+                        <div>
+                          <strong>Qt. Peças:</strong> {effectiveVariables.qt_pecas || '0 UND'}
+                        </div>
+                        <div className="truncate">
+                          <strong>Descrição:</strong>{' '}
+                          {effectiveVariables.descricao_peca || '(nenhum item selecionado)'}
+                        </div>
+                        {effectiveVariables.campo_1 && (
                           <div>
-                            <strong>Campo 1:</strong> {defaultVariables.campo_1}
+                            <strong>Campo 1:</strong> {effectiveVariables.campo_1}
                           </div>
                         )}
                       </>
                     ) : (
                       <>
                         <div>
-                          <strong>Código:</strong> {defaultVariables.codigo || '-'}
+                          <strong>Código:</strong> {effectiveVariables.codigo || '-'}
                         </div>
                         <div>
-                          <strong>Descrição:</strong> {defaultVariables.descricao || '-'}
+                          <strong>Descrição:</strong> {effectiveVariables.descricao || '-'}
                         </div>
                         <div>
-                          <strong>Preço:</strong> R$ {defaultVariables.preco || '0,00'}
+                          <strong>Preço:</strong> R$ {effectiveVariables.preco || '0,00'}
                         </div>
-                        {defaultVariables.cliente && (
+                        {effectiveVariables.cliente && (
                           <div>
-                            <strong>Cliente:</strong> {defaultVariables.cliente}
+                            <strong>Cliente:</strong> {effectiveVariables.cliente}
                           </div>
                         )}
                       </>
@@ -351,7 +505,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                         >
                           <LabelElementRenderer
                             element={el}
-                            variables={defaultVariables}
+                            variables={effectiveVariables}
                             scale={2.8}
                             isPreview={true}
                           />
