@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-20T18:44:30.202Z",
+  "generatedAt": "2026-10-20T19:15:01.426Z",
   "collections": [
     {
       "name": "users",
@@ -3838,6 +3838,67 @@
         "CREATE INDEX idx_transportadoras_nome ON transportadoras (nome)",
         "CREATE INDEX idx_transportadoras_placa ON transportadoras (placa)",
         "CREATE INDEX idx_transportadoras_cpf ON transportadoras (cpf)"
+      ]
+    },
+    {
+      "name": "label_templates",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "",
+        "delete": ""
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "width_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "height_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "elements",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "config",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_label_templates_name ON label_templates (name)",
+        "CREATE INDEX idx_label_templates_created ON label_templates (created DESC)"
       ]
     }
   ]

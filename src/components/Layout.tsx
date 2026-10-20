@@ -45,6 +45,7 @@ import {
   Landmark,
   MessageSquare,
   Truck,
+  Printer,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -163,6 +164,7 @@ export default function Layout() {
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
+    { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
@@ -248,6 +250,7 @@ export default function Layout() {
     if (path.startsWith('/itens/novo')) return 'Novo Produto/Serviço'
     if (path.startsWith('/itens/')) return 'Editar Produto/Serviço'
     if (path.startsWith('/itens')) return 'Cadastro de Produtos e Serviços'
+    if (path.startsWith('/etiquetas')) return 'Editor & Impressora de Etiquetas'
     if (path.startsWith('/movimentacoes/novo')) return 'Nova Movimentação'
     if (path.startsWith('/movimentacoes/')) return 'Detalhe da Movimentação'
     if (path.startsWith('/movimentacoes')) return 'Movimentações de Estoque & Atendimento'
@@ -291,6 +294,7 @@ export default function Layout() {
   const isPainelPage = location.pathname === '/' || location.pathname.startsWith('/painel')
   const isFinanceiroPage = location.pathname.startsWith('/financeiro')
   const isItensPage = location.pathname.startsWith('/itens')
+  const isEtiquetasPage = location.pathname.startsWith('/etiquetas')
   const isMovimentacoesPage = location.pathname.startsWith('/movimentacoes')
   const isWebdeskPage = location.pathname.startsWith('/webdesk')
 
@@ -302,6 +306,7 @@ export default function Layout() {
     isPainelPage ||
     isFinanceiroPage ||
     isItensPage ||
+    isEtiquetasPage ||
     isMovimentacoesPage ||
     isWebdeskPage
 
@@ -983,7 +988,7 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.163</p>
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.164</p>
           </footer>
         </div>
       </div>

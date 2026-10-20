@@ -24,6 +24,7 @@ import Clientes from '@/pages/Clientes'
 import ClienteForm from '@/pages/ClienteForm'
 import Itens from '@/pages/Itens'
 import ItemForm from '@/pages/ItemForm'
+import Etiquetas from '@/pages/Etiquetas'
 import Movimentacoes from '@/pages/Movimentacoes'
 import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
@@ -126,7 +127,8 @@ function AppRoutes() {
             <Route path="/itens" element={<Itens />} />
             <Route path="/itens/novo" element={<ItemForm />} />
             <Route path="/itens/:id" element={<ItemForm />} />
-            <Route path="/movimentacoes" element={<Movimentacoes />} />
+            <Route path="/etiquetas" element={<Etiquetas />} />
+            <Route path="/movimentacoes" element={<Movimentacoes />} />{' '}
             <Route path="/movimentacoes/novo" element={<MovimentacaoForm />} />
             <Route path="/movimentacoes/:id" element={<MovimentacaoForm />} />
             <Route path="/busca" element={<Busca />} />

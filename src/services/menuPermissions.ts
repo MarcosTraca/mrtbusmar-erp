@@ -153,6 +153,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
       'Permite cadastrar e gerenciar transportadoras, motoristas, placas e dados de frete.',
   },
   {
+    key: 'etiquetas',
+    name: 'Etiquetas',
+    path: '/etiquetas',
+    description:
+      'Permite criar, personalizar modelos, gerar códigos de barra/QR e imprimir etiquetas de produtos e clientes.',
+  },
+  {
     key: 'webdesk',
     name: 'Webchat MRT',
     path: '/webdesk',
@@ -170,6 +177,7 @@ export const APP_MENUS = [
   { key: 'itens', name: 'Produtos e Serviços (Catálogo / Estoque)', path: '/itens' },
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
+  { key: 'etiquetas', name: 'Etiquetas (Impressão Térmica)', path: '/etiquetas' },
   { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
