@@ -35,7 +35,17 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           }
         }
         @media print {
-          /* Esconder todo o resto do site */
+          /* Esconder todo o resto do site e zerar margens do documento */
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: ${pageWidth} !important;
+            height: ${pageHeight} !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           body * {
             visibility: hidden;
           }
@@ -43,23 +53,25 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             visibility: visible;
           }
           .label-print-root {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 0;
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
             display: block !important;
             background: #ffffff !important;
+            width: ${pageWidth} !important;
           }
           @page {
             size: ${pageWidth} ${pageHeight};
-            margin: 0;
+            margin: 0mm !important;
           }
           .label-print-page {
             page-break-after: always;
             break-after: page;
-            margin: 0;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            margin: 0 !important;
             padding: 0;
             width: ${widthMm}mm;
             height: ${heightMm}mm;

@@ -133,22 +133,22 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       typeof activeTemplate?.config === 'object' &&
       activeTemplate.config?.marginTop_mm !== undefined
         ? Number(activeTemplate.config.marginTop_mm)
-        : 1,
+        : 0,
     marginBottom_mm:
       typeof activeTemplate?.config === 'object' &&
       activeTemplate.config?.marginBottom_mm !== undefined
         ? Number(activeTemplate.config.marginBottom_mm)
-        : 1,
+        : 0,
     marginLeft_mm:
       typeof activeTemplate?.config === 'object' &&
       activeTemplate.config?.marginLeft_mm !== undefined
         ? Number(activeTemplate.config.marginLeft_mm)
-        : 1.5,
+        : 0,
     marginRight_mm:
       typeof activeTemplate?.config === 'object' &&
       activeTemplate.config?.marginRight_mm !== undefined
         ? Number(activeTemplate.config.marginRight_mm)
-        : 1.5,
+        : 0,
     rotation:
       typeof activeTemplate?.config === 'object' && activeTemplate.config?.rotation === 90 ? 90 : 0,
     copies: Math.max(1, Number(copies) || 1),
@@ -278,18 +278,22 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       <>
                         <div>
                           <strong>OS nº:</strong> {defaultVariables.os_numero || '-'} ·{' '}
-                          <strong>Data:</strong> {defaultVariables.data || '-'}
+                          <strong>Vendedor:</strong> {defaultVariables.vendedor || '-'}
                         </div>
                         <div>
                           <strong>Cliente:</strong> {defaultVariables.cliente || '-'}
                         </div>
                         <div>
-                          <strong>Peça:</strong> {defaultVariables.descricao_peca || '-'}
+                          <strong>Resp. Pedido:</strong>{' '}
+                          {defaultVariables.responsavel_pedido ||
+                            defaultVariables.solicitante ||
+                            '-'}
                         </div>
-                        <div>
-                          <strong>Qt. Peças:</strong> {defaultVariables.qt_pecas || '-'} ·{' '}
-                          <strong>Código:</strong> {defaultVariables.codigo || '-'}
-                        </div>
+                        {defaultVariables.campo_1 && (
+                          <div>
+                            <strong>Campo 1:</strong> {defaultVariables.campo_1}
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>

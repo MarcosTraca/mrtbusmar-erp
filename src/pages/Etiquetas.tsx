@@ -76,19 +76,19 @@ import { formatCurrencyBRL } from '@/lib/formatters'
 const STORAGE_CONFIG_KEY = 'mrt_busmar_label_config_v1'
 
 const PRESETS = [
-  { label: '50 x 25 mm (Padrão Pequena)', width: 50, height: 25 },
+  { label: '100 x 50 mm (Padrão Elgin L42 Pro / OS MRT)', width: 100, height: 50 },
+  { label: '50 x 25 mm (Pequena Elgin)', width: 50, height: 25 },
   { label: '58 x 30 mm (Mini Térmica)', width: 58, height: 30 },
   { label: '75 x 50 mm (Média)', width: 75, height: 50 },
-  { label: '100 x 50 mm (Grande)', width: 100, height: 50 },
   { label: '100 x 150 mm (4x6" Transporte/Envio)', width: 100, height: 150 },
-  { label: '210 x 100 mm (OS MRT Busmar)', width: 210, height: 100 },
+  { label: '210 x 100 mm (OS MRT Ampliada)', width: 210, height: 100 },
   { label: 'A4 (210 x 297 mm)', width: 210, height: 297 },
 ]
 
 export default function Etiquetas() {
   const { toast } = useToast()
 
-  // 1. Configuração da etiqueta
+  // 1. Configuração da etiqueta (padrão 100 x 50 mm da Elgin L42 Pro)
   const [config, setConfig] = useState<LabelConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CONFIG_KEY)
@@ -99,14 +99,7 @@ export default function Etiquetas() {
       /* ignore */
     }
     return {
-      width_mm: 50,
-      height_mm: 25,
-      marginTop_mm: 1,
-      marginBottom_mm: 1,
-      marginLeft_mm: 1,
-      marginRight_mm: 1,
-      rotation: 0,
-      copies: 1,
+      ...MRT_OS_LABEL_CONFIG,
     }
   })
 
@@ -119,64 +112,29 @@ export default function Etiquetas() {
     }
   }, [config])
 
-  // 2. Elementos da etiqueta
-  const [elements, setElements] = useState<LabelElement[]>([
-    {
-      id: 'el_1',
-      type: 'text',
-      x_mm: 1,
-      y_mm: 1,
-      width_mm: 48,
-      height_mm: 6,
-      content: '{descricao}',
-      fontSize: 10,
-      fontFamily: 'Arial',
-      fontWeight: 'bold',
-      textAlign: 'center',
-    },
-    {
-      id: 'el_2',
-      type: 'barcode',
-      x_mm: 4,
-      y_mm: 8,
-      width_mm: 42,
-      height_mm: 11,
-      content: '{codigo}',
-      barcodeFormat: 'CODE128',
-      displayValue: true,
-      fontSize: 8,
-    },
-    {
-      id: 'el_3',
-      type: 'text',
-      x_mm: 1,
-      y_mm: 20,
-      width_mm: 48,
-      height_mm: 4,
-      content: 'R$ {preco}',
-      fontSize: 9,
-      fontFamily: 'Arial',
-      fontWeight: 'bold',
-      textAlign: 'center',
-    },
-  ])
+  // 2. Elementos da etiqueta (inicia com o modelo padrão MRT OS simplificado)
+  const [elements, setElements] = useState<LabelElement[]>(() => buildMrtOsLabelElements())
 
-  const [selectedElementId, setSelectedElementId] = useState<string | null>('el_1')
+  const [selectedElementId, setSelectedElementId] = useState<string | null>('os_el_numero_box')
 
-  // 3. Variáveis de vinculação dinâmica (incluindo variáveis de Ordem de Serviço)
+  // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada)
   const [variables, setVariables] = useState<Record<string, string>>({
     codigo: 'PRD-00142',
     descricao: 'BARRA CHATA FERRO 1" x 1/8"',
     preco: '45,90',
     cliente: 'MRT Busmar Indústria',
     os_numero: '01/2026',
-    data: '15/09/2026',
     vendedor: 'Marcos Traça',
+    responsavel_pedido: 'Comercial MRT',
+    campo_1: '',
+    campo_2: '',
+    campo_3: '',
+    data: '15/09/2026',
     proposta: 'PS nº 1/26',
     oc: 'e-mail',
-    descricao_peca: 'Serviço de corte e dobra chapa metálica 1/4"',
+    descricao_peca: 'Serviço de corte e dobra',
     qt_pecas: '0 UND',
-    endereco_obra: 'Rua Maba, 381 - Parada de Lucas - RJ',
+    endereco_obra: 'Rua Maba, 381 - RJ',
     solicitante: 'Comercial',
     elev: 'E-01',
   })
@@ -223,11 +181,12 @@ export default function Etiquetas() {
     setLoadingTemplates(true)
     try {
       let list = await getLabelTemplates()
-      // Se ainda não existir o template oficial da OS MRT Busmar, auto-salva para ficar disponível em Arquivos
-      const alreadyHasMrtTemplate = list.some(
+      // Se ainda não existir ou se o template MRT padrão for de versão anterior (ex: 210mm ou mais de 10 elementos), atualiza para o novo padrão simplificado de 100x50mm
+      const existingMrtIndex = list.findIndex(
         (t) => t.name.trim().toLowerCase() === MRT_OS_LABEL_TEMPLATE_NAME.toLowerCase(),
       )
-      if (!alreadyHasMrtTemplate) {
+
+      if (existingMrtIndex === -1) {
         try {
           const seeded = await createLabelTemplate({
             name: MRT_OS_LABEL_TEMPLATE_NAME,
@@ -239,6 +198,23 @@ export default function Etiquetas() {
           list = [seeded, ...list]
         } catch (seedErr) {
           console.warn('Erro ao criar template padrão MRT no banco:', seedErr)
+        }
+      } else {
+        const existingTpl = list[existingMrtIndex]
+        // Se a largura for != 100 ou altura != 50 ou contiver elementos legados, atualiza no banco
+        if (existingTpl.width_mm !== 100 || existingTpl.height_mm !== 50) {
+          try {
+            const updated = await updateLabelTemplate(existingTpl.id, {
+              name: MRT_OS_LABEL_TEMPLATE_NAME,
+              width_mm: MRT_OS_LABEL_CONFIG.width_mm,
+              height_mm: MRT_OS_LABEL_CONFIG.height_mm,
+              elements: buildMrtOsLabelElements(),
+              config: MRT_OS_LABEL_CONFIG,
+            })
+            list[existingMrtIndex] = updated
+          } catch (updateErr) {
+            console.warn('Erro ao atualizar template padrão MRT no banco:', updateErr)
+          }
         }
       }
       setTemplates(list)
@@ -309,7 +285,7 @@ export default function Etiquetas() {
     })
   }
 
-  // Carrega imediatamente o layout pronto da Etiqueta de Ordem de Serviço (MRT) 210x100mm
+  // Carrega imediatamente o layout pronto da Etiqueta de Ordem de Serviço (MRT) 100x50mm simplificada
   const handleApplyMrtOsTemplate = () => {
     setConfig({
       ...MRT_OS_LABEL_CONFIG,
@@ -330,7 +306,7 @@ export default function Etiquetas() {
     toast({
       title: 'Etiqueta de Ordem de Serviço (MRT) carregada!',
       description:
-        'Layout 210x100mm com variáveis ({os_numero}, {cliente}, etc.) e QR Codes aplicado.',
+        'Modelo padrão 100x50 mm simplificado aplicado: cabeçalho, OS nº, Cliente, Resp. Pedido, Vendedor, QR Code e 3 campos editáveis.',
     })
   }
 
@@ -530,47 +506,58 @@ export default function Etiquetas() {
 
   // Salvar Arquivo (Template) no PocketBase
   const handleSaveTemplate = async () => {
-    if (!templateNameInput.trim()) {
-      toast({
-        title: 'Nome obrigatório',
-        description: 'Por favor, informe um nome para o arquivo.',
-        variant: 'destructive',
-      })
-      return
-    }
-
+    const targetName = templateNameInput.trim() || MRT_OS_LABEL_TEMPLATE_NAME
     setSavingTemplate(true)
     try {
       if (activeTemplateId) {
         // Atualiza existente
         await updateLabelTemplate(activeTemplateId, {
-          name: templateNameInput.trim(),
+          name: targetName,
           width_mm: config.width_mm,
           height_mm: config.height_mm,
           elements,
           config,
         })
         toast({
-          title: 'Arquivo atualizado',
-          description: `O arquivo "${templateNameInput}" foi salvo com sucesso.`,
+          title: 'Arquivo atualizado com sucesso!',
+          description: `O modelo "${targetName}" foi salvo em Arquivos Salvos.`,
         })
       } else {
-        // Cria novo
-        const created = await createLabelTemplate({
-          name: templateNameInput.trim(),
-          width_mm: config.width_mm,
-          height_mm: config.height_mm,
-          elements,
-          config,
-        })
-        setActiveTemplateId(created.id)
-        toast({
-          title: 'Arquivo salvo',
-          description: `O arquivo "${created.name}" foi salvo com sucesso.`,
-        })
+        // Verifica se já existe por nome para atualizar em vez de duplicar
+        const existingByName = templates.find(
+          (t) => t.name.trim().toLowerCase() === targetName.toLowerCase(),
+        )
+        if (existingByName) {
+          await updateLabelTemplate(existingByName.id, {
+            name: targetName,
+            width_mm: config.width_mm,
+            height_mm: config.height_mm,
+            elements,
+            config,
+          })
+          setActiveTemplateId(existingByName.id)
+          toast({
+            title: 'Arquivo atualizado com sucesso!',
+            description: `O modelo "${targetName}" foi salvo em Arquivos Salvos.`,
+          })
+        } else {
+          // Cria novo
+          const created = await createLabelTemplate({
+            name: targetName,
+            width_mm: config.width_mm,
+            height_mm: config.height_mm,
+            elements,
+            config,
+          })
+          setActiveTemplateId(created.id)
+          toast({
+            title: 'Arquivo salvo com sucesso!',
+            description: `O modelo "${created.name}" foi gravado em Arquivos Salvos.`,
+          })
+        }
       }
       setIsTemplateModalOpen(false)
-      loadTemplatesAndSeed()
+      await loadTemplatesAndSeed()
     } catch (err: any) {
       console.error(err)
       toast({
@@ -581,6 +568,18 @@ export default function Etiquetas() {
     } finally {
       setSavingTemplate(false)
     }
+  }
+
+  // Abre diretamente o modal de salvar arquivo garantindo um nome preenchido
+  const handleOpenSaveModal = () => {
+    if (!templateNameInput.trim()) {
+      setTemplateNameInput(
+        activeTemplateId
+          ? templates.find((t) => t.id === activeTemplateId)?.name || MRT_OS_LABEL_TEMPLATE_NAME
+          : MRT_OS_LABEL_TEMPLATE_NAME,
+      )
+    }
+    setIsTemplateModalOpen(true)
   }
 
   // Carregar Arquivo selecionado
@@ -724,6 +723,11 @@ export default function Etiquetas() {
     // Vendedor / Responsável
     const seller =
       os.order_responsible || os.responsible || os.expand?.responsible_user?.name || 'Marcos Traça'
+    const respPedido =
+      c?.contact_person ||
+      os.expand?.responsible_user?.name ||
+      os.order_responsible ||
+      'Comercial MRT'
 
     // Pedido de compra / OC
     const ocValue = os.purchase_order_number || 'e-mail'
@@ -768,8 +772,9 @@ export default function Etiquetas() {
       ...prev,
       os_numero: officialNum,
       cliente: clientName || prev.cliente,
-      data: dateStr,
       vendedor: seller,
+      responsavel_pedido: respPedido,
+      data: dateStr,
       proposta: propostaValue,
       oc: ocValue,
       descricao_peca: descrPeca || prev.descricao_peca,
@@ -810,37 +815,34 @@ export default function Etiquetas() {
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
       <LabelPrintSheet config={config} elements={elements} variables={variables} />
 
-      {/* Topo / Cabeçalho da Página */}
-      <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] border border-[#8FB887]/40">
-              Impressão Térmica & Etiquetas
-            </span>
-            <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
-              Elgin L42 Pro Full · Zebra · Argox · Folha A4 · 210x100mm
+      {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}
+      <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 print:hidden">
+        {/* Título & Identificação */}
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
+              Etiquetas
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] border border-[#8FB887]/40">
+              Elgin L42 Pro Full · 100 × 50 mm
             </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
-            Editor & Impressora de Etiquetas
-          </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96]">
-            Configure dimensões em milímetros, adicione textos, códigos de barra (Code128, EAN-13),
-            QR Codes e logotipos. Imprima diretamente pelo diálogo nativo do sistema operacional.
+            Editor visual e impressão de modelos de etiquetas da MRT Busmar (100x50 mm padrão).
           </p>
         </div>
 
-        {/* Botões de Ação Rápidos no Topo */}
-        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-          {/* BOTÃO TEMPLATE PRONTO ETIQUETA ORDEM DE SERVIÇO MRT */}
+        {/* Botões de Ação na Horizontal */}
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {/* SALVAR COMO ARQUIVO (Ação principal de salvar modelo) */}
           <Button
             type="button"
-            onClick={handleApplyMrtOsTemplate}
-            className="h-10 px-3.5 rounded-xl bg-[#2D5A27] hover:bg-[#22451D] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs"
-            title="Carregar o modelo padrão horizontal (210x100mm) de Ordem de Serviço da MRT Busmar"
+            onClick={handleOpenSaveModal}
+            className="h-10 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#22451D] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs"
+            title="Salvar a etiqueta atual como arquivo/modelo salvo"
           >
-            <Sparkles className="h-4 w-4 text-amber-300" />
-            <span>Etiqueta Ordem de Serviço (MRT)</span>
+            <Save className="h-4 w-4 text-emerald-300" />
+            <span>Salvar como Arquivo</span>
           </Button>
 
           {/* ARQUIVOS SALVOS */}
@@ -849,9 +851,22 @@ export default function Etiquetas() {
             variant="outline"
             onClick={() => setIsTemplateModalOpen(true)}
             className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Abrir a lista de modelos de etiquetas salvos"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Arquivos ({templates.length})</span>
+            <span>Arquivos Salvos ({templates.length})</span>
+          </Button>
+
+          {/* MODELO PADRÃO MRT OS */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleApplyMrtOsTemplate}
+            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Recarregar o modelo padrão simplificado 100x50mm da Ordem de Serviço"
+          >
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <span>Modelo MRT (100x50)</span>
           </Button>
 
           {/* VINCULAR PRODUTO */}
@@ -871,10 +886,10 @@ export default function Etiquetas() {
             variant="outline"
             onClick={handleOpenOsModal}
             className="h-10 px-3.5 rounded-xl border-[#5B8C51] bg-[#FAFDF9] dark:bg-[#1A2318] text-[#2D5A27] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-            title="Vincular dados de uma Ordem de Serviço cadastrada ({os_numero}, {cliente}, {vendedor}, etc.)"
+            title="Vincular dados de uma Ordem de Serviço cadastrada ({os_numero}, {cliente}, etc.)"
           >
             <ClipboardList className="h-4 w-4 text-[#5B8C51]" />
-            <span>Vincular Ordem de Serviço</span>
+            <span>Puxar Dados da OS</span>
           </Button>
 
           {/* IMPRIMIR */}
@@ -889,18 +904,19 @@ export default function Etiquetas() {
         </div>
       </div>
 
-      {/* Box Informativo Elgin L42 Pro Full */}
-      <div className="bg-[#FAFDF9] dark:bg-[#182017] border border-[#8FB887]/60 dark:border-[#3D5237] rounded-2xl p-4 flex items-start gap-3 print:hidden">
+      {/* Banner / Dica da Impressora Elgin L42 Pro trazido para baixo do cabeçalho */}
+      <div className="bg-[#FAFDF9] dark:bg-[#182017] border border-[#8FB887]/60 dark:border-[#3D5237] rounded-2xl p-3.5 flex items-start gap-3 print:hidden">
         <Info className="h-5 w-5 text-[#5B8C51] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#445240] dark:text-[#B0C2AC] space-y-1">
+        <div className="text-xs text-[#445240] dark:text-[#B0C2AC] space-y-0.5">
           <p className="font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-            Dica para Elgin L42 Pro Full e Impressoras Térmicas:
+            Impressão Térmica Elgin L42 Pro (100 × 50 mm):
           </p>
           <p>
-            Ao clicar em <strong>Imprimir</strong>, o navegador abrirá a tela de impressão.
-            Certifique-se de selecionar a sua impressora (ex.: <em>Elgin L42 Pro Full</em>),
-            conferir o tamanho de papel e desmarcar a opção "Cabeçalhos e rodapés" para uma
-            impressão perfeita e alinhada na fita de etiquetas.
+            Área de impressão configurada exatamente para <strong>100x50 mm</strong> com margem zero
+            no @page. Ao imprimir, selecione o papel correspondente no driver da sua impressora e
+            desmarque "Cabeçalhos e rodapés" para não deslocar a margem superior. Apenas os{' '}
+            <strong>modelos de etiquetas</strong> são gravados em Arquivos Salvos — as etiquetas
+            impressas puxam os dados da OS dinamicamente na reimpressão.
           </p>
         </div>
       </div>
@@ -911,186 +927,20 @@ export default function Etiquetas() {
         <div className="lg:col-span-5 space-y-5">
           {/* Aba de Controles */}
           <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs">
-            <Tabs defaultValue="tamanho">
+            <Tabs defaultValue="elementos">
               <TabsList className="grid grid-cols-3 mb-4 bg-[#F4F8F2] dark:bg-[#1E251C] p-1 rounded-xl">
-                <TabsTrigger value="tamanho" className="text-xs font-semibold rounded-lg">
-                  Tamanho & Papel
-                </TabsTrigger>
                 <TabsTrigger value="elementos" className="text-xs font-semibold rounded-lg">
-                  Elementos
+                  1º Elementos
+                </TabsTrigger>
+                <TabsTrigger value="tamanho" className="text-xs font-semibold rounded-lg">
+                  2º Tamanho & Papel
                 </TabsTrigger>
                 <TabsTrigger value="variaveis" className="text-xs font-semibold rounded-lg">
-                  Variáveis
+                  3º Variáveis
                 </TabsTrigger>
               </TabsList>
 
-              {/* ABA 1: TAMANHO & PAPEL */}
-              <TabsContent value="tamanho" className="space-y-4">
-                {/* Presets Rápidos */}
-                <div>
-                  <Label className="text-xs font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider block mb-2">
-                    Tamanhos Predefinidos (Presets)
-                  </Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {PRESETS.map((p) => {
-                      const isSelected =
-                        config.width_mm === p.width && config.height_mm === p.height
-                      return (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => handleApplyPreset(p.width, p.height)}
-                          className={`p-2 rounded-xl text-left text-xs border transition-all ${
-                            isSelected
-                              ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
-                              : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#F4F8F2]'
-                          }`}
-                        >
-                          <div className="truncate">{p.label}</div>
-                          <div className="text-[10px] opacity-70">
-                            {p.width} x {p.height} mm
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Campos Manuais de Largura e Altura */}
-                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      Largura (mm)
-                    </Label>
-                    <Input
-                      type="number"
-                      min={10}
-                      max={300}
-                      value={config.width_mm}
-                      onChange={(e) =>
-                        setConfig({ ...config, width_mm: Number(e.target.value) || 10 })
-                      }
-                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      Altura (mm)
-                    </Label>
-                    <Input
-                      type="number"
-                      min={10}
-                      max={400}
-                      value={config.height_mm}
-                      onChange={(e) =>
-                        setConfig({ ...config, height_mm: Number(e.target.value) || 10 })
-                      }
-                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
-                    />
-                  </div>
-                </div>
-
-                {/* Margens (mm) */}
-                <div className="pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
-                  <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block mb-1.5">
-                    Margens da Etiqueta (mm)
-                  </Label>
-                  <div className="grid grid-cols-4 gap-2">
-                    <div>
-                      <span className="text-[10px] text-[#6E7A68]">Topo</span>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={config.marginTop_mm}
-                        onChange={(e) =>
-                          setConfig({ ...config, marginTop_mm: Number(e.target.value) || 0 })
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#6E7A68]">Base</span>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={config.marginBottom_mm}
-                        onChange={(e) =>
-                          setConfig({ ...config, marginBottom_mm: Number(e.target.value) || 0 })
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#6E7A68]">Esq.</span>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={config.marginLeft_mm}
-                        onChange={(e) =>
-                          setConfig({ ...config, marginLeft_mm: Number(e.target.value) || 0 })
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#6E7A68]">Dir.</span>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={config.marginRight_mm}
-                        onChange={(e) =>
-                          setConfig({ ...config, marginRight_mm: Number(e.target.value) || 0 })
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rotação e Quantidade de Cópias */}
-                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      Orientação
-                    </Label>
-                    <Select
-                      value={String(config.rotation)}
-                      onValueChange={(val) =>
-                        setConfig({ ...config, rotation: Number(val) as 0 | 90 })
-                      }
-                    >
-                      <SelectTrigger className="mt-1 h-9 rounded-xl text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">Normal (0°)</SelectItem>
-                        <SelectItem value="90">Girar 90° (Paisagem)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      Quantidade de Cópias
-                    </Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={500}
-                      value={config.copies}
-                      onChange={(e) =>
-                        setConfig({ ...config, copies: Math.max(1, Number(e.target.value) || 1) })
-                      }
-                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* ABA 2: ELEMENTOS */}
+              {/* ABA 1: ELEMENTOS */}
               <TabsContent value="elementos" className="space-y-4">
                 {/* Botões para Adicionar Elementos */}
                 <div>
@@ -1429,21 +1279,262 @@ export default function Etiquetas() {
                 )}
               </TabsContent>
 
+              {/* ABA 2: TAMANHO & PAPEL */}
+              <TabsContent value="tamanho" className="space-y-4">
+                {/* Presets Rápidos */}
+                <div>
+                  <Label className="text-xs font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider block mb-2">
+                    Tamanhos Predefinidos (Presets)
+                  </Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PRESETS.map((p) => {
+                      const isSelected =
+                        config.width_mm === p.width && config.height_mm === p.height
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => handleApplyPreset(p.width, p.height)}
+                          className={`p-2 rounded-xl text-left text-xs border transition-all ${
+                            isSelected
+                              ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
+                              : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#F4F8F2]'
+                          }`}
+                        >
+                          <div className="truncate">{p.label}</div>
+                          <div className="text-[10px] opacity-70">
+                            {p.width} x {p.height} mm
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Campos Manuais de Largura e Altura */}
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      Largura (mm)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={300}
+                      value={config.width_mm}
+                      onChange={(e) =>
+                        setConfig({ ...config, width_mm: Number(e.target.value) || 10 })
+                      }
+                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      Altura (mm)
+                    </Label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={400}
+                      value={config.height_mm}
+                      onChange={(e) =>
+                        setConfig({ ...config, height_mm: Number(e.target.value) || 10 })
+                      }
+                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
+                    />
+                  </div>
+                </div>
+
+                {/* Margens (mm) */}
+                <div className="pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
+                  <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block mb-1.5">
+                    Margens da Etiqueta (mm)
+                  </Label>
+                  <div className="grid grid-cols-4 gap-2">
+                    <div>
+                      <span className="text-[10px] text-[#6E7A68]">Topo</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={config.marginTop_mm}
+                        onChange={(e) =>
+                          setConfig({ ...config, marginTop_mm: Number(e.target.value) || 0 })
+                        }
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#6E7A68]">Base</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={config.marginBottom_mm}
+                        onChange={(e) =>
+                          setConfig({ ...config, marginBottom_mm: Number(e.target.value) || 0 })
+                        }
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#6E7A68]">Esq.</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={config.marginLeft_mm}
+                        onChange={(e) =>
+                          setConfig({ ...config, marginLeft_mm: Number(e.target.value) || 0 })
+                        }
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#6E7A68]">Dir.</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={config.marginRight_mm}
+                        onChange={(e) =>
+                          setConfig({ ...config, marginRight_mm: Number(e.target.value) || 0 })
+                        }
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Rotação e Quantidade de Cópias */}
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      Orientação
+                    </Label>
+                    <Select
+                      value={String(config.rotation)}
+                      onValueChange={(val) =>
+                        setConfig({ ...config, rotation: Number(val) as 0 | 90 })
+                      }
+                    >
+                      <SelectTrigger className="mt-1 h-9 rounded-xl text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">Normal (0°)</SelectItem>
+                        <SelectItem value="90">Girar 90° (Paisagem)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      Quantidade de Cópias
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={config.copies}
+                      onChange={(e) =>
+                        setConfig({ ...config, copies: Math.max(1, Number(e.target.value) || 1) })
+                      }
+                      className="mt-1 h-9 rounded-xl text-xs font-semibold"
+                    />
+                  </div>
+                </div>
+              </TabsContent>
+
               {/* ABA 3: VARIÁVEIS */}
               <TabsContent value="variaveis" className="space-y-3">
                 <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
                   Insira as tags abaixo em qualquer campo de texto, código de barra ou QR Code. Ao
-                  imprimir ou vincular um produto, elas são substituídas automaticamente pelos
-                  valores reais:
+                  imprimir ou puxar dados de uma OS/Produto, elas são substituídas automaticamente
+                  pelos valores reais:
                 </p>
 
-                <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{os_numero}'}
+                    </Label>
+                    <Input
+                      value={variables.os_numero || ''}
+                      onChange={(e) => setVariables({ ...variables, os_numero: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{cliente}'}
+                    </Label>
+                    <Input
+                      value={variables.cliente || ''}
+                      onChange={(e) => setVariables({ ...variables, cliente: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{responsavel_pedido}'}
+                    </Label>
+                    <Input
+                      value={variables.responsavel_pedido || ''}
+                      onChange={(e) =>
+                        setVariables({ ...variables, responsavel_pedido: e.target.value })
+                      }
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{vendedor}'}
+                    </Label>
+                    <Input
+                      value={variables.vendedor || ''}
+                      onChange={(e) => setVariables({ ...variables, vendedor: e.target.value })}
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{campo_1}'} (Editável Opcional)
+                    </Label>
+                    <Input
+                      value={variables.campo_1 || ''}
+                      onChange={(e) => setVariables({ ...variables, campo_1: e.target.value })}
+                      placeholder="Valor livre para o Campo 1"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{campo_2}'} (Editável Opcional)
+                    </Label>
+                    <Input
+                      value={variables.campo_2 || ''}
+                      onChange={(e) => setVariables({ ...variables, campo_2: e.target.value })}
+                      placeholder="Valor livre para o Campo 2"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{campo_3}'} (Editável Opcional)
+                    </Label>
+                    <Input
+                      value={variables.campo_3 || ''}
+                      onChange={(e) => setVariables({ ...variables, campo_3: e.target.value })}
+                      placeholder="Valor livre para o Campo 3"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
                       {'{codigo}'}
                     </Label>
                     <Input
-                      value={variables.codigo}
+                      value={variables.codigo || ''}
                       onChange={(e) => setVariables({ ...variables, codigo: e.target.value })}
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
@@ -1453,7 +1544,7 @@ export default function Etiquetas() {
                       {'{descricao}'}
                     </Label>
                     <Input
-                      value={variables.descricao}
+                      value={variables.descricao || ''}
                       onChange={(e) => setVariables({ ...variables, descricao: e.target.value })}
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
@@ -1463,31 +1554,32 @@ export default function Etiquetas() {
                       {'{preco}'}
                     </Label>
                     <Input
-                      value={variables.preco}
+                      value={variables.preco || ''}
                       onChange={(e) => setVariables({ ...variables, preco: e.target.value })}
-                      className="mt-1 h-8 text-xs rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{cliente}'}
-                    </Label>
-                    <Input
-                      value={variables.cliente}
-                      onChange={(e) => setVariables({ ...variables, cliente: e.target.value })}
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsProductModalOpen(true)}
-                  className="w-full mt-2 h-9 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold"
-                >
-                  <Package className="h-4 w-4 mr-2" /> Puxar de Produto Cadastrado
-                </Button>
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleOpenOsModal}
+                    className="h-9 rounded-xl border-[#5B8C51] text-[#2D5A27] text-xs font-semibold"
+                  >
+                    <ClipboardList className="h-4 w-4 mr-1.5 text-[#5B8C51]" /> Puxar de OS
+                    Cadastrada
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsProductModalOpen(true)}
+                    className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] text-xs font-semibold"
+                  >
+                    <Package className="h-4 w-4 mr-1.5" /> Puxar de Produto
+                  </Button>
+                </div>
               </TabsContent>
             </Tabs>
           </div>
