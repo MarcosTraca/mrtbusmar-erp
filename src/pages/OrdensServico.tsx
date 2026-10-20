@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
-  Trash2,
-  Edit2,
   Calendar,
   Building,
   Wrench,
@@ -17,6 +15,11 @@ import {
   UserCheck,
   Package,
   UserPlus,
+  Eye,
+  RotateCw,
+  MessageCircle,
+  Mail,
+  RotateCcw,
 } from 'lucide-react'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { Button } from '@/components/ui/button'
@@ -39,16 +42,32 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   getServiceOrders,
   createServiceOrder,
   updateServiceOrder,
   deleteServiceOrder,
   cancelServiceOrder,
   parseOrderItems,
+  formatOrderOfficialNumber,
+  buildOrderFinishedWhatsAppUrl,
+  buildOrderFinishedMailtoUrl,
   type ServiceOrderModel,
   type ServiceOrderStatus,
   type ServiceOrderItem,
 } from '@/services/serviceOrders'
+import {
+  EmailClientChoiceModal,
+  getPreferredEmailClient,
+  setPreferredEmailClient,
+  openEmailComposer,
+  type EmailClientOption,
+} from '@/components/EmailClientChoiceModal'
 import {
   getManagersAndAdminsList,
   verifyManagerOrAdminPassword,
@@ -113,6 +132,10 @@ export default function OrdensServico() {
   const [cancelling, setCancelling] = useState(false)
   const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
+  // Diálogo e envio de e-mail / whatsapp na listagem
+  const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
+  const [pendingEmailOrder, setPendingEmailOrder] = useState<ServiceOrderModel | null>(null)
+
   const loadData = async () => {
     try {
       const [ordersData, clientsData, itemsData] = await Promise.all([
@@ -164,6 +187,79 @@ export default function OrdensServico() {
 
   const openEditModal = (order: ServiceOrderModel) => {
     navigate(`/ordens-servico/${order.id}`)
+  }
+
+  const handleSendWhatsApp = (order: ServiceOrderModel) => {
+    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
+    const waUrl = buildOrderFinishedWhatsAppUrl(
+      order,
+      orderClient,
+      user?.name || 'Comercial MRT Busmar',
+    )
+    if (!waUrl) {
+      toast({
+        title: 'WhatsApp não encontrado',
+        description: 'O cliente não possui WhatsApp ou telefone informado na ficha cadastral.',
+        variant: 'destructive',
+      })
+      return
+    }
+    window.open(waUrl, '_blank')
+    toast({
+      title: 'WhatsApp aberto',
+      description: `Notificação da OS ${order.number || ''} preparada no WhatsApp.`,
+    })
+  }
+
+  const handleSendEmail = (order: ServiceOrderModel) => {
+    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
+    const mailtoUrl = buildOrderFinishedMailtoUrl(
+      order,
+      orderClient,
+      user?.name || 'Comercial MRT Busmar',
+    )
+    if (!mailtoUrl) {
+      toast({
+        title: 'E-mail não encontrado',
+        description: 'O cliente não possui e-mail cadastrado na ficha.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const preferred = getPreferredEmailClient()
+    if (!preferred) {
+      setPendingEmailOrder(order)
+      setEmailChoiceModalOpen(true)
+      return
+    }
+
+    dispatchOrderEmailWithClient(order, preferred)
+  }
+
+  const dispatchOrderEmailWithClient = (
+    order: ServiceOrderModel,
+    clientChoice: EmailClientOption,
+  ) => {
+    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
+    const mailtoUrl = buildOrderFinishedMailtoUrl(
+      order,
+      orderClient,
+      user?.name || 'Comercial MRT Busmar',
+    )
+    if (!mailtoUrl) return
+
+    // Extrair targetEmail, subject e body do mailtoUrl
+    const urlObj = new URL(mailtoUrl)
+    const targetEmail = urlObj.pathname
+    const subject = urlObj.searchParams.get('subject') || ''
+    const body = urlObj.searchParams.get('body') || ''
+
+    openEmailComposer(clientChoice, targetEmail, subject, body)
+    toast({
+      title: 'E-mail preparado',
+      description: `Compositor aberto via ${clientChoice === 'default' ? 'aplicativo padrão' : clientChoice}.`,
+    })
   }
 
   const handleAddItemToOrder = () => {
@@ -599,44 +695,76 @@ export default function OrdensServico() {
                       {canViewValues ? formatBRL(ord.total) : '—'}
                     </td>
 
-                    <td className="py-4 px-6 text-right whitespace-nowrap">
+                    <td
+                      className="py-4 px-6 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Botão Cancelar na listagem: visível se canCancel e ordem não estiver cancelada */}
-                        {canCancel && ord.status !== 'cancelada' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => confirmCancel(ord)}
-                            className="h-8 px-2 rounded-lg border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] font-semibold text-[11px] flex items-center gap-1"
-                            title="Cancelar Ordem de Serviço"
-                          >
-                            <Ban className="h-3.5 w-3.5 text-[#C76A5A]" />
-                            Cancelar
-                          </Button>
-                        )}
+                        {/* A8: Botão Ver */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEditModal(ord)}
+                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
+                          title="Ver ordem de serviço"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          Ver
+                        </Button>
 
-                        {canUpdate && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditModal(ord)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9]"
-                            title={ord.status === 'cancelada' ? 'Visualizar' : 'Editar'}
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => confirmDelete(ord)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE]"
-                            title="Excluir"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
+                        {/* A8: Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
+                        <div className="inline-flex items-center gap-0.5">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
+                                title="Reenviar ordem de serviço ao cliente"
+                              >
+                                <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                Reenviar
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="rounded-xl border-[#DCE8D6] min-w-[140px]"
+                            >
+                              <DropdownMenuItem
+                                onClick={() => handleSendWhatsApp(ord)}
+                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                WhatsApp
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleSendEmail(ord)}
+                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
+                              >
+                                <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
+                                E-mail
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          {getPreferredEmailClient() && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreferredEmailClient(null)
+                                toast({
+                                  title: 'Cliente de e-mail redefinido',
+                                  description:
+                                    'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
+                                })
+                              }}
+                              className="h-6 w-6 rounded-md text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
+                              title="Alterar cliente de e-mail padrão (limpar preferência)"
+                              aria-label="Alterar cliente de e-mail padrão"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -1070,6 +1198,18 @@ export default function OrdensServico() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal de Escolha do Cliente de E-mail */}
+      <EmailClientChoiceModal
+        open={emailChoiceModalOpen}
+        onOpenChange={setEmailChoiceModalOpen}
+        onSelectClient={(clientOption) => {
+          if (pendingEmailOrder) {
+            dispatchOrderEmailWithClient(pendingEmailOrder, clientOption)
+          }
+          setPendingEmailOrder(null)
+        }}
+      />
     </div>
   )
 }
