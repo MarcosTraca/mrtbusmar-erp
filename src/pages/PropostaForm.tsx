@@ -35,6 +35,7 @@ import {
   Eye,
   EyeOff,
   AlertTriangle,
+  ArrowUp,
   Edit,
   Paperclip,
   Search,
@@ -153,6 +154,7 @@ import {
   type ClientDebtSummary,
 } from '@/services/finance'
 import {
+  getCreditAnalysisHistory,
   requestBillingReleaseFromProposal,
   requestCreditLimitIncrease,
 } from '@/services/creditAnalysis'
@@ -983,6 +985,35 @@ export default function PropostaForm() {
         if (active) setLoadingDebtSummary(false)
       })
 
+    // Consulta histórico de solicitações de aumento de limite para o cliente
+    getCreditAnalysisHistory(clientId)
+      .then((history) => {
+        if (!active) return
+        const latestIncrease = history.find(
+          (h) =>
+            h.action_type === 'solicitacao_aumento_limite' || (h as any).type === 'limit_increase',
+        )
+        if (latestIncrease) {
+          const rawStatus = (latestIncrease.status as string) || ''
+          if (
+            rawStatus === 'enviado_analise' ||
+            rawStatus === 'em_analise' ||
+            rawStatus === 'pending'
+          ) {
+            setLimitIncreaseSuccessStatus('pending')
+          } else if (rawStatus === 'liberado_limite' || rawStatus === 'approved') {
+            setLimitIncreaseSuccessStatus('approved')
+          } else if (
+            rawStatus === 'bloqueado' ||
+            rawStatus === 'somente_a_vista' ||
+            rawStatus === 'rejected'
+          ) {
+            setLimitIncreaseSuccessStatus('rejected')
+          }
+        }
+      })
+      .catch(() => null)
+
     return () => {
       active = false
     }
@@ -1088,13 +1119,9 @@ export default function PropostaForm() {
 
       setLimitIncreaseSuccessStatus('pending')
       setLimitIncreaseModalOpen(false)
-      setAuthorizationStatus('Aumento de limite de crédito')
-
-      if (isEditing && id) {
-        await updateServiceProposal(id, {
-          authorization_status: 'Aumento de limite de crédito',
-        }).catch(() => null)
-      }
+      setLimitIncreaseJustification('')
+      setLimitIncreaseRequestedAmount(0)
+      setLimitIncreaseRawInput('')
 
       toast({
         title: 'Solicitação enviada ao Financeiro',
@@ -1376,72 +1403,6 @@ export default function PropostaForm() {
 
     setInstallments(newInstallments)
   }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
-
-  // Ação para vendedor solicitar aumento de limite de crédito
-  const handleRequestLimitIncrease = async () => {
-    if (!clientId) {
-      toast({
-        title: 'Selecione um cliente',
-        description: 'É necessário selecionar um cliente para solicitar aumento de limite.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    if (!limitIncreaseRequestedAmount || limitIncreaseRequestedAmount <= 0) {
-      toast({
-        title: 'Valor inválido',
-        description: 'Informe um valor válido maior que zero para o aumento de limite.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    if (!limitIncreaseJustification.trim()) {
-      toast({
-        title: 'Justificativa obrigatória',
-        description: 'Descreva a justificativa para a solicitação de aumento de limite de crédito.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    const sel = clients.find((c) => c.id === clientId)
-    const clientName = sel?.trade_name || sel?.name || 'Cliente'
-    const clientPhone = sel?.phone || sel?.whatsapp || ''
-
-    setSendingLimitIncrease(true)
-    try {
-      await requestCreditLimitIncrease({
-        clientId,
-        clientName,
-        clientPhone,
-        requestedAmount: limitIncreaseRequestedAmount,
-        justification: limitIncreaseJustification.trim(),
-        proposalNumber: officialNumber,
-        requestedByName: user?.name || user?.email || 'Vendedor',
-        requestedByUserId: user?.id,
-      })
-
-      setLimitIncreaseSuccessStatus('pending')
-      setLimitIncreaseJustification('')
-      setLimitIncreaseRequestedAmount(0)
-      setLimitIncreaseRawInput('')
-
-      toast({
-        title: 'Solicitação enviada ao Financeiro',
-        description: `O pedido de aumento de limite para ${formatCurrencyBRL(limitIncreaseRequestedAmount)} foi transmitido com sucesso.`,
-      })
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao enviar solicitação',
-        description: err?.message || 'Falha ao solicitar aumento de limite de crédito.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSendingLimitIncrease(false)
-    }
-  }
 
   // Manipuladores de itens
   const handleAddItem = () => {
@@ -3440,21 +3401,43 @@ export default function PropostaForm() {
                           : authorizationStatus || 'Aguardando Financeiro'
 
                     return (
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
-                        title={
-                          clientDebtSummary.hasDebts
-                            ? `Cliente com ${clientDebtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(clientDebtSummary.overdueTotal)}.`
-                            : billingPermission.canRelease
-                              ? 'Você possui permissão de Financeiro/Administrador para alterar.'
-                              : 'Alteração restrita ao Financeiro ou Administrador.'
-                        }
-                      >
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
-                        />
-                        <span>{labelText}</span>
-                      </span>
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
+                          title={
+                            clientDebtSummary.hasDebts
+                              ? `Cliente com ${clientDebtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(clientDebtSummary.overdueTotal)}.`
+                              : billingPermission.canRelease
+                                ? 'Você possui permissão de Financeiro/Administrador para alterar.'
+                                : 'Alteração restrita ao Financeiro ou Administrador.'
+                          }
+                        >
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
+                          />
+                          <span>{labelText}</span>
+                        </span>
+
+                        {/* Badges de Status da Solicitação de Aumento de Limite de Crédito */}
+                        {limitIncreaseSuccessStatus === 'pending' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Aguardando avaliação do financeiro
+                          </span>
+                        )}
+                        {limitIncreaseSuccessStatus === 'approved' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Limite Aprovado pelo Financeiro
+                          </span>
+                        )}
+                        {limitIncreaseSuccessStatus === 'rejected' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
+                            <X className="h-3 w-3" />
+                            Recusado pelo Financeiro
+                          </span>
+                        )}
+                      </div>
                     )
                   })()}
                 </div>
@@ -3481,74 +3464,76 @@ export default function PropostaForm() {
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                         : 'bg-[#F4F7F2] border-[#DCE8D6] text-[#22301E]'
 
-                  const dotColor = isRed
-                    ? 'bg-red-500'
-                    : isAmber
-                      ? 'bg-amber-500'
-                      : isGreen
-                        ? 'bg-emerald-500'
-                        : 'bg-gray-400'
-
                   return (
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <div className="flex-1">
-                        {billingPermission.canRelease ? (
-                          <Select
-                            value={authorizationStatus}
-                            onValueChange={handleChangeAuthorizationStatus}
+                        <Select
+                          value={authorizationStatus}
+                          onValueChange={handleChangeAuthorizationStatus}
+                        >
+                          <SelectTrigger
+                            className={`h-11 rounded-xl text-xs font-bold border transition-all ${boxClass}`}
                           >
-                            <SelectTrigger
-                              className={`h-11 rounded-xl text-xs font-bold border transition-all ${boxClass}`}
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6]">
+                            <SelectItem
+                              value="Faturamento Liberado"
+                              disabled={!billingPermission.canRelease}
                             >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl border-[#DCE8D6]">
-                              <SelectItem value="Faturamento Liberado">
-                                <span className="flex items-center gap-2 font-bold text-emerald-700">
-                                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" />
-                                  Faturamento Liberado
-                                </span>
-                              </SelectItem>
-                              <SelectItem value="Enviado para Análise de Crédito">
-                                <span className="flex items-center gap-2 font-medium text-amber-700">
-                                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" />
-                                  Enviado para Análise de Crédito
-                                </span>
-                              </SelectItem>
-                              <SelectItem value="Autorizado à Vista">
-                                <span className="flex items-center gap-2 font-medium text-amber-800">
-                                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block" />
-                                  Autorizado à Vista
-                                </span>
-                              </SelectItem>
-                              <SelectItem value="Aguardando Financeiro">
-                                <span className="flex items-center gap-2 font-medium text-gray-700">
-                                  <span className="h-2.5 w-2.5 rounded-full bg-gray-400 inline-block" />
-                                  Aguardando Financeiro
-                                </span>
-                              </SelectItem>
-                              <SelectItem value="Bloqueado por Débito">
-                                <span className="flex items-center gap-2 font-bold text-red-600">
-                                  <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
-                                  Bloqueado por Débito
-                                </span>
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <div
-                            className={`h-11 rounded-xl border px-3 flex items-center justify-between text-xs font-semibold cursor-not-allowed ${boxClass}`}
-                            title="Alteração restrita a usuários do Financeiro ou Administradores"
-                          >
-                            <span className="flex items-center gap-2">
-                              <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
-                              <span>{authorizationStatus || 'Aguardando Financeiro'}</span>
-                            </span>
-                            <span className="text-[10px] opacity-75 italic">
-                              (somente Financeiro / Admin)
-                            </span>
-                          </div>
-                        )}
+                              <span className="flex items-center gap-2 font-bold text-emerald-700">
+                                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" />
+                                Faturamento Liberado {!billingPermission.canRelease && '(Restrito)'}
+                              </span>
+                            </SelectItem>
+                            <SelectItem value="Enviado para Análise de Crédito">
+                              <span className="flex items-center gap-2 font-medium text-amber-700">
+                                <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" />
+                                Enviado para Análise de Crédito
+                              </span>
+                            </SelectItem>
+                            <SelectItem
+                              value="Autorizado à Vista"
+                              disabled={!billingPermission.canRelease}
+                            >
+                              <span className="flex items-center gap-2 font-medium text-amber-800">
+                                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block" />
+                                Autorizado à Vista {!billingPermission.canRelease && '(Restrito)'}
+                              </span>
+                            </SelectItem>
+                            <SelectItem
+                              value="Aguardando Financeiro"
+                              disabled={!billingPermission.canRelease}
+                            >
+                              <span className="flex items-center gap-2 font-medium text-gray-700">
+                                <span className="h-2.5 w-2.5 rounded-full bg-gray-400 inline-block" />
+                                Aguardando Financeiro{' '}
+                                {!billingPermission.canRelease && '(Restrito)'}
+                              </span>
+                            </SelectItem>
+                            <SelectItem
+                              value="Bloqueado por Débito"
+                              disabled={!billingPermission.canRelease}
+                            >
+                              <span className="flex items-center gap-2 font-bold text-red-600">
+                                <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
+                                Bloqueado por Débito {!billingPermission.canRelease && '(Restrito)'}
+                              </span>
+                            </SelectItem>
+
+                            {/* Opção sem cor de semáforo com ícone de seta para cima */}
+                            <div className="my-1 border-t border-[#EDF4E9]" />
+                            <SelectItem
+                              value="Aumento de limite de crédito"
+                              className="cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2 font-semibold text-[#22301E]">
+                                <ArrowUp className="h-3.5 w-3.5 text-[#5B8C51] stroke-[2.5]" />
+                                Aumento de limite de crédito
+                              </span>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
@@ -3595,132 +3580,6 @@ export default function PropostaForm() {
                         </strong>
                         . Não é permitido gerar OS antes da regularização e liberação.
                       </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Card de Solicitação de Aumento de Limite de Crédito */}
-                {clientId && (
-                  <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 mt-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EDE0] pb-2">
-                      <div className="flex items-center gap-2">
-                        <Tag className="h-4 w-4 text-[#5B8C51]" />
-                        <h4 className="text-xs font-bold text-[#22301E]">
-                          Solicitação de Aumento de Limite de Crédito
-                        </h4>
-                      </div>
-                      {/* Badges de Status da Solicitação */}
-                      {limitIncreaseSuccessStatus === 'pending' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          Aguardando avaliação do financeiro
-                        </span>
-                      )}
-                      {limitIncreaseSuccessStatus === 'approved' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">
-                          <Check className="h-3 w-3 stroke-[3]" />
-                          Limite Aprovado pelo Financeiro
-                        </span>
-                      )}
-                      {limitIncreaseSuccessStatus === 'rejected' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]">
-                          <X className="h-3 w-3" />
-                          Recusado pelo Financeiro
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-                      {/* Valor Solicitado com máscara de moeda */}
-                      <div className="sm:col-span-4 space-y-1">
-                        <Label
-                          htmlFor="req_limit_val"
-                          className="text-xs font-semibold text-[#22301E]"
-                        >
-                          Valor Solicitado <span className="text-[#C76A5A]">*</span>
-                        </Label>
-                        <Input
-                          id="req_limit_val"
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="R$ 0,00"
-                          value={
-                            limitIncreaseRawInput ||
-                            (limitIncreaseRequestedAmount > 0
-                              ? formatCurrencyBRL(limitIncreaseRequestedAmount)
-                              : '')
-                          }
-                          onChange={(e) => {
-                            const raw = e.target.value
-                            setLimitIncreaseRawInput(raw)
-                            const numeric = parseCurrencyInput(raw)
-                            setLimitIncreaseRequestedAmount(numeric)
-                          }}
-                          onBlur={() => {
-                            if (limitIncreaseRequestedAmount > 0) {
-                              setLimitIncreaseRawInput(
-                                formatCurrencyBRL(limitIncreaseRequestedAmount),
-                              )
-                            } else {
-                              setLimitIncreaseRawInput('')
-                            }
-                          }}
-                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono font-bold"
-                        />
-                        {selectedClient && (
-                          <p className="text-[10px] text-[#6E7A68]">
-                            Limite atual cadastrado:{' '}
-                            <strong className="text-[#22301E]">
-                              {formatCurrencyBRL(Number(selectedClient.credit_limit) || 0)}
-                            </strong>
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Justificativa */}
-                      <div className="sm:col-span-8 space-y-1">
-                        <Label
-                          htmlFor="req_limit_just"
-                          className="text-xs font-semibold text-[#22301E]"
-                        >
-                          Justificativa <span className="text-[#C76A5A]">*</span>
-                        </Label>
-                        <Textarea
-                          id="req_limit_just"
-                          rows={2}
-                          value={limitIncreaseJustification}
-                          onChange={(e) => setLimitIncreaseJustification(e.target.value)}
-                          placeholder="Informe o motivo do aumento (ex.: pedido expressivo, histórico positivo, demanda recorrente)..."
-                          className="min-h-[40px] max-h-[80px] rounded-xl border-[#DCE8D6] bg-white text-xs resize-y"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={
-                          sendingLimitIncrease ||
-                          !limitIncreaseRequestedAmount ||
-                          limitIncreaseRequestedAmount <= 0 ||
-                          !limitIncreaseJustification.trim()
-                        }
-                        onClick={handleRequestLimitIncrease}
-                        className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-                      >
-                        {sendingLimitIncrease ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Transmitindo...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Send className="h-3.5 w-3.5" />
-                            <span>Enviar ao Financeiro</span>
-                          </>
-                        )}
-                      </Button>
                     </div>
                   </div>
                 )}
@@ -6088,6 +5947,126 @@ export default function PropostaForm() {
                 )}
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE SOLICITAÇÃO DE AUMENTO DE LIMITE DE CRÉDITO */}
+      <Dialog open={limitIncreaseModalOpen} onOpenChange={setLimitIncreaseModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg p-6 bg-white shadow-2xl">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#2E7D32]">
+              <div className="p-2.5 rounded-2xl bg-[#EDF4E9] border border-[#CDE1C8] shrink-0">
+                <ArrowUp className="h-5 w-5 text-[#2E7D32]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E]">
+                  Solicitação de Aumento de Limite de Crédito
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  Proposta {officialNumber} · {selectedClient?.name || 'Cliente'}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] pt-1 leading-relaxed">
+              Informe o valor desejado e a justificativa para que o setor Financeiro avalie o
+              aumento do limite de crédito do cliente.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 my-2">
+            {selectedClient && (
+              <div className="p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between text-xs">
+                <span className="text-[#6E7A68]">Limite atual de crédito:</span>
+                <span className="font-mono font-bold text-[#22301E]">
+                  {formatCurrencyBRL(Number(selectedClient.credit_limit) || 0)}
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="modal_req_limit_val" className="text-xs font-semibold text-[#22301E]">
+                Valor Solicitado <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Input
+                id="modal_req_limit_val"
+                type="text"
+                inputMode="decimal"
+                placeholder="R$ 0,00"
+                value={
+                  limitIncreaseRawInput ||
+                  (limitIncreaseRequestedAmount > 0
+                    ? formatCurrencyBRL(limitIncreaseRequestedAmount)
+                    : '')
+                }
+                onChange={(e) => {
+                  const raw = e.target.value
+                  setLimitIncreaseRawInput(raw)
+                  const numeric = parseCurrencyInput(raw)
+                  setLimitIncreaseRequestedAmount(numeric)
+                }}
+                onBlur={() => {
+                  if (limitIncreaseRequestedAmount > 0) {
+                    setLimitIncreaseRawInput(formatCurrencyBRL(limitIncreaseRequestedAmount))
+                  } else {
+                    setLimitIncreaseRawInput('')
+                  }
+                }}
+                className="h-11 rounded-xl border-[#DCE8D6] bg-white text-sm font-mono font-bold"
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="modal_req_limit_just"
+                className="text-xs font-semibold text-[#22301E]"
+              >
+                Justificativa <span className="text-[#C76A5A]">*</span>
+              </Label>
+              <Textarea
+                id="modal_req_limit_just"
+                rows={3}
+                value={limitIncreaseJustification}
+                onChange={(e) => setLimitIncreaseJustification(e.target.value)}
+                placeholder="Informe o motivo da solicitação (ex.: pedido expressivo, histórico positivo, demanda recorrente)..."
+                className="rounded-xl border-[#DCE8D6] bg-white text-xs resize-y min-h-[70px]"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-3 pt-2 border-t border-[#EDF4E9]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLimitIncreaseModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-semibold h-10 px-4"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                sendingLimitIncrease ||
+                !limitIncreaseRequestedAmount ||
+                limitIncreaseRequestedAmount <= 0 ||
+                !limitIncreaseJustification.trim()
+              }
+              onClick={handleConfirmRequestLimitIncrease}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-5 flex items-center gap-2 shadow-xs"
+            >
+              {sendingLimitIncrease ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Transmitindo...</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  <span>Enviar ao Financeiro</span>
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
