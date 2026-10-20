@@ -17,6 +17,16 @@ export interface AttachmentMeta {
   uploadedAt?: string
 }
 
+export interface ClientContactPerson {
+  id?: string
+  name: string
+  role?: string
+  whatsapp?: string
+  phone?: string
+  email?: string
+  birthday?: string
+}
+
 /**
  * Normaliza qualquer categoria legada para as 3 categorias oficiais atuais:
  * Nota Fiscal -> Contrato Social
@@ -115,6 +125,9 @@ export interface ClientModel extends RecordModel {
   city?: string
   state?: string
   attachments_meta?: AttachmentMeta[] | string
+  company_contacts?: ClientContactPerson[] | string
+  purchase_contacts?: ClientContactPerson[] | string
+  finance_contacts?: ClientContactPerson[] | string
 }
 
 export type ClientInput = Omit<
@@ -151,6 +164,24 @@ export async function createClient(
   const payload: any = { ...data }
   if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+  if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
+    payload.company_contacts = JSON.stringify(payload.company_contacts)
+  }
+  if (payload.purchase_contacts && typeof payload.purchase_contacts !== 'string') {
+    payload.purchase_contacts = JSON.stringify(payload.purchase_contacts)
+  }
+  if (payload.finance_contacts && typeof payload.finance_contacts !== 'string') {
+    payload.finance_contacts = JSON.stringify(payload.finance_contacts)
+  }
+  if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
+    payload.company_contacts = JSON.stringify(payload.company_contacts)
+  }
+  if (payload.purchase_contacts && typeof payload.purchase_contacts !== 'string') {
+    payload.purchase_contacts = JSON.stringify(payload.purchase_contacts)
+  }
+  if (payload.finance_contacts && typeof payload.finance_contacts !== 'string') {
+    payload.finance_contacts = JSON.stringify(payload.finance_contacts)
   }
 
   if (files && files.length > 0) {

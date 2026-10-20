@@ -135,13 +135,21 @@ export async function deletePaymentMethod(id: string): Promise<boolean> {
  * Retorna o rótulo formatado de uma condição de pagamento, ex.:
  * "À vista (1x)" ou "Sinal + retirada (2x)" ou "Link de pagamento"
  */
+export function stripColorNamesFromCondition(name: string): string {
+  if (!name) return ''
+  return name
+    .replace(/\s*\((?:verde|amarelo|âmbar|ambar|vermelho|cinza|azul|preto|branco|laranja)\)/gi, '')
+    .trim()
+}
+
 export function formatPaymentMethodLabel(method: { name: string; installments?: number }): string {
+  const cleanName = stripColorNamesFromCondition(method.name)
   if (method.installments && method.installments > 0) {
     // Se o nome já tiver parênteses com (Nx), não duplica
-    if (/\(\d+x\)/i.test(method.name)) {
-      return method.name
+    if (/\(\d+x\)/i.test(cleanName)) {
+      return cleanName
     }
-    return `${method.name} (${method.installments}x)`
+    return `${cleanName} (${method.installments}x)`
   }
-  return method.name
+  return cleanName
 }

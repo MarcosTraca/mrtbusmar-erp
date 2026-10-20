@@ -278,6 +278,7 @@ export default function PropostaForm() {
   const [requesterContact, setRequesterContact] = useState('')
   const [requesterPhone, setRequesterPhone] = useState('')
   const [requesterEmail, setRequesterEmail] = useState('')
+  const [requesterLookupOpen, setRequesterLookupOpen] = useState(false)
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceType, setInvoiceType] = useState('')
   const [invoiceNotes, setInvoiceNotes] = useState('')
@@ -2690,9 +2691,28 @@ export default function PropostaForm() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <span className="text-base sm:text-lg font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-xl border-2 border-[#8FB887] shadow-2xs tracking-wide">
+              <span className="text-xs font-mono font-bold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-lg border border-[#8FB887] shadow-2xs">
                 {officialNumber}
               </span>
+
+              {/* Link Abrir OS ao lado dos banners */}
+              {refOrderNumber.trim() ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    window.open(
+                      `/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`,
+                      '_blank',
+                    )
+                  }}
+                  className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1 shadow-none"
+                  title="Abrir Ordem de Serviço vinculada"
+                >
+                  <ArrowRightLeft className="h-3 w-3 text-[#5B8C51]" />
+                  <span>Abrir OS ({refOrderNumber.trim()})</span>
+                </Button>
+              ) : null}
 
               {/* Nota de avaliação do cliente mantida no cabeçalho */}
               {rating ? (
@@ -2855,13 +2875,9 @@ export default function PropostaForm() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-black/5 pb-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-[#22301E]">
-                Resposta registrada pelo cliente
+                Resposta registrada pelo cliente via{' '}
+                {proposalRecord.client_response_channel || 'Link'}
               </span>
-              {proposalRecord.client_response_channel && (
-                <span className="text-xs font-medium text-[#4D5A47]">
-                  via {proposalRecord.client_response_channel}
-                </span>
-              )}
               <span className="text-[11px] font-semibold text-[#6E7A68]">(link público)</span>
             </div>
             {proposalRecord.client_response_date && (
@@ -2928,7 +2944,7 @@ export default function PropostaForm() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Rótulo corrigido: "Proposta nº" */}
+              {/* Rótulo: "Proposta nº" */}
               <div className="md:col-span-3 space-y-1.5">
                 <Label className="text-xs font-semibold text-[#22301E]">Proposta nº</Label>
                 <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
@@ -2937,8 +2953,8 @@ export default function PropostaForm() {
                 <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({proposalYear})</p>
               </div>
 
-              {/* Campo Cliente aumentado, em negrito e com botão (+) */}
-              <div className="md:col-span-6 space-y-1.5">
+              {/* Campo Cliente aumentado ocupando 9 colunas na linha 1 */}
+              <div className="md:col-span-9 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold text-[#22301E]">
                     Cliente *{' '}
@@ -2991,9 +3007,12 @@ export default function PropostaForm() {
                   </div>
                 )}
               </div>
+            </div>
 
-              {/* Campo Data de Emissão (date picker correto) */}
-              <div className="md:col-span-3 space-y-1.5">
+            {/* Linha 2 do Card 1: Data de Emissão descida + Ref. OS nº */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              {/* Campo Data de Emissão (descido da primeira linha) */}
+              <div className="md:col-span-4 space-y-1.5">
                 <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
                   Data de Emissão *
                 </Label>
@@ -3005,11 +3024,9 @@ export default function PropostaForm() {
                   className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               {/* Ref. OS nº com botão "Abrir OS" (campo somente-leitura) */}
-              <div className="md:col-span-12 space-y-1.5">
+              <div className="md:col-span-8 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="ref_order" className="text-xs font-semibold text-[#22301E]">
                     Ref. OS nº
@@ -3111,6 +3128,19 @@ export default function PropostaForm() {
                 </div>
                 {(() => {
                   const selStyle = getCommercialStatusStyle(commercialStatus)
+                  // Ordem canônica estrita: Em Digitação → Enviada → Lida → Aprovada → Não Aprovada → Vencida → Cancelada
+                  const canonicalOrdered: CanonicalCommercialStatus[] = [
+                    'Em Digitação',
+                    'Enviada',
+                    'Lida',
+                    'Aprovada',
+                    'Não Aprovada',
+                    'Vencida',
+                    'Cancelada',
+                  ]
+                  // Apenas 'Aprovada' e 'Não Aprovada' podem ser selecionadas manualmente pelo usuário
+                  const manuallyEditable = new Set<string>(['Aprovada', 'Não Aprovada'])
+
                   return (
                     <Select value={commercialStatus} onValueChange={setCommercialStatus}>
                       <SelectTrigger
@@ -3124,34 +3154,36 @@ export default function PropostaForm() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {(() => {
-                          // Garante unicidade dos 7 status canônicos no select
-                          const seenNames = new Set<string>()
-                          const filtered = commercialStatusesList.filter((cs) => {
-                            const canonical = normalizeCommercialStatusName(cs.name)
-                            if (seenNames.has(canonical.toLowerCase())) return false
-                            seenNames.add(canonical.toLowerCase())
-                            return true
-                          })
-                          return filtered.map((cs) => {
-                            const canonicalName = normalizeCommercialStatusName(cs.name)
-                            const itemStyle = getCommercialStatusStyle(canonicalName)
-                            return (
-                              <SelectItem key={cs.id} value={canonicalName} className="text-xs">
+                        {canonicalOrdered.map((canonicalName) => {
+                          const itemStyle = getCommercialStatusStyle(canonicalName)
+                          const isManualAllowed = manuallyEditable.has(canonicalName)
+                          const isCurrentlySelected = commercialStatus === canonicalName
+                          const isDisabled = !isManualAllowed && !isCurrentlySelected
+
+                          return (
+                            <SelectItem
+                              key={canonicalName}
+                              value={canonicalName}
+                              disabled={isDisabled}
+                              className={`text-xs ${isDisabled ? 'opacity-45 cursor-not-allowed' : ''}`}
+                            >
+                              <span className="flex items-center justify-between w-full gap-2">
                                 <span className="flex items-center gap-2">
                                   <span
                                     className="h-2.5 w-2.5 rounded-full inline-block shrink-0 shadow-xs"
-                                    style={{ backgroundColor: cs.color || itemStyle.hex }}
+                                    style={{ backgroundColor: itemStyle.hex }}
                                   />
                                   <span className="font-medium">{canonicalName}</span>
                                 </span>
-                              </SelectItem>
-                            )
-                          })
-                        })()}
-                        {commercialStatusesList.length === 0 && (
-                          <SelectItem value="Em Digitação">Em Digitação</SelectItem>
-                        )}
+                                {!isManualAllowed && (
+                                  <span className="text-[10px] text-gray-400 italic">
+                                    (automático)
+                                  </span>
+                                )}
+                              </span>
+                            </SelectItem>
+                          )
+                        })}
                       </SelectContent>
                     </Select>
                   )
@@ -3228,106 +3260,126 @@ export default function PropostaForm() {
                   })()}
                 </div>
 
-                {/* Controle de alteração: Financeiro/Administrador pode alterar via Select; Vendedor vê campo informativo com ação de envio para Análise de Crédito */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="flex-1">
-                    {billingPermission.canRelease ? (
-                      <Select
-                        value={authorizationStatus}
-                        onValueChange={handleChangeAuthorizationStatus}
-                      >
-                        <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl border-[#DCE8D6]">
-                          <SelectItem value="Faturamento Liberado">
-                            <span className="flex items-center gap-2 font-bold text-emerald-700">
-                              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" />
-                              Faturamento Liberado (Verde)
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="Enviado para Análise de Crédito">
-                            <span className="flex items-center gap-2 font-medium text-amber-700">
-                              <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" />
-                              Enviado para Análise de Crédito (Âmbar)
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="Autorizado à Vista">
-                            <span className="flex items-center gap-2 font-medium text-amber-800">
-                              <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block" />
-                              Autorizado à Vista (Âmbar)
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="Aguardando Financeiro">
-                            <span className="flex items-center gap-2 font-medium text-gray-700">
-                              <span className="h-2.5 w-2.5 rounded-full bg-gray-400 inline-block" />
-                              Aguardando Financeiro
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="Bloqueado por Débito">
-                            <span className="flex items-center gap-2 font-bold text-red-600">
-                              <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
-                              Bloqueado por Débito (Vermelho)
-                            </span>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div
-                        className="h-11 rounded-xl border border-[#DCE8D6] bg-gray-50/70 px-3 flex items-center justify-between text-xs font-medium text-gray-700 cursor-not-allowed"
-                        title="Alteração restrita a usuários do Financeiro ou Administradores"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              authorizationStatus === 'Bloqueado por Débito' ||
-                              clientDebtSummary.hasDebts
-                                ? 'bg-red-500'
-                                : authorizationStatus === 'Enviado para Análise de Crédito' ||
-                                    authorizationStatus === 'Autorizado à Vista'
-                                  ? 'bg-amber-500'
-                                  : authorizationStatus === 'Faturamento Liberado'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-gray-400'
-                            }`}
-                          />
-                          <span className="font-semibold text-[#22301E]">
-                            {authorizationStatus || 'Aguardando Financeiro'}
-                          </span>
-                        </span>
-                        <span className="text-[10px] text-gray-400 italic">
-                          (somente Financeiro / Admin)
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                {/* Caixa/Campo com preenchimento colorido para se destacar */}
+                {(() => {
+                  const isGreen =
+                    authorizationStatus === 'Faturamento Liberado' ||
+                    authorizationStatus === 'Liberado'
+                  const isAmber =
+                    authorizationStatus === 'Enviado para Análise de Crédito' ||
+                    authorizationStatus === 'Autorizado à Vista' ||
+                    authorizationStatus === 'Aguardando Financeiro'
+                  const isRed =
+                    authorizationStatus === 'Bloqueado por Débito' ||
+                    clientDebtSummary.hasDebts ||
+                    authorizationStatus === 'Bloqueado'
 
-                  {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
-                  {authorizationStatus !== 'Faturamento Liberado' &&
-                    !billingPermission.canRelease && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={handleRequestCreditAnalysis}
-                        disabled={sendingCreditAnalysis || !clientId}
-                        className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                        title="Solicitar análise de crédito ao Financeiro"
-                      >
-                        {sendingCreditAnalysis ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Enviando...</span>
-                          </>
+                  const boxClass = isRed
+                    ? 'bg-red-50 border-red-300 text-red-900'
+                    : isAmber
+                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      : isGreen
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-[#F4F7F2] border-[#DCE8D6] text-[#22301E]'
+
+                  const dotColor = isRed
+                    ? 'bg-red-500'
+                    : isAmber
+                      ? 'bg-amber-500'
+                      : isGreen
+                        ? 'bg-emerald-500'
+                        : 'bg-gray-400'
+
+                  return (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <div className="flex-1">
+                        {billingPermission.canRelease ? (
+                          <Select
+                            value={authorizationStatus}
+                            onValueChange={handleChangeAuthorizationStatus}
+                          >
+                            <SelectTrigger
+                              className={`h-11 rounded-xl text-xs font-bold border transition-all ${boxClass}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              <SelectItem value="Faturamento Liberado">
+                                <span className="flex items-center gap-2 font-bold text-emerald-700">
+                                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" />
+                                  Faturamento Liberado
+                                </span>
+                              </SelectItem>
+                              <SelectItem value="Enviado para Análise de Crédito">
+                                <span className="flex items-center gap-2 font-medium text-amber-700">
+                                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" />
+                                  Enviado para Análise de Crédito
+                                </span>
+                              </SelectItem>
+                              <SelectItem value="Autorizado à Vista">
+                                <span className="flex items-center gap-2 font-medium text-amber-800">
+                                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400 inline-block" />
+                                  Autorizado à Vista
+                                </span>
+                              </SelectItem>
+                              <SelectItem value="Aguardando Financeiro">
+                                <span className="flex items-center gap-2 font-medium text-gray-700">
+                                  <span className="h-2.5 w-2.5 rounded-full bg-gray-400 inline-block" />
+                                  Aguardando Financeiro
+                                </span>
+                              </SelectItem>
+                              <SelectItem value="Bloqueado por Débito">
+                                <span className="flex items-center gap-2 font-bold text-red-600">
+                                  <span className="h-2.5 w-2.5 rounded-full bg-red-500 inline-block" />
+                                  Bloqueado por Débito
+                                </span>
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
                         ) : (
-                          <>
-                            <Send className="h-3.5 w-3.5" />
-                            <span>Solicitar Análise de Crédito</span>
-                          </>
+                          <div
+                            className={`h-11 rounded-xl border px-3 flex items-center justify-between text-xs font-semibold cursor-not-allowed ${boxClass}`}
+                            title="Alteração restrita a usuários do Financeiro ou Administradores"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
+                              <span>{authorizationStatus || 'Aguardando Financeiro'}</span>
+                            </span>
+                            <span className="text-[10px] opacity-75 italic">
+                              (somente Financeiro / Admin)
+                            </span>
+                          </div>
                         )}
-                      </Button>
-                    )}
-                </div>
+                      </div>
+
+                      {/* Ação "Enviar para Análise de Crédito" disponível apenas para vendedor/comercial quando não for financeiro/admin */}
+                      {authorizationStatus !== 'Faturamento Liberado' &&
+                        !billingPermission.canRelease && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleRequestCreditAnalysis}
+                            disabled={sendingCreditAnalysis || !clientId}
+                            className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                            title="Solicitar análise de crédito ao Financeiro"
+                          >
+                            {sendingCreditAnalysis ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Enviando...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className="h-3.5 w-3.5" />
+                                <span>Solicitar Análise de Crédito</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
+                    </div>
+                  )
+                })()}
 
                 {/* Alerta contextual se o cliente estiver bloqueado por débito no Financeiro */}
                 {clientDebtSummary.hasDebts && (
@@ -3459,17 +3511,40 @@ export default function PropostaForm() {
               </div>
             </div>
 
-            {/* Quadro: Solicitante do Pedido (abaixo do campo Responsável pela Proposta) - sem cargo e sem contato */}
+            {/* Quadro: Solicitante do Pedido com busca rápida de contatos */}
             <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
-              <div className="flex items-center justify-between border-b border-[#E3EDE0] pb-2">
+              <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
                 <div className="flex items-center gap-2">
                   <UserCheck className="h-4 w-4 text-[#5B8C51]" />
                   <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
                     Solicitante do Pedido
                   </h3>
+                  {/* Ícone de pesquisa para buscar contatos do cliente */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (!clientId) {
+                        toast({
+                          title: 'Selecione um cliente primeiro',
+                          description:
+                            'Para buscar contatos, selecione o cliente da proposta no Card 1.',
+                          variant: 'destructive',
+                        })
+                        return
+                      }
+                      setRequesterLookupOpen(true)
+                    }}
+                    className="h-7 px-2 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none ml-1"
+                    title="Buscar contatos da empresa e compradores do cliente"
+                  >
+                    <Search className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    <span>Buscar no Cliente</span>
+                  </Button>
                 </div>
                 <span className="text-[10px] text-[#6E7A68]">
-                  Dados da pessoa que solicitou o orçamento na empresa cliente
+                  Preencha via busca no cliente ou digite manualmente
                 </span>
               </div>
 
@@ -3478,14 +3553,35 @@ export default function PropostaForm() {
                   <Label htmlFor="req_name" className="text-xs font-semibold text-[#22301E]">
                     Nome do Solicitante
                   </Label>
-                  <Input
-                    id="req_name"
-                    type="text"
-                    placeholder="Nome"
-                    value={requesterName}
-                    onChange={(e) => setRequesterName(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="req_name"
+                      type="text"
+                      placeholder="Nome do solicitante"
+                      value={requesterName}
+                      onChange={(e) => setRequesterName(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!clientId) {
+                          toast({
+                            title: 'Selecione um cliente',
+                            description:
+                              'Escolha um cliente para pesquisar seus contatos cadastrados.',
+                            variant: 'destructive',
+                          })
+                          return
+                        }
+                        setRequesterLookupOpen(true)
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5B8C51] hover:text-[#3F6B37] p-1 rounded transition-colors"
+                      title="Pesquisar contatos do cliente"
+                    >
+                      <Search className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1">
@@ -4480,12 +4576,22 @@ export default function PropostaForm() {
                     <SelectValue placeholder="Selecione a forma de pagamento..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {paymentMethodsList.map((pm) => (
-                      <SelectItem key={pm.id} value={pm.name} className="text-xs">
-                        {pm.name}{' '}
-                        {pm.installments && pm.installments > 1 ? `(${pm.installments}x)` : ''}
-                      </SelectItem>
-                    ))}
+                    {paymentMethodsList.map((pm) => {
+                      const cleanName = pm.name
+                        .replace(
+                          /\s*\((?:verde|amarelo|âmbar|ambar|vermelho|cinza|azul|preto|branco|laranja)\)/gi,
+                          '',
+                        )
+                        .trim()
+                      return (
+                        <SelectItem key={pm.id} value={cleanName} className="text-xs">
+                          {cleanName}{' '}
+                          {pm.installments && pm.installments > 1 && !/\(\d+x\)/i.test(cleanName)
+                            ? `(${pm.installments}x)`
+                            : ''}
+                        </SelectItem>
+                      )
+                    })}
                     {paymentMethodsList.length === 0 && (
                       <SelectItem value="À vista">À vista (1x)</SelectItem>
                     )}

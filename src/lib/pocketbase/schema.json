@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-20T03:05:06.432Z",
+  "generatedAt": "2026-10-20T03:23:33.726Z",
   "collections": [
     {
       "name": "users",
@@ -426,6 +426,24 @@
         {
           "name": "credit_proposal_number",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_contacts",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "purchase_contacts",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "finance_contacts",
+          "type": "json",
           "required": false,
           "system": false
         }
