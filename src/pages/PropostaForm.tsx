@@ -2848,13 +2848,7 @@ export default function PropostaForm() {
 
       {/* BANNER DE RESPOSTA DO CLIENTE */}
       {proposalRecord?.client_response && (
-        <div
-          className={`rounded-3xl p-5 border print:hidden shadow-xs ${
-            proposalRecord.client_response === 'Aprovado'
-              ? 'bg-[#F4F9F2] border-[#A5D6A7]'
-              : 'bg-[#FFF8F7] border-[#F6C6C0]'
-          }`}
-        >
+        <div className="rounded-3xl p-5 border print:hidden shadow-xs bg-[#F4F7F2] border-[#DCE8D6]">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-black/5 pb-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-[#22301E]">
@@ -2880,21 +2874,23 @@ export default function PropostaForm() {
             )}
           </div>
 
-          {proposalRecord.client_response === 'Não Aprovado' && proposalRecord.rejection_reason && (
+          {proposalRecord.rejection_reason && (
             <div className="pt-3">
-              <span className="text-xs font-bold text-[#C76A5A] uppercase tracking-wider block">
-                Motivo da Não Aprovação:
+              <span className="text-xs font-bold text-[#6E7A68] uppercase tracking-wider block">
+                Motivo:
               </span>
-              <p className="text-xs text-[#22301E] mt-1 bg-white p-3 rounded-xl border border-[#F6C6C0] italic font-medium">
+              <p className="text-xs text-[#22301E] mt-1 bg-white p-3 rounded-xl border border-[#DCE8D6] italic font-medium">
                 "{proposalRecord.rejection_reason}"
               </p>
             </div>
           )}
 
-          {proposalRecord.client_response === 'Aprovado' && proposalRecord.ref_order_number && (
-            <p className="text-xs text-[#2E7D32] font-medium pt-2">
+          {proposalRecord.ref_order_number && (
+            <p className="text-xs text-[#22301E] font-medium pt-2">
               Ordem de Serviço gerada automaticamente:{' '}
-              <strong className="font-mono">{proposalRecord.ref_order_number}</strong>
+              <strong className="font-mono text-[#2E7D32]">
+                {proposalRecord.ref_order_number}
+              </strong>
             </p>
           )}
         </div>
