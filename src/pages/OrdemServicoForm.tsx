@@ -81,6 +81,9 @@ import {
   calculateInstallmentDayOffsets,
 } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
+import { getTransportadoras, type TransportadoraModel } from '@/services/transportadoras'
+import { QuickTransportadoraModal, formatLicensePlate } from '@/components/QuickTransportadoraModal'
+import { formatCpf, formatPhone } from '@/services/externalLookup'
 import {
   getCommercialStatuses,
   type CommercialStatusModel,
@@ -165,6 +168,8 @@ export function OrdemServicoForm() {
   // Modal de Escolha de Cadastro (Rápido ou Completo) e Modal Rápido
   const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
   const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
+  const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
+  const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
 
   // Campos do formulário
   const [orderSeq, setOrderSeq] = useState<number>(1)
@@ -189,7 +194,12 @@ export function OrdemServicoForm() {
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState<string>('')
   const [invoiceNumber, setInvoiceNumber] = useState<string>('')
   const [invoiceType, setInvoiceType] = useState<string>('Beneficiamento de Material')
-  const [frete, setFrete] = useState<'FOB' | 'CIF' | string>('FOB')
+  const [frete, setFrete] = useState<'FOB' | 'CIF' | 'TERCEIRIZADO' | string>('FOB')
+  const [freteTipoTerceirizado, setFreteTipoTerceirizado] = useState<string>('Lalamove')
+  const [freteTerceirizadoNome, setFreteTerceirizadoNome] = useState<string>('')
+  const [freteTerceirizadoPlaca, setFreteTerceirizadoPlaca] = useState<string>('')
+  const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState<string>('')
+  const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
 
   // Itens da OS
@@ -228,13 +238,14 @@ export function OrdemServicoForm() {
     async function loadData() {
       try {
         setLoading(true)
-        const [cList, itList, pmList, ptList, csList, prList] = await Promise.all([
+        const [cList, itList, pmList, ptList, csList, prList, trList] = await Promise.all([
           getClients(),
           getItems(),
           getPaymentMethods(),
           getProductionTypes(),
           getCommercialStatuses(),
           getServiceProposals(),
+          getTransportadoras('', false).catch(() => []),
         ])
 
         if (!mounted) return
@@ -244,6 +255,7 @@ export function OrdemServicoForm() {
         setProductionTypesList(ptList)
         setCommercialStatusesList(csList)
         setProposalsList(prList)
+        setTransportadorasList(trList || [])
 
         getManagersAndAdminsList().then((mgrs) => {
           if (!mounted) return
@@ -290,6 +302,11 @@ export function OrdemServicoForm() {
           setInvoiceNumber(rec.invoice_number || '')
           setInvoiceType(rec.invoice_type || 'Beneficiamento de Material')
           setFrete(rec.frete || 'FOB')
+          setFreteTipoTerceirizado(rec.frete_tipo_terceirizado || 'Lalamove')
+          setFreteTerceirizadoNome(rec.frete_terceirizado_nome || '')
+          setFreteTerceirizadoPlaca(rec.frete_terceirizado_placa || '')
+          setFreteTerceirizadoCpf(rec.frete_terceirizado_cpf || '')
+          setFreteTerceirizadoTelefone(rec.frete_terceirizado_telefone || '')
           setNotes(rec.notes || rec.description || '')
 
           if (rec.items && Array.isArray(rec.items) && rec.items.length > 0) {
@@ -317,6 +334,11 @@ export function OrdemServicoForm() {
           setOrderSeq(nextInfo.seq)
           setOrderYear(nextInfo.year)
           setFrete('FOB')
+          setFreteTipoTerceirizado('Lalamove')
+          setFreteTerceirizadoNome('')
+          setFreteTerceirizadoPlaca('')
+          setFreteTerceirizadoCpf('')
+          setFreteTerceirizadoTelefone('')
           setOrderResponsible(user?.name || user?.email || 'MRT Busmar')
         }
       } catch (err: any) {
@@ -371,6 +393,12 @@ export function OrdemServicoForm() {
       if (found.invoice_number) setInvoiceNumber(found.invoice_number)
       if (found.invoice_type) setInvoiceType(found.invoice_type)
       if (found.frete) setFrete(found.frete)
+      if (found.frete_tipo_terceirizado) setFreteTipoTerceirizado(found.frete_tipo_terceirizado)
+      if (found.frete_terceirizado_nome) setFreteTerceirizadoNome(found.frete_terceirizado_nome)
+      if (found.frete_terceirizado_placa) setFreteTerceirizadoPlaca(found.frete_terceirizado_placa)
+      if (found.frete_terceirizado_cpf) setFreteTerceirizadoCpf(found.frete_terceirizado_cpf)
+      if (found.frete_terceirizado_telefone)
+        setFreteTerceirizadoTelefone(found.frete_terceirizado_telefone)
       if (found.notes) setNotes(found.notes)
       if (Array.isArray(found.items) && found.items.length > 0) {
         setItems(found.items as ProposalItem[])
@@ -710,6 +738,12 @@ export function OrdemServicoForm() {
         invoice_number: invoiceNumber.trim(),
         invoice_type: invoiceType,
         frete,
+        frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+        frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+        frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+        frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+        frete_terceirizado_telefone:
+          frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
         items,
         total: totalAmount,
         installments_data: installments,
@@ -733,6 +767,12 @@ export function OrdemServicoForm() {
             total: totalAmount,
             execution_deadline: executionDeadline.trim(),
             frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+            frete_terceirizado_telefone:
+              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
             payment_term: paymentTerm.trim(),
             installments_data: installments,
             ref_proposal_number: refProposalNumber.trim(),
@@ -768,6 +808,13 @@ export function OrdemServicoForm() {
               total: totalAmount,
               execution_deadline: executionDeadline.trim(),
               frete,
+              frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+              frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+              frete_terceirizado_placa:
+                frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+              frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+              frete_terceirizado_telefone:
+                frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
               payment_term: paymentTerm.trim(),
               installments_data: installments,
               ref_proposal_number: refProposalNumber.trim(),
@@ -888,6 +935,11 @@ export function OrdemServicoForm() {
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
             frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf : '',
+            frete_terceirizado_telefone: frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone : '',
             notes,
             items,
             installments_data: installments,
@@ -1606,12 +1658,12 @@ export function OrdemServicoForm() {
             </div>
           </div>
 
-          {/* Campo de Frete CIF / FOB com descrições ao lado */}
-          <div className="pt-2 border-t border-[#EDF4E9]">
-            <Label className="text-xs font-semibold text-[#22301E] block mb-2">
+          {/* Campo de Frete CIF / FOB / TERCEIRIZADO com descrições e detalhes */}
+          <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
+            <Label className="text-xs font-semibold text-[#22301E] block">
               Condição de Frete (Transporte) *
             </Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label
                 className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                   frete === 'FOB'
@@ -1660,7 +1712,179 @@ export function OrdemServicoForm() {
                   <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
                 </div>
               </label>
+
+              <label
+                className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                  frete === 'TERCEIRIZADO'
+                    ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                    : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="order_frete"
+                  value="TERCEIRIZADO"
+                  checked={frete === 'TERCEIRIZADO'}
+                  onChange={() => setFrete('TERCEIRIZADO')}
+                  className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
+                  <p className="text-xs text-[#556350]">
+                    Transporte via parceiro / aplicativo terceirizado
+                  </p>
+                </div>
+              </label>
             </div>
+
+            {/* Detalhes do Frete Terceirizado quando selecionado */}
+            {frete === 'TERCEIRIZADO' && (
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 animate-fade-in">
+                <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
+                  <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                    Dados do Transporte Terceirizado
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setQuickTransportadoraModalOpen(true)}
+                      className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1"
+                      title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Cadastro Rápido
+                    </Button>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      Campos preenchidos sairão na impressão
+                    </span>
+                  </div>
+                </div>
+
+                {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
+                {transportadorasList.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-white/70 p-2 rounded-xl border border-[#E3EDE0]">
+                    <span className="font-semibold text-[#22301E]">
+                      Preencher com transportadora cadastrada:
+                    </span>
+                    <select
+                      className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51]"
+                      defaultValue=""
+                      onChange={(e) => {
+                        const chosen = transportadorasList.find((t) => t.id === e.target.value)
+                        if (chosen) {
+                          setFreteTerceirizadoNome(chosen.nome)
+                          setFreteTerceirizadoPlaca(chosen.placa)
+                          setFreteTerceirizadoCpf(chosen.cpf)
+                          if (chosen.telefone) {
+                            setFreteTerceirizadoTelefone(chosen.telefone)
+                          }
+                          if (
+                            freteTipoTerceirizado !== 'Transportadora' &&
+                            freteTipoTerceirizado !== 'O Próprio'
+                          ) {
+                            setFreteTipoTerceirizado('Transportadora')
+                          }
+                          toast({
+                            title: 'Transportadora aplicada',
+                            description: `Dados de ${chosen.nome} preenchidos.`,
+                          })
+                        }
+                        e.target.value = ''
+                      }}
+                    >
+                      <option value="">Selecione uma transportadora para preencher...</option>
+                      {transportadorasList.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.nome} — Placa {t.placa} — CPF {t.cpf}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">Modalidade</Label>
+                    <Select value={freteTipoTerceirizado} onValueChange={setFreteTipoTerceirizado}>
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                        <SelectItem value="Transportadora" className="text-xs font-medium">
+                          Transportadora
+                        </SelectItem>
+                        <SelectItem value="O Próprio" className="text-xs font-medium">
+                          O Próprio
+                        </SelectItem>
+                        <SelectItem value="Lalamove" className="text-xs">
+                          Lalamove
+                        </SelectItem>
+                        <SelectItem value="Uber carro" className="text-xs">
+                          Uber carro
+                        </SelectItem>
+                        <SelectItem value="Uber moto" className="text-xs">
+                          Uber moto
+                        </SelectItem>
+                        <SelectItem value="Outros" className="text-xs">
+                          Outros
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">Transporte</Label>
+                    <Input
+                      type="text"
+                      placeholder="Nome"
+                      value={freteTerceirizadoNome}
+                      onChange={(e) => setFreteTerceirizadoNome(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">Placa do Veículo</Label>
+                    <Input
+                      type="text"
+                      placeholder="ABC-1234 / ABC1D23"
+                      value={freteTerceirizadoPlaca}
+                      onChange={(e) =>
+                        setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
+                      }
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                      maxLength={8}
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">CPF do Motorista</Label>
+                    <Input
+                      type="text"
+                      placeholder="000.000.000-00"
+                      value={freteTerceirizadoCpf}
+                      onChange={(e) => setFreteTerceirizadoCpf(formatCpf(e.target.value))}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                      maxLength={14}
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">Telefone</Label>
+                    <Input
+                      type="text"
+                      placeholder="(00) 00000-0000"
+                      value={freteTerceirizadoTelefone}
+                      onChange={(e) => setFreteTerceirizadoTelefone(formatPhone(e.target.value))}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                      maxLength={15}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1734,34 +1958,70 @@ export function OrdemServicoForm() {
                             </span>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="space-y-1">
-                              <Input
-                                type="text"
-                                placeholder="Descrição da peça, corte, dobra ou serviço..."
-                                value={item.name}
-                                onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
-                                className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
-                              />
-                              {catalogItems.length > 0 && (
-                                <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
-                                  <span>ou vincular item do estoque:</span>
-                                  <select
-                                    value={item.itemId || ''}
+                            {(() => {
+                              const descServices = (item.description || '')
+                                .split(';')
+                                .map((s) => s.trim())
+                                .filter(Boolean)
+                              const extraService = (item as any).service_type
+                                ? String((item as any).service_type).trim()
+                                : ''
+                              const allItemServices = Array.from(
+                                new Set([...(extraService ? [extraService] : []), ...descServices]),
+                              )
+
+                              return (
+                                <div className="space-y-1.5">
+                                  <Input
+                                    type="text"
+                                    placeholder="Descrição da peça, corte, dobra ou serviço..."
+                                    value={item.name}
                                     onChange={(e) =>
-                                      handleUpdateItem(index, 'itemId', e.target.value)
+                                      handleUpdateItem(index, 'name', e.target.value)
                                     }
-                                    className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
-                                  >
-                                    <option value="">Selecione...</option>
-                                    {catalogItems.map((ci) => (
-                                      <option key={ci.id} value={ci.id}>
-                                        {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                                  />
+
+                                  {/* Resumo/tags dos tipos de serviço vinculados ao item */}
+                                  {allItemServices.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                      <span className="text-[10px] font-semibold text-[#556350]">
+                                        Serviços:
+                                      </span>
+                                      {allItemServices.map((svcName) => (
+                                        <span
+                                          key={svcName}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium"
+                                        >
+                                          <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
+                                          {svcName}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+
+                                  {catalogItems.length > 0 && (
+                                    <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
+                                      <span>ou vincular item do estoque:</span>
+                                      <select
+                                        value={item.itemId || ''}
+                                        onChange={(e) =>
+                                          handleUpdateItem(index, 'itemId', e.target.value)
+                                        }
+                                        className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
+                                      >
+                                        <option value="">Selecione...</option>
+                                        {catalogItems.map((ci) => (
+                                          <option key={ci.id} value={ci.id}>
+                                            {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  )}
                                 </div>
-                              )}
-                            </div>
+                              )
+                            })()}
                           </td>
 
                           <td className="py-3 px-3">
@@ -2326,6 +2586,29 @@ export function OrdemServicoForm() {
             return [newClient, ...prev]
           })
           setClientId(newClient.id)
+        }}
+      />
+
+      {/* MODAL: CADASTRO RÁPIDO DE TRANSPORTADORA */}
+      <QuickTransportadoraModal
+        open={quickTransportadoraModalOpen}
+        onOpenChange={setQuickTransportadoraModalOpen}
+        defaultName={freteTerceirizadoNome}
+        onCreated={(newTransp) => {
+          setTransportadorasList((prev) => {
+            const exists = prev.some((t) => t.id === newTransp.id)
+            if (exists) return prev.map((t) => (t.id === newTransp.id ? newTransp : t))
+            return [newTransp, ...prev]
+          })
+          setFreteTerceirizadoNome(newTransp.nome)
+          setFreteTerceirizadoPlaca(newTransp.placa)
+          setFreteTerceirizadoCpf(newTransp.cpf)
+          if (newTransp.telefone) {
+            setFreteTerceirizadoTelefone(newTransp.telefone)
+          }
+          if (freteTipoTerceirizado !== 'Transportadora' && freteTipoTerceirizado !== 'O Próprio') {
+            setFreteTipoTerceirizado('Transportadora')
+          }
         }}
       />
 
