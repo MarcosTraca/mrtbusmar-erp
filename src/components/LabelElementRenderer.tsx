@@ -203,5 +203,65 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     )
   }
 
+  if (element.type === 'rectangle' || element.type === 'square' || element.type === 'oblong') {
+    // Cálculo do border radius
+    let calculatedRadius: string
+    if (element.type === 'oblong') {
+      // Oblongo padrão: pílula arredondada completa se não especificado ou raio alto
+      const autoRadius = Math.min(element.width_mm, element.height_mm) / 2
+      const radiusMm = element.borderRadius_mm !== undefined ? element.borderRadius_mm : autoRadius
+      calculatedRadius = isPreview ? `${radiusMm * scale}px` : `${radiusMm}mm`
+    } else {
+      const radiusMm = element.borderRadius_mm || 0
+      calculatedRadius = isPreview ? `${radiusMm * scale}px` : `${radiusMm}mm`
+    }
+
+    const bWidthMm = element.borderWidth_mm !== undefined ? element.borderWidth_mm : 0.5
+    const bColor = element.borderColor || '#000000'
+    const bStyle = element.borderStyle || (bWidthMm > 0 ? 'solid' : 'none')
+    const fill = element.fillColor || 'transparent'
+
+    const borderCss =
+      bWidthMm > 0 && bStyle !== 'none'
+        ? `${isPreview ? Math.max(1, Math.round(bWidthMm * scale)) : bWidthMm}px ${bStyle} ${bColor}`
+        : 'none'
+
+    return (
+      <div
+        style={{
+          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
+          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          backgroundColor: fill,
+          borderRadius: calculatedRadius,
+          border: borderCss,
+          boxSizing: 'border-box',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {resolved && (
+          <span
+            style={{
+              fontSize: isPreview
+                ? `${(element.fontSize || 9) * 1.33}px`
+                : `${element.fontSize || 9}pt`,
+              fontFamily: element.fontFamily || 'Arial, sans-serif',
+              fontWeight: element.fontWeight || 'normal',
+              fontStyle: element.fontStyle || 'normal',
+              textDecoration: element.textDecoration || 'none',
+              color: '#000000',
+              padding: '2px',
+              textAlign: element.textAlign || 'center',
+            }}
+          >
+            {resolved}
+          </span>
+        )}
+      </div>
+    )
+  }
+
   return null
 }

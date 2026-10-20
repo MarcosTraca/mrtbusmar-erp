@@ -27,7 +27,14 @@ import {
   ArrowUp,
   ArrowDown,
   Sparkles,
+  Square,
+  RectangleHorizontal,
+  CircleDot,
+  Bold,
+  Italic,
+  Underline,
 } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -302,6 +309,54 @@ export default function Etiquetas() {
         height_mm: Math.min(20, config.height_mm - 4),
         content: 'https://mrtbusmar.com.br',
       }
+    } else if (type === 'rectangle') {
+      newElement = {
+        id: newId,
+        type: 'rectangle',
+        x_mm: 2,
+        y_mm: 2,
+        width_mm: Math.min(40, config.width_mm - 4),
+        height_mm: Math.min(20, config.height_mm - 4),
+        content: '',
+        fillColor: 'transparent',
+        borderColor: '#000000',
+        borderWidth_mm: 0.5,
+        borderRadius_mm: 0,
+        borderStyle: 'solid',
+      }
+    } else if (type === 'square') {
+      const side = Math.min(25, config.height_mm - 4, config.width_mm - 4)
+      newElement = {
+        id: newId,
+        type: 'square',
+        x_mm: 2,
+        y_mm: 2,
+        width_mm: side,
+        height_mm: side,
+        content: '',
+        fillColor: 'transparent',
+        borderColor: '#000000',
+        borderWidth_mm: 0.5,
+        borderRadius_mm: 0,
+        borderStyle: 'solid',
+      }
+    } else if (type === 'oblong') {
+      const w = Math.min(40, config.width_mm - 4)
+      const h = Math.min(16, config.height_mm - 4)
+      newElement = {
+        id: newId,
+        type: 'oblong',
+        x_mm: 2,
+        y_mm: 2,
+        width_mm: w,
+        height_mm: h,
+        content: '',
+        fillColor: 'transparent',
+        borderColor: '#000000',
+        borderWidth_mm: 0.5,
+        borderRadius_mm: Math.round((h / 2) * 10) / 10,
+        borderStyle: 'solid',
+      }
     } else {
       newElement = {
         id: newId,
@@ -412,6 +467,28 @@ export default function Etiquetas() {
     reader.readAsDataURL(file)
   }
 
+  // Estado para redimensionamento via alça no canvas
+  const [resizingElementId, setResizingElementId] = useState<string | null>(null)
+  const resizeStartData = useRef<{
+    startX: number
+    startY: number
+    startW: number
+    startH: number
+  }>({ startX: 0, startY: 0, startW: 0, startH: 0 })
+
+  // Iniciar redimensionamento no canvas
+  const handleResizeHandleMouseDown = (e: React.MouseEvent, el: LabelElement) => {
+    e.stopPropagation()
+    setSelectedElementId(el.id)
+    setResizingElementId(el.id)
+    resizeStartData.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startW: el.width_mm,
+      startH: el.height_mm,
+    }
+  }
+
   // Drag and drop do elemento no canvas em escala real
   const handleMouseDown = (e: React.MouseEvent, el: LabelElement) => {
     e.stopPropagation()
@@ -432,6 +509,38 @@ export default function Etiquetas() {
   }
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    if (resizingElementId) {
+      const deltaX_mm = (e.clientX - resizeStartData.current.startX) / previewZoom
+      const deltaY_mm = (e.clientY - resizeStartData.current.startY) / previewZoom
+
+      setElements((prev) =>
+        prev.map((el) => {
+          if (el.id !== resizingElementId) return el
+
+          let newW = Math.max(2, Math.round((resizeStartData.current.startW + deltaX_mm) * 10) / 10)
+          let newH = Math.max(2, Math.round((resizeStartData.current.startH + deltaY_mm) * 10) / 10)
+
+          if (el.type === 'square') {
+            const side = Math.max(newW, newH)
+            newW = side
+            newH = side
+          } else if (el.type === 'oblong') {
+            // se o raio não foi customizado, ajusta com base na nova altura
+            const autoRadius = Math.round((newH / 2) * 10) / 10
+            return {
+              ...el,
+              width_mm: newW,
+              height_mm: newH,
+              borderRadius_mm: el.borderRadius_mm !== undefined ? el.borderRadius_mm : autoRadius,
+            }
+          }
+
+          return { ...el, width_mm: newW, height_mm: newH }
+        }),
+      )
+      return
+    }
+
     if (!draggingElementId || !canvasRef.current) return
 
     const canvasRect = canvasRef.current.getBoundingClientRect()
@@ -452,6 +561,7 @@ export default function Etiquetas() {
 
   const handleMouseUp = () => {
     setDraggingElementId(null)
+    setResizingElementId(null)
   }
 
   // Salvar Arquivo (Template) no PocketBase
@@ -739,8 +849,13 @@ export default function Etiquetas() {
   }
 
   // Disparo da impressão via navegador
+  const [isPrintingDirect, setIsPrintingDirect] = useState(false)
   const handlePrint = () => {
-    window.print()
+    setIsPrintingDirect(true)
+    setTimeout(() => {
+      window.print()
+      setIsPrintingDirect(false)
+    }, 300)
   }
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
@@ -763,18 +878,9 @@ export default function Etiquetas() {
 
       {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}
       <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 print:hidden">
-        {/* Título & Identificação */}
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
-              Etiquetas
-            </h1>
-          </div>
-        </div>
-
         {/* Botões de Ação na Horizontal */}
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {/* SALVAR COMO ARQUIVO (Ação principal de salvar modelo) */}
+          {/* SALVAR ARQUIVO (Ação principal de salvar modelo) */}
           <Button
             type="button"
             onClick={handleOpenSaveModal}
@@ -782,10 +888,10 @@ export default function Etiquetas() {
             title="Salvar a etiqueta atual como arquivo/modelo salvo"
           >
             <Save className="h-4 w-4 text-emerald-300" />
-            <span>Salvar como Arquivo</span>
+            <span>Salvar Arquivo</span>
           </Button>
 
-          {/* ARQUIVOS SALVOS */}
+          {/* ARQ. SALVOS */}
           <Button
             type="button"
             variant="outline"
@@ -794,7 +900,7 @@ export default function Etiquetas() {
             title="Abrir a lista de modelos de etiquetas salvos"
           >
             <FolderOpen className="h-4 w-4" />
-            <span>Arquivos Salvos ({templates.length})</span>
+            <span>Arq. Salvos ({templates.length})</span>
           </Button>
 
           {/* VINCULAR PRODUTO */}
@@ -808,7 +914,7 @@ export default function Etiquetas() {
             <span>Vincular Produto</span>
           </Button>
 
-          {/* VINCULAR ORDEM DE SERVIÇO */}
+          {/* CARREGAR OS */}
           <Button
             type="button"
             variant="outline"
@@ -817,35 +923,28 @@ export default function Etiquetas() {
             title="Vincular dados de uma Ordem de Serviço cadastrada ({os_numero}, {cliente}, etc.)"
           >
             <ClipboardList className="h-4 w-4 text-[#5B8C51]" />
-            <span>Puxar Dados da OS</span>
+            <span>Carregar OS</span>
           </Button>
 
-          {/* IMPRIMIR */}
-          <Button
-            type="button"
-            onClick={handlePrint}
-            className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs sm:text-sm font-semibold shadow-[0_2px_10px_rgba(91,140,81,0.25)] flex items-center gap-2"
-          >
-            <Printer className="h-4 w-4" />
-            <span>Imprimir ({config.copies || 1}x)</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Banner / Dica da Impressora Elgin L42 Pro trazido para baixo do cabeçalho */}
-      <div className="bg-[#FAFDF9] dark:bg-[#182017] border border-[#8FB887]/60 dark:border-[#3D5237] rounded-2xl p-3.5 flex items-start gap-3 print:hidden">
-        <Info className="h-5 w-5 text-[#5B8C51] shrink-0 mt-0.5" />
-        <div className="text-xs text-[#445240] dark:text-[#B0C2AC] space-y-0.5">
-          <p className="font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-            Impressão Térmica Elgin L42 Pro (100 × 50 mm):
-          </p>
-          <p>
-            Área de impressão configurada exatamente para <strong>100x50 mm</strong> com margem zero
-            no @page. Ao imprimir, selecione o papel correspondente no driver da sua impressora e
-            desmarque "Cabeçalhos e rodapés" para não deslocar a margem superior. Apenas os{' '}
-            <strong>modelos de etiquetas</strong> são gravados em Arquivos Salvos — as etiquetas
-            impressas puxam os dados da OS dinamicamente na reimpressão.
-          </p>
+          {/* IMPRIMIR: transformar em botão de ÍCONE (só o ícone de impressora, com tooltip "Imprimir"), sem texto */}
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon"
+                  onClick={handlePrint}
+                  className="h-10 w-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_2px_10px_rgba(91,140,81,0.25)] flex items-center justify-center shrink-0"
+                  aria-label="Imprimir"
+                >
+                  <Printer className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Imprimir ({config.copies || 1}x)</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
 
@@ -928,6 +1027,43 @@ export default function Etiquetas() {
                       <span>+ Campo Texto Extra</span>
                     </Button>
 
+                    {/* Formas desenháveis solicitadas: Retângulo, Quadrado, Oblongo */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddElement('rectangle')}
+                      className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2"
+                      title="Inserir Retângulo ajustável"
+                    >
+                      <RectangleHorizontal className="h-4 w-4" />
+                      <span>+ Retângulo</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddElement('square')}
+                      className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2"
+                      title="Inserir Quadrado ajustável"
+                    >
+                      <Square className="h-4 w-4" />
+                      <span>+ Quadrado</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddElement('oblong')}
+                      className="h-9 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2"
+                      title="Inserir Oblongo (retângulo de cantos arredondados/elipse alongada)"
+                    >
+                      <CircleDot className="h-4 w-4" />
+                      <span>+ Oblongo</span>
+                    </Button>
+
                     <Button
                       type="button"
                       variant="outline"
@@ -989,7 +1125,21 @@ export default function Etiquetas() {
                             {el.type === 'barcode' && <Barcode className="h-3.5 w-3.5 shrink-0" />}
                             {el.type === 'qrcode' && <QrCode className="h-3.5 w-3.5 shrink-0" />}
                             {el.type === 'image' && <ImageIcon className="h-3.5 w-3.5 shrink-0" />}
-                            <span className="truncate">{el.content || `(${el.type})`}</span>
+                            {el.type === 'rectangle' && (
+                              <RectangleHorizontal className="h-3.5 w-3.5 shrink-0" />
+                            )}
+                            {el.type === 'square' && <Square className="h-3.5 w-3.5 shrink-0" />}
+                            {el.type === 'oblong' && <CircleDot className="h-3.5 w-3.5 shrink-0" />}
+                            <span className="truncate">
+                              {el.content ||
+                                (el.type === 'rectangle'
+                                  ? 'Retângulo'
+                                  : el.type === 'square'
+                                    ? 'Quadrado'
+                                    : el.type === 'oblong'
+                                      ? 'Oblongo'
+                                      : `(${el.type})`)}
+                            </span>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {/* Ordenação de Camadas */}
@@ -1135,9 +1285,14 @@ export default function Etiquetas() {
                           type="number"
                           step="0.5"
                           value={selectedElement.width_mm}
-                          onChange={(e) =>
-                            updateSelectedElement({ width_mm: Number(e.target.value) || 1 })
-                          }
+                          onChange={(e) => {
+                            const newW = Number(e.target.value) || 1
+                            if (selectedElement.type === 'square') {
+                              updateSelectedElement({ width_mm: newW, height_mm: newW })
+                            } else {
+                              updateSelectedElement({ width_mm: newW })
+                            }
+                          }}
                           className="h-8 rounded-lg text-xs"
                         />
                       </div>
@@ -1147,59 +1302,282 @@ export default function Etiquetas() {
                           type="number"
                           step="0.5"
                           value={selectedElement.height_mm}
-                          onChange={(e) =>
-                            updateSelectedElement({ height_mm: Number(e.target.value) || 1 })
-                          }
+                          onChange={(e) => {
+                            const newH = Number(e.target.value) || 1
+                            if (selectedElement.type === 'square') {
+                              updateSelectedElement({ width_mm: newH, height_mm: newH })
+                            } else {
+                              updateSelectedElement({ height_mm: newH })
+                            }
+                          }}
                           className="h-8 rounded-lg text-xs"
                         />
                       </div>
                     </div>
 
+                    {/* Opções específicas para FORMAS: Retângulo, Quadrado e Oblongo */}
+                    {(selectedElement.type === 'rectangle' ||
+                      selectedElement.type === 'square' ||
+                      selectedElement.type === 'oblong') && (
+                      <div className="space-y-2 pt-2 border-t border-[#8FB887]/20">
+                        <span className="text-[10px] font-bold text-[#6E7A68] uppercase tracking-wider block">
+                          Propriedades da Forma
+                        </span>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Raio dos Cantos (mm)</span>
+                            <Input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              value={
+                                selectedElement.borderRadius_mm !== undefined
+                                  ? selectedElement.borderRadius_mm
+                                  : selectedElement.type === 'oblong'
+                                    ? Math.round(
+                                        (Math.min(
+                                          selectedElement.width_mm,
+                                          selectedElement.height_mm,
+                                        ) /
+                                          2) *
+                                          10,
+                                      ) / 10
+                                    : 0
+                              }
+                              onChange={(e) =>
+                                updateSelectedElement({
+                                  borderRadius_mm: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            />
+                          </div>
+
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Espessura Borda (mm)</span>
+                            <Input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              value={
+                                selectedElement.borderWidth_mm !== undefined
+                                  ? selectedElement.borderWidth_mm
+                                  : 0.5
+                              }
+                              onChange={(e) =>
+                                updateSelectedElement({
+                                  borderWidth_mm: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68] block mb-1">
+                              Cor da Borda
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="color"
+                                value={
+                                  selectedElement.borderColor?.startsWith('#')
+                                    ? selectedElement.borderColor
+                                    : '#000000'
+                                }
+                                onChange={(e) =>
+                                  updateSelectedElement({ borderColor: e.target.value })
+                                }
+                                className="h-7 w-7 rounded cursor-pointer border border-gray-300 p-0"
+                              />
+                              <Input
+                                value={selectedElement.borderColor || '#000000'}
+                                onChange={(e) =>
+                                  updateSelectedElement({ borderColor: e.target.value })
+                                }
+                                className="h-7 text-[11px] rounded-lg"
+                                placeholder="#000000"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68] block mb-1">
+                              Preenchimento
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="color"
+                                value={
+                                  selectedElement.fillColor &&
+                                  selectedElement.fillColor.startsWith('#')
+                                    ? selectedElement.fillColor
+                                    : '#ffffff'
+                                }
+                                onChange={(e) =>
+                                  updateSelectedElement({ fillColor: e.target.value })
+                                }
+                                className="h-7 w-7 rounded cursor-pointer border border-gray-300 p-0"
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  updateSelectedElement({
+                                    fillColor:
+                                      selectedElement.fillColor === 'transparent'
+                                        ? '#ffffff'
+                                        : 'transparent',
+                                  })
+                                }
+                                className="h-7 text-[10px] px-2 rounded-lg"
+                                title="Alternar entre transparente ou cor sólida"
+                              >
+                                {selectedElement.fillColor === 'transparent'
+                                  ? 'Transp. ✓'
+                                  : 'Tornar Transp.'}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Opções específicas para TEXTO */}
                     {selectedElement.type === 'text' && (
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#8FB887]/20">
-                        <div>
-                          <span className="text-[10px] text-[#6E7A68]">Tam. Fonte</span>
-                          <Input
-                            type="number"
-                            value={selectedElement.fontSize || 10}
-                            onChange={(e) =>
-                              updateSelectedElement({ fontSize: Number(e.target.value) || 8 })
-                            }
-                            className="h-8 rounded-lg text-xs"
-                          />
+                      <div className="space-y-2 pt-2 border-t border-[#8FB887]/20">
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Tam. Fonte</span>
+                            <Input
+                              type="number"
+                              value={selectedElement.fontSize || 10}
+                              onChange={(e) =>
+                                updateSelectedElement({ fontSize: Number(e.target.value) || 8 })
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Fonte</span>
+                            <Select
+                              value={selectedElement.fontFamily || 'Arial'}
+                              onValueChange={(val: any) =>
+                                updateSelectedElement({ fontFamily: val })
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-lg">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Arial">Arial</SelectItem>
+                                <SelectItem value="Courier New">Courier</SelectItem>
+                                <SelectItem value="Times New Roman">Times</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Alinhar</span>
+                            <Select
+                              value={selectedElement.textAlign || 'left'}
+                              onValueChange={(val: any) =>
+                                updateSelectedElement({ textAlign: val })
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-lg">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="left">Esquerda</SelectItem>
+                                <SelectItem value="center">Centro</SelectItem>
+                                <SelectItem value="right">Direita</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
+
+                        {/* Botões de Formatação: Negrito, Itálico e Sublinhado */}
                         <div>
-                          <span className="text-[10px] text-[#6E7A68]">Fonte</span>
-                          <Select
-                            value={selectedElement.fontFamily || 'Arial'}
-                            onValueChange={(val: any) => updateSelectedElement({ fontFamily: val })}
-                          >
-                            <SelectTrigger className="h-8 text-xs rounded-lg">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Arial">Arial</SelectItem>
-                              <SelectItem value="Courier New">Courier</SelectItem>
-                              <SelectItem value="Times New Roman">Times</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-[#6E7A68]">Alinhar</span>
-                          <Select
-                            value={selectedElement.textAlign || 'left'}
-                            onValueChange={(val: any) => updateSelectedElement({ textAlign: val })}
-                          >
-                            <SelectTrigger className="h-8 text-xs rounded-lg">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="left">Esquerda</SelectItem>
-                              <SelectItem value="center">Centro</SelectItem>
-                              <SelectItem value="right">Direita</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <span className="text-[10px] text-[#6E7A68] block mb-1">
+                            Estilo do Texto
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                selectedElement.fontWeight === 'bold' ? 'default' : 'outline'
+                              }
+                              onClick={() =>
+                                updateSelectedElement({
+                                  fontWeight:
+                                    selectedElement.fontWeight === 'bold' ? 'normal' : 'bold',
+                                })
+                              }
+                              className={`h-8 px-2.5 rounded-lg text-xs font-bold ${
+                                selectedElement.fontWeight === 'bold'
+                                  ? 'bg-[#2D5A27] text-white hover:bg-[#22451D]'
+                                  : 'border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9]'
+                              }`}
+                              title="Negrito"
+                            >
+                              <Bold className="h-3.5 w-3.5 mr-1" />
+                              <span>Negrito</span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                selectedElement.fontStyle === 'italic' ? 'default' : 'outline'
+                              }
+                              onClick={() =>
+                                updateSelectedElement({
+                                  fontStyle:
+                                    selectedElement.fontStyle === 'italic' ? 'normal' : 'italic',
+                                })
+                              }
+                              className={`h-8 px-2.5 rounded-lg text-xs italic ${
+                                selectedElement.fontStyle === 'italic'
+                                  ? 'bg-[#2D5A27] text-white hover:bg-[#22451D]'
+                                  : 'border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9]'
+                              }`}
+                              title="Itálico"
+                            >
+                              <Italic className="h-3.5 w-3.5 mr-1" />
+                              <span>Itálico</span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                selectedElement.textDecoration === 'underline'
+                                  ? 'default'
+                                  : 'outline'
+                              }
+                              onClick={() =>
+                                updateSelectedElement({
+                                  textDecoration:
+                                    selectedElement.textDecoration === 'underline'
+                                      ? 'none'
+                                      : 'underline',
+                                })
+                              }
+                              className={`h-8 px-2.5 rounded-lg text-xs underline ${
+                                selectedElement.textDecoration === 'underline'
+                                  ? 'bg-[#2D5A27] text-white hover:bg-[#22451D]'
+                                  : 'border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9]'
+                              }`}
+                              title="Sublinhado"
+                            >
+                              <Underline className="h-3.5 w-3.5 mr-1" />
+                              <span>Sublinhado</span>
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1585,8 +1963,7 @@ export default function Etiquetas() {
                     onClick={handleOpenOsModal}
                     className="h-9 rounded-xl border-[#5B8C51] text-[#2D5A27] text-xs font-semibold"
                   >
-                    <ClipboardList className="h-4 w-4 mr-1.5 text-[#5B8C51]" /> Puxar de OS
-                    Cadastrada
+                    <ClipboardList className="h-4 w-4 mr-1.5 text-[#5B8C51]" /> Carregar OS
                   </Button>
                   <Button
                     type="button"
@@ -1708,6 +2085,25 @@ export default function Etiquetas() {
                         scale={previewZoom}
                         isPreview={true}
                       />
+                      {/* Alça interativa de redimensionamento no canto inferior direito quando selecionado */}
+                      {isSelected && (
+                        <div
+                          onMouseDown={(e) => handleResizeHandleMouseDown(e, el)}
+                          style={{
+                            position: 'absolute',
+                            right: -5,
+                            bottom: -5,
+                            width: 10,
+                            height: 10,
+                            backgroundColor: '#2D5A27',
+                            border: '1.5px solid #ffffff',
+                            borderRadius: '2px',
+                            cursor: 'se-resize',
+                            zIndex: 10,
+                          }}
+                          title="Arrastar para redimensionar"
+                        />
+                      )}
                     </div>
                   )
                 })}

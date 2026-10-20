@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { LabelElementRenderer } from './LabelElementRenderer'
 import type { LabelConfig, LabelElement } from '@/services/labelTemplates'
 
@@ -26,7 +27,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const pageWidth = isRotated ? `${heightMm}mm` : `${widthMm}mm`
   const pageHeight = isRotated ? `${widthMm}mm` : `${heightMm}mm`
 
-  return (
+  const content = (
     <>
       <style>{`
         @media screen {
@@ -35,7 +36,14 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           }
         }
         @media print {
-          /* Esconder todo o resto do site e zerar margens do documento */
+          /* Oculta o app React inteiro (#root) que contém a página e o modal */
+          #root {
+            display: none !important;
+          }
+          /* Oculta qualquer elemento solto de tela */
+          header, aside, nav, footer, button, .print\\:hidden, [role="dialog"] {
+            display: none !important;
+          }
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -46,21 +54,20 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          body * {
-            visibility: hidden;
-          }
-          .label-print-root, .label-print-root * {
-            visibility: visible;
-          }
+          /* .label-print-root fica como filho direto de document.body via Portal */
           .label-print-root {
-            position: fixed !important;
+            position: static !important;
             left: 0 !important;
             top: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             display: block !important;
+            visibility: visible !important;
             background: #ffffff !important;
             width: ${pageWidth} !important;
+          }
+          .label-print-root * {
+            visibility: visible !important;
           }
           @page {
             size: ${pageWidth} ${pageHeight};
@@ -123,4 +130,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       </div>
     </>
   )
+
+  if (typeof document !== 'undefined') {
+    return createPortal(content, document.body)
+  }
+
+  return content
 }

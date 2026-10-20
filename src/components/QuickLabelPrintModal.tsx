@@ -200,10 +200,11 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const handlePrint = () => {
     if (!activeTemplate) return
     setIsPrinting(true)
+    // Aguardar tempo hábil para renderização do Portal, QR Codes e imagens no DOM
     setTimeout(() => {
       window.print()
       setIsPrinting(false)
-    }, 150)
+    }, 350)
   }
 
   return (

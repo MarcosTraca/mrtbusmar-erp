@@ -3,7 +3,7 @@ import type { RecordModel } from 'pocketbase'
 
 export interface LabelElement {
   id: string
-  type: 'text' | 'barcode' | 'qrcode' | 'image'
+  type: 'text' | 'barcode' | 'qrcode' | 'image' | 'rectangle' | 'square' | 'oblong'
   x_mm: number
   y_mm: number
   width_mm: number
@@ -25,6 +25,11 @@ export interface LabelElement {
   imageData?: string // data URL (base64)
   // Rotação individual se desejado
   rotation?: 0 | 90 | 180 | 270
+  // Opções para formas (retângulo, quadrado, oblongo)
+  fillColor?: string // cor de preenchimento (ex.: transparent, #ffffff, #000000)
+  borderRadius_mm?: number // raio dos cantos em mm
+  borderWidth_mm?: number // espessura da borda em mm
+  borderStyle?: 'solid' | 'dashed' | 'dotted' | 'none'
 }
 
 export interface LabelConfig {
