@@ -765,6 +765,7 @@ export async function approveProposalByClient(
         total: proposal.total || 0,
         installments_data: installments,
         attachments_data: attachments,
+        value_composition: proposal.value_composition || undefined,
         notes: proposal.notes || '',
         responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
       })

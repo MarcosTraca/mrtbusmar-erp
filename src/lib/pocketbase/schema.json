@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-20T16:30:50.455Z",
+  "generatedAt": "2026-10-20T18:02:07.440Z",
   "collections": [
     {
       "name": "users",
@@ -1373,6 +1373,12 @@
         {
           "name": "frete_terceirizado_telefone",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "value_composition",
+          "type": "json",
           "required": false,
           "system": false
         }

@@ -51,6 +51,7 @@ export interface ServiceOrderModel extends RecordModel {
   order_seq?: number
   order_year?: number
   ref_proposal_number?: string
+  value_composition?: any
 
   expand?: {
     client?: ClientModel
@@ -387,6 +388,9 @@ export async function createServiceOrder(
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
   }
+  if (payload.value_composition && typeof payload.value_composition !== 'string') {
+    payload.value_composition = JSON.stringify(payload.value_composition)
+  }
 
   const created = await pb.collection('service_orders').create<ServiceOrderModel>(payload, {
     expand: 'client,responsible_user',
@@ -413,6 +417,9 @@ export async function updateServiceOrder(
   }
   if (payload.attachments_data && typeof payload.attachments_data !== 'string') {
     payload.attachments_data = JSON.stringify(payload.attachments_data)
+  }
+  if (payload.value_composition && typeof payload.value_composition !== 'string') {
+    payload.value_composition = JSON.stringify(payload.value_composition)
   }
 
   const updated = await pb.collection('service_orders').update<ServiceOrderModel>(id, payload, {

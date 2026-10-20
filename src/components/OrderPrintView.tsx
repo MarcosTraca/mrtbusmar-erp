@@ -12,6 +12,7 @@ import {
   parseProposalInstallments,
   type ProposalItem,
   type ProposalInstallment,
+  type ValueCompositionData,
 } from '@/services/serviceProposals'
 import {
   getCompanyProfile,
@@ -65,6 +66,19 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const client = order.expand?.client
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
+
+    // Composição de valores salva na OS
+    const valueCompositionData: ValueCompositionData | null = (() => {
+      try {
+        let vc: any = order.value_composition
+        if (typeof vc === 'string') {
+          vc = JSON.parse(vc)
+        }
+        return vc && typeof vc === 'object' ? vc : null
+      } catch {
+        return null
+      }
+    })()
 
     useEffect(() => {
       getCompanyProfile()
@@ -317,6 +331,39 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                         const allServices = Array.from(
                           new Set([...(extraService ? [extraService] : []), ...descServices]),
                         )
+
+                        // Composição de valores do item
+                        const itemComp =
+                          valueCompositionData?.itemsComposition?.find(
+                            (c: any) =>
+                              c.itemIndex === idx ||
+                              (c.itemId && (c.itemId === item.itemId || c.itemId === item.code)) ||
+                              (c.itemName && c.itemName === item.name),
+                          ) ||
+                          valueCompositionData?.itemsComposition?.[idx] ||
+                          null
+
+                        const svcVals = itemComp?.serviceValues || {}
+                        const svcQtys = itemComp?.serviceQuantities || {}
+                        const svcNames = allServices.length > 0 ? allServices : Object.keys(svcVals)
+
+                        const hasDetailedComp =
+                          itemComp &&
+                          !hidePrices &&
+                          (itemComp.materialValue !== undefined || Object.keys(svcVals).length > 0)
+
+                        const servicesTotal = svcNames.reduce((acc, sName) => {
+                          const uVal = Number(svcVals[sName]) || 0
+                          const qty = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+                          return acc + uVal * qty
+                        }, 0)
+
+                        const materialVal =
+                          itemComp?.materialValue !== undefined &&
+                          !isNaN(Number(itemComp.materialValue))
+                            ? Number(itemComp.materialValue)
+                            : Math.max(0, (Number(item.unitPrice) || 0) - servicesTotal)
+
                         return (
                           <>
                             {allServices.length > 0 && (
@@ -331,6 +378,49 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                                 ))}
                               </div>
                             )}
+
+                            {/* Detalhamento da Composição de Valores (Material + Serviços com Qtd/Valores/Subtotais) */}
+                            {hasDetailedComp && (
+                              <div className="text-[9.5px] text-gray-700 mt-1.5 bg-gray-50/80 p-2 rounded border border-gray-200 space-y-1">
+                                <div className="font-bold text-[9px] uppercase tracking-wider text-emerald-800 border-b border-gray-200 pb-0.5">
+                                  Composição de Valores do Item
+                                </div>
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center justify-between text-gray-700">
+                                    <span>• Material (Matéria-prima):</span>
+                                    <span className="font-mono font-semibold">
+                                      {formatCurrencyBRL(materialVal)}
+                                    </span>
+                                  </div>
+                                  {svcNames.map((svc) => {
+                                    const uVal = Number(svcVals[svc]) || 0
+                                    const q = Number(svcQtys[svc]) > 0 ? Number(svcQtys[svc]) : 1
+                                    const sub = uVal * q
+                                    return (
+                                      <div
+                                        key={svc}
+                                        className="flex items-center justify-between text-gray-700 pl-1"
+                                      >
+                                        <span>
+                                          • {svc}{' '}
+                                          {q > 1 ? `(${q}x ${formatCurrencyBRL(uVal)})` : ''}:
+                                        </span>
+                                        <span className="font-mono font-semibold">
+                                          {formatCurrencyBRL(sub)}
+                                        </span>
+                                      </div>
+                                    )
+                                  })}
+                                  <div className="flex items-center justify-between pt-1 border-t border-gray-200 font-bold text-gray-900 text-[9.5px]">
+                                    <span>Total Composição (Unitário):</span>
+                                    <span className="font-mono text-emerald-800">
+                                      {formatCurrencyBRL(materialVal + servicesTotal)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
                             {item.description &&
                               item.description.trim() &&
                               !allServices.includes(item.description.trim()) && (
