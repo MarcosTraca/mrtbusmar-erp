@@ -224,6 +224,7 @@ export default function PropostaForm() {
   const [limitIncreaseSuccessStatus, setLimitIncreaseSuccessStatus] = useState<
     'idle' | 'pending' | 'approved' | 'rejected'
   >('idle')
+  const [limitIncreaseModalOpen, setLimitIncreaseModalOpen] = useState<boolean>(false)
 
   // Modal de Aviso e Validação de Faturamento para clientes sem compras há > 6 meses
   const [billingValidationModalOpen, setBillingValidationModalOpen] = useState(false)
@@ -1039,8 +1040,94 @@ export default function PropostaForm() {
     }
   }
 
+  // Ação para confirmar solicitação de aumento de limite de crédito
+  const handleConfirmRequestLimitIncrease = async () => {
+    if (!clientId) {
+      toast({
+        title: 'Selecione um cliente',
+        description: 'É necessário selecionar um cliente para solicitar aumento de limite.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!limitIncreaseRequestedAmount || limitIncreaseRequestedAmount <= 0) {
+      toast({
+        title: 'Valor inválido',
+        description: 'Informe um valor válido maior que zero para o aumento de limite.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!limitIncreaseJustification.trim()) {
+      toast({
+        title: 'Justificativa obrigatória',
+        description: 'Descreva a justificativa para a solicitação de aumento de limite de crédito.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const sel = clients.find((c) => c.id === clientId)
+    const clientName = sel?.trade_name || sel?.name || 'Cliente'
+    const clientPhone = sel?.phone || sel?.whatsapp || ''
+
+    setSendingLimitIncrease(true)
+    try {
+      await requestCreditLimitIncrease({
+        clientId,
+        clientName,
+        clientPhone,
+        requestedAmount: limitIncreaseRequestedAmount,
+        justification: limitIncreaseJustification.trim(),
+        proposalNumber: officialNumber,
+        requestedByName: user?.name || user?.email || 'Vendedor',
+        requestedByUserId: user?.id,
+      })
+
+      setLimitIncreaseSuccessStatus('pending')
+      setLimitIncreaseModalOpen(false)
+      setAuthorizationStatus('Aumento de limite de crédito')
+
+      if (isEditing && id) {
+        await updateServiceProposal(id, {
+          authorization_status: 'Aumento de limite de crédito',
+        }).catch(() => null)
+      }
+
+      toast({
+        title: 'Solicitação enviada ao Financeiro',
+        description: `O pedido de aumento de limite para ${formatCurrencyBRL(limitIncreaseRequestedAmount)} foi transmitido com sucesso.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao enviar solicitação',
+        description: err?.message || 'Falha ao solicitar aumento de limite de crédito.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingLimitIncrease(false)
+    }
+  }
+
   // Ação para financeiro/administrador alterar a condição de faturamento (com notificação ao vendedor)
   const handleChangeAuthorizationStatus = async (newStatus: string) => {
+    // Interceptar "Aumento de limite de crédito" para abrir o modal de solicitação
+    if (newStatus === 'Aumento de limite de crédito') {
+      if (!clientId) {
+        toast({
+          title: 'Selecione um cliente',
+          description:
+            'É necessário selecionar um cliente antes de solicitar aumento de limite de crédito.',
+          variant: 'destructive',
+        })
+        return
+      }
+      setLimitIncreaseModalOpen(true)
+      return
+    }
+
     // Regra: alteração/liberação da condição de faturamento só pode ser efetuada por financeiro ou administrador
     if (!billingPermission.canRelease) {
       toast({
@@ -2799,19 +2886,23 @@ export default function PropostaForm() {
                 {officialNumber}
               </span>
 
-              {/* Link Abrir OS ao lado dos banners */}
+              {/* Link Abrir OS ao lado dos banners - direciona para edição técnica */}
               {refOrderNumber.trim() ? (
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    window.open(
-                      `/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`,
-                      '_blank',
+                    const linked = availableOrders.find(
+                      (o) => o.number?.trim() === refOrderNumber.trim(),
                     )
+                    if (linked?.id) {
+                      navigate(`/ordens-servico/${linked.id}`)
+                    } else {
+                      navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
+                    }
                   }}
                   className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1 shadow-none"
-                  title="Abrir Ordem de Serviço vinculada"
+                  title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
                 >
                   <ArrowRightLeft className="h-3 w-3 text-[#5B8C51]" />
                   <span>Abrir OS ({refOrderNumber.trim()})</span>
@@ -3170,15 +3261,19 @@ export default function PropostaForm() {
                     variant="outline"
                     onClick={() => {
                       if (refOrderNumber.trim()) {
-                        window.open(
-                          `/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`,
-                          '_blank',
+                        const linked = availableOrders.find(
+                          (o) => o.number?.trim() === refOrderNumber.trim(),
                         )
+                        if (linked?.id) {
+                          navigate(`/ordens-servico/${linked.id}`)
+                        } else {
+                          navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
+                        }
                       }
                     }}
                     disabled={!refOrderNumber.trim()}
                     className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1.5 shrink-0"
-                    title="Abrir Ordem de Serviço vinculada"
+                    title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
                   >
                     <span>Abrir OS</span>
                     <ArrowRightLeft className="h-3.5 w-3.5 text-[#5B8C51]" />
