@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Save, Trash2, Package, Layers, Scale, Coins, FileText } from 'lucide-react'
+import { ArrowLeft, Save, Trash2, Tag, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
+import { formatCurrencyBRL } from '@/lib/formatters'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -41,6 +43,7 @@ export default function ItemForm() {
   const [saving, setSaving] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
 
   const [name, setName] = useState('')
   const [category, setCategory] = useState<ItemCategory>('Matéria-prima')
@@ -175,17 +178,30 @@ export default function ItemForm() {
           Voltar para Produtos e Serviços
         </Link>
 
-        {isEditing && (
+        <div className="flex items-center gap-2">
           <Button
             type="button"
             variant="outline"
-            onClick={() => setDeleteModalOpen(true)}
-            className="h-9 px-3 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+            onClick={() => setLabelModalOpen(true)}
+            className="h-9 px-3.5 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title="Imprimir etiqueta deste produto/serviço diretamente"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Excluir Produto/Serviço
+            <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
+            <span>Imprimir Etiqueta</span>
           </Button>
-        )}
+
+          {isEditing && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteModalOpen(true)}
+              className="h-9 px-3 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Excluir Produto/Serviço
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
@@ -328,6 +344,24 @@ export default function ItemForm() {
           </Button>
         </div>
       </form>
+
+      {/* Modal de Impressão Rápida de Etiqueta */}
+      <QuickLabelPrintModal
+        isOpen={labelModalOpen}
+        onClose={() => setLabelModalOpen(false)}
+        title={`Imprimir Etiqueta — ${name || 'Produto'}`}
+        targetType="item"
+        defaultVariables={{
+          codigo: id && id !== 'novo' ? String(id).slice(-8).toUpperCase() : 'NOVO',
+          descricao: name || 'Produto/Serviço sem descrição',
+          preco:
+            price !== '' && price !== undefined
+              ? formatCurrencyBRL(Number(price)).replace('R$', '').trim()
+              : '0,00',
+          cliente: '',
+          unidade: unit || 'un',
+        }}
+      />
 
       {/* Modal de Exclusão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
