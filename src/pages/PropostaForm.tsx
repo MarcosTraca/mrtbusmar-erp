@@ -103,7 +103,13 @@ import {
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
-import { getClients, updateClient, type ClientModel } from '@/services/clients'
+import {
+  getClients,
+  updateClient,
+  parseClientContactList,
+  type ClientModel,
+  type ClientContactPerson,
+} from '@/services/clients'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
@@ -2945,13 +2951,18 @@ export default function PropostaForm() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Rótulo: "Proposta nº" */}
+              {/* Campo Data de Emissão (no lugar da Proposta nº) */}
               <div className="md:col-span-3 space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E]">Proposta nº</Label>
-                <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
-                  {officialNumber}
-                </div>
-                <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({proposalYear})</p>
+                <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
+                  Data de Emissão *
+                </Label>
+                <Input
+                  id="issue_date"
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) => handleIssueDateChange(e.target.value)}
+                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
+                />
               </div>
 
               {/* Campo Cliente aumentado ocupando 9 colunas na linha 1 */}
@@ -3010,20 +3021,15 @@ export default function PropostaForm() {
               </div>
             </div>
 
-            {/* Linha 2 do Card 1: Data de Emissão descida + Ref. OS nº */}
+            {/* Linha 2 do Card 1: Banners de nº da proposta (no lugar da Data de Emissão) + Ref. OS nº com botão Abrir OS */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              {/* Campo Data de Emissão (descido da primeira linha) */}
+              {/* Banners de Proposta nº */}
               <div className="md:col-span-4 space-y-1.5">
-                <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
-                  Data de Emissão *
-                </Label>
-                <Input
-                  id="issue_date"
-                  type="date"
-                  value={issueDate}
-                  onChange={(e) => handleIssueDateChange(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium"
-                />
+                <Label className="text-xs font-semibold text-[#22301E]">Proposta nº</Label>
+                <div className="h-11 px-3.5 rounded-xl bg-[#F4F7F2] border border-[#DCE8D6] flex items-center font-bold text-sm text-[#22301E] font-mono">
+                  {officialNumber}
+                </div>
+                <p className="text-[10px] text-[#6E7A68]">Sequencial por ano ({proposalYear})</p>
               </div>
 
               {/* Ref. OS nº com botão "Abrir OS" (campo somente-leitura) */}
@@ -5531,6 +5537,134 @@ export default function PropostaForm() {
           setClientId(newClient.id)
         }}
       />
+
+      {/* MODAL DE BUSCA DE CONTATOS DO CLIENTE (SOLICITANTE) */}
+      <Dialog open={requesterLookupOpen} onOpenChange={setRequesterLookupOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl p-6 bg-white shadow-2xl">
+          <DialogHeader className="text-left space-y-1">
+            <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E] flex items-center gap-2">
+              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
+              Selecionar Solicitante do Pedido
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Contatos cadastrados para o cliente{' '}
+              <strong>{selectedClient?.name || 'selecionado'}</strong>. Clique para preencher os
+              campos do solicitante.
+            </DialogDescription>
+          </DialogHeader>
+
+          {(() => {
+            const companyContacts = parseClientContactList(selectedClient?.company_contacts)
+            const purchaseContacts = parseClientContactList(selectedClient?.purchase_contacts)
+            const allContacts: Array<ClientContactPerson & { source: string }> = [
+              ...purchaseContacts.map((c) => ({ ...c, source: 'Setor de Compras' })),
+              ...companyContacts.map((c) => ({ ...c, source: 'Contatos da Empresa' })),
+            ]
+
+            const handleSelectContact = (c: ClientContactPerson) => {
+              if (c.name) setRequesterName(c.name)
+              if (c.role) setOrderResponsible(c.role)
+              const phoneOrWhatsapp = c.whatsapp || c.phone || ''
+              if (phoneOrWhatsapp) setRequesterPhone(phoneOrWhatsapp)
+              if (c.email) setRequesterEmail(c.email)
+              setRequesterLookupOpen(false)
+              toast({
+                title: 'Solicitante preenchido',
+                description: `Dados de ${c.name || 'contato'} carregados com sucesso.`,
+              })
+            }
+
+            if (allContacts.length === 0) {
+              return (
+                <div className="py-8 text-center space-y-3">
+                  <div className="mx-auto w-12 h-12 rounded-full bg-[#F4F7F2] border border-[#DCE8D6] flex items-center justify-center text-[#6E7A68]">
+                    <Search className="h-6 w-6 text-[#9AAB96]" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#22301E]">
+                      Nenhum contato encontrado
+                    </p>
+                    <p className="text-xs text-[#6E7A68] max-w-sm mx-auto">
+                      O cliente selecionado ainda não possui contatos cadastrados no Setor de
+                      Compras ou na Empresa. Você pode digitar manualmente ou abrir a ficha do
+                      cliente para adicioná-los.
+                    </p>
+                  </div>
+                  {selectedClient?.id && (
+                    <Link
+                      to={`/clientes/${selectedClient.id}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F6B37] hover:underline pt-2"
+                    >
+                      Abrir ficha de {selectedClient.name} <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  )}
+                </div>
+              )
+            }
+
+            return (
+              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1 py-2">
+                {allContacts.map((c, idx) => (
+                  <div
+                    key={`${c.name}-${idx}`}
+                    onClick={() => handleSelectContact(c)}
+                    className="p-3.5 rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] hover:bg-[#EDF4E9] hover:border-[#8FB887] cursor-pointer transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                  >
+                    <div className="space-y-1 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-[#22301E] group-hover:text-[#2E7D32]">
+                          {c.name || '(Sem nome)'}
+                        </span>
+                        {c.role && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#DCE8D6] text-[#3F6B37]">
+                            {c.role}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#6E7A68] bg-[#E8F5E9] text-[#2E7D32] px-1.5 py-0.5 rounded font-medium">
+                          {c.source}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#556350]">
+                        {(c.whatsapp || c.phone) && (
+                          <span className="flex items-center gap-1">
+                            <span className="font-semibold text-[#6E7A68]">Tel/WhatsApp:</span>{' '}
+                            {c.whatsapp || c.phone}
+                          </span>
+                        )}
+                        {c.email && (
+                          <span className="flex items-center gap-1">
+                            <span className="font-semibold text-[#6E7A68]">E-mail:</span> {c.email}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] group-hover:bg-[#5B8C51] group-hover:text-white shrink-0 font-semibold text-xs"
+                    >
+                      Selecionar
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
+
+          <DialogFooter className="border-t border-[#EDF4E9] pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRequesterLookupOpen(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs h-9 px-4"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL: CADASTRO RÁPIDO DE TRANSPORTADORA */}
       <QuickTransportadoraModal

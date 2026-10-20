@@ -96,7 +96,18 @@ import {
   lookupCnpj,
   lookupCep,
 } from '@/services/externalLookup'
-import { getClientDebtSummary, type ClientDebtSummary } from '@/services/finance'
+import {
+  getClientDebtSummary,
+  getFinanceEntries,
+  type ClientDebtSummary,
+  type FinanceEntryModel,
+} from '@/services/finance'
+import {
+  getServiceProposals,
+  formatProposalOfficialNumber,
+  type ServiceProposalModel,
+} from '@/services/serviceProposals'
+import { parseClientContactList, type ClientContactPerson } from '@/services/clients'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { useAuth } from '@/hooks/use-auth'
@@ -242,20 +253,41 @@ export default function ClienteForm() {
   const [state, setState] = useState('RJ')
   const [searchingCep, setSearchingCep] = useState(false)
 
-  // 3. Contato Geral
+  // 3. Contatos Estruturados (Setor de Compras, Setor Financeiro / Contas a Pagar, Contatos da Empresa)
+  const [purchaseContact, setPurchaseContact] = useState<ClientContactPerson>({
+    name: '',
+    role: '',
+    whatsapp: '',
+    email: '',
+    birthday: '',
+  })
+  const [financeContact, setFinanceContact] = useState<ClientContactPerson>({
+    name: '',
+    role: '',
+    whatsapp: '',
+    email: '',
+    birthday: '',
+  })
+  const [companyContactsList, setCompanyContactsList] = useState<ClientContactPerson[]>([
+    { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+  ])
+
+  // Campos legados mantidos para compatibilidade com busca e backend existente
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
-
-  // 4. Contato de Compras
   const [purchaseEmail, setPurchaseEmail] = useState('')
   const [purchasePhone, setPurchasePhone] = useState('')
   const [purchaseWhatsapp, setPurchaseWhatsapp] = useState('')
-
-  // 5. Contato Financeiro
   const [financeEmail, setFinanceEmail] = useState('')
   const [financePhone, setFinancePhone] = useState('')
   const [financeWhatsapp, setFinanceWhatsapp] = useState('')
+
+  // Últimas Compras e Títulos a Vencer (para substituir Status de Débitos)
+  const [recentProposals, setRecentProposals] = useState<ServiceProposalModel[]>([])
+  const [loadingRecentProposals, setLoadingRecentProposals] = useState(false)
+  const [pendingReceivables, setPendingReceivables] = useState<FinanceEntryModel[]>([])
+  const [loadingPendingReceivables, setLoadingPendingReceivables] = useState(false)
 
   // 6. Fiscal
   const [invoiceEmail, setInvoiceEmail] = useState('')
@@ -424,7 +456,54 @@ export default function ClienteForm() {
         setCity(c.city || '')
         setState(c.state || 'RJ')
 
-        // Contatos
+        // Contatos estruturados e legados
+        const parsedCompany = parseClientContactList(c.company_contacts)
+        const parsedPurchase = parseClientContactList(c.purchase_contacts)
+        const parsedFinance = parseClientContactList(c.finance_contacts)
+
+        if (parsedPurchase.length > 0) {
+          setPurchaseContact(parsedPurchase[0])
+        } else {
+          setPurchaseContact({
+            name: '',
+            role: 'Comprador',
+            whatsapp: c.purchase_whatsapp ? formatPhone(c.purchase_whatsapp) : '',
+            phone: c.purchase_phone ? formatPhone(c.purchase_phone) : '',
+            email: c.purchase_email || '',
+            birthday: '',
+          })
+        }
+
+        if (parsedFinance.length > 0) {
+          setFinanceContact(parsedFinance[0])
+        } else {
+          setFinanceContact({
+            name: '',
+            role: 'Financeiro',
+            whatsapp: c.finance_whatsapp ? formatPhone(c.finance_whatsapp) : '',
+            phone: c.finance_phone ? formatPhone(c.finance_phone) : '',
+            email: c.finance_email || '',
+            birthday: '',
+          })
+        }
+
+        if (parsedCompany.length > 0) {
+          setCompanyContactsList(parsedCompany)
+        } else if (c.email || c.phone || c.whatsapp) {
+          setCompanyContactsList([
+            {
+              name: c.name || '',
+              role: '',
+              whatsapp: c.whatsapp ? formatPhone(c.whatsapp) : '',
+              phone: c.phone ? formatPhone(c.phone) : '',
+              email: c.email || '',
+              birthday: '',
+            },
+          ])
+        } else {
+          setCompanyContactsList([{ name: '', role: '', whatsapp: '', email: '', birthday: '' }])
+        }
+
         setEmail(c.email || '')
         setPhone(c.phone ? formatPhone(c.phone) : '')
         setWhatsapp(c.whatsapp ? formatPhone(c.whatsapp) : '')
@@ -472,6 +551,38 @@ export default function ClienteForm() {
         getClientDebtSummary(c.id).then((summary) => {
           setDebtSummary(summary)
         })
+
+        // Carrega 5 últimas propostas (Últimas Compras)
+        setLoadingRecentProposals(true)
+        getServiceProposals({ clientId: c.id })
+          .then((props) => {
+            const sorted = [...props].sort((a, b) => {
+              const da = a.issue_date || a.created || ''
+              const db = b.issue_date || b.created || ''
+              return db.localeCompare(da)
+            })
+            setRecentProposals(sorted.slice(0, 5))
+          })
+          .catch((pErr) => {
+            console.error('Erro ao carregar últimas compras do cliente:', pErr)
+          })
+          .finally(() => setLoadingRecentProposals(false))
+
+        // Carrega parcelas a vencer (type: receivable, status: pendentes)
+        setLoadingPendingReceivables(true)
+        getFinanceEntries({ clientId: c.id, type: 'receivable', status: 'pendentes' })
+          .then((entries) => {
+            const sorted = [...entries].sort((a, b) => {
+              const da = a.due_date || ''
+              const db = b.due_date || ''
+              return da.localeCompare(db)
+            })
+            setPendingReceivables(sorted)
+          })
+          .catch((fErr) => {
+            console.error('Erro ao carregar títulos a vencer do cliente:', fErr)
+          })
+          .finally(() => setLoadingPendingReceivables(false))
       })
       .catch((err) => {
         console.error('Erro ao carregar cliente:', err)
@@ -1070,6 +1181,30 @@ export default function ClienteForm() {
       ? parseFloat(approvedCredit.replace(/\./g, '').replace(',', '.'))
       : 0
 
+    // Sincroniza campos legados e estruturados
+    const effectivePurchaseWhatsapp = purchaseContact.whatsapp?.trim() || purchaseWhatsapp.trim()
+    const effectivePurchaseEmail = purchaseContact.email?.trim() || purchaseEmail.trim()
+    const effectivePurchasePhone = purchaseContact.phone?.trim() || purchasePhone.trim()
+
+    const effectiveFinanceWhatsapp = financeContact.whatsapp?.trim() || financeWhatsapp.trim()
+    const effectiveFinanceEmail = financeContact.email?.trim() || financeEmail.trim()
+    const effectiveFinancePhone = financeContact.phone?.trim() || financePhone.trim()
+
+    const primaryCompany = companyContactsList[0] || {}
+    const effectiveCompanyEmail = primaryCompany.email?.trim() || email.trim()
+    const effectiveCompanyPhone = primaryCompany.phone?.trim() || phone.trim()
+    const effectiveCompanyWhatsapp = primaryCompany.whatsapp?.trim() || whatsapp.trim()
+
+    // Filtra múltiplos contatos da empresa removendo os totalmente vazios
+    const cleanedCompanyContacts = companyContactsList.filter(
+      (c) =>
+        c.name?.trim() ||
+        c.role?.trim() ||
+        c.whatsapp?.trim() ||
+        c.email?.trim() ||
+        c.birthday?.trim(),
+    )
+
     const payload: Partial<ClientModel> = {
       name: name.trim(),
       person_type: personType,
@@ -1093,17 +1228,49 @@ export default function ClienteForm() {
       city: city.trim(),
       state: state.trim(),
 
-      // Contatos
-      email: email.trim(),
-      phone: phone.trim(),
-      whatsapp: whatsapp.trim(),
-      purchase_email: purchaseEmail.trim(),
-      purchase_phone: purchasePhone.trim(),
-      purchase_whatsapp: purchaseWhatsapp.trim(),
-      finance_email: financeEmail.trim(),
-      finance_phone: financePhone.trim(),
-      finance_whatsapp: financeWhatsapp.trim(),
+      // Contatos legados
+      email: effectiveCompanyEmail,
+      phone: effectiveCompanyPhone,
+      whatsapp: effectiveCompanyWhatsapp,
+      purchase_email: effectivePurchaseEmail,
+      purchase_phone: effectivePurchasePhone,
+      purchase_whatsapp: effectivePurchaseWhatsapp,
+      finance_email: effectiveFinanceEmail,
+      finance_phone: effectiveFinancePhone,
+      finance_whatsapp: effectiveFinanceWhatsapp,
       invoice_email: invoiceEmail.trim(),
+
+      // Contatos estruturados (JSON)
+      purchase_contacts: [
+        {
+          ...purchaseContact,
+          whatsapp: effectivePurchaseWhatsapp,
+          email: effectivePurchaseEmail,
+          phone: effectivePurchasePhone,
+        },
+      ],
+      finance_contacts: [
+        {
+          ...financeContact,
+          whatsapp: effectiveFinanceWhatsapp,
+          email: effectiveFinanceEmail,
+          phone: effectiveFinancePhone,
+        },
+      ],
+      company_contacts:
+        cleanedCompanyContacts.length > 0
+          ? cleanedCompanyContacts
+          : [
+              {
+                name: name.trim(),
+                role: '',
+                whatsapp: effectiveCompanyWhatsapp,
+                phone: effectiveCompanyPhone,
+                email: effectiveCompanyEmail,
+                birthday: '',
+              },
+            ],
+
       notes: notes.trim(),
       attachments_meta: updatedMeta,
     }
@@ -1307,45 +1474,145 @@ export default function ClienteForm() {
         </div>
       </div>
 
-      {/* ALERTA EM DESTAQUE NA FICHA: Cliente em atraso (Automático do Módulo Financeiro) */}
-      {debtSummary.hasDebts && (
-        <div className="bg-[#FFF5F3] border-2 border-[#E57373] text-[#B71C1C] rounded-2xl p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_4px_16px_rgba(229,115,115,0.15)] animate-fade-in print:hidden">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-[#FFEBEE] flex items-center justify-center shrink-0 border border-[#FFCDD2]">
-              <AlertTriangle className="h-5 w-5 text-[#D32F2F]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-[#D32F2F] text-white">
-                  Atenção
-                </span>
-                <h4 className="font-serif italic font-bold text-base text-[#B71C1C]">
-                  Cliente em atraso (Módulo Financeiro)
-                </h4>
+      {/* BANNER DE SEMÁFORO NO TOPO DA FICHA */}
+      {(() => {
+        const isDebtBlocked =
+          creditStatus === 'bloqueado' ||
+          creditStatus === 'bloqueado_debito' ||
+          debtSummary.hasDebts
+        const isUnderAnalysis =
+          !isDebtBlocked &&
+          (creditStatus === 'em_analise' ||
+            creditStatus === 'enviado_analise' ||
+            Boolean(creditProposalNumber && !billingReleased))
+        const isReleased =
+          !isDebtBlocked &&
+          !isUnderAnalysis &&
+          (billingReleased || creditStatus === 'liberado_limite')
+
+        if (isDebtBlocked) {
+          return (
+            <div className="bg-[#FFF5F3] border-2 border-[#E57373] text-[#B71C1C] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_6px_24px_rgba(229,115,115,0.18)] animate-fade-in print:hidden">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-[#FFEBEE] flex items-center justify-center shrink-0 border border-[#FFCDD2]">
+                  <XCircle className="h-6 w-6 text-[#D32F2F]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-[#D32F2F] text-white">
+                      Semáforo Vermelho
+                    </span>
+                    <h3 className="font-serif italic font-bold text-lg text-[#B71C1C]">
+                      Bloqueado por Débito
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#880E4F]/90 mt-0.5">
+                    {debtSummary.hasDebts
+                      ? `Identificado pelo Financeiro: ${debtSummary.overdueCount} título(s) vencido(s) no total de ${formatCurrencyBRL(debtSummary.overdueTotal)}. Faturamento suspenso até regularização.`
+                      : 'Cliente bloqueado para vendas a prazo pelo departamento financeiro.'}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs text-[#880E4F]/90 mt-0.5">
-                Identificado automaticamente pelo Financeiro: {debtSummary.overdueCount}{' '}
-                {debtSummary.overdueCount === 1 ? 'título vencido' : 'títulos vencidos'} totalizando{' '}
-                <strong className="underline">
-                  {debtSummary.overdueTotal.toLocaleString('pt-BR', {
-                    style: 'currency',
-                    currency: 'BRL',
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </strong>
-                .
-              </p>
+              <Link
+                to={id ? `/financeiro?client=${id}` : '/financeiro'}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] border border-[#FFCDD2] shrink-0 transition-colors self-start sm:self-auto"
+              >
+                Abrir Financeiro →
+              </Link>
             </div>
+          )
+        }
+
+        if (isUnderAnalysis) {
+          return (
+            <div className="bg-[#FFFBEB] border-2 border-[#F59E0B] text-[#92400E] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_6px_24px_rgba(245,158,11,0.18)] animate-fade-in print:hidden">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-[#FEF3C7] flex items-center justify-center shrink-0 border border-[#FDE68A]">
+                  <Clock className="h-6 w-6 text-[#D97706]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-[#D97706] text-white">
+                      Semáforo Âmbar
+                    </span>
+                    <h3 className="font-serif italic font-bold text-lg text-[#92400E]">
+                      Enviado para Análise de Crédito
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#92400E]/90 mt-0.5">
+                    Solicitação de faturamento em tramitação no Departamento Financeiro.
+                    {creditProposalNumber
+                      ? ` Proposta vinculada: PS nº ${creditProposalNumber}.`
+                      : ''}{' '}
+                    Pedidos e Ordens de Serviço a prazo aguardam liberação oficial.
+                  </p>
+                </div>
+              </div>
+              {permission.canRelease && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleOpenConcludeModal}
+                  className="rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold shrink-0 self-start sm:self-auto"
+                >
+                  Avaliar Análise de Crédito
+                </Button>
+              )}
+            </div>
+          )
+        }
+
+        if (isReleased) {
+          return (
+            <div className="bg-[#F0FDF4] border-2 border-[#22C55E] text-[#166534] rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_6px_24px_rgba(34,197,94,0.15)] animate-fade-in print:hidden">
+              <div className="flex items-center gap-3.5">
+                <div className="h-11 w-11 rounded-2xl bg-[#DCFCE7] flex items-center justify-center shrink-0 border border-[#BBF7D0]">
+                  <CheckCircle2 className="h-6 w-6 text-[#16A34A]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-[#16A34A] text-white">
+                      Semáforo Verde
+                    </span>
+                    <h3 className="font-serif italic font-bold text-lg text-[#166534]">
+                      Faturamento LIBERADO pelo Depto. Financeiro
+                    </h3>
+                  </div>
+                  <p className="text-xs text-[#166534]/90 mt-0.5">
+                    Cliente regularizado com faturamento e emissão de Ordens de Serviço autorizados
+                    {releaseResponsible ? ` por ${releaseResponsible}` : ''}
+                    {formattedReleaseDate ? ` em ${formattedReleaseDate}` : ''}.
+                    {creditLimit && !isNaN(Number(creditLimit)) && Number(creditLimit) > 0
+                      ? ` Limite aprovado: ${formatCurrencyBRL(Number(creditLimit))}.`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#BBF7D0] text-xs font-bold text-[#166534] shrink-0 self-start sm:self-auto">
+                <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                Cadastro Autorizado
+              </span>
+            </div>
+          )
+        }
+
+        // Sem dado definido / Neutro informativo
+        return (
+          <div className="bg-[#F8FAF7] border border-[#DCE8D6] text-[#22301E] rounded-3xl p-3.5 sm:p-4 flex items-center justify-between gap-3 text-xs print:hidden">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
+              <span className="font-semibold">Condição Cadastral:</span>
+              <span className="text-[#6E7A68]">
+                Cliente cadastrado com condição padrão (à vista). Faturamento a prazo sujeito à
+                análise de crédito.
+              </span>
+            </div>
+            <span className="text-[11px] font-bold text-[#3F6B37] bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6] shrink-0">
+              Somente à vista
+            </span>
           </div>
-          <Link
-            to={id ? `/financeiro?client=${id}` : '/financeiro'}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] border border-[#FFCDD2] shrink-0 transition-colors self-start sm:self-auto"
-          >
-            Ver no Financeiro →
-          </Link>
-        </div>
-      )}
+        )
+      })()}
 
       {/* ÁREA DE IMPRESSÃO EXCLUSIVA (@media print) */}
       <div className="hidden print:block print:bg-white print:text-black p-6 font-sans">
@@ -1763,41 +2030,179 @@ export default function ClienteForm() {
             )}
           </div>
 
-          {/* STATUS DE DÉBITOS AUTOMÁTICO (MÓDULO FINANCEIRO) - SOMENTE LEITURA */}
-          <div className="pt-3 border-t border-[#EDF4E9]">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6]">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle
-                    className={`h-4 w-4 ${debtSummary.hasDebts ? 'text-[#D32F2F]' : 'text-[#5B8C51]'}`}
-                  />
-                  <Label className="text-xs font-bold text-[#22301E]">
-                    Status de Débitos (Módulo Financeiro)
-                  </Label>
-                  {debtSummary.hasDebts ? (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]">
-                      Possui débitos em atraso
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/40">
-                      Regular
-                    </span>
-                  )}
+          {/* ÚLTIMAS COMPRAS E TÍTULOS A VENCER (SUBSTITUI O ANTIGO BLOCO "STATUS DE DÉBITOS") */}
+          <div className="pt-4 border-t border-[#EDF4E9] space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4 text-[#5B8C51]" />
+                <h4 className="font-serif italic font-bold text-sm sm:text-base text-[#22301E]">
+                  Últimas Compras e a Vencer
+                </h4>
+              </div>
+              <span className="text-[11px] text-[#6E7A68]">
+                Histórico Comercial & Fluxo a Receber
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Card 1: Últimas Compras (5 últimas propostas) */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-[#5B8C51]" />
+                    <span className="text-xs font-bold text-[#22301E]">Últimas Compras</span>
+                  </div>
+                  <span className="text-[10px] text-[#6E7A68] bg-white px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                    5 mais recentes
+                  </span>
                 </div>
-                <p className="text-[11px] text-[#6E7A68]">
-                  {debtSummary.hasDebts
-                    ? `O sistema identificou automaticamente ${debtSummary.overdueCount} título(s) vencido(s) no valor total de ${debtSummary.overdueTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
-                    : 'Nenhum débito em atraso identificado pelo Financeiro para este cliente.'}
-                </p>
+
+                {loadingRecentProposals ? (
+                  <div className="py-6 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                    Carregando propostas...
+                  </div>
+                ) : recentProposals.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#6E7A68]">
+                    Nenhuma proposta ou compra registrada para este cliente.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {recentProposals.map((prop) => {
+                      const numLabel =
+                        prop.proposal_number && prop.proposal_year
+                          ? formatProposalOfficialNumber(prop.proposal_number, prop.proposal_year)
+                          : prop.proposal_number
+                            ? `PS nº ${prop.proposal_number}`
+                            : 'Sem nº'
+                      const isApproved =
+                        prop.status === 'aprovada' ||
+                        prop.status === 'aprovado' ||
+                        prop.commercial_status_canonical === 'Aprovada'
+                      const issueFormatted = prop.issue_date
+                        ? formatDate2Digits(prop.issue_date)
+                        : prop.created
+                          ? formatDate2Digits(prop.created)
+                          : '-'
+
+                      return (
+                        <div
+                          key={prop.id}
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition-colors ${
+                            isApproved
+                              ? 'bg-[#F0FDF4] border-[#BBF7D0]'
+                              : 'bg-white border-[#E2ECE0]'
+                          }`}
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <Link
+                                to={`/propostas/${prop.id}`}
+                                target="_blank"
+                                className="font-mono font-bold text-xs text-[#22301E] hover:text-[#2E7D32] hover:underline inline-flex items-center gap-1"
+                              >
+                                {numLabel} <ExternalLink className="h-2.5 w-2.5 text-[#5B8C51]" />
+                              </Link>
+                              {isApproved && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0]">
+                                  Aprovada
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-[#6E7A68]">
+                              Emissão: {issueFormatted}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="font-bold text-xs text-[#22301E] block">
+                              {formatCurrencyBRL(prop.total_amount || 0)}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
-                <Link
-                  to={id ? `/financeiro?client=${id}` : '/financeiro'}
-                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white hover:bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/60 shadow-xs transition-colors flex items-center gap-1"
-                >
-                  {debtSummary.hasDebts ? 'Ver débitos no Financeiro →' : 'Abrir Financeiro'}
-                </Link>
+              {/* Card 2: A Vencer (títulos/parcelas pendentes a receber) */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-[#D97706]" />
+                    <span className="text-xs font-bold text-[#22301E]">
+                      A Vencer (Recebimentos)
+                    </span>
+                  </div>
+                  <Link
+                    to={id ? `/financeiro?client=${id}` : '/financeiro'}
+                    className="text-[10px] text-[#3F6B37] hover:underline inline-flex items-center gap-1 font-semibold"
+                  >
+                    Abrir Financeiro <ExternalLink className="h-2.5 w-2.5" />
+                  </Link>
+                </div>
+
+                {loadingPendingReceivables ? (
+                  <div className="py-6 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#D97706]" />
+                    Carregando títulos...
+                  </div>
+                ) : pendingReceivables.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#6E7A68]">
+                    Nenhum título pendente a vencer encontrado.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                    {pendingReceivables.map((entry) => {
+                      const dueFormatted = entry.due_date ? formatDate2Digits(entry.due_date) : '-'
+                      const isOverdue =
+                        entry.due_date &&
+                        new Date(entry.due_date).setHours(0, 0, 0, 0) <
+                          new Date().setHours(0, 0, 0, 0)
+
+                      return (
+                        <div
+                          key={entry.id}
+                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition-colors ${
+                            isOverdue
+                              ? 'bg-[#FEF2F2] border-[#FECACA]'
+                              : 'bg-white border-[#E2ECE0]'
+                          }`}
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-xs text-[#22301E]">
+                                {entry.description || 'Título a receber'}
+                              </span>
+                              {entry.installment_number && (
+                                <span className="text-[10px] text-[#6E7A68]">
+                                  (Parc. {entry.installment_number}/
+                                  {entry.total_installments || '1'})
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] flex items-center gap-2">
+                              <span
+                                className={isOverdue ? 'text-red-700 font-bold' : 'text-[#6E7A68]'}
+                              >
+                                Vencimento: {dueFormatted} {isOverdue ? '• Vencido' : ''}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span
+                              className={`font-bold text-xs ${
+                                isOverdue ? 'text-red-700' : 'text-[#22301E]'
+                              }`}
+                            >
+                              {formatCurrencyBRL(entry.amount || 0)}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -2328,213 +2733,370 @@ export default function ClienteForm() {
           </div>
         </div>
 
-        {/* SEÇÃO 3: Contato Geral */}
+        {/* REESTRUTURAÇÃO DOS BLOCOS DE CONTATOS NA ORDEM:
+            1º Setor de Compras
+            2º Setor Financeiro / Contas a Pagar
+            3º Contatos da Empresa (com múltiplos contatos via botão "+")
+            Campos em cada bloco: Nome / Cargo / WhatsApp / E-mail / Data de Aniversário
+        */}
+
+        {/* 1º: Setor de Compras */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-            <Phone className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-serif italic font-bold text-lg text-[#22301E]">3. Contato Geral</h2>
+          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+            <div className="flex items-center gap-2.5">
+              <Mail className="h-5 w-5 text-[#5B8C51]" />
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                3. Setor de Compras
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#6E7A68]">Responsável por cotações e pedidos</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
-                E-mail Geral
+              <Label htmlFor="purchase_name" className="text-xs font-semibold text-[#22301E]">
+                Nome
               </Label>
               <Input
-                id="email"
-                type="email"
-                placeholder="contato@empresa.com.br"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="purchase_name"
+                type="text"
+                placeholder="Nome do Comprador"
+                value={purchaseContact.name || ''}
+                onChange={(e) => setPurchaseContact((prev) => ({ ...prev, name: e.target.value }))}
                 className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="phone" className="text-xs font-semibold text-[#22301E]">
-                Telefone Fixo / Recepção
+              <Label htmlFor="purchase_role" className="text-xs font-semibold text-[#22301E]">
+                Cargo
               </Label>
               <Input
-                id="phone"
+                id="purchase_role"
                 type="text"
-                placeholder="(00) 0000-0000"
-                value={phone}
-                onChange={(e) => {
-                  setPhone(formatPhone(e.target.value))
-                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }))
-                }}
-                className={`h-11 rounded-xl text-xs sm:text-sm ${
-                  errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
-                }`}
+                placeholder="Ex: Comprador Pleno"
+                value={purchaseContact.role || ''}
+                onChange={(e) => setPurchaseContact((prev) => ({ ...prev, role: e.target.value }))}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="whatsapp" className="text-xs font-semibold text-[#22301E]">
-                WhatsApp Geral
+              <Label htmlFor="purchase_whatsapp" className="text-xs font-semibold text-[#22301E]">
+                WhatsApp
               </Label>
               <Input
-                id="whatsapp"
+                id="purchase_whatsapp"
                 type="text"
                 placeholder="(00) 00000-0000"
-                value={whatsapp}
+                value={purchaseContact.whatsapp || purchaseWhatsapp}
                 onChange={(e) => {
-                  setWhatsapp(formatPhone(e.target.value))
-                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }))
+                  const val = formatPhone(e.target.value)
+                  setPurchaseContact((prev) => ({ ...prev, whatsapp: val }))
+                  setPurchaseWhatsapp(val)
                 }}
-                className={`h-11 rounded-xl text-xs sm:text-sm ${
-                  errors.phone ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
-                }`}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="purchase_email" className="text-xs font-semibold text-[#22301E]">
+                E-mail
+              </Label>
+              <Input
+                id="purchase_email"
+                type="email"
+                placeholder="compras@empresa.com.br"
+                value={purchaseContact.email || purchaseEmail}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setPurchaseContact((prev) => ({ ...prev, email: val }))
+                  setPurchaseEmail(val)
+                }}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="purchase_birthday" className="text-xs font-semibold text-[#22301E]">
+                Data de Aniversário
+              </Label>
+              <Input
+                id="purchase_birthday"
+                type="date"
+                value={purchaseContact.birthday || ''}
+                onChange={(e) =>
+                  setPurchaseContact((prev) => ({ ...prev, birthday: e.target.value }))
+                }
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
               />
             </div>
           </div>
+        </div>
+
+        {/* 2º: Setor Financeiro / Contas a Pagar */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+            <div className="flex items-center gap-2.5">
+              <DollarSign className="h-5 w-5 text-[#5B8C51]" />
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                4. Setor Financeiro / Contas a Pagar
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#6E7A68]">Gestão de pagamentos e cobrança</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="finance_name" className="text-xs font-semibold text-[#22301E]">
+                Nome
+              </Label>
+              <Input
+                id="finance_name"
+                type="text"
+                placeholder="Nome do Financeiro"
+                value={financeContact.name || ''}
+                onChange={(e) => setFinanceContact((prev) => ({ ...prev, name: e.target.value }))}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="finance_role" className="text-xs font-semibold text-[#22301E]">
+                Cargo
+              </Label>
+              <Input
+                id="finance_role"
+                type="text"
+                placeholder="Ex: Contas a Pagar"
+                value={financeContact.role || ''}
+                onChange={(e) => setFinanceContact((prev) => ({ ...prev, role: e.target.value }))}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="finance_whatsapp" className="text-xs font-semibold text-[#22301E]">
+                WhatsApp
+              </Label>
+              <Input
+                id="finance_whatsapp"
+                type="text"
+                placeholder="(00) 00000-0000"
+                value={financeContact.whatsapp || financeWhatsapp}
+                onChange={(e) => {
+                  const val = formatPhone(e.target.value)
+                  setFinanceContact((prev) => ({ ...prev, whatsapp: val }))
+                  setFinanceWhatsapp(val)
+                }}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="finance_email" className="text-xs font-semibold text-[#22301E]">
+                E-mail
+              </Label>
+              <Input
+                id="finance_email"
+                type="email"
+                placeholder="financeiro@empresa.com.br"
+                value={financeContact.email || financeEmail}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setFinanceContact((prev) => ({ ...prev, email: val }))
+                  setFinanceEmail(val)
+                }}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="finance_birthday" className="text-xs font-semibold text-[#22301E]">
+                Data de Aniversário
+              </Label>
+              <Input
+                id="finance_birthday"
+                type="date"
+                value={financeContact.birthday || ''}
+                onChange={(e) =>
+                  setFinanceContact((prev) => ({ ...prev, birthday: e.target.value }))
+                }
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Campo adicional do Financeiro: E-mail de envio de nota fiscal (XML/PDF) */}
+          <div className="pt-3 border-t border-[#EDF4E9]">
+            <div className="max-w-md space-y-1.5">
+              <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
+                E-mail de envio de nota fiscal (XML/PDF)
+              </Label>
+              <Input
+                id="invoiceEmail"
+                type="email"
+                placeholder="fiscal.nfe@empresa.com.br"
+                value={invoiceEmail}
+                onChange={(e) => setInvoiceEmail(e.target.value)}
+                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+              />
+              <p className="text-[11px] text-[#6E7A68]">
+                Endereço onde a contabilidade e o faturamento recebem as NF-e emitidas.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 3º: Contatos da Empresa (suporta múltiplos contatos, com botão apenas de ícone "+") */}
+        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+            <div className="flex items-center gap-2.5">
+              <Building className="h-5 w-5 text-[#5B8C51]" />
+              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                5. Contatos da Empresa
+              </h2>
+            </div>
+
+            {/* Botão apenas de ícone "+" ("Anexar novo contato") */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                setCompanyContactsList((prev) => [
+                  ...prev,
+                  { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+                ])
+              }}
+              className="h-9 w-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9]"
+              title="Anexar novo contato"
+              aria-label="Anexar novo contato"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="space-y-4">
+            {companyContactsList.map((contact, index) => (
+              <div
+                key={index}
+                className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3 relative group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#22301E]">Contato {index + 1}</span>
+                  {companyContactsList.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setCompanyContactsList((prev) => prev.filter((_, i) => i !== index))
+                      }}
+                      className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                      title="Remover contato"
+                    >
+                      Remover
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">Nome</Label>
+                    <Input
+                      type="text"
+                      placeholder="Nome completo"
+                      value={contact.name || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCompanyContactsList((prev) =>
+                          prev.map((c, i) => (i === index ? { ...c, name: val } : c)),
+                        )
+                      }}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">Cargo</Label>
+                    <Input
+                      type="text"
+                      placeholder="Ex: Diretor / Gerente"
+                      value={contact.role || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCompanyContactsList((prev) =>
+                          prev.map((c, i) => (i === index ? { ...c, role: val } : c)),
+                        )
+                      }}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">WhatsApp</Label>
+                    <Input
+                      type="text"
+                      placeholder="(00) 00000-0000"
+                      value={contact.whatsapp || ''}
+                      onChange={(e) => {
+                        const val = formatPhone(e.target.value)
+                        setCompanyContactsList((prev) =>
+                          prev.map((c, i) => (i === index ? { ...c, whatsapp: val } : c)),
+                        )
+                        if (index === 0) {
+                          setWhatsapp(val)
+                          if (errors.phone)
+                            setErrors((prevErrors) => ({ ...prevErrors, phone: '' }))
+                        }
+                      }}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">E-mail</Label>
+                    <Input
+                      type="email"
+                      placeholder="contato@empresa.com.br"
+                      value={contact.email || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCompanyContactsList((prev) =>
+                          prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
+                        )
+                        if (index === 0) setEmail(val)
+                      }}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Data de Aniversário
+                    </Label>
+                    <Input
+                      type="date"
+                      value={contact.birthday || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setCompanyContactsList((prev) =>
+                          prev.map((c, i) => (i === index ? { ...c, birthday: val } : c)),
+                        )
+                      }}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
           {errors.phone && (
             <p className="text-[11px] text-red-500 font-medium pt-1">{errors.phone}</p>
           )}
         </div>
-
-        {/* SEÇÕES 4, 5 e 6: EXIBIDAS SOMENTE PARA PESSOA JURÍDICA (PJ). QUANDO PF, SÃO OCULTADAS E AS DEMAIS RENUMERADAS */}
-        {personType === 'PJ' && (
-          <>
-            {/* SEÇÃO 4: Comercial / Compras */}
-            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-                <Mail className="h-5 w-5 text-[#5B8C51]" />
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  4. Setor de Compras / Cotações
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="purchaseEmail" className="text-xs font-semibold text-[#22301E]">
-                    E-mail Compras
-                  </Label>
-                  <Input
-                    id="purchaseEmail"
-                    type="email"
-                    placeholder="compras@empresa.com.br"
-                    value={purchaseEmail}
-                    onChange={(e) => setPurchaseEmail(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="purchasePhone" className="text-xs font-semibold text-[#22301E]">
-                    Telefone Compras
-                  </Label>
-                  <Input
-                    id="purchasePhone"
-                    type="text"
-                    placeholder="(00) 0000-0000"
-                    value={purchasePhone}
-                    onChange={(e) => setPurchasePhone(formatPhone(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="purchaseWhatsapp"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    WhatsApp Compras
-                  </Label>
-                  <Input
-                    id="purchaseWhatsapp"
-                    type="text"
-                    placeholder="(00) 00000-0000"
-                    value={purchaseWhatsapp}
-                    onChange={(e) => setPurchaseWhatsapp(formatPhone(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* SEÇÃO 5: Financeiro */}
-            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-                <DollarSign className="h-5 w-5 text-[#5B8C51]" />
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  5. Setor Financeiro / Contas a Pagar
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="financeEmail" className="text-xs font-semibold text-[#22301E]">
-                    E-mail Financeiro
-                  </Label>
-                  <Input
-                    id="financeEmail"
-                    type="email"
-                    placeholder="financeiro@empresa.com.br"
-                    value={financeEmail}
-                    onChange={(e) => setFinanceEmail(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="financePhone" className="text-xs font-semibold text-[#22301E]">
-                    Telefone Financeiro
-                  </Label>
-                  <Input
-                    id="financePhone"
-                    type="text"
-                    placeholder="(00) 0000-0000"
-                    value={financePhone}
-                    onChange={(e) => setFinancePhone(formatPhone(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="financeWhatsapp" className="text-xs font-semibold text-[#22301E]">
-                    WhatsApp Financeiro
-                  </Label>
-                  <Input
-                    id="financeWhatsapp"
-                    type="text"
-                    placeholder="(00) 00000-0000"
-                    value={financeWhatsapp}
-                    onChange={(e) => setFinanceWhatsapp(formatPhone(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* SEÇÃO 6: Fiscal */}
-            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-[#DCE8D6]">
-                <Receipt className="h-5 w-5 text-[#5B8C51]" />
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  6. Fiscal / Faturamento
-                </h2>
-              </div>
-
-              <div className="max-w-md space-y-1.5">
-                <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
-                  E-mail de Envio de Nota Fiscal (XML/PDF)
-                </Label>
-                <Input
-                  id="invoiceEmail"
-                  type="email"
-                  placeholder="fiscal.nfe@empresa.com.br"
-                  value={invoiceEmail}
-                  onChange={(e) => setInvoiceEmail(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-                />
-                <p className="text-[11px] text-[#6E7A68]">
-                  Endereço para onde a contabilidade e o faturamento enviam as NF-e emitidas.
-                </p>
-              </div>
-            </div>
-          </>
-        )}
 
         {/* SEÇÃO DE CRÉDITO & ANÁLISE (ITEM 1 VERSÃO 0.0.76 / 0.0.77) */}
         <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
