@@ -119,6 +119,7 @@ import { getProductionTypes, type ProductionTypeModel } from '@/services/product
 import {
   getCommercialStatuses,
   type CommercialStatusModel,
+  type CanonicalCommercialStatus,
   getCommercialStatusStyle,
   resolveCommercialStatus,
   isApprovedCommercialStatus,

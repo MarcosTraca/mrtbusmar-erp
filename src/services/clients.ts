@@ -27,6 +27,20 @@ export interface ClientContactPerson {
   birthday?: string
 }
 
+export function parseClientContactList(raw: any): ClientContactPerson[] {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
 /**
  * Normaliza qualquer categoria legada para as 3 categorias oficiais atuais:
  * Nota Fiscal -> Contrato Social
