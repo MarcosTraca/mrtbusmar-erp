@@ -355,6 +355,66 @@ export async function updateCreditAnalysisStatus(params: {
 /**
  * Solicitação rápida de liberação na proposta (quando cliente faturado sem faturamento há > 6 meses)
  */
+/**
+ * Solicitação de aumento de limite de crédito a partir da proposta
+ */
+export async function requestCreditLimitIncrease(params: {
+  clientId: string
+  clientName: string
+  clientPhone?: string
+  proposalNumber?: string
+  requestedAmount: number
+  justification: string
+  requestedByName: string
+  requestedByUserId?: string
+}): Promise<ClientModel> {
+  const client = await pb.collection('clients').getOne<ClientModel>(params.clientId)
+
+  const formattedAmount = `R$ ${Number(params.requestedAmount || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const noteContent = `Solicitação de Aumento de Limite de Crédito: Valor solicitado: ${formattedAmount}. Justificativa: ${params.justification.trim()}${params.proposalNumber ? ` (Proposta ${params.proposalNumber})` : ''}`
+
+  const clientUpdatePayload: Record<string, any> = {
+    credit_status: 'enviado_analise',
+    credit_requested_at: new Date().toISOString(),
+    credit_requested_by_name: params.requestedByName,
+    credit_requested_by_user: params.requestedByUserId || null,
+  }
+  if (params.proposalNumber) {
+    clientUpdatePayload.credit_proposal_number = params.proposalNumber
+  }
+
+  const updatedClient = await pb
+    .collection('clients')
+    .update<ClientModel>(params.clientId, clientUpdatePayload)
+
+  // Registra no histórico de análise de crédito
+  await pb.collection('credit_analysis_history').create({
+    client: params.clientId,
+    status: 'enviado_analise',
+    status_label: 'Solicitação de Aumento de Limite',
+    proposal_number: params.proposalNumber || '',
+    credit_limit: params.requestedAmount,
+    notes: noteContent,
+    operator_name: params.requestedByName,
+    operator_user: params.requestedByUserId || null,
+    action_type: 'solicitacao_aumento_limite',
+  })
+
+  // Dispara notificação no sino para usuários do financeiro/administradores com destaque âmbar
+  await notifyFinanceTeamAboutCredit({
+    clientId: client.id,
+    clientName: client.name,
+    clientPhone: client.phone || client.whatsapp || 'Não informado',
+    requestedByName: params.requestedByName,
+    type: 'credit_analysis_requested',
+    title: `Aumento de Limite Solicitado: ${formattedAmount}`,
+    message: `Cliente ${client.name} solicita aumento de limite para ${formattedAmount}. Motivo: ${params.justification.trim()}.${params.proposalNumber ? ` Proposta: ${params.proposalNumber}.` : ''} Solicitado por ${params.requestedByName}.`,
+    link: `/financeiro/analise-credito?client=${params.clientId}`,
+  })
+
+  return updatedClient
+}
+
 export async function requestBillingReleaseFromProposal(params: {
   clientId: string
   clientName: string
