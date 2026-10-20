@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-20T12:21:22.876Z",
+  "generatedAt": "2026-10-20T12:52:03.649Z",
   "collections": [
     {
       "name": "users",
@@ -1318,6 +1318,36 @@
         },
         {
           "name": "fornecedor_terceirizado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_tipo_terceirizado",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_placa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_cpf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_terceirizado_telefone",
           "type": "text",
           "required": false,
           "system": false

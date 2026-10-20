@@ -42,7 +42,12 @@ export interface ServiceOrderModel extends RecordModel {
   purchase_order_number?: string
   invoice_number?: string
   invoice_type?: string
-  frete?: 'FOB' | 'CIF' | string
+  frete?: 'FOB' | 'CIF' | 'TERCEIRIZADO' | string
+  frete_tipo_terceirizado?: string
+  frete_terceirizado_nome?: string
+  frete_terceirizado_placa?: string
+  frete_terceirizado_cpf?: string
+  frete_terceirizado_telefone?: string
   order_seq?: number
   order_year?: number
   ref_proposal_number?: string

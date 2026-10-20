@@ -1168,6 +1168,37 @@ export async function syncProposalToLinkedOrder(
     }
 
     if (
+      sourceProposal.frete_tipo_terceirizado !== undefined &&
+      sourceProposal.frete_tipo_terceirizado !== (orderRec as any).frete_tipo_terceirizado
+    ) {
+      updatePayload.frete_tipo_terceirizado = sourceProposal.frete_tipo_terceirizado
+    }
+    if (
+      sourceProposal.frete_terceirizado_nome !== undefined &&
+      sourceProposal.frete_terceirizado_nome !== (orderRec as any).frete_terceirizado_nome
+    ) {
+      updatePayload.frete_terceirizado_nome = sourceProposal.frete_terceirizado_nome
+    }
+    if (
+      sourceProposal.frete_terceirizado_placa !== undefined &&
+      sourceProposal.frete_terceirizado_placa !== (orderRec as any).frete_terceirizado_placa
+    ) {
+      updatePayload.frete_terceirizado_placa = sourceProposal.frete_terceirizado_placa
+    }
+    if (
+      sourceProposal.frete_terceirizado_cpf !== undefined &&
+      sourceProposal.frete_terceirizado_cpf !== (orderRec as any).frete_terceirizado_cpf
+    ) {
+      updatePayload.frete_terceirizado_cpf = sourceProposal.frete_terceirizado_cpf
+    }
+    if (
+      sourceProposal.frete_terceirizado_telefone !== undefined &&
+      sourceProposal.frete_terceirizado_telefone !== (orderRec as any).frete_terceirizado_telefone
+    ) {
+      updatePayload.frete_terceirizado_telefone = sourceProposal.frete_terceirizado_telefone
+    }
+
+    if (
       sourceProposal.payment_term !== undefined &&
       sourceProposal.payment_term !== orderRec.payment_term
     ) {
@@ -1337,6 +1368,37 @@ export async function syncOrderToLinkedProposal(
 
     if (sourceOrder.frete !== undefined && sourceOrder.frete !== propRec.frete) {
       updatePayload.frete = sourceOrder.frete
+    }
+
+    if (
+      (sourceOrder as any).frete_tipo_terceirizado !== undefined &&
+      (sourceOrder as any).frete_tipo_terceirizado !== propRec.frete_tipo_terceirizado
+    ) {
+      updatePayload.frete_tipo_terceirizado = (sourceOrder as any).frete_tipo_terceirizado
+    }
+    if (
+      (sourceOrder as any).frete_terceirizado_nome !== undefined &&
+      (sourceOrder as any).frete_terceirizado_nome !== propRec.frete_terceirizado_nome
+    ) {
+      updatePayload.frete_terceirizado_nome = (sourceOrder as any).frete_terceirizado_nome
+    }
+    if (
+      (sourceOrder as any).frete_terceirizado_placa !== undefined &&
+      (sourceOrder as any).frete_terceirizado_placa !== propRec.frete_terceirizado_placa
+    ) {
+      updatePayload.frete_terceirizado_placa = (sourceOrder as any).frete_terceirizado_placa
+    }
+    if (
+      (sourceOrder as any).frete_terceirizado_cpf !== undefined &&
+      (sourceOrder as any).frete_terceirizado_cpf !== propRec.frete_terceirizado_cpf
+    ) {
+      updatePayload.frete_terceirizado_cpf = (sourceOrder as any).frete_terceirizado_cpf
+    }
+    if (
+      (sourceOrder as any).frete_terceirizado_telefone !== undefined &&
+      (sourceOrder as any).frete_terceirizado_telefone !== propRec.frete_terceirizado_telefone
+    ) {
+      updatePayload.frete_terceirizado_telefone = (sourceOrder as any).frete_terceirizado_telefone
     }
 
     if (

@@ -184,7 +184,7 @@ export default function OrdensServico() {
     navigate('/ordens-servico/novo')
   }
 
-  const openEditModal = (order: ServiceOrderModel) => {
+  const openEditTechnicalPage = (order: ServiceOrderModel) => {
     navigate(`/ordens-servico/${order.id}`)
   }
 
@@ -660,7 +660,6 @@ export default function OrdensServico() {
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
                   <th className="py-4 px-6 font-semibold">Número</th>
                   <th className="py-4 px-4 font-semibold">Cliente</th>
-                  <th className="py-4 px-4 font-semibold">Serviço Solicitado</th>
                   <th className="py-4 px-4 font-semibold">Prazo de Entrega</th>
                   <th className="py-4 px-4 font-semibold">Status</th>
                   <th className="py-4 px-4 font-semibold text-right">Total</th>
@@ -669,32 +668,27 @@ export default function OrdensServico() {
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
                 {orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[#F9FCF8] transition-colors">
-                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37]">{ord.number}</td>
+                  <tr
+                    key={ord.id}
+                    onClick={() => openEditTechnicalPage(ord)}
+                    className="hover:bg-[#F2F7EF] transition-colors cursor-pointer group"
+                    title={`Clique para abrir a edição técnica da ${ord.number}`}
+                  >
+                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37] group-hover:underline">
+                      {ord.number}
+                    </td>
 
-                    <td className="py-4 px-4">
+                    <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
                       {ord.expand?.client ? (
                         <Link
                           to={`/clientes/${ord.expand.client.id}`}
                           className="font-semibold text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
                         >
                           <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate max-w-[170px]">{ord.expand.client.name}</span>
+                          <span className="truncate max-w-[200px]">{ord.expand.client.name}</span>
                         </Link>
                       ) : (
                         <span className="text-[#6E7A68]">-</span>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-4 max-w-xs">
-                      <p className="font-medium text-[#22301E] truncate">
-                        {ord.description || 'Serviço sob medida'}
-                      </p>
-                      {ord.items && ord.items.length > 0 && (
-                        <p className="text-[11px] text-[#6E7A68]">
-                          {ord.items.length}{' '}
-                          {ord.items.length === 1 ? 'item catálogo' : 'itens catálogo'}
-                        </p>
                       )}
                     </td>
 
@@ -716,13 +710,13 @@ export default function OrdensServico() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* A8: Botão Ver */}
+                        {/* A8: Botão Ver / Edição Técnica */}
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => openEditModal(ord)}
+                          onClick={() => openEditTechnicalPage(ord)}
                           className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                          title="Ver ordem de serviço"
+                          title="Abrir página de edição técnica da OS"
                         >
                           <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
                           Ver
