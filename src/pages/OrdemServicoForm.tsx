@@ -19,7 +19,15 @@ import {
   Check,
   AlertTriangle,
   Download,
+  Send,
+  Eye,
 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -73,7 +81,11 @@ import {
   calculateInstallmentDayOffsets,
 } from '@/services/paymentMethods'
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
-import { getCommercialStatuses, type CommercialStatusModel } from '@/services/commercialStatuses'
+import {
+  getCommercialStatuses,
+  type CommercialStatusModel,
+  getCommercialStatusStyle,
+} from '@/services/commercialStatuses'
 import {
   getServiceProposals,
   type ServiceProposalModel,
@@ -121,6 +133,7 @@ export function OrdemServicoForm() {
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [postSaveSendModalOpen, setPostSaveSendModalOpen] = useState(false)
 
   // Modal Cancelamento da OS (motivo obrigatório e senha gerente/admin)
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
@@ -740,6 +753,7 @@ export function OrdemServicoForm() {
           title: 'Ordem de Serviço atualizada',
           description: successDesc,
         })
+        setPostSaveSendModalOpen(true)
       } else {
         saved = await createServiceOrder(payload)
 
@@ -772,6 +786,7 @@ export function OrdemServicoForm() {
           title: 'Ordem de Serviço gerada',
           description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso.`,
         })
+        setPostSaveSendModalOpen(true)
         navigate(`/ordens-servico/${saved.id}`, { replace: true })
       }
 
@@ -886,17 +901,26 @@ export function OrdemServicoForm() {
               <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
                 {officialNumber}
               </h1>
-              {commercialStatus && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-                  <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  {commercialStatus}
-                  {authorizationStatus && authorizationStatus !== commercialStatus && (
-                    <span className="text-[10px] font-normal text-[#1B5E20] opacity-80 border-l border-[#A5D6A7] pl-1.5 ml-0.5">
-                      {authorizationStatus}
-                    </span>
-                  )}
-                </span>
-              )}
+              {(() => {
+                const s = getCommercialStatusStyle(commercialStatus)
+                return commercialStatus ? (
+                  <span
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border"
+                    style={{ backgroundColor: s.bg, borderColor: s.border, color: s.text }}
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    {commercialStatus}
+                    {authorizationStatus && authorizationStatus !== commercialStatus && (
+                      <span
+                        className="text-[10px] font-normal opacity-80 border-l pl-1.5 ml-0.5"
+                        style={{ borderColor: s.border }}
+                      >
+                        {authorizationStatus}
+                      </span>
+                    )}
+                  </span>
+                ) : null
+              })()}
 
               {/* Badge Cancelado */}
               {isCancelled && (
@@ -911,35 +935,163 @@ export function OrdemServicoForm() {
             </p>
           </div>
 
-          {/* Botões de Ação no Topo: Imprimir c/ valor, Imprimir s/ valor, Cancelar, Salvar */}
+          {/* Botões de Ação no Topo: Voltar, Salvar, Imprimir, Reenviar (só-ícone h-9 w-9 p-0) */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
-            {canPrintWithValue && canViewValues && (
+            {/* Voltar */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => navigate('/ordens-servico')}
+              className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+              title="Voltar para Ordens de Serviço"
+              aria-label="Voltar para Ordens de Serviço"
+            >
+              <ArrowLeft className="h-4 w-4 text-[#3F6B37]" />
+            </Button>
+
+            {/* Salvar */}
+            {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => handlePrint(false)}
-                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                size="icon"
+                disabled={saving}
+                onClick={handleSaveOrder}
+                className="h-9 w-9 p-0 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)]"
+                title="Salvar Ordem de Serviço"
+                aria-label="Salvar Ordem de Serviço"
               >
-                <Printer className="h-4 w-4 text-[#5B8C51]" />
-                Imprimir c/ valor
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
               </Button>
             )}
-            {canPrintWithoutValue && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePrint(true)}
-                className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-              >
-                <Printer className="h-4 w-4 text-[#6E7A68]" />
-                Imprimir s/ valor
-              </Button>
-            )}
+
+            {/* Imprimir */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => handlePrint(false)}
+              className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+              title="Imprimir Ordem de Serviço"
+              aria-label="Imprimir Ordem de Serviço"
+            >
+              <Printer className="h-4 w-4 text-[#5B8C51]" />
+            </Button>
+
+            {/* Reenviar (DropdownMenu com WhatsApp e E-mail) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+                  title="Reenviar Ordem de Serviço"
+                  aria-label="Reenviar Ordem de Serviço"
+                >
+                  <Send className="h-4 w-4 text-[#3F6B37]" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
+                <DropdownMenuItem
+                  onClick={() => {
+                    const client = selectedClient || orderRecord?.expand?.client
+                    const currentOrder: ServiceOrderModel = {
+                      ...(orderRecord || ({} as any)),
+                      number: officialNumber,
+                      order_seq: orderSeq,
+                      order_year: orderYear,
+                      client: clientId,
+                      status,
+                      commercial_status: commercialStatus,
+                      service_type: serviceType,
+                      execution_deadline: executionDeadline,
+                      total: totalAmount,
+                      items,
+                      notes,
+                      expand: { client },
+                    } as any
+                    const url = buildOrderFinishedWhatsAppUrl(
+                      currentOrder,
+                      client,
+                      user?.name || 'Equipe MRT Busmar',
+                      customNotificationTemplate,
+                    )
+                    if (url) {
+                      window.open(url, '_blank')
+                      toast({
+                        title: 'WhatsApp preparado',
+                        description: 'Abrindo conversa para reenvio da OS...',
+                      })
+                    } else {
+                      toast({
+                        title: 'Telefone não encontrado',
+                        description: 'Cliente sem WhatsApp/telefone cadastrado na ficha.',
+                        variant: 'destructive',
+                      })
+                    }
+                  }}
+                  className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                  <span>Reenviar WhatsApp</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    const client = selectedClient || orderRecord?.expand?.client
+                    const currentOrder: ServiceOrderModel = {
+                      ...(orderRecord || ({} as any)),
+                      number: officialNumber,
+                      order_seq: orderSeq,
+                      order_year: orderYear,
+                      client: clientId,
+                      status,
+                      commercial_status: commercialStatus,
+                      service_type: serviceType,
+                      execution_deadline: executionDeadline,
+                      total: totalAmount,
+                      items,
+                      notes,
+                      expand: { client },
+                    } as any
+                    const url = buildOrderFinishedMailtoUrl(
+                      currentOrder,
+                      client,
+                      user?.name || 'Equipe MRT Busmar',
+                      customNotificationTemplate,
+                    )
+                    if (url) {
+                      window.location.href = url
+                      toast({
+                        title: 'E-mail preparado',
+                        description: 'Abrindo cliente de e-mail para reenvio da OS...',
+                      })
+                    } else {
+                      toast({
+                        title: 'E-mail não encontrado',
+                        description: 'Cliente sem e-mail cadastrado na ficha.',
+                        variant: 'destructive',
+                      })
+                    }
+                  }}
+                  className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
+                >
+                  <Mail className="h-4 w-4 text-[#5B8C51]" />
+                  <span>Reenviar E-mail</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             {/* Botão Cancelar: visível se canCancel e não estiver já cancelada */}
             {isEditing && canCancel && !isCancelled && (
               <Button
                 type="button"
                 variant="outline"
+                size="icon"
                 onClick={() => {
                   setCancelReason('')
                   setManagerPassword('')
@@ -948,33 +1100,13 @@ export function OrdemServicoForm() {
                   }
                   setCancelModalOpen(true)
                 }}
-                className="h-9 px-3 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                className="h-9 w-9 p-0 rounded-xl border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FDF0EE] shadow-2xs"
                 title="Cancelar Ordem de Serviço"
+                aria-label="Cancelar Ordem de Serviço"
               >
                 <Ban className="h-4 w-4 text-[#C76A5A]" />
-                <span>Cancelar</span>
               </Button>
             )}
-            {!isCancelled && (isEditing ? canUpdate : canAdd) && (
-              <Button
-                type="button"
-                disabled={saving}
-                onClick={handleSaveOrder}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Salvar Ordem de Serviço
-                  </>
-                )}
-              </Button>
-            )}{' '}
           </div>
         </div>
       </div>
@@ -1184,22 +1316,52 @@ export function OrdemServicoForm() {
             </div>
 
             <div className="md:col-span-4 space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Tipo de Produção</Label>
-              <Select value={serviceType} onValueChange={setServiceType}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {productionTypesList.map((pt) => (
-                    <SelectItem key={pt.id} value={pt.name} className="text-xs">
-                      {pt.name}
-                    </SelectItem>
-                  ))}
-                  {productionTypesList.length === 0 && (
-                    <SelectItem value="Corte e Dobra">Corte e Dobra</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+              <Label className="text-xs font-semibold text-[#22301E]">Proposta Vinculada</Label>
+              {(() => {
+                const targetProposal = proposalsList.find(
+                  (p) =>
+                    p.number === refProposalNumber ||
+                    formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year) ===
+                      refProposalNumber,
+                )
+                const targetId = targetProposal?.id
+                return targetId ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => navigate(`/propostas/${targetId}`)}
+                    className="w-full h-11 rounded-xl border-[#8FB887] bg-white text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-bold flex items-center justify-center gap-1.5 shadow-2xs"
+                    title={`Abrir proposta vinculada ${refProposalNumber}`}
+                  >
+                    <ExternalLink className="h-4 w-4 text-[#5B8C51]" />
+                    <span>Ver Proposta ({refProposalNumber || 'Vinculada'})</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!refProposalNumber}
+                    onClick={() => {
+                      if (refProposalNumber) {
+                        navigate(`/propostas?search=${encodeURIComponent(refProposalNumber)}`)
+                      }
+                    }}
+                    className="w-full h-11 rounded-xl border-[#DCE8D6] bg-[#F8FAF7] text-[#6E7A68] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                    title={
+                      refProposalNumber
+                        ? 'Buscar proposta vinculada na lista'
+                        : 'Informe o número da proposta ao lado para vincular'
+                    }
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    <span>
+                      {refProposalNumber
+                        ? `Proposta Vinculada (${refProposalNumber})`
+                        : 'Nenhuma Proposta Vinculada'}
+                    </span>
+                  </Button>
+                )
+              })()}
             </div>
 
             <div className="md:col-span-4 space-y-1.5">
@@ -1223,42 +1385,58 @@ export function OrdemServicoForm() {
               <Label className="text-xs font-semibold text-[#22301E]">
                 Status Operacional da OS *
               </Label>
-              <Select
-                value={status}
-                onValueChange={(v: any) => {
-                  setStatus(v)
-                  if (v === 'pronta' || v === 'entregue') {
-                    // Prepara modal de notificação de conclusão
-                    setNotificationOrderRecord({
-                      ...(orderRecord || ({} as any)),
-                      number: officialNumber,
-                      order_seq: orderSeq,
-                      order_year: orderYear,
-                      client: clientId,
-                      status: v,
-                      commercial_status: commercialStatus,
-                      service_type: serviceType,
-                      execution_deadline: executionDeadline,
-                      total: totalAmount,
-                      items,
-                      notes,
-                      expand: { client: selectedClient },
-                    } as any)
-                    setFinishNotificationModalOpen(true)
-                  }
-                }}
-              >
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  <SelectItem value="aberta">Aberta</SelectItem>
-                  <SelectItem value="em producao">Em Produção</SelectItem>
-                  <SelectItem value="pronta">✓ Pronta / Finalizada (Peças Prontas)</SelectItem>
-                  <SelectItem value="entregue">✓ Entregue ao Cliente</SelectItem>
-                  <SelectItem value="cancelada">Cancelada</SelectItem>
-                </SelectContent>
-              </Select>
+              {(() => {
+                const operationalClasses: Record<string, string> = {
+                  aberta: 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]',
+                  'em producao': 'bg-[#DBEAFE] text-[#1E40AF] border-[#93C5FD]',
+                  pronta: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
+                  entregue: 'bg-[#E8F5E9] text-[#1B5E20] border-[#A5D6A7]',
+                  cancelada: 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]',
+                }
+                const currentOpClass =
+                  operationalClasses[status] || 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
+
+                return (
+                  <Select
+                    value={status}
+                    onValueChange={(v: any) => {
+                      setStatus(v)
+                      if (v === 'pronta' || v === 'entregue') {
+                        // Prepara modal de notificação de conclusão
+                        setNotificationOrderRecord({
+                          ...(orderRecord || ({} as any)),
+                          number: officialNumber,
+                          order_seq: orderSeq,
+                          order_year: orderYear,
+                          client: clientId,
+                          status: v,
+                          commercial_status: commercialStatus,
+                          service_type: serviceType,
+                          execution_deadline: executionDeadline,
+                          total: totalAmount,
+                          items,
+                          notes,
+                          expand: { client: selectedClient },
+                        } as any)
+                        setFinishNotificationModalOpen(true)
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      className={`h-11 rounded-xl border text-xs font-bold shadow-xs ${currentOpClass}`}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      <SelectItem value="aberta">Aberta</SelectItem>
+                      <SelectItem value="em producao">Em Produção</SelectItem>
+                      <SelectItem value="pronta">✓ Pronta / Finalizada (Peças Prontas)</SelectItem>
+                      <SelectItem value="entregue">✓ Entregue ao Cliente</SelectItem>
+                      <SelectItem value="cancelada">Cancelada</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )
+              })()}
               <p className="text-[10px] text-[#6E7A68]">
                 Ao marcar como Pronta / Entregue, o sistema oferece notificação automática via
                 WhatsApp ou E-mail.
@@ -1276,53 +1454,65 @@ export function OrdemServicoForm() {
                   Gerenciar status
                 </Link>
               </div>
-              <Select
-                value={commercialStatus}
-                onValueChange={(val) => {
-                  setCommercialStatus(val)
-                  if (
-                    val.toLowerCase().includes('finaliz') ||
-                    val.toLowerCase().includes('conclu')
-                  ) {
-                    setNotificationOrderRecord({
-                      ...(orderRecord || ({} as any)),
-                      number: officialNumber,
-                      order_seq: orderSeq,
-                      order_year: orderYear,
-                      client: clientId,
-                      status: 'pronta',
-                      commercial_status: val,
-                      service_type: serviceType,
-                      execution_deadline: executionDeadline,
-                      total: totalAmount,
-                      items,
-                      notes,
-                      expand: { client: selectedClient },
-                    } as any)
-                    setFinishNotificationModalOpen(true)
-                  }
-                }}
-              >
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-medium">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {commercialStatusesList.map((cs) => (
-                    <SelectItem key={cs.id} value={cs.name} className="text-xs">
-                      <span className="flex items-center gap-2">
-                        <span
-                          className="h-2 w-2 rounded-full inline-block"
-                          style={{ backgroundColor: cs.color || '#5B8C51' }}
-                        />
-                        {cs.name}
-                      </span>
-                    </SelectItem>
-                  ))}
-                  {commercialStatusesList.length === 0 && (
-                    <SelectItem value="Em Produção">Em Produção</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+              {(() => {
+                const s = getCommercialStatusStyle(commercialStatus)
+                return (
+                  <Select
+                    value={commercialStatus}
+                    onValueChange={(val) => {
+                      setCommercialStatus(val)
+                      if (
+                        val.toLowerCase().includes('finaliz') ||
+                        val.toLowerCase().includes('conclu')
+                      ) {
+                        setNotificationOrderRecord({
+                          ...(orderRecord || ({} as any)),
+                          number: officialNumber,
+                          order_seq: orderSeq,
+                          order_year: orderYear,
+                          client: clientId,
+                          status: 'pronta',
+                          commercial_status: val,
+                          service_type: serviceType,
+                          execution_deadline: executionDeadline,
+                          total: totalAmount,
+                          items,
+                          notes,
+                          expand: { client: selectedClient },
+                        } as any)
+                        setFinishNotificationModalOpen(true)
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      className="h-11 rounded-xl border text-xs font-bold shadow-xs transition-colors"
+                      style={{
+                        backgroundColor: s.bg,
+                        borderColor: s.border,
+                        color: s.text,
+                      }}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      {commercialStatusesList.map((cs) => (
+                        <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 rounded-full inline-block"
+                              style={{ backgroundColor: cs.color || '#5B8C51' }}
+                            />
+                            {cs.name}
+                          </span>
+                        </SelectItem>
+                      ))}
+                      {commercialStatusesList.length === 0 && (
+                        <SelectItem value="Em Produção">Em Produção</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                )
+              })()}
             </div>
           </div>
         </div>
@@ -1456,12 +1646,27 @@ export function OrdemServicoForm() {
           </div>
         </div>
 
-        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS */}
+        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS (OPERACIONAL E FÁBRICA) */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
           <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
             <div>
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                3. Itens e Serviços Discriminados
+              <h2
+                onClick={() => {
+                  if (id && id !== 'novo') {
+                    navigate(`/ordens-servico/${id}?view=1`)
+                  }
+                }}
+                className={`font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2 ${
+                  id && id !== 'novo' ? 'cursor-pointer hover:text-[#3F6B37] hover:underline' : ''
+                }`}
+                title={
+                  id && id !== 'novo'
+                    ? 'Clique para visualizar a ficha completa da OS'
+                    : 'Operacional e Fábrica'
+                }
+              >
+                <span>Operacional e Fábrica</span>
+                {id && id !== 'novo' && <Eye className="h-4 w-4 text-[#5B8C51] inline-block" />}
               </h2>
               <p className="text-xs text-[#6E7A68]">
                 Detalhamento técnico de peças, corte, furação e dobras programadas
@@ -1478,101 +1683,110 @@ export function OrdemServicoForm() {
 
           <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[720px]">
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                     <th className="py-3.5 px-3 w-12 text-center">Item</th>
-                    <th className="py-3.5 px-4 w-[44%]">Descrição do Item / Serviço</th>
-                    <th className="py-3.5 px-3 w-[16%] text-center">Quantidade</th>
-                    <th className="py-3.5 px-3 w-[18%] text-right">Valor Unitário</th>
-                    <th className="py-3.5 px-3 w-[18%] text-right">Subtotal</th>
+                    <th className="py-3.5 px-3 w-28 text-left">Código</th>
+                    <th className="py-3.5 px-4">Descrição do Item / Serviço</th>
+                    <th className="py-3.5 px-3 w-24 text-center">Quantidade</th>
+                    <th className="py-3.5 px-3 w-32 text-right">Valor Unitário</th>
+                    <th className="py-3.5 px-3 w-32 text-right">Subtotal</th>
                     <th className="py-3.5 px-3 w-12 text-center"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F5EE]">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-[#6E7A68]">
+                      <td colSpan={7} className="py-8 text-center text-[#6E7A68]">
                         Nenhum item inserido na OS. Clique em "+ Inserir Item".
                       </td>
                     </tr>
                   ) : (
-                    items.map((item, index) => (
-                      <tr key={index} className="hover:bg-[#FAFCF9] transition-colors">
-                        <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
-                          {formatZeroPad(index + 1, 2)}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="space-y-1">
+                    items.map((item, index) => {
+                      const itemCode = (item as any).code || (item as any).itemCode || '-'
+                      return (
+                        <tr key={index} className="hover:bg-[#FAFCF9] transition-colors">
+                          <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                            {formatZeroPad(index + 1, 2)}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-xs text-[#22301E]">
+                            <span className="bg-[#F4F7F2] border border-[#DCE8D6] px-2 py-1 rounded-md inline-block">
+                              {itemCode}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="space-y-1">
+                              <Input
+                                type="text"
+                                placeholder="Descrição da peça, corte, dobra ou serviço..."
+                                value={item.name}
+                                onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
+                                className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                              />
+                              {catalogItems.length > 0 && (
+                                <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
+                                  <span>ou vincular item do estoque:</span>
+                                  <select
+                                    value={item.itemId || ''}
+                                    onChange={(e) =>
+                                      handleUpdateItem(index, 'itemId', e.target.value)
+                                    }
+                                    className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
+                                  >
+                                    <option value="">Selecione...</option>
+                                    {catalogItems.map((ci) => (
+                                      <option key={ci.id} value={ci.id}>
+                                        {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3">
                             <Input
-                              type="text"
-                              placeholder="Descrição da peça, corte, dobra ou serviço..."
-                              value={item.name}
-                              onChange={(e) => handleUpdateItem(index, 'name', e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white"
+                              type="number"
+                              step="any"
+                              min="0"
+                              placeholder="0"
+                              value={item.quantity}
+                              onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
                             />
-                            {catalogItems.length > 0 && (
-                              <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
-                                <span>ou vincular item do estoque:</span>
-                                <select
-                                  value={item.itemId || ''}
-                                  onChange={(e) =>
-                                    handleUpdateItem(index, 'itemId', e.target.value)
-                                  }
-                                  className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
-                                >
-                                  <option value="">Selecione...</option>
-                                  {catalogItems.map((ci) => (
-                                    <option key={ci.id} value={ci.id}>
-                                      {ci.name} ({ci.unit}) - {formatCurrencyBRL(ci.price)}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            )}
-                          </div>
-                        </td>
+                          </td>
 
-                        <td className="py-3 px-3">
-                          <Input
-                            type="number"
-                            step="any"
-                            min="0"
-                            placeholder="0"
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateItem(index, 'quantity', e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono"
-                          />
-                        </td>
+                          <td className="py-3 px-3 text-right">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0,00"
+                              value={item.unitPrice}
+                              onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
+                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
+                            />
+                          </td>
 
-                        <td className="py-3 px-3 text-right">
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            placeholder="0,00"
-                            value={item.unitPrice}
-                            onChange={(e) => handleUpdateItem(index, 'unitPrice', e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
-                          />
-                        </td>
+                          <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
+                            {formatCurrencyBRL(item.subtotal)}
+                          </td>
 
-                        <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
-                          {formatCurrencyBRL(item.subtotal)}
-                        </td>
-
-                        <td className="py-3 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(index)}
-                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto"
-                            title="Remover linha"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                          <td className="py-3 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(index)}
+                              className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors mx-auto"
+                              title="Remover linha"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })
                   )}
                 </tbody>
               </table>
@@ -2444,6 +2658,129 @@ export function OrdemServicoForm() {
               ) : (
                 'Confirmar Cancelamento'
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL PÓS-SALVAR: "Enviar a OS?" (WhatsApp / E-mail / Pular) */}
+      <Dialog open={postSaveSendModalOpen} onOpenChange={setPostSaveSendModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <Send className="h-5 w-5 text-[#5B8C51]" />
+              Enviar a OS?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              A ordem de serviço <strong className="text-[#22301E]">{officialNumber}</strong> foi
+              gravada com sucesso. Deseja enviar agora para o cliente?
+            </DialogDescription>
+          </DialogHeader>
+
+          {(() => {
+            const client = selectedClient || orderRecord?.expand?.client
+            const clientName = client?.trade_name || client?.name || 'Cliente'
+            const currentOrder: ServiceOrderModel = {
+              ...(orderRecord || ({} as any)),
+              number: officialNumber,
+              order_seq: orderSeq,
+              order_year: orderYear,
+              client: clientId,
+              status,
+              commercial_status: commercialStatus,
+              service_type: serviceType,
+              execution_deadline: executionDeadline,
+              total: totalAmount,
+              items,
+              notes,
+              expand: { client },
+            } as any
+
+            const whatsappUrl = buildOrderFinishedWhatsAppUrl(
+              currentOrder,
+              client,
+              user?.name || 'Equipe MRT Busmar',
+              customNotificationTemplate,
+            )
+            const mailtoUrl = buildOrderFinishedMailtoUrl(
+              currentOrder,
+              client,
+              user?.name || 'Equipe MRT Busmar',
+              customNotificationTemplate,
+            )
+
+            return (
+              <div className="space-y-3 py-2 text-xs">
+                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
+                  <p className="font-bold text-[#22301E]">{clientName}</p>
+                  <p className="text-[11px] text-[#6E7A68] mt-0.5">
+                    Total:{' '}
+                    <strong className="text-[#2E7D32]">{formatCurrencyBRL(totalAmount)}</strong>
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2 pt-1">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (whatsappUrl) {
+                        window.open(whatsappUrl, '_blank')
+                        setPostSaveSendModalOpen(false)
+                        toast({
+                          title: 'WhatsApp aberto',
+                          description: 'Mensagem pronta para envio com dados da OS.',
+                        })
+                      } else {
+                        toast({
+                          title: 'WhatsApp não cadastrado',
+                          description: 'Cliente sem WhatsApp/telefone na ficha.',
+                          variant: 'destructive',
+                        })
+                      }
+                    }}
+                    className="h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Enviar por WhatsApp
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (mailtoUrl) {
+                        window.location.href = mailtoUrl
+                        setPostSaveSendModalOpen(false)
+                        toast({
+                          title: 'E-mail preparado',
+                          description: 'Aplicativo de e-mail aberto com mensagem da OS.',
+                        })
+                      } else {
+                        toast({
+                          title: 'E-mail não cadastrado',
+                          description: 'Cliente sem e-mail cadastrado na ficha.',
+                          variant: 'destructive',
+                        })
+                      }
+                    }}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <Mail className="h-4 w-4 text-[#5B8C51]" />
+                    Enviar por E-mail
+                  </Button>
+                </div>
+              </div>
+            )
+          })()}
+
+          <DialogFooter className="mt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setPostSaveSendModalOpen(false)}
+              className="w-full rounded-xl text-xs text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Pular / Não enviar agora
             </Button>
           </DialogFooter>
         </DialogContent>
