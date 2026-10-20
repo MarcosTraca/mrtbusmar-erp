@@ -294,6 +294,21 @@ export default function Etiquetas() {
     })
   }
 
+  // Ajustar elemento de imagem para preencher toda a etiqueta
+  const handleFitImageToLabel = (id: string) => {
+    setElements((prev) =>
+      prev.map((el) =>
+        el.id === id
+          ? { ...el, x_mm: 0, y_mm: 0, width_mm: config.width_mm, height_mm: config.height_mm }
+          : el,
+      ),
+    )
+    toast({
+      title: 'Imagem ajustada',
+      description: 'A imagem agora ocupa toda a área da etiqueta.',
+    })
+  }
+
   // Carrega imediatamente o layout pronto da Etiqueta de Ordem de Serviço (MRT) 210x100mm
   const handleApplyMrtOsTemplate = () => {
     setConfig({
@@ -588,6 +603,35 @@ export default function Etiquetas() {
     toast({
       title: 'Arquivo carregado',
       description: `O arquivo "${tpl.name}" está pronto para edição ou impressão.`,
+    })
+  }
+
+  // Duplicar como variação
+  const handleDuplicateTemplate = (tpl: LabelTemplateModel) => {
+    const variationName = `${tpl.name} (variação)`
+    setActiveTemplateId(null) // Novo arquivo desacoplado do id original
+    setTemplateNameInput(variationName)
+    const tplConfigObj =
+      tpl.config && typeof tpl.config === 'object' ? (tpl.config as Partial<LabelConfig>) : {}
+    setConfig((prev) => ({
+      ...prev,
+      width_mm: tpl.width_mm || prev.width_mm,
+      height_mm: tpl.height_mm || prev.height_mm,
+      ...tplConfigObj,
+    }))
+    if (Array.isArray(tpl.elements) && tpl.elements.length > 0) {
+      // Clona os elementos gerando novos IDs para evitar colisão
+      const clonedElements = tpl.elements.map((el) => ({
+        ...el,
+        id: `el_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      }))
+      setElements(clonedElements)
+      setSelectedElementId(clonedElements[0].id)
+    }
+    setIsTemplateModalOpen(false)
+    toast({
+      title: 'Variação criada no editor',
+      description: `O modelo "${variationName}" foi aberto para edição sem alterar o original. Clique em Salvar para gravá-lo.`,
     })
   }
 
@@ -1655,14 +1699,17 @@ export default function Etiquetas() {
                       >
                         Carregar
                       </Button>
-                      <button
+                      <Button
                         type="button"
-                        onClick={() => handleExportTemplateJson(tpl)}
-                        className="p-1.5 text-gray-600 hover:text-[#2D5A27] rounded-lg"
-                        title="Exportar como .json"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDuplicateTemplate(tpl)}
+                        className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
+                        title="Duplicar como variação"
                       >
-                        <Download className="h-3.5 w-3.5" />
-                      </button>
+                        <Copy className="h-3.5 w-3.5 mr-1" />
+                        <span className="text-[11px]">Variação</span>
+                      </Button>
                       <button
                         type="button"
                         onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
@@ -1678,17 +1725,7 @@ export default function Etiquetas() {
             )}
           </div>
 
-          <DialogFooter className="flex flex-row items-center justify-between sm:justify-between w-full pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputJsonRef.current?.click()}
-              className="rounded-xl text-xs border-[#8FB887] text-[#3F6B37] flex items-center gap-1.5"
-            >
-              <FileUp className="h-3.5 w-3.5" />
-              Importar arquivo .json
-            </Button>
+          <DialogFooter className="flex flex-row items-center justify-end sm:justify-end w-full pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
             <Button
               type="button"
               variant="outline"
@@ -1696,168 +1733,6 @@ export default function Etiquetas() {
               className="rounded-xl text-xs"
             >
               Fechar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* MODAL 3: IMPORTAR IMAGEM COMO BASE DA ETIQUETA */}
-      <Dialog open={isImportImageModalOpen} onOpenChange={setIsImportImageModalOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl flex items-center gap-2">
-              <Upload className="h-5 w-5 text-[#3F6B37]" />
-              <span>Importar Etiqueta Pronta (Imagem Base)</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              A imagem selecionada será inserida como elemento base na etiqueta. Você poderá
-              sobrepor códigos de barras, QR Codes e variáveis ({'{codigo}'}, {'{descricao}'},{' '}
-              {'{preco}'}, {'{cliente}'}).
-            </DialogDescription>
-          </DialogHeader>
-
-          {pendingBaseImageData && (
-            <div className="space-y-4 py-1">
-              {/* Pré-visualização da imagem escolhida */}
-              <div className="p-3 bg-[#F4F8F2] dark:bg-[#1A2218] rounded-xl border border-[#DCE8D6] flex items-center gap-3">
-                <div className="w-20 h-16 bg-white dark:bg-black/20 rounded-lg border border-[#8FB887]/40 flex items-center justify-center overflow-hidden shrink-0">
-                  <img
-                    src={pendingBaseImageData.dataUrl}
-                    alt="Arte da etiqueta"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-                <div className="text-xs space-y-1 min-w-0">
-                  <div className="font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
-                    {pendingBaseImageData.fileName}
-                  </div>
-                  <div className="text-[11px] text-[#6E7A68]">
-                    Dimensões da imagem original: {pendingBaseImageData.imgWidth} ×{' '}
-                    {pendingBaseImageData.imgHeight} px
-                  </div>
-                  <div className="inline-flex items-center gap-1 text-[10px] text-[#3F6B37] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full">
-                    <Sparkles className="h-3 w-3" /> Fundo pronto para impressão térmica
-                  </div>
-                </div>
-              </div>
-
-              {/* Escolha do Tamanho / Preset */}
-              <div>
-                <Label className="text-xs font-bold text-[#6E7A68] uppercase tracking-wider block mb-2">
-                  Escolha o Tamanho da Etiqueta
-                </Label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {PRESETS.map((p) => {
-                    const val = `${p.width}x${p.height}`
-                    const isSelected = importPresetChoice === val
-                    return (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => {
-                          setImportPresetChoice(val)
-                          setCustomImportWidth(p.width)
-                          setCustomImportHeight(p.height)
-                        }}
-                        className={`p-2 rounded-xl text-left text-xs border transition-all ${
-                          isSelected
-                            ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
-                            : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
-                        }`}
-                      >
-                        <div className="truncate font-semibold">
-                          {p.width}x{p.height} mm
-                        </div>
-                        <div className="text-[10px] opacity-70 truncate">
-                          {p.label.split('(')[1]?.replace(')', '') || p.label}
-                        </div>
-                      </button>
-                    )
-                  })}
-
-                  <button
-                    type="button"
-                    onClick={() => setImportPresetChoice('custom')}
-                    className={`p-2 rounded-xl text-left text-xs border transition-all ${
-                      importPresetChoice === 'custom'
-                        ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
-                        : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
-                    }`}
-                  >
-                    <div className="font-semibold">Personalizado</div>
-                    <div className="text-[10px] opacity-70">Definir largura × altura</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Dimensões customizadas se selecionado */}
-              {importPresetChoice === 'custom' && (
-                <div className="grid grid-cols-2 gap-3 p-3 bg-[#FAFDF9] rounded-xl border border-[#DCE8D6]">
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E]">Largura (mm)</Label>
-                    <Input
-                      type="number"
-                      min={10}
-                      max={300}
-                      value={customImportWidth}
-                      onChange={(e) => setCustomImportWidth(Number(e.target.value) || 10)}
-                      className="mt-1 h-8 text-xs rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs font-semibold text-[#22301E]">Altura (mm)</Label>
-                    <Input
-                      type="number"
-                      min={10}
-                      max={400}
-                      value={customImportHeight}
-                      onChange={(e) => setCustomImportHeight(Number(e.target.value) || 10)}
-                      className="mt-1 h-8 text-xs rounded-lg"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Opções adicionais */}
-              <div className="pt-2 border-t border-[#F0F5EE] dark:border-[#222B20] space-y-2">
-                <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={importClearOtherElements}
-                    onChange={(e) => setImportClearOtherElements(e.target.checked)}
-                    className="rounded border-gray-300 text-[#5B8C51] focus:ring-[#5B8C51]"
-                  />
-                  <span>
-                    Substituir elementos atuais (iniciar etiqueta limpa apenas com esta imagem base)
-                  </span>
-                </label>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Ao desmarcar, a imagem será posicionada no fundo e os elementos de texto e códigos
-                  atuais continuarão por cima dela.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setIsImportImageModalOpen(false)
-                setPendingBaseImageData(null)
-              }}
-              className="rounded-xl text-xs"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmBaseImageImport}
-              className="rounded-xl text-xs bg-[#2D5A27] hover:bg-[#22451D] text-white flex items-center gap-1.5"
-            >
-              <Check className="h-4 w-4" />
-              Inserir na Etiqueta
             </Button>
           </DialogFooter>
         </DialogContent>
