@@ -27,6 +27,11 @@ import {
   ArrowUp,
   ArrowDown,
   Sparkles,
+  Group,
+  Ungroup,
+  PlusCircle,
+  Landmark,
+  ShieldCheck,
   Square,
   RectangleHorizontal,
   CircleDot,
@@ -56,6 +61,8 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
+import { checkBillingPermission } from '@/services/billingPermissions'
 import { getItems, type ItemModel } from '@/services/items'
 import { getClients, type ClientModel } from '@/services/clients'
 import {
@@ -89,7 +96,17 @@ const DEFAULT_LABEL_CONFIG: LabelConfig = {
   copies: 1,
 }
 
-const PRESETS = [
+const STORAGE_CUSTOM_PRESETS_KEY = 'mrt_busmar_custom_label_presets_v1'
+
+interface PresetItem {
+  id?: string
+  label: string
+  width: number
+  height: number
+  isCustom?: boolean
+}
+
+const DEFAULT_PRESETS: PresetItem[] = [
   { label: '50 x 30 mm', width: 50, height: 30 },
   { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
   { label: '100 x 100 mm', width: 100, height: 100 },
@@ -98,6 +115,17 @@ const PRESETS = [
 
 export default function Etiquetas() {
   const { toast } = useToast()
+  const { user } = useAuth()
+  const [isFinanceUser, setIsFinanceUser] = useState(false)
+
+  // Identifica perfil para destaque ou permissão do Financeiro
+  useEffect(() => {
+    checkBillingPermission(user)
+      .then((res) => {
+        setIsFinanceUser(res.isAdmin || res.isFinanceRole)
+      })
+      .catch(() => setIsFinanceUser(false))
+  }, [user])
 
   // 1. Configuração da etiqueta (padrão 100 x 50 mm da Elgin L42 Pro)
   const [config, setConfig] = useState<LabelConfig>(() => {
@@ -126,7 +154,12 @@ export default function Etiquetas() {
   // 2. Elementos da etiqueta (inicia em branco para novo modelo do zero)
   const [elements, setElements] = useState<LabelElement[]>([])
 
+  // Seleção (simples ou múltipla)
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null)
+  const [selectedElementIds, setSelectedElementIds] = useState<string[]>([])
+
+  // Sincroniza selectedElementId com selectedElementIds
+  const isMultiSelecting = selectedElementIds.length > 1
 
   // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada e campos extras)
   const [variables, setVariables] = useState<Record<string, string>>({
@@ -163,9 +196,15 @@ export default function Etiquetas() {
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [templateNameInput, setTemplateNameInput] = useState('')
+  const [templateDestinationInput, setTemplateDestinationInput] = useState<'geral' | 'financeiro'>(
+    'geral',
+  )
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [loadingTemplates, setLoadingTemplates] = useState(false)
+  const [filterTemplateTab, setFilterTemplateTab] = useState<'todos' | 'geral' | 'financeiro'>(
+    'todos',
+  )
 
   // 6. Vinculação de Ordem de Serviço
   const [isOsModalOpen, setIsOsModalOpen] = useState(false)
@@ -178,10 +217,42 @@ export default function Etiquetas() {
   // 1 mm em 96 DPI é aprox 3.78px. Para telas grandes damos zoom configurável.
   const [previewZoom, setPreviewZoom] = useState<number>(4.0) // 1mm = 4px
 
+  // Presets customizados salvos pelo usuário (Solicitação 5)
+  const [customPresets, setCustomPresets] = useState<PresetItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_CUSTOM_PRESETS_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch {
+      /* ignore */
+    }
+    return []
+  })
+  const [isNewPresetDialogOpen, setIsNewPresetDialogOpen] = useState(false)
+  const [newPresetName, setNewPresetName] = useState('')
+  const [newPresetWidth, setNewPresetWidth] = useState(100)
+  const [newPresetHeight, setNewPresetHeight] = useState(50)
+
+  // Salvar presets customizados no localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CUSTOM_PRESETS_KEY, JSON.stringify(customPresets))
+    } catch {
+      /* ignore */
+    }
+  }, [customPresets])
+
+  const allPresets = [...DEFAULT_PRESETS, ...customPresets]
+
+  // Linhas-guia (Snap Guides) ativas durante arrasto (Solicitação 3)
+  const [activeGuideX, setActiveGuideX] = useState<number | null>(null)
+  const [activeGuideY, setActiveGuideY] = useState<number | null>(null)
+
   // Canvas ref para drag and drop
   const canvasRef = useRef<HTMLDivElement | null>(null)
   const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
   const dragStartOffset = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  // Para arrasto em grupo: guarda as posições iniciais dos elementos selecionados
+  const groupInitialPositions = useRef<Record<string, { x: number; y: number }>>({})
 
   // Carregar produtos, arquivos e templates ao abrir a tela
   useEffect(() => {
@@ -253,6 +324,46 @@ export default function Etiquetas() {
     })
   }
 
+  // Criar e salvar novo tamanho de etiqueta (Solicitação 5)
+  const handleCreateCustomPreset = () => {
+    const w = Number(newPresetWidth)
+    const h = Number(newPresetHeight)
+    if (!w || w < 10 || !h || h < 10) {
+      toast({
+        title: 'Dimensões inválidas',
+        description: 'Largura e altura mínimas devem ser de pelo menos 10 mm.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const name = newPresetName.trim() || `${w} x ${h} mm`
+    const newPreset: PresetItem = {
+      id: `preset_${Date.now()}`,
+      label: name,
+      width: w,
+      height: h,
+      isCustom: true,
+    }
+    setCustomPresets((prev) => [...prev, newPreset])
+    handleApplyPreset(w, h)
+    setIsNewPresetDialogOpen(false)
+    setNewPresetName('')
+    toast({
+      title: 'Novo tamanho criado e salvo!',
+      description: `Tamanho "${name}" (${w}x${h} mm) salvo nos seus presets.`,
+    })
+  }
+
+  // Excluir preset customizado
+  const handleDeleteCustomPreset = (presetId: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setCustomPresets((prev) => prev.filter((p) => p.id !== presetId))
+    toast({
+      title: 'Preset removido',
+      description: 'O tamanho personalizado foi removido dos seus presets.',
+    })
+  }
+
   // Ajustar elemento de imagem para preencher toda a etiqueta
   const handleFitImageToLabel = (id: string) => {
     setElements((prev) =>
@@ -273,14 +384,24 @@ export default function Etiquetas() {
     const newId = `el_${Date.now()}`
     let newElement: LabelElement
 
+    // Limites úteis respeitando margens da etiqueta configuradas (se houver)
+    const marginL = Math.max(0, config.marginLeft_mm || 0)
+    const marginR = Math.max(0, config.marginRight_mm || 0)
+    const marginT = Math.max(0, config.marginTop_mm || 0)
+    const marginB = Math.max(0, config.marginBottom_mm || 0)
+    const usableW = Math.max(10, config.width_mm - marginL - marginR)
+    const usableH = Math.max(10, config.height_mm - marginT - marginB)
+
     if (type === 'text') {
+      const w = Math.min(40, Math.max(5, usableW - 4))
+      const h = 6
       newElement = {
         id: newId,
         type: 'text',
-        x_mm: 2,
-        y_mm: 2,
-        width_mm: Math.min(40, config.width_mm - 4),
-        height_mm: 6,
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+        width_mm: w,
+        height_mm: h,
         content: 'Novo Texto',
         fontSize: 10,
         fontFamily: 'Arial',
@@ -288,36 +409,42 @@ export default function Etiquetas() {
         textAlign: 'left',
       }
     } else if (type === 'barcode') {
+      // Adequar código de barras estritamente dentro da área útil / banner da etiqueta
+      const w = Math.min(45, Math.max(10, usableW - 4))
+      const h = Math.min(14, Math.max(6, usableH - 4))
       newElement = {
         id: newId,
         type: 'barcode',
-        x_mm: 2,
-        y_mm: 5,
-        width_mm: Math.min(40, config.width_mm - 4),
-        height_mm: 12,
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+        y_mm: Math.max(0, Math.min(marginT + 3, config.height_mm - h)),
+        width_mm: w,
+        height_mm: h,
         content: '{codigo}',
         barcodeFormat: 'CODE128',
         displayValue: true,
         fontSize: 8,
       }
     } else if (type === 'qrcode') {
+      const side = Math.min(20, Math.max(6, usableW - 4, usableH - 4))
       newElement = {
         id: newId,
         type: 'qrcode',
-        x_mm: 2,
-        y_mm: 2,
-        width_mm: Math.min(20, config.width_mm - 4),
-        height_mm: Math.min(20, config.height_mm - 4),
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - side)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - side)),
+        width_mm: side,
+        height_mm: side,
         content: 'https://mrtbusmar.com.br',
       }
     } else if (type === 'rectangle') {
+      const w = Math.min(40, Math.max(5, usableW - 4))
+      const h = Math.min(20, Math.max(5, usableH - 4))
       newElement = {
         id: newId,
         type: 'rectangle',
-        x_mm: 2,
-        y_mm: 2,
-        width_mm: Math.min(40, config.width_mm - 4),
-        height_mm: Math.min(20, config.height_mm - 4),
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+        width_mm: w,
+        height_mm: h,
         content: '',
         fillColor: 'transparent',
         borderColor: '#000000',
@@ -326,12 +453,12 @@ export default function Etiquetas() {
         borderStyle: 'solid',
       }
     } else if (type === 'square') {
-      const side = Math.min(25, config.height_mm - 4, config.width_mm - 4)
+      const side = Math.min(25, Math.max(5, usableH - 4, usableW - 4))
       newElement = {
         id: newId,
         type: 'square',
-        x_mm: 2,
-        y_mm: 2,
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - side)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - side)),
         width_mm: side,
         height_mm: side,
         content: '',
@@ -342,13 +469,13 @@ export default function Etiquetas() {
         borderStyle: 'solid',
       }
     } else if (type === 'oblong') {
-      const w = Math.min(40, config.width_mm - 4)
-      const h = Math.min(16, config.height_mm - 4)
+      const w = Math.min(40, Math.max(5, usableW - 4))
+      const h = Math.min(16, Math.max(5, usableH - 4))
       newElement = {
         id: newId,
         type: 'oblong',
-        x_mm: 2,
-        y_mm: 2,
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
         width_mm: w,
         height_mm: h,
         content: '',
@@ -359,28 +486,86 @@ export default function Etiquetas() {
         borderStyle: 'solid',
       }
     } else {
+      const w = Math.min(20, Math.max(5, usableW - 4))
+      const h = Math.min(15, Math.max(5, usableH - 4))
+      // Solicitação 6: a imagem da etiqueta tem que vir retângulo com cantos arredondados (raio de 2 mm por padrão)
       newElement = {
         id: newId,
         type: 'image',
-        x_mm: 2,
-        y_mm: 2,
-        width_mm: Math.min(20, config.width_mm - 4),
-        height_mm: Math.min(15, config.height_mm - 4),
+        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+        width_mm: w,
+        height_mm: h,
         content: 'Logo',
         imageData: '',
+        borderRadius_mm: 2,
       }
     }
 
     setElements((prev) => [...prev, newElement])
     setSelectedElementId(newId)
+    setSelectedElementIds([newId])
   }
 
-  // Remover elemento
+  // Remover elemento(s)
   const handleDeleteElement = (id: string) => {
-    setElements((prev) => prev.filter((el) => el.id !== id))
-    if (selectedElementId === id) {
-      setSelectedElementId(null)
+    // Se o elemento estiver dentro de um grupo ou se houver seleção múltipla contendo este id
+    const targetIds =
+      selectedElementIds.includes(id) && selectedElementIds.length > 1 ? selectedElementIds : [id]
+
+    setElements((prev) => prev.filter((el) => !targetIds.includes(el.id)))
+    setSelectedElementId(null)
+    setSelectedElementIds([])
+  }
+
+  // Agrupar elementos selecionados (Solicitação 4)
+  const handleGroupSelected = () => {
+    if (selectedElementIds.length < 2) {
+      toast({
+        title: 'Selecione 2 ou mais elementos',
+        description: 'Segure Shift e clique nos elementos no canvas ou marque-os para agrupar.',
+      })
+      return
     }
+    const newGroupId = `grp_${Date.now()}`
+    setElements((prev) =>
+      prev.map((el) => (selectedElementIds.includes(el.id) ? { ...el, groupId: newGroupId } : el)),
+    )
+    toast({
+      title: 'Itens agrupados!',
+      description: `${selectedElementIds.length} elementos foram vinculados em um mesmo grupo.`,
+    })
+  }
+
+  // Desagrupar elementos selecionados (Solicitação 4)
+  const handleUngroupSelected = () => {
+    // Identifica todos os groupIds presentes na seleção atual
+    const selectedElements = elements.filter((el) =>
+      selectedElementIds.length > 0
+        ? selectedElementIds.includes(el.id)
+        : el.id === selectedElementId,
+    )
+    const groupIdsToClear = new Set(
+      selectedElements.map((el) => el.groupId).filter(Boolean) as string[],
+    )
+
+    if (groupIdsToClear.size === 0) {
+      toast({
+        title: 'Nenhum grupo identificado',
+        description: 'Os elementos selecionados já são independentes.',
+      })
+      return
+    }
+
+    setElements((prev) =>
+      prev.map((el) =>
+        el.groupId && groupIdsToClear.has(el.groupId) ? { ...el, groupId: undefined } : el,
+      ),
+    )
+    toast({
+      title: 'Itens desagrupados!',
+      description: 'Os elementos agora podem ser movidos e editados individualmente.',
+    })
   }
 
   // Duplicar elemento
@@ -444,20 +629,32 @@ export default function Etiquetas() {
       if (selectedElement && selectedElement.type === 'image') {
         updateSelectedElement({ imageData: dataUrl, content: file.name })
       } else {
-        // Cria elemento de imagem
+        // Cria elemento de imagem dentro dos limites úteis da etiqueta
         const newId = `el_${Date.now()}`
+        const marginL = Math.max(0, config.marginLeft_mm || 0)
+        const marginR = Math.max(0, config.marginRight_mm || 0)
+        const marginT = Math.max(0, config.marginTop_mm || 0)
+        const usableW = Math.max(10, config.width_mm - marginL - marginR)
+        const usableH = Math.max(
+          10,
+          config.height_mm - marginT - Math.max(0, config.marginBottom_mm || 0),
+        )
+        const w = Math.min(20, Math.max(5, usableW - 4))
+        const h = Math.min(15, Math.max(5, usableH - 4))
         const newEl: LabelElement = {
           id: newId,
           type: 'image',
-          x_mm: 2,
-          y_mm: 2,
-          width_mm: 20,
-          height_mm: 15,
+          x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+          y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+          width_mm: w,
+          height_mm: h,
           content: file.name,
           imageData: dataUrl,
+          borderRadius_mm: 2,
         }
         setElements((prev) => [...prev, newEl])
         setSelectedElementId(newId)
+        setSelectedElementIds([newId])
       }
       toast({
         title: 'Imagem carregada',
@@ -493,6 +690,33 @@ export default function Etiquetas() {
   // Drag and drop do elemento no canvas em escala real
   const handleMouseDown = (e: React.MouseEvent, el: LabelElement) => {
     e.stopPropagation()
+
+    // Suporte a multi-seleção via tecla Shift ou clique
+    const isShiftPressed = e.shiftKey
+    let updatedSelection: string[] = []
+
+    if (isShiftPressed) {
+      if (selectedElementIds.includes(el.id)) {
+        updatedSelection = selectedElementIds.filter((id) => id !== el.id)
+      } else {
+        updatedSelection = [...selectedElementIds, el.id]
+      }
+    } else {
+      // Se clicou num elemento já selecionado na multi-seleção, mantém o grupo selecionado
+      if (selectedElementIds.includes(el.id)) {
+        updatedSelection = selectedElementIds
+      } else if (el.groupId) {
+        // Se pertence a um grupo, seleciona todos os elementos do mesmo grupo automaticamente
+        const groupMembers = elements
+          .filter((item) => item.groupId === el.groupId)
+          .map((item) => item.id)
+        updatedSelection = groupMembers.length > 0 ? groupMembers : [el.id]
+      } else {
+        updatedSelection = [el.id]
+      }
+    }
+
+    setSelectedElementIds(updatedSelection)
     setSelectedElementId(el.id)
     setDraggingElementId(el.id)
 
@@ -507,6 +731,15 @@ export default function Etiquetas() {
       x: mouseX_mm - el.x_mm,
       y: mouseY_mm - el.y_mm,
     }
+
+    // Salva posições iniciais dos itens selecionados para mover em conjunto se agrupados/multi-selecionados
+    const positionsMap: Record<string, { x: number; y: number }> = {}
+    elements.forEach((item) => {
+      if (updatedSelection.includes(item.id)) {
+        positionsMap[item.id] = { x: item.x_mm, y: item.y_mm }
+      }
+    })
+    groupInitialPositions.current = positionsMap
   }
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -548,26 +781,131 @@ export default function Etiquetas() {
     const mouseX_mm = (e.clientX - canvasRect.left) / previewZoom
     const mouseY_mm = (e.clientY - canvasRect.top) / previewZoom
 
-    let newX = Math.round((mouseX_mm - dragStartOffset.current.x) * 10) / 10
-    let newY = Math.round((mouseY_mm - dragStartOffset.current.y) * 10) / 10
+    let rawX = mouseX_mm - dragStartOffset.current.x
+    let rawY = mouseY_mm - dragStartOffset.current.y
 
-    // Trava dentro dos limites da etiqueta
-    newX = Math.max(0, Math.min(newX, config.width_mm - 2))
-    newY = Math.max(0, Math.min(newY, config.height_mm - 2))
+    const currentEl = elements.find((e) => e.id === draggingElementId)
+    if (!currentEl) return
 
-    setElements((prev) =>
-      prev.map((el) => (el.id === draggingElementId ? { ...el, x_mm: newX, y_mm: newY } : el)),
+    const elWidth = currentEl.width_mm || 2
+    const elHeight = currentEl.height_mm || 2
+
+    // SNAP GUIDES (Linhas-guia imaginárias para centralização e alinhamento) - Solicitação 3
+    const SNAP_THRESHOLD_MM = 1.0 // mm de tolerância para grudar na guia
+    let snappedX = rawX
+    let snappedY = rawY
+    let foundGuideX: number | null = null
+    let foundGuideY: number | null = null
+
+    // 1. Centro horizontal da etiqueta
+    const labelCenterX = config.width_mm / 2
+    const currentElCenterX = rawX + elWidth / 2
+    if (Math.abs(currentElCenterX - labelCenterX) <= SNAP_THRESHOLD_MM) {
+      snappedX = labelCenterX - elWidth / 2
+      foundGuideX = labelCenterX
+    }
+
+    // 2. Centro vertical da etiqueta
+    const labelCenterY = config.height_mm / 2
+    const currentElCenterY = rawY + elHeight / 2
+    if (Math.abs(currentElCenterY - labelCenterY) <= SNAP_THRESHOLD_MM) {
+      snappedY = labelCenterY - elHeight / 2
+      foundGuideY = labelCenterY
+    }
+
+    // 3. Alinhamento com outros elementos no canvas
+    const otherElements = elements.filter(
+      (item) => item.id !== draggingElementId && !selectedElementIds.includes(item.id),
     )
+    for (const other of otherElements) {
+      const otherCenterX = other.x_mm + other.width_mm / 2
+      const otherCenterY = other.y_mm + other.height_mm / 2
+
+      // Alinhamento ao centro horizontal do outro elemento
+      if (foundGuideX === null && Math.abs(currentElCenterX - otherCenterX) <= SNAP_THRESHOLD_MM) {
+        snappedX = otherCenterX - elWidth / 2
+        foundGuideX = otherCenterX
+      }
+      // Alinhamento borda esquerda com borda esquerda
+      if (foundGuideX === null && Math.abs(rawX - other.x_mm) <= SNAP_THRESHOLD_MM) {
+        snappedX = other.x_mm
+        foundGuideX = other.x_mm
+      }
+      // Alinhamento ao centro vertical do outro elemento
+      if (foundGuideY === null && Math.abs(currentElCenterY - otherCenterY) <= SNAP_THRESHOLD_MM) {
+        snappedY = otherCenterY - elHeight / 2
+        foundGuideY = otherCenterY
+      }
+      // Alinhamento topo com topo
+      if (foundGuideY === null && Math.abs(rawY - other.y_mm) <= SNAP_THRESHOLD_MM) {
+        snappedY = other.y_mm
+        foundGuideY = other.y_mm
+      }
+    }
+
+    setActiveGuideX(foundGuideX)
+    setActiveGuideY(foundGuideY)
+
+    let newX = Math.round(snappedX * 10) / 10
+    let newY = Math.round(snappedY * 10) / 10
+
+    // Trava dentro dos limites da etiqueta garantindo que o elemento caiba inteiro
+    const maxX = Math.max(0, config.width_mm - elWidth)
+    const maxY = Math.max(0, config.height_mm - elHeight)
+
+    newX = Math.max(0, Math.min(newX, maxX))
+    newY = Math.max(0, Math.min(newY, maxY))
+
+    // Se múltiplos itens selecionados ou agrupados, calcular delta e mover todos juntos
+    const isMultiMove =
+      selectedElementIds.length > 1 && selectedElementIds.includes(draggingElementId)
+    const primaryInitial = groupInitialPositions.current[draggingElementId]
+
+    if (isMultiMove && primaryInitial) {
+      const deltaX = newX - primaryInitial.x
+      const deltaY = newY - primaryInitial.y
+
+      setElements((prev) =>
+        prev.map((el) => {
+          if (selectedElementIds.includes(el.id)) {
+            const initPos = groupInitialPositions.current[el.id]
+            if (initPos) {
+              const boundedX = Math.max(
+                0,
+                Math.min(config.width_mm - el.width_mm, initPos.x + deltaX),
+              )
+              const boundedY = Math.max(
+                0,
+                Math.min(config.height_mm - el.height_mm, initPos.y + deltaY),
+              )
+              return {
+                ...el,
+                x_mm: Math.round(boundedX * 10) / 10,
+                y_mm: Math.round(boundedY * 10) / 10,
+              }
+            }
+          }
+          return el
+        }),
+      )
+    } else {
+      setElements((prev) =>
+        prev.map((el) => (el.id === draggingElementId ? { ...el, x_mm: newX, y_mm: newY } : el)),
+      )
+    }
   }
 
   const handleMouseUp = () => {
     setDraggingElementId(null)
     setResizingElementId(null)
+    setActiveGuideX(null)
+    setActiveGuideY(null)
   }
 
-  // Salvar Arquivo (Template) no PocketBase
-  const handleSaveTemplate = async () => {
+  // Salvar Arquivo (Template) no PocketBase com suporte a destinação Geral vs Financeiro (Solicitação 9)
+  const handleSaveTemplate = async (overrideDestination?: 'geral' | 'financeiro') => {
     const targetName = templateNameInput.trim() || 'Nova Etiqueta'
+    const targetDest = overrideDestination || templateDestinationInput || 'geral'
     setSavingTemplate(true)
     try {
       if (activeTemplateId) {
@@ -578,10 +916,11 @@ export default function Etiquetas() {
           height_mm: config.height_mm,
           elements,
           config,
+          destination: targetDest,
         })
         toast({
           title: 'Arquivo atualizado com sucesso!',
-          description: `O modelo "${targetName}" foi salvo em Arquivos Salvos.`,
+          description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
         })
       } else {
         // Verifica se já existe por nome para atualizar em vez de duplicar
@@ -595,11 +934,12 @@ export default function Etiquetas() {
             height_mm: config.height_mm,
             elements,
             config,
+            destination: targetDest,
           })
           setActiveTemplateId(existingByName.id)
           toast({
             title: 'Arquivo atualizado com sucesso!',
-            description: `O modelo "${targetName}" foi salvo em Arquivos Salvos.`,
+            description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
           })
         } else {
           // Cria novo
@@ -609,11 +949,12 @@ export default function Etiquetas() {
             height_mm: config.height_mm,
             elements,
             config,
+            destination: targetDest,
           })
           setActiveTemplateId(created.id)
           toast({
             title: 'Arquivo salvo com sucesso!',
-            description: `O modelo "${created.name}" foi gravado em Arquivos Salvos.`,
+            description: `O modelo "${created.name}" foi gravado em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
           })
         }
       }
@@ -631,22 +972,32 @@ export default function Etiquetas() {
     }
   }
 
-  // Abre diretamente o modal de salvar arquivo garantindo um nome preenchido
-  const handleOpenSaveModal = () => {
+  // Abre diretamente o modal de salvar arquivo com destinação pré-definida
+  const handleOpenSaveModal = (destination: 'geral' | 'financeiro' = 'geral') => {
+    setTemplateDestinationInput(destination)
     if (!templateNameInput.trim()) {
-      setTemplateNameInput(
-        activeTemplateId
-          ? templates.find((t) => t.id === activeTemplateId)?.name || 'Nova Etiqueta'
-          : 'Nova Etiqueta',
-      )
+      const activeObj = activeTemplateId ? templates.find((t) => t.id === activeTemplateId) : null
+      if (activeObj) {
+        setTemplateNameInput(activeObj.name)
+      } else {
+        setTemplateNameInput(
+          destination === 'financeiro' ? 'Etiqueta Financeiro MRT' : 'Nova Etiqueta',
+        )
+      }
     }
     setIsTemplateModalOpen(true)
+  }
+
+  // Ação rápida: Salvar diretamente para o Financeiro (Solicitação 9)
+  const handleDirectSaveFinanceiro = () => {
+    handleOpenSaveModal('financeiro')
   }
 
   // Carregar Arquivo selecionado
   const handleLoadTemplate = (tpl: LabelTemplateModel) => {
     setActiveTemplateId(tpl.id)
     setTemplateNameInput(tpl.name)
+    setTemplateDestinationInput(tpl.destination || 'geral')
     const tplConfigObj =
       tpl.config && typeof tpl.config === 'object' ? (tpl.config as Partial<LabelConfig>) : {}
     setConfig((prev) => ({
@@ -658,6 +1009,7 @@ export default function Etiquetas() {
     if (Array.isArray(tpl.elements) && tpl.elements.length > 0) {
       setElements(tpl.elements)
       setSelectedElementId(tpl.elements[0].id)
+      setSelectedElementIds([tpl.elements[0].id])
     }
     setIsTemplateModalOpen(false)
     toast({
@@ -884,12 +1236,23 @@ export default function Etiquetas() {
           {/* SALVAR ARQUIVO (Ação principal de salvar modelo) */}
           <Button
             type="button"
-            onClick={handleOpenSaveModal}
+            onClick={() => handleOpenSaveModal('geral')}
             className="h-10 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#22451D] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs"
-            title="Salvar a etiqueta atual como arquivo/modelo salvo"
+            title="Salvar a etiqueta atual como arquivo/modelo salvo geral"
           >
             <Save className="h-4 w-4 text-emerald-300" />
             <span>Salvar Arquivo</span>
+          </Button>
+
+          {/* SALVAR ARQUIVO FINANCEIRO (Solicitação 9) */}
+          <Button
+            type="button"
+            onClick={handleDirectSaveFinanceiro}
+            className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs"
+            title="Salvar modelo destinado ao setor Financeiro"
+          >
+            <Landmark className="h-4 w-4 text-amber-300" />
+            <span>Salvar p/ Financeiro</span>
           </Button>
 
           {/* ARQ. SALVOS */}
@@ -998,13 +1361,19 @@ export default function Etiquetas() {
                         )
                         const extraKey = hasExtra1 ? 'campo_extra_2' : 'campo_extra_1'
                         const extraLabel = hasExtra1 ? 'Campo Extra 2' : 'Campo Extra 1'
+                        const marginL = Math.max(0, config.marginLeft_mm || 0)
+                        const marginR = Math.max(0, config.marginRight_mm || 0)
+                        const marginT = Math.max(0, config.marginTop_mm || 0)
+                        const usableW = Math.max(10, config.width_mm - marginL - marginR)
+                        const w = Math.min(95, Math.max(10, usableW - 4))
+                        const h = 4.5
                         const newEl: LabelElement = {
                           id: newId,
                           type: 'text',
-                          x_mm: 2,
-                          y_mm: Math.min(44, config.height_mm - 5),
-                          width_mm: 95,
-                          height_mm: 4.5,
+                          x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+                          y_mm: Math.max(0, Math.min(config.height_mm - h - 2, marginT + 2)),
+                          width_mm: w,
+                          height_mm: h,
                           content: `${extraLabel}: {${extraKey}}`,
                           fontSize: 6,
                           fontFamily: 'Arial',
@@ -1017,15 +1386,15 @@ export default function Etiquetas() {
                         setElements((prev) => [...prev, newEl])
                         setSelectedElementId(newId)
                         toast({
-                          title: 'Campo de texto incluído!',
+                          title: 'Campo extra incluído!',
                           description: `${extraLabel} inserido na etiqueta. Você pode editá-lo ou reposicioná-lo livremente.`,
                         })
                       }}
                       className="h-9 rounded-xl border-[#5B8C51] bg-[#FAFDF9] dark:bg-[#1A2218] text-[#2D5A27] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2 shadow-2xs"
-                      title="Inserir um novo campo de texto livre/extra opcional na etiqueta"
+                      title="Inserir um novo campo extra opcional na etiqueta"
                     >
                       <Plus className="h-4 w-4 text-[#5B8C51]" />
-                      <span>+ Campo Texto Extra</span>
+                      <span>+ Campo Extra</span>
                     </Button>
 
                     {/* Formas desenháveis solicitadas: Retângulo, Quadrado, Oblongo */}
@@ -1105,13 +1474,91 @@ export default function Etiquetas() {
                   <Label className="text-xs font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider block mb-2">
                     Itens no Modelo ({elements.length})
                   </Label>
+                  {/* Barra de Ações de Multi-Seleção e Agrupamento (Solicitação 4) */}
+                  <div className="flex items-center justify-between gap-1.5 mb-2 p-1.5 bg-[#F4F8F2] dark:bg-[#1C241A] rounded-xl border border-[#DCE8D6]">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleGroupSelected}
+                        disabled={selectedElementIds.length < 2}
+                        className="h-7 px-2 text-[11px] font-semibold rounded-lg border-[#5B8C51] text-[#2D5A27] dark:text-[#9AD88F] flex items-center gap-1 disabled:opacity-40"
+                        title="Agrupar elementos selecionados para mover e manipular juntos"
+                      >
+                        <Group className="h-3.5 w-3.5" />
+                        <span>Agrupar</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleUngroupSelected}
+                        disabled={
+                          !elements.some(
+                            (el) =>
+                              (selectedElementIds.includes(el.id) || el.id === selectedElementId) &&
+                              el.groupId,
+                          )
+                        }
+                        className="h-7 px-2 text-[11px] font-semibold rounded-lg border-gray-300 text-gray-700 dark:text-gray-300 flex items-center gap-1 disabled:opacity-40"
+                        title="Desagrupar elementos selecionados"
+                      >
+                        <Ungroup className="h-3.5 w-3.5" />
+                        <span>Desagrupar</span>
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          if (selectedElementIds.length === elements.length) {
+                            setSelectedElementIds([])
+                            setSelectedElementId(null)
+                          } else {
+                            const allIds = elements.map((e) => e.id)
+                            setSelectedElementIds(allIds)
+                            if (allIds[0]) setSelectedElementId(allIds[0])
+                          }
+                        }}
+                        className="h-7 px-2 text-[10px] text-[#5B8C51] hover:bg-[#EDF4E9]"
+                      >
+                        {selectedElementIds.length === elements.length && elements.length > 0
+                          ? 'Desmarcar Todos'
+                          : 'Selecionar Todos'}
+                      </Button>
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {elements.map((el, idx) => {
-                      const isSelected = el.id === selectedElementId
+                      const isSelected =
+                        selectedElementIds.includes(el.id) || el.id === selectedElementId
                       return (
                         <div
                           key={el.id}
-                          onClick={() => setSelectedElementId(el.id)}
+                          onClick={(e) => {
+                            if (e.shiftKey) {
+                              const newSel = selectedElementIds.includes(el.id)
+                                ? selectedElementIds.filter((id) => id !== el.id)
+                                : [...selectedElementIds, el.id]
+                              setSelectedElementIds(newSel)
+                              setSelectedElementId(el.id)
+                            } else {
+                              if (el.groupId) {
+                                const members = elements
+                                  .filter((i) => i.groupId === el.groupId)
+                                  .map((i) => i.id)
+                                setSelectedElementIds(members)
+                              } else {
+                                setSelectedElementIds([el.id])
+                              }
+                              setSelectedElementId(el.id)
+                            }
+                          }}
                           className={`p-2 rounded-xl border flex items-center justify-between text-xs cursor-pointer transition-all ${
                             isSelected
                               ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#22301E] dark:text-[#E2ECE0] font-semibold'
@@ -1122,6 +1569,14 @@ export default function Etiquetas() {
                             <span className="text-[10px] bg-black/5 dark:bg-white/10 px-1.5 py-0.5 rounded">
                               {idx + 1}
                             </span>
+                            {el.groupId && (
+                              <span
+                                className="text-[9px] bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200 px-1 py-0.2 rounded font-bold"
+                                title="Agrupado"
+                              >
+                                GRP
+                              </span>
+                            )}
                             {el.type === 'text' && <Type className="h-3.5 w-3.5 shrink-0" />}
                             {el.type === 'barcode' && <Barcode className="h-3.5 w-3.5 shrink-0" />}
                             {el.type === 'qrcode' && <QrCode className="h-3.5 w-3.5 shrink-0" />}
@@ -1228,29 +1683,68 @@ export default function Etiquetas() {
                       />
                     </div>
 
-                    {/* Botões rápidos para Imagem */}
+                    {/* Opções e Botões rápidos para Imagem (Solicitação 6: cantos arredondados raio 2mm ajustável) */}
                     {selectedElement.type === 'image' && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleFitImageToLabel(selectedElement.id)}
-                          className="h-7 text-[11px] rounded-lg border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] flex items-center gap-1"
-                        >
-                          <Maximize2 className="h-3 w-3" />
-                          Preencher Etiqueta Toda
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleMoveLayer(selectedElement.id, 'down')}
-                          className="h-7 text-[11px] rounded-lg border-gray-300 text-gray-700 dark:text-gray-300 flex items-center gap-1"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                          Enviar p/ Fundo
-                        </Button>
+                      <div className="space-y-2 pt-1 border-t border-[#8FB887]/20">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleFitImageToLabel(selectedElement.id)}
+                            className="h-7 text-[11px] rounded-lg border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] flex items-center gap-1"
+                          >
+                            <Maximize2 className="h-3 w-3" />
+                            Preencher Etiqueta Toda
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleMoveLayer(selectedElement.id, 'down')}
+                            className="h-7 text-[11px] rounded-lg border-gray-300 text-gray-700 dark:text-gray-300 flex items-center gap-1"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                            Enviar p/ Fundo
+                          </Button>
+                        </div>
+
+                        {/* Raio dos cantos da imagem (padrão 2mm) */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <span className="text-[10px] text-[#6E7A68]">
+                              Raio dos Cantos da Imagem (mm)
+                            </span>
+                            <Input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              value={
+                                selectedElement.borderRadius_mm !== undefined
+                                  ? selectedElement.borderRadius_mm
+                                  : 2
+                              }
+                              onChange={(e) =>
+                                updateSelectedElement({
+                                  borderRadius_mm: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            />
+                          </div>
+                          <div className="pt-4">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateSelectedElement({ borderRadius_mm: 2 })}
+                              className="h-8 text-[10px] px-2 rounded-lg"
+                              title="Redefinir para o padrão de 2 mm"
+                            >
+                              Padrão (2mm)
+                            </Button>
+                          </div>
+                        </div>
                       </div>
                     )}
 
@@ -1583,43 +2077,84 @@ export default function Etiquetas() {
                       </div>
                     )}
 
-                    {/* Opções específicas para BARCODE */}
+                    {/* Opções específicas para BARCODE (Solicitação 2: adequar o código de barra dentro do banner/canvas) */}
                     {selectedElement.type === 'barcode' && (
-                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#8FB887]/20">
-                        <div>
-                          <span className="text-[10px] text-[#6E7A68]">Padrão Código</span>
-                          <Select
-                            value={selectedElement.barcodeFormat || 'CODE128'}
-                            onValueChange={(val: any) =>
-                              updateSelectedElement({ barcodeFormat: val })
-                            }
-                          >
-                            <SelectTrigger className="h-8 text-xs rounded-lg">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="CODE128">Code 128 (Padrão)</SelectItem>
-                              <SelectItem value="EAN13">EAN-13 (Comércio)</SelectItem>
-                              <SelectItem value="CODE39">CODE 39</SelectItem>
-                            </SelectContent>
-                          </Select>
+                      <div className="space-y-2 pt-2 border-t border-[#8FB887]/20">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Padrão Código</span>
+                            <Select
+                              value={selectedElement.barcodeFormat || 'CODE128'}
+                              onValueChange={(val: any) =>
+                                updateSelectedElement({ barcodeFormat: val })
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-lg">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="CODE128">Code 128 (Padrão)</SelectItem>
+                                <SelectItem value="EAN13">EAN-13 (Comércio)</SelectItem>
+                                <SelectItem value="CODE39">CODE 39</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#6E7A68]">Mostrar Dígitos</span>
+                            <Select
+                              value={selectedElement.displayValue !== false ? 'true' : 'false'}
+                              onValueChange={(val) =>
+                                updateSelectedElement({ displayValue: val === 'true' })
+                              }
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-lg">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="true">Sim</SelectItem>
+                                <SelectItem value="false">Não</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
+
+                        {/* Botão de ajuste rápido para conter estritamente dentro da etiqueta/banner */}
                         <div>
-                          <span className="text-[10px] text-[#6E7A68]">Mostrar Dígitos</span>
-                          <Select
-                            value={selectedElement.displayValue !== false ? 'true' : 'false'}
-                            onValueChange={(val) =>
-                              updateSelectedElement({ displayValue: val === 'true' })
-                            }
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              const maxW = Math.max(10, config.width_mm - 4)
+                              const targetW = Math.min(selectedElement.width_mm, maxW)
+                              const targetH = Math.min(
+                                selectedElement.height_mm,
+                                Math.max(6, config.height_mm - 4),
+                              )
+                              const targetX = Math.max(
+                                2,
+                                Math.min(selectedElement.x_mm, config.width_mm - targetW - 2),
+                              )
+                              const targetY = Math.max(
+                                2,
+                                Math.min(selectedElement.y_mm, config.height_mm - targetH - 2),
+                              )
+                              updateSelectedElement({
+                                width_mm: targetW,
+                                height_mm: targetH,
+                                x_mm: targetX,
+                                y_mm: targetY,
+                              })
+                              toast({
+                                title: 'Código de barras ajustado!',
+                                description:
+                                  'O código de barras foi ajustado para caber perfeitamente dentro da etiqueta.',
+                              })
+                            }}
+                            className="h-7 text-[11px] w-full rounded-lg border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F]"
                           >
-                            <SelectTrigger className="h-8 text-xs rounded-lg">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="true">Sim</SelectItem>
-                              <SelectItem value="false">Não</SelectItem>
-                            </SelectContent>
-                          </Select>
+                            Enquadrar dentro do Banner
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -1629,31 +2164,58 @@ export default function Etiquetas() {
 
               {/* ABA 2: TAMANHO & PAPEL */}
               <TabsContent value="tamanho" className="space-y-4">
-                {/* Presets Rápidos */}
+                {/* Presets Rápidos + Criar Novo Tamanho (Solicitação 5) */}
                 <div>
-                  <Label className="text-xs font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider block mb-2">
-                    Tamanhos Predefinidos (Presets)
-                  </Label>
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-xs font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider">
+                      Tamanhos Predefinidos (Presets)
+                    </Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setNewPresetName(`${config.width_mm} x ${config.height_mm} mm`)
+                        setNewPresetWidth(config.width_mm)
+                        setNewPresetHeight(config.height_mm)
+                        setIsNewPresetDialogOpen(true)
+                      }}
+                      className="h-7 px-2 text-[11px] font-semibold rounded-lg border-[#5B8C51] text-[#2D5A27] dark:text-[#9AD88F] flex items-center gap-1"
+                      title="Criar e salvar um novo tamanho de etiqueta"
+                    >
+                      <PlusCircle className="h-3.5 w-3.5" />
+                      <span>+ Criar Novo Tamanho</span>
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {PRESETS.map((p) => {
+                    {allPresets.map((p, idx) => {
                       const isSelected =
                         config.width_mm === p.width && config.height_mm === p.height
                       return (
-                        <button
-                          key={p.label}
-                          type="button"
+                        <div
+                          key={p.id || `${p.label}_${idx}`}
                           onClick={() => handleApplyPreset(p.width, p.height)}
-                          className={`p-2 rounded-xl text-left text-xs border transition-all ${
+                          className={`p-2 rounded-xl text-left text-xs border transition-all cursor-pointer relative group ${
                             isSelected
                               ? 'bg-[#EDF4E9] dark:bg-[#202C1E] border-[#5B8C51] text-[#3F6B37] dark:text-[#9AD88F] font-bold shadow-2xs'
                               : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#F4F8F2]'
                           }`}
                         >
-                          <div className="truncate">{p.label}</div>
+                          <div className="truncate pr-4">{p.label}</div>
                           <div className="text-[10px] opacity-70">
-                            {p.width} x {p.height} mm
+                            {p.width} x {p.height} mm {p.isCustom && '(Meu Tamanho)'}
                           </div>
-                        </button>
+                          {p.isCustom && p.id && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleDeleteCustomPreset(p.id!, e)}
+                              className="absolute top-1.5 right-1.5 p-1 text-red-400 hover:text-red-700 opacity-60 group-hover:opacity-100 transition-opacity"
+                              title="Excluir tamanho salvo"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       )
                     })}
                   </div>
@@ -1754,24 +2316,30 @@ export default function Etiquetas() {
                   </div>
                 </div>
 
-                {/* Rotação e Quantidade de Cópias */}
+                {/* Orientação (Vertical/Horizontal) e Quantidade de Cópias (Solicitação 7) */}
                 <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#F0F5EE] dark:border-[#222B20]">
                   <div>
                     <Label className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      Orientação
+                      Orientação de Impressão
                     </Label>
                     <Select
-                      value={String(config.rotation)}
-                      onValueChange={(val) =>
-                        setConfig({ ...config, rotation: Number(val) as 0 | 90 })
+                      value={
+                        config.orientation || (config.rotation === 90 ? 'portrait' : 'landscape')
+                      }
+                      onValueChange={(val: 'landscape' | 'portrait') =>
+                        setConfig({
+                          ...config,
+                          orientation: val,
+                          rotation: val === 'portrait' ? 90 : 0,
+                        })
                       }
                     >
                       <SelectTrigger className="mt-1 h-9 rounded-xl text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="0">Normal (0°)</SelectItem>
-                        <SelectItem value="90">Girar 90° (Paisagem)</SelectItem>
+                        <SelectItem value="landscape">Horizontal (Paisagem)</SelectItem>
+                        <SelectItem value="portrait">Vertical (Retrato)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1817,13 +2385,19 @@ export default function Etiquetas() {
                     size="sm"
                     onClick={() => {
                       const newId = `el_${Date.now()}`
+                      const marginL = Math.max(0, config.marginLeft_mm || 0)
+                      const marginR = Math.max(0, config.marginRight_mm || 0)
+                      const marginT = Math.max(0, config.marginTop_mm || 0)
+                      const usableW = Math.max(10, config.width_mm - marginL - marginR)
+                      const w = Math.min(45, Math.max(10, usableW - 4))
+                      const h = 5.5
                       const newEl: LabelElement = {
                         id: newId,
                         type: 'text',
-                        x_mm: 2,
-                        y_mm: Math.min(20, config.height_mm - 8),
-                        width_mm: Math.min(45, config.width_mm - 4),
-                        height_mm: 5.5,
+                        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+                        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+                        width_mm: w,
+                        height_mm: h,
                         content: 'Data: {data}',
                         fontSize: 8,
                         fontFamily: 'Arial',
@@ -1975,27 +2549,27 @@ export default function Etiquetas() {
                   </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{campo_extra_1}'} (Livre / Inicialmente oculto)
+                      {'{campo_extra_1}'} — Campo Extra 1
                     </Label>
                     <Input
                       value={variables.campo_extra_1 || ''}
                       onChange={(e) =>
                         setVariables({ ...variables, campo_extra_1: e.target.value })
                       }
-                      placeholder="Insira quando quiser via '+ Campo Texto Extra'"
+                      placeholder="Insira via '+ Campo Extra' ou preencha aqui"
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
                   <div>
                     <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                      {'{campo_extra_2}'} (Livre / Inicialmente oculto)
+                      {'{campo_extra_2}'} — Campo Extra 2
                     </Label>
                     <Input
                       value={variables.campo_extra_2 || ''}
                       onChange={(e) =>
                         setVariables({ ...variables, campo_extra_2: e.target.value })
                       }
-                      placeholder="Insira quando quiser via '+ Campo Texto Extra'"
+                      placeholder="Insira via '+ Campo Extra' ou preencha aqui"
                       className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
@@ -2038,25 +2612,46 @@ export default function Etiquetas() {
                 </span>
               </div>
 
-              {/* Controle de Zoom */}
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-[#6E7A68]">Zoom:</span>
+              {/* Controle de Zoom Ajustável com Slider e Botões (Solicitação 8) */}
+              <div className="flex items-center gap-2 text-xs bg-[#F4F8F2] dark:bg-[#1C241A] px-2.5 py-1 rounded-xl border border-[#DCE8D6]">
+                <span className="text-[#6E7A68] font-medium">Zoom:</span>
                 <button
                   type="button"
-                  onClick={() => setPreviewZoom((z) => Math.max(2, z - 0.5))}
-                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 rounded font-bold"
+                  onClick={() =>
+                    setPreviewZoom((z) => Math.max(1.5, Math.round((z - 0.5) * 10) / 10))
+                  }
+                  className="h-6 w-6 flex items-center justify-center bg-white dark:bg-gray-800 hover:bg-gray-200 rounded font-bold border border-gray-300"
+                  title="Diminuir Zoom"
                 >
                   -
                 </button>
-                <span className="font-semibold text-xs min-w-10 text-center">
-                  {Math.round((previewZoom / 3.78) * 100)}%
-                </span>
+                <input
+                  type="range"
+                  min="1.5"
+                  max="8.0"
+                  step="0.25"
+                  value={previewZoom}
+                  onChange={(e) => setPreviewZoom(Number(e.target.value))}
+                  className="w-20 accent-[#5B8C51] cursor-pointer"
+                  title="Ajustar zoom do canvas"
+                />
                 <button
                   type="button"
-                  onClick={() => setPreviewZoom((z) => Math.min(8, z + 0.5))}
-                  className="px-2 py-1 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 rounded font-bold"
+                  onClick={() =>
+                    setPreviewZoom((z) => Math.min(8, Math.round((z + 0.5) * 10) / 10))
+                  }
+                  className="h-6 w-6 flex items-center justify-center bg-white dark:bg-gray-800 hover:bg-gray-200 rounded font-bold border border-gray-300"
+                  title="Aumentar Zoom"
                 >
                   +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom(4.0)}
+                  className="px-1.5 py-0.5 text-[10px] bg-white dark:bg-gray-800 hover:bg-gray-100 rounded border border-gray-300 text-[#5B8C51] font-semibold"
+                  title="Restaurar zoom padrão (100%)"
+                >
+                  {Math.round((previewZoom / 3.78) * 100)}%
                 </button>
               </div>
             </div>
@@ -2099,9 +2694,40 @@ export default function Etiquetas() {
                   }}
                 />
 
+                {/* SNAP GUIDES: Linhas-guia imaginárias dinâmicas de alinhamento e centralização (Solicitação 3) */}
+                {activeGuideX !== null && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `${activeGuideX * previewZoom}px`,
+                      top: 0,
+                      bottom: 0,
+                      width: '1px',
+                      borderLeft: '1.5px dashed #E11D48',
+                      pointerEvents: 'none',
+                      zIndex: 50,
+                    }}
+                  />
+                )}
+                {activeGuideY !== null && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: `${activeGuideY * previewZoom}px`,
+                      left: 0,
+                      right: 0,
+                      height: '1px',
+                      borderTop: '1.5px dashed #E11D48',
+                      pointerEvents: 'none',
+                      zIndex: 50,
+                    }}
+                  />
+                )}
+
                 {/* Renderização de cada elemento no canvas */}
                 {elements.map((el) => {
-                  const isSelected = el.id === selectedElementId
+                  const isSelected =
+                    selectedElementIds.includes(el.id) || el.id === selectedElementId
                   const xPx = el.x_mm * previewZoom
                   const yPx = el.y_mm * previewZoom
                   const widthPx = el.width_mm * previewZoom
@@ -2185,9 +2811,36 @@ export default function Etiquetas() {
             </DialogDescription>
           </DialogHeader>
 
-          {/* Salvar modelo atual */}
-          <div className="space-y-2 p-3 rounded-xl bg-[#FAFCF9] border border-[#DCE8D6]">
-            <Label className="text-xs font-semibold">Salvar Configuração Atual Como Modelo</Label>
+          {/* Salvar modelo atual com destinação Geral vs Financeiro (Solicitação 9) */}
+          <div className="space-y-2.5 p-3 rounded-xl bg-[#FAFCF9] border border-[#DCE8D6]">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold">Salvar Configuração Atual Como Modelo</Label>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setTemplateDestinationInput('geral')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                    templateDestinationInput === 'geral'
+                      ? 'bg-[#2D5A27] text-white border-[#2D5A27]'
+                      : 'bg-white text-gray-600 border-gray-300'
+                  }`}
+                >
+                  Geral
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTemplateDestinationInput('financeiro')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                    templateDestinationInput === 'financeiro'
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-white text-amber-700 border-amber-300'
+                  }`}
+                >
+                  Financeiro
+                </button>
+              </div>
+            </div>
+
             <div className="flex items-center gap-2">
               <Input
                 placeholder="Ex.: Etiqueta Elgin 50x25 Produtos"
@@ -2197,25 +2850,68 @@ export default function Etiquetas() {
               />
               <Button
                 type="button"
-                onClick={handleSaveTemplate}
+                onClick={() => handleSaveTemplate()}
                 disabled={savingTemplate}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] text-white text-xs font-semibold shrink-0"
+                className={`h-9 px-4 rounded-xl text-white text-xs font-semibold shrink-0 ${
+                  templateDestinationInput === 'financeiro'
+                    ? 'bg-amber-700 hover:bg-amber-800'
+                    : 'bg-[#5B8C51] hover:bg-[#3F6B37]'
+                }`}
               >
                 {savingTemplate ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Save className="h-4 w-4 mr-1" />
                 )}
-                Salvar
+                {templateDestinationInput === 'financeiro' ? 'Salvar Financeiro' : 'Salvar'}
               </Button>
             </div>
           </div>
 
-          {/* Lista de Modelos */}
-          <div className="space-y-2 pt-2">
+          {/* Filtro de Abas dos Modelos: Todos / Geral / Financeiro */}
+          <div className="flex items-center justify-between pt-2">
             <Label className="text-xs font-bold text-[#6E7A68] uppercase">
               Modelos Existentes ({templates.length})
             </Label>
+            <div className="flex items-center gap-1 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setFilterTemplateTab('todos')}
+                className={`px-2 py-0.5 rounded-lg font-semibold ${
+                  filterTemplateTab === 'todos'
+                    ? 'bg-[#EDF4E9] text-[#2D5A27]'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTemplateTab('geral')}
+                className={`px-2 py-0.5 rounded-lg font-semibold ${
+                  filterTemplateTab === 'geral'
+                    ? 'bg-[#EDF4E9] text-[#2D5A27]'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                Geral
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTemplateTab('financeiro')}
+                className={`px-2 py-0.5 rounded-lg font-semibold ${
+                  filterTemplateTab === 'financeiro'
+                    ? 'bg-amber-100 text-amber-800 font-bold'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                Financeiro
+              </button>
+            </div>
+          </div>
+
+          {/* Lista de Modelos Filtrada */}
+          <div className="space-y-2">
             {loadingTemplates ? (
               <div className="text-center py-6 text-xs text-gray-500">
                 <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[#5B8C51]" />
@@ -2227,50 +2923,63 @@ export default function Etiquetas() {
               </div>
             ) : (
               <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                {templates.map((tpl) => (
-                  <div
-                    key={tpl.id}
-                    className="p-2.5 rounded-xl border border-[#DCE8D6] bg-white flex items-center justify-between text-xs hover:bg-[#F4F8F2] transition-colors"
-                  >
-                    <div>
-                      <div className="font-semibold text-[#22301E]">{tpl.name}</div>
-                      <div className="text-[10px] text-[#6E7A68]">
-                        {tpl.width_mm}x{tpl.height_mm} mm ·{' '}
-                        {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
+                {templates
+                  .filter((tpl) => {
+                    if (filterTemplateTab === 'todos') return true
+                    const dest = tpl.destination || 'geral'
+                    return dest === filterTemplateTab
+                  })
+                  .map((tpl) => (
+                    <div
+                      key={tpl.id}
+                      className="p-2.5 rounded-xl border border-[#DCE8D6] bg-white flex items-center justify-between text-xs hover:bg-[#F4F8F2] transition-colors"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
+                          <span className="truncate">{tpl.name}</span>
+                          {tpl.destination === 'financeiro' && (
+                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold shrink-0">
+                              Financeiro
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-[#6E7A68]">
+                          {tpl.width_mm}x{tpl.height_mm} mm ·{' '}
+                          {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLoadTemplate(tpl)}
+                          className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887]"
+                        >
+                          Carregar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDuplicateTemplate(tpl)}
+                          className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
+                          title="Duplicar como variação"
+                        >
+                          <Copy className="h-3.5 w-3.5 mr-1" />
+                          <span className="text-[11px]">Variação</span>
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
+                          className="p-1.5 text-red-500 hover:text-red-700 rounded-lg"
+                          title="Excluir Modelo"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleLoadTemplate(tpl)}
-                        className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887]"
-                      >
-                        Carregar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDuplicateTemplate(tpl)}
-                        className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
-                        title="Duplicar como variação"
-                      >
-                        <Copy className="h-3.5 w-3.5 mr-1" />
-                        <span className="text-[11px]">Variação</span>
-                      </Button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
-                        className="p-1.5 text-red-500 hover:text-red-700 rounded-lg"
-                        title="Excluir Modelo"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
           </div>
@@ -2355,6 +3064,76 @@ export default function Etiquetas() {
               className="rounded-xl text-xs bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
             >
               Aplicar Dados
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 3: CRIAR NOVO TAMANHO DE ETIQUETA (PRESET CUSTOMIZADO) */}
+      <Dialog open={isNewPresetDialogOpen} onOpenChange={setIsNewPresetDialogOpen}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-lg">
+              Novo Tamanho de Etiqueta
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Crie e salve um novo tamanho personalizado que ficará salvo para suas próximas
+              impressões.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div>
+              <Label className="text-xs font-semibold text-[#22301E]">Nome do Tamanho</Label>
+              <Input
+                placeholder="Ex.: 100 x 50 mm (OS MRT)"
+                value={newPresetName}
+                onChange={(e) => setNewPresetName(e.target.value)}
+                className="mt-1 h-9 text-xs rounded-xl"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs font-semibold text-[#22301E]">Largura (mm)</Label>
+                <Input
+                  type="number"
+                  min={10}
+                  max={300}
+                  value={newPresetWidth}
+                  onChange={(e) => setNewPresetWidth(Number(e.target.value) || 0)}
+                  className="mt-1 h-9 text-xs rounded-xl"
+                />
+              </div>
+              <div>
+                <Label className="text-xs font-semibold text-[#22301E]">Altura (mm)</Label>
+                <Input
+                  type="number"
+                  min={10}
+                  max={400}
+                  value={newPresetHeight}
+                  onChange={(e) => setNewPresetHeight(Number(e.target.value) || 0)}
+                  className="mt-1 h-9 text-xs rounded-xl"
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-row items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsNewPresetDialogOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={handleCreateCustomPreset}
+              className="rounded-xl text-xs bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+            >
+              Salvar Tamanho
             </Button>
           </DialogFooter>
         </DialogContent>

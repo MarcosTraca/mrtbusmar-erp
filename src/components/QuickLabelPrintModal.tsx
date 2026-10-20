@@ -53,6 +53,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const [copies, setCopies] = useState<number>(1)
+  const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape')
   const [loading, setLoading] = useState<boolean>(false)
   const [isPrinting, setIsPrinting] = useState<boolean>(false)
 
@@ -112,6 +113,13 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
         if (effectiveList.length > 0) {
           setSelectedTemplateId(effectiveList[0].id)
+          const firstTpl = effectiveList[0]
+          const tplCfg = typeof firstTpl.config === 'object' ? firstTpl.config : {}
+          if (tplCfg?.orientation) {
+            setOrientation(tplCfg.orientation)
+          } else if (tplCfg?.rotation === 90) {
+            setOrientation('portrait')
+          }
         }
       })
       .catch((err) => {
@@ -153,8 +161,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       activeTemplate.config?.marginRight_mm !== undefined
         ? Number(activeTemplate.config.marginRight_mm)
         : 0,
-    rotation:
-      typeof activeTemplate?.config === 'object' && activeTemplate.config?.rotation === 90 ? 90 : 0,
+    rotation: orientation === 'portrait' ? 90 : 0,
+    orientation,
     copies: Math.max(1, Number(copies) || 1),
   }
 
@@ -369,18 +377,51 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
               {/* Quantidade de Cópias & Dados */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
-                <div className="space-y-1 sm:col-span-1">
-                  <Label className="text-xs font-bold text-[#22301E]">Quantidade de Cópias</Label>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      type="number"
-                      min={1}
-                      max={999}
-                      value={copies}
-                      onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
-                      className="h-10 text-sm font-bold text-center rounded-xl bg-white border-[#DCE8D6]"
-                    />
-                    <span className="text-xs font-semibold text-[#6E7A68]">etiquetas</span>
+                <div className="space-y-2 sm:col-span-1">
+                  <div>
+                    <Label className="text-xs font-bold text-[#22301E]">Quantidade de Cópias</Label>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <Input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={copies}
+                        onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
+                        className="h-10 text-sm font-bold text-center rounded-xl bg-white border-[#DCE8D6]"
+                      />
+                      <span className="text-xs font-semibold text-[#6E7A68]">etiquetas</span>
+                    </div>
+                  </div>
+
+                  {/* Orientação de Impressão: Vertical / Horizontal */}
+                  <div>
+                    <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+                      Orientação de Impressão
+                    </Label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setOrientation('landscape')}
+                        className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                          orientation === 'landscape'
+                            ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27]'
+                            : 'bg-white border-[#DCE8D6] text-gray-600 hover:bg-[#F4F8F2]'
+                        }`}
+                      >
+                        Horizontal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrientation('portrait')}
+                        className={`py-1.5 px-2 rounded-xl text-xs font-semibold border transition-all ${
+                          orientation === 'portrait'
+                            ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27]'
+                            : 'bg-white border-[#DCE8D6] text-gray-600 hover:bg-[#F4F8F2]'
+                        }`}
+                      >
+                        Vertical
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -416,6 +457,26 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                         {effectiveVariables.campo_1 && (
                           <div>
                             <strong>Campo 1:</strong> {effectiveVariables.campo_1}
+                          </div>
+                        )}
+                        {effectiveVariables.campo_2 && (
+                          <div>
+                            <strong>Campo 2:</strong> {effectiveVariables.campo_2}
+                          </div>
+                        )}
+                        {effectiveVariables.campo_3 && (
+                          <div>
+                            <strong>Campo 3:</strong> {effectiveVariables.campo_3}
+                          </div>
+                        )}
+                        {effectiveVariables.campo_extra_1 && (
+                          <div>
+                            <strong>Campo Extra 1:</strong> {effectiveVariables.campo_extra_1}
+                          </div>
+                        )}
+                        {effectiveVariables.campo_extra_2 && (
+                          <div>
+                            <strong>Campo Extra 2:</strong> {effectiveVariables.campo_extra_2}
                           </div>
                         )}
                       </>

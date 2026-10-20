@@ -20,9 +20,15 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Largura e altura em mm
   const widthMm = config.width_mm || 50
   const heightMm = config.height_mm || 25
-  const isRotated = config.rotation === 90
+  // Orientação: pode ser definida por rotation=90 ou orientation='portrait'/'landscape'
+  const isPortrait = config.orientation === 'portrait'
+  const isLandscape = config.orientation === 'landscape'
+  // Se explicitamente configurado orientation ou rotation:
+  const isRotated =
+    config.rotation === 90 ||
+    (isLandscape && widthMm < heightMm) ||
+    (isPortrait && widthMm > heightMm)
 
-  // Se rotação 90º for aplicada na página inteira ou no conteúdo da etiqueta
   // Para impressoras térmicas tipo Elgin L42 Pro Full, configurar o tamanho da página via @page com as dimensões exatas:
   const pageWidth = isRotated ? `${heightMm}mm` : `${widthMm}mm`
   const pageHeight = isRotated ? `${widthMm}mm` : `${heightMm}mm`

@@ -175,6 +175,10 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
   }
 
   if (element.type === 'image') {
+    // Solicitação: a imagem da etiqueta tem que vir retângulo com cantos arredondados (raio de 2 mm por padrão)
+    const imageRadiusMm = element.borderRadius_mm !== undefined ? element.borderRadius_mm : 2
+    const imageRadiusCss = isPreview ? `${imageRadiusMm * scale}px` : `${imageRadiusMm}mm`
+
     return (
       <div
         style={{
@@ -184,6 +188,7 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
+          borderRadius: imageRadiusCss,
         }}
       >
         {element.imageData ? (
@@ -191,13 +196,19 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
             src={element.imageData}
             alt="Imagem Etiqueta"
             style={{
-              maxWidth: '100%',
-              maxHeight: '100%',
+              width: '100%',
+              height: '100%',
               objectFit: 'contain',
+              borderRadius: imageRadiusCss,
             }}
           />
         ) : (
-          <div className="text-[10px] text-gray-400 italic">Sem imagem</div>
+          <div
+            className="text-[10px] text-gray-400 italic flex items-center justify-center border border-dashed border-gray-300 w-full h-full"
+            style={{ borderRadius: imageRadiusCss }}
+          >
+            Sem imagem
+          </div>
         )}
       </div>
     )
