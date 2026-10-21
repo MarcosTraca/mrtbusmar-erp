@@ -275,20 +275,18 @@ export function buildStructuredOSElements(
   _widthMm: number = 98,
   _heightMm: number = 49,
 ): any[] {
-  // Se o modelo base tiver 2 ou mais elementos estruturados e personalizados pelo usuário,
-  // preservamos integralmente os elementos do modelo, garantindo apenas que elementos de
-  // cabeçalho não trepem e que variáveis mapeadas sejam substituídas.
-  const hasCustomElements = (baseElements || []).length > 2
-  const customHasOsVariable = (baseElements || []).some(
-    (el) => el && typeof el.content === 'string' && el.content.includes('{os'),
-  )
+  // SE O USUÁRIO JÁ TEM ELEMENTOS SALVOS NO MODELO:
+  // Preserva integralmente os elementos salvos pelo usuário (posições, textos, fontes, tamanhos, logo).
+  // Apenas garante que a razão social ao lado da logo fique em 1 linha e que a logo não seja distorcida.
+  if (Array.isArray(baseElements) && baseElements.length > 0) {
+    const hasLogo = baseElements.some(
+      (el) => el && el.type === 'image' && (Number(el.y_mm) || 0) <= 12,
+    )
 
-  // Se o modelo já for uma etiqueta rica montada pelo usuário no editor contendo tags de OS ou contato:
-  if (hasCustomElements && customHasOsVariable) {
-    // Retorna todos os elementos do modelo, preservando endereço, WhatsApp e campos extras!
-    // Apenas alinha o cabeçalho caso logo e texto estejam em conflito
-    return (baseElements || []).map((el, idx) => {
-      // Se for elemento de texto de cabeçalho ao lado da logo
+    return baseElements.map((el, idx) => {
+      if (!el) return el
+
+      // Se for texto do cabeçalho da empresa ao lado da logo
       if (el.type === 'text') {
         const txt = String(el.content || '').toLowerCase()
         const isHeaderTitle =
@@ -296,9 +294,9 @@ export function buildStructuredOSElements(
           txt.includes('mrt') ||
           txt.includes('{razao_social}') ||
           txt.includes('{empresa}')
+
         if (isHeaderTitle && (Number(el.y_mm) || 0) <= 8) {
-          // Garante largura suficiente para ficar em UMA linha ao lado da logo
-          const x = Number(el.x_mm) || 1.5
+          const x = Number(el.x_mm) || (hasLogo ? 18 : 1.5)
           return {
             ...el,
             id: el.id || `custom_el_${idx}`,
@@ -309,6 +307,7 @@ export function buildStructuredOSElements(
           }
         }
       }
+
       return {
         ...el,
         id: el.id || `custom_el_${idx}`,
@@ -316,97 +315,29 @@ export function buildStructuredOSElements(
     })
   }
 
-  // Identifica elementos de cabeçalho existentes (logo, imagem, nome da empresa no topo)
-  const existingLogo = (baseElements || []).find(
-    (el) => el && el.type === 'image' && (Number(el.y_mm) || 0) <= 12,
-  )
-
-  // Identifica se há elementos extras definidos pelo usuário no modelo (ex: endereço, whatsapp, rodapé)
-  const userExtraElements = (baseElements || []).filter((el) => {
-    if (!el) return false
-    const content = String(el.content || '').toLowerCase()
-    return (
-      content.includes('endereco') ||
-      content.includes('whats') ||
-      content.includes('zap') ||
-      content.includes('telefone') ||
-      content.includes('contato') ||
-      content.includes('rua') ||
-      content.includes('bairro') ||
-      content.includes('campo_extra')
-    )
-  })
-
-  // Identifica se o usuário adicionou explicitamente algum elemento de código de barras no modelo dele
-  const userBarcode = (baseElements || []).find((el) => el && el.type === 'barcode')
-
+  // Fallback seguro caso o modelo esteja sem elementos cadastrados:
   const result: any[] = []
 
-  // Dimensões do cabeçalho em 1 linha ao lado da logo:
-  // Se existir logo, posiciona a logo à esquerda (tamanho nítido e proporção correta: ~16x8mm)
-  // e o texto da razão social exatamente à direita em UMA LINHA sem trepar.
-  let headerTextX = 1.5
-  let headerTextWidth = 95
-
-  if (existingLogo) {
-    const logoW = Math.min(Math.max(Number(existingLogo.width_mm) || 16, 12), 18)
-    const logoH = Math.min(Math.max(Number(existingLogo.height_mm) || 8, 6), 9)
-    result.push({
-      ...existingLogo,
-      id: existingLogo.id || 'os_header_logo',
-      x_mm: 1.5,
-      y_mm: 1.8,
-      width_mm: logoW,
-      height_mm: logoH,
-    })
-    headerTextX = 1.5 + logoW + 2.0 // Inicia logo após a logo com margem de 2mm
-    headerTextWidth = Math.max(30, 96.5 - headerTextX)
-  }
-
-  // Cabeçalho da Razão Social em UMA linha ao lado da logo:
-  // Fonte calibrada (11.5pt) e largura total disponível para NÃO quebrar em 2 linhas
   result.push({
     id: 'os_head_title',
     type: 'text',
-    x_mm: headerTextX,
+    x_mm: 1.5,
     y_mm: 1.8,
-    width_mm: headerTextWidth,
+    width_mm: 95,
     height_mm: 4.8,
     content: 'MRT BUSMAR — INDÚSTRIA E COMÉRCIO',
-    fontSize: existingLogo ? 11.2 : 12.5,
+    fontSize: 11.5,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
     color: '#1E291B',
   })
 
-  // Linha 2 do cabeçalho: Subtítulo ou Endereço + WhatsApp se existirem
-  const hasUserContactInHeader = userExtraElements.length > 0
-  const headerSubContent = hasUserContactInHeader
-    ? 'TEL/WHATSAPP: {whatsapp}  |  {endereco}'
-    : 'SOLUÇÕES EM CORTE E DOBRA DE METAIS'
-
-  result.push({
-    id: 'os_head_sub',
-    type: 'text',
-    x_mm: headerTextX,
-    y_mm: 6.2,
-    width_mm: headerTextWidth,
-    height_mm: 3.4,
-    content: headerSubContent,
-    fontSize: 8.2,
-    fontFamily: 'Arial',
-    fontWeight: 'normal',
-    textAlign: 'left',
-    color: '#475569',
-  })
-
-  // Linha divisória logo abaixo do cabeçalho
   result.push({
     id: 'os_head_divider',
     type: 'rectangle',
     x_mm: 1.5,
-    y_mm: 10.4,
+    y_mm: 7.2,
     width_mm: 95,
     height_mm: 0.4,
     fillColor: '#2D5A27',
@@ -415,13 +346,11 @@ export function buildStructuredOSElements(
     borderStyle: 'solid',
   })
 
-  // Bloco de Informações da OS estruturado abaixo do cabeçalho
-  // Linha 1: Nº da OS + Data + Sequencial da Peça (VOL) — Base 10
   result.push({
     id: 'os_info_row1',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 11.6,
+    y_mm: 8.5,
     width_mm: 95,
     height_mm: 4.8,
     content: 'OS Nº: {os_numero}    DATA: {data}    VOL: {sequencial_total}',
@@ -432,12 +361,11 @@ export function buildStructuredOSElements(
     color: '#0F172A',
   })
 
-  // Linha 2: Cliente / Razão Social — Base 10
   result.push({
     id: 'os_info_row2',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 16.6,
+    y_mm: 13.5,
     width_mm: 95,
     height_mm: 4.8,
     content: 'CLIENTE: {cliente}',
@@ -448,12 +376,11 @@ export function buildStructuredOSElements(
     color: '#1E293B',
   })
 
-  // Linha 3: Vendedor + Proposta (PS) — Proporção harmônica 9.2
   result.push({
     id: 'os_info_row3',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 21.6,
+    y_mm: 18.5,
     width_mm: 95,
     height_mm: 4.6,
     content: 'VENDEDOR: {vendedor}    |    PROPOSTA: {proposta}',
@@ -464,12 +391,11 @@ export function buildStructuredOSElements(
     color: '#334155',
   })
 
-  // Linha 4: Pedido de Compra (OC/PC) + Código da Peça — Proporção harmônica 9.2
   result.push({
     id: 'os_info_row4',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 26.4,
+    y_mm: 23.3,
     width_mm: 95,
     height_mm: 4.6,
     content: 'OC / PEDIDO: {oc}    |    CÓDIGO: {codigo}',
@@ -480,12 +406,11 @@ export function buildStructuredOSElements(
     color: '#334155',
   })
 
-  // Linha 5: Descrição da Peça / Serviço — Base 10
   result.push({
     id: 'os_info_row5',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 31.2,
+    y_mm: 28.1,
     width_mm: 95,
     height_mm: 5.0,
     content: 'PEÇA: {descricao_peca}',
@@ -496,15 +421,12 @@ export function buildStructuredOSElements(
     color: '#0F172A',
   })
 
-  // Linha 6: Quantidade de Peças em destaque — Base 10 (verde)
-  // Se houver código de barras explicitamente adicionado pelo usuário no modelo, divide horizontalmente;
-  // senão, ocupa largura inteira (95mm), terminando em y = 36.4 + 5.2 = 41.6 mm (com folga confortável de ~7.4mm até 49mm).
   result.push({
     id: 'os_info_row6',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 36.4,
-    width_mm: userBarcode ? 48 : 95,
+    y_mm: 33.5,
+    width_mm: 95,
     height_mm: 5.2,
     content: 'QUANTIDADE: {qt_pecas}',
     fontSize: 10,
@@ -513,37 +435,6 @@ export function buildStructuredOSElements(
     textAlign: 'left',
     color: '#15803D',
   })
-
-  // Código de barras: SÓ é adicionado se existir no modelo salvo do usuário
-  if (userBarcode) {
-    result.push({
-      ...userBarcode,
-      id: userBarcode.id || 'os_info_barcode',
-      type: 'barcode',
-      x_mm: Math.max(50.5, Number(userBarcode.x_mm) || 50.5),
-      y_mm: 36.4,
-      width_mm: Math.min(46, Number(userBarcode.width_mm) || 46),
-      height_mm: Math.min(10.5, Number(userBarcode.height_mm) || 10.5),
-      content: userBarcode.content || '{codigo}',
-      barcodeFormat: userBarcode.barcodeFormat || 'CODE128',
-      displayValue: userBarcode.displayValue !== false,
-      fontSize: 8.5,
-    })
-  }
-
-  // Se houver elementos de endereço/whatsapp no modelo do usuário, inclui na parte inferior
-  if (userExtraElements.length > 0) {
-    userExtraElements.forEach((uEl, idx) => {
-      // Posiciona como rodapé elegante logo abaixo da quantidade ou aproveitando o espaço inferior
-      result.push({
-        ...uEl,
-        id: uEl.id || `os_user_extra_${idx}`,
-        y_mm: Math.max(42.0, Math.min(Number(uEl.y_mm) || 42.0, 44.5)),
-        height_mm: Math.min(Number(uEl.height_mm) || 3.5, 4.0),
-        fontSize: Math.min(Number(uEl.fontSize) || 8.0, 8.0),
-      })
-    })
-  }
 
   return result
 }

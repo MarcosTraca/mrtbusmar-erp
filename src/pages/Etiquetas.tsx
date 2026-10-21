@@ -40,7 +40,6 @@ import {
   Italic,
   Underline,
   Calendar,
-  FileCode,
 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
@@ -1347,73 +1346,14 @@ export default function Etiquetas() {
     })
   }
 
-  // Disparo da impressão via navegador
+  // Disparo da impressão 1:1 via navegador (rasterizado pelo LabelPrintSheet)
   const [isPrintingDirect, setIsPrintingDirect] = useState(false)
   const handlePrint = () => {
     setIsPrintingDirect(true)
     setTimeout(() => {
       window.print()
       setIsPrintingDirect(false)
-    }, 300)
-  }
-
-  // Geração e Download ZPL (Frente A Elgin L42 Pro)
-  const [isGeneratingZpl, setIsGeneratingZpl] = useState(false)
-  const handleDownloadZpl = async () => {
-    setIsGeneratingZpl(true)
-    try {
-      const { generateBatchZpl, downloadZplFile } = await import('@/lib/zplGenerator')
-      const copiesCount = Math.max(1, config.copies || 1)
-      const batchVars = Array.from({ length: copiesCount }, (_, i) => ({
-        ...variables,
-        sequencial: String(i + 1),
-        sequencial_total: `${i + 1}/${copiesCount}`,
-      }))
-      const zplCode = await generateBatchZpl(elements, batchVars, config)
-      downloadZplFile(zplCode, `etiqueta_elgin_${Date.now()}.zpl`)
-      toast({
-        title: 'Arquivo ZPL gerado com sucesso!',
-        description: `Arquivo .zpl pronto para Elgin L42 Pro (${copiesCount} etiquetas).`,
-      })
-    } catch (err) {
-      console.error('Erro ao gerar ZPL:', err)
-      toast({
-        title: 'Erro ao gerar ZPL',
-        description: 'Não foi possível compilar os comandos ZPL da etiqueta.',
-        variant: 'destructive',
-      })
-    } finally {
-      setIsGeneratingZpl(false)
-    }
-  }
-
-  const handleCopyZpl = async () => {
-    try {
-      const { generateBatchZpl, copyZplToClipboard } = await import('@/lib/zplGenerator')
-      const copiesCount = Math.max(1, config.copies || 1)
-      const batchVars = Array.from({ length: copiesCount }, (_, i) => ({
-        ...variables,
-        sequencial: String(i + 1),
-        sequencial_total: `${i + 1}/${copiesCount}`,
-      }))
-      const zplCode = await generateBatchZpl(elements, batchVars, config)
-      const ok = await copyZplToClipboard(zplCode)
-      if (ok) {
-        toast({
-          title: 'Código ZPL copiado!',
-          description: 'Código ZPL copiado para a área de transferência.',
-        })
-      } else {
-        throw new Error('Falha ao copiar')
-      }
-    } catch (err) {
-      console.error('Erro ao copiar ZPL:', err)
-      toast({
-        title: 'Erro ao copiar',
-        description: 'Não foi possível copiar o código ZPL.',
-        variant: 'destructive',
-      })
-    }
+    }, 400)
   }
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
@@ -1534,29 +1474,6 @@ export default function Etiquetas() {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-
-          {/* BOTÃO ZPL II DIRETO (ELGIN L42 PRO / BARTENDER) */}
-          <Button
-            type="button"
-            onClick={handleDownloadZpl}
-            disabled={isGeneratingZpl}
-            className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-800 hover:from-emerald-800 hover:to-teal-900 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs shrink-0"
-            title="Exportar ZPL II para Elgin L42 Pro / BarTender"
-          >
-            <FileCode className="h-4 w-4 text-emerald-200" />
-            <span>{isGeneratingZpl ? 'Gerando ZPL...' : 'Imprimir via ZPL (Elgin)'}</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCopyZpl}
-            className="h-10 px-3 rounded-xl border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1 shrink-0"
-            title="Copiar código ZPL II para a área de transferência"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copiar ZPL</span>
-          </Button>
         </div>
       </div>
 
@@ -3199,21 +3116,11 @@ export default function Etiquetas() {
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={handleDownloadZpl}
-                  disabled={isGeneratingZpl}
-                  className="h-10 px-4 rounded-xl border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <FileCode className="h-4 w-4" />
-                  <span>{isGeneratingZpl ? 'Gerando...' : 'ZPL (Elgin)'}</span>
-                </Button>
-                <Button
-                  type="button"
                   onClick={handlePrint}
                   className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>Imprimir Agora</span>
+                  <span>Imprimir Agora ({config.copies || 1})</span>
                 </Button>
               </div>
             </div>

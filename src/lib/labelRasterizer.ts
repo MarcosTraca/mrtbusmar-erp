@@ -1,0 +1,300 @@
+import JsBarcode from 'jsbarcode'
+import QRCode from 'qrcode'
+import type { LabelElement, LabelConfig } from '@/services/labelTemplates'
+import { resolveLabelContent } from '@/lib/labelUtils'
+
+/**
+ * Dimensões físicas e resolução padrão do cabeçote Elgin L42 Pro / BarTender:
+ * 104,1 mm x 50,8 mm a 203 DPI (8 dots/mm) = 832 x 406 pixels (dots)
+ * Área útil de conteúdo calibrada: 98,0 mm x 49,0 mm = 784 x 392 dots
+ */
+export const ELGIN_DOTS_PER_MM = 8.0 // 203 DPI / 25.4 mm
+export const ELGIN_CANVAS_WIDTH = 832 // 104 mm x 8 (arredondamento oficial 832 ou 830)
+export const ELGIN_CANVAS_HEIGHT = 406 // 50.8 mm x 8
+
+export interface RasterizeOptions {
+  widthDots?: number
+  heightDots?: number
+  usableWidthMm?: number
+  usableHeightMm?: number
+  targetType?: 'os' | 'item' | 'generic'
+}
+
+/**
+ * Carrega uma imagem a partir de DataURL ou URL
+ */
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = (e) => reject(e)
+    img.src = src
+  })
+}
+
+/**
+ * Quebra texto em múltiplas linhas respeitando largura máxima em pixels
+ */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.split(' ')
+  const lines: string[] = []
+  let currentLine = ''
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    const testLine = currentLine ? `${currentLine} ${word}` : word
+    const metrics = ctx.measureText(testLine)
+    if (metrics.width > maxWidth && currentLine) {
+      lines.push(currentLine)
+      currentLine = word
+    } else {
+      currentLine = testLine
+    }
+  }
+  if (currentLine) {
+    lines.push(currentLine)
+  }
+  return lines
+}
+
+/**
+ * Rasteriza uma única etiqueta diretamente em um HTMLCanvasElement
+ * com resolução 1:1 exata para a cabeça de impressão térmica Elgin L42 Pro (832 x 406 dots).
+ */
+export async function rasterizeLabelToCanvas(
+  elements: LabelElement[],
+  variables: Record<string, string>,
+  config: LabelConfig,
+  options: RasterizeOptions = {},
+): Promise<HTMLCanvasElement> {
+  const isPortrait = config.orientation === 'portrait'
+
+  const totalWidthDots = options.widthDots || (isPortrait ? 406 : ELGIN_CANVAS_WIDTH)
+  const totalHeightDots =
+    options.heightDots || (isPortrait ? ELGIN_CANVAS_WIDTH : ELGIN_CANVAS_HEIGHT)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = totalWidthDots
+  canvas.height = totalHeightDots
+
+  const ctx = canvas.getContext('2d', { alpha: false })
+  if (!ctx) {
+    throw new Error('Falha ao obter contexto 2D do canvas')
+  }
+
+  // Fundo 100% branco térmico limpo
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillRect(0, 0, totalWidthDots, totalHeightDots)
+
+  // Desativa suavização excessiva para manter logo e fontes nítidas no cabeçote térmico
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  // Área útil: 98 x 49 mm em 104,1 x 50,8 mm (margens centralizadas ou zeradas conforme config)
+  const usableWidthMm = options.usableWidthMm ?? (isPortrait ? 49.0 : 98.0)
+  const usableHeightMm = options.usableHeightMm ?? (isPortrait ? 98.0 : 49.0)
+
+  const paperPhysicalWidthMm = isPortrait ? 50.8 : 104.1
+  const paperPhysicalHeightMm = isPortrait ? 104.1 : 50.8
+
+  const offsetXmm =
+    Math.max(0, (paperPhysicalWidthMm - usableWidthMm) / 2) + (config.marginLeft_mm || 0)
+  const offsetYmm =
+    Math.max(0, (paperPhysicalHeightMm - usableHeightMm) / 2) + (config.marginTop_mm || 0)
+
+  const offsetXDots = Math.round(offsetXmm * ELGIN_DOTS_PER_MM)
+  const offsetYDots = Math.round(offsetYmm * ELGIN_DOTS_PER_MM)
+
+  // Renderizar cada elemento
+  for (const el of elements) {
+    if (!el) continue
+
+    const xDots = offsetXDots + Math.round((Number(el.x_mm) || 0) * ELGIN_DOTS_PER_MM)
+    const yDots = offsetYDots + Math.round((Number(el.y_mm) || 0) * ELGIN_DOTS_PER_MM)
+    const wDots = Math.round((Number(el.width_mm) || 0) * ELGIN_DOTS_PER_MM)
+    const hDots = Math.round((Number(el.height_mm) || 0) * ELGIN_DOTS_PER_MM)
+
+    ctx.save()
+
+    // Rotação individual de elemento se houver
+    if (el.rotation) {
+      const cx = xDots + wDots / 2
+      const cy = yDots + hDots / 2
+      ctx.translate(cx, cy)
+      ctx.rotate((el.rotation * Math.PI) / 180)
+      ctx.translate(-cx, -cy)
+    }
+
+    const resolved = resolveLabelContent(el.content || '', variables, false)
+
+    if (el.type === 'image' && el.imageData) {
+      try {
+        const img = await loadImage(el.imageData)
+        const radiusDots = Math.round(
+          (el.borderRadius_mm !== undefined ? el.borderRadius_mm : 2) * ELGIN_DOTS_PER_MM,
+        )
+
+        if (radiusDots > 0) {
+          ctx.beginPath()
+          if (ctx.roundRect) {
+            ctx.roundRect(xDots, yDots, wDots, hDots, radiusDots)
+          } else {
+            ctx.rect(xDots, yDots, wDots, hDots)
+          }
+          ctx.clip()
+        }
+
+        // Desenha a imagem na resolução nativa do elemento, nítida
+        ctx.drawImage(img, xDots, yDots, wDots, hDots)
+      } catch (err) {
+        console.warn('Erro ao desenhar imagem no canvas da etiqueta:', err)
+      }
+    } else if (el.type === 'text') {
+      // Calibração de tamanho de fonte no canvas 203 DPI:
+      // A 203 DPI, 1 mm = 8 dots.
+      // Aprovado pelo usuário: fonte 10 ≈ 3mm de altura impressa = 24 dots.
+      // Razão: fontSize * 2.4 dots por pt (pois 10 * 2.4 = 24 dots = 3mm exatos).
+      // Cabeçalho ≈ 4mm = 32 dots (fonte 12-13 ≈ 31-33 dots).
+      const rawFontSize = Number(el.fontSize) || 10
+      const fontSizePx = Math.max(14, Math.round(rawFontSize * 2.4))
+
+      const fontStyle = el.fontStyle === 'italic' ? 'italic ' : ''
+      const fontWeight = el.fontWeight === 'bold' ? 'bold ' : 'normal '
+      const fontFamily = el.fontFamily || 'Arial, sans-serif'
+      ctx.font = `${fontStyle}${fontWeight}${fontSizePx}px ${fontFamily}`
+
+      ctx.fillStyle = '#000000'
+      ctx.textBaseline = 'top'
+
+      // Borda do container de texto se configurada
+      if (el.borderWidth_px && el.borderWidth_px > 0) {
+        ctx.strokeStyle = el.borderColor || '#000000'
+        ctx.lineWidth = Math.max(1, Math.round(el.borderWidth_px * 2))
+        ctx.strokeRect(xDots, yDots, wDots, hDots)
+      }
+
+      // Quebra de texto (wrap) automática para caber na largura sem cortar nem trepar
+      const innerPadding = el.borderWidth_px ? 4 : 1
+      const maxTextWidth = Math.max(20, wDots - innerPadding * 2)
+      const lines = wrapText(ctx, resolved, maxTextWidth)
+      const lineHeight = Math.round(fontSizePx * 1.18)
+
+      let currentY = yDots + innerPadding
+      for (let l = 0; l < lines.length; l++) {
+        // Se ultrapassar a altura máxima do elemento, para
+        if (currentY + fontSizePx > yDots + hDots + 4 && l > 0) break
+
+        const line = lines[l]
+        let drawX = xDots + innerPadding
+        if (el.textAlign === 'center') {
+          const m = ctx.measureText(line)
+          drawX = xDots + (wDots - m.width) / 2
+        } else if (el.textAlign === 'right') {
+          const m = ctx.measureText(line)
+          drawX = xDots + wDots - innerPadding - m.width
+        }
+
+        ctx.fillText(line, drawX, currentY)
+        currentY += lineHeight
+      }
+    } else if (el.type === 'barcode') {
+      const codeValue = resolved.trim() || '12345678'
+      try {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        JsBarcode(svg, codeValue, {
+          format: el.barcodeFormat || 'CODE128',
+          displayValue: el.displayValue !== false,
+          fontSize: Math.max(12, Math.round((el.fontSize || 9) * 2)),
+          margin: 0,
+          width: 2,
+          height: Math.max(30, Math.round(hDots * 0.65)),
+        })
+        const svgData = new XMLSerializer().serializeToString(svg)
+        const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgData)
+        const barcodeImg = await loadImage(svgUrl)
+        ctx.drawImage(barcodeImg, xDots, yDots, wDots, hDots)
+      } catch (err) {
+        console.warn('Erro ao renderizar código de barras no canvas:', err)
+      }
+    } else if (el.type === 'qrcode') {
+      const qrValue = resolved.trim() || 'https://mrtbusmar.com.br'
+      try {
+        const qrDataUrl = await QRCode.toDataURL(qrValue, {
+          margin: 1,
+          width: Math.min(wDots, hDots),
+        })
+        const qrImg = await loadImage(qrDataUrl)
+        ctx.drawImage(qrImg, xDots, yDots, Math.min(wDots, hDots), Math.min(wDots, hDots))
+      } catch (err) {
+        console.warn('Erro ao desenhar QR Code no canvas:', err)
+      }
+    } else if (el.type === 'rectangle' || el.type === 'square' || el.type === 'oblong') {
+      let radiusDots = 0
+      if (el.type === 'oblong') {
+        const autoRadiusMm = Math.min(Number(el.width_mm) || 0, Number(el.height_mm) || 0) / 2
+        const rMm = el.borderRadius_mm !== undefined ? el.borderRadius_mm : autoRadiusMm
+        radiusDots = Math.round(rMm * ELGIN_DOTS_PER_MM)
+      } else {
+        radiusDots = Math.round((Number(el.borderRadius_mm) || 0) * ELGIN_DOTS_PER_MM)
+      }
+
+      const bWidthMm = el.borderWidth_mm !== undefined ? el.borderWidth_mm : 0.4
+      const bWidthDots = Math.max(1, Math.round(bWidthMm * ELGIN_DOTS_PER_MM))
+      const bColor = el.borderColor || '#000000'
+      const fill = el.fillColor || 'transparent'
+
+      ctx.beginPath()
+      if (radiusDots > 0 && ctx.roundRect) {
+        ctx.roundRect(xDots, yDots, wDots, hDots, radiusDots)
+      } else {
+        ctx.rect(xDots, yDots, wDots, hDots)
+      }
+
+      if (fill && fill !== 'transparent') {
+        ctx.fillStyle = fill
+        ctx.fill()
+      }
+      if (bWidthMm > 0 && el.borderStyle !== 'none') {
+        ctx.strokeStyle = bColor
+        ctx.lineWidth = bWidthDots
+        ctx.stroke()
+      }
+
+      if (resolved) {
+        const fSizePx = Math.max(14, Math.round((Number(el.fontSize) || 9) * 2.2))
+        ctx.font = `normal ${fSizePx}px ${el.fontFamily || 'Arial, sans-serif'}`
+        ctx.fillStyle = '#000000'
+        ctx.textBaseline = 'middle'
+        const m = ctx.measureText(resolved)
+        const drawX = xDots + (wDots - m.width) / 2
+        const drawY = yDots + hDots / 2
+        ctx.fillText(resolved, drawX, drawY)
+      }
+    }
+
+    ctx.restore()
+  }
+
+  return canvas
+}
+
+/**
+ * Converte um lote de etiquetas em dataURLs (PNGs em resolução nativa 832x406)
+ */
+export async function rasterizeLabelBatch(
+  elements: LabelElement[],
+  variablesList: Record<string, string>[],
+  config: LabelConfig,
+  options: RasterizeOptions = {},
+): Promise<string[]> {
+  const resultDataUrls: string[] = []
+
+  for (const vars of variablesList) {
+    const canvas = await rasterizeLabelToCanvas(elements, vars, config, options)
+    const dataUrl = canvas.toDataURL('image/png')
+    resultDataUrls.push(dataUrl)
+  }
+
+  return resultDataUrls
+}
