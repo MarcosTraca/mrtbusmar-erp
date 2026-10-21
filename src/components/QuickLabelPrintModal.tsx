@@ -169,11 +169,16 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           const foundDefault = effectiveList.find((t) => t.id === savedDefaultId)
           if (foundDefault) {
             setSelectedTemplateId(foundDefault.id)
-            const tplCfg = typeof foundDefault.config === 'object' ? foundDefault.config : {}
-            if (tplCfg?.orientation) {
-              setOrientation(tplCfg.orientation)
-            } else if (tplCfg?.rotation === 90) {
-              setOrientation('portrait')
+            // Para etiquetas de OS, a orientação é estritamente landscape (horizontal 104,1 x 50,8 mm)
+            if (targetType === 'os') {
+              setOrientation('landscape')
+            } else {
+              const tplCfg = typeof foundDefault.config === 'object' ? foundDefault.config : {}
+              if (tplCfg?.orientation) {
+                setOrientation(tplCfg.orientation)
+              } else if (tplCfg?.rotation === 90) {
+                setOrientation('portrait')
+              }
             }
             return
           }
@@ -190,12 +195,17 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
         if (candidateList.length > 0) {
           setSelectedTemplateId(candidateList[0].id)
-          const firstTpl = candidateList[0]
-          const tplCfg = typeof firstTpl.config === 'object' ? firstTpl.config : {}
-          if (tplCfg?.orientation) {
-            setOrientation(tplCfg.orientation)
-          } else if (tplCfg?.rotation === 90) {
-            setOrientation('portrait')
+          // Para etiquetas de OS, a orientação é estritamente landscape (horizontal 104,1 x 50,8 mm)
+          if (targetType === 'os') {
+            setOrientation('landscape')
+          } else {
+            const firstTpl = candidateList[0]
+            const tplCfg = typeof firstTpl.config === 'object' ? firstTpl.config : {}
+            if (tplCfg?.orientation) {
+              setOrientation(tplCfg.orientation)
+            } else if (tplCfg?.rotation === 90) {
+              setOrientation('portrait')
+            }
           }
         }
       })
@@ -221,7 +231,9 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId)
 
   // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
-  // v0.0.185: Área útil imprimível de 98 x 49 mm na folha de 104,1 x 50,8 mm com margens zeradas
+  // v0.0.186: Área útil imprimível de 98 x 49 mm na folha de 104,1 x 50,8 mm com margens zeradas
+  // Para OS, a orientação é estritamente landscape (horizontal) sem rotação (0°).
+  const effectiveOrientation = targetType === 'os' ? 'landscape' : orientation
   const activeConfig: LabelConfig = {
     width_mm: targetType === 'os' ? 98 : activeTemplate?.width_mm || 98,
     height_mm: targetType === 'os' ? 49 : activeTemplate?.height_mm || 49,
@@ -229,8 +241,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     marginBottom_mm: 0,
     marginLeft_mm: 0,
     marginRight_mm: 0,
-    rotation: orientation === 'portrait' ? 90 : 0,
-    orientation,
+    rotation: effectiveOrientation === 'portrait' ? 90 : 0,
+    orientation: effectiveOrientation,
     copies: targetType === 'os' ? 1 : Math.max(1, Number(copies) || 1),
   }
 

@@ -34,18 +34,27 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Geometria física da folha térmica definida pelo usuário (v0.0.185):
-  // Papel físico: 104,1 mm x 50,8 mm.
+  // Geometria física da folha térmica definida pelo usuário (v0.0.186):
+  // Papel físico Elgin L42: 104,1 mm x 50,8 mm (paisagem natural, largura > altura).
   // Área útil imprimível de dados: 98,0 mm x 49,0 mm.
   // Margens da etiqueta zeradas na folha @page.
+  // IMPORTANTE: Para a Elgin L42 e impressoras de bobina térmica com etiqueta de 104,1mm x 50,8mm,
+  // a folha DEVE ser estritamente paisagem (104.1mm de largura x 50.8mm de altura)
+  // sem qualquer rotação no pipeline de impressão, garantindo que o texto saia
+  // horizontal (legível de frente) ao longo dos 104,1mm.
   const isPortrait = config.orientation === 'portrait'
 
-  // Papel físico (@page):
+  // Papel físico (@page): 104,1mm de largura x 50,8mm de altura em paisagem
   const paperPhysicalWidthMm = isPortrait ? 50.8 : 104.1
   const paperPhysicalHeightMm = isPortrait ? 104.1 : 50.8
 
   const pageWidth = `${paperPhysicalWidthMm}mm`
   const pageHeight = `${paperPhysicalHeightMm}mm`
+
+  // Regra @page size canônica: '104.1mm 50.8mm' (ou com 'landscape' explícito para navegadores Chromium)
+  const pageSizeRule = isPortrait
+    ? `${pageWidth} ${pageHeight} portrait`
+    : `${pageWidth} ${pageHeight} landscape`
 
   // Área útil delimitada (98 x 49 mm em paisagem; 49 x 98 mm em retrato):
   const usableWidthMm = isPortrait ? 49.0 : 98.0
@@ -86,7 +95,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           }
         }
         @page {
-          size: ${pageWidth} ${pageHeight} !important;
+          size: ${pageSizeRule} !important;
           margin: 0 !important;
           padding: 0 !important;
         }

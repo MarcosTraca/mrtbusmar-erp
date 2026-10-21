@@ -9,7 +9,7 @@ export interface DefaultSizeConfig {
   label?: string
 }
 
-// Geometria padrão física da folha térmica e da área útil imprimível (v0.0.185)
+// Geometria padrão física da folha térmica e da área útil imprimível (v0.0.186)
 export const PHYSICAL_PAPER_WIDTH_MM = 104.1
 export const PHYSICAL_PAPER_HEIGHT_MM = 50.8
 export const USABLE_AREA_WIDTH_MM = 98.0
