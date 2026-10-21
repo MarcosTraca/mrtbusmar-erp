@@ -196,15 +196,15 @@ export default function Etiquetas() {
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [templateNameInput, setTemplateNameInput] = useState('')
-  const [templateDestinationInput, setTemplateDestinationInput] = useState<'geral' | 'financeiro'>(
-    'geral',
-  )
+  const [templateDestinationInput, setTemplateDestinationInput] = useState<
+    'geral' | 'financeiro' | 'vendas_producao'
+  >('geral')
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [loadingTemplates, setLoadingTemplates] = useState(false)
-  const [filterTemplateTab, setFilterTemplateTab] = useState<'todos' | 'geral' | 'financeiro'>(
-    'todos',
-  )
+  const [filterTemplateTab, setFilterTemplateTab] = useState<
+    'todos' | 'geral' | 'financeiro' | 'vendas_producao'
+  >('todos')
 
   // 6. Vinculação de Ordem de Serviço
   const [isOsModalOpen, setIsOsModalOpen] = useState(false)
@@ -902,10 +902,18 @@ export default function Etiquetas() {
     setActiveGuideY(null)
   }
 
-  // Salvar Arquivo (Template) no PocketBase com suporte a destinação Geral vs Financeiro (Solicitação 9)
-  const handleSaveTemplate = async (overrideDestination?: 'geral' | 'financeiro') => {
+  // Salvar Arquivo (Template) no PocketBase com suporte a Geral / Financeiro / Vendas e Produção
+  const handleSaveTemplate = async (
+    overrideDestination?: 'geral' | 'financeiro' | 'vendas_producao',
+  ) => {
     const targetName = templateNameInput.trim() || 'Nova Etiqueta'
     const targetDest = overrideDestination || templateDestinationInput || 'geral'
+    const destLabel =
+      targetDest === 'financeiro'
+        ? ' (Financeiro)'
+        : targetDest === 'vendas_producao'
+          ? ' (Vendas/Produção)'
+          : ''
     setSavingTemplate(true)
     try {
       if (activeTemplateId) {
@@ -920,7 +928,7 @@ export default function Etiquetas() {
         })
         toast({
           title: 'Arquivo atualizado com sucesso!',
-          description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
+          description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${destLabel}.`,
         })
       } else {
         // Verifica se já existe por nome para atualizar em vez de duplicar
@@ -939,7 +947,7 @@ export default function Etiquetas() {
           setActiveTemplateId(existingByName.id)
           toast({
             title: 'Arquivo atualizado com sucesso!',
-            description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
+            description: `O modelo "${targetName}" foi salvo em Arquivos Salvos${destLabel}.`,
           })
         } else {
           // Cria novo
@@ -954,7 +962,7 @@ export default function Etiquetas() {
           setActiveTemplateId(created.id)
           toast({
             title: 'Arquivo salvo com sucesso!',
-            description: `O modelo "${created.name}" foi gravado em Arquivos Salvos${targetDest === 'financeiro' ? ' (Financeiro)' : ''}.`,
+            description: `O modelo "${created.name}" foi gravado em Arquivos Salvos${destLabel}.`,
           })
         }
       }
@@ -973,24 +981,35 @@ export default function Etiquetas() {
   }
 
   // Abre diretamente o modal de salvar arquivo com destinação pré-definida
-  const handleOpenSaveModal = (destination: 'geral' | 'financeiro' = 'geral') => {
+  const handleOpenSaveModal = (
+    destination: 'geral' | 'financeiro' | 'vendas_producao' = 'geral',
+  ) => {
     setTemplateDestinationInput(destination)
     if (!templateNameInput.trim()) {
       const activeObj = activeTemplateId ? templates.find((t) => t.id === activeTemplateId) : null
       if (activeObj) {
         setTemplateNameInput(activeObj.name)
       } else {
-        setTemplateNameInput(
-          destination === 'financeiro' ? 'Etiqueta Financeiro MRT' : 'Nova Etiqueta',
-        )
+        const defaultName =
+          destination === 'financeiro'
+            ? 'Etiqueta Financeiro MRT'
+            : destination === 'vendas_producao'
+              ? 'Etiqueta OS MRT'
+              : 'Nova Etiqueta'
+        setTemplateNameInput(defaultName)
       }
     }
     setIsTemplateModalOpen(true)
   }
 
-  // Ação rápida: Salvar diretamente para o Financeiro (Solicitação 9)
+  // Ação rápida: Salvar diretamente para o Financeiro
   const handleDirectSaveFinanceiro = () => {
     handleOpenSaveModal('financeiro')
+  }
+
+  // Ação rápida: Salvar diretamente para Vendas / Produção (Ordens de Serviço)
+  const handleDirectSaveVendasProducao = () => {
+    handleOpenSaveModal('vendas_producao')
   }
 
   // Carregar Arquivo selecionado
@@ -1244,7 +1263,7 @@ export default function Etiquetas() {
             <span>Salvar Arquivo</span>
           </Button>
 
-          {/* SALVAR ARQUIVO FINANCEIRO (Solicitação 9) */}
+          {/* SALVAR ARQUIVO FINANCEIRO */}
           <Button
             type="button"
             onClick={handleDirectSaveFinanceiro}
@@ -1253,6 +1272,17 @@ export default function Etiquetas() {
           >
             <Landmark className="h-4 w-4 text-amber-300" />
             <span>Salvar p/ Financeiro</span>
+          </Button>
+
+          {/* SALVAR P/ VENDAS / PRODUÇÃO (Ordens de Serviço) */}
+          <Button
+            type="button"
+            onClick={handleDirectSaveVendasProducao}
+            className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-800 hover:from-blue-800 hover:to-indigo-900 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs"
+            title="Salvar modelo destinado à pasta Vendas/Produção (Ordens de Serviço)"
+          >
+            <ClipboardList className="h-4 w-4 text-blue-200" />
+            <span>Salvar p/ Vendas/Produção</span>
           </Button>
 
           {/* ARQ. SALVOS */}
@@ -2811,11 +2841,11 @@ export default function Etiquetas() {
             </DialogDescription>
           </DialogHeader>
 
-          {/* Salvar modelo atual com destinação Geral vs Financeiro (Solicitação 9) */}
+          {/* Salvar modelo atual com destinação Geral / Financeiro / Vendas/Produção */}
           <div className="space-y-2.5 p-3 rounded-xl bg-[#FAFCF9] border border-[#DCE8D6]">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-1">
               <Label className="text-xs font-semibold">Salvar Configuração Atual Como Modelo</Label>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setTemplateDestinationInput('geral')}
@@ -2838,6 +2868,17 @@ export default function Etiquetas() {
                 >
                   Financeiro
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTemplateDestinationInput('vendas_producao')}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                    templateDestinationInput === 'vendas_producao'
+                      ? 'bg-blue-700 text-white border-blue-700'
+                      : 'bg-white text-blue-700 border-blue-300'
+                  }`}
+                >
+                  Vendas/Produção
+                </button>
               </div>
             </div>
 
@@ -2855,7 +2896,9 @@ export default function Etiquetas() {
                 className={`h-9 px-4 rounded-xl text-white text-xs font-semibold shrink-0 ${
                   templateDestinationInput === 'financeiro'
                     ? 'bg-amber-700 hover:bg-amber-800'
-                    : 'bg-[#5B8C51] hover:bg-[#3F6B37]'
+                    : templateDestinationInput === 'vendas_producao'
+                      ? 'bg-blue-700 hover:bg-blue-800'
+                      : 'bg-[#5B8C51] hover:bg-[#3F6B37]'
                 }`}
               >
                 {savingTemplate ? (
@@ -2863,17 +2906,21 @@ export default function Etiquetas() {
                 ) : (
                   <Save className="h-4 w-4 mr-1" />
                 )}
-                {templateDestinationInput === 'financeiro' ? 'Salvar Financeiro' : 'Salvar'}
+                {templateDestinationInput === 'financeiro'
+                  ? 'Salvar Financeiro'
+                  : templateDestinationInput === 'vendas_producao'
+                    ? 'Salvar Vendas/Prod.'
+                    : 'Salvar'}
               </Button>
             </div>
           </div>
 
-          {/* Filtro de Abas dos Modelos: Todos / Geral / Financeiro */}
-          <div className="flex items-center justify-between pt-2">
+          {/* Filtro de Abas dos Modelos: Todos / Geral / Financeiro / Vendas/Produção */}
+          <div className="flex items-center justify-between pt-2 flex-wrap gap-1">
             <Label className="text-xs font-bold text-[#6E7A68] uppercase">
               Modelos Existentes ({templates.length})
             </Label>
-            <div className="flex items-center gap-1 text-[11px]">
+            <div className="flex items-center gap-1 text-[11px] flex-wrap">
               <button
                 type="button"
                 onClick={() => setFilterTemplateTab('todos')}
@@ -2906,6 +2953,17 @@ export default function Etiquetas() {
                 }`}
               >
                 Financeiro
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTemplateTab('vendas_producao')}
+                className={`px-2 py-0.5 rounded-lg font-semibold ${
+                  filterTemplateTab === 'vendas_producao'
+                    ? 'bg-blue-100 text-blue-800 font-bold'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                Vendas/Produção
               </button>
             </div>
           </div>
@@ -2940,6 +2998,11 @@ export default function Etiquetas() {
                           {tpl.destination === 'financeiro' && (
                             <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold shrink-0">
                               Financeiro
+                            </span>
+                          )}
+                          {tpl.destination === 'vendas_producao' && (
+                            <span className="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded font-bold shrink-0">
+                              Vendas/Produção
                             </span>
                           )}
                         </div>

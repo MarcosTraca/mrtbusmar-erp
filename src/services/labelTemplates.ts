@@ -46,13 +46,15 @@ export interface LabelConfig {
   copies: number
 }
 
+export type LabelDestination = 'geral' | 'financeiro' | 'vendas_producao'
+
 export interface LabelTemplateModel extends RecordModel {
   name: string
   width_mm: number
   height_mm: number
   elements: LabelElement[] | string
   config?: Partial<LabelConfig> | string
-  destination?: 'geral' | 'financeiro' // Destinação do modelo (ex: Financeiro)
+  destination?: LabelDestination // Destinação do modelo (ex: Geral, Financeiro, Vendas/Produção)
 }
 
 export async function getLabelTemplates(): Promise<LabelTemplateModel[]> {
@@ -72,7 +74,7 @@ export async function getLabelTemplates(): Promise<LabelTemplateModel[]> {
       parsedElements = rec.elements
     }
 
-    let parsedConfig: Partial<LabelConfig> & { destination?: 'geral' | 'financeiro' } = {}
+    let parsedConfig: Partial<LabelConfig> & { destination?: LabelDestination } = {}
     if (typeof rec.config === 'string') {
       try {
         parsedConfig = JSON.parse(rec.config) || {}
@@ -89,7 +91,7 @@ export async function getLabelTemplates(): Promise<LabelTemplateModel[]> {
       ...rec,
       elements: parsedElements,
       config: parsedConfig,
-      destination: resolvedDestination,
+      destination: resolvedDestination as LabelDestination,
     }
   })
 }
@@ -107,7 +109,7 @@ export async function getLabelTemplateById(id: string): Promise<LabelTemplateMod
     parsedElements = rec.elements
   }
 
-  let parsedConfig: Partial<LabelConfig> & { destination?: 'geral' | 'financeiro' } = {}
+  let parsedConfig: Partial<LabelConfig> & { destination?: LabelDestination } = {}
   if (typeof rec.config === 'string') {
     try {
       parsedConfig = JSON.parse(rec.config) || {}
@@ -124,7 +126,7 @@ export async function getLabelTemplateById(id: string): Promise<LabelTemplateMod
     ...rec,
     elements: parsedElements,
     config: parsedConfig,
-    destination: resolvedDestination,
+    destination: resolvedDestination as LabelDestination,
   }
 }
 
@@ -134,7 +136,7 @@ export async function createLabelTemplate(data: {
   height_mm: number
   elements: LabelElement[]
   config?: Partial<LabelConfig>
-  destination?: 'geral' | 'financeiro'
+  destination?: LabelDestination
 }): Promise<LabelTemplateModel> {
   // Nota: o schema da coleção label_templates tem name, width_mm, height_mm, elements, config.
   // Colocamos destination dentro de config para garantia total de persistência sem falha de schema no PocketBase.
@@ -163,7 +165,7 @@ export async function updateLabelTemplate(
     height_mm?: number
     elements?: LabelElement[]
     config?: Partial<LabelConfig>
-    destination?: 'geral' | 'financeiro'
+    destination?: LabelDestination
   },
 ): Promise<LabelTemplateModel> {
   const payload: Record<string, unknown> = {}

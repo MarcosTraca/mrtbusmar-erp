@@ -255,6 +255,13 @@
     font-size: 11pt !important;
   }
 
+  /* Quando imprimindo etiquetas térmicas via LabelPrintSheet, previne que estilos gerais de main interfiram */
+  body:has(.label-print-root) {
+    font-size: initial !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   .print\:block {
     display: block !important;
   }

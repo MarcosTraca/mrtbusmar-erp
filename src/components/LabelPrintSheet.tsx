@@ -41,43 +41,55 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             display: none !important;
           }
         }
+        @page {
+          size: ${pageWidth} ${pageHeight} !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
         @media print {
+          /* Reseta margens e paddings de raiz do navegador para eliminar recuo/offset vertical de 12mm */
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            outline: 0 !important;
+            width: ${pageWidth} !important;
+            height: ${pageHeight} !important;
+            min-height: 0 !important;
+            max-height: ${pageHeight} !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            transform: none !important;
+            font-size: 12pt !important;
+          }
           /* Oculta o app React inteiro (#root) que contém a página e o modal */
           #root {
             display: none !important;
           }
           /* Oculta qualquer elemento solto de tela */
-          header, aside, nav, footer, button, .print\\:hidden, [role="dialog"] {
+          header, aside, nav, footer, button, .print\\:hidden, [role="dialog"], [role="region"], [data-radix-portal] {
             display: none !important;
-          }
-          html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: ${pageWidth} !important;
-            height: ${pageHeight} !important;
-            background: #ffffff !important;
-            overflow: visible !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
           }
           /* .label-print-root fica como filho direto de document.body via Portal */
           .label-print-root {
-            position: static !important;
+            position: absolute !important;
             left: 0 !important;
             top: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
+            border: 0 !important;
+            outline: 0 !important;
             display: block !important;
             visibility: visible !important;
             background: #ffffff !important;
             width: ${pageWidth} !important;
+            box-sizing: border-box !important;
+            transform: none !important;
           }
           .label-print-root * {
             visibility: visible !important;
-          }
-          @page {
-            size: ${pageWidth} ${pageHeight};
-            margin: 0mm !important;
           }
           .label-print-page {
             page-break-after: always;
@@ -85,13 +97,18 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             page-break-inside: avoid;
             break-inside: avoid;
             margin: 0 !important;
-            padding: 0;
-            width: ${widthMm}mm;
-            height: ${heightMm}mm;
-            position: relative;
-            overflow: hidden;
+            padding: 0 !important;
+            width: ${pageWidth} !important;
+            height: ${pageHeight} !important;
+            min-width: ${pageWidth} !important;
+            max-width: ${pageWidth} !important;
+            min-height: ${pageHeight} !important;
+            max-height: ${pageHeight} !important;
+            position: relative !important;
+            overflow: hidden !important;
             background: #ffffff !important;
-            box-sizing: border-box;
+            box-sizing: border-box !important;
+            transform: none !important;
           }
           .label-print-page:last-child {
             page-break-after: auto;
@@ -106,8 +123,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             key={index}
             className="label-print-page"
             style={{
-              width: `${widthMm}mm`,
-              height: `${heightMm}mm`,
+              width: pageWidth,
+              height: pageHeight,
               paddingTop: `${config.marginTop_mm || 0}mm`,
               paddingBottom: `${config.marginBottom_mm || 0}mm`,
               paddingLeft: `${config.marginLeft_mm || 0}mm`,
@@ -126,6 +143,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                   width: `${el.width_mm}mm`,
                   height: `${el.height_mm}mm`,
                   transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                  boxSizing: 'border-box',
                 }}
               >
                 <LabelElementRenderer element={el} variables={variables} isPreview={false} />

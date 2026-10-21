@@ -53,6 +53,9 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const [copies, setCopies] = useState<number>(1)
+  const [filterTab, setFilterTab] = useState<'todos' | 'vendas_producao' | 'geral' | 'financeiro'>(
+    targetType === 'os' ? 'vendas_producao' : 'todos',
+  )
   const [orientation, setOrientation] = useState<'landscape' | 'portrait'>('landscape')
   const [loading, setLoading] = useState<boolean>(false)
   const [isPrinting, setIsPrinting] = useState<boolean>(false)
@@ -100,6 +103,16 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
         setTemplates(effectiveList)
 
+        // Ajusta a aba inicial com base no targetType e na existência de modelos na pasta
+        let initialTab: 'todos' | 'vendas_producao' | 'geral' | 'financeiro' = 'todos'
+        if (targetType === 'os') {
+          const hasVendasProd = effectiveList.some(
+            (t) => (t.destination || 'geral') === 'vendas_producao',
+          )
+          initialTab = hasVendasProd ? 'vendas_producao' : 'todos'
+        }
+        setFilterTab(initialTab)
+
         // Selecionar o mais relevante
         if (suggestedTemplateName) {
           const foundSuggested = effectiveList.find(
@@ -111,9 +124,18 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           }
         }
 
-        if (effectiveList.length > 0) {
-          setSelectedTemplateId(effectiveList[0].id)
-          const firstTpl = effectiveList[0]
+        // Se targetType === 'os', tenta priorizar um modelo da pasta 'vendas_producao'
+        const candidateList =
+          targetType === 'os'
+            ? [
+                ...effectiveList.filter((t) => (t.destination || 'geral') === 'vendas_producao'),
+                ...effectiveList.filter((t) => (t.destination || 'geral') !== 'vendas_producao'),
+              ]
+            : effectiveList
+
+        if (candidateList.length > 0) {
+          setSelectedTemplateId(candidateList[0].id)
+          const firstTpl = candidateList[0]
           const tplCfg = typeof firstTpl.config === 'object' ? firstTpl.config : {}
           if (tplCfg?.orientation) {
             setOrientation(tplCfg.orientation)
@@ -134,7 +156,13 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     }
   }, [isOpen, targetType, suggestedTemplateName])
 
-  // Template selecionado
+  // Lista de templates filtrada pela aba selecionada no modal
+  const filteredTemplates = useMemo(() => {
+    if (filterTab === 'todos') return templates
+    return templates.filter((t) => (t.destination || 'geral') === filterTab)
+  }, [templates, filterTab])
+
+  // Template selecionado (pode ser qualquer um carregado, mesmo se mudar a aba)
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId)
 
   // Configuração para impressão
@@ -260,48 +288,117 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
             </div>
           ) : (
             <div className="space-y-4 py-1">
-              {/* Seleção do Modelo Salvo */}
+              {/* Seleção do Modelo Salvo com Filtro de Pastas */}
               <div>
-                <Label className="text-xs font-bold text-[#22301E] uppercase tracking-wider block mb-2">
-                  1. Selecione o Modelo de Etiqueta Salvo
-                </Label>
+                <div className="flex items-center justify-between flex-wrap gap-1 mb-2">
+                  <Label className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                    1. Selecione o Modelo de Etiqueta Salvo
+                  </Label>
+                  {/* Abas de filtro: Todos / Vendas/Produção / Geral / Financeiro */}
+                  <div className="flex items-center gap-1 text-[11px] flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setFilterTab('todos')}
+                      className={`px-2 py-0.5 rounded-lg font-semibold transition-colors ${
+                        filterTab === 'todos'
+                          ? 'bg-[#EDF4E9] text-[#2D5A27]'
+                          : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterTab('vendas_producao')}
+                      className={`px-2 py-0.5 rounded-lg font-semibold transition-colors ${
+                        filterTab === 'vendas_producao'
+                          ? 'bg-blue-100 text-blue-800 font-bold'
+                          : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Vendas/Produção
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterTab('geral')}
+                      className={`px-2 py-0.5 rounded-lg font-semibold transition-colors ${
+                        filterTab === 'geral'
+                          ? 'bg-[#EDF4E9] text-[#2D5A27]'
+                          : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Geral
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterTab('financeiro')}
+                      className={`px-2 py-0.5 rounded-lg font-semibold transition-colors ${
+                        filterTab === 'financeiro'
+                          ? 'bg-amber-100 text-amber-800 font-bold'
+                          : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Financeiro
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-40 overflow-y-auto p-1">
-                  {templates.map((tpl) => {
-                    const isSelected = tpl.id === selectedTemplateId
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setSelectedTemplateId(tpl.id)}
-                        className={`p-3 rounded-2xl text-left border transition-all flex items-start gap-2.5 ${
-                          isSelected
-                            ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27] font-semibold shadow-xs'
-                            : 'bg-[#FAFCF9] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
-                        }`}
-                      >
-                        <div
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
+                  {filteredTemplates.length === 0 ? (
+                    <div className="sm:col-span-2 py-4 text-center text-xs text-gray-500 bg-[#FAFCF9] border border-dashed border-[#DCE8D6] rounded-2xl">
+                      Nenhum modelo salvo nesta pasta.
+                    </div>
+                  ) : (
+                    filteredTemplates.map((tpl) => {
+                      const isSelected = tpl.id === selectedTemplateId
+                      const dest = tpl.destination || 'geral'
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => setSelectedTemplateId(tpl.id)}
+                          className={`p-3 rounded-2xl text-left border transition-all flex items-start gap-2.5 ${
                             isSelected
-                              ? 'bg-[#2D5A27] text-white'
-                              : 'bg-white text-[#6E7A68] border border-[#DCE8D6]'
+                              ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#2D5A27] font-semibold shadow-xs'
+                              : 'bg-[#FAFCF9] border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
                           }`}
                         >
-                          {isSelected ? (
-                            <Check className="h-4 w-4" />
-                          ) : (
-                            <Tag className="h-3.5 w-3.5" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold truncate">{tpl.name}</div>
-                          <div className="text-[11px] text-[#6E7A68] mt-0.5">
-                            {tpl.width_mm} × {tpl.height_mm} mm ·{' '}
-                            {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
+                          <div
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
+                              isSelected
+                                ? 'bg-[#2D5A27] text-white'
+                                : 'bg-white text-[#6E7A68] border border-[#DCE8D6]'
+                            }`}
+                          >
+                            {isSelected ? (
+                              <Check className="h-4 w-4" />
+                            ) : (
+                              <Tag className="h-3.5 w-3.5" />
+                            )}
                           </div>
-                        </div>
-                      </button>
-                    )
-                  })}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold truncate flex items-center gap-1">
+                              <span className="truncate">{tpl.name}</span>
+                              {dest === 'vendas_producao' && (
+                                <span className="text-[9px] bg-blue-100 text-blue-800 px-1 py-0.2 rounded font-bold shrink-0">
+                                  Vendas/Prod.
+                                </span>
+                              )}
+                              {dest === 'financeiro' && (
+                                <span className="text-[9px] bg-amber-100 text-amber-800 px-1 py-0.2 rounded font-bold shrink-0">
+                                  Financeiro
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#6E7A68] mt-0.5">
+                              {tpl.width_mm} × {tpl.height_mm} mm ·{' '}
+                              {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })
+                  )}
                 </div>
               </div>
 
