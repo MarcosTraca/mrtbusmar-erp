@@ -34,45 +34,47 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Largura e altura em mm configuradas no modelo/editor (padrão 97 x 50 mm Elgin L42)
-  const rawWidthMm = config.width_mm || 97
-  const rawHeightMm = config.height_mm || 50
+  // Geometria física da folha térmica definida pelo usuário (v0.0.185):
+  // Papel físico: 104,1 mm x 50,8 mm.
+  // Área útil imprimível de dados: 98,0 mm x 49,0 mm.
+  // Margens da etiqueta zeradas na folha @page.
+  const isPortrait = config.orientation === 'portrait'
 
-  // Se o usuário selecionou orientação 'portrait' (retrato), a página deve ter width <= height.
-  // Se selecionou 'landscape' (paisagem), a página deve ter width >= height.
-  // Caso não informado, respeita a proporção natural das medidas (rawWidthMm vs rawHeightMm).
-  let effectiveWidthMm = rawWidthMm
-  let effectiveHeightMm = rawHeightMm
+  // Papel físico (@page):
+  const paperPhysicalWidthMm = isPortrait ? 50.8 : 104.1
+  const paperPhysicalHeightMm = isPortrait ? 104.1 : 50.8
 
-  if (config.orientation === 'portrait') {
-    // Retrato: largura menor que altura
-    const minDim = Math.min(rawWidthMm, rawHeightMm)
-    const maxDim = Math.max(rawWidthMm, rawHeightMm)
-    effectiveWidthMm = minDim
-    effectiveHeightMm = maxDim
-  } else if (config.orientation === 'landscape') {
-    // Paisagem: largura maior que altura
-    const minDim = Math.min(rawWidthMm, rawHeightMm)
-    const maxDim = Math.max(rawWidthMm, rawHeightMm)
-    effectiveWidthMm = maxDim
-    effectiveHeightMm = minDim
-  }
+  const pageWidth = `${paperPhysicalWidthMm}mm`
+  const pageHeight = `${paperPhysicalHeightMm}mm`
 
-  // A dimensão física da folha térmica e da página @page:
-  // Corresponde 1:1 à orientação e tamanho configurados, sem rotação CSS adicional
-  const pageWidth = `${effectiveWidthMm}mm`
-  const pageHeight = `${effectiveHeightMm}mm`
+  // Área útil delimitada (98 x 49 mm em paisagem; 49 x 98 mm em retrato):
+  const usableWidthMm = isPortrait ? 49.0 : 98.0
+  const usableHeightMm = isPortrait ? 98.0 : 49.0
+
+  // Largura e altura do canvas configuradas no modelo/editor:
+  const rawModelWidth = config.width_mm || usableWidthMm
+  const rawModelHeight = config.height_mm || usableHeightMm
 
   // Fator de escala do renderizador para impressão:
   // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
-  // Usamos exatamente a mesma escala para garantir fidelidade 1:1 com o canvas do editor.
-  // Na impressora térmica Elgin L42, o driver/spooler aplica um fator de ~0,67 (33mm vira 22mm e fonte 10 vira 2mm).
-  // Aplicamos a compensação exata de 1.5x (33 / 22 = 1.5) para que o que está no editor com X mm
-  // saia exatamente com X mm na régua física (escala 1:1 real), e fonte 10 renderize ~3mm de altura.
-  // Além disso, aplicamos o deslocamento padrão de 2,5mm para a direita (margem esquerda).
+  // Mantemos a compensação de escala já calibrada na v0.0.184 (PRINT_SCALE_FACTOR 1.5):
+  // fonte 10 = ~3mm impressos; 33mm = 33mm real.
   const printScale = 3.78
-  const PRINT_SCALE_FACTOR = 1.5 // 33mm / 22mm = 1.5x para escala 1:1 real
-  const PRINT_OFFSET_X_MM = 2.5 // Deslocamento de 2.5mm à direita
+  const PRINT_SCALE_FACTOR = 1.5
+
+  // Enquadramento automático para que todo o conteúdo do editor caiba estritamente
+  // dentro da área útil de 98mm x 49mm, sem cortar nada.
+  // Se o modelo tiver dimensões maiores ou menores que 98x49, calcula a escala de ajuste necessária:
+  const fitScale = Math.min(
+    1.0,
+    usableWidthMm / Math.max(1, rawModelWidth),
+    usableHeightMm / Math.max(1, rawModelHeight),
+  )
+
+  // Margem da etiqueta zerada: o conteúdo é centralizado/posicionado dentro do papel físico
+  // respeitando a área útil de 98x49 mm (com folga nas bordas físicas da folha de 104,1 x 50,8 mm):
+  const physicalOffsetX = Math.max(0, (paperPhysicalWidthMm - usableWidthMm) / 2)
+  const physicalOffsetY = Math.max(0, (paperPhysicalHeightMm - usableHeightMm) / 2)
 
   const content = (
     <>
@@ -187,15 +189,19 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                 transformOrigin: 'top left',
               }}
             >
-              {/* Deslocamento de 2.5mm para a direita (margem esquerda do conteúdo impresso) */}
+              {/* Posicionamento estrito dentro da área útil de 98x49mm, com margens da etiqueta zeradas */}
               <div
-                className="label-print-offset-wrapper"
+                className="label-print-usable-area"
                 style={{
                   position: 'absolute',
-                  left: `${PRINT_OFFSET_X_MM + (config.marginLeft_mm || 0)}mm`,
-                  top: `${config.marginTop_mm || 0}mm`,
-                  width: pageWidth,
-                  height: pageHeight,
+                  left: `${physicalOffsetX + (config.marginLeft_mm || 0)}mm`,
+                  top: `${physicalOffsetY + (config.marginTop_mm || 0)}mm`,
+                  width: `${usableWidthMm}mm`,
+                  height: `${usableHeightMm}mm`,
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
+                  transform: fitScale !== 1.0 ? `scale(${fitScale})` : undefined,
+                  transformOrigin: 'top left',
                 }}
               >
                 {elements.map((el) => (
@@ -221,7 +227,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                   </div>
                 ))}
               </div>
-            </div>
+            </div>{' '}
           </div>
         ))}
       </div>

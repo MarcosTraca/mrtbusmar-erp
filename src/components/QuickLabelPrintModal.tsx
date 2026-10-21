@@ -24,6 +24,7 @@ import {
   getDefaultLabelSize,
   getDefaultTemplateForDestination,
   normalizeLabelVariables,
+  buildStructuredOSElements,
 } from '@/lib/labelUtils'
 
 export interface QuickLabelItemOption {
@@ -220,37 +221,34 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId)
 
   // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
+  // v0.0.185: Área útil imprimível de 98 x 49 mm na folha de 104,1 x 50,8 mm com margens zeradas
   const activeConfig: LabelConfig = {
-    width_mm: activeTemplate?.width_mm || 100,
-    height_mm: activeTemplate?.height_mm || 50,
-    marginTop_mm:
-      typeof activeTemplate?.config === 'object' &&
-      activeTemplate.config?.marginTop_mm !== undefined
-        ? Number(activeTemplate.config.marginTop_mm)
-        : 0,
-    marginBottom_mm:
-      typeof activeTemplate?.config === 'object' &&
-      activeTemplate.config?.marginBottom_mm !== undefined
-        ? Number(activeTemplate.config.marginBottom_mm)
-        : 0,
-    marginLeft_mm:
-      typeof activeTemplate?.config === 'object' &&
-      activeTemplate.config?.marginLeft_mm !== undefined
-        ? Number(activeTemplate.config.marginLeft_mm)
-        : 0,
-    marginRight_mm:
-      typeof activeTemplate?.config === 'object' &&
-      activeTemplate.config?.marginRight_mm !== undefined
-        ? Number(activeTemplate.config.marginRight_mm)
-        : 0,
+    width_mm: targetType === 'os' ? 98 : activeTemplate?.width_mm || 98,
+    height_mm: targetType === 'os' ? 49 : activeTemplate?.height_mm || 49,
+    marginTop_mm: 0,
+    marginBottom_mm: 0,
+    marginLeft_mm: 0,
+    marginRight_mm: 0,
     rotation: orientation === 'portrait' ? 90 : 0,
     orientation,
     copies: targetType === 'os' ? 1 : Math.max(1, Number(copies) || 1),
   }
 
-  const activeElements: LabelElement[] = Array.isArray(activeTemplate?.elements)
+  const rawElements: LabelElement[] = Array.isArray(activeTemplate?.elements)
     ? (activeTemplate!.elements as LabelElement[])
     : []
+
+  // Para etiquetas de Ordem de Serviço (targetType === 'os'):
+  // Garante que QUALQUER modelo salvo, ao receber os dados da OS, apresente
+  // o cabeçalho no topo (logo/razão social) e as informações completas da OS
+  // logo abaixo (nº OS, data, cliente, vendedor, proposta, OC/PC, código, descrição, quantidade)
+  // de forma compacta e 100% legível na área útil 98 x 49 mm.
+  const activeElements: LabelElement[] = useMemo(() => {
+    if (targetType === 'os') {
+      return buildStructuredOSElements(rawElements, 98, 49)
+    }
+    return rawElements
+  }, [targetType, rawElements])
 
   // Lista de variáveis expandida por etiqueta a ser impressa, respeitando a quantidade individual de cada item
   // e injetando as variáveis sequenciais {sequencial} e {sequencial_total}

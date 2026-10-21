@@ -9,6 +9,12 @@ export interface DefaultSizeConfig {
   label?: string
 }
 
+// Geometria padrão física da folha térmica e da área útil imprimível (v0.0.185)
+export const PHYSICAL_PAPER_WIDTH_MM = 104.1
+export const PHYSICAL_PAPER_HEIGHT_MM = 50.8
+export const USABLE_AREA_WIDTH_MM = 98.0
+export const USABLE_AREA_HEIGHT_MM = 49.0
+
 export function getDefaultLabelSize(): DefaultSizeConfig {
   try {
     const raw = localStorage.getItem(STORAGE_DEFAULT_LABEL_SIZE_KEY)
@@ -21,7 +27,7 @@ export function getDefaultLabelSize(): DefaultSizeConfig {
   } catch {
     /* ignore */
   }
-  return { width: 97, height: 50, label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)' }
+  return { width: 98, height: 49, label: '98 x 49 mm (Área útil / Papel 104,1 x 50,8 mm)' }
 }
 
 export function setDefaultLabelSize(size: DefaultSizeConfig): void {
@@ -233,4 +239,219 @@ export function resolveLabelContent(
     // Na impressão, se a tag não existir na lista, limpa para não sair {tag} feio no papel
     return ''
   })
+}
+
+/**
+ * Adequa os elementos de qualquer modelo para Ordem de Serviço na área útil 98 x 49 mm:
+ * Mantém o cabeçalho no topo (logo / razão social) e dispõe as informações completas da OS
+ * logo abaixo do cabeçalho de forma limpa, compacta e legível (nº OS, data, cliente, vendedor,
+ * proposta, OC/PC, código, descrição da peça e quantidade).
+ */
+export function buildStructuredOSElements(
+  baseElements: any[] = [],
+  _widthMm: number = 98,
+  _heightMm: number = 49,
+): any[] {
+  // Identifica elementos de cabeçalho existentes (logo, imagem, nome da empresa no topo)
+  const existingHeader = (baseElements || []).filter((el) => {
+    if (!el) return false
+    const y = Number(el.y_mm) || 0
+    if (y > 11) return false
+    if (el.type === 'image') return true
+    const txt = String(el.content || '').toLowerCase()
+    return (
+      txt.includes('busmar') ||
+      txt.includes('mrt') ||
+      txt.includes('{razao_social}') ||
+      txt.includes('{empresa}') ||
+      el.type === 'rectangle'
+    )
+  })
+
+  const result: any[] = []
+
+  if (existingHeader.length > 0) {
+    // Preserva o cabeçalho original contido na faixa do topo (0 a 10 mm)
+    existingHeader.forEach((hEl, idx) => {
+      result.push({
+        ...hEl,
+        id: hEl.id || `os_header_${idx}`,
+        y_mm: Math.min(Number(hEl.y_mm) || 1, 2),
+        height_mm: Math.min(Number(hEl.height_mm) || 7, 8.5),
+      })
+    })
+  } else {
+    // Cabeçalho padrão conciso: Logo / Nome da Empresa MRT Busmar
+    result.push({
+      id: 'os_head_title',
+      type: 'text',
+      x_mm: 1.5,
+      y_mm: 1.2,
+      width_mm: 95,
+      height_mm: 4.5,
+      content: 'MRT BUSMAR — INDÚSTRIA E COMÉRCIO',
+      fontSize: 9,
+      fontFamily: 'Arial',
+      fontWeight: 'bold',
+      textAlign: 'left',
+      color: '#1E291B',
+    })
+    result.push({
+      id: 'os_head_sub',
+      type: 'text',
+      x_mm: 1.5,
+      y_mm: 5.6,
+      width_mm: 95,
+      height_mm: 3.2,
+      content: 'SOLUÇÕES EM CORTE E DOBRA DE METAIS',
+      fontSize: 7,
+      fontFamily: 'Arial',
+      fontWeight: 'normal',
+      textAlign: 'left',
+      color: '#556350',
+    })
+  }
+
+  // Linha divisória logo abaixo do cabeçalho
+  result.push({
+    id: 'os_head_divider',
+    type: 'rectangle',
+    x_mm: 1.5,
+    y_mm: 9.2,
+    width_mm: 95,
+    height_mm: 0.3,
+    fillColor: '#2D5A27',
+    borderColor: '#2D5A27',
+    borderWidth_mm: 0.3,
+    borderStyle: 'solid',
+  })
+
+  // Bloco de Informações da OS estruturado abaixo do cabeçalho (y: 10.2mm até 48.5mm)
+  // Linha 1: Nº da OS + Data + Sequencial da Peça
+  result.push({
+    id: 'os_info_row1',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 10.2,
+    width_mm: 95,
+    height_mm: 4.8,
+    content: 'OS Nº: {os_numero}    DATA: {data}    VOL: {sequencial_total}',
+    fontSize: 9,
+    fontFamily: 'Arial',
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#0F172A',
+  })
+
+  // Linha 2: Cliente / Razão Social
+  result.push({
+    id: 'os_info_row2',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 15.4,
+    width_mm: 95,
+    height_mm: 4.8,
+    content: 'CLIENTE: {cliente}',
+    fontSize: 8.5,
+    fontFamily: 'Arial',
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#1E293B',
+  })
+
+  // Linha 3: Vendedor + Proposta (PS)
+  result.push({
+    id: 'os_info_row3',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 20.6,
+    width_mm: 95,
+    height_mm: 4.5,
+    content: 'VENDEDOR: {vendedor}    |    PROPOSTA: {proposta}',
+    fontSize: 8,
+    fontFamily: 'Arial',
+    fontWeight: 'normal',
+    textAlign: 'left',
+    color: '#334155',
+  })
+
+  // Linha 4: Pedido de Compra (OC/PC) + Código da Peça
+  result.push({
+    id: 'os_info_row4',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 25.5,
+    width_mm: 95,
+    height_mm: 4.5,
+    content: 'OC / PEDIDO: {oc}    |    CÓDIGO: {codigo}',
+    fontSize: 8,
+    fontFamily: 'Arial',
+    fontWeight: 'normal',
+    textAlign: 'left',
+    color: '#334155',
+  })
+
+  // Linha 5: Descrição da Peça / Serviço
+  result.push({
+    id: 'os_info_row5',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 30.4,
+    width_mm: 95,
+    height_mm: 5.6,
+    content: 'PEÇA: {descricao_peca}',
+    fontSize: 8.5,
+    fontFamily: 'Arial',
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#0F172A',
+  })
+
+  // Linha 6: Quantidade de Peças em destaque
+  result.push({
+    id: 'os_info_row6',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 36.4,
+    width_mm: 48,
+    height_mm: 5.5,
+    content: 'QUANTIDADE: {qt_pecas}',
+    fontSize: 9.5,
+    fontFamily: 'Arial',
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#15803D',
+  })
+
+  // Código de barras CODE128 compacto ao lado da quantidade
+  result.push({
+    id: 'os_info_barcode',
+    type: 'barcode',
+    x_mm: 51,
+    y_mm: 36.2,
+    width_mm: 45.5,
+    height_mm: 11.5,
+    content: '{codigo}',
+    barcodeFormat: 'CODE128',
+    displayValue: true,
+    fontSize: 7.5,
+  })
+
+  // Linha 7: Local de Entrega / Endereço da Obra
+  result.push({
+    id: 'os_info_row7',
+    type: 'text',
+    x_mm: 1.5,
+    y_mm: 42.4,
+    width_mm: 48,
+    height_mm: 5.2,
+    content: 'LOCAL: {endereco_obra}',
+    fontSize: 7.5,
+    fontFamily: 'Arial',
+    fontWeight: 'normal',
+    textAlign: 'left',
+    color: '#475569',
+  })
+
+  return result
 }

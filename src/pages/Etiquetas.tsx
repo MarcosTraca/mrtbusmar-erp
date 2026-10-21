@@ -117,6 +117,8 @@ interface PresetItem {
 }
 
 const DEFAULT_PRESETS: PresetItem[] = [
+  { label: '98 x 49 mm (Área útil / Papel 104,1 x 50,8 mm)', width: 98, height: 49 },
+  { label: '104,1 x 50,8 mm (Papel Físico)', width: 104.1, height: 50.8 },
   { label: '50 x 30 mm', width: 50, height: 30 },
   { label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)', width: 97, height: 50 },
   { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
@@ -303,8 +305,8 @@ export default function Etiquetas() {
   })
   const [isNewPresetDialogOpen, setIsNewPresetDialogOpen] = useState(false)
   const [newPresetName, setNewPresetName] = useState('')
-  const [newPresetWidth, setNewPresetWidth] = useState(97)
-  const [newPresetHeight, setNewPresetHeight] = useState(50)
+  const [newPresetWidth, setNewPresetWidth] = useState(98)
+  const [newPresetHeight, setNewPresetHeight] = useState(49)
   const [newPresetSetAsDefault, setNewPresetSetAsDefault] = useState(false)
 
   // Salvar presets customizados no localStorage

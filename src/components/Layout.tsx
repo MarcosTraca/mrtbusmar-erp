@@ -297,6 +297,7 @@ export default function Layout() {
   const isEtiquetasPage = location.pathname.startsWith('/etiquetas')
   const isMovimentacoesPage = location.pathname.startsWith('/movimentacoes')
   const isWebdeskPage = location.pathname.startsWith('/webdesk')
+  const isColaboradoresPage = location.pathname.startsWith('/colaboradores')
 
   const hideGlobalHeaderActions =
     isClienteFormPage ||
@@ -308,7 +309,8 @@ export default function Layout() {
     isItensPage ||
     isEtiquetasPage ||
     isMovimentacoesPage ||
-    isWebdeskPage
+    isWebdeskPage ||
+    isColaboradoresPage
 
   const { layoutStyle } = useTheme()
   const isTopNav = layoutStyle === 'top-navigation'
