@@ -59,10 +59,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       return
     }
 
-    rasterizeLabelBatch(elements, printPagesVars, config, {
-      usableWidthMm: 98.0,
-      usableHeightMm: 49.0,
-    })
+    rasterizeLabelBatch(elements, printPagesVars, config)
       .then((images) => {
         if (!isCancelled) {
           setRenderedImages(images)
@@ -75,7 +72,14 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     return () => {
       isCancelled = true
     }
-  }, [elements, printPagesVars.length, JSON.stringify(printPagesVars), config.orientation])
+  }, [
+    elements,
+    printPagesVars.length,
+    JSON.stringify(printPagesVars),
+    config.orientation,
+    config.marginLeft_mm,
+    config.marginTop_mm,
+  ])
 
   const content = (
     <>
@@ -92,7 +96,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           padding: 0mm !important;
         }
         @media print {
-          /* Reseta margens e paddings de raiz do navegador para eliminar qualquer recuo */
+          /* Reseta margens e paddings de raiz do navegador para eliminar qualquer recuo e manter escala 1:1 exata */
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -100,9 +104,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             outline: 0 !important;
             width: ${pageWidth} !important;
             height: ${pageHeight} !important;
+            min-width: ${pageWidth} !important;
+            max-width: ${pageWidth} !important;
             min-height: ${pageHeight} !important;
+            max-height: ${pageHeight} !important;
             background: #ffffff !important;
-            overflow: visible !important;
+            overflow: hidden !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             transform: none !important;
@@ -117,7 +124,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           }
           /* .label-print-root fica como filho direto de document.body via Portal */
           .label-print-root {
-            position: relative !important;
+            position: absolute !important;
             left: 0 !important;
             top: 0 !important;
             margin: 0 !important;
@@ -128,6 +135,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             visibility: visible !important;
             background: #ffffff !important;
             width: ${pageWidth} !important;
+            min-width: ${pageWidth} !important;
+            max-width: ${pageWidth} !important;
             box-sizing: border-box !important;
             transform: none !important;
           }
@@ -141,6 +150,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             break-inside: avoid;
             margin: 0 !important;
             padding: 0 !important;
+            border: 0 !important;
+            outline: 0 !important;
             width: ${pageWidth} !important;
             height: ${pageHeight} !important;
             min-width: ${pageWidth} !important;
@@ -157,12 +168,15 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             page-break-after: auto;
             break-after: auto;
           }
+          /* Imagem com dimensões estritamente fixas em mm (sem width 100% ou max-width que permita reescala) */
           .label-print-bitmap {
             display: block !important;
             width: ${pageWidth} !important;
             height: ${pageHeight} !important;
-            max-width: 100% !important;
-            max-height: 100% !important;
+            min-width: ${pageWidth} !important;
+            max-width: ${pageWidth} !important;
+            min-height: ${pageHeight} !important;
+            max-height: ${pageHeight} !important;
             margin: 0 !important;
             padding: 0 !important;
             border: 0 !important;
@@ -170,6 +184,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             object-fit: fill !important;
             image-rendering: -webkit-optimize-contrast !important;
             image-rendering: crisp-edges !important;
+            transform: none !important;
           }
         }
       `}</style>
@@ -182,6 +197,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             style={{
               width: pageWidth,
               height: pageHeight,
+              minWidth: pageWidth,
+              maxWidth: pageWidth,
+              minHeight: pageHeight,
+              maxHeight: pageHeight,
               margin: 0,
               padding: 0,
               position: 'relative',
@@ -198,6 +217,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               style={{
                 width: pageWidth,
                 height: pageHeight,
+                minWidth: pageWidth,
+                maxWidth: pageWidth,
+                minHeight: pageHeight,
+                maxHeight: pageHeight,
                 display: 'block',
                 margin: 0,
                 padding: 0,

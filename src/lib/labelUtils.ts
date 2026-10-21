@@ -79,12 +79,7 @@ export function normalizeLabelVariables(
 
   // 1. Cliente / Razão Social
   const clientVal =
-    norm.cliente ||
-    norm.razao_social ||
-    norm.nome_cliente ||
-    norm.empresa ||
-    norm.client ||
-    'MRT Busmar Indústria'
+    norm.cliente || norm.razao_social || norm.nome_cliente || norm.empresa || norm.client || ''
   norm.cliente = clientVal
   norm.razao_social = clientVal
   norm.nome_cliente = clientVal
@@ -99,7 +94,7 @@ export function normalizeLabelVariables(
     norm.numero ||
     norm.ordem_servico ||
     norm.so_number ||
-    '01/2026'
+    ''
   norm.os_numero = osVal
   norm.os = osVal
   norm.numero_os = osVal
@@ -119,14 +114,13 @@ export function normalizeLabelVariables(
   norm.data_os = dataVal
 
   // 4. Vendedor / Responsável
-  const vendVal = norm.vendedor || norm.responsavel || norm.vendedor_nome || 'Marcos Traça'
+  const vendVal = norm.vendedor || norm.responsavel || norm.vendedor_nome || ''
   norm.vendedor = vendVal
   norm.responsavel = vendVal
   norm.vendedor_nome = vendVal
 
   // 5. Proposta
-  const propVal =
-    norm.proposta || norm.numero_proposta || norm.proposta_numero || norm.ps || 'PS nº 1/26'
+  const propVal = norm.proposta || norm.numero_proposta || norm.proposta_numero || norm.ps || ''
   norm.proposta = propVal
   norm.numero_proposta = propVal
   norm.proposta_numero = propVal
@@ -141,8 +135,7 @@ export function normalizeLabelVariables(
   norm.pedido_compra = ocVal
 
   // 7. Código da Peça / Produto
-  const codVal =
-    norm.codigo || norm.cod || norm.ref || norm.codigo_peca || norm.codigo_item || 'PRD-00142'
+  const codVal = norm.codigo || norm.cod || norm.ref || norm.codigo_peca || norm.codigo_item || ''
   norm.codigo = codVal
   norm.cod = codVal
   norm.ref = codVal
@@ -157,7 +150,8 @@ export function normalizeLabelVariables(
     norm.servico ||
     norm.item ||
     norm.produto ||
-    'Serviço de corte e dobra'
+    norm.descricao_do_item ||
+    ''
   norm.descricao_peca = descVal
   norm.descricao = descVal
   norm.peca = descVal
@@ -167,7 +161,7 @@ export function normalizeLabelVariables(
 
   // 9. Quantidade de Peças
   const qtVal =
-    norm.qt_pecas || norm.quantidade || norm.qtd || norm.qtde || norm.pecas || norm.qt || '10 UND'
+    norm.qt_pecas || norm.quantidade || norm.qtd || norm.qtde || norm.pecas || norm.qt || ''
   norm.qt_pecas = qtVal
   norm.quantidade = qtVal
   norm.qtd = qtVal
@@ -188,30 +182,30 @@ export function normalizeLabelVariables(
     norm.local_entrega ||
     norm.rua ||
     norm.logradouro ||
-    'Rua Maba, 381 - Parada de Lucas'
+    ''
   norm.endereco = endVal
   norm.endereco_obra = endVal
   norm.local = endVal
   norm.rua = endVal
   norm.logradouro = endVal
 
-  const endCompletoVal = norm.endereco_completo || `${endVal} - Rio de Janeiro/RJ - CEP 21041-070`
+  const endCompletoVal = norm.endereco_completo || endVal
   norm.endereco_completo = endCompletoVal
 
   // 12. WhatsApp e Telefone de Contato da Empresa
-  const whatsVal = norm.whatsapp || norm.whats || norm.zap || norm.celular || '(21) 97993-0116'
+  const whatsVal = norm.whatsapp || norm.whats || norm.zap || norm.celular || ''
   norm.whatsapp = whatsVal
   norm.whats = whatsVal
   norm.zap = whatsVal
   norm.celular = whatsVal
 
-  const telVal = norm.telefone || norm.fone || norm.tel || '(21) 3452-8770'
+  const telVal = norm.telefone || norm.fone || norm.tel || ''
   norm.telefone = telVal
   norm.fone = telVal
   norm.tel = telVal
 
   // 13. Solicitante
-  const solVal = norm.solicitante || norm.contato || 'Comercial'
+  const solVal = norm.solicitante || norm.contato || ''
   norm.solicitante = solVal
   norm.contato = solVal
 
@@ -255,11 +249,12 @@ export function resolveLabelContent(
     if (normVars[key] !== undefined && normVars[key] !== null) {
       return normVars[key]
     }
-    // Se estiver em modo preview e não houver variável conhecida, mantém para o usuário ver a tag
+    // Se a variável estiver definida no mapa (mesmo vazia ou com valor padrão), foi tratada
+    // Se não encontrada e estiver em modo preview, mantém a tag legível;
+    // se for impressão de tag não reconhecida, retorna vazio para não sujar o papel.
     if (isPreview) {
       return match
     }
-    // Na impressão, se a tag não existir na lista, limpa para não sair {tag} feio no papel
     return ''
   })
 }

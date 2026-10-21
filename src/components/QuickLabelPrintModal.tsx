@@ -258,14 +258,14 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     ? (activeTemplate!.elements as LabelElement[])
     : []
 
-  // Para etiquetas de Ordem de Serviço (targetType === 'os'):
-  // Garante que QUALQUER modelo salvo, ao receber os dados da OS, apresente
-  // o cabeçalho no topo (logo/razão social) e as informações completas da OS
-  // logo abaixo (nº OS, data, cliente, vendedor, proposta, OC/PC, código, descrição, quantidade)
-  // de forma compacta e 100% legível na área útil 98 x 49 mm.
+  // v0.0.195: Usa os elementos reais do modelo salvo pelo usuário com total fidelidade.
+  // Se o modelo estiver completamente vazio (0 elementos), aí sim aplica o fallback estruturado.
   const activeElements: LabelElement[] = useMemo(() => {
     if (targetType === 'os') {
-      return buildStructuredOSElements(rawElements, 98, 49)
+      if (rawElements && rawElements.length > 0) {
+        return rawElements
+      }
+      return buildStructuredOSElements([], 98, 49)
     }
     return rawElements
   }, [targetType, rawElements])
@@ -361,15 +361,15 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     return normalizeLabelVariables(rawVars)
   }, [itemsVariablesList, defaultVariables])
 
-  // Acionar impressão direta
+  // Acionar impressão direta: aguarda renderização completa do canvas e imagens no Portal
   const handlePrint = () => {
     if (!activeTemplate) return
     setIsPrinting(true)
-    // Aguardar tempo hábil para rasterização do Canvas no Portal
+    // Tempo seguro para carregar imagens, fontes e desenhar o canvas em alta definição
     setTimeout(() => {
       window.print()
       setIsPrinting(false)
-    }, 400)
+    }, 600)
   }
   const selectedCount =
     targetType === 'os' && items.length > 0

@@ -70,14 +70,16 @@ export async function rasterizeLabelToCanvas(
 ): Promise<HTMLCanvasElement> {
   const isPortrait = config.orientation === 'portrait'
 
-  const totalWidthDots = options.widthDots || (isPortrait ? 406 : ELGIN_CANVAS_WIDTH)
-  const totalHeightDots =
-    options.heightDots || (isPortrait ? ELGIN_CANVAS_WIDTH : ELGIN_CANVAS_HEIGHT)
+  // Dimensões exatas em dots do cabeçote Elgin L42 Pro:
+  // Paisagem (landscape natural): 832 x 406 dots (104,1 x 50,8 mm a 203 DPI = 8 dots/mm)
+  // Retrato (portrait): 406 x 832 dots
+  // Proporção física exata 832:406 (2.049:1) igual ao papel 104,1 x 50,8 mm.
+  const totalWidthDots = isPortrait ? 406 : ELGIN_CANVAS_WIDTH
+  const totalHeightDots = isPortrait ? ELGIN_CANVAS_WIDTH : ELGIN_CANVAS_HEIGHT
 
   const canvas = document.createElement('canvas')
   canvas.width = totalWidthDots
   canvas.height = totalHeightDots
-
   const ctx = canvas.getContext('2d', { alpha: false })
   if (!ctx) {
     throw new Error('Falha ao obter contexto 2D do canvas')
@@ -92,16 +94,12 @@ export async function rasterizeLabelToCanvas(
   ctx.imageSmoothingQuality = 'high'
 
   // Área útil: 98 x 49 mm em 104,1 x 50,8 mm (margens centralizadas ou zeradas conforme config)
-  const usableWidthMm = options.usableWidthMm ?? (isPortrait ? 49.0 : 98.0)
-  const usableHeightMm = options.usableHeightMm ?? (isPortrait ? 98.0 : 49.0)
-
-  const paperPhysicalWidthMm = isPortrait ? 50.8 : 104.1
-  const paperPhysicalHeightMm = isPortrait ? 104.1 : 50.8
-
-  const offsetXmm =
-    Math.max(0, (paperPhysicalWidthMm - usableWidthMm) / 2) + (config.marginLeft_mm || 0)
-  const offsetYmm =
-    Math.max(0, (paperPhysicalHeightMm - usableHeightMm) / 2) + (config.marginTop_mm || 0)
+  // Se usableWidthMm/usableHeightMm não foram especificados ou se forem iguais/próximos da largura total,
+  // ou se os elementos já estiverem posicionados nas suas coordenadas naturais em mm (como no modelo salvo),
+  // as coordenadas do elemento em mm mapeiam diretamente 1:1 para os dots do cabeçote (x_mm * 8).
+  // Apenas aplica deslocamento se marginLeft_mm / marginTop_mm estiverem configurados explicitamente.
+  const offsetXmm = Number(config.marginLeft_mm) || 0
+  const offsetYmm = Number(config.marginTop_mm) || 0
 
   const offsetXDots = Math.round(offsetXmm * ELGIN_DOTS_PER_MM)
   const offsetYDots = Math.round(offsetYmm * ELGIN_DOTS_PER_MM)

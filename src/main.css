@@ -262,6 +262,13 @@
     line-height: normal !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 104.1mm !important;
+    height: 50.8mm !important;
+    min-width: 104.1mm !important;
+    max-width: 104.1mm !important;
+    min-height: 50.8mm !important;
+    max-height: 50.8mm !important;
+    overflow: hidden !important;
   }
 
   .print\:block {
