@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   History,
   Cake,
+  Clock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -105,6 +106,11 @@ export default function Vendedores() {
   const [initialPassword, setInitialPassword] = useState('')
   const [showInitialPassword, setShowInitialPassword] = useState(false)
   const [notes, setNotes] = useState('')
+  // Controle de acesso: dias da semana (0 = Domingo, 1 = Segunda, ..., 6 = Sábado), horário permitido e inatividade
+  const [allowedDays, setAllowedDays] = useState<number[]>([]) // vazio = sem restrição
+  const [allowedStart, setAllowedStart] = useState('') // "" = sem restrição (ex: "07:00")
+  const [allowedEnd, setAllowedEnd] = useState('') // "" = sem restrição (ex: "18:00")
+  const [inactivityTimeoutMin, setInactivityTimeoutMin] = useState<number | ''>('') // vazio = sem restrição
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
 
   // Modal de gerenciamento de senha / credencial do colaborador
@@ -185,6 +191,10 @@ export default function Vendedores() {
     setInitialPassword(generateRandomPassword(8))
     setShowInitialPassword(false)
     setNotes('')
+    setAllowedDays([])
+    setAllowedStart('')
+    setAllowedEnd('')
+    setInactivityTimeoutMin('')
     setFormErrors({})
     setFormOpen(true)
   }
@@ -203,6 +213,23 @@ export default function Vendedores() {
     setInitialPassword('')
     setShowInitialPassword(false)
     setNotes(collab.notes || '')
+    let parsedDays: number[] = []
+    if (collab.allowed_days) {
+      try {
+        const d = JSON.parse(collab.allowed_days)
+        if (Array.isArray(d)) parsedDays = d.map(Number)
+      } catch {
+        parsedDays = []
+      }
+    }
+    setAllowedDays(parsedDays)
+    setAllowedStart(collab.allowed_start || '')
+    setAllowedEnd(collab.allowed_end || '')
+    setInactivityTimeoutMin(
+      collab.inactivity_timeout_min !== undefined && collab.inactivity_timeout_min !== null
+        ? collab.inactivity_timeout_min
+        : '',
+    )
     setFormErrors({})
     setFormOpen(true)
   }
@@ -276,6 +303,13 @@ export default function Vendedores() {
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       email: email.trim(),
       notes: notes.trim(),
+      allowed_days: allowedDays.length > 0 ? JSON.stringify(allowedDays) : '',
+      allowed_start: allowedStart || '',
+      allowed_end: allowedEnd || '',
+      inactivity_timeout_min:
+        inactivityTimeoutMin !== '' && Number(inactivityTimeoutMin) > 0
+          ? Number(inactivityTimeoutMin)
+          : 0,
     }
 
     try {
@@ -846,17 +880,17 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => openPasswordModal(collab)}
-                    className="text-[11px] text-[#5B8C51] hover:text-[#3F6B37] font-semibold flex items-center gap-1"
+                    className="text-[11px] text-[#5B8C51] hover:text-[#3F6B37] font-semibold flex items-center gap-1 shrink-0"
                   >
-                    <KeyRound className="h-3 w-3" />
-                    Gerenciar Acesso
+                    <KeyRound className="h-3 w-3 shrink-0" />
+                    <span>Gerenciar Acesso</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     {isAdmin && (
                       <Button
                         type="button"
@@ -865,7 +899,7 @@ export default function Vendedores() {
                         onClick={() =>
                           openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
                         }
-                        className={`h-8 px-2 rounded-xl text-xs font-semibold flex items-center gap-1 ${
+                        className={`h-8 px-2 rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0 ${
                           collab.is_blocked
                             ? 'text-emerald-700 hover:bg-emerald-50'
                             : 'text-red-600 hover:bg-red-50'
@@ -879,12 +913,12 @@ export default function Vendedores() {
                         {collab.is_blocked ? (
                           <>
                             <UserCheck2 className="h-3.5 w-3.5" />
-                            <span>Desbloquear</span>
+                            <span className="hidden sm:inline">Desbloquear</span>
                           </>
                         ) : (
                           <>
                             <UserX className="h-3.5 w-3.5" />
-                            <span>Bloquear</span>
+                            <span className="hidden sm:inline">Bloquear</span>
                           </>
                         )}
                       </Button>
@@ -895,10 +929,11 @@ export default function Vendedores() {
                         variant="outline"
                         size="sm"
                         onClick={() => openEditModal(collab)}
-                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1 shrink-0"
+                        title="Editar colaborador"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
-                        Editar
+                        <span className="hidden xs:inline sm:inline">Editar</span>
                       </Button>
                     )}
                     {canDelete && (
@@ -907,10 +942,11 @@ export default function Vendedores() {
                         variant="outline"
                         size="sm"
                         onClick={() => confirmDelete(collab)}
-                        className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                        className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1 shrink-0"
+                        title="Excluir colaborador"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Excluir
+                        <span className="hidden xs:inline sm:inline">Excluir</span>
                       </Button>
                     )}
                   </div>
@@ -1159,6 +1195,129 @@ export default function Vendedores() {
                     value={phone}
                     onChange={handlePhoneChange}
                     className="h-11 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+              </div>
+
+              {/* Controle de Acesso: Dias, Horários e Inatividade */}
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#5B8C51]" />
+                    <span className="text-xs font-bold text-[#22301E]">
+                      Controle de Acesso & Horários Permitidos
+                    </span>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider font-semibold text-[#5B8C51] bg-[#EAF2E8] px-2 py-0.5 rounded-full">
+                    Segurança
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Defina os dias da semana e horários em que este colaborador pode acessar o
+                  sistema. Fora do período ou por inatividade, a sessão será encerrada
+                  automaticamente (administradores são sempre isentos).
+                </p>
+
+                {/* Dias da Semana Permitidos */}
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Dias da Semana Permitidos
+                    </Label>
+                    <span className="text-[10px] text-gray-500">
+                      {allowedDays.length === 0
+                        ? 'Sem restrição (todos)'
+                        : `${allowedDays.length} selecionado(s)`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                    {[
+                      { val: 0, label: 'Dom', full: 'Domingo' },
+                      { val: 1, label: 'Seg', full: 'Segunda-feira' },
+                      { val: 2, label: 'Ter', full: 'Terça-feira' },
+                      { val: 3, label: 'Qua', full: 'Quarta-feira' },
+                      { val: 4, label: 'Qui', full: 'Quinta-feira' },
+                      { val: 5, label: 'Sex', full: 'Sexta-feira' },
+                      { val: 6, label: 'Sáb', full: 'Sábado' },
+                    ].map((d) => {
+                      const isChecked = allowedDays.includes(d.val)
+                      return (
+                        <button
+                          key={d.val}
+                          type="button"
+                          onClick={() => {
+                            setAllowedDays((prev) =>
+                              prev.includes(d.val)
+                                ? prev.filter((x) => x !== d.val)
+                                : [...prev, d.val],
+                            )
+                          }}
+                          className={`py-1.5 px-1 rounded-xl text-xs font-semibold border text-center transition-all ${
+                            isChecked
+                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs'
+                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                          }`}
+                          title={d.full}
+                        >
+                          {d.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Horário Permitido (Início e Fim) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="space-y-1">
+                    <Label htmlFor="allowedStart" className="text-xs font-semibold text-[#22301E]">
+                      Horário Inicial (Ex.: 07:00)
+                    </Label>
+                    <Input
+                      id="allowedStart"
+                      type="time"
+                      value={allowedStart}
+                      onChange={(e) => setAllowedStart(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="allowedEnd" className="text-xs font-semibold text-[#22301E]">
+                      Horário Final (Ex.: 18:00)
+                    </Label>
+                    <Input
+                      id="allowedEnd"
+                      type="time"
+                      value={allowedEnd}
+                      onChange={(e) => setAllowedEnd(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Tempo de Inatividade em Minutos */}
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="inactivityMin" className="text-xs font-semibold text-[#22301E]">
+                      Tempo de Inatividade para Logout (Minutos)
+                    </Label>
+                    <span className="text-[10px] text-gray-500">
+                      {inactivityTimeoutMin
+                        ? `${inactivityTimeoutMin} min`
+                        : 'Padrão geral (90 min)'}
+                    </span>
+                  </div>
+                  <Input
+                    id="inactivityMin"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    placeholder="Ex.: 30 (deixe em branco para o padrão)"
+                    value={inactivityTimeoutMin}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setInactivityTimeoutMin(v === '' ? '' : Math.max(1, Number(v)))
+                    }}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
                   />
                 </div>
               </div>

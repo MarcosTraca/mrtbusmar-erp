@@ -91,11 +91,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     )
   }
 
-  // Alterar quantidade individual de etiquetas para um item
+  // Alterar quantidade individual de etiquetas para um item (0 = não imprime este item)
   const handleItemQuantityChange = (itemId: string, qty: number) => {
+    const val = Number.isNaN(qty) ? 0 : Math.max(0, Math.min(9999, Math.floor(qty)))
     setItemQuantities((prev) => ({
       ...prev,
-      [itemId]: Math.max(1, Math.min(9999, Math.floor(qty) || 1)),
+      [itemId]: val,
     }))
   }
 
@@ -271,23 +272,36 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       ]
     }
 
-    // Calcula o total de etiquetas somando a quantidade individual de cada item selecionado
-    const totalCount = selectedItems.reduce((acc, it) => {
-      const q =
-        itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : Number(it.quantity) || 1
-      return acc + Math.max(1, q)
-    }, 0)
+    // Itens com quantidade configurada >= 0 (se 0, não gera etiqueta)
+    const activeItemsWithQty = selectedItems
+      .map((it) => {
+        const itemQt = Number(it.quantity) || 0
+        const printQty =
+          itemQuantities[it.id] !== undefined
+            ? Math.max(0, Number(itemQuantities[it.id]))
+            : itemQt > 0
+              ? itemQt
+              : 1
+        return { item: it, printQty }
+      })
+      .filter((entry) => entry.printQty > 0)
+
+    // Se nenhum item selecionado tiver quantidade > 0, retorna lista vazia
+    if (activeItemsWithQty.length === 0) {
+      return []
+    }
+
+    // Calcula o total de etiquetas somando a quantidade dos itens ativos
+    const totalCount = activeItemsWithQty.reduce((acc, entry) => acc + entry.printQty, 0)
 
     const list: Record<string, string>[] = []
     let seq = 1
 
-    selectedItems.forEach((it) => {
+    activeItemsWithQty.forEach(({ item: it, printQty }) => {
       const itemQt = Number(it.quantity) || 0
       const itemCode = it.code || (it.id ? String(it.id).slice(-8).toUpperCase() : '')
-      const printQty =
-        itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : itemQt > 0 ? itemQt : 1
 
-      for (let c = 0; c < Math.max(1, printQty); c++) {
+      for (let c = 0; c < printQty; c++) {
         list.push(
           normalizeLabelVariables({
             ...baseVars,
@@ -333,7 +347,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   const selectedCount =
     targetType === 'os' && items.length > 0
-      ? items.filter((it) => selectedItemIds.includes(it.id)).length
+      ? items.filter((it) => {
+          if (!selectedItemIds.includes(it.id)) return false
+          const q =
+            itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : Number(it.quantity) || 1
+          return q > 0
+        }).length
       : 1
   const totalLabelsToPrint =
     targetType === 'os' && items.length > 0
@@ -578,12 +597,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                             </div>
                             <Input
                               type="number"
-                              min={1}
+                              min={0}
                               max={999}
                               disabled={!isChecked}
                               value={currentItemQty}
                               onChange={(e) =>
-                                handleItemQuantityChange(it.id, Number(e.target.value) || 1)
+                                handleItemQuantityChange(it.id, Number(e.target.value))
                               }
                               className="h-8 w-16 text-xs font-bold text-center rounded-lg bg-white border-[#DCE8D6] focus:border-[#5B8C51]"
                             />

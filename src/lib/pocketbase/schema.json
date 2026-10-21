@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-21T11:23:48.353Z",
+  "generatedAt": "2026-10-21T13:30:37.666Z",
   "collections": [
     {
       "name": "users",
@@ -720,6 +720,30 @@
         {
           "name": "birth_date",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allowed_days",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allowed_start",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "allowed_end",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "inactivity_timeout_min",
+          "type": "number",
           "required": false,
           "system": false
         }

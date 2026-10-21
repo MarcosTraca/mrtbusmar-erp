@@ -34,6 +34,7 @@ import {
   normalizeEmail,
 } from '@/services/authAttempts'
 import { checkEmailIsBlocked } from '@/services/collaboratorLock'
+import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
   const { signIn, signUp, requestPasswordReset } = useAuth()
@@ -63,6 +64,30 @@ export default function Login() {
   const [collaboratorName, setCollaboratorName] = useState<string | null>(null)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
+
+  // Checa parâmetros de URL para mensagens de expiração/logout forçado
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const reason = params.get('reason')
+    const expired = params.get('expired')
+
+    if (reason === 'inactivity' || expired === '1') {
+      setErrors({ general: 'Sessão encerrada por inatividade. Faça login novamente.' })
+      toast({
+        title: 'Sessão encerrada por inatividade',
+        description: 'Sua sessão foi encerrada por tempo de inatividade. Entre novamente.',
+        variant: 'destructive',
+      })
+    } else if (reason === 'schedule_day' || reason === 'schedule_time') {
+      setErrors({ general: 'Acesso fora do horário permitido para este colaborador.' })
+      toast({
+        title: 'Acesso fora do horário permitido',
+        description:
+          'Sua sessão foi encerrada pois você está fora do horário ou dia de acesso configurado.',
+        variant: 'destructive',
+      })
+    }
+  }, [location.search])
 
   // Carrega dados da empresa (logo)
   useEffect(() => {
@@ -165,6 +190,75 @@ export default function Login() {
           variant: 'destructive',
         })
         return
+      }
+
+      // 0.1 Verifica restrições de dias e horários no login (exceto administrador)
+      try {
+        const adminEmails = ['admin@busmar.com.br', 'marcostraca@icloud.com']
+        if (!adminEmails.includes(cleanEmail)) {
+          const sellerRecords = await pb.collection('sellers').getFullList({
+            filter: `email = "${cleanEmail}"`,
+          })
+          if (sellerRecords.length > 0) {
+            const collab = sellerRecords[0]
+            const now = new Date()
+            const currentDay = now.getDay()
+
+            let allowedDaysList: number[] = []
+            if (collab.allowed_days) {
+              try {
+                const arr = JSON.parse(collab.allowed_days)
+                if (Array.isArray(arr)) allowedDaysList = arr.map(Number)
+              } catch {
+                allowedDaysList = []
+              }
+            }
+
+            if (allowedDaysList.length > 0 && !allowedDaysList.includes(currentDay)) {
+              setLoading(false)
+              const msg =
+                'Acesso fora do horário permitido (dia não autorizado para este colaborador).'
+              setErrors({ general: msg })
+              toast({
+                title: 'Acesso fora do horário permitido',
+                description:
+                  'Seu usuário não tem autorização para acessar o sistema no dia de hoje.',
+                variant: 'destructive',
+              })
+              return
+            }
+
+            const currentHours = String(now.getHours()).padStart(2, '0')
+            const currentMinutes = String(now.getMinutes()).padStart(2, '0')
+            const currentTimeStr = `${currentHours}:${currentMinutes}`
+
+            if (collab.allowed_start && currentTimeStr < collab.allowed_start) {
+              setLoading(false)
+              const msg = `Acesso fora do horário permitido. Início autorizado a partir das ${collab.allowed_start}.`
+              setErrors({ general: msg })
+              toast({
+                title: 'Acesso fora do horário permitido',
+                description: msg,
+                variant: 'destructive',
+              })
+              return
+            }
+
+            if (collab.allowed_end && currentTimeStr > collab.allowed_end) {
+              setLoading(false)
+              const msg = `Acesso fora do horário permitido. Término autorizado até as ${collab.allowed_end}.`
+              setErrors({ general: msg })
+              toast({
+                title: 'Acesso fora do horário permitido',
+                description: msg,
+                variant: 'destructive',
+              })
+              return
+            }
+          }
+        }
+      } catch (errCheck) {
+        console.warn('Erro ao validar regras de acesso no login:', errCheck)
       }
 
       const { error } = await signIn(cleanEmail, password)

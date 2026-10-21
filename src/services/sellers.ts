@@ -20,6 +20,10 @@ export interface SellerModel extends RecordModel {
   blocked_by_name?: string
   blocked_by_email?: string
   block_reason?: string
+  allowed_days?: string // JSON array de dias da semana em texto (ex.: "[1,2,3,4,5]" ou "['seg','ter',...]")
+  allowed_start?: string // "07:00"
+  allowed_end?: string // "18:00"
+  inactivity_timeout_min?: number // Ex.: 30 (minutos de inatividade)
   expand?: {
     department?: DepartmentModel
     user_account?: RecordModel

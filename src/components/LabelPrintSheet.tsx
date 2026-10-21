@@ -34,21 +34,34 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Largura e altura em mm
-  const widthMm = config.width_mm || 50
-  const heightMm = config.height_mm || 25
-  // Orientação: pode ser definida por rotation=90 ou orientation='portrait'/'landscape'
-  const isPortrait = config.orientation === 'portrait'
-  const isLandscape = config.orientation === 'landscape'
-  // Se explicitamente configurado orientation ou rotation:
-  const isRotated =
-    config.rotation === 90 ||
-    (isLandscape && widthMm < heightMm) ||
-    (isPortrait && widthMm > heightMm)
+  // Largura e altura em mm configuradas no modelo/editor
+  const rawWidthMm = config.width_mm || 50
+  const rawHeightMm = config.height_mm || 25
 
-  // Para impressoras térmicas tipo Elgin L42 Pro Full, configurar o tamanho da página via @page com as dimensões exatas:
-  const pageWidth = isRotated ? `${heightMm}mm` : `${widthMm}mm`
-  const pageHeight = isRotated ? `${widthMm}mm` : `${heightMm}mm`
+  // Se o usuário selecionou orientação 'portrait' (retrato), a página deve ter width <= height.
+  // Se selecionou 'landscape' (paisagem), a página deve ter width >= height.
+  // Caso não informado, respeita a proporção natural das medidas (rawWidthMm vs rawHeightMm).
+  let effectiveWidthMm = rawWidthMm
+  let effectiveHeightMm = rawHeightMm
+
+  if (config.orientation === 'portrait') {
+    // Retrato: largura menor que altura
+    const minDim = Math.min(rawWidthMm, rawHeightMm)
+    const maxDim = Math.max(rawWidthMm, rawHeightMm)
+    effectiveWidthMm = minDim
+    effectiveHeightMm = maxDim
+  } else if (config.orientation === 'landscape') {
+    // Paisagem: largura maior que altura
+    const minDim = Math.min(rawWidthMm, rawHeightMm)
+    const maxDim = Math.max(rawWidthMm, rawHeightMm)
+    effectiveWidthMm = maxDim
+    effectiveHeightMm = minDim
+  }
+
+  // A dimensão física da folha térmica e da página @page:
+  // Corresponde 1:1 à orientação e tamanho configurados, sem rotação CSS adicional
+  const pageWidth = `${effectiveWidthMm}mm`
+  const pageHeight = `${effectiveHeightMm}mm`
 
   // Fator de escala do renderizador para impressão:
   // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
@@ -152,8 +165,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               position: 'relative',
               overflow: 'hidden',
               boxSizing: 'border-box',
-              transform: isRotated ? 'rotate(90deg)' : 'none',
-              transformOrigin: 'top left',
+              transform: 'none',
             }}
           >
             {elements.map((el) => (
