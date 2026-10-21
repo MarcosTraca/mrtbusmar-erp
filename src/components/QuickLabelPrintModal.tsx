@@ -72,14 +72,14 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // Quantidade de etiquetas individual por item (default: a quantidade do item na OS ou 1)
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({})
 
-  // Inicializar itens selecionados e suas quantidades quando o modal abrir ou a lista de itens mudar
+  // Inicializar itens selecionados e suas quantidades quando o modal abrir ou a lista de itens mudar.
+  // Conforme solicitação do usuário: "A QUANTIDADE DE ETIQUETAS A SEREM IMPRESSAS SEMPRE TRAZER 1 UND"
   useEffect(() => {
     if (isOpen && items.length > 0) {
       setSelectedItemIds(items.map((it) => it.id))
       const initialQtys: Record<string, number> = {}
       items.forEach((it) => {
-        const itemQt = Number(it.quantity) || 0
-        initialQtys[it.id] = itemQt > 0 ? itemQt : 1
+        initialQtys[it.id] = 1
       })
       setItemQuantities(initialQtys)
     }
@@ -299,13 +299,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     // Itens com quantidade configurada >= 0 (se 0, não gera etiqueta)
     const activeItemsWithQty = selectedItems
       .map((it) => {
-        const itemQt = Number(it.quantity) || 0
         const printQty =
-          itemQuantities[it.id] !== undefined
-            ? Math.max(0, Number(itemQuantities[it.id]))
-            : itemQt > 0
-              ? itemQt
-              : 1
+          itemQuantities[it.id] !== undefined ? Math.max(0, Number(itemQuantities[it.id])) : 1
         return { item: it, printQty }
       })
       .filter((entry) => entry.printQty > 0)
@@ -373,8 +368,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     targetType === 'os' && items.length > 0
       ? items.filter((it) => {
           if (!selectedItemIds.includes(it.id)) return false
-          const q =
-            itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : Number(it.quantity) || 1
+          const q = itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : 1
           return q > 0
         }).length
       : 1
@@ -578,9 +572,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     {items.map((it, idx) => {
                       const isChecked = selectedItemIds.includes(it.id)
                       const currentItemQty =
-                        itemQuantities[it.id] !== undefined
-                          ? itemQuantities[it.id]
-                          : Number(it.quantity) || 1
+                        itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : 1
 
                       return (
                         <div

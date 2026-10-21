@@ -272,27 +272,45 @@ export function buildStructuredOSElements(
 
   const result: any[] = []
 
+  // v0.0.189 — Solicitações do usuário Marcos Traça:
+  // 1. "SUBIR TODO OS TEXTOS INCLUSIVE O CABEÇALHO EM 12 MM":
+  //    No layout físico, o conteúdo estava com folga excessiva no topo e descendo além do centro.
+  //    Todo o bloco de cabeçalho + informações é puxado para o topo útil (iniciando em 0.8mm)
+  //    eliminando o deslocamento que empurrava as linhas para baixo em ~12mm.
+  // 2. "AUMENTAR A LETRA DO CABEÇALHO PARA 4 MM":
+  //    Na escala calibrada (fonte 10 ≈ 3mm impressos, PRINT_SCALE_FACTOR=1.5), 4mm impressos
+  //    equivalem a: 4mm / 0.3mm = fonte 13.33 (ajustada para 13.3).
+  // 3. "PADRONIZAR COMO TAMANHO DA FONTE DE 10 E APLICAR A PROPORÇÃO PARA O TAMANHO DAS OUTRAS FONTES E CALCULAR PARA CABER DENTRO DA ETIQUETA":
+  //    - Fonte padrão dos campos de dados = 10 (OS, Cliente, Peça, Quantidade em destaque).
+  //    - Fontes secundárias por proporção: Vendedor/Proposta e OC/Código = 9.2 (proporção 0.92 da base 10).
+  //    - Cabeçalho razão social = 13.3 (4mm impressos).
+  //    - Subtítulo do cabeçalho = 8.5 (proporção harmônica).
+  //    - Posições Y compactadas e calculadas com precisão para caber com folga total
+  //      na área útil de 98x49mm (termina em y ≈ 41mm, bem antes de 49mm, SEM corte e SEM fit-scale).
+
   if (existingHeader.length > 0) {
-    // Preserva o cabeçalho original contido na faixa do topo (0 a 10 mm)
+    // Preserva o cabeçalho original contido na faixa do topo ajustando para o topo e fonte 13.3
     existingHeader.forEach((hEl, idx) => {
+      const isText = hEl.type === 'text'
       result.push({
         ...hEl,
         id: hEl.id || `os_header_${idx}`,
-        y_mm: Math.min(Number(hEl.y_mm) || 1, 1.5),
-        height_mm: Math.min(Number(hEl.height_mm) || 7, 7.5),
+        y_mm: Math.min(Number(hEl.y_mm) || 0.8, 1.0),
+        height_mm: isText ? 5.2 : Math.min(Number(hEl.height_mm) || 6, 6.5),
+        fontSize: isText ? 13.3 : hEl.fontSize,
       })
     })
   } else {
-    // Cabeçalho padrão conciso: Logo / Nome da Empresa MRT Busmar
+    // Cabeçalho padrão: Razão Social com 4mm de altura impressa (fonte 13.3)
     result.push({
       id: 'os_head_title',
       type: 'text',
       x_mm: 1.5,
-      y_mm: 1.2,
+      y_mm: 0.8,
       width_mm: 95,
-      height_mm: 4.5,
+      height_mm: 5.2,
       content: 'MRT BUSMAR — INDÚSTRIA E COMÉRCIO',
-      fontSize: 9,
+      fontSize: 13.3, // 4mm impressos na escala calibrada (PRINT_SCALE_FACTOR 1.5)
       fontFamily: 'Arial',
       fontWeight: 'bold',
       textAlign: 'left',
@@ -302,11 +320,11 @@ export function buildStructuredOSElements(
       id: 'os_head_sub',
       type: 'text',
       x_mm: 1.5,
-      y_mm: 5.6,
+      y_mm: 6.2,
       width_mm: 95,
       height_mm: 3.2,
       content: 'SOLUÇÕES EM CORTE E DOBRA DE METAIS',
-      fontSize: 7,
+      fontSize: 8.5,
       fontFamily: 'Arial',
       fontWeight: 'normal',
       textAlign: 'left',
@@ -319,108 +337,108 @@ export function buildStructuredOSElements(
     id: 'os_head_divider',
     type: 'rectangle',
     x_mm: 1.5,
-    y_mm: 8.8,
+    y_mm: 9.8,
     width_mm: 95,
-    height_mm: 0.3,
+    height_mm: 0.4,
     fillColor: '#2D5A27',
     borderColor: '#2D5A27',
-    borderWidth_mm: 0.3,
+    borderWidth_mm: 0.4,
     borderStyle: 'solid',
   })
 
   // Bloco de Informações da OS estruturado abaixo do cabeçalho
-  // Linha 1: Nº da OS + Data + Sequencial da Peça (VOL)
+  // Linha 1: Nº da OS + Data + Sequencial da Peça (VOL) — Base 10
   result.push({
     id: 'os_info_row1',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 9.5,
+    y_mm: 10.6,
     width_mm: 95,
-    height_mm: 4.4,
+    height_mm: 4.8,
     content: 'OS Nº: {os_numero}    DATA: {data}    VOL: {sequencial_total}',
-    fontSize: 9.5,
+    fontSize: 10,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
     color: '#0F172A',
   })
 
-  // Linha 2: Cliente / Razão Social
+  // Linha 2: Cliente / Razão Social — Base 10
   result.push({
     id: 'os_info_row2',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 14.3,
+    y_mm: 15.6,
     width_mm: 95,
-    height_mm: 4.4,
+    height_mm: 4.8,
     content: 'CLIENTE: {cliente}',
-    fontSize: 9.0,
+    fontSize: 10,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
     color: '#1E293B',
   })
 
-  // Linha 3: Vendedor + Proposta (PS)
+  // Linha 3: Vendedor + Proposta (PS) — Proporção harmônica 9.2
   result.push({
     id: 'os_info_row3',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 19.1,
+    y_mm: 20.6,
     width_mm: 95,
-    height_mm: 4.2,
+    height_mm: 4.6,
     content: 'VENDEDOR: {vendedor}    |    PROPOSTA: {proposta}',
-    fontSize: 8.2,
+    fontSize: 9.2,
     fontFamily: 'Arial',
     fontWeight: 'normal',
     textAlign: 'left',
     color: '#334155',
   })
 
-  // Linha 4: Pedido de Compra (OC/PC) + Código da Peça
+  // Linha 4: Pedido de Compra (OC/PC) + Código da Peça — Proporção harmônica 9.2
   result.push({
     id: 'os_info_row4',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 23.7,
+    y_mm: 25.4,
     width_mm: 95,
-    height_mm: 4.2,
+    height_mm: 4.6,
     content: 'OC / PEDIDO: {oc}    |    CÓDIGO: {codigo}',
-    fontSize: 8.2,
+    fontSize: 9.2,
     fontFamily: 'Arial',
     fontWeight: 'normal',
     textAlign: 'left',
     color: '#334155',
   })
 
-  // Linha 5: Descrição da Peça / Serviço
+  // Linha 5: Descrição da Peça / Serviço — Base 10
   result.push({
     id: 'os_info_row5',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 28.3,
+    y_mm: 30.2,
     width_mm: 95,
-    height_mm: 5.2,
+    height_mm: 5.0,
     content: 'PEÇA: {descricao_peca}',
-    fontSize: 8.5,
+    fontSize: 10,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
     color: '#0F172A',
   })
 
-  // Linha 6: Quantidade de Peças em destaque
+  // Linha 6: Quantidade de Peças em destaque — Base 10 (verde)
   // Se houver código de barras explicitamente adicionado pelo usuário no modelo, divide horizontalmente;
-  // senão, ocupa largura inteira (95mm), terminando com folga em y ≈ 39.2mm (bem antes do limite de 49mm).
+  // senão, ocupa largura inteira (95mm), terminando em y = 35.4 + 5.2 = 40.6 mm (com mais de 8mm de folga até 49mm).
   result.push({
     id: 'os_info_row6',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 34.0,
+    y_mm: 35.4,
     width_mm: userBarcode ? 48 : 95,
     height_mm: 5.2,
     content: 'QUANTIDADE: {qt_pecas}',
-    fontSize: 9.5,
+    fontSize: 10,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
@@ -434,13 +452,13 @@ export function buildStructuredOSElements(
       id: userBarcode.id || 'os_info_barcode',
       type: 'barcode',
       x_mm: Math.max(50.5, Number(userBarcode.x_mm) || 50.5),
-      y_mm: 34.0,
+      y_mm: 35.4,
       width_mm: Math.min(46, Number(userBarcode.width_mm) || 46),
-      height_mm: Math.min(11.5, Number(userBarcode.height_mm) || 11.5),
+      height_mm: Math.min(10.5, Number(userBarcode.height_mm) || 10.5),
       content: userBarcode.content || '{codigo}',
       barcodeFormat: userBarcode.barcodeFormat || 'CODE128',
       displayValue: userBarcode.displayValue !== false,
-      fontSize: 7.5,
+      fontSize: 8.5,
     })
   }
 

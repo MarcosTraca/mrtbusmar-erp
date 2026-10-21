@@ -34,7 +34,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Geometria física da folha térmica definida pelo usuário (v0.0.186 / v0.0.188):
+  // Geometria física da folha térmica definida pelo usuário (v0.0.186 / v0.0.188 / v0.0.189):
   // Papel físico Elgin L42: 104,1 mm x 50,8 mm (paisagem natural, largura > altura).
   // Área útil imprimível de dados: 98,0 mm x 49,0 mm.
   // Margens da etiqueta zeradas na folha @page.
@@ -89,8 +89,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         }
         @page {
           size: ${pageSizeRule} !important;
-          margin: 0 !important;
-          padding: 0 !important;
+          margin: 0mm !important;
+          padding: 0mm !important;
         }
         @media print {
           /* Reseta margens e paddings de raiz do navegador para eliminar qualquer recuo */
@@ -100,10 +100,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             border: 0 !important;
             outline: 0 !important;
             width: ${pageWidth} !important;
-            height: auto !important;
-            min-height: 0 !important;
+            height: ${pageHeight} !important;
+            min-height: ${pageHeight} !important;
             background: #ffffff !important;
-            overflow: visible !important;
+            overflow: hidden !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             transform: none !important;
@@ -177,32 +177,33 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               transform: 'none',
             }}
           >
-            {/* Camada com escala 1:1 real compensada (1.5x) para térmica Elgin L42 */}
+            {/* Camada de posicionamento e proporção 1:1 rigorosa para impressora térmica Elgin L42 */}
+            {/* A calibração aprovada pelo usuário estabelece PRINT_SCALE_FACTOR = 1.5 (onde fonte 10 ≈ 3mm impressos). */}
+            {/* O conteúdo da etiqueta posiciona-se em mm físicos reais dentro da área útil 98 x 49 mm */}
+            {/* com physicalOffsetX = (104.1 - 98)/2 = 3.05mm e physicalOffsetY = (50.8 - 49)/2 = 0.9mm. */}
             <div
               className="label-print-scale-wrapper"
               style={{
                 position: 'absolute',
                 left: 0,
                 top: 0,
-                width: `${paperPhysicalWidthMm / PRINT_SCALE_FACTOR}mm`,
-                height: `${paperPhysicalHeightMm / PRINT_SCALE_FACTOR}mm`,
-                transform: `scale(${PRINT_SCALE_FACTOR})`,
-                transformOrigin: 'top left',
+                width: `${paperPhysicalWidthMm}mm`,
+                height: `${paperPhysicalHeightMm}mm`,
+                transform: 'none',
               }}
             >
-              {/* Posicionamento estrito dentro da área útil de 98x49mm (escalada para não ultrapassar o papel físico), com margens da etiqueta zeradas */}
+              {/* Área útil de 98x49mm no centro do papel físico de 104,1 x 50,8 mm */}
               <div
                 className="label-print-usable-area"
                 style={{
                   position: 'absolute',
-                  left: `${(physicalOffsetX + (config.marginLeft_mm || 0)) / PRINT_SCALE_FACTOR}mm`,
-                  top: `${(physicalOffsetY + (config.marginTop_mm || 0)) / PRINT_SCALE_FACTOR}mm`,
+                  left: `${physicalOffsetX + (config.marginLeft_mm || 0)}mm`,
+                  top: `${physicalOffsetY + (config.marginTop_mm || 0)}mm`,
                   width: `${usableWidthMm}mm`,
                   height: `${usableHeightMm}mm`,
                   boxSizing: 'border-box',
                   overflow: 'hidden',
-                  transform: `scale(${1.0 / PRINT_SCALE_FACTOR})`,
-                  transformOrigin: 'top left',
+                  transform: 'none',
                 }}
               >
                 {elements.map((el) => (
