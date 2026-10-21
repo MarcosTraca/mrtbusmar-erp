@@ -109,6 +109,20 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     }
   }
 
+  // Fechar o modal com a tecla ESC
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen, onClose])
+
   // Carregar templates ao abrir
   useEffect(() => {
     if (!isOpen) return

@@ -34,9 +34,9 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Largura e altura em mm configuradas no modelo/editor
-  const rawWidthMm = config.width_mm || 50
-  const rawHeightMm = config.height_mm || 25
+  // Largura e altura em mm configuradas no modelo/editor (padrão 97 x 50 mm Elgin L42)
+  const rawWidthMm = config.width_mm || 97
+  const rawHeightMm = config.height_mm || 50
 
   // Se o usuário selecionou orientação 'portrait' (retrato), a página deve ter width <= height.
   // Se selecionou 'landscape' (paisagem), a página deve ter width >= height.
@@ -66,7 +66,13 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   // Fator de escala do renderizador para impressão:
   // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
   // Usamos exatamente a mesma escala para garantir fidelidade 1:1 com o canvas do editor.
+  // Na impressora térmica Elgin L42, o driver/spooler aplica um fator de ~0,67 (33mm vira 22mm e fonte 10 vira 2mm).
+  // Aplicamos a compensação exata de 1.5x (33 / 22 = 1.5) para que o que está no editor com X mm
+  // saia exatamente com X mm na régua física (escala 1:1 real), e fonte 10 renderize ~3mm de altura.
+  // Além disso, aplicamos o deslocamento padrão de 2,5mm para a direita (margem esquerda).
   const printScale = 3.78
+  const PRINT_SCALE_FACTOR = 1.5 // 33mm / 22mm = 1.5x para escala 1:1 real
+  const PRINT_OFFSET_X_MM = 2.5 // Deslocamento de 2.5mm à direita
 
   const content = (
     <>
@@ -140,7 +146,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             min-height: ${pageHeight} !important;
             max-height: ${pageHeight} !important;
             position: relative !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             background: #ffffff !important;
             box-sizing: border-box !important;
             transform: none !important;
@@ -163,33 +169,59 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               margin: 0,
               padding: 0,
               position: 'relative',
-              overflow: 'hidden',
+              overflow: 'visible',
               boxSizing: 'border-box',
               transform: 'none',
             }}
           >
-            {elements.map((el) => (
+            {/* Camada com escala 1:1 real compensada (1.5x) para térmica Elgin L42 */}
+            <div
+              className="label-print-scale-wrapper"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: pageWidth,
+                height: pageHeight,
+                transform: `scale(${PRINT_SCALE_FACTOR})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              {/* Deslocamento de 2.5mm para a direita (margem esquerda do conteúdo impresso) */}
               <div
-                key={el.id}
+                className="label-print-offset-wrapper"
                 style={{
                   position: 'absolute',
-                  left: `${el.x_mm}mm`,
-                  top: `${el.y_mm}mm`,
-                  width: `${el.width_mm}mm`,
-                  height: `${el.height_mm}mm`,
-                  transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-                  boxSizing: 'border-box',
-                  overflow: 'hidden',
+                  left: `${PRINT_OFFSET_X_MM + (config.marginLeft_mm || 0)}mm`,
+                  top: `${config.marginTop_mm || 0}mm`,
+                  width: pageWidth,
+                  height: pageHeight,
                 }}
               >
-                <LabelElementRenderer
-                  element={el}
-                  variables={page.vars}
-                  scale={printScale}
-                  isPreview={false}
-                />
+                {elements.map((el) => (
+                  <div
+                    key={el.id}
+                    style={{
+                      position: 'absolute',
+                      left: `${el.x_mm}mm`,
+                      top: `${el.y_mm}mm`,
+                      width: `${el.width_mm}mm`,
+                      height: `${el.height_mm}mm`,
+                      transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                      boxSizing: 'border-box',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <LabelElementRenderer
+                      element={el}
+                      variables={page.vars}
+                      scale={printScale}
+                      isPreview={false}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         ))}
       </div>

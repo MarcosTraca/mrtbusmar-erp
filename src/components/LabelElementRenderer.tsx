@@ -75,6 +75,10 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
       ? `${element.borderWidth_px}px solid ${element.borderColor || '#000000'}`
       : 'none'
 
+    // Fonte: Em 96 DPI CSS, 1pt = 1.333px. Com a compensação de 1.5x do LabelPrintSheet (ou 3mm para fonte 10),
+    // fonte 10pt = 13.33px na tela. Quando escalada 1.5x na impressão térmica (compensando o spooler 0.67),
+    // atinge exatamente 13.33px / 96 * 25.4 * 0.67 * 1.5 = ~3.5mm real.
+    // Usamos explicitamente tamanho proporcional para manter paridade exata 1:1 e fonte 10 -> 3mm.
     return (
       <div
         style={{

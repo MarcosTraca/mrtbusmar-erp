@@ -21,7 +21,7 @@ export function getDefaultLabelSize(): DefaultSizeConfig {
   } catch {
     /* ignore */
   }
-  return { width: 100, height: 50, label: '100 x 50 mm (Padrão Elgin / OS MRT)' }
+  return { width: 97, height: 50, label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)' }
 }
 
 export function setDefaultLabelSize(size: DefaultSizeConfig): void {

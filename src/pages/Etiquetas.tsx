@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Printer,
   Plus,
@@ -117,6 +118,7 @@ interface PresetItem {
 
 const DEFAULT_PRESETS: PresetItem[] = [
   { label: '50 x 30 mm', width: 50, height: 30 },
+  { label: '97 x 50 mm (Padrão Elgin L42 / OS MRT)', width: 97, height: 50 },
   { label: '100 x 50 mm (Padrão Elgin / OS MRT)', width: 100, height: 50 },
   { label: '100 x 100 mm', width: 100, height: 100 },
   { label: '150 x 100 mm', width: 150, height: 100 },
@@ -125,8 +127,8 @@ const DEFAULT_PRESETS: PresetItem[] = [
 export default function Etiquetas() {
   const { toast } = useToast()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [isFinanceUser, setIsFinanceUser] = useState(false)
-
   // Identifica perfil para destaque ou permissão do Financeiro
   useEffect(() => {
     checkBillingPermission(user)
@@ -136,19 +138,19 @@ export default function Etiquetas() {
       .catch(() => setIsFinanceUser(false))
   }, [user])
 
-  // 1. Configuração da etiqueta (padrão gravado no sistema ou 100 x 50 mm da Elgin L42 Pro)
+  // 1. Configuração da etiqueta (padrão gravado no sistema ou 97 x 50 mm da Elgin L42 Pro)
   const [config, setConfig] = useState<LabelConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CONFIG_KEY)
       if (saved) {
         return JSON.parse(saved)
       }
-      // Se não houver config local, usa o tamanho padrão do sistema configurado
+      // Se não houver config local, usa o tamanho padrão do sistema configurado (97x50mm)
       const defaultSize = getDefaultLabelSize()
       return {
         ...DEFAULT_LABEL_CONFIG,
-        width_mm: defaultSize.width,
-        height_mm: defaultSize.height,
+        width_mm: defaultSize.width || 97,
+        height_mm: defaultSize.height || 50,
       }
     } catch {
       /* ignore */
@@ -156,8 +158,8 @@ export default function Etiquetas() {
     const defaultSize = getDefaultLabelSize()
     return {
       ...DEFAULT_LABEL_CONFIG,
-      width_mm: defaultSize.width,
-      height_mm: defaultSize.height,
+      width_mm: defaultSize.width || 97,
+      height_mm: defaultSize.height || 50,
     }
   })
 
@@ -301,7 +303,7 @@ export default function Etiquetas() {
   })
   const [isNewPresetDialogOpen, setIsNewPresetDialogOpen] = useState(false)
   const [newPresetName, setNewPresetName] = useState('')
-  const [newPresetWidth, setNewPresetWidth] = useState(100)
+  const [newPresetWidth, setNewPresetWidth] = useState(97)
   const [newPresetHeight, setNewPresetHeight] = useState(50)
   const [newPresetSetAsDefault, setNewPresetSetAsDefault] = useState(false)
 
@@ -332,6 +334,41 @@ export default function Etiquetas() {
     loadTemplatesAndSeed()
     loadItems()
   }, [])
+
+  // Fechar tela de etiquetas ou modais com a tecla ESC (Solicitação do usuário)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        if (isTemplateModalOpen) {
+          setIsTemplateModalOpen(false)
+          return
+        }
+        if (isProductModalOpen) {
+          setIsProductModalOpen(false)
+          return
+        }
+        if (isNewPresetDialogOpen) {
+          setIsNewPresetDialogOpen(false)
+          return
+        }
+        if (isOsModalOpen) {
+          setIsOsModalOpen(false)
+          return
+        }
+        // Se nenhum modal estiver aberto, fecha a tela voltando para a página anterior / painel
+        if (window.history.length > 1) {
+          navigate(-1)
+        } else {
+          navigate('/')
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isTemplateModalOpen, isProductModalOpen, isNewPresetDialogOpen, isOsModalOpen, navigate])
 
   const loadTemplatesAndSeed = async () => {
     setLoadingTemplates(true)
