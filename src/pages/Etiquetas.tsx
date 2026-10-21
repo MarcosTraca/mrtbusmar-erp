@@ -83,6 +83,7 @@ import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import {
+  type DefaultSizeConfig,
   getDefaultLabelSize,
   setDefaultLabelSize,
   getDefaultTemplateForDestination,
