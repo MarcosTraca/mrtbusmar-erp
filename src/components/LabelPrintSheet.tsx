@@ -45,6 +45,11 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const pageWidth = isRotated ? `${heightMm}mm` : `${widthMm}mm`
   const pageHeight = isRotated ? `${widthMm}mm` : `${heightMm}mm`
 
+  // Fator de escala do renderizador para impressão:
+  // No editor usamos 3.78 px por mm (~96 DPI padrão CSS).
+  // Renderizamos cada etiqueta com container em mm e elementos em mm, garantindo 1:1 exato com o editor.
+  const printScale = 3.78
+
   const content = (
     <>
       <style>{`
@@ -74,7 +79,6 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             transform: none !important;
-            font-size: 12pt !important;
           }
           /* Oculta o app React inteiro (#root) que contém a página e o modal */
           #root {
@@ -160,7 +164,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                   overflow: 'hidden',
                 }}
               >
-                <LabelElementRenderer element={el} variables={page.vars} isPreview={false} />
+                <LabelElementRenderer
+                  element={el}
+                  variables={page.vars}
+                  scale={printScale}
+                  isPreview={false}
+                />
               </div>
             ))}
           </div>

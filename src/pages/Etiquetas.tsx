@@ -182,6 +182,8 @@ export default function Etiquetas() {
     endereco_obra: 'Rua Maba, 381 - RJ',
     solicitante: 'Comercial',
     elev: 'E-01',
+    sequencial: '1',
+    sequencial_total: '1/10',
   })
 
   // 4. Produtos e Clientes do PocketBase para preenchimento rápido
@@ -1205,6 +1207,8 @@ export default function Etiquetas() {
       solicitante,
       codigo: codigoVal,
       elev: 'E-01',
+      sequencial: '1',
+      sequencial_total: `1/${config.copies || 1}`,
     }))
 
     setIsOsModalOpen(false)
@@ -1240,7 +1244,16 @@ export default function Etiquetas() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in print:p-0">
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
-      <LabelPrintSheet config={config} elements={elements} variables={variables} />
+      <LabelPrintSheet
+        config={config}
+        elements={elements}
+        variables={variables}
+        variablesList={Array.from({ length: Math.max(1, config.copies || 1) }, (_, i) => ({
+          ...variables,
+          sequencial: String(i + 1),
+          sequencial_total: `${i + 1}/${Math.max(1, config.copies || 1)}`,
+        }))}
+      />
 
       {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}
       <div className="bg-white dark:bg-[#161D15] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 print:hidden">
@@ -1372,6 +1385,46 @@ export default function Etiquetas() {
                     >
                       <Type className="h-4 w-4" />
                       <span>+ Texto Livre</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const newId = `el_${Date.now()}`
+                        const marginL = Math.max(0, config.marginLeft_mm || 0)
+                        const marginR = Math.max(0, config.marginRight_mm || 0)
+                        const marginT = Math.max(0, config.marginTop_mm || 0)
+                        const usableW = Math.max(10, config.width_mm - marginL - marginR)
+                        const w = Math.min(30, Math.max(10, usableW - 4))
+                        const h = 5.5
+                        const newEl: LabelElement = {
+                          id: newId,
+                          type: 'text',
+                          x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+                          y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+                          width_mm: w,
+                          height_mm: h,
+                          content: 'Seq: {sequencial}',
+                          fontSize: 9,
+                          fontFamily: 'Arial',
+                          fontWeight: 'bold',
+                          fontStyle: 'normal',
+                          textAlign: 'left',
+                        }
+                        setElements((prev) => [...prev, newEl])
+                        setSelectedElementId(newId)
+                        toast({
+                          title: 'Número Sequencial adicionado!',
+                          description: 'Elemento com a tag {sequencial} inserido na etiqueta.',
+                        })
+                      }}
+                      className="h-9 rounded-xl border-[#5B8C51] bg-[#FAFDF9] dark:bg-[#1A2218] text-[#2D5A27] dark:text-[#9AD88F] text-xs font-semibold flex items-center justify-start gap-2 shadow-2xs"
+                      title="Inserir um campo com número sequencial {sequencial}"
+                    >
+                      <Plus className="h-4 w-4 text-[#5B8C51]" />
+                      <span>+ Sequencial</span>
                     </Button>
 
                     <Button
@@ -2595,6 +2648,30 @@ export default function Etiquetas() {
                       }
                       placeholder="Insira via '+ Campo Extra' ou preencha aqui"
                       className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{sequencial}'} (Número Sequencial 1, 2, 3...)
+                    </Label>
+                    <Input
+                      value={variables.sequencial || '1'}
+                      onChange={(e) => setVariables({ ...variables, sequencial: e.target.value })}
+                      placeholder="Ex.: 1"
+                      className="mt-1 h-8 text-xs rounded-lg font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{sequencial_total}'} (Sequencial com Total, ex: 1/10)
+                    </Label>
+                    <Input
+                      value={variables.sequencial_total || '1/10'}
+                      onChange={(e) =>
+                        setVariables({ ...variables, sequencial_total: e.target.value })
+                      }
+                      placeholder="Ex.: 1/10"
+                      className="mt-1 h-8 text-xs rounded-lg font-mono"
                     />
                   </div>
                 </div>

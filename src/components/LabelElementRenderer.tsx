@@ -19,13 +19,13 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
   const barcodeRef = useRef<SVGSVGElement | null>(null)
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('')
 
-  // Interpolação de variáveis: {codigo}, {descricao}, {preco}, {cliente}
+  // Interpolação de variáveis: {codigo}, {descricao}, {preco}, {cliente}, {os_numero}, etc.
   const resolveContent = (text: string): string => {
     if (!text) return ''
     let result = text
     Object.entries(variables).forEach(([key, val]) => {
       const regex = new RegExp(`\\{${key}\\}`, 'gi')
-      result = result.replace(regex, val || '')
+      result = result.replace(regex, val !== undefined && val !== null ? String(val) : '')
     })
     return result
   }
@@ -88,11 +88,11 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     return (
       <div
         style={{
-          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
-          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          width: '100%',
+          height: '100%',
           fontSize: isPreview
             ? `${(element.fontSize || 10) * 1.33}px`
-            : `${element.fontSize || 10}pt`,
+            : `${(element.fontSize || 10) * 1.33}px`,
           fontFamily: element.fontFamily || 'Arial, sans-serif',
           fontWeight: element.fontWeight || 'normal',
           fontStyle: element.fontStyle || 'normal',
@@ -125,8 +125,8 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     return (
       <div
         style={{
-          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
-          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          width: '100%',
+          height: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -149,8 +149,8 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     return (
       <div
         style={{
-          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
-          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          width: '100%',
+          height: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -182,8 +182,8 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     return (
       <div
         style={{
-          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
-          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          width: '100%',
+          height: '100%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -240,8 +240,8 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
     return (
       <div
         style={{
-          width: isPreview ? `${widthPx}px` : `${element.width_mm}mm`,
-          height: isPreview ? `${heightPx}px` : `${element.height_mm}mm`,
+          width: '100%',
+          height: '100%',
           backgroundColor: fill,
           borderRadius: calculatedRadius,
           border: borderCss,
@@ -257,7 +257,7 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
             style={{
               fontSize: isPreview
                 ? `${(element.fontSize || 9) * 1.33}px`
-                : `${element.fontSize || 9}pt`,
+                : `${(element.fontSize || 9) * 1.33}px`,
               fontFamily: element.fontFamily || 'Arial, sans-serif',
               fontWeight: element.fontWeight || 'normal',
               fontStyle: element.fontStyle || 'normal',

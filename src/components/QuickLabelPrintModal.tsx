@@ -27,6 +27,7 @@ export interface QuickLabelItemOption {
   name: string
   quantity?: number
   unit?: string
+  printQuantity?: number
 }
 
 export interface QuickLabelPrintModalProps {
@@ -62,11 +63,19 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
   // Seleção de itens da OS para compor a etiqueta
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
+  // Quantidade de etiquetas individual por item (default: a quantidade do item na OS ou 1)
+  const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({})
 
-  // Inicializar itens selecionados quando o modal abrir ou a lista de itens mudar
+  // Inicializar itens selecionados e suas quantidades quando o modal abrir ou a lista de itens mudar
   useEffect(() => {
     if (isOpen && items.length > 0) {
       setSelectedItemIds(items.map((it) => it.id))
+      const initialQtys: Record<string, number> = {}
+      items.forEach((it) => {
+        const itemQt = Number(it.quantity) || 0
+        initialQtys[it.id] = itemQt > 0 ? itemQt : 1
+      })
+      setItemQuantities(initialQtys)
     }
   }, [isOpen, items])
 
@@ -75,6 +84,14 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     setSelectedItemIds((prev) =>
       prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId],
     )
+  }
+
+  // Alterar quantidade individual de etiquetas para um item
+  const handleItemQuantityChange = (itemId: string, qty: number) => {
+    setItemQuantities((prev) => ({
+      ...prev,
+      [itemId]: Math.max(1, Math.min(9999, Math.floor(qty) || 1)),
+    }))
   }
 
   // Selecionar todos / desmarcar todos
@@ -165,7 +182,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // Template selecionado (pode ser qualquer um carregado, mesmo se mudar a aba)
   const activeTemplate = templates.find((t) => t.id === selectedTemplateId)
 
-  // Configuração para impressão
+  // Configuração para impressão: se for OS com lista expandida, copies é 1 (já que a lista expandida já contém a contagem exata por item)
   const activeConfig: LabelConfig = {
     width_mm: activeTemplate?.width_mm || 100,
     height_mm: activeTemplate?.height_mm || 50,
@@ -191,14 +208,15 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         : 0,
     rotation: orientation === 'portrait' ? 90 : 0,
     orientation,
-    copies: Math.max(1, Number(copies) || 1),
+    copies: targetType === 'os' ? 1 : Math.max(1, Number(copies) || 1),
   }
 
   const activeElements: LabelElement[] = Array.isArray(activeTemplate?.elements)
     ? (activeTemplate!.elements as LabelElement[])
     : []
 
-  // Lista de variáveis por item selecionado (para gerar 1 etiqueta por item da OS)
+  // Lista de variáveis expandida por etiqueta a ser impressa, respeitando a quantidade individual de cada item
+  // e injetando as variáveis sequenciais {sequencial} e {sequencial_total}
   const itemsVariablesList = useMemo(() => {
     const baseVars: Record<string, string> = { ...defaultVariables }
     if (!baseVars.data || !baseVars.data.trim()) {
@@ -206,7 +224,14 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     }
 
     if (targetType !== 'os' || items.length === 0) {
-      return [baseVars]
+      // Modo item único / produto: multiplica pelas cópias no LabelPrintSheet ou aqui
+      return [
+        {
+          ...baseVars,
+          sequencial: '1',
+          sequencial_total: '1/1',
+        },
+      ]
     }
 
     const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
@@ -217,22 +242,43 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           descricao_peca: '',
           qt_pecas: '0 UND',
           codigo: '',
+          sequencial: '1',
+          sequencial_total: '1/1',
         },
       ]
     }
 
-    // Cria um conjunto de variáveis individual para cada item selecionado
-    return selectedItems.map((it) => {
+    // Calcula o total de etiquetas somando a quantidade individual de cada item selecionado
+    const totalCount = selectedItems.reduce((acc, it) => {
+      const q =
+        itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : Number(it.quantity) || 1
+      return acc + Math.max(1, q)
+    }, 0)
+
+    const list: Record<string, string>[] = []
+    let seq = 1
+
+    selectedItems.forEach((it) => {
       const itemQt = Number(it.quantity) || 0
       const itemCode = it.code || (it.id ? String(it.id).slice(-8).toUpperCase() : '')
-      return {
-        ...baseVars,
-        descricao_peca: it.name || '',
-        qt_pecas: itemQt > 0 ? `${itemQt} ${it.unit || 'UND'}` : `0 ${it.unit || 'UND'}`,
-        codigo: itemCode,
+      const printQty =
+        itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : itemQt > 0 ? itemQt : 1
+
+      for (let c = 0; c < Math.max(1, printQty); c++) {
+        list.push({
+          ...baseVars,
+          descricao_peca: it.name || '',
+          qt_pecas: itemQt > 0 ? `${itemQt} ${it.unit || 'UND'}` : `0 ${it.unit || 'UND'}`,
+          codigo: itemCode,
+          sequencial: String(seq),
+          sequencial_total: `${seq}/${totalCount}`,
+        })
+        seq++
       }
     })
-  }, [defaultVariables, targetType, items, selectedItemIds])
+
+    return list
+  }, [defaultVariables, targetType, items, selectedItemIds, itemQuantities])
 
   // Variáveis para a pré-visualização (miniatura):
   // Exibe os dados reais do 1º item a ser impresso da OS selecionado
@@ -244,6 +290,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     if (!vars.data || !vars.data.trim()) {
       vars.data = new Date().toLocaleDateString('pt-BR')
     }
+    vars.sequencial = '1'
+    vars.sequencial_total = '1/1'
     return vars
   }, [itemsVariablesList, defaultVariables])
 
@@ -262,7 +310,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     targetType === 'os' && items.length > 0
       ? items.filter((it) => selectedItemIds.includes(it.id)).length
       : 1
-  const totalLabelsToPrint = selectedCount * Math.max(1, Number(copies) || 1)
+  const totalLabelsToPrint =
+    targetType === 'os' && items.length > 0
+      ? itemsVariablesList.length
+      : Math.max(1, Number(copies) || 1)
 
   return (
     <>
@@ -455,56 +506,106 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                     código e quantidade serão recalculados automaticamente:
                   </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
                     {items.map((it, idx) => {
                       const isChecked = selectedItemIds.includes(it.id)
+                      const currentItemQty =
+                        itemQuantities[it.id] !== undefined
+                          ? itemQuantities[it.id]
+                          : Number(it.quantity) || 1
+
                       return (
-                        <label
+                        <div
                           key={it.id || idx}
-                          className={`flex items-start gap-2.5 p-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-xs transition-colors ${
                             isChecked
                               ? 'bg-[#EDF4E9] border-[#5B8C51] text-[#22301E]'
-                              : 'bg-white border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2]'
+                              : 'bg-white border-[#DCE8D6] text-[#6E7A68] opacity-75 hover:bg-[#F4F8F2]'
                           }`}
                         >
-                          <Checkbox
-                            checked={isChecked}
-                            onCheckedChange={() => handleToggleItem(it.id)}
-                            className="mt-0.5 data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-xs leading-tight line-clamp-2">
-                              {it.name}
-                            </div>
-                            <div className="text-[10px] text-[#6E7A68] mt-0.5">
-                              Qt: <strong>{it.quantity || 0}</strong> {it.unit || 'UND'}
-                              {it.code ? ` · Cód: ${it.code}` : ''}
+                          <div
+                            className="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer"
+                            onClick={() => handleToggleItem(it.id)}
+                          >
+                            <Checkbox
+                              checked={isChecked}
+                              onCheckedChange={() => handleToggleItem(it.id)}
+                              className="mt-0.5 data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-xs leading-tight line-clamp-2">
+                                {it.name}
+                              </div>
+                              <div className="text-[10px] text-[#6E7A68] mt-0.5">
+                                Qtde. na OS: <strong>{it.quantity || 0}</strong> {it.unit || 'UND'}
+                                {it.code ? ` · Cód: ${it.code}` : ''}
+                              </div>
                             </div>
                           </div>
-                        </label>
+
+                          {/* Campo numérico individual: Qtde. de etiquetas deste item */}
+                          <div className="shrink-0 flex items-center gap-1.5 pl-2 border-l border-[#DCE8D6]">
+                            <div className="text-right">
+                              <span className="block text-[10px] font-bold text-[#2D5A27] uppercase">
+                                Qtde. Etiquetas
+                              </span>
+                              <span className="block text-[9px] text-gray-500">deste item</span>
+                            </div>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={999}
+                              disabled={!isChecked}
+                              value={currentItemQty}
+                              onChange={(e) =>
+                                handleItemQuantityChange(it.id, Number(e.target.value) || 1)
+                              }
+                              className="h-8 w-16 text-xs font-bold text-center rounded-lg bg-white border-[#DCE8D6] focus:border-[#5B8C51]"
+                            />
+                          </div>
+                        </div>
                       )
                     })}
                   </div>
                 </div>
               )}
 
-              {/* Quantidade de Cópias & Dados */}
+              {/* Quantidade de Cópias / Resumo do Lote & Dados */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6]">
                 <div className="space-y-2 sm:col-span-1">
-                  <div>
-                    <Label className="text-xs font-bold text-[#22301E]">Quantidade de Cópias</Label>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <Input
-                        type="number"
-                        min={1}
-                        max={999}
-                        value={copies}
-                        onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
-                        className="h-10 text-sm font-bold text-center rounded-xl bg-white border-[#DCE8D6]"
-                      />
-                      <span className="text-xs font-semibold text-[#6E7A68]">etiquetas</span>
+                  {targetType === 'os' ? (
+                    <div>
+                      <Label className="text-xs font-bold text-[#22301E]">Total no Lote</Label>
+                      <div className="flex items-center gap-2 mt-1 p-2 bg-[#EDF4E9] rounded-xl border border-[#5B8C51]/30">
+                        <span className="text-xl font-serif italic font-bold text-[#2D5A27]">
+                          {totalLabelsToPrint}
+                        </span>
+                        <div className="leading-tight text-[11px] text-[#2D5A27]">
+                          <strong>etiqueta{totalLabelsToPrint > 1 ? 's' : ''}</strong>
+                          <span className="block text-[10px] text-gray-500">
+                            ({selectedCount} peça{selectedCount > 1 ? 's' : ''})
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div>
+                      <Label className="text-xs font-bold text-[#22301E]">
+                        Quantidade de Cópias
+                      </Label>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <Input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={copies}
+                          onChange={(e) => setCopies(Math.max(1, Number(e.target.value) || 1))}
+                          className="h-10 text-sm font-bold text-center rounded-xl bg-white border-[#DCE8D6]"
+                        />
+                        <span className="text-xs font-semibold text-[#6E7A68]">etiquetas</span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Orientação de Impressão: Vertical / Horizontal */}
                   <div>
@@ -542,12 +643,18 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                   <Label className="text-xs font-bold text-[#22301E]">
                     Dados que serão impressos:
                   </Label>
-                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6] text-[11px] text-[#445240] space-y-0.5 max-h-24 overflow-y-auto font-mono">
+                  <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6] text-[11px] text-[#445240] space-y-0.5 max-h-28 overflow-y-auto font-mono">
                     {targetType === 'os' ? (
                       <>
-                        <div className="text-[10px] text-[#5B8C51] font-bold pb-0.5">
-                          Mostrando dados do 1º item selecionado ({selectedCount} item(ns) a
-                          imprimir, total de {totalLabelsToPrint} etiqueta(s)):
+                        <div className="text-[10px] text-[#5B8C51] font-bold pb-0.5 flex items-center justify-between">
+                          <span>
+                            Mostrando dados da 1ª etiqueta ({selectedCount} item(ns),{' '}
+                            {totalLabelsToPrint} etiqueta(s)):
+                          </span>
+                          <span className="text-[#2D5A27] bg-[#EDF4E9] px-1 rounded">
+                            Seq: {previewVariables.sequencial || '1'} (
+                            {previewVariables.sequencial_total || '1/1'})
+                          </span>
                         </div>
                         <div>
                           <strong>OS nº:</strong> {previewVariables.os_numero || '-'} ·{' '}
@@ -570,6 +677,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                         <div className="truncate">
                           <strong>Descrição:</strong>{' '}
                           {previewVariables.descricao_peca || '(nenhum item selecionado)'}
+                        </div>
+                        <div>
+                          <strong>Sequencial:</strong> {previewVariables.sequencial || '1'} ·{' '}
+                          <strong>Seq. Total:</strong> {previewVariables.sequencial_total || '1/1'}
                         </div>
                         {previewVariables.campo_1 && (
                           <div>
@@ -614,6 +725,9 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                             <strong>Cliente:</strong> {previewVariables.cliente}
                           </div>
                         )}
+                        <div>
+                          <strong>Sequencial:</strong> {previewVariables.sequencial || '1'}
+                        </div>
                       </>
                     )}
                   </div>
@@ -706,7 +820,11 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
               )}
               <span>
                 Imprimir Etiqueta
-                {totalLabelsToPrint > 1 ? `s (${totalLabelsToPrint})` : ` (${copies}x)`}
+                {totalLabelsToPrint > 1
+                  ? `s (${totalLabelsToPrint})`
+                  : targetType === 'os'
+                    ? ' (1)'
+                    : ` (${copies}x)`}{' '}
               </span>
             </Button>
           </DialogFooter>
