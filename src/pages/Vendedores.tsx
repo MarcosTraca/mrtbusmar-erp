@@ -942,11 +942,11 @@ export default function Vendedores() {
                         variant="outline"
                         size="sm"
                         onClick={() => confirmDelete(collab)}
-                        className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1 shrink-0"
+                        className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] flex items-center justify-center shrink-0"
                         title="Excluir colaborador"
+                        aria-label="Excluir colaborador"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        <span className="hidden xs:inline sm:inline">Excluir</span>
                       </Button>
                     )}
                   </div>
@@ -1115,6 +1115,130 @@ export default function Vendedores() {
                 )}
               </div>
 
+              {/* BLOCO SEMPRE VISÍVEL: Controle de Acesso, Dias e Horários Permitidos */}
+              {/* Posicionado em destaque logo após os dados de identificação e login */}
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] border-2 border-[#DCE8D6] space-y-3.5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-[#5B8C51]" />
+                    <span className="text-xs font-bold text-[#22301E]">
+                      Controle de Acesso & Horários Permitidos
+                    </span>
+                  </div>
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-0.5 rounded-full border border-[#DCE8D6]">
+                    Segurança Ativa
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6E7A68]">
+                  Defina os dias da semana e horários em que este colaborador pode acessar o
+                  sistema. Fora do período ou por inatividade, a sessão será encerrada
+                  automaticamente (administradores são sempre isentos).
+                </p>
+
+                {/* Dias da Semana Permitidos */}
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Dias da Semana Permitidos
+                    </Label>
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      {allowedDays.length === 0
+                        ? 'Sem restrição (todos os dias)'
+                        : `${allowedDays.length} dia(s) selecionado(s)`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                    {[
+                      { val: 0, label: 'Dom', full: 'Domingo' },
+                      { val: 1, label: 'Seg', full: 'Segunda-feira' },
+                      { val: 2, label: 'Ter', full: 'Terça-feira' },
+                      { val: 3, label: 'Qua', full: 'Quarta-feira' },
+                      { val: 4, label: 'Qui', full: 'Quinta-feira' },
+                      { val: 5, label: 'Sex', full: 'Sexta-feira' },
+                      { val: 6, label: 'Sáb', full: 'Sábado' },
+                    ].map((d) => {
+                      const isChecked = allowedDays.includes(d.val)
+                      return (
+                        <button
+                          key={d.val}
+                          type="button"
+                          onClick={() => {
+                            setAllowedDays((prev) =>
+                              prev.includes(d.val)
+                                ? prev.filter((x) => x !== d.val)
+                                : [...prev, d.val],
+                            )
+                          }}
+                          className={`py-1.5 px-1 rounded-xl text-xs font-semibold border text-center transition-all ${
+                            isChecked
+                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs'
+                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                          }`}
+                          title={d.full}
+                        >
+                          {d.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Horário Permitido (Início e Fim) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+                  <div className="space-y-1">
+                    <Label htmlFor="allowedStart" className="text-xs font-semibold text-[#22301E]">
+                      Horário Inicial (Ex.: 07:00)
+                    </Label>
+                    <Input
+                      id="allowedStart"
+                      type="time"
+                      value={allowedStart}
+                      onChange={(e) => setAllowedStart(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="allowedEnd" className="text-xs font-semibold text-[#22301E]">
+                      Horário Final (Ex.: 18:00)
+                    </Label>
+                    <Input
+                      id="allowedEnd"
+                      type="time"
+                      value={allowedEnd}
+                      onChange={(e) => setAllowedEnd(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Tempo de Inatividade em Minutos */}
+                <div className="space-y-1 pt-0.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="inactivityMin" className="text-xs font-semibold text-[#22301E]">
+                      Tempo de Inatividade para Logout (Minutos)
+                    </Label>
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      {inactivityTimeoutMin
+                        ? `${inactivityTimeoutMin} min`
+                        : 'Padrão geral (90 min)'}
+                    </span>
+                  </div>
+                  <Input
+                    id="inactivityMin"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    placeholder="Ex.: 30 (deixe em branco para o padrão de 90 min)"
+                    value={inactivityTimeoutMin}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setInactivityTimeoutMin(v === '' ? '' : Math.max(1, Number(v)))
+                    }}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="collabCpf" className="text-xs font-semibold text-[#22301E]">
@@ -1195,129 +1319,6 @@ export default function Vendedores() {
                     value={phone}
                     onChange={handlePhoneChange}
                     className="h-11 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-              </div>
-
-              {/* Controle de Acesso: Dias, Horários e Inatividade */}
-              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-[#5B8C51]" />
-                    <span className="text-xs font-bold text-[#22301E]">
-                      Controle de Acesso & Horários Permitidos
-                    </span>
-                  </div>
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-[#5B8C51] bg-[#EAF2E8] px-2 py-0.5 rounded-full">
-                    Segurança
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Defina os dias da semana e horários em que este colaborador pode acessar o
-                  sistema. Fora do período ou por inatividade, a sessão será encerrada
-                  automaticamente (administradores são sempre isentos).
-                </p>
-
-                {/* Dias da Semana Permitidos */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Dias da Semana Permitidos
-                    </Label>
-                    <span className="text-[10px] text-gray-500">
-                      {allowedDays.length === 0
-                        ? 'Sem restrição (todos)'
-                        : `${allowedDays.length} selecionado(s)`}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                    {[
-                      { val: 0, label: 'Dom', full: 'Domingo' },
-                      { val: 1, label: 'Seg', full: 'Segunda-feira' },
-                      { val: 2, label: 'Ter', full: 'Terça-feira' },
-                      { val: 3, label: 'Qua', full: 'Quarta-feira' },
-                      { val: 4, label: 'Qui', full: 'Quinta-feira' },
-                      { val: 5, label: 'Sex', full: 'Sexta-feira' },
-                      { val: 6, label: 'Sáb', full: 'Sábado' },
-                    ].map((d) => {
-                      const isChecked = allowedDays.includes(d.val)
-                      return (
-                        <button
-                          key={d.val}
-                          type="button"
-                          onClick={() => {
-                            setAllowedDays((prev) =>
-                              prev.includes(d.val)
-                                ? prev.filter((x) => x !== d.val)
-                                : [...prev, d.val],
-                            )
-                          }}
-                          className={`py-1.5 px-1 rounded-xl text-xs font-semibold border text-center transition-all ${
-                            isChecked
-                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs'
-                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F4F8F2]'
-                          }`}
-                          title={d.full}
-                        >
-                          {d.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Horário Permitido (Início e Fim) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1">
-                    <Label htmlFor="allowedStart" className="text-xs font-semibold text-[#22301E]">
-                      Horário Inicial (Ex.: 07:00)
-                    </Label>
-                    <Input
-                      id="allowedStart"
-                      type="time"
-                      value={allowedStart}
-                      onChange={(e) => setAllowedStart(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="allowedEnd" className="text-xs font-semibold text-[#22301E]">
-                      Horário Final (Ex.: 18:00)
-                    </Label>
-                    <Input
-                      id="allowedEnd"
-                      type="time"
-                      value={allowedEnd}
-                      onChange={(e) => setAllowedEnd(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Tempo de Inatividade em Minutos */}
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="inactivityMin" className="text-xs font-semibold text-[#22301E]">
-                      Tempo de Inatividade para Logout (Minutos)
-                    </Label>
-                    <span className="text-[10px] text-gray-500">
-                      {inactivityTimeoutMin
-                        ? `${inactivityTimeoutMin} min`
-                        : 'Padrão geral (90 min)'}
-                    </span>
-                  </div>
-                  <Input
-                    id="inactivityMin"
-                    type="number"
-                    min={1}
-                    max={1440}
-                    placeholder="Ex.: 30 (deixe em branco para o padrão)"
-                    value={inactivityTimeoutMin}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setInactivityTimeoutMin(v === '' ? '' : Math.max(1, Number(v)))
-                    }}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
                   />
                 </div>
               </div>

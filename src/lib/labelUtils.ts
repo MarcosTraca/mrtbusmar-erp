@@ -327,14 +327,14 @@ export function buildStructuredOSElements(
   })
 
   // Bloco de Informações da OS estruturado abaixo do cabeçalho (y: 10.2mm até 48.5mm)
-  // Linha 1: Nº da OS + Data + Sequencial da Peça
+  // Linha 1: Nº da OS + Data + Sequencial da Peça (VOL)
   result.push({
     id: 'os_info_row1',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 10.2,
+    y_mm: 9.8,
     width_mm: 95,
-    height_mm: 4.8,
+    height_mm: 4.4,
     content: 'OS Nº: {os_numero}    DATA: {data}    VOL: {sequencial_total}',
     fontSize: 9,
     fontFamily: 'Arial',
@@ -348,9 +348,9 @@ export function buildStructuredOSElements(
     id: 'os_info_row2',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 15.4,
+    y_mm: 14.5,
     width_mm: 95,
-    height_mm: 4.8,
+    height_mm: 4.4,
     content: 'CLIENTE: {cliente}',
     fontSize: 8.5,
     fontFamily: 'Arial',
@@ -364,9 +364,9 @@ export function buildStructuredOSElements(
     id: 'os_info_row3',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 20.6,
+    y_mm: 19.2,
     width_mm: 95,
-    height_mm: 4.5,
+    height_mm: 4.2,
     content: 'VENDEDOR: {vendedor}    |    PROPOSTA: {proposta}',
     fontSize: 8,
     fontFamily: 'Arial',
@@ -380,9 +380,9 @@ export function buildStructuredOSElements(
     id: 'os_info_row4',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 25.5,
+    y_mm: 23.7,
     width_mm: 95,
-    height_mm: 4.5,
+    height_mm: 4.2,
     content: 'OC / PEDIDO: {oc}    |    CÓDIGO: {codigo}',
     fontSize: 8,
     fontFamily: 'Arial',
@@ -396,9 +396,9 @@ export function buildStructuredOSElements(
     id: 'os_info_row5',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 30.4,
+    y_mm: 28.2,
     width_mm: 95,
-    height_mm: 5.6,
+    height_mm: 5.2,
     content: 'PEÇA: {descricao_peca}',
     fontSize: 8.5,
     fontFamily: 'Arial',
@@ -412,9 +412,9 @@ export function buildStructuredOSElements(
     id: 'os_info_row6',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 36.4,
+    y_mm: 33.8,
     width_mm: 48,
-    height_mm: 5.5,
+    height_mm: 5.0,
     content: 'QUANTIDADE: {qt_pecas}',
     fontSize: 9.5,
     fontFamily: 'Arial',
@@ -423,26 +423,26 @@ export function buildStructuredOSElements(
     color: '#15803D',
   })
 
-  // Código de barras CODE128 compacto ao lado da quantidade
+  // Código de barras CODE128 compacto ao lado da quantidade (termina em y=46.5mm, com folga antes de 49mm)
   result.push({
     id: 'os_info_barcode',
     type: 'barcode',
-    x_mm: 51,
-    y_mm: 36.2,
-    width_mm: 45.5,
-    height_mm: 11.5,
+    x_mm: 50.5,
+    y_mm: 34.0,
+    width_mm: 46,
+    height_mm: 12.0,
     content: '{codigo}',
     barcodeFormat: 'CODE128',
     displayValue: true,
     fontSize: 7.5,
   })
 
-  // Linha 7: Local de Entrega / Endereço da Obra
+  // Linha 7: Local de Entrega / Endereço da Obra (termina em y=44.5mm)
   result.push({
     id: 'os_info_row7',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 42.4,
+    y_mm: 39.2,
     width_mm: 48,
     height_mm: 5.2,
     content: 'LOCAL: {endereco_obra}',

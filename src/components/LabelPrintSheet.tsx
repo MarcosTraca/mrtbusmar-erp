@@ -34,7 +34,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Geometria física da folha térmica definida pelo usuário (v0.0.186):
+  // Geometria física da folha térmica definida pelo usuário (v0.0.186 / v0.0.187):
   // Papel físico Elgin L42: 104,1 mm x 50,8 mm (paisagem natural, largura > altura).
   // Área útil imprimível de dados: 98,0 mm x 49,0 mm.
   // Margens da etiqueta zeradas na folha @page.
@@ -51,7 +51,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const pageWidth = `${paperPhysicalWidthMm}mm`
   const pageHeight = `${paperPhysicalHeightMm}mm`
 
-  // Regra @page size canônica: '104.1mm 50.8mm' (ou com 'landscape' explícito para navegadores Chromium)
+  // Regra @page size canônica: '104.1mm 50.8mm landscape'
   const pageSizeRule = isPortrait
     ? `${pageWidth} ${pageHeight} portrait`
     : `${pageWidth} ${pageHeight} landscape`
@@ -66,18 +66,33 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
 
   // Fator de escala do renderizador para impressão:
   // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
-  // Mantemos a compensação de escala já calibrada na v0.0.184 (PRINT_SCALE_FACTOR 1.5):
+  // Mantemos a compensação de escala já calibrada na v0.0.184/v0.0.186 (PRINT_SCALE_FACTOR 1.5):
   // fonte 10 = ~3mm impressos; 33mm = 33mm real.
   const printScale = 3.78
   const PRINT_SCALE_FACTOR = 1.5
 
-  // Enquadramento automático para que todo o conteúdo do editor caiba estritamente
+  // Calcula os limites reais de abrangência de todos os elementos (bounding box)
+  // para garantir que NADA transborde os 98mm x 49mm da área útil
+  const maxElementRightMm = elements.reduce((acc, el) => {
+    const r = (Number(el.x_mm) || 0) + (Number(el.width_mm) || 0)
+    return Math.max(acc, r)
+  }, 0)
+  const maxElementBottomMm = elements.reduce((acc, el) => {
+    const b = (Number(el.y_mm) || 0) + (Number(el.height_mm) || 0)
+    return Math.max(acc, b)
+  }, 0)
+
+  // Largura e altura efetivas considerando dimensões nominais e bounding box real
+  const effectiveContentWidthMm = Math.max(rawModelWidth, maxElementRightMm)
+  const effectiveContentHeightMm = Math.max(rawModelHeight, maxElementBottomMm)
+
+  // Enquadramento automático para que todo o conteúdo caiba estritamente
   // dentro da área útil de 98mm x 49mm, sem cortar nada.
-  // Se o modelo tiver dimensões maiores ou menores que 98x49, calcula a escala de ajuste necessária:
+  // Se qualquer elemento ou dimensão do modelo ultrapassar 98x49mm, reduz proporcionalmente até caber
   const fitScale = Math.min(
     1.0,
-    usableWidthMm / Math.max(1, rawModelWidth),
-    usableHeightMm / Math.max(1, rawModelHeight),
+    usableWidthMm / Math.max(1, effectiveContentWidthMm),
+    usableHeightMm / Math.max(1, effectiveContentHeightMm),
   )
 
   // Margem da etiqueta zerada: o conteúdo é centralizado/posicionado dentro do papel físico
@@ -100,16 +115,15 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           padding: 0 !important;
         }
         @media print {
-          /* Reseta margens e paddings de raiz do navegador para eliminar recuo/offset vertical de 12mm */
+          /* Reseta margens e paddings de raiz do navegador para eliminar qualquer recuo */
           html, body {
             margin: 0 !important;
             padding: 0 !important;
             border: 0 !important;
             outline: 0 !important;
             width: ${pageWidth} !important;
-            height: ${pageHeight} !important;
+            height: auto !important;
             min-height: 0 !important;
-            max-height: ${pageHeight} !important;
             background: #ffffff !important;
             overflow: visible !important;
             -webkit-print-color-adjust: exact !important;
@@ -126,7 +140,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
           }
           /* .label-print-root fica como filho direto de document.body via Portal */
           .label-print-root {
-            position: absolute !important;
+            position: relative !important;
             left: 0 !important;
             top: 0 !important;
             margin: 0 !important;
@@ -157,7 +171,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             min-height: ${pageHeight} !important;
             max-height: ${pageHeight} !important;
             position: relative !important;
-            overflow: visible !important;
+            overflow: hidden !important;
             background: #ffffff !important;
             box-sizing: border-box !important;
             transform: none !important;
@@ -180,7 +194,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               margin: 0,
               padding: 0,
               position: 'relative',
-              overflow: 'visible',
+              overflow: 'hidden',
               boxSizing: 'border-box',
               transform: 'none',
             }}
@@ -192,24 +206,24 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                 position: 'absolute',
                 left: 0,
                 top: 0,
-                width: pageWidth,
-                height: pageHeight,
+                width: `${paperPhysicalWidthMm / PRINT_SCALE_FACTOR}mm`,
+                height: `${paperPhysicalHeightMm / PRINT_SCALE_FACTOR}mm`,
                 transform: `scale(${PRINT_SCALE_FACTOR})`,
                 transformOrigin: 'top left',
               }}
             >
-              {/* Posicionamento estrito dentro da área útil de 98x49mm, com margens da etiqueta zeradas */}
+              {/* Posicionamento estrito dentro da área útil de 98x49mm (escalada para não ultrapassar o papel físico), com margens da etiqueta zeradas */}
               <div
                 className="label-print-usable-area"
                 style={{
                   position: 'absolute',
-                  left: `${physicalOffsetX + (config.marginLeft_mm || 0)}mm`,
-                  top: `${physicalOffsetY + (config.marginTop_mm || 0)}mm`,
+                  left: `${(physicalOffsetX + (config.marginLeft_mm || 0)) / PRINT_SCALE_FACTOR}mm`,
+                  top: `${(physicalOffsetY + (config.marginTop_mm || 0)) / PRINT_SCALE_FACTOR}mm`,
                   width: `${usableWidthMm}mm`,
                   height: `${usableHeightMm}mm`,
                   boxSizing: 'border-box',
                   overflow: 'hidden',
-                  transform: fitScale !== 1.0 ? `scale(${fitScale})` : undefined,
+                  transform: `scale(${fitScale / PRINT_SCALE_FACTOR})`,
                   transformOrigin: 'top left',
                 }}
               >
