@@ -77,14 +77,16 @@ export function normalizeLabelVariables(
     norm[k.toLowerCase().trim()] = v !== undefined && v !== null ? String(v) : ''
   })
 
-  // 1. Cliente / Razão Social
-  const clientVal =
-    norm.cliente || norm.razao_social || norm.nome_cliente || norm.empresa || norm.client || ''
+  // 1. Cliente
+  const clientVal = norm.cliente || norm.nome_cliente || norm.client || ''
   norm.cliente = clientVal
-  norm.razao_social = clientVal
   norm.nome_cliente = clientVal
-  norm.empresa = clientVal
   norm.client = clientVal
+
+  // Razão Social / Nome da Empresa MRT (se informado, preserva; se vazio, não confunde com cliente)
+  const empresaVal = norm.empresa || norm.razao_social || 'MRT BUSMAR IND. COM. E SERVIÇOS LTDA.'
+  norm.empresa = empresaVal
+  norm.razao_social = empresaVal
 
   // 2. Número da Ordem de Serviço
   const osVal =

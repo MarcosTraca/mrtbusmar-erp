@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-21T23:24:48.194Z",
+  "generatedAt": "2026-10-21T23:44:21.199Z",
   "collections": [
     {
       "name": "users",
@@ -3923,6 +3923,97 @@
       "indexes": [
         "CREATE INDEX idx_label_templates_name ON label_templates (name)",
         "CREATE INDEX idx_label_templates_created ON label_templates (created DESC)"
+      ]
+    },
+    {
+      "name": "label_calibration",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "",
+        "update": "",
+        "delete": ""
+      },
+      "fields": [
+        {
+          "name": "printer_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "scale_x",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "scale_y",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "offset_x_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "offset_y_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "measured_width_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "measured_height_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "measured_offset_x_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "measured_offset_y_mm",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_label_calibration_printer ON label_calibration (printer_name)",
+        "CREATE INDEX idx_label_calibration_created ON label_calibration (created DESC)"
       ]
     }
   ]

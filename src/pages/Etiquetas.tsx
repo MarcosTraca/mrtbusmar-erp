@@ -84,6 +84,15 @@ import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import {
+  getActiveCalibration,
+  saveCalibration,
+  resetCalibration,
+  buildCalibrationElements,
+  type LabelCalibrationData,
+  DEFAULT_CALIBRATION,
+} from '@/services/labelCalibration'
+import { Crosshair } from 'lucide-react'
+import {
   type DefaultSizeConfig,
   getDefaultLabelSize,
   setDefaultLabelSize,
@@ -139,6 +148,27 @@ export default function Etiquetas() {
       })
       .catch(() => setIsFinanceUser(false))
   }, [user])
+
+  // Calibração de impressão por régua (Elgin L42 Pro)
+  const [calibration, setCalibration] = useState<LabelCalibrationData>(DEFAULT_CALIBRATION)
+  const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
+  const [isCalibrationModalOpen, setIsCalibrationModalOpen] = useState<boolean>(false)
+  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('33')
+  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('33')
+  const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('0')
+  const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('0')
+
+  useEffect(() => {
+    getActiveCalibration()
+      .then((cal) => {
+        setCalibration(cal)
+        setMeasuredWidthInput(String(cal.measured_width_mm ?? 33))
+        setMeasuredHeightInput(String(cal.measured_height_mm ?? 33))
+        setMeasuredOffsetXInput(String(cal.measured_offset_x_mm ?? cal.offset_x_mm ?? 0))
+        setMeasuredOffsetYInput(String(cal.measured_offset_y_mm ?? cal.offset_y_mm ?? 0))
+      })
+      .catch((err) => console.warn('Erro ao carregar calibração em Etiquetas:', err))
+  }, [])
 
   // 1. Configuração da etiqueta (padrão gravado no sistema ou 97 x 50 mm da Elgin L42 Pro)
   const [config, setConfig] = useState<LabelConfig>(() => {
@@ -1349,11 +1379,81 @@ export default function Etiquetas() {
   // Disparo da impressão 1:1 via navegador (rasterizado pelo LabelPrintSheet)
   const [isPrintingDirect, setIsPrintingDirect] = useState(false)
   const handlePrint = () => {
+    setIsCalibratingSheetActive(false)
     setIsPrintingDirect(true)
     setTimeout(() => {
       window.print()
       setIsPrintingDirect(false)
     }, 400)
+  }
+
+  // Imprimir Padrão de Calibração
+  const handlePrintCalibrationPattern = () => {
+    setIsCalibratingSheetActive(true)
+    setIsPrintingDirect(true)
+    toast({
+      title: 'Gerando Padrão de Calibração...',
+      description: 'Imprima na Elgin e meça com régua o quadrado de 33mm.',
+    })
+    setTimeout(() => {
+      window.print()
+      setIsPrintingDirect(false)
+    }, 550)
+  }
+
+  const handleSaveCalibration = async () => {
+    const measuredW = parseFloat(measuredWidthInput.replace(',', '.')) || 33
+    const measuredH = parseFloat(measuredHeightInput.replace(',', '.')) || 33
+    const measuredOffX = parseFloat(measuredOffsetXInput.replace(',', '.')) || 0
+    const measuredOffY = parseFloat(measuredOffsetYInput.replace(',', '.')) || 0
+
+    if (measuredW <= 5 || measuredH <= 5) {
+      toast({
+        title: 'Medida inválida',
+        description: 'A largura medida deve ser maior que 5mm.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const factorX = Number((33 / measuredW).toFixed(4))
+    const factorY = Number((33 / measuredH).toFixed(4))
+
+    const updated: LabelCalibrationData = {
+      printer_name: 'Elgin L42 Pro',
+      scale_x: factorX,
+      scale_y: factorY,
+      offset_x_mm: measuredOffX,
+      offset_y_mm: measuredOffY,
+      measured_width_mm: measuredW,
+      measured_height_mm: measuredH,
+      measured_offset_x_mm: measuredOffX,
+      measured_offset_y_mm: measuredOffY,
+      is_active: true,
+    }
+
+    await saveCalibration(updated)
+    setCalibration(updated)
+    setIsCalibratingSheetActive(false)
+    setIsCalibrationModalOpen(false)
+
+    toast({
+      title: 'Calibração salva com sucesso!',
+      description: `Escala X: ${factorX.toFixed(2)} | Y: ${factorY.toFixed(2)} | Offsets: X ${measuredOffX}mm, Y ${measuredOffY}mm aplicados em toda impressão.`,
+    })
+  }
+
+  const handleResetCalibration = async () => {
+    const res = await resetCalibration()
+    setCalibration(res)
+    setMeasuredWidthInput('33')
+    setMeasuredHeightInput('33')
+    setMeasuredOffsetXInput('0')
+    setMeasuredOffsetYInput('0')
+    toast({
+      title: 'Calibração redefinida',
+      description: 'Escala 1,00 e offsets zerados.',
+    })
   }
 
   const selectedElement = elements.find((el) => el.id === selectedElementId)
@@ -1373,14 +1473,31 @@ export default function Etiquetas() {
     <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-fade-in print:p-0">
       {/* Componente Invisível na Tela que Renderiza as Cópias para o window.print() */}
       <LabelPrintSheet
-        config={config}
-        elements={elements}
-        variables={variables}
-        variablesList={Array.from({ length: Math.max(1, config.copies || 1) }, (_, i) => ({
-          ...variables,
-          sequencial: String(i + 1),
-          sequencial_total: `${i + 1}/${Math.max(1, config.copies || 1)}`,
-        }))}
+        config={
+          isCalibratingSheetActive
+            ? {
+                ...config,
+                copies: 1,
+                marginLeft_mm: 0,
+                marginTop_mm: 0,
+                width_mm: 104.1,
+                height_mm: 50.8,
+              }
+            : config
+        }
+        elements={isCalibratingSheetActive ? buildCalibrationElements() : elements}
+        variables={isCalibratingSheetActive ? { os_numero: 'CALIB', cliente: 'TESTE' } : variables}
+        variablesList={
+          isCalibratingSheetActive
+            ? [{ os_numero: 'CALIB', cliente: 'TESTE' }]
+            : Array.from({ length: Math.max(1, config.copies || 1) }, (_, i) => ({
+                ...variables,
+                sequencial: String(i + 1),
+                sequencial_total: `${i + 1}/${Math.max(1, config.copies || 1)}`,
+              }))
+        }
+        calibration={calibration}
+        skipCalibration={isCalibratingSheetActive}
       />
 
       {/* Topo / Cabeçalho da Página: Título e Botões na HORIZONTAL na mesma linha */}
@@ -1453,6 +1570,18 @@ export default function Etiquetas() {
           >
             <ClipboardList className="h-4 w-4 text-[#5B8C51]" />
             <span>Carregar OS</span>
+          </Button>
+
+          {/* CALIBRAÇÃO POR RÉGUA */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsCalibrationModalOpen(true)}
+            className="h-10 px-3.5 rounded-xl border-[#3F6B37] bg-white dark:bg-[#161D15] text-[#2D5A27] dark:text-[#9AD88F] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            title={`Calibração da Elgin L42 Pro (Escala: ${calibration.scale_x.toFixed(2)}x / Offsets: ${calibration.offset_x_mm}mm)`}
+          >
+            <Crosshair className="h-4 w-4 text-[#5B8C51]" />
+            <span>Calibrar Régua</span>
           </Button>
 
           {/* IMPRIMIR: transformar em botão de ÍCONE (só o ícone de impressora, com tooltip "Imprimir"), sem texto */}
@@ -3548,6 +3677,163 @@ export default function Etiquetas() {
             >
               Salvar Tamanho
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 4: CALIBRAÇÃO GUIADA POR RÉGUA (ELGIN L42 PRO) */}
+      <Dialog open={isCalibrationModalOpen} onOpenChange={setIsCalibrationModalOpen}>
+        <DialogContent className="max-w-lg rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl flex items-center gap-2 text-[#22301E]">
+              <Crosshair className="h-5 w-5 text-[#5B8C51]" />
+              <span>Calibração de Impressão Elgin L42 Pro</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Compensação milimétrica para garantir que os elementos saiam no papel exatamente nas
+              medidas físicas desenhadas na tela (1:1).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Status atual */}
+            <div className="p-3 bg-[#F4F8F2] rounded-2xl border border-[#DCE8D6] text-xs space-y-1">
+              <div className="flex items-center justify-between font-bold text-[#2D5A27]">
+                <span>Status da Calibração Ativa:</span>
+                <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#CDE0C7]">
+                  {calibration.is_active ? 'HABILITADA' : 'DESABILITADA'}
+                </span>
+              </div>
+              <div className="text-[11px] text-gray-700">
+                Fator Escala X:{' '}
+                <strong className="font-mono">{calibration.scale_x.toFixed(2)}x</strong> | Escala Y:{' '}
+                <strong className="font-mono">{calibration.scale_y.toFixed(2)}x</strong>
+              </div>
+              <div className="text-[11px] text-gray-700">
+                Compensação Recuo X:{' '}
+                <strong className="font-mono">{(calibration.offset_x_mm || 0).toFixed(1)}mm</strong>{' '}
+                | Recuo Y:{' '}
+                <strong className="font-mono">{(calibration.offset_y_mm || 0).toFixed(1)}mm</strong>
+              </div>
+            </div>
+
+            {/* Passo a passo */}
+            <div className="text-xs text-gray-700 space-y-2 bg-[#FAFDF9] p-3 rounded-2xl border border-[#E3EDE0]">
+              <span className="font-bold text-[#2D5A27]">Como calibrar:</span>
+              <ol className="list-decimal ml-4 space-y-1 text-[11px]">
+                <li>
+                  Clique em <strong>1. Imprimir Padrão</strong> para imprimir uma etiqueta de teste
+                  com um quadrado de 33,0mm x 33,0mm.
+                </li>
+                <li>
+                  Com régua milimetrada, meça o quadrado impresso e a distância até a margem
+                  esquerda do papel.
+                </li>
+                <li>
+                  Digite os valores medidos abaixo. O sistema recalcula os fatores de escala e
+                  deslocamento automaticamente.
+                </li>
+              </ol>
+            </div>
+
+            {/* Inputs de medição */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+                  Largura medida do quadrado (alvo 33mm)
+                </Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="text"
+                    value={measuredWidthInput}
+                    onChange={(e) => setMeasuredWidthInput(e.target.value)}
+                    placeholder="ex: 22"
+                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                  />
+                  <span className="text-xs text-gray-500">mm</span>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+                  Altura medida do quadrado (alvo 33mm)
+                </Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="text"
+                    value={measuredHeightInput}
+                    onChange={(e) => setMeasuredHeightInput(e.target.value)}
+                    placeholder="ex: 22"
+                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                  />
+                  <span className="text-xs text-gray-500">mm</span>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+                  Distância da borda esquerda
+                </Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="text"
+                    value={measuredOffsetXInput}
+                    onChange={(e) => setMeasuredOffsetXInput(e.target.value)}
+                    placeholder="ex: 0"
+                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                  />
+                  <span className="text-xs text-gray-500">mm</span>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-[11px] font-bold text-[#22301E] block mb-1">
+                  Distância da borda superior
+                </Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="text"
+                    value={measuredOffsetYInput}
+                    onChange={(e) => setMeasuredOffsetYInput(e.target.value)}
+                    placeholder="ex: 0"
+                    className="h-9 text-xs font-mono font-bold text-center rounded-xl"
+                  />
+                  <span className="text-xs text-gray-500">mm</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleResetCalibration}
+              className="text-xs text-gray-600 hover:text-red-700"
+            >
+              Redefinir (1,00)
+            </Button>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handlePrintCalibrationPattern}
+                className="h-9 rounded-xl border-[#5B8C51] text-[#2D5A27] text-xs font-bold"
+              >
+                1. Imprimir Padrão
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveCalibration}
+                className="h-9 rounded-xl bg-[#2D5A27] hover:bg-[#20401C] text-white text-xs font-bold"
+              >
+                2. Salvar Calibração
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

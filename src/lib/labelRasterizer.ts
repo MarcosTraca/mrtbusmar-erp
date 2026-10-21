@@ -2,6 +2,7 @@ import JsBarcode from 'jsbarcode'
 import QRCode from 'qrcode'
 import type { LabelElement, LabelConfig } from '@/services/labelTemplates'
 import { resolveLabelContent } from '@/lib/labelUtils'
+import { getLocalCalibration, type LabelCalibrationData } from '@/services/labelCalibration'
 
 /**
  * Dimensões físicas e resolução padrão do cabeçote Elgin L42 Pro / BarTender:
@@ -18,6 +19,8 @@ export interface RasterizeOptions {
   usableWidthMm?: number
   usableHeightMm?: number
   targetType?: 'os' | 'item' | 'generic'
+  calibration?: LabelCalibrationData
+  skipCalibration?: boolean
 }
 
 /**
@@ -93,13 +96,22 @@ export async function rasterizeLabelToCanvas(
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
 
-  // Área útil: 98 x 49 mm em 104,1 x 50,8 mm (margens centralizadas ou zeradas conforme config)
-  // Se usableWidthMm/usableHeightMm não foram especificados ou se forem iguais/próximos da largura total,
-  // ou se os elementos já estiverem posicionados nas suas coordenadas naturais em mm (como no modelo salvo),
-  // as coordenadas do elemento em mm mapeiam diretamente 1:1 para os dots do cabeçote (x_mm * 8).
-  // Apenas aplica deslocamento se marginLeft_mm / marginTop_mm estiverem configurados explicitamente.
-  const offsetXmm = Number(config.marginLeft_mm) || 0
-  const offsetYmm = Number(config.marginTop_mm) || 0
+  // CALIBRAÇÃO GUIADA POR RÉGUA:
+  // Fatores de compensação calculados a partir da medição do usuário no papel físico:
+  // Se o navegador ou driver Elgin encolhe (ex: 33mm sai com 22mm, fator = 33/22 = 1.50),
+  // desenhamos o canvas ampliado por scale_x / scale_y para que a saída física no papel fique exatamente 1:1.
+  // Deslocamento: subtrai o offset medido em mm para aproximar a imagem da borda real.
+  const calib = options.skipCalibration ? null : options.calibration || getLocalCalibration()
+
+  const calibScaleX = calib && calib.is_active && calib.scale_x > 0 ? calib.scale_x : 1.0
+  const calibScaleY = calib && calib.is_active && calib.scale_y > 0 ? calib.scale_y : 1.0
+  const calibOffsetXmm = calib && calib.is_active ? calib.offset_x_mm || 0 : 0
+  const calibOffsetYmm = calib && calib.is_active ? calib.offset_y_mm || 0 : 0
+
+  // Margens de configuração (se houver) + compensação de offset de calibração
+  // Se offset no papel está deslocado para a direita (+X mm), compensa desenhando -X mm à esquerda.
+  const offsetXmm = (Number(config.marginLeft_mm) || 0) - calibOffsetXmm
+  const offsetYmm = (Number(config.marginTop_mm) || 0) - calibOffsetYmm
 
   const offsetXDots = Math.round(offsetXmm * ELGIN_DOTS_PER_MM)
   const offsetYDots = Math.round(offsetYmm * ELGIN_DOTS_PER_MM)
@@ -108,10 +120,17 @@ export async function rasterizeLabelToCanvas(
   for (const el of elements) {
     if (!el) continue
 
-    const xDots = offsetXDots + Math.round((Number(el.x_mm) || 0) * ELGIN_DOTS_PER_MM)
-    const yDots = offsetYDots + Math.round((Number(el.y_mm) || 0) * ELGIN_DOTS_PER_MM)
-    const wDots = Math.round((Number(el.width_mm) || 0) * ELGIN_DOTS_PER_MM)
-    const hDots = Math.round((Number(el.height_mm) || 0) * ELGIN_DOTS_PER_MM)
+    // Mapeamento linear direto mm * 8 dots com fatores de calibração aplicados
+    const baseXMm = Number(el.x_mm) || 0
+    const baseYMm = Number(el.y_mm) || 0
+    const baseWMm = Number(el.width_mm) || 0
+    const baseHMm = Number(el.height_mm) || 0
+
+    // Coordenadas em dots escaladas pela calibração
+    const xDots = offsetXDots + Math.round(baseXMm * ELGIN_DOTS_PER_MM * calibScaleX)
+    const yDots = offsetYDots + Math.round(baseYMm * ELGIN_DOTS_PER_MM * calibScaleY)
+    const wDots = Math.max(1, Math.round(baseWMm * ELGIN_DOTS_PER_MM * calibScaleX))
+    const hDots = Math.max(1, Math.round(baseHMm * ELGIN_DOTS_PER_MM * calibScaleY))
 
     ctx.save()
 
@@ -151,11 +170,10 @@ export async function rasterizeLabelToCanvas(
     } else if (el.type === 'text') {
       // Calibração de tamanho de fonte no canvas 203 DPI:
       // A 203 DPI, 1 mm = 8 dots.
-      // Aprovado pelo usuário: fonte 10 ≈ 3mm de altura impressa = 24 dots.
-      // Razão: fontSize * 2.4 dots por pt (pois 10 * 2.4 = 24 dots = 3mm exatos).
-      // Cabeçalho ≈ 4mm = 32 dots (fonte 12-13 ≈ 31-33 dots).
+      // Aprovado pelo usuário: fonte 10 ≈ 3mm de altura impressa = 24 dots (à escala 1.0).
+      // Se houver calibração Y, a fonte também é compensada proporcionalmente.
       const rawFontSize = Number(el.fontSize) || 10
-      const fontSizePx = Math.max(14, Math.round(rawFontSize * 2.4))
+      const fontSizePx = Math.max(10, Math.round(rawFontSize * 2.4 * calibScaleY))
 
       const fontStyle = el.fontStyle === 'italic' ? 'italic ' : ''
       const fontWeight = el.fontWeight === 'bold' ? 'bold ' : 'normal '
@@ -260,7 +278,7 @@ export async function rasterizeLabelToCanvas(
       }
 
       if (resolved) {
-        const fSizePx = Math.max(14, Math.round((Number(el.fontSize) || 9) * 2.2))
+        const fSizePx = Math.max(10, Math.round((Number(el.fontSize) || 9) * 2.2 * calibScaleY))
         ctx.font = `normal ${fSizePx}px ${el.fontFamily || 'Arial, sans-serif'}`
         ctx.fillStyle = '#000000'
         ctx.textBaseline = 'middle'

@@ -4,11 +4,15 @@ import type { LabelConfig, LabelElement } from '@/services/labelTemplates'
 import { normalizeLabelVariables } from '@/lib/labelUtils'
 import { rasterizeLabelBatch } from '@/lib/labelRasterizer'
 
+import type { LabelCalibrationData } from '@/services/labelCalibration'
+
 interface LabelPrintSheetProps {
   config: LabelConfig
   elements: LabelElement[]
   variables?: Record<string, string>
   variablesList?: Record<string, string>[]
+  calibration?: LabelCalibrationData
+  skipCalibration?: boolean
 }
 
 /**
@@ -23,6 +27,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   elements,
   variables = {},
   variablesList,
+  calibration,
+  skipCalibration,
 }) => {
   const [renderedImages, setRenderedImages] = useState<string[]>([])
 
@@ -59,7 +65,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       return
     }
 
-    rasterizeLabelBatch(elements, printPagesVars, config)
+    rasterizeLabelBatch(elements, printPagesVars, config, {
+      calibration,
+      skipCalibration,
+    })
       .then((images) => {
         if (!isCancelled) {
           setRenderedImages(images)
@@ -79,6 +88,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     config.orientation,
     config.marginLeft_mm,
     config.marginTop_mm,
+    JSON.stringify(calibration),
+    skipCalibration,
   ])
 
   const content = (
