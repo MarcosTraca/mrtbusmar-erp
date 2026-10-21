@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import JsBarcode from 'jsbarcode'
 import QRCode from 'qrcode'
 import type { LabelElement } from '@/services/labelTemplates'
+import { resolveLabelContent } from '@/lib/labelUtils'
 
 interface LabelRendererProps {
   element: LabelElement
@@ -19,18 +20,7 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
   const barcodeRef = useRef<SVGSVGElement | null>(null)
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('')
 
-  // Interpolação de variáveis: {codigo}, {descricao}, {preco}, {cliente}, {os_numero}, etc.
-  const resolveContent = (text: string): string => {
-    if (!text) return ''
-    let result = text
-    Object.entries(variables).forEach(([key, val]) => {
-      const regex = new RegExp(`\\{${key}\\}`, 'gi')
-      result = result.replace(regex, val !== undefined && val !== null ? String(val) : '')
-    })
-    return result
-  }
-
-  const resolved = resolveContent(element.content)
+  const resolved = resolveLabelContent(element.content || '', variables, isPreview)
 
   // Gerar código de barras
   useEffect(() => {

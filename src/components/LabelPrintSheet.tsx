@@ -2,6 +2,7 @@ import React from 'react'
 import { createPortal } from 'react-dom'
 import { LabelElementRenderer } from './LabelElementRenderer'
 import type { LabelConfig, LabelElement } from '@/services/labelTemplates'
+import { normalizeLabelVariables } from '@/lib/labelUtils'
 
 interface LabelPrintSheetProps {
   config: LabelConfig
@@ -18,13 +19,17 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
 }) => {
   const copiesCount = Math.max(1, config.copies || 1)
   // Se variablesList for fornecido (ex.: um registro por item da OS), imprime para cada item
-  const effectiveList: Record<string, string>[] =
+  const rawList: Record<string, string>[] =
     variablesList && variablesList.length > 0 ? variablesList : [variables]
+
+  const effectiveList: Record<string, string>[] = rawList.map((v) => normalizeLabelVariables(v))
 
   // Monta as páginas a serem impressas (itens da OS × cópias configuradas)
   const printPages: { itemIndex: number; copyIndex: number; vars: Record<string, string> }[] = []
   effectiveList.forEach((itemVars, itemIndex) => {
-    for (let c = 0; c < copiesCount; c++) {
+    // Se variablesList foi passado com múltiplas entradas, cada entrada já representa 1 etiqueta (com sequencial já pré-calculado)
+    const multiplier = variablesList && variablesList.length > 1 ? 1 : copiesCount
+    for (let c = 0; c < multiplier; c++) {
       printPages.push({ itemIndex, copyIndex: c, vars: itemVars })
     }
   })
@@ -46,8 +51,8 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const pageHeight = isRotated ? `${widthMm}mm` : `${heightMm}mm`
 
   // Fator de escala do renderizador para impressão:
-  // No editor usamos 3.78 px por mm (~96 DPI padrão CSS).
-  // Renderizamos cada etiqueta com container em mm e elementos em mm, garantindo 1:1 exato com o editor.
+  // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
+  // Usamos exatamente a mesma escala para garantir fidelidade 1:1 com o canvas do editor.
   const printScale = 3.78
 
   const content = (
@@ -56,6 +61,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
         @media screen {
           .label-print-root {
             display: none !important;
+            visibility: hidden !important;
           }
         }
         @page {

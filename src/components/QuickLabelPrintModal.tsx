@@ -20,6 +20,11 @@ import {
 } from '@/services/labelTemplates'
 import { LabelPrintSheet } from './LabelPrintSheet'
 import { LabelElementRenderer } from './LabelElementRenderer'
+import {
+  getDefaultLabelSize,
+  getDefaultTemplateForDestination,
+  normalizeLabelVariables,
+} from '@/lib/labelUtils'
 
 export interface QuickLabelItemOption {
   id: string
@@ -141,6 +146,23 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
           }
         }
 
+        // Item 4: Verificar se há modelo padrão por finalidade configurado
+        const targetDest = targetType === 'os' ? 'vendas_producao' : 'geral'
+        const savedDefaultId = getDefaultTemplateForDestination(targetDest)
+        if (savedDefaultId) {
+          const foundDefault = effectiveList.find((t) => t.id === savedDefaultId)
+          if (foundDefault) {
+            setSelectedTemplateId(foundDefault.id)
+            const tplCfg = typeof foundDefault.config === 'object' ? foundDefault.config : {}
+            if (tplCfg?.orientation) {
+              setOrientation(tplCfg.orientation)
+            } else if (tplCfg?.rotation === 90) {
+              setOrientation('portrait')
+            }
+            return
+          }
+        }
+
         // Se targetType === 'os', tenta priorizar um modelo da pasta 'vendas_producao'
         const candidateList =
           targetType === 'os'
@@ -218,33 +240,34 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // Lista de variáveis expandida por etiqueta a ser impressa, respeitando a quantidade individual de cada item
   // e injetando as variáveis sequenciais {sequencial} e {sequencial_total}
   const itemsVariablesList = useMemo(() => {
-    const baseVars: Record<string, string> = { ...defaultVariables }
-    if (!baseVars.data || !baseVars.data.trim()) {
-      baseVars.data = new Date().toLocaleDateString('pt-BR')
+    const rawBaseVars = { ...defaultVariables }
+    if (!rawBaseVars.data || !String(rawBaseVars.data).trim()) {
+      rawBaseVars.data = new Date().toLocaleDateString('pt-BR')
     }
+    const baseVars = normalizeLabelVariables(rawBaseVars)
 
     if (targetType !== 'os' || items.length === 0) {
-      // Modo item único / produto: multiplica pelas cópias no LabelPrintSheet ou aqui
+      // Modo item único / produto: multiplica pelas cópias no LabelPrintSheet
       return [
-        {
+        normalizeLabelVariables({
           ...baseVars,
           sequencial: '1',
           sequencial_total: '1/1',
-        },
+        }),
       ]
     }
 
     const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
     if (selectedItems.length === 0) {
       return [
-        {
+        normalizeLabelVariables({
           ...baseVars,
           descricao_peca: '',
           qt_pecas: '0 UND',
           codigo: '',
           sequencial: '1',
           sequencial_total: '1/1',
-        },
+        }),
       ]
     }
 
@@ -265,14 +288,16 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         itemQuantities[it.id] !== undefined ? itemQuantities[it.id] : itemQt > 0 ? itemQt : 1
 
       for (let c = 0; c < Math.max(1, printQty); c++) {
-        list.push({
-          ...baseVars,
-          descricao_peca: it.name || '',
-          qt_pecas: itemQt > 0 ? `${itemQt} ${it.unit || 'UND'}` : `0 ${it.unit || 'UND'}`,
-          codigo: itemCode,
-          sequencial: String(seq),
-          sequencial_total: `${seq}/${totalCount}`,
-        })
+        list.push(
+          normalizeLabelVariables({
+            ...baseVars,
+            descricao_peca: it.name || '',
+            qt_pecas: itemQt > 0 ? `${itemQt} ${it.unit || 'UND'}` : `0 ${it.unit || 'UND'}`,
+            codigo: itemCode,
+            sequencial: String(seq),
+            sequencial_total: `${seq}/${totalCount}`,
+          }),
+        )
         seq++
       }
     })
@@ -281,18 +306,18 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   }, [defaultVariables, targetType, items, selectedItemIds, itemQuantities])
 
   // Variáveis para a pré-visualização (miniatura):
-  // Exibe os dados reais do 1º item a ser impresso da OS selecionado
+  // Exibe os dados reais do 1º item a ser impresso da OS selecionado, totalmente normalizados
   const previewVariables = useMemo(() => {
     if (itemsVariablesList.length > 0) {
       return itemsVariablesList[0]
     }
-    const vars: Record<string, string> = { ...defaultVariables }
-    if (!vars.data || !vars.data.trim()) {
-      vars.data = new Date().toLocaleDateString('pt-BR')
+    const rawVars = { ...defaultVariables }
+    if (!rawVars.data || !String(rawVars.data).trim()) {
+      rawVars.data = new Date().toLocaleDateString('pt-BR')
     }
-    vars.sequencial = '1'
-    vars.sequencial_total = '1/1'
-    return vars
+    rawVars.sequencial = '1'
+    rawVars.sequencial_total = '1/1'
+    return normalizeLabelVariables(rawVars)
   }, [itemsVariablesList, defaultVariables])
 
   // Acionar impressão direta
@@ -750,37 +775,45 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       {activeConfig.width_mm} × {activeConfig.height_mm} mm
                     </span>
                   </div>
-                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-auto max-h-44 border border-[#DCE8D6]">
+                  <div className="p-3 bg-[#EBF0E8] rounded-2xl flex items-center justify-center overflow-auto max-h-56 border border-[#DCE8D6]">
                     <div
                       style={{
-                        width: `${activeConfig.width_mm * 2.8}px`,
-                        height: `${activeConfig.height_mm * 2.8}px`,
+                        width: `${activeConfig.width_mm * 3.78}px`,
+                        height: `${activeConfig.height_mm * 3.78}px`,
                         backgroundColor: '#ffffff',
                         position: 'relative',
                         boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
                         outline: '1px solid #5B8C51',
                         overflow: 'hidden',
+                        boxSizing: 'border-box',
+                        flexShrink: 0,
                       }}
                     >
-                      {activeElements.map((el) => (
-                        <div
-                          key={el.id}
-                          style={{
-                            position: 'absolute',
-                            left: `${el.x_mm * 2.8}px`,
-                            top: `${el.y_mm * 2.8}px`,
-                            width: `${el.width_mm * 2.8}px`,
-                            height: `${el.height_mm * 2.8}px`,
-                          }}
-                        >
-                          <LabelElementRenderer
-                            element={el}
-                            variables={previewVariables}
-                            scale={2.8}
-                            isPreview={true}
-                          />
-                        </div>
-                      ))}
+                      {activeElements.map((el) => {
+                        const previewScale = 3.78
+                        return (
+                          <div
+                            key={el.id}
+                            style={{
+                              position: 'absolute',
+                              left: `${el.x_mm * previewScale}px`,
+                              top: `${el.y_mm * previewScale}px`,
+                              width: `${el.width_mm * previewScale}px`,
+                              height: `${el.height_mm * previewScale}px`,
+                              transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                              boxSizing: 'border-box',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <LabelElementRenderer
+                              element={el}
+                              variables={previewVariables}
+                              scale={previewScale}
+                              isPreview={true}
+                            />
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>

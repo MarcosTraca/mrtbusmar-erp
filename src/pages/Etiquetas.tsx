@@ -82,6 +82,14 @@ import {
 import { LabelElementRenderer } from '@/components/LabelElementRenderer'
 import { LabelPrintSheet } from '@/components/LabelPrintSheet'
 import { formatCurrencyBRL } from '@/lib/formatters'
+import {
+  getDefaultLabelSize,
+  setDefaultLabelSize,
+  getDefaultTemplateForDestination,
+  setDefaultTemplateForDestination,
+  normalizeLabelVariables,
+  resolveLabelContent,
+} from '@/lib/labelUtils'
 
 const STORAGE_CONFIG_KEY = 'mrt_busmar_label_config_v1'
 
@@ -127,18 +135,28 @@ export default function Etiquetas() {
       .catch(() => setIsFinanceUser(false))
   }, [user])
 
-  // 1. Configuração da etiqueta (padrão 100 x 50 mm da Elgin L42 Pro)
+  // 1. Configuração da etiqueta (padrão gravado no sistema ou 100 x 50 mm da Elgin L42 Pro)
   const [config, setConfig] = useState<LabelConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CONFIG_KEY)
       if (saved) {
         return JSON.parse(saved)
       }
+      // Se não houver config local, usa o tamanho padrão do sistema configurado
+      const defaultSize = getDefaultLabelSize()
+      return {
+        ...DEFAULT_LABEL_CONFIG,
+        width_mm: defaultSize.width,
+        height_mm: defaultSize.height,
+      }
     } catch {
       /* ignore */
     }
+    const defaultSize = getDefaultLabelSize()
     return {
       ...DEFAULT_LABEL_CONFIG,
+      width_mm: defaultSize.width,
+      height_mm: defaultSize.height,
     }
   })
 
@@ -162,29 +180,32 @@ export default function Etiquetas() {
   const isMultiSelecting = selectedElementIds.length > 1
 
   // 3. Variáveis de vinculação dinâmica (incluindo variáveis da Ordem de Serviço simplificada e campos extras)
-  const [variables, setVariables] = useState<Record<string, string>>({
-    codigo: 'PRD-00142',
-    descricao: 'BARRA CHATA FERRO 1" x 1/8"',
-    preco: '45,90',
-    cliente: 'MRT Busmar Indústria',
-    os_numero: '01/2026',
-    vendedor: 'Marcos Traça',
-    proposta: 'PS nº 1/26',
-    oc: '',
-    descricao_peca: 'Serviço de corte e dobra',
-    qt_pecas: '10 UND',
-    campo_1: '',
-    campo_2: '',
-    campo_3: '',
-    campo_extra_1: '',
-    campo_extra_2: '',
-    data: new Date().toLocaleDateString('pt-BR'),
-    endereco_obra: 'Rua Maba, 381 - RJ',
-    solicitante: 'Comercial',
-    elev: 'E-01',
-    sequencial: '1',
-    sequencial_total: '1/10',
-  })
+  const [variables, setVariables] = useState<Record<string, string>>(() =>
+    normalizeLabelVariables({
+      codigo: 'PRD-00142',
+      descricao: 'BARRA CHATA FERRO 1" x 1/8"',
+      preco: '45,90',
+      cliente: 'MRT Busmar Indústria',
+      razao_social: 'MRT Busmar Indústria',
+      os_numero: '01/2026',
+      vendedor: 'Marcos Traça',
+      proposta: 'PS nº 1/26',
+      oc: '',
+      descricao_peca: 'Serviço de corte e dobra',
+      qt_pecas: '10 UND',
+      campo_1: '',
+      campo_2: '',
+      campo_3: '',
+      campo_extra_1: '',
+      campo_extra_2: '',
+      data: new Date().toLocaleDateString('pt-BR'),
+      endereco_obra: 'Rua Maba, 381 - RJ',
+      solicitante: 'Comercial',
+      elev: 'E-01',
+      sequencial: '1',
+      sequencial_total: '1/10',
+    }),
+  )
 
   // 4. Produtos e Clientes do PocketBase para preenchimento rápido
   const [itemsList, setItemsList] = useState<ItemModel[]>([])
@@ -215,6 +236,54 @@ export default function Etiquetas() {
   const [osSearchQuery, setOsSearchQuery] = useState('')
   const [selectedOsId, setSelectedOsId] = useState<string>('')
 
+  // Padrões do sistema: tamanho padrão configurado e modelo padrão por finalidade
+  const [systemDefaultSize, setSystemDefaultSize] = useState<DefaultSizeConfig>(() =>
+    getDefaultLabelSize(),
+  )
+  const [defaultTemplatesByDest, setDefaultTemplatesByDest] = useState<Record<string, string>>(
+    () => {
+      return {
+        vendas_producao: getDefaultTemplateForDestination('vendas_producao') || '',
+        geral: getDefaultTemplateForDestination('geral') || '',
+        financeiro: getDefaultTemplateForDestination('financeiro') || '',
+      }
+    },
+  )
+
+  // Marca um modelo como padrão para sua destinação/finalidade
+  const handleSetTemplateAsDefault = (tpl: LabelTemplateModel, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    const dest = tpl.destination || 'geral'
+    setDefaultTemplateForDestination(dest, tpl.id)
+    setDefaultTemplatesByDest((prev) => ({ ...prev, [dest]: tpl.id }))
+    toast({
+      title: 'Modelo marcado como Padrão!',
+      description: `"${tpl.name}" agora é o modelo padrão para a finalidade ${
+        dest === 'vendas_producao'
+          ? 'Vendas/Produção (OS)'
+          : dest === 'financeiro'
+            ? 'Financeiro'
+            : 'Geral'
+      }.`,
+    })
+  }
+
+  // Marca um tamanho como padrão do sistema
+  const handleSetSizeAsSystemDefault = (width: number, height: number, labelName?: string) => {
+    const sizeObj: DefaultSizeConfig = {
+      width,
+      height,
+      label: labelName || `${width} x ${height} mm`,
+    }
+    setDefaultLabelSize(sizeObj)
+    setSystemDefaultSize(sizeObj)
+    handleApplyPreset(width, height)
+    toast({
+      title: 'Tamanho padrão do sistema atualizado!',
+      description: `O tamanho ${width}x${height} mm agora é o padrão pré-selecionado no sistema.`,
+    })
+  }
+
   // Zoom da pré-visualização (escala visual em pixels por mm)
   // 1 mm em 96 DPI é aprox 3.78px. Para telas grandes damos zoom configurável.
   const [previewZoom, setPreviewZoom] = useState<number>(4.0) // 1mm = 4px
@@ -233,6 +302,7 @@ export default function Etiquetas() {
   const [newPresetName, setNewPresetName] = useState('')
   const [newPresetWidth, setNewPresetWidth] = useState(100)
   const [newPresetHeight, setNewPresetHeight] = useState(50)
+  const [newPresetSetAsDefault, setNewPresetSetAsDefault] = useState(false)
 
   // Salvar presets customizados no localStorage
   useEffect(() => {
@@ -326,7 +396,7 @@ export default function Etiquetas() {
     })
   }
 
-  // Criar e salvar novo tamanho de etiqueta (Solicitação 5)
+  // Criar e salvar novo tamanho de etiqueta (com opção de gravar como padrão do sistema)
   const handleCreateCustomPreset = () => {
     const w = Number(newPresetWidth)
     const h = Number(newPresetHeight)
@@ -348,12 +418,29 @@ export default function Etiquetas() {
     }
     setCustomPresets((prev) => [...prev, newPreset])
     handleApplyPreset(w, h)
+
+    if (newPresetSetAsDefault) {
+      const sizeObj: DefaultSizeConfig = {
+        width: w,
+        height: h,
+        label: name,
+      }
+      setDefaultLabelSize(sizeObj)
+      setSystemDefaultSize(sizeObj)
+      toast({
+        title: 'Novo tamanho salvo como PADRÃO!',
+        description: `Tamanho "${name}" (${w}x${h} mm) salvo e definido como padrão do sistema.`,
+      })
+    } else {
+      toast({
+        title: 'Novo tamanho criado e salvo!',
+        description: `Tamanho "${name}" (${w}x${h} mm) salvo nos seus presets.`,
+      })
+    }
+
     setIsNewPresetDialogOpen(false)
     setNewPresetName('')
-    toast({
-      title: 'Novo tamanho criado e salvo!',
-      description: `Tamanho "${name}" (${w}x${h} mm) salvo nos seus presets.`,
-    })
+    setNewPresetSetAsDefault(false)
   }
 
   // Excluir preset customizado
@@ -1104,16 +1191,19 @@ export default function Etiquetas() {
       return
     }
 
-    setVariables((prev) => ({
-      ...prev,
-      codigo: item?.id ? String(item.id).slice(-8).toUpperCase() : prev.codigo,
-      descricao: item?.name || prev.descricao,
-      preco:
-        item?.price !== undefined && item.price !== null
-          ? formatCurrencyBRL(item.price).replace('R$', '').trim()
-          : prev.preco,
-      cliente: client?.name || prev.cliente,
-    }))
+    setVariables((prev) =>
+      normalizeLabelVariables({
+        ...prev,
+        codigo: item?.id ? String(item.id).slice(-8).toUpperCase() : prev.codigo,
+        descricao: item?.name || prev.descricao,
+        descricao_peca: item?.name || prev.descricao_peca,
+        preco:
+          item?.price !== undefined && item.price !== null
+            ? formatCurrencyBRL(item.price).replace('R$', '').trim()
+            : prev.preco,
+        cliente: client?.name || prev.cliente,
+      }),
+    )
 
     setIsProductModalOpen(false)
     toast({
@@ -1193,23 +1283,25 @@ export default function Etiquetas() {
       : ''
     const codigoVal = firstItemCode || ''
 
-    setVariables((prev) => ({
-      ...prev,
-      os_numero: officialNum,
-      cliente: clientName || prev.cliente,
-      vendedor: seller,
-      data: dateStr,
-      proposta: propostaValue,
-      oc: ocValue,
-      descricao_peca: descrPeca || prev.descricao_peca,
-      qt_pecas: qtPecasStr,
-      endereco_obra: enderecoObra,
-      solicitante,
-      codigo: codigoVal,
-      elev: 'E-01',
-      sequencial: '1',
-      sequencial_total: `1/${config.copies || 1}`,
-    }))
+    setVariables((prev) =>
+      normalizeLabelVariables({
+        ...prev,
+        os_numero: officialNum,
+        cliente: clientName || prev.cliente,
+        vendedor: seller,
+        data: dateStr,
+        proposta: propostaValue,
+        oc: ocValue,
+        descricao_peca: descrPeca || prev.descricao_peca,
+        qt_pecas: qtPecasStr,
+        endereco_obra: enderecoObra,
+        solicitante,
+        codigo: codigoVal,
+        elev: 'E-01',
+        sequencial: '1',
+        sequencial_total: `1/${config.copies || 1}`,
+      }),
+    )
 
     setIsOsModalOpen(false)
     toast({
@@ -1281,15 +1373,15 @@ export default function Etiquetas() {
             <span>Salvar p/ Financeiro</span>
           </Button>
 
-          {/* SALVAR P/ VENDAS / PRODUÇÃO (Ordens de Serviço) */}
+          {/* SALVAR PADRÃO OS (Ordens de Serviço) - Renomeado conforme solicitado pelo usuário */}
           <Button
             type="button"
             onClick={handleDirectSaveVendasProducao}
             className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-800 hover:from-blue-800 hover:to-indigo-900 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs"
-            title="Salvar modelo destinado à pasta Vendas/Produção (Ordens de Serviço)"
+            title="Salvar modelo padrão destinado a Ordens de Serviço (Vendas/Produção)"
           >
             <ClipboardList className="h-4 w-4 text-blue-200" />
-            <span>Salvar p/ Vendas/Produção</span>
+            <span>Salvar Padrão OS</span>
           </Button>
 
           {/* ARQ. SALVOS */}
@@ -2268,6 +2360,8 @@ export default function Etiquetas() {
                     {allPresets.map((p, idx) => {
                       const isSelected =
                         config.width_mm === p.width && config.height_mm === p.height
+                      const isSystemDefault =
+                        systemDefaultSize.width === p.width && systemDefaultSize.height === p.height
                       return (
                         <div
                           key={p.id || `${p.label}_${idx}`}
@@ -2278,9 +2372,35 @@ export default function Etiquetas() {
                               : 'bg-white dark:bg-[#1A2218] border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#F4F8F2]'
                           }`}
                         >
-                          <div className="truncate pr-4">{p.label}</div>
-                          <div className="text-[10px] opacity-70">
+                          <div className="flex items-center justify-between gap-1 pr-4">
+                            <span className="truncate">{p.label}</span>
+                            {isSystemDefault && (
+                              <span className="text-[9px] bg-[#2D5A27] text-white px-1.5 py-0.2 rounded-md font-bold shrink-0">
+                                Padrão
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] opacity-70 mt-0.5">
                             {p.width} x {p.height} mm {p.isCustom && '(Meu Tamanho)'}
+                          </div>
+                          <div className="flex items-center gap-1 mt-1 pt-1 border-t border-black/5 dark:border-white/5">
+                            {!isSystemDefault ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleSetSizeAsSystemDefault(p.width, p.height, p.label)
+                                }}
+                                className="text-[10px] text-[#2D5A27] hover:underline font-semibold"
+                                title="Tornar este tamanho o padrão pré-selecionado no sistema"
+                              >
+                                Tornar Padrão
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-[#2D5A27] font-semibold">
+                                ✓ Padrão Ativo
+                              </span>
+                            )}
                           </div>
                           {p.isCustom && p.id && (
                             <button
@@ -2780,6 +2900,7 @@ export default function Etiquetas() {
                   outlineOffset: '2px',
                   userSelect: 'none',
                   boxSizing: 'border-box',
+                  overflow: 'hidden',
                 }}
               >
                 {/* Margens visuais sutis */}
@@ -3058,62 +3179,97 @@ export default function Etiquetas() {
                     const dest = tpl.destination || 'geral'
                     return dest === filterTemplateTab
                   })
-                  .map((tpl) => (
-                    <div
-                      key={tpl.id}
-                      className="p-2.5 rounded-xl border border-[#DCE8D6] bg-white flex items-center justify-between text-xs hover:bg-[#F4F8F2] transition-colors"
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
-                          <span className="truncate">{tpl.name}</span>
-                          {tpl.destination === 'financeiro' && (
-                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold shrink-0">
-                              Financeiro
+                  .map((tpl) => {
+                    const dest = tpl.destination || 'geral'
+                    const isDefault = defaultTemplatesByDest[dest] === tpl.id
+                    return (
+                      <div
+                        key={tpl.id}
+                        className={`p-2.5 rounded-xl border transition-colors flex items-center justify-between text-xs ${
+                          isDefault
+                            ? 'border-[#5B8C51] bg-[#F4F8F2]'
+                            : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2]'
+                        }`}
+                      >
+                        <div className="min-w-0 pr-2">
+                          <div className="font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
+                            <span className="truncate">{tpl.name}</span>
+                            {isDefault && (
+                              <span className="text-[9px] bg-[#2D5A27] text-white px-1.5 py-0.2 rounded-md font-bold shrink-0">
+                                Padrão
+                              </span>
+                            )}
+                            {tpl.destination === 'financeiro' && (
+                              <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold shrink-0">
+                                Financeiro
+                              </span>
+                            )}
+                            {tpl.destination === 'vendas_producao' && (
+                              <span className="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded font-bold shrink-0">
+                                OS
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-[#6E7A68] flex items-center gap-2 mt-0.5">
+                            <span>
+                              {tpl.width_mm}x{tpl.height_mm} mm ·{' '}
+                              {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
                             </span>
-                          )}
-                          {tpl.destination === 'vendas_producao' && (
-                            <span className="text-[9px] bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded font-bold shrink-0">
-                              Vendas/Produção
-                            </span>
-                          )}
+                            {!isDefault ? (
+                              <button
+                                type="button"
+                                onClick={(e) => handleSetTemplateAsDefault(tpl, e)}
+                                className="text-[10px] text-[#2D5A27] hover:underline font-semibold"
+                                title={`Definir como modelo padrão para ${
+                                  dest === 'vendas_producao'
+                                    ? 'OS'
+                                    : dest === 'financeiro'
+                                      ? 'Financeiro'
+                                      : 'Geral'
+                                }`}
+                              >
+                                Tornar Padrão
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-[#2D5A27] font-semibold">
+                                ✓ Modelo Padrão ({dest === 'vendas_producao' ? 'OS' : dest})
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-[#6E7A68]">
-                          {tpl.width_mm}x{tpl.height_mm} mm ·{' '}
-                          {Array.isArray(tpl.elements) ? tpl.elements.length : 0} elementos
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleLoadTemplate(tpl)}
+                            className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887]"
+                          >
+                            Carregar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleDuplicateTemplate(tpl)}
+                            className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
+                            title="Duplicar como variação"
+                          >
+                            <Copy className="h-3.5 w-3.5 mr-1" />
+                            <span className="text-[11px]">Variação</span>
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
+                            className="p-1.5 text-red-500 hover:text-red-700 rounded-lg"
+                            title="Excluir Modelo"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleLoadTemplate(tpl)}
-                          className="h-7 px-2.5 text-xs rounded-lg text-[#3F6B37] border-[#8FB887]"
-                        >
-                          Carregar
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDuplicateTemplate(tpl)}
-                          className="h-7 px-2 text-xs rounded-lg text-gray-600 hover:text-[#2D5A27] hover:bg-[#EDF4E9]"
-                          title="Duplicar como variação"
-                        >
-                          <Copy className="h-3.5 w-3.5 mr-1" />
-                          <span className="text-[11px]">Variação</span>
-                        </Button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
-                          className="p-1.5 text-red-500 hover:text-red-700 rounded-lg"
-                          title="Excluir Modelo"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
               </div>
             )}
           </div>
@@ -3250,6 +3406,22 @@ export default function Etiquetas() {
                   className="mt-1 h-9 text-xs rounded-xl"
                 />
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t border-[#DCE8D6]">
+              <input
+                type="checkbox"
+                id="presetSetAsDefault"
+                checked={newPresetSetAsDefault}
+                onChange={(e) => setNewPresetSetAsDefault(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-[#5B8C51] focus:ring-[#5B8C51]"
+              />
+              <label
+                htmlFor="presetSetAsDefault"
+                className="text-xs font-semibold text-[#22301E] cursor-pointer"
+              >
+                Definir este tamanho como <strong>padrão do sistema</strong>
+              </label>
             </div>
           </div>
 
