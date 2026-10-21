@@ -34,7 +34,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
     }
   })
 
-  // Geometria física da folha térmica definida pelo usuário (v0.0.186 / v0.0.187):
+  // Geometria física da folha térmica definida pelo usuário (v0.0.186 / v0.0.188):
   // Papel físico Elgin L42: 104,1 mm x 50,8 mm (paisagem natural, largura > altura).
   // Área útil imprimível de dados: 98,0 mm x 49,0 mm.
   // Margens da etiqueta zeradas na folha @page.
@@ -66,34 +66,12 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
 
   // Fator de escala do renderizador para impressão:
   // 1 mm no padrão CSS (96 DPI) é 3.779527559... px (~3.78 px/mm).
-  // Mantemos a compensação de escala já calibrada na v0.0.184/v0.0.186 (PRINT_SCALE_FACTOR 1.5):
-  // fonte 10 = ~3mm impressos; 33mm = 33mm real.
+  // Escala exata da v0.0.186 aprovada pelo usuário:
+  // PRINT_SCALE_FACTOR 1.5 (compensação da Elgin L42) — fonte 10 = ~3mm impressos.
+  // NENHUM fit-scale automático global que reduza a fonte: o layout dos elementos
+  // é dimensionado para caber estritamente nos 98 x 49 mm úteis.
   const printScale = 3.78
   const PRINT_SCALE_FACTOR = 1.5
-
-  // Calcula os limites reais de abrangência de todos os elementos (bounding box)
-  // para garantir que NADA transborde os 98mm x 49mm da área útil
-  const maxElementRightMm = elements.reduce((acc, el) => {
-    const r = (Number(el.x_mm) || 0) + (Number(el.width_mm) || 0)
-    return Math.max(acc, r)
-  }, 0)
-  const maxElementBottomMm = elements.reduce((acc, el) => {
-    const b = (Number(el.y_mm) || 0) + (Number(el.height_mm) || 0)
-    return Math.max(acc, b)
-  }, 0)
-
-  // Largura e altura efetivas considerando dimensões nominais e bounding box real
-  const effectiveContentWidthMm = Math.max(rawModelWidth, maxElementRightMm)
-  const effectiveContentHeightMm = Math.max(rawModelHeight, maxElementBottomMm)
-
-  // Enquadramento automático para que todo o conteúdo caiba estritamente
-  // dentro da área útil de 98mm x 49mm, sem cortar nada.
-  // Se qualquer elemento ou dimensão do modelo ultrapassar 98x49mm, reduz proporcionalmente até caber
-  const fitScale = Math.min(
-    1.0,
-    usableWidthMm / Math.max(1, effectiveContentWidthMm),
-    usableHeightMm / Math.max(1, effectiveContentHeightMm),
-  )
 
   // Margem da etiqueta zerada: o conteúdo é centralizado/posicionado dentro do papel físico
   // respeitando a área útil de 98x49 mm (com folga nas bordas físicas da folha de 104,1 x 50,8 mm):
@@ -223,7 +201,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                   height: `${usableHeightMm}mm`,
                   boxSizing: 'border-box',
                   overflow: 'hidden',
-                  transform: `scale(${fitScale / PRINT_SCALE_FACTOR})`,
+                  transform: `scale(${1.0 / PRINT_SCALE_FACTOR})`,
                   transformOrigin: 'top left',
                 }}
               >

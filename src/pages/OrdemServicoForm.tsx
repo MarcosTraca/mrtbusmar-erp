@@ -3929,19 +3929,7 @@ export function OrdemServicoForm() {
               ? `${itemsArr.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
               : '0 UND'
 
-        const clientAddress = selectedClient
-          ? [
-              selectedClient.address,
-              selectedClient.number,
-              selectedClient.neighborhood,
-              selectedClient.city,
-              selectedClient.state,
-            ]
-              .filter(Boolean)
-              .join(' - ')
-          : ''
-        const enderecoObra =
-          orderRecord?.delivery_address || clientAddress || 'A retirar na fábrica'
+        const enderecoObra = ''
 
         const solicitante =
           selectedClient?.contact_person ||
@@ -3986,7 +3974,6 @@ export function OrdemServicoForm() {
               oc: ocValue,
               descricao_peca: descrPeca,
               qt_pecas: qtPecasStr,
-              endereco_obra: enderecoObra,
               solicitante,
               codigo: codigoVal,
               elev: 'E-01',

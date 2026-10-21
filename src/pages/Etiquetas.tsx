@@ -204,7 +204,7 @@ export default function Etiquetas() {
       campo_extra_1: '',
       campo_extra_2: '',
       data: new Date().toLocaleDateString('pt-BR'),
-      endereco_obra: 'Rua Maba, 381 - RJ',
+      endereco_obra: '',
       solicitante: 'Comercial',
       elev: 'E-01',
       sequencial: '1',
@@ -1308,11 +1308,7 @@ export default function Etiquetas() {
           ? `${items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
           : '0 UND'
 
-    // Endereço da obra
-    const clientAddress = c
-      ? [c.address, c.number, c.neighborhood, c.city, c.state].filter(Boolean).join(' - ')
-      : ''
-    const enderecoObra = os.delivery_address || clientAddress || 'A retirar na fábrica'
+    const enderecoObra = ''
 
     // Solicitante
     const solicitante = c?.contact_person || 'Comercial'
@@ -1334,7 +1330,7 @@ export default function Etiquetas() {
         oc: ocValue,
         descricao_peca: descrPeca || prev.descricao_peca,
         qt_pecas: qtPecasStr,
-        endereco_obra: enderecoObra,
+        endereco_obra: '',
         solicitante,
         codigo: codigoVal,
         elev: 'E-01',

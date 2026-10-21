@@ -181,8 +181,7 @@ export function normalizeLabelVariables(
   norm.preco_unitario = precoVal
 
   // 11. Endereço da Obra
-  const endVal =
-    norm.endereco_obra || norm.endereco || norm.local || norm.local_entrega || 'Rua Maba, 381 - RJ'
+  const endVal = norm.endereco_obra || norm.endereco || norm.local || norm.local_entrega || ''
   norm.endereco_obra = endVal
   norm.endereco = endVal
   norm.local = endVal
@@ -268,6 +267,9 @@ export function buildStructuredOSElements(
     )
   })
 
+  // Identifica se o usuário adicionou explicitamente algum elemento de código de barras no modelo dele
+  const userBarcode = (baseElements || []).find((el) => el && el.type === 'barcode')
+
   const result: any[] = []
 
   if (existingHeader.length > 0) {
@@ -276,8 +278,8 @@ export function buildStructuredOSElements(
       result.push({
         ...hEl,
         id: hEl.id || `os_header_${idx}`,
-        y_mm: Math.min(Number(hEl.y_mm) || 1, 2),
-        height_mm: Math.min(Number(hEl.height_mm) || 7, 8.5),
+        y_mm: Math.min(Number(hEl.y_mm) || 1, 1.5),
+        height_mm: Math.min(Number(hEl.height_mm) || 7, 7.5),
       })
     })
   } else {
@@ -317,7 +319,7 @@ export function buildStructuredOSElements(
     id: 'os_head_divider',
     type: 'rectangle',
     x_mm: 1.5,
-    y_mm: 9.2,
+    y_mm: 8.8,
     width_mm: 95,
     height_mm: 0.3,
     fillColor: '#2D5A27',
@@ -326,17 +328,17 @@ export function buildStructuredOSElements(
     borderStyle: 'solid',
   })
 
-  // Bloco de Informações da OS estruturado abaixo do cabeçalho (y: 10.2mm até 48.5mm)
+  // Bloco de Informações da OS estruturado abaixo do cabeçalho
   // Linha 1: Nº da OS + Data + Sequencial da Peça (VOL)
   result.push({
     id: 'os_info_row1',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 9.8,
+    y_mm: 9.5,
     width_mm: 95,
     height_mm: 4.4,
     content: 'OS Nº: {os_numero}    DATA: {data}    VOL: {sequencial_total}',
-    fontSize: 9,
+    fontSize: 9.5,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
@@ -348,11 +350,11 @@ export function buildStructuredOSElements(
     id: 'os_info_row2',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 14.5,
+    y_mm: 14.3,
     width_mm: 95,
     height_mm: 4.4,
     content: 'CLIENTE: {cliente}',
-    fontSize: 8.5,
+    fontSize: 9.0,
     fontFamily: 'Arial',
     fontWeight: 'bold',
     textAlign: 'left',
@@ -364,11 +366,11 @@ export function buildStructuredOSElements(
     id: 'os_info_row3',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 19.2,
+    y_mm: 19.1,
     width_mm: 95,
     height_mm: 4.2,
     content: 'VENDEDOR: {vendedor}    |    PROPOSTA: {proposta}',
-    fontSize: 8,
+    fontSize: 8.2,
     fontFamily: 'Arial',
     fontWeight: 'normal',
     textAlign: 'left',
@@ -384,7 +386,7 @@ export function buildStructuredOSElements(
     width_mm: 95,
     height_mm: 4.2,
     content: 'OC / PEDIDO: {oc}    |    CÓDIGO: {codigo}',
-    fontSize: 8,
+    fontSize: 8.2,
     fontFamily: 'Arial',
     fontWeight: 'normal',
     textAlign: 'left',
@@ -396,7 +398,7 @@ export function buildStructuredOSElements(
     id: 'os_info_row5',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 28.2,
+    y_mm: 28.3,
     width_mm: 95,
     height_mm: 5.2,
     content: 'PEÇA: {descricao_peca}',
@@ -408,13 +410,15 @@ export function buildStructuredOSElements(
   })
 
   // Linha 6: Quantidade de Peças em destaque
+  // Se houver código de barras explicitamente adicionado pelo usuário no modelo, divide horizontalmente;
+  // senão, ocupa largura inteira (95mm), terminando com folga em y ≈ 39.2mm (bem antes do limite de 49mm).
   result.push({
     id: 'os_info_row6',
     type: 'text',
     x_mm: 1.5,
-    y_mm: 33.8,
-    width_mm: 48,
-    height_mm: 5.0,
+    y_mm: 34.0,
+    width_mm: userBarcode ? 48 : 95,
+    height_mm: 5.2,
     content: 'QUANTIDADE: {qt_pecas}',
     fontSize: 9.5,
     fontFamily: 'Arial',
@@ -423,35 +427,26 @@ export function buildStructuredOSElements(
     color: '#15803D',
   })
 
-  // Código de barras CODE128 compacto ao lado da quantidade (termina em y=46.5mm, com folga antes de 49mm)
-  result.push({
-    id: 'os_info_barcode',
-    type: 'barcode',
-    x_mm: 50.5,
-    y_mm: 34.0,
-    width_mm: 46,
-    height_mm: 12.0,
-    content: '{codigo}',
-    barcodeFormat: 'CODE128',
-    displayValue: true,
-    fontSize: 7.5,
-  })
+  // Código de barras: SÓ é adicionado se existir no modelo salvo do usuário
+  if (userBarcode) {
+    result.push({
+      ...userBarcode,
+      id: userBarcode.id || 'os_info_barcode',
+      type: 'barcode',
+      x_mm: Math.max(50.5, Number(userBarcode.x_mm) || 50.5),
+      y_mm: 34.0,
+      width_mm: Math.min(46, Number(userBarcode.width_mm) || 46),
+      height_mm: Math.min(11.5, Number(userBarcode.height_mm) || 11.5),
+      content: userBarcode.content || '{codigo}',
+      barcodeFormat: userBarcode.barcodeFormat || 'CODE128',
+      displayValue: userBarcode.displayValue !== false,
+      fontSize: 7.5,
+    })
+  }
 
-  // Linha 7: Local de Entrega / Endereço da Obra (termina em y=44.5mm)
-  result.push({
-    id: 'os_info_row7',
-    type: 'text',
-    x_mm: 1.5,
-    y_mm: 39.2,
-    width_mm: 48,
-    height_mm: 5.2,
-    content: 'LOCAL: {endereco_obra}',
-    fontSize: 7.5,
-    fontFamily: 'Arial',
-    fontWeight: 'normal',
-    textAlign: 'left',
-    color: '#475569',
-  })
+  // IMPORTANTE: Endereço/Bairro/Estado/Local NÃO são incluídos na etiqueta da OS!
+  // Conforme solicitação do usuário, a etiqueta da OS deve conter apenas o que foi definido:
+  // Cabeçalho (logo + razão social), OS nº, Data, Cliente, Vendedor, Proposta, OC/PC, Código, Peça e Quantidade.
 
   return result
 }
