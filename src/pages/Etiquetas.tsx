@@ -1356,6 +1356,65 @@ export default function Etiquetas() {
     }, 300)
   }
 
+  // Geração e Download ZPL (Frente A Elgin L42 Pro)
+  const [isGeneratingZpl, setIsGeneratingZpl] = useState(false)
+  const handleDownloadZpl = async () => {
+    setIsGeneratingZpl(true)
+    try {
+      const { generateBatchZpl, downloadZplFile } = await import('@/lib/zplGenerator')
+      const copiesCount = Math.max(1, config.copies || 1)
+      const batchVars = Array.from({ length: copiesCount }, (_, i) => ({
+        ...variables,
+        sequencial: String(i + 1),
+        sequencial_total: `${i + 1}/${copiesCount}`,
+      }))
+      const zplCode = await generateBatchZpl(elements, batchVars, config)
+      downloadZplFile(zplCode, `etiqueta_elgin_${Date.now()}.zpl`)
+      toast({
+        title: 'Arquivo ZPL gerado com sucesso!',
+        description: `Arquivo .zpl pronto para Elgin L42 Pro (${copiesCount} etiquetas).`,
+      })
+    } catch (err) {
+      console.error('Erro ao gerar ZPL:', err)
+      toast({
+        title: 'Erro ao gerar ZPL',
+        description: 'Não foi possível compilar os comandos ZPL da etiqueta.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsGeneratingZpl(false)
+    }
+  }
+
+  const handleCopyZpl = async () => {
+    try {
+      const { generateBatchZpl, copyZplToClipboard } = await import('@/lib/zplGenerator')
+      const copiesCount = Math.max(1, config.copies || 1)
+      const batchVars = Array.from({ length: copiesCount }, (_, i) => ({
+        ...variables,
+        sequencial: String(i + 1),
+        sequencial_total: `${i + 1}/${copiesCount}`,
+      }))
+      const zplCode = await generateBatchZpl(elements, batchVars, config)
+      const ok = await copyZplToClipboard(zplCode)
+      if (ok) {
+        toast({
+          title: 'Código ZPL copiado!',
+          description: 'Código ZPL copiado para a área de transferência.',
+        })
+      } else {
+        throw new Error('Falha ao copiar')
+      }
+    } catch (err) {
+      console.error('Erro ao copiar ZPL:', err)
+      toast({
+        title: 'Erro ao copiar',
+        description: 'Não foi possível copiar o código ZPL.',
+        variant: 'destructive',
+      })
+    }
+  }
+
   const selectedElement = elements.find((el) => el.id === selectedElementId)
 
   // Filtro de Ordens de Serviço na busca
@@ -1464,16 +1523,39 @@ export default function Etiquetas() {
                   size="icon"
                   onClick={handlePrint}
                   className="h-10 w-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_2px_10px_rgba(91,140,81,0.25)] flex items-center justify-center shrink-0"
-                  aria-label="Imprimir"
+                  aria-label="Imprimir via Navegador"
                 >
                   <Printer className="h-5 w-5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Imprimir ({config.copies || 1}x)</p>
+                <p>Imprimir Navegador ({config.copies || 1}x)</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
+
+          {/* BOTÃO ZPL II DIRETO (ELGIN L42 PRO / BARTENDER) */}
+          <Button
+            type="button"
+            onClick={handleDownloadZpl}
+            disabled={isGeneratingZpl}
+            className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-800 hover:from-emerald-800 hover:to-teal-900 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs shrink-0"
+            title="Exportar ZPL II para Elgin L42 Pro / BarTender"
+          >
+            <FileCode className="h-4 w-4 text-emerald-200" />
+            <span>{isGeneratingZpl ? 'Gerando ZPL...' : 'Imprimir via ZPL (Elgin)'}</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleCopyZpl}
+            className="h-10 px-3 rounded-xl border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1 shrink-0"
+            title="Copiar código ZPL II para a área de transferência"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>Copiar ZPL</span>
+          </Button>
         </div>
       </div>
 
@@ -2613,43 +2695,76 @@ export default function Etiquetas() {
                       Insere na etiqueta um campo de texto com a tag {'{data}'}.
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      const newId = `el_${Date.now()}`
-                      const marginL = Math.max(0, config.marginLeft_mm || 0)
-                      const marginR = Math.max(0, config.marginRight_mm || 0)
-                      const marginT = Math.max(0, config.marginTop_mm || 0)
-                      const usableW = Math.max(10, config.width_mm - marginL - marginR)
-                      const w = Math.min(45, Math.max(10, usableW - 4))
-                      const h = 5.5
-                      const newEl: LabelElement = {
-                        id: newId,
-                        type: 'text',
-                        x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
-                        y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
-                        width_mm: w,
-                        height_mm: h,
-                        content: 'Data: {data}',
-                        fontSize: 8,
-                        fontFamily: 'Arial',
-                        fontWeight: 'normal',
-                        fontStyle: 'normal',
-                        textAlign: 'left',
-                      }
-                      setElements((prev) => [...prev, newEl])
-                      setSelectedElementId(newId)
-                      toast({
-                        title: 'Campo de data adicionado!',
-                        description: 'Elemento com a tag {data} inserido na etiqueta.',
-                      })
-                    }}
-                    className="h-8 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>+ Data</span>
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const newId = `el_${Date.now()}`
+                        const marginL = Math.max(0, config.marginLeft_mm || 0)
+                        const marginR = Math.max(0, config.marginRight_mm || 0)
+                        const marginT = Math.max(0, config.marginTop_mm || 0)
+                        const usableW = Math.max(10, config.width_mm - marginL - marginR)
+                        const w = Math.min(45, Math.max(10, usableW - 4))
+                        const h = 5.5
+                        const newEl: LabelElement = {
+                          id: newId,
+                          type: 'text',
+                          x_mm: Math.max(0, Math.min(marginL + 2, config.width_mm - w)),
+                          y_mm: Math.max(0, Math.min(marginT + 2, config.height_mm - h)),
+                          width_mm: w,
+                          height_mm: h,
+                          content: 'Data: {data}',
+                          fontSize: 8,
+                          fontFamily: 'Arial',
+                          fontWeight: 'normal',
+                          fontStyle: 'normal',
+                          textAlign: 'left',
+                        }
+                        setElements((prev) => [...prev, newEl])
+                        setSelectedElementId(newId)
+                        toast({
+                          title: 'Campo de data adicionado!',
+                          description: 'Elemento com a tag {data} inserido na etiqueta.',
+                        })
+                      }}
+                      className="h-8 px-2.5 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1 shadow-2xs"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>+ Data</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const newId = `el_${Date.now()}`
+                        const newEl: LabelElement = {
+                          id: newId,
+                          type: 'text',
+                          x_mm: 2,
+                          y_mm: 43,
+                          width_mm: 94,
+                          height_mm: 4,
+                          content: 'WhatsApp: {whatsapp} | {endereco}',
+                          fontSize: 7.5,
+                          fontFamily: 'Arial',
+                          fontWeight: 'normal',
+                          textAlign: 'center',
+                        }
+                        setElements((prev) => [...prev, newEl])
+                        setSelectedElementId(newId)
+                        toast({
+                          title: 'Endereço e WhatsApp adicionados!',
+                          description: 'Elemento com endereço e contato inserido.',
+                        })
+                      }}
+                      className="h-8 px-2.5 rounded-lg border-[#5B8C51] text-[#2D5A27] text-xs font-semibold shrink-0 flex items-center gap-1"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>+ Contato</span>
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -2828,6 +2943,42 @@ export default function Etiquetas() {
                       }
                       placeholder="Ex.: 1/10"
                       className="mt-1 h-8 text-xs rounded-lg font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{endereco}'} (Endereço da Empresa / Obra)
+                    </Label>
+                    <Input
+                      value={variables.endereco || ''}
+                      onChange={(e) =>
+                        setVariables({
+                          ...variables,
+                          endereco: e.target.value,
+                          endereco_obra: e.target.value,
+                          rua: e.target.value,
+                        })
+                      }
+                      placeholder="Ex.: Rua Maba, 381 - Parada de Lucas"
+                      className="mt-1 h-8 text-xs rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                      {'{whatsapp}'} (WhatsApp / Contato)
+                    </Label>
+                    <Input
+                      value={variables.whatsapp || ''}
+                      onChange={(e) =>
+                        setVariables({
+                          ...variables,
+                          whatsapp: e.target.value,
+                          whats: e.target.value,
+                          zap: e.target.value,
+                        })
+                      }
+                      placeholder="Ex.: (21) 97993-0116"
+                      className="mt-1 h-8 text-xs rounded-lg"
                     />
                   </div>
                 </div>
@@ -3040,18 +3191,30 @@ export default function Etiquetas() {
             </div>
 
             {/* Rodapé com atalhos de impressão */}
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between pt-2 flex-wrap gap-2">
               <span className="text-xs text-[#6E7A68]">
                 Etiquetas no lote: <strong>{config.copies || 1}</strong>
               </span>
-              <Button
-                type="button"
-                onClick={handlePrint}
-                className="h-10 px-6 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-xs flex items-center gap-2"
-              >
-                <Printer className="h-4 w-4" />
-                <span>Imprimir Agora</span>
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDownloadZpl}
+                  disabled={isGeneratingZpl}
+                  className="h-10 px-4 rounded-xl border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <FileCode className="h-4 w-4" />
+                  <span>{isGeneratingZpl ? 'Gerando...' : 'ZPL (Elgin)'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handlePrint}
+                  className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-xs flex items-center gap-2"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Imprimir Agora</span>
+                </Button>
+              </div>
             </div>
           </div>
         </div>

@@ -180,23 +180,47 @@ export function normalizeLabelVariables(
   norm.valor = precoVal
   norm.preco_unitario = precoVal
 
-  // 11. Endereço da Obra
-  const endVal = norm.endereco_obra || norm.endereco || norm.local || norm.local_entrega || ''
-  norm.endereco_obra = endVal
+  // 11. Endereço da Empresa / Obra / Completo
+  const endVal =
+    norm.endereco ||
+    norm.endereco_obra ||
+    norm.local ||
+    norm.local_entrega ||
+    norm.rua ||
+    norm.logradouro ||
+    'Rua Maba, 381 - Parada de Lucas'
   norm.endereco = endVal
+  norm.endereco_obra = endVal
   norm.local = endVal
+  norm.rua = endVal
+  norm.logradouro = endVal
 
-  // 12. Solicitante
+  const endCompletoVal = norm.endereco_completo || `${endVal} - Rio de Janeiro/RJ - CEP 21041-070`
+  norm.endereco_completo = endCompletoVal
+
+  // 12. WhatsApp e Telefone de Contato da Empresa
+  const whatsVal = norm.whatsapp || norm.whats || norm.zap || norm.celular || '(21) 97993-0116'
+  norm.whatsapp = whatsVal
+  norm.whats = whatsVal
+  norm.zap = whatsVal
+  norm.celular = whatsVal
+
+  const telVal = norm.telefone || norm.fone || norm.tel || '(21) 3452-8770'
+  norm.telefone = telVal
+  norm.fone = telVal
+  norm.tel = telVal
+
+  // 13. Solicitante
   const solVal = norm.solicitante || norm.contato || 'Comercial'
   norm.solicitante = solVal
   norm.contato = solVal
 
-  // 13. Elevador / Posição
+  // 14. Elevador / Posição
   const elevVal = norm.elev || norm.elevador || 'E-01'
   norm.elev = elevVal
   norm.elevador = elevVal
 
-  // 14. Sequencial e Total
+  // 15. Sequencial e Total
   const seqVal = norm.sequencial || norm.seq || '1'
   const seqTotVal = norm.sequencial_total || norm.seq_total || norm.total_seq || `${seqVal}/10`
   norm.sequencial = seqVal
@@ -205,7 +229,7 @@ export function normalizeLabelVariables(
   norm.seq_total = seqTotVal
   norm.total_seq = seqTotVal
 
-  // 15. Campos Extras
+  // 16. Campos Extras
   norm.campo_1 = norm.campo_1 || ''
   norm.campo_2 = norm.campo_2 || ''
   norm.campo_3 = norm.campo_3 || ''
@@ -251,19 +275,65 @@ export function buildStructuredOSElements(
   _widthMm: number = 98,
   _heightMm: number = 49,
 ): any[] {
+  // Se o modelo base tiver 2 ou mais elementos estruturados e personalizados pelo usuário,
+  // preservamos integralmente os elementos do modelo, garantindo apenas que elementos de
+  // cabeçalho não trepem e que variáveis mapeadas sejam substituídas.
+  const hasCustomElements = (baseElements || []).length > 2
+  const customHasOsVariable = (baseElements || []).some(
+    (el) => el && typeof el.content === 'string' && el.content.includes('{os'),
+  )
+
+  // Se o modelo já for uma etiqueta rica montada pelo usuário no editor contendo tags de OS ou contato:
+  if (hasCustomElements && customHasOsVariable) {
+    // Retorna todos os elementos do modelo, preservando endereço, WhatsApp e campos extras!
+    // Apenas alinha o cabeçalho caso logo e texto estejam em conflito
+    return (baseElements || []).map((el, idx) => {
+      // Se for elemento de texto de cabeçalho ao lado da logo
+      if (el.type === 'text') {
+        const txt = String(el.content || '').toLowerCase()
+        const isHeaderTitle =
+          txt.includes('busmar') ||
+          txt.includes('mrt') ||
+          txt.includes('{razao_social}') ||
+          txt.includes('{empresa}')
+        if (isHeaderTitle && (Number(el.y_mm) || 0) <= 8) {
+          // Garante largura suficiente para ficar em UMA linha ao lado da logo
+          const x = Number(el.x_mm) || 1.5
+          return {
+            ...el,
+            id: el.id || `custom_el_${idx}`,
+            x_mm: x,
+            width_mm: Math.max(Number(el.width_mm) || 0, 96 - x),
+            // Fonte calibrada para 1 linha
+            fontSize: Math.min(Number(el.fontSize) || 12, 11),
+          }
+        }
+      }
+      return {
+        ...el,
+        id: el.id || `custom_el_${idx}`,
+      }
+    })
+  }
+
   // Identifica elementos de cabeçalho existentes (logo, imagem, nome da empresa no topo)
-  const existingHeader = (baseElements || []).filter((el) => {
+  const existingLogo = (baseElements || []).find(
+    (el) => el && el.type === 'image' && (Number(el.y_mm) || 0) <= 12,
+  )
+
+  // Identifica se há elementos extras definidos pelo usuário no modelo (ex: endereço, whatsapp, rodapé)
+  const userExtraElements = (baseElements || []).filter((el) => {
     if (!el) return false
-    const y = Number(el.y_mm) || 0
-    if (y > 11) return false
-    if (el.type === 'image') return true
-    const txt = String(el.content || '').toLowerCase()
+    const content = String(el.content || '').toLowerCase()
     return (
-      txt.includes('busmar') ||
-      txt.includes('mrt') ||
-      txt.includes('{razao_social}') ||
-      txt.includes('{empresa}') ||
-      el.type === 'rectangle'
+      content.includes('endereco') ||
+      content.includes('whats') ||
+      content.includes('zap') ||
+      content.includes('telefone') ||
+      content.includes('contato') ||
+      content.includes('rua') ||
+      content.includes('bairro') ||
+      content.includes('campo_extra')
     )
   })
 
@@ -272,72 +342,71 @@ export function buildStructuredOSElements(
 
   const result: any[] = []
 
-  // v0.0.189 — Solicitações do usuário Marcos Traça:
-  // 1. "SUBIR TODO OS TEXTOS INCLUSIVE O CABEÇALHO EM 12 MM":
-  //    No layout físico, o conteúdo estava com folga excessiva no topo e descendo além do centro.
-  //    Todo o bloco de cabeçalho + informações é puxado para o topo útil (iniciando em 0.8mm)
-  //    eliminando o deslocamento que empurrava as linhas para baixo em ~12mm.
-  // 2. "AUMENTAR A LETRA DO CABEÇALHO PARA 4 MM":
-  //    Na escala calibrada (fonte 10 ≈ 3mm impressos, PRINT_SCALE_FACTOR=1.5), 4mm impressos
-  //    equivalem a: 4mm / 0.3mm = fonte 13.33 (ajustada para 13.3).
-  // 3. "PADRONIZAR COMO TAMANHO DA FONTE DE 10 E APLICAR A PROPORÇÃO PARA O TAMANHO DAS OUTRAS FONTES E CALCULAR PARA CABER DENTRO DA ETIQUETA":
-  //    - Fonte padrão dos campos de dados = 10 (OS, Cliente, Peça, Quantidade em destaque).
-  //    - Fontes secundárias por proporção: Vendedor/Proposta e OC/Código = 9.2 (proporção 0.92 da base 10).
-  //    - Cabeçalho razão social = 13.3 (4mm impressos).
-  //    - Subtítulo do cabeçalho = 8.5 (proporção harmônica).
-  //    - Posições Y compactadas e calculadas com precisão para caber com folga total
-  //      na área útil de 98x49mm (termina em y ≈ 41mm, bem antes de 49mm, SEM corte e SEM fit-scale).
+  // Dimensões do cabeçalho em 1 linha ao lado da logo:
+  // Se existir logo, posiciona a logo à esquerda (tamanho nítido e proporção correta: ~16x8mm)
+  // e o texto da razão social exatamente à direita em UMA LINHA sem trepar.
+  let headerTextX = 1.5
+  let headerTextWidth = 95
 
-  if (existingHeader.length > 0) {
-    // Preserva o cabeçalho original contido na faixa do topo ajustando para o topo e fonte 13.3
-    existingHeader.forEach((hEl, idx) => {
-      const isText = hEl.type === 'text'
-      result.push({
-        ...hEl,
-        id: hEl.id || `os_header_${idx}`,
-        y_mm: Math.max(1.8, Math.min(Number(hEl.y_mm) || 1.8, 2.2)),
-        height_mm: isText ? 5.5 : Math.min(Number(hEl.height_mm) || 6, 6.5),
-        fontSize: isText ? 13.3 : hEl.fontSize,
-      })
-    })
-  } else {
-    // Cabeçalho padrão: Razão Social com 4mm de altura impressa (fonte 13.3)
+  if (existingLogo) {
+    const logoW = Math.min(Math.max(Number(existingLogo.width_mm) || 16, 12), 18)
+    const logoH = Math.min(Math.max(Number(existingLogo.height_mm) || 8, 6), 9)
     result.push({
-      id: 'os_head_title',
-      type: 'text',
+      ...existingLogo,
+      id: existingLogo.id || 'os_header_logo',
       x_mm: 1.5,
       y_mm: 1.8,
-      width_mm: 95,
-      height_mm: 5.5,
-      content: 'MRT BUSMAR — INDÚSTRIA E COMÉRCIO',
-      fontSize: 13.3, // 4mm impressos na escala calibrada (PRINT_SCALE_FACTOR 1.5)
-      fontFamily: 'Arial',
-      fontWeight: 'bold',
-      textAlign: 'left',
-      color: '#1E291B',
+      width_mm: logoW,
+      height_mm: logoH,
     })
-    result.push({
-      id: 'os_head_sub',
-      type: 'text',
-      x_mm: 1.5,
-      y_mm: 7.4,
-      width_mm: 95,
-      height_mm: 3.2,
-      content: 'SOLUÇÕES EM CORTE E DOBRA DE METAIS',
-      fontSize: 8.5,
-      fontFamily: 'Arial',
-      fontWeight: 'normal',
-      textAlign: 'left',
-      color: '#556350',
-    })
+    headerTextX = 1.5 + logoW + 2.0 // Inicia logo após a logo com margem de 2mm
+    headerTextWidth = Math.max(30, 96.5 - headerTextX)
   }
+
+  // Cabeçalho da Razão Social em UMA linha ao lado da logo:
+  // Fonte calibrada (11.5pt) e largura total disponível para NÃO quebrar em 2 linhas
+  result.push({
+    id: 'os_head_title',
+    type: 'text',
+    x_mm: headerTextX,
+    y_mm: 1.8,
+    width_mm: headerTextWidth,
+    height_mm: 4.8,
+    content: 'MRT BUSMAR — INDÚSTRIA E COMÉRCIO',
+    fontSize: existingLogo ? 11.2 : 12.5,
+    fontFamily: 'Arial',
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#1E291B',
+  })
+
+  // Linha 2 do cabeçalho: Subtítulo ou Endereço + WhatsApp se existirem
+  const hasUserContactInHeader = userExtraElements.length > 0
+  const headerSubContent = hasUserContactInHeader
+    ? 'TEL/WHATSAPP: {whatsapp}  |  {endereco}'
+    : 'SOLUÇÕES EM CORTE E DOBRA DE METAIS'
+
+  result.push({
+    id: 'os_head_sub',
+    type: 'text',
+    x_mm: headerTextX,
+    y_mm: 6.2,
+    width_mm: headerTextWidth,
+    height_mm: 3.4,
+    content: headerSubContent,
+    fontSize: 8.2,
+    fontFamily: 'Arial',
+    fontWeight: 'normal',
+    textAlign: 'left',
+    color: '#475569',
+  })
 
   // Linha divisória logo abaixo do cabeçalho
   result.push({
     id: 'os_head_divider',
     type: 'rectangle',
     x_mm: 1.5,
-    y_mm: 10.8,
+    y_mm: 10.4,
     width_mm: 95,
     height_mm: 0.4,
     fillColor: '#2D5A27',
@@ -462,9 +531,19 @@ export function buildStructuredOSElements(
     })
   }
 
-  // IMPORTANTE: Endereço/Bairro/Estado/Local NÃO são incluídos na etiqueta da OS!
-  // Conforme solicitação do usuário, a etiqueta da OS deve conter apenas o que foi definido:
-  // Cabeçalho (logo + razão social), OS nº, Data, Cliente, Vendedor, Proposta, OC/PC, Código, Peça e Quantidade.
+  // Se houver elementos de endereço/whatsapp no modelo do usuário, inclui na parte inferior
+  if (userExtraElements.length > 0) {
+    userExtraElements.forEach((uEl, idx) => {
+      // Posiciona como rodapé elegante logo abaixo da quantidade ou aproveitando o espaço inferior
+      result.push({
+        ...uEl,
+        id: uEl.id || `os_user_extra_${idx}`,
+        y_mm: Math.max(42.0, Math.min(Number(uEl.y_mm) || 42.0, 44.5)),
+        height_mm: Math.min(Number(uEl.height_mm) || 3.5, 4.0),
+        fontSize: Math.min(Number(uEl.fontSize) || 8.0, 8.0),
+      })
+    })
+  }
 
   return result
 }

@@ -11,7 +11,20 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Printer, Tag, Loader2, Info, Check, CheckSquare, Square, Layers } from 'lucide-react'
+import {
+  Printer,
+  Tag,
+  Loader2,
+  Info,
+  Check,
+  CheckSquare,
+  Square,
+  Layers,
+  FileCode,
+  Copy,
+  Download,
+} from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
 import {
   getLabelTemplates,
   type LabelTemplateModel,
@@ -60,6 +73,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const [templates, setTemplates] = useState<LabelTemplateModel[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const [copies, setCopies] = useState<number>(1)
+  const { toast } = useToast()
   const [filterTab, setFilterTab] = useState<'todos' | 'vendas_producao' | 'geral' | 'financeiro'>(
     targetType === 'os' ? 'vendas_producao' : 'todos',
   )
@@ -361,9 +375,63 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     setTimeout(() => {
       window.print()
       setIsPrinting(false)
-    }, 350)
+    }, 400)
   }
 
+  // Geração e Download ZPL II para Elgin L42 Pro / BarTender
+  const [isGeneratingZpl, setIsGeneratingZpl] = useState(false)
+  const [showZplInstructions, setShowZplInstructions] = useState(false)
+
+  const handleDownloadZpl = async () => {
+    setIsGeneratingZpl(true)
+    try {
+      const { generateBatchZpl, downloadZplFile } = await import('@/lib/zplGenerator')
+      const zplCode = await generateBatchZpl(activeElements, itemsVariablesList, activeConfig)
+      const fileName =
+        targetType === 'os'
+          ? `etiquetas_os_${defaultVariables.os_numero || 'lote'}.zpl`
+          : `etiquetas_${defaultVariables.codigo || 'lote'}.zpl`
+      downloadZplFile(zplCode, fileName)
+      toast({
+        title: 'Arquivo ZPL gerado com sucesso!',
+        description: `Arquivo pronto com ${itemsVariablesList.length} etiqueta(s) para Elgin L42 Pro.`,
+      })
+      setShowZplInstructions(true)
+    } catch (err) {
+      console.error('Erro ao gerar ZPL:', err)
+      toast({
+        title: 'Erro ao gerar ZPL',
+        description: 'Não foi possível gerar os comandos da etiqueta.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsGeneratingZpl(false)
+    }
+  }
+
+  const handleCopyZpl = async () => {
+    try {
+      const { generateBatchZpl, copyZplToClipboard } = await import('@/lib/zplGenerator')
+      const zplCode = await generateBatchZpl(activeElements, itemsVariablesList, activeConfig)
+      const ok = await copyZplToClipboard(zplCode)
+      if (ok) {
+        toast({
+          title: 'Código ZPL copiado!',
+          description: 'Comandos ZPL copiados para a área de transferência.',
+        })
+        setShowZplInstructions(true)
+      } else {
+        throw new Error('Falha ao copiar')
+      }
+    } catch (err) {
+      console.error('Erro ao copiar ZPL:', err)
+      toast({
+        title: 'Erro ao copiar',
+        description: 'Não foi possível copiar o código ZPL.',
+        variant: 'destructive',
+      })
+    }
+  }
   const selectedCount =
     targetType === 'os' && items.length > 0
       ? items.filter((it) => {
@@ -854,47 +922,125 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 </div>
               )}
 
+              {/* Painel ZPL II Direto para Elgin L42 Pro / BarTender */}
+              <div className="p-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/60 dark:from-emerald-950/20 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800/40 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                      <FileCode className="h-4 w-4 text-emerald-600" />
+                      Impressão ZPL II (Elgin L42 Pro / BarTender)
+                    </span>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-md">
+                      Recomendado
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCopyZpl}
+                      className="h-7 px-2.5 text-xs rounded-lg border-emerald-600 text-emerald-800 hover:bg-emerald-100/50"
+                      title="Copiar código ZPL"
+                    >
+                      <Copy className="h-3 w-3 mr-1" />
+                      Copiar ZPL
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleDownloadZpl}
+                      disabled={isGeneratingZpl}
+                      className="h-7 px-3 text-xs rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold flex items-center gap-1 shadow-2xs"
+                    >
+                      {isGeneratingZpl ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
+                      <span>Baixar .ZPL</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
+                  Gera o arquivo ZPL puro com dimensões exatas de 104,1 × 50,8 mm (830 × 406 dots em
+                  203 dpi), sem perdas de escala do navegador ou conflitos de driver.
+                </p>
+
+                {showZplInstructions && (
+                  <div className="p-2.5 bg-white/80 dark:bg-black/20 rounded-xl border border-emerald-200 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
+                    <p className="font-semibold text-emerald-900 dark:text-emerald-200">
+                      💡 Como enviar para a Elgin L42 Pro:
+                    </p>
+                    <ul className="list-disc list-inside space-y-0.5 text-[10.5px]">
+                      <li>
+                        <strong>No BarTender / UltraLite:</strong> Abra o arquivo baixado ou copie e
+                        cole para impressão direta.
+                      </li>
+                      <li>
+                        <strong>Via Prompt de Comando (Windows):</strong> Com a Elgin compartilhada
+                        na rede, digite:
+                        <code className="block bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-[10px] mt-0.5 font-mono">
+                          copy /b etiqueta.zpl \\localhost\Elgin_L42
+                        </code>
+                      </li>
+                      <li>
+                        <strong>Arrastando:</strong> Arraste o arquivo baixado para a fila da
+                        impressora Elgin no Windows.
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+
               {/* Dica da impressora */}
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAFDF9] border border-[#8FB887]/40 text-[11px] text-[#445240]">
                 <Info className="h-4 w-4 text-[#5B8C51] shrink-0" />
                 <span>
-                  A impressão usa o driver do sistema operacional configurado para a sua impressora
-                  térmica (Elgin L42 Pro Full, Zebra, Argox, etc.).
+                  O botão "Imprimir no Navegador" usa a caixa de diálogo padrão do Windows. Se o
+                  driver alterar a orientação ou tamanho, utilize o botão{' '}
+                  <strong>ZPL (Elgin)</strong> acima para resultado 100% fiel.
                 </span>
               </div>
             </div>
           )}
 
-          <DialogFooter className="flex flex-row items-center justify-between sm:justify-between w-full pt-3 border-t border-[#F0F5EE]">
+          <DialogFooter className="flex flex-row items-center justify-between sm:justify-between w-full pt-3 border-t border-[#F0F5EE] flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               className="rounded-xl text-xs border-[#DCE8D6]"
             >
-              Cancelar
+              Fechar
             </Button>
 
-            <Button
-              type="button"
-              onClick={handlePrint}
-              disabled={loading || !activeTemplate || isPrinting}
-              className="h-10 px-6 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs sm:text-sm font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-            >
-              {isPrinting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Printer className="h-4 w-4" />
-              )}
-              <span>
-                Imprimir Etiqueta
-                {totalLabelsToPrint > 1
-                  ? `s (${totalLabelsToPrint})`
-                  : targetType === 'os'
-                    ? ' (1)'
-                    : ` (${copies}x)`}{' '}
-              </span>
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                onClick={handleDownloadZpl}
+                disabled={loading || !activeTemplate || isGeneratingZpl}
+                className="h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-800 hover:from-emerald-800 hover:to-teal-900 text-white text-xs sm:text-sm font-bold shadow-xs flex items-center gap-1.5"
+              >
+                <FileCode className="h-4 w-4 text-emerald-200" />
+                <span>Imprimir via ZPL (Elgin)</span>
+              </Button>
+
+              <Button
+                type="button"
+                onClick={handlePrint}
+                disabled={loading || !activeTemplate || isPrinting}
+                className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs sm:text-sm font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+              >
+                {isPrinting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Printer className="h-4 w-4" />
+                )}
+                <span>Navegador ({totalLabelsToPrint})</span>
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
