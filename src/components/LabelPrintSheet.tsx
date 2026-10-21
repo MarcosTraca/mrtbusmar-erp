@@ -51,10 +51,10 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   const pageWidth = `${paperPhysicalWidthMm}mm`
   const pageHeight = `${paperPhysicalHeightMm}mm`
 
-  // Regra @page size canônica: '104.1mm 50.8mm landscape'
-  const pageSizeRule = isPortrait
-    ? `${pageWidth} ${pageHeight} portrait`
-    : `${pageWidth} ${pageHeight} landscape`
+  // Regra @page size canônica (v0.0.190): dimensões exatas sem a palavra 'landscape'
+  // No driver térmico da Elgin L42 Pro, a largura física 104,1mm já é a dimensão horizontal da cabeça de impressão.
+  // Adicionar o modificador 'landscape' conflita com o driver e causa rotação de 90° na impressão física.
+  const pageSizeRule = `${pageWidth} ${pageHeight}`
 
   // Área útil delimitada (98 x 49 mm em paisagem; 49 x 98 mm em retrato):
   const usableWidthMm = isPortrait ? 49.0 : 98.0
@@ -103,7 +103,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             height: ${pageHeight} !important;
             min-height: ${pageHeight} !important;
             background: #ffffff !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
             transform: none !important;
@@ -149,7 +149,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
             min-height: ${pageHeight} !important;
             max-height: ${pageHeight} !important;
             position: relative !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             background: #ffffff !important;
             box-sizing: border-box !important;
             transform: none !important;
@@ -172,7 +172,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
               margin: 0,
               padding: 0,
               position: 'relative',
-              overflow: 'hidden',
+              overflow: 'visible',
               boxSizing: 'border-box',
               transform: 'none',
             }}
@@ -202,7 +202,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                   width: `${usableWidthMm}mm`,
                   height: `${usableHeightMm}mm`,
                   boxSizing: 'border-box',
-                  overflow: 'hidden',
+                  overflow: 'visible',
                   transform: 'none',
                 }}
               >
@@ -217,7 +217,7 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                       height: `${el.height_mm}mm`,
                       transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                       boxSizing: 'border-box',
-                      overflow: 'hidden',
+                      overflow: 'visible',
                     }}
                   >
                     <LabelElementRenderer
