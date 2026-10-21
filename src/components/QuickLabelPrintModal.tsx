@@ -198,45 +198,54 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     ? (activeTemplate!.elements as LabelElement[])
     : []
 
-  // Variáveis dinâmicas calculadas com base nos itens selecionados da OS
-  const effectiveVariables = useMemo(() => {
-    const vars: Record<string, string> = { ...defaultVariables }
+  // Lista de variáveis por item selecionado (para gerar 1 etiqueta por item da OS)
+  const itemsVariablesList = useMemo(() => {
+    const baseVars: Record<string, string> = { ...defaultVariables }
+    if (!baseVars.data || !baseVars.data.trim()) {
+      baseVars.data = new Date().toLocaleDateString('pt-BR')
+    }
 
-    // Garantir que a variável {data} sempre esteja preenchida
-    // Se não fornecida em defaultVariables (ou vier vazia/em branco), preenche com a data atual formatada (DD/MM/AAAA)
+    if (targetType !== 'os' || items.length === 0) {
+      return [baseVars]
+    }
+
+    const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
+    if (selectedItems.length === 0) {
+      return [
+        {
+          ...baseVars,
+          descricao_peca: '',
+          qt_pecas: '0 UND',
+          codigo: '',
+        },
+      ]
+    }
+
+    // Cria um conjunto de variáveis individual para cada item selecionado
+    return selectedItems.map((it) => {
+      const itemQt = Number(it.quantity) || 0
+      const itemCode = it.code || (it.id ? String(it.id).slice(-8).toUpperCase() : '')
+      return {
+        ...baseVars,
+        descricao_peca: it.name || '',
+        qt_pecas: itemQt > 0 ? `${itemQt} ${it.unit || 'UND'}` : `0 ${it.unit || 'UND'}`,
+        codigo: itemCode,
+      }
+    })
+  }, [defaultVariables, targetType, items, selectedItemIds])
+
+  // Variáveis para a pré-visualização (miniatura):
+  // Exibe os dados reais do 1º item a ser impresso da OS selecionado
+  const previewVariables = useMemo(() => {
+    if (itemsVariablesList.length > 0) {
+      return itemsVariablesList[0]
+    }
+    const vars: Record<string, string> = { ...defaultVariables }
     if (!vars.data || !vars.data.trim()) {
       vars.data = new Date().toLocaleDateString('pt-BR')
     }
-
-    if (targetType === 'os' && items.length > 0) {
-      const selectedItems = items.filter((it) => selectedItemIds.includes(it.id))
-
-      if (selectedItems.length > 0) {
-        // Descrições concatenadas
-        vars.descricao_peca = selectedItems.map((it) => it.name).join(' / ')
-
-        // Quantidade total somada
-        const totalQt = selectedItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
-        vars.qt_pecas = totalQt > 0 ? `${totalQt} UND` : '0 UND'
-
-        // Código do primeiro item selecionado ou em branco
-        const firstWithCode = selectedItems.find((it) => it.code && it.code.trim().length > 0)
-        vars.codigo = firstWithCode?.code || ''
-      } else {
-        // Nenhum item marcado
-        vars.descricao_peca = ''
-        vars.qt_pecas = '0 UND'
-        vars.codigo = ''
-      }
-    }
-
-    // Tratar oc: caso não tenha ou seja traço/vazio, fica em branco
-    if (vars.oc && (vars.oc.trim() === '-' || vars.oc.trim().toLowerCase() === 'e-mail')) {
-      // Se não for uma OC explícita, pode deixar conforme o usuário desejar
-    }
-
     return vars
-  }, [defaultVariables, targetType, items, selectedItemIds])
+  }, [itemsVariablesList, defaultVariables])
 
   // Acionar impressão direta
   const handlePrint = () => {
@@ -249,6 +258,12 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     }, 350)
   }
 
+  const selectedCount =
+    targetType === 'os' && items.length > 0
+      ? items.filter((it) => selectedItemIds.includes(it.id)).length
+      : 1
+  const totalLabelsToPrint = selectedCount * Math.max(1, Number(copies) || 1)
+
   return (
     <>
       {/* Componente de impressão injetado na árvore quando ativo */}
@@ -256,7 +271,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
         <LabelPrintSheet
           config={activeConfig}
           elements={activeElements}
-          variables={effectiveVariables}
+          variables={previewVariables}
+          variablesList={itemsVariablesList}
         />
       )}
 
@@ -529,69 +545,73 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                   <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6] text-[11px] text-[#445240] space-y-0.5 max-h-24 overflow-y-auto font-mono">
                     {targetType === 'os' ? (
                       <>
-                        <div>
-                          <strong>OS nº:</strong> {effectiveVariables.os_numero || '-'} ·{' '}
-                          <strong>Data OS:</strong> {effectiveVariables.data || '-'}
+                        <div className="text-[10px] text-[#5B8C51] font-bold pb-0.5">
+                          Mostrando dados do 1º item selecionado ({selectedCount} item(ns) a
+                          imprimir, total de {totalLabelsToPrint} etiqueta(s)):
                         </div>
                         <div>
-                          <strong>Cliente:</strong> {effectiveVariables.cliente || '-'}
+                          <strong>OS nº:</strong> {previewVariables.os_numero || '-'} ·{' '}
+                          <strong>Data OS:</strong> {previewVariables.data || '-'}
                         </div>
                         <div>
-                          <strong>Vendedor:</strong> {effectiveVariables.vendedor || '-'} ·{' '}
-                          <strong>Proposta:</strong> {effectiveVariables.proposta || '-'}
+                          <strong>Cliente:</strong> {previewVariables.cliente || '-'}
                         </div>
                         <div>
-                          <strong>OC/PC:</strong> {effectiveVariables.oc || '(em branco)'} ·{' '}
-                          <strong>Cód:</strong> {effectiveVariables.codigo || '(em branco)'}
+                          <strong>Vendedor:</strong> {previewVariables.vendedor || '-'} ·{' '}
+                          <strong>Proposta:</strong> {previewVariables.proposta || '-'}
                         </div>
                         <div>
-                          <strong>Qt. Peças:</strong> {effectiveVariables.qt_pecas || '0 UND'}
+                          <strong>OC/PC:</strong> {previewVariables.oc || '(em branco)'} ·{' '}
+                          <strong>Cód:</strong> {previewVariables.codigo || '(em branco)'}
+                        </div>
+                        <div>
+                          <strong>Qt. Peças:</strong> {previewVariables.qt_pecas || '0 UND'}
                         </div>
                         <div className="truncate">
                           <strong>Descrição:</strong>{' '}
-                          {effectiveVariables.descricao_peca || '(nenhum item selecionado)'}
+                          {previewVariables.descricao_peca || '(nenhum item selecionado)'}
                         </div>
-                        {effectiveVariables.campo_1 && (
+                        {previewVariables.campo_1 && (
                           <div>
-                            <strong>Campo 1:</strong> {effectiveVariables.campo_1}
+                            <strong>Campo 1:</strong> {previewVariables.campo_1}
                           </div>
                         )}
-                        {effectiveVariables.campo_2 && (
+                        {previewVariables.campo_2 && (
                           <div>
-                            <strong>Campo 2:</strong> {effectiveVariables.campo_2}
+                            <strong>Campo 2:</strong> {previewVariables.campo_2}
                           </div>
                         )}
-                        {effectiveVariables.campo_3 && (
+                        {previewVariables.campo_3 && (
                           <div>
-                            <strong>Campo 3:</strong> {effectiveVariables.campo_3}
+                            <strong>Campo 3:</strong> {previewVariables.campo_3}
                           </div>
                         )}
-                        {effectiveVariables.campo_extra_1 && (
+                        {previewVariables.campo_extra_1 && (
                           <div>
-                            <strong>Campo Extra 1:</strong> {effectiveVariables.campo_extra_1}
+                            <strong>Campo Extra 1:</strong> {previewVariables.campo_extra_1}
                           </div>
                         )}
-                        {effectiveVariables.campo_extra_2 && (
+                        {previewVariables.campo_extra_2 && (
                           <div>
-                            <strong>Campo Extra 2:</strong> {effectiveVariables.campo_extra_2}
+                            <strong>Campo Extra 2:</strong> {previewVariables.campo_extra_2}
                           </div>
                         )}
                       </>
                     ) : (
                       <>
                         <div>
-                          <strong>Código:</strong> {effectiveVariables.codigo || '-'} ·{' '}
-                          <strong>Data:</strong> {effectiveVariables.data || '-'}
+                          <strong>Código:</strong> {previewVariables.codigo || '-'} ·{' '}
+                          <strong>Data:</strong> {previewVariables.data || '-'}
                         </div>
                         <div>
-                          <strong>Descrição:</strong> {effectiveVariables.descricao || '-'}
+                          <strong>Descrição:</strong> {previewVariables.descricao || '-'}
                         </div>
                         <div>
-                          <strong>Preço:</strong> R$ {effectiveVariables.preco || '0,00'}
+                          <strong>Preço:</strong> R$ {previewVariables.preco || '0,00'}
                         </div>
-                        {effectiveVariables.cliente && (
+                        {previewVariables.cliente && (
                           <div>
-                            <strong>Cliente:</strong> {effectiveVariables.cliente}
+                            <strong>Cliente:</strong> {previewVariables.cliente}
                           </div>
                         )}
                       </>
@@ -600,11 +620,18 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 </div>
               </div>
 
-              {/* Mini Pré-Visualização Compacta */}
+              {/* Mini Pré-Visualização Compacta (Mostra o 1º item selecionado a ser impresso) */}
               {activeTemplate && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#22301E]">Miniatura da Etiqueta:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-[#22301E]">Miniatura da Etiqueta:</span>
+                      {targetType === 'os' && items.length > 0 && (
+                        <span className="text-[10px] text-[#3F6B37] font-semibold bg-[#EDF4E9] px-1.5 py-0.2 rounded">
+                          1º Item da OS
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] text-[#6E7A68] bg-[#EDF4E9] px-2 py-0.5 rounded-md font-semibold text-[#3F6B37]">
                       {activeConfig.width_mm} × {activeConfig.height_mm} mm
                     </span>
@@ -634,7 +661,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                         >
                           <LabelElementRenderer
                             element={el}
-                            variables={effectiveVariables}
+                            variables={previewVariables}
                             scale={2.8}
                             isPreview={true}
                           />
@@ -677,7 +704,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
               ) : (
                 <Printer className="h-4 w-4" />
               )}
-              <span>Imprimir Etiqueta ({copies}x)</span>
+              <span>
+                Imprimir Etiqueta
+                {totalLabelsToPrint > 1 ? `s (${totalLabelsToPrint})` : ` (${copies}x)`}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>

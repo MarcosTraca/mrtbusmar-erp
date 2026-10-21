@@ -6,16 +6,28 @@ import type { LabelConfig, LabelElement } from '@/services/labelTemplates'
 interface LabelPrintSheetProps {
   config: LabelConfig
   elements: LabelElement[]
-  variables: Record<string, string>
+  variables?: Record<string, string>
+  variablesList?: Record<string, string>[]
 }
 
 export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
   config,
   elements,
-  variables,
+  variables = {},
+  variablesList,
 }) => {
   const copiesCount = Math.max(1, config.copies || 1)
-  const copiesArray = Array.from({ length: copiesCount })
+  // Se variablesList for fornecido (ex.: um registro por item da OS), imprime para cada item
+  const effectiveList: Record<string, string>[] =
+    variablesList && variablesList.length > 0 ? variablesList : [variables]
+
+  // Monta as páginas a serem impressas (itens da OS × cópias configuradas)
+  const printPages: { itemIndex: number; copyIndex: number; vars: Record<string, string> }[] = []
+  effectiveList.forEach((itemVars, itemIndex) => {
+    for (let c = 0; c < copiesCount; c++) {
+      printPages.push({ itemIndex, copyIndex: c, vars: itemVars })
+    }
+  })
 
   // Largura e altura em mm
   const widthMm = config.width_mm || 50
@@ -118,17 +130,18 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
       `}</style>
 
       <div className="label-print-root">
-        {copiesArray.map((_, index) => (
+        {printPages.map((page, index) => (
           <div
-            key={index}
+            key={`${page.itemIndex}-${page.copyIndex}-${index}`}
             className="label-print-page"
             style={{
               width: pageWidth,
               height: pageHeight,
-              paddingTop: `${config.marginTop_mm || 0}mm`,
-              paddingBottom: `${config.marginBottom_mm || 0}mm`,
-              paddingLeft: `${config.marginLeft_mm || 0}mm`,
-              paddingRight: `${config.marginRight_mm || 0}mm`,
+              margin: 0,
+              padding: 0,
+              position: 'relative',
+              overflow: 'hidden',
+              boxSizing: 'border-box',
               transform: isRotated ? 'rotate(90deg)' : 'none',
               transformOrigin: 'top left',
             }}
@@ -138,15 +151,16 @@ export const LabelPrintSheet: React.FC<LabelPrintSheetProps> = ({
                 key={el.id}
                 style={{
                   position: 'absolute',
-                  left: `${(config.marginLeft_mm || 0) + el.x_mm}mm`,
-                  top: `${(config.marginTop_mm || 0) + el.y_mm}mm`,
+                  left: `${el.x_mm}mm`,
+                  top: `${el.y_mm}mm`,
                   width: `${el.width_mm}mm`,
                   height: `${el.height_mm}mm`,
                   transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                   boxSizing: 'border-box',
+                  overflow: 'hidden',
                 }}
               >
-                <LabelElementRenderer element={el} variables={variables} isPreview={false} />
+                <LabelElementRenderer element={el} variables={page.vars} isPreview={false} />
               </div>
             ))}
           </div>

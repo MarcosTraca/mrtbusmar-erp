@@ -100,7 +100,7 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
           textAlign: element.textAlign || 'left',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
-          lineHeight: '1.2',
+          lineHeight: '1.15',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -108,7 +108,7 @@ export const LabelElementRenderer: React.FC<LabelRendererProps> = ({
           color: '#000000',
           border: borderStyle,
           boxSizing: 'border-box',
-          padding: hasBorder ? '2px 6px' : '0',
+          padding: hasBorder ? '1px 3px' : '0',
         }}
       >
         {resolved ||

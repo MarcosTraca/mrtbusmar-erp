@@ -1164,22 +1164,17 @@ export default function Etiquetas() {
     // Proposta
     const propostaValue = os.ref_proposal_number || ''
 
-    // Descrição da peça & Quantidade de peças
+    // Itens da OS: para a miniatura e editor, preencher com os dados do 1º item da OS
     const items = os.items && Array.isArray(os.items) ? os.items : []
-    let descrPeca = os.description || ''
-    let totalQt = 0
-
-    if (items.length > 0) {
-      if (!descrPeca) {
-        descrPeca = items
-          .map((it) => it.description || it.name)
-          .filter(Boolean)
-          .join(' / ')
-      }
-      totalQt = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
-    }
-
-    const qtPecasStr = totalQt > 0 ? `${totalQt} UND` : '0 UND'
+    const firstItem = items[0]
+    const descrPeca = firstItem?.name || firstItem?.description || os.description || ''
+    const firstQt = Number(firstItem?.quantity) || 0
+    const qtPecasStr =
+      firstQt > 0
+        ? `${firstQt} ${firstItem?.unit || 'UND'}`
+        : items.length > 0
+          ? `${items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
+          : '0 UND'
 
     // Endereço da obra
     const clientAddress = c
@@ -1190,11 +1185,10 @@ export default function Etiquetas() {
     // Solicitante
     const solicitante = c?.contact_person || 'Comercial'
 
-    // Código representativo: trazer o código caso tenha, se não vir em branco
-    const firstItemCode =
-      items.length > 0
-        ? items[0].code || (items[0].itemId ? String(items[0].itemId).slice(-8).toUpperCase() : '')
-        : ''
+    // Código do 1º item da OS
+    const firstItemCode = firstItem
+      ? firstItem.code || (firstItem.itemId ? String(firstItem.itemId).slice(-8).toUpperCase() : '')
+      : ''
     const codigoVal = firstItemCode || ''
 
     setVariables((prev) => ({

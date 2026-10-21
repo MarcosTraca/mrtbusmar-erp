@@ -3915,20 +3915,19 @@ export function OrdemServicoForm() {
         const ocValue = purchaseOrderNumber || orderRecord?.purchase_order_number || 'e-mail'
         const propostaValue = refProposalNumber || orderRecord?.ref_proposal_number || '-'
 
-        let descrPeca = notes || orderRecord?.description || ''
-        let totalQt = 0
-        if (items && Array.isArray(items) && items.length > 0) {
-          const validItemNames = items.map((it) => it.name).filter(Boolean)
-          if (validItemNames.length > 0) {
-            descrPeca = validItemNames.join(' / ')
-          }
-          totalQt = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
-        }
-        if (!descrPeca) {
-          descrPeca = 'Serviço de corte e dobra chapa metálica'
-        }
+        // Dados do 1º item para padrão inicial / fallback
+        const itemsArr = items && Array.isArray(items) ? items : []
+        const firstItem = itemsArr[0]
+        const firstItemName = firstItem?.name || notes || orderRecord?.description || ''
+        const descrPeca = firstItemName || 'Serviço de corte e dobra chapa metálica'
 
-        const qtPecasStr = totalQt > 0 ? `${totalQt} UND` : '0 UND'
+        const firstItemQt = Number(firstItem?.quantity) || 0
+        const qtPecasStr =
+          firstItemQt > 0
+            ? `${firstItemQt} ${(firstItem as any)?.unit || 'UND'}`
+            : itemsArr.length > 0
+              ? `${itemsArr.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)} UND`
+              : '0 UND'
 
         const clientAddress = selectedClient
           ? [
@@ -3951,9 +3950,9 @@ export function OrdemServicoForm() {
           'Comercial'
 
         const firstItemCode =
-          items.length > 0
-            ? (items[0] as any).code || (items[0] as any).itemId
-              ? String((items[0] as any).itemId)
+          itemsArr.length > 0
+            ? (itemsArr[0] as any).code || (itemsArr[0] as any).itemId
+              ? String((itemsArr[0] as any).itemId)
                   .slice(-8)
                   .toUpperCase()
               : ''
