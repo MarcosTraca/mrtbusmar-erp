@@ -44,6 +44,7 @@ import {
   Save,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatAccessSummary, WEEK_DAYS, parseAllowedDays } from '@/services/accessControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -396,6 +397,13 @@ export default function Vendedores() {
     })
   }
 
+  // Modal: Copiar Horários para Outros Colaboradores
+  const [copyScheduleModalOpen, setCopyScheduleModalOpen] = useState(false)
+  const [copyTargetCollabIds, setCopyTargetCollabIds] = useState<string[]>([])
+  const [copyIncludeSchedule, setCopyIncludeSchedule] = useState(true)
+  const [copyIncludeInactivity, setCopyIncludeInactivity] = useState(false)
+  const [copyingSchedule, setCopyingSchedule] = useState(false)
+
   // Erros de validação
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
 
@@ -422,6 +430,139 @@ export default function Vendedores() {
   const [uploadingDoc, setUploadingDoc] = useState(false)
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [deletingDocId, setDeletingDocId] = useState<string | null>(null)
+
+  // Abertura e Execução da Cópia de Horários para Outros Colaboradores
+  const otherCollaboratorsForCopy = collaborators.filter((c) => c.id !== editingCollaborator?.id)
+
+  const handleOpenCopyScheduleModal = () => {
+    // Inicializa seleção com todos os outros colaboradores
+    setCopyTargetCollabIds(otherCollaboratorsForCopy.map((c) => c.id))
+    setCopyIncludeSchedule(true)
+    setCopyIncludeInactivity(false)
+    setCopyScheduleModalOpen(true)
+  }
+
+  const handleToggleSelectAllTargets = (selectAll: boolean) => {
+    if (selectAll) {
+      setCopyTargetCollabIds(otherCollaboratorsForCopy.map((c) => c.id))
+    } else {
+      setCopyTargetCollabIds([])
+    }
+  }
+
+  const handleToggleTargetCollab = (targetId: string) => {
+    setCopyTargetCollabIds((prev) =>
+      prev.includes(targetId) ? prev.filter((id) => id !== targetId) : [...prev, targetId],
+    )
+  }
+
+  const handleExecuteCopySchedule = async () => {
+    if (!copyIncludeSchedule && !copyIncludeInactivity) {
+      toast({
+        title: 'SELEÇÃO INVÁLIDA',
+        description: 'SELECIONE AO MENOS UMA OPÇÃO PARA COPIAR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (copyTargetCollabIds.length === 0) {
+      toast({
+        title: 'NENHUM COLABORADOR SELECIONADO',
+        description: 'MARQUE AO MENOS UM COLABORADOR DESTINO PARA RECEBER A CÓPIA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setCopyingSchedule(true)
+
+    // Extrai dados da grade atual do colaborador origem
+    const activeDaysFromSchedule: number[] = []
+    const offDaysFromSchedule: number[] = []
+    let primaryStart = allowedStart || ''
+    let primaryEnd = allowedEnd || ''
+    let primaryLunchStart = lunchStart || '12:00'
+    let primaryLunchEnd = lunchEnd || '13:00'
+
+    for (let d = 0; d <= 6; d++) {
+      const cfg = scheduleByDay[String(d)]
+      if (cfg && cfg.active) {
+        activeDaysFromSchedule.push(d)
+        if (!primaryStart && cfg.start) primaryStart = cfg.start
+        if (!primaryEnd && cfg.end) primaryEnd = cfg.end
+        if (cfg.lunch_start) primaryLunchStart = cfg.lunch_start
+        if (cfg.lunch_end) primaryLunchEnd = cfg.lunch_end
+      } else {
+        offDaysFromSchedule.push(d)
+      }
+    }
+
+    if (scheduleByDay['1']?.active) {
+      if (scheduleByDay['1'].start) primaryStart = scheduleByDay['1'].start
+      if (scheduleByDay['1'].end) primaryEnd = scheduleByDay['1'].end
+      if (scheduleByDay['1'].lunch_start) primaryLunchStart = scheduleByDay['1'].lunch_start
+      if (scheduleByDay['1'].lunch_end) primaryLunchEnd = scheduleByDay['1'].lunch_end
+    }
+
+    const payloadToMerge: Partial<CollaboratorModel> = {}
+
+    if (copyIncludeSchedule) {
+      payloadToMerge.allowed_days =
+        activeDaysFromSchedule.length > 0 ? JSON.stringify(activeDaysFromSchedule) : ''
+      payloadToMerge.allowed_start = primaryStart || '07:00'
+      payloadToMerge.allowed_end = primaryEnd || '17:00'
+      payloadToMerge.schedule_by_day = JSON.stringify(scheduleByDay)
+      payloadToMerge.lunch_start = primaryLunchStart
+      payloadToMerge.lunch_end = primaryLunchEnd
+      payloadToMerge.weekly_off_days = JSON.stringify(offDaysFromSchedule)
+    }
+
+    if (copyIncludeInactivity) {
+      payloadToMerge.inactivity_timeout_min =
+        inactivityTimeoutMin !== '' && Number(inactivityTimeoutMin) > 0
+          ? Number(inactivityTimeoutMin)
+          : 0
+    }
+
+    let successCount = 0
+    let failureCount = 0
+
+    // Executa em lote tolerante a falha
+    for (const targetId of copyTargetCollabIds) {
+      try {
+        await updateCollaborator(targetId, payloadToMerge)
+        successCount++
+      } catch (err) {
+        console.error(`Erro ao copiar horários para colaborador ID ${targetId}:`, err)
+        failureCount++
+      }
+    }
+
+    setCopyingSchedule(false)
+    setCopyScheduleModalOpen(false)
+
+    // Recarrega lista para atualizar resumos nos cards
+    loadData(search)
+
+    if (successCount > 0 && failureCount === 0) {
+      toast({
+        title: 'HORÁRIOS COPIADOS',
+        description: `HORÁRIOS COPIADOS PARA ${successCount} COLABORADOR(ES) COM SUCESSO.`,
+      })
+    } else if (successCount > 0 && failureCount > 0) {
+      toast({
+        title: 'CÓPIA PARCIAL DE HORÁRIOS',
+        description: `HORÁRIOS COPIADOS PARA ${successCount} COLABORADOR(ES). ${failureCount} COLABORADOR(ES) FALHOU(ARAM).`,
+      })
+    } else {
+      toast({
+        title: 'ERRO AO COPIAR HORÁRIOS',
+        description: 'NÃO FOI POSSÍVEL COPIAR OS HORÁRIOS PARA OS COLABORADORES SELECIONADOS.',
+        variant: 'destructive',
+      })
+    }
+  }
 
   // Ações de Apuração da Comissão na Aba 6
   const handleCalculateCommissions = async (
@@ -3879,7 +4020,19 @@ export default function Vendedores() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                    {(isAdmin || isFinance) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleOpenCopyScheduleModal}
+                        className="h-8 px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-xs"
+                        title="COPIAR HORÁRIOS DESTE COLABORADOR PARA OUTROS"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>COPIAR PARA OUTROS COLABORADORES</span>
+                      </Button>
+                    )}
                     <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-1 rounded-full border border-[#DCE8D6]">
                       Total Semanal: {totalWeeklyHoursFromSchedule}h
                     </span>
@@ -4745,6 +4898,184 @@ export default function Vendedores() {
             >
               <Printer className="h-4 w-4" />
               <span>IMPRIMIR AGORA</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: COPIAR HORÁRIOS PARA OUTROS COLABORADORES                          */}
+      {/* ========================================================================= */}
+      <Dialog open={copyScheduleModalOpen} onOpenChange={setCopyScheduleModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+          <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] flex items-center justify-center shrink-0">
+                <Copy className="h-5 w-5 text-[#3F6B37]" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E] uppercase">
+                  COPIAR HORÁRIOS PARA OUTROS COLABORADORES
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  ORIGEM:{' '}
+                  <strong className="text-[#22301E]">
+                    {editingCollaborator?.name
+                      ? editingCollaborator.name.toUpperCase()
+                      : 'COLABORADOR ATUAL'}
+                  </strong>
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Opções do que copiar */}
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2.5">
+              <span className="text-xs font-bold text-[#22301E] uppercase block">
+                O QUE DESEJA COPIAR:
+              </span>
+              <div className="space-y-2">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <Checkbox
+                    checked={copyIncludeSchedule}
+                    onCheckedChange={(checked) => setCopyIncludeSchedule(Boolean(checked))}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#22301E] uppercase block">
+                      SOMENTE DIAS DE TRABALHO E HORÁRIOS
+                    </span>
+                    <span className="text-[11px] text-[#6E7A68] uppercase block">
+                      GRADE SEMANAL COMPLETA (ENTRADA, SAÍDA E ALMOÇO DE CADA DIA DA SEMANA)
+                    </span>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <Checkbox
+                    checked={copyIncludeInactivity}
+                    onCheckedChange={(checked) => setCopyIncludeInactivity(Boolean(checked))}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-[#22301E] uppercase block">
+                      TAMBÉM TEMPO DE INATIVIDADE
+                    </span>
+                    <span className="text-[11px] text-[#6E7A68] uppercase block">
+                      {inactivityTimeoutMin && Number(inactivityTimeoutMin) > 0
+                        ? `TEMPO DE LOGOUT AUTOMÁTICO DE ${inactivityTimeoutMin} MINUTOS`
+                        : 'TEMPO PADRÃO DE LOGOUT AUTOMÁTICO (90 MINUTOS)'}
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Cabeçalho da Lista de Colaboradores e Atalhos de Seleção */}
+            <div className="space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#22301E] uppercase">
+                  SELECIONE OS COLABORADORES DESTINO ({copyTargetCollabIds.length}/
+                  {otherCollaboratorsForCopy.length}):
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleToggleSelectAllTargets(true)}
+                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9] uppercase"
+                  >
+                    TODOS
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleToggleSelectAllTargets(false)}
+                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-gray-600 border-gray-300 hover:bg-gray-100 uppercase"
+                  >
+                    NENHUM
+                  </Button>
+                </div>
+              </div>
+
+              {/* Lista dos demais colaboradores */}
+              <div className="border border-[#DCE8D6] rounded-2xl divide-y divide-gray-100 max-h-64 overflow-y-auto bg-white p-1">
+                {otherCollaboratorsForCopy.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-[#6E7A68] uppercase">
+                    NENHUM OUTRO COLABORADOR CADASTRADO NO SISTEMA.
+                  </div>
+                ) : (
+                  otherCollaboratorsForCopy.map((target) => {
+                    const isSelected = copyTargetCollabIds.includes(target.id)
+                    const status = getContractStatus(target.admission_date, target.termination_date)
+                    const displayName = formatFirstAndLastName(target.name)
+
+                    return (
+                      <div
+                        key={target.id}
+                        onClick={() => handleToggleTargetCollab(target.id)}
+                        className={`p-2.5 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                          isSelected ? 'bg-[#F2F7F0]' : 'hover:bg-[#FAFBF9]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => handleToggleTargetCollab(target.id)}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-[#22301E] uppercase block truncate">
+                              {displayName}
+                            </span>
+                            {target.role && (
+                              <span className="text-[10px] text-[#6E7A68] uppercase block truncate">
+                                {target.role}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-lg font-semibold text-[10px] border shrink-0 uppercase tracking-wide ${status.className}`}
+                          title="STATUS CONTRATUAL"
+                        >
+                          {status.label}
+                        </span>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-[#EDF4E9]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCopyScheduleModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-bold text-[#4A5545] hover:bg-[#EDF4E9] uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                copyingSchedule ||
+                copyTargetCollabIds.length === 0 ||
+                (!copyIncludeSchedule && !copyIncludeInactivity)
+              }
+              onClick={handleExecuteCopySchedule}
+              className="rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs"
+            >
+              <Copy className="h-4 w-4" />
+              <span>
+                {copyingSchedule ? 'COPIANDO...' : `COPIAR (${copyTargetCollabIds.length})`}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>
