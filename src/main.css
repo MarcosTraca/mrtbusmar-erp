@@ -606,9 +606,11 @@ table td:last-child {
   padding-right: max(1rem, 2mm);
 }
 
-/* Modais e Diálogos: respiro equilibrado nas bordas internas */
-[role='dialog'] > div {
-  padding: max(1.25rem, calc(1rem + 2mm));
+/* Modais e Diálogos: respiro equilibrado nas bordas internas (apenas em tela) */
+@media screen {
+  [role='dialog'] > div {
+    padding: max(1.25rem, calc(1rem + 2mm));
+  }
 }
 
 /* ==========================================================================

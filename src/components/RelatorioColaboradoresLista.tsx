@@ -147,6 +147,12 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
           </span>
         </div>
       </div>
+
+      {/* NOTA DE RODAPÉ / LGPD */}
+      <div className="text-[9.5px] text-gray-500 pt-3 border-t border-gray-300 flex justify-between items-center uppercase">
+        <span>MRT BUSMAR METALÚRGICA LTDA · RIO DE JANEIRO - RJ · GESTÃO DE RECURSOS HUMANOS</span>
+        <span>RELATÓRIO CONFIDENCIAL PARA USO ADMINISTRATIVO E CONTÁBIL INTERNO</span>
+      </div>
     </div>
   )
 }

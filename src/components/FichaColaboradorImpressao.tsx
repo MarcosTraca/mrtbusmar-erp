@@ -589,11 +589,11 @@ export function FichaColaboradorImpressao({
 
       {/* NOTA DE RODAPÉ / LGPD */}
       <div className="text-[9.5px] text-gray-500 pt-2 border-t border-gray-300 flex justify-between items-center uppercase">
-        <span>MRT BUSMAR SOLUÇÕES EM AÇO · GESTÃO DE RECURSOS HUMANOS & DEPARTAMENTO PESSOAL</span>
         <span>
-          AS CREDENCIAIS E SENHAS DE ACESSO AOS SISTEMAS FORAM OCULTADAS DESTE RELATÓRIO PARA
-          CONFORMIDADE DE SEGURANÇA E LGPD.
+          MRT BUSMAR METALÚRGICA LTDA · RIO DE JANEIRO - RJ · USINAGEM, CORTE E DOBRA DE CHAPAS
+          METÁLICAS
         </span>
+        <span>AS CREDENCIAIS E SENHAS DE ACESSO FORAM OCULTADAS CONFORME LGPD.</span>
       </div>
     </div>
   )

@@ -32,7 +32,7 @@ export function RelatorioPontoConsolidado({
   collaborator,
   entries,
   monthStr,
-  onPrint,
+  companyName = 'MRT BUSMAR METALÚRGICA LTDA',
 }: RelatorioPontoConsolidadoProps) {
   const [year, month] = monthStr.split('-')
   const totalWorked = entries.reduce((acc, curr) => acc + (curr.total_worked_minutes || 0), 0)
@@ -177,14 +177,18 @@ export function RelatorioPontoConsolidado({
 
         {/* Assinatura */}
         <div className="report-section print-avoid-break border-t border-dashed border-gray-400 mt-6 pt-3 text-[10px] text-gray-600 flex justify-between gap-6 uppercase">
-          <div className="w-56 text-center border-t border-gray-800 pt-1 mt-6">
-            <span className="font-semibold block uppercase">{collaborator.name}</span>
+          <div className="w-64 text-center border-t border-gray-800 pt-1 mt-6">
+            <span className="font-bold block uppercase text-gray-900">
+              {collaborator.name.toUpperCase()}
+            </span>
             <span className="text-[8.5px] uppercase font-bold text-gray-500">
               ASSINATURA DO COLABORADOR
             </span>
           </div>
-          <div className="w-56 text-center border-t border-gray-800 pt-1 mt-6">
-            <span className="font-semibold block uppercase">MRT BUSMAR LTDA</span>
+          <div className="w-64 text-center border-t border-gray-800 pt-1 mt-6">
+            <span className="font-bold block uppercase text-gray-900">
+              {companyName.toUpperCase()}
+            </span>
             <span className="text-[8.5px] uppercase font-bold text-gray-500">
               RESPONSÁVEL / DP / RH
             </span>

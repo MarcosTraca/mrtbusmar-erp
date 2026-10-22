@@ -28,8 +28,12 @@ export function ReportHeaderLogo({
   }, [])
 
   const logoUrl = getCompanyLogoUrl(profile)
-  const companyName = profile?.legal_name || 'MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA'
-  const tradeName = profile?.trade_name || 'MRT Busmar Soluções em Aço'
+  const companyName = (
+    profile?.company_name ||
+    profile?.legal_name ||
+    'MRT BUSMAR METALÚRGICA LTDA'
+  ).toUpperCase()
+  const tradeName = (profile?.trade_name || 'MRT BUSMAR').toUpperCase()
   const cnpj = profile?.cnpj || '58.822.441/0001-38'
 
   return (
@@ -60,12 +64,15 @@ export function ReportHeaderLogo({
           </p>
           <div className="mt-0.5 flex items-center gap-2">
             <span className="font-semibold text-xs text-[#3F6B37] uppercase">{title}</span>
-            {subtitle && <span className="text-[11px] text-gray-500">· {subtitle}</span>}
+            {subtitle && <span className="text-[11px] text-gray-500 uppercase">· {subtitle}</span>}
           </div>
+          <p className="text-[9px] text-gray-500 font-mono mt-0.5 uppercase">
+            RIO DE JANEIRO - RJ · USINAGEM, CORTE &amp; DOBRA DE CHAPAS METÁLICAS
+          </p>
         </div>
       </div>
 
-      {rightInfo && <div className="text-right sm:self-auto shrink-0">{rightInfo}</div>}
+      {rightInfo && <div className="text-right sm:self-auto shrink-0 uppercase">{rightInfo}</div>}
     </div>
   )
 }

@@ -39,7 +39,7 @@ interface RelatorioComissoesConsolidadoProps {
 
 export function RelatorioComissoesConsolidado({
   summary,
-  companyName = 'MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA',
+  companyName = 'MRT BUSMAR METALÚRGICA LTDA',
   allSummaries,
 }: RelatorioComissoesConsolidadoProps) {
   const [reportView, setReportView] = useState<'sintetico' | 'analitico' | 'graficos'>('sintetico')
@@ -663,18 +663,34 @@ export function RelatorioComissoesConsolidado({
         )}
 
         {/* Rodapé explicativo da regra de negócio */}
-        <div className="mt-6 pt-4 border-t border-gray-200 text-[10.5px] text-gray-600 space-y-1">
+        <div className="mt-6 pt-4 border-t border-gray-200 text-[10.5px] text-gray-600 space-y-1 uppercase">
           <p>
-            <strong>Regra de Apuração:</strong> A comissão é apurada sobre as vendas da competência
-            e incide a taxa cadastrada ({summary.commissionPct}%).
+            <strong className="text-gray-900">REGRA DE APURAÇÃO:</strong> A COMISSÃO É APURADA SOBRE
+            AS VENDAS DA COMPETÊNCIA E INCIDE A TAXA CADASTRADA ({summary.commissionPct}%).
           </p>
           <p>
-            <strong>Controle Automático de Atraso Financeiro:</strong> O módulo financeiro realiza a
-            varredura automática no Contas a Receber. Havendo parcelas vencidas em aberto do
-            cliente, a comissão correspondente é retida preventivamente. Assim que o status do
-            título mudar para quitado/pago, a comissão é liberada para pagamento ao colaborador no
-            fechamento.
+            <strong className="text-gray-900">CONTROLE AUTOMÁTICO DE ATRASO FINANCEIRO:</strong> O
+            MÓDULO FINANCEIRO REALIZA A VARREDURA AUTOMÁTICA NO CONTAS A RECEBER. HAVENDO PARCELAS
+            VENCIDAS EM ABERTO DO CLIENTE, A COMISSÃO CORRESPONDENTE É RETIDA PREVENTIVAMENTE. ASSIM
+            QUE O STATUS DO TÍTULO MUDAR PARA QUITADO/PAGO, A COMISSÃO É LIBERADA PARA PAGAMENTO AO
+            COLABORADOR NO FECHAMENTO.
           </p>
+        </div>
+
+        {/* Assinatura */}
+        <div className="report-section print-avoid-break border-t border-dashed border-gray-400 mt-6 pt-3 text-[10px] text-gray-600 flex justify-between gap-6 uppercase">
+          <div className="w-64 text-center border-t border-gray-800 pt-1 mt-6">
+            <span className="font-bold block uppercase text-gray-900">SUPERVISÃO COMERCIAL</span>
+            <span className="text-[8.5px] uppercase font-bold text-gray-500">CONFERIDO POR</span>
+          </div>
+          <div className="w-64 text-center border-t border-gray-800 pt-1 mt-6">
+            <span className="font-bold block uppercase text-gray-900">
+              {companyName.toUpperCase()}
+            </span>
+            <span className="text-[8.5px] uppercase font-bold text-gray-500">
+              DIRETORIA FINANCEIRA
+            </span>
+          </div>
         </div>
       </div>
     </div>

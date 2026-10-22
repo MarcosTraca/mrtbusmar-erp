@@ -21,7 +21,7 @@ interface RelatorioFolhaConsolidadaProps {
 export function RelatorioFolhaConsolidada({
   collaborators,
   competence,
-  companyName = 'MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA',
+  companyName = 'MRT BUSMAR METALÚRGICA LTDA',
 }: RelatorioFolhaConsolidadaProps) {
   const [yearStr, monthStr] = competence.split('-')
   const monthNames = [

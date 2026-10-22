@@ -19,7 +19,7 @@ interface RelatorioGeralBancoHorasProps {
 export function RelatorioGeralBancoHoras({
   collaborators,
   monthStr,
-  companyName = 'MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA',
+  companyName = 'MRT BUSMAR METALÚRGICA LTDA',
 }: RelatorioGeralBancoHorasProps) {
   const [entries, setEntries] = useState<TimeTrackingModel[]>([])
   const [loading, setLoading] = useState(true)
