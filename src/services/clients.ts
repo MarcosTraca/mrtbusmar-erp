@@ -273,6 +273,65 @@ export async function deleteClient(id: string): Promise<boolean> {
   return await pb.collection('clients').delete(id)
 }
 
+/**
+ * Migra o cliente para um novo vendedor, preservando histórico e marcando client_origin='migrado'
+ */
+export async function migrateClientSeller(
+  clientId: string,
+  newSellerId: string,
+  newSellerName: string,
+  migratedByName: string,
+  reason?: string,
+): Promise<ClientModel> {
+  const current = await getClientById(clientId)
+
+  let history: Array<{
+    date: string
+    previous_seller_id?: string
+    previous_seller_name?: string
+    new_seller_id?: string
+    new_seller_name?: string
+    migrated_by?: string
+    reason?: string
+  }> = []
+
+  if (current.previous_sellers_history) {
+    if (Array.isArray(current.previous_sellers_history)) {
+      history = [...current.previous_sellers_history]
+    } else if (typeof current.previous_sellers_history === 'string') {
+      try {
+        const parsed = JSON.parse(current.previous_sellers_history)
+        if (Array.isArray(parsed)) history = parsed
+      } catch {
+        history = []
+      }
+    }
+  }
+
+  const prevSellerName =
+    current.expand?.seller?.name || current.responsible_name || current.original_seller_name || ''
+  const prevSellerId = current.seller || ''
+
+  history.push({
+    date: new Date().toISOString(),
+    previous_seller_id: prevSellerId,
+    previous_seller_name: prevSellerName,
+    new_seller_id: newSellerId,
+    new_seller_name: newSellerName,
+    migrated_by: migratedByName,
+    reason: reason || 'Migração de carteira comercial',
+  })
+
+  return await updateClient(clientId, {
+    seller: newSellerId,
+    responsible_name: newSellerName,
+    client_origin: 'migrado',
+    migrated_at: new Date().toISOString(),
+    original_seller_name: current.original_seller_name || prevSellerName,
+    previous_sellers_history: history,
+  })
+}
+
 export function getClientAttachmentUrl(client: ClientModel, fileName: string): string {
   return pb.files.getURL(client, fileName)
 }

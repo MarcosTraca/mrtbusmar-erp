@@ -500,3 +500,27 @@ input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* ==========================================================================
+   REGRA PERMANENTE: CAIXA ALTA EM TODO O SISTEMA (LETRAS MAIÚSCULAS)
+   Aplica uppercase em campos editáveis e não editáveis, labels, selects,
+   botões, títulos, células de tabelas, badges.
+   Exceção explícita para e-mails e senhas e números.
+   ========================================================================== */
+input:not([type='email']):not([type='password']):not([type='file']):not([type='date']):not(
+    [type='time']
+  ):not([type='month']):not([type='datetime-local']):not([type='number']),
+textarea {
+  text-transform: uppercase;
+}
+
+label,
+select,
+th,
+td:not(.normal-case),
+.badge,
+[role='tab'],
+[role='option'],
+[data-radix-collection-item] {
+  text-transform: uppercase;
+}

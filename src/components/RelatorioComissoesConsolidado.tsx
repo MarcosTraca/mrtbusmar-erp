@@ -43,6 +43,49 @@ export function RelatorioComissoesConsolidado({
   allSummaries,
 }: RelatorioComissoesConsolidadoProps) {
   const [reportView, setReportView] = useState<'sintetico' | 'analitico' | 'graficos'>('sintetico')
+  const [filterOrigin, setFilterOrigin] = useState<'todos' | 'novos' | 'migrados'>('todos')
+
+  // Filtra itens e consolidados de acordo com o botão selecionado (Novos / Migrados / Novos e Migrados)
+  const filteredItems = useMemo(() => {
+    if (filterOrigin === 'todos') return summary.items
+    return summary.items.filter(
+      (it) => (it.clientOrigin || 'novo') === filterOrigin.replace(/s$/, ''),
+    )
+  }, [summary.items, filterOrigin])
+
+  const filteredClientSummaries = useMemo(() => {
+    if (filterOrigin === 'todos') return summary.clientSummaries
+    return summary.clientSummaries.filter(
+      (c) => (c.clientOrigin || 'novo') === filterOrigin.replace(/s$/, ''),
+    )
+  }, [summary.clientSummaries, filterOrigin])
+
+  const dynamicTotals = useMemo(() => {
+    const totalSales = filteredItems.reduce((acc, it) => acc + it.saleAmount, 0)
+    const totalGross = filteredItems.reduce((acc, it) => acc + it.commissionAmount, 0)
+    const totalWithheld = filteredItems.reduce((acc, it) => acc + it.withheldAmount, 0)
+    const totalPayable = filteredItems.reduce((acc, it) => acc + it.payableAmount, 0)
+    const clientsWithOverdue = filteredClientSummaries.filter((c) => c.hasOverdueDebts).length
+    const receivablesCurrentMonth = filteredClientSummaries.reduce(
+      (acc, c) => acc + c.receivablesCurrentMonth,
+      0,
+    )
+    const receivablesNextMonth = filteredClientSummaries.reduce(
+      (acc, c) => acc + c.receivablesNextMonth,
+      0,
+    )
+
+    return {
+      totalSales,
+      totalGross,
+      totalWithheld,
+      totalPayable: totalPayable + (filterOrigin === 'todos' ? summary.totalCommissionReleased : 0),
+      salesCount: filteredItems.length,
+      clientsWithOverdue,
+      receivablesCurrentMonth,
+      receivablesNextMonth,
+    }
+  }, [filteredItems, filteredClientSummaries, filterOrigin, summary.totalCommissionReleased])
 
   const [yearStr, monthStr] = summary.competence.split('-')
   const monthNames = [
@@ -61,9 +104,9 @@ export function RelatorioComissoesConsolidado({
   ]
   const monthLabel = monthStr ? monthNames[Number(monthStr) - 1] || monthStr : ''
 
-  // Dados para os gráficos
+  // Dados para os gráficos com base no filtro dinâmico
   const chartClientData = useMemo(() => {
-    return summary.clientSummaries.map((c) => ({
+    return filteredClientSummaries.map((c) => ({
       name: c.clientName.length > 15 ? c.clientName.substring(0, 15) + '…' : c.clientName,
       fullClientName: c.clientName,
       vendas: c.totalSales,
@@ -73,27 +116,27 @@ export function RelatorioComissoesConsolidado({
       aReceberMes: c.receivablesCurrentMonth,
       aReceberProxMes: c.receivablesNextMonth,
     }))
-  }, [summary.clientSummaries])
+  }, [filteredClientSummaries])
 
   const pieData = useMemo(() => {
     return [
       {
         name: 'Comissão a Pagar (Liberada)',
-        value: summary.totalCommissionNetPayable,
+        value: dynamicTotals.totalPayable,
         color: '#3F6B37',
       },
       {
         name: 'Comissão Retida por Atraso',
-        value: summary.totalCommissionWithheld,
+        value: dynamicTotals.totalWithheld,
         color: '#DC2626',
       },
       {
         name: 'Comissão Retornada / Quitada',
-        value: summary.totalCommissionReleased,
+        value: filterOrigin === 'todos' ? summary.totalCommissionReleased : 0,
         color: '#2563EB',
       },
     ].filter((d) => d.value > 0)
-  }, [summary])
+  }, [dynamicTotals, filterOrigin, summary.totalCommissionReleased])
 
   const handlePrint = () => {
     window.print()
@@ -133,6 +176,44 @@ export function RelatorioComissoesConsolidado({
               </TabsTrigger>
             </TabsList>
           </Tabs>
+        </div>
+
+        {/* Filtro de Origem do Cliente: Novos / Migrados / Novos e Migrados */}
+        <div className="flex items-center gap-1.5 bg-white border border-[#DCE8D6] rounded-xl p-1">
+          <span className="text-[11px] font-semibold text-[#4A5545] px-2">Clientes:</span>
+          <button
+            type="button"
+            onClick={() => setFilterOrigin('todos')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              filterOrigin === 'todos'
+                ? 'bg-[#3F6B37] text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+            }`}
+          >
+            Novos e Migrados
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterOrigin('novos')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              filterOrigin === 'novos'
+                ? 'bg-[#3F6B37] text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+            }`}
+          >
+            Somente Novos ({summary.commissionPct}%)
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterOrigin('migrados')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              filterOrigin === 'migrados'
+                ? 'bg-amber-700 text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+            }`}
+          >
+            Somente Migrados ({summary.commissionRateMigrated ?? summary.commissionPct}%)
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -179,10 +260,11 @@ export function RelatorioComissoesConsolidado({
               Vendas / Faturamento
             </span>
             <span className="text-sm font-bold font-mono text-gray-900">
-              {formatCurrencyBRL(summary.totalSales)}
+              {formatCurrencyBRL(dynamicTotals.totalSales)}
             </span>
             <span className="text-[10px] text-gray-500 block mt-0.5">
-              {summary.salesCount} venda(s) apurada(s)
+              {dynamicTotals.salesCount} venda(s){' '}
+              {filterOrigin !== 'todos' ? `(${filterOrigin})` : 'apurada(s)'}
             </span>
           </div>
 
@@ -191,10 +273,13 @@ export function RelatorioComissoesConsolidado({
               Comissão Devida Bruta
             </span>
             <span className="text-sm font-bold font-mono text-emerald-900">
-              {formatCurrencyBRL(summary.totalCommissionGross)}
+              {formatCurrencyBRL(dynamicTotals.totalGross)}
             </span>
             <span className="text-[10px] text-emerald-700 block mt-0.5">
-              Taxa base: {summary.commissionPct}%
+              Taxa:{' '}
+              {filterOrigin === 'migrados'
+                ? `${summary.commissionRateMigrated ?? summary.commissionPct}%`
+                : `${summary.commissionPct}%`}
             </span>
           </div>
 
@@ -203,10 +288,10 @@ export function RelatorioComissoesConsolidado({
               Descontada / Retida por Atraso
             </span>
             <span className="text-sm font-bold font-mono text-red-800">
-              {formatCurrencyBRL(summary.totalCommissionWithheld)}
+              {formatCurrencyBRL(dynamicTotals.totalWithheld)}
             </span>
             <span className="text-[10px] text-red-600 block mt-0.5">
-              {summary.clientsWithOverdueCount} cliente(s) inadimplente(s)
+              {dynamicTotals.clientsWithOverdue} cliente(s) inadimplente(s)
             </span>
           </div>
 
@@ -215,9 +300,9 @@ export function RelatorioComissoesConsolidado({
               Comissão Líquida a Receber
             </span>
             <span className="text-sm font-bold font-mono text-[#22301E]">
-              {formatCurrencyBRL(summary.totalCommissionNetPayable)}
+              {formatCurrencyBRL(dynamicTotals.totalPayable)}
             </span>
-            {summary.totalCommissionReleased > 0 && (
+            {filterOrigin === 'todos' && summary.totalCommissionReleased > 0 && (
               <span className="text-[10px] text-blue-700 font-semibold block mt-0.5">
                 + {formatCurrencyBRL(summary.totalCommissionReleased)} liberados após quitação
               </span>
@@ -233,7 +318,7 @@ export function RelatorioComissoesConsolidado({
                 Demonstrativo Sintético por Cliente
               </h4>
               <span className="text-[11px] text-gray-500">
-                {summary.clientSummaries.length} cliente(s) atendidos
+                {filteredClientSummaries.length} cliente(s) listado(s)
               </span>
             </div>
 
@@ -242,6 +327,7 @@ export function RelatorioComissoesConsolidado({
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
                     <th className="py-2.5 px-3">Cliente</th>
+                    <th className="py-2.5 px-2 text-center">Origem</th>
                     <th className="py-2.5 px-2 text-center">Vendas</th>
                     <th className="py-2.5 px-3 text-right">Faturamento</th>
                     <th className="py-2.5 px-3 text-right">Comissão Bruta</th>
@@ -259,17 +345,28 @@ export function RelatorioComissoesConsolidado({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 text-[11px]">
-                  {summary.clientSummaries.length === 0 ? (
+                  {filteredClientSummaries.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-6 text-center text-gray-500">
-                        Nenhuma venda encontrada para este colaborador na competência {monthLabel}/
-                        {yearStr}.
+                      <td colSpan={10} className="py-6 text-center text-gray-500">
+                        Nenhuma venda encontrada para o filtro selecionado ({filterOrigin}) na
+                        competência {monthLabel}/{yearStr}.
                       </td>
                     </tr>
                   ) : (
-                    summary.clientSummaries.map((cl) => (
+                    filteredClientSummaries.map((cl) => (
                       <tr key={cl.clientId || cl.clientName} className="hover:bg-gray-50/80">
                         <td className="py-2.5 px-3 font-semibold text-gray-900">{cl.clientName}</td>
+                        <td className="py-2.5 px-2 text-center">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                              cl.clientOrigin === 'migrado'
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                            }`}
+                          >
+                            {cl.clientOrigin === 'migrado' ? 'MIGRADO' : 'NOVO'}
+                          </span>
+                        </td>
                         <td className="py-2.5 px-2 text-center text-gray-600">{cl.ordersCount}</td>
                         <td className="py-2.5 px-3 text-right font-mono">
                           {formatCurrencyBRL(cl.totalSales)}
@@ -314,30 +411,32 @@ export function RelatorioComissoesConsolidado({
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-300 bg-gray-100 font-bold text-[11px] text-gray-900">
-                    <td className="py-2.5 px-3">TOTAIS CONSOLIDADOS</td>
-                    <td className="py-2.5 px-2 text-center">{summary.salesCount}</td>
+                    <td className="py-2.5 px-3" colSpan={2}>
+                      TOTAIS CONSOLIDADOS
+                    </td>
+                    <td className="py-2.5 px-2 text-center">{dynamicTotals.salesCount}</td>
                     <td className="py-2.5 px-3 text-right font-mono">
-                      {formatCurrencyBRL(summary.totalSales)}
+                      {formatCurrencyBRL(dynamicTotals.totalSales)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono">
-                      {formatCurrencyBRL(summary.totalCommissionGross)}
+                      {formatCurrencyBRL(dynamicTotals.totalGross)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-red-800">
-                      {formatCurrencyBRL(summary.totalCommissionWithheld)}
+                      {formatCurrencyBRL(dynamicTotals.totalWithheld)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-[#2D5A27]">
-                      {formatCurrencyBRL(summary.totalCommissionNetPayable)}
+                      {formatCurrencyBRL(dynamicTotals.totalPayable)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-blue-900 bg-blue-100/50">
-                      {formatCurrencyBRL(summary.receivablesCurrentMonthTotal)}
+                      {formatCurrencyBRL(dynamicTotals.receivablesCurrentMonth)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-indigo-900 bg-indigo-100/50">
-                      {formatCurrencyBRL(summary.receivablesNextMonthTotal)}
+                      {formatCurrencyBRL(dynamicTotals.receivablesNextMonth)}
                     </td>
                     <td className="py-2.5 px-3 text-center">
-                      {summary.clientsWithOverdueCount > 0 ? (
+                      {dynamicTotals.clientsWithOverdue > 0 ? (
                         <span className="text-red-700 text-[10px] font-bold">
-                          {summary.clientsWithOverdueCount} c/ atraso
+                          {dynamicTotals.clientsWithOverdue} c/ atraso
                         </span>
                       ) : (
                         <span className="text-emerald-700 text-[10px] font-semibold">
@@ -359,7 +458,7 @@ export function RelatorioComissoesConsolidado({
               <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
                 Detalhamento Analítico por Ordem de Serviço / Documento
               </h4>
-              <span className="text-[11px] text-gray-500">{summary.items.length} registro(s)</span>
+              <span className="text-[11px] text-gray-500">{filteredItems.length} registro(s)</span>
             </div>
 
             <div className="overflow-x-auto border border-gray-200 rounded-xl">
@@ -368,6 +467,7 @@ export function RelatorioComissoesConsolidado({
                   <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
                     <th className="py-2 px-3">Documento / OS</th>
                     <th className="py-2 px-3">Cliente</th>
+                    <th className="py-2 px-2 text-center">Origem</th>
                     <th className="py-2 px-2 text-center">Data Emissão</th>
                     <th className="py-2 px-3 text-right">Valor Venda</th>
                     <th className="py-2 px-2 text-center">% Com.</th>
@@ -380,19 +480,31 @@ export function RelatorioComissoesConsolidado({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 text-[11px]">
-                  {summary.items.length === 0 ? (
+                  {filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-6 text-center text-gray-500">
-                        Nenhum lançamento analítico disponível nesta competência.
+                      <td colSpan={10} className="py-6 text-center text-gray-500">
+                        Nenhum lançamento analítico disponível para o filtro selecionado (
+                        {filterOrigin}).
                       </td>
                     </tr>
                   ) : (
-                    summary.items.map((item, idx) => (
+                    filteredItems.map((item, idx) => (
                       <tr key={idx} className="hover:bg-gray-50/80">
                         <td className="py-2 px-3 font-semibold text-gray-900">
                           {item.orderNumber}
                         </td>
                         <td className="py-2 px-3 text-gray-800">{item.clientName}</td>
+                        <td className="py-2 px-2 text-center">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                              item.clientOrigin === 'migrado'
+                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                            }`}
+                          >
+                            {item.clientOrigin === 'migrado' ? 'MIGRADO' : 'NOVO'}
+                          </span>
+                        </td>
                         <td className="py-2 px-2 text-center text-gray-600 font-mono text-[10px]">
                           {item.saleDate ? item.saleDate.substring(0, 10) : '-'}
                         </td>
