@@ -81,7 +81,7 @@ export async function getActivePayrollParameters(): Promise<PayrollSalaryParamet
     collectionName: 'payroll_salary_parameters',
     created: '',
     updated: '',
-  } as PayrollSalaryParametersModel
+  } as unknown as PayrollSalaryParametersModel
 }
 
 export async function savePayrollParameters(
