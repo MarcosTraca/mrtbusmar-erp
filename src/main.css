@@ -429,9 +429,45 @@
   .holerite-receipt,
   .holerite-via,
   .ficha-bloco,
+  .grade-horarios-container,
+  .grade-dia-bloco,
+  .report-group-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
   .grade-horarios-container {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 194mm !important;
+    box-sizing: border-box !important;
+  }
+
+  .grade-dia-bloco {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Tabela mestre para repetição nativa de cabeçalho institucional em todas as folhas A4 */
+  .report-print-table {
+    width: 100% !important;
+    max-width: 194mm !important;
+    border-collapse: collapse !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+  }
+
+  .report-print-table > thead,
+  .report-print-table thead.report-master-thead {
+    display: table-header-group !important;
+  }
+
+  .report-print-table > tbody > tr > td {
+    padding: 0 !important;
+    border: none !important;
   }
 
   thead {
