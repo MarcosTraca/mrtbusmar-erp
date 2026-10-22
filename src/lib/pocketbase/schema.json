@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-22T02:38:19.994Z",
+  "generatedAt": "2026-10-22T02:52:53.291Z",
   "collections": [
     {
       "name": "users",
@@ -827,6 +827,12 @@
         },
         {
           "name": "lunch_extra_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_pct",
           "type": "number",
           "required": false,
           "system": false
@@ -4482,6 +4488,142 @@
       "indexes": [
         "CREATE INDEX idx_overtime_seller_date ON overtime_requests (seller, requested_date)",
         "CREATE INDEX idx_overtime_status ON overtime_requests (status)"
+      ]
+    },
+    {
+      "name": "commission_records",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "client",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "clients"
+        },
+        {
+          "name": "competence",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "client_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sales_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_gross",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_withheld",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_released",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_net_payable",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["apurada", "paga", "parcialmente_retida", "retida_atraso", "cancelada"]
+        },
+        {
+          "name": "withheld_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "released_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "paid_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "details_json",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_comm_seller_comp ON commission_records (seller, competence)",
+        "CREATE INDEX idx_comm_status ON commission_records (status)"
       ]
     }
   ]

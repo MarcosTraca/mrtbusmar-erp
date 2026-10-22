@@ -36,7 +36,10 @@ import {
   DollarSign,
   Coffee,
   CheckCircle2,
+  TrendingUp,
+  RotateCw,
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { formatAccessSummary, WEEK_DAYS, parseAllowedDays } from '@/services/accessControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -115,6 +118,15 @@ import { HoleriteVisual } from '@/components/HoleriteVisual'
 import { RelatorioFolhaConsolidada } from '@/components/RelatorioFolhaConsolidada'
 import { RelatorioPontoConsolidado } from '@/components/RelatorioPontoConsolidado'
 import { RelatorioGeralBancoHoras } from '@/components/RelatorioGeralBancoHoras'
+import { RelatorioComissoesConsolidado } from '@/components/RelatorioComissoesConsolidado'
+import {
+  calculateSellerCommissions,
+  saveCommissionRecord,
+  getSellerCommissionRecords,
+  sweepAndReleaseWithheldCommissions,
+  type CommissionCalculationSummary,
+  type CommissionRecordModel,
+} from '@/services/commissions'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import { checkBillingPermission } from '@/services/billingPermissions'
 
@@ -220,6 +232,21 @@ export default function Vendedores() {
   const [newPontoNotes, setNewPontoNotes] = useState('')
   const [savingPontoEntry, setSavingPontoEntry] = useState(false)
 
+  // ================= ABA 6: COMISSÃO =================
+  const currentMonthCompetence = new Date().toISOString().substring(0, 7)
+  const [commissionCompetence, setCommissionCompetence] = useState(currentMonthCompetence)
+  const [commissionPctInput, setCommissionPctInput] = useState<number | string>('')
+  const [commissionSummary, setCommissionSummary] = useState<CommissionCalculationSummary | null>(
+    null,
+  )
+  const [loadingCommission, setLoadingCommission] = useState(false)
+  const [commissionRecordsHistory, setCommissionRecordsHistory] = useState<CommissionRecordModel[]>(
+    [],
+  )
+  const [savingCommissionRecord, setSavingCommissionRecord] = useState(false)
+  const [sweepingCommissions, setSweepingCommissions] = useState(false)
+  const [modalRelatorioComissaoOpen, setModalRelatorioComissaoOpen] = useState(false)
+
   // Cálculo de total trabalhado em um dia na grade semanal (saída - entrada - almoço)
   const calculateDayDurationMinutes = (cfg?: DayScheduleConfig): number => {
     if (!cfg || !cfg.active || !cfg.start || !cfg.end) return 0
@@ -321,6 +348,89 @@ export default function Vendedores() {
   const [modalRelatorioFolhaOpen, setModalRelatorioFolhaOpen] = useState(false)
   const [modalRelatorioPontoGeralOpen, setModalRelatorioPontoGeralOpen] = useState(false)
   const [relatorioCompetence, setRelatorioCompetence] = useState('2025-05')
+
+  // Ações de Apuração da Comissão na Aba 6
+  const handleCalculateCommissions = async (
+    collabOverride?: CollaboratorModel,
+    competenceOverride?: string,
+  ) => {
+    const targetCollab = collabOverride || editingCollaborator
+    if (!targetCollab) return
+
+    const targetComp = competenceOverride || commissionCompetence || currentMonthCompetence
+    const targetPct = commissionPctInput !== '' ? Number(commissionPctInput) : undefined
+
+    setLoadingCommission(true)
+    try {
+      const summary = await calculateSellerCommissions(targetCollab, targetComp, targetPct)
+      setCommissionSummary(summary)
+      // Carrega histórico de fechamentos salvos
+      const history = await getSellerCommissionRecords(targetCollab.id)
+      setCommissionRecordsHistory(history)
+    } catch (err: any) {
+      console.error('Erro ao calcular comissão:', err)
+      toast({
+        title: 'Erro no cálculo de comissão',
+        description: err?.message || 'Falha ao processar vendas e débitos da competência.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoadingCommission(false)
+    }
+  }
+
+  const handleSaveCommissionClose = async () => {
+    if (!commissionSummary) return
+    setSavingCommissionRecord(true)
+    try {
+      await saveCommissionRecord(commissionSummary)
+      toast({
+        title: 'Apuração de comissão gravada!',
+        description: `Competência ${commissionSummary.competence} salva com sucesso para ${commissionSummary.sellerName}.`,
+      })
+      if (editingCollaborator) {
+        const history = await getSellerCommissionRecords(editingCollaborator.id)
+        setCommissionRecordsHistory(history)
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao gravar comissão',
+        description: err?.message || 'Falha ao salvar fechamento de comissões.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingCommissionRecord(false)
+    }
+  }
+
+  const handleSweepAndRelease = async () => {
+    setSweepingCommissions(true)
+    try {
+      const res = await sweepAndReleaseWithheldCommissions(editingCollaborator?.id)
+      if (res.releasedCount > 0) {
+        toast({
+          title: 'Varredura concluída!',
+          description: `${res.releasedCount} comissão(ões) liberada(s) totalizando ${formatCurrencyBRL(res.totalReleasedAmount)} de clientes quitados.`,
+        })
+      } else {
+        toast({
+          title: 'Varredura de atrasos concluída',
+          description: 'Nenhum novo recebimento elegível para liberação no momento.',
+        })
+      }
+      if (editingCollaborator) {
+        handleCalculateCommissions(editingCollaborator, commissionCompetence)
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro na varredura',
+        description: err?.message || 'Falha ao verificar títulos quitados.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSweepingCommissions(false)
+    }
+  }
 
   // Modal de Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -427,7 +537,10 @@ export default function Vendedores() {
     if (editingCollaborator && (activeTab === 'ponto' || activeTab === 'holerite')) {
       loadPontoData(editingCollaborator.id, pontoMonth)
     }
-  }, [editingCollaborator, pontoMonth, activeTab])
+    if (editingCollaborator && activeTab === 'comissao') {
+      handleCalculateCommissions(editingCollaborator, commissionCompetence)
+    }
+  }, [editingCollaborator, pontoMonth, commissionCompetence, activeTab])
 
   // Manipulação de Categorias Profissionais: preenche horas semanais e mensais automaticamente
   const handleSelectCategory = (catIdOrName: string) => {
@@ -472,6 +585,7 @@ export default function Vendedores() {
     setMonthlyHours(220)
     setWeeklyOffDays([0])
     setCommissionRate('')
+    setCommissionPctInput('')
     setNotes('')
 
     // Holerite
@@ -543,7 +657,9 @@ export default function Vendedores() {
       }
     }
     setWeeklyOffDays(parsedOffDays)
-    setCommissionRate(collab.commission_rate ?? '')
+    const effectiveCommission = collab.commission_pct ?? collab.commission_rate ?? ''
+    setCommissionRate(effectiveCommission)
+    setCommissionPctInput(effectiveCommission)
     setNotes(collab.notes || '')
 
     // Aba 2
@@ -722,6 +838,7 @@ export default function Vendedores() {
       monthly_hours: Number(monthlyHours) || 220,
       weekly_off_days: JSON.stringify(offDaysFromSchedule),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
+      commission_pct: commissionRate === '' ? 0 : Number(commissionRate),
       email: email.trim(),
       notes: notes.trim(),
 
@@ -1102,8 +1219,8 @@ export default function Vendedores() {
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
             Módulo completo organizado em <strong>abas clicáveis</strong>: Dados do Colaborador,
-            Holerite oficial com cálculos CLT/2025, Credenciais de Login, Controle de Acesso por dia
-            e Cartão de Ponto eletrônico com gestão de horas extras e almoço.
+            Comissão sobre vendas com controle de atrasos financeiros, Holerite oficial CLT/2025,
+            Credenciais de Login, Controle de Acesso por dia e Cartão de Ponto eletrônico.
           </p>
         </div>
 
@@ -1111,6 +1228,24 @@ export default function Vendedores() {
           {/* Relatórios Consolidados para Financeiro / Admin */}
           {(isAdmin || isFinance) && (
             <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (collaborators.length > 0) {
+                    const firstSeller =
+                      collaborators.find((c) => (c.commission_pct || c.commission_rate || 0) > 0) ||
+                      collaborators[0]
+                    setEditingCollaborator(firstSeller)
+                    setActiveTab('comissao')
+                    setSheetOpen(true)
+                  }
+                }}
+                className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+                title="Apuração e Relatório de Comissões de Vendas"
+              >
+                <TrendingUp className="h-4 w-4" />
+                <span>Comissões</span>
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioFolhaOpen(true)}
@@ -1373,6 +1508,20 @@ export default function Vendedores() {
                   <div className="flex items-center gap-1 flex-wrap">
                     <button
                       type="button"
+                      onClick={() => openEditModal(collab, 'comissao')}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#2D5A27] bg-[#E4ECE1] hover:bg-[#D4E4CF] flex items-center gap-1 border border-[#BCD4B4]"
+                      title="Ver e Apurar Comissões de Vendas"
+                    >
+                      <TrendingUp className="h-3 w-3 text-[#3F6B37]" />
+                      <span>
+                        Comissão
+                        {(collab.commission_pct ?? collab.commission_rate)
+                          ? ` (${collab.commission_pct ?? collab.commission_rate}%)`
+                          : ''}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEditModal(collab, 'holerite')}
                       className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#3F6B37] bg-[#EDF4E9] hover:bg-[#DCE8D6] flex items-center gap-1"
                       title="Ver Holerite e Cálculos Salariais"
@@ -1479,7 +1628,7 @@ export default function Vendedores() {
 
           {/* Abas Clicáveis dentro da Ficha do Colaborador */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-2">
-            <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+            <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
               <TabsTrigger
                 value="dados"
                 className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
@@ -1487,28 +1636,35 @@ export default function Vendedores() {
                 1. Dados
               </TabsTrigger>
               <TabsTrigger
+                value="comissao"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-semibold"
+              >
+                <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
+                2. Comissão
+              </TabsTrigger>
+              <TabsTrigger
                 value="holerite"
                 className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
               >
-                2. Holerite
+                3. Holerite
               </TabsTrigger>
               <TabsTrigger
                 value="credenciais"
                 className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
               >
-                3. Credenciais
+                4. Credenciais
               </TabsTrigger>
               <TabsTrigger
                 value="horarios"
                 className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
               >
-                4. Horários
+                5. Horários
               </TabsTrigger>
               <TabsTrigger
                 value="ponto"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold col-span-2 sm:col-span-1"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
               >
-                5. Cartão Ponto
+                6. Cartão Ponto
               </TabsTrigger>
             </TabsList>
 
@@ -1762,6 +1918,45 @@ export default function Vendedores() {
                       className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono"
                     />
                   </div>
+
+                  <div className="space-y-1 sm:col-span-3">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor="abaCommissionRateQuick"
+                        className="text-xs font-semibold text-[#22301E]"
+                      >
+                        % de Comissão Padrão sobre Vendas
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('comissao')}
+                        className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                      >
+                        <TrendingUp className="h-3 w-3" />
+                        Ver Apuração Completa na aba "Comissão"
+                      </button>
+                    </div>
+                    <div className="relative max-w-xs">
+                      <Input
+                        id="abaCommissionRateQuick"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        max={100}
+                        placeholder="0.00"
+                        value={commissionRate}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCommissionRate(val)
+                          setCommissionPctInput(val)
+                        }}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
+                        %
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Folgas semanais sincronizadas com a grade semanal */}
@@ -1842,7 +2037,385 @@ export default function Vendedores() {
             </TabsContent>
 
             {/* =================================================================== */}
-            {/* ABA 2: HOLERITE (Cálculos salariais vigentes, INSS, IRRF, FGTS, etc)*/}
+            {/* ABA 2: COMISSÃO (Percentual, Apuração sobre vendas, Atrasos, etc)  */}
+            {/* =================================================================== */}
+            <TabsContent value="comissao" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#22301E] flex items-center gap-1.5">
+                      <TrendingUp className="h-4 w-4 text-[#5B8C51]" />
+                      Apuração de Comissões sobre Vendas & Recebimentos
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      A comissão incide sobre as vendas do mês. Se houver débito em atraso no Contas
+                      a Receber, a comissão é descontada preventivamente e retorna automaticamente
+                      assim que o cliente quitar.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={sweepingCommissions}
+                      onClick={handleSweepAndRelease}
+                      className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5"
+                      title="Fazer varredura no Contas a Receber e liberar comissões de clientes que já pagaram"
+                    >
+                      <RotateCw
+                        className={`h-3.5 w-3.5 ${sweepingCommissions ? 'animate-spin' : ''}`}
+                      />
+                      <span>{sweepingCommissions ? 'Verificando...' : 'Varredura de Atrasos'}</span>
+                    </Button>
+
+                    {commissionSummary && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setModalRelatorioComissaoOpen(true)}
+                        className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <span>Relatório & Gráficos</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Parâmetros de Configuração da Comissão */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="abaCommissionPctInput"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      Percentual de Comissão (%) *
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="abaCommissionPctInput"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        max={100}
+                        placeholder="Ex: 2.5"
+                        value={commissionPctInput}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setCommissionPctInput(val)
+                          setCommissionRate(val)
+                        }}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
+                        %
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-[#6E7A68]">
+                      Percentual aplicado automaticamente sobre as vendas do colaborador.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="abaCommissionCompInput"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      Competência de Apuração
+                    </Label>
+                    <Input
+                      id="abaCommissionCompInput"
+                      type="month"
+                      value={commissionCompetence}
+                      onChange={(e) => setCommissionCompetence(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
+                    />
+                    <p className="text-[10.5px] text-[#6E7A68]">
+                      Mês de referência das Ordens de Serviço faturadas.
+                    </p>
+                  </div>
+
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      disabled={loadingCommission}
+                      onClick={() => handleCalculateCommissions()}
+                      className="w-full h-10 rounded-xl bg-[#2D5A27] hover:bg-[#22301E] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs"
+                    >
+                      <RotateCw
+                        className={`h-3.5 w-3.5 ${loadingCommission ? 'animate-spin' : ''}`}
+                      />
+                      <span>
+                        {loadingCommission ? 'Apurando Vendas...' : 'Calcular Comissão do Mês'}
+                      </span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Resumo da Apuração do Mês Corrente */}
+                {loadingCommission ? (
+                  <div className="py-8 text-center bg-white rounded-2xl border border-[#DCE8D6]">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
+                    <p className="text-xs text-[#6E7A68]">
+                      Cruzando ordens de serviço, propostas e varredura de débitos no financeiro...
+                    </p>
+                  </div>
+                ) : commissionSummary ? (
+                  <div className="space-y-4 pt-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="p-3 bg-white border border-[#DCE8D6] rounded-2xl shadow-2xs">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                          Base de Vendas
+                        </span>
+                        <span className="text-sm sm:text-base font-bold font-mono text-gray-900">
+                          {formatCurrencyBRL(commissionSummary.totalSales)}
+                        </span>
+                        <span className="text-[10px] text-gray-500 block mt-0.5">
+                          {commissionSummary.salesCount} venda(s) apurada(s)
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
+                        <span className="text-[10px] font-bold text-emerald-800 uppercase block">
+                          Comissão Devida ({commissionSummary.commissionPct}%)
+                        </span>
+                        <span className="text-sm sm:text-base font-bold font-mono text-emerald-900">
+                          {formatCurrencyBRL(commissionSummary.totalCommissionGross)}
+                        </span>
+                        <span className="text-[10px] text-emerald-700 block mt-0.5">
+                          Total bruto apurado
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-red-50 border border-red-200 rounded-2xl">
+                        <span className="text-[10px] font-bold text-red-700 uppercase block">
+                          Retida por Atraso
+                        </span>
+                        <span className="text-sm sm:text-base font-bold font-mono text-red-800">
+                          {formatCurrencyBRL(commissionSummary.totalCommissionWithheld)}
+                        </span>
+                        <span className="text-[10px] text-red-600 block mt-0.5">
+                          {commissionSummary.clientsWithOverdueCount} cliente(s) com débitos
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-[#EDF4E9] border border-[#BCD4B4] rounded-2xl">
+                        <span className="text-[10px] font-bold text-[#2D5A27] uppercase block">
+                          Comissão Líquida a Pagar
+                        </span>
+                        <span className="text-sm sm:text-base font-bold font-mono text-[#22301E]">
+                          {formatCurrencyBRL(commissionSummary.totalCommissionNetPayable)}
+                        </span>
+                        <span className="text-[10px] text-[#3F6B37] font-semibold block mt-0.5">
+                          {commissionSummary.totalCommissionReleased > 0
+                            ? `Inclui +${formatCurrencyBRL(commissionSummary.totalCommissionReleased)} liberados`
+                            : 'Disponível p/ pagamento'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Previsão de Recebíveis dos Clientes Atendidos */}
+                    <div className="p-3.5 bg-blue-50/50 border border-blue-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-blue-700 shrink-0" />
+                        <div>
+                          <span className="font-bold text-blue-950">
+                            Previsão de Recebíveis no Contas a Receber:
+                          </span>
+                          <span className="text-blue-800 ml-1">
+                            A receber no mês atual:{' '}
+                            <strong>
+                              {formatCurrencyBRL(commissionSummary.receivablesCurrentMonthTotal)}
+                            </strong>
+                            {' · '}
+                            A receber no próximo mês:{' '}
+                            <strong>
+                              {formatCurrencyBRL(commissionSummary.receivablesNextMonthTotal)}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingCommissionRecord}
+                        onClick={handleSaveCommissionClose}
+                        className="h-8 px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-semibold shrink-0"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                        <span>{savingCommissionRecord ? 'Salvando...' : 'Gravar Fechamento'}</span>
+                      </Button>
+                    </div>
+
+                    {/* Tabela de Vendas / Clientes da Competência */}
+                    <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+                      <div className="p-3 bg-[#F7FAF5] border-b border-[#DCE8D6] flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#22301E]">
+                          Vendas Apuradas da Competência ({commissionSummary.items.length})
+                        </span>
+                        <span className="text-[11px] text-[#6E7A68]">
+                          Varredura automática de inadimplência ativa
+                        </span>
+                      </div>
+
+                      <div className="overflow-x-auto max-h-64">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
+                              <th className="py-2 px-3">OS / Documento</th>
+                              <th className="py-2 px-3">Cliente</th>
+                              <th className="py-2 px-3 text-right">Valor Venda</th>
+                              <th className="py-2 px-2 text-center">%</th>
+                              <th className="py-2 px-3 text-right">Comissão</th>
+                              <th className="py-2 px-3 text-right text-red-700">Retida (Atraso)</th>
+                              <th className="py-2 px-3 text-right font-bold text-[#2D5A27]">
+                                Líquido
+                              </th>
+                              <th className="py-2 px-3 text-center">Status Cliente</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100 text-[11px]">
+                            {commissionSummary.items.length === 0 ? (
+                              <tr>
+                                <td colSpan={8} className="py-6 text-center text-gray-500">
+                                  Nenhuma venda vinculada a este colaborador na competência{' '}
+                                  {commissionSummary.competence}.
+                                </td>
+                              </tr>
+                            ) : (
+                              commissionSummary.items.map((item, idx) => (
+                                <tr key={idx} className="hover:bg-gray-50">
+                                  <td className="py-2 px-3 font-semibold text-gray-900">
+                                    {item.orderNumber}
+                                  </td>
+                                  <td className="py-2 px-3 text-gray-800">{item.clientName}</td>
+                                  <td className="py-2 px-3 text-right font-mono">
+                                    {formatCurrencyBRL(item.saleAmount)}
+                                  </td>
+                                  <td className="py-2 px-2 text-center font-mono text-gray-600">
+                                    {item.commissionRate}%
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono text-gray-700">
+                                    {formatCurrencyBRL(item.commissionAmount)}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono text-red-600">
+                                    {item.withheldAmount > 0
+                                      ? formatCurrencyBRL(item.withheldAmount)
+                                      : '-'}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold text-[#2D5A27]">
+                                    {formatCurrencyBRL(item.payableAmount)}
+                                  </td>
+                                  <td className="py-2 px-3 text-center">
+                                    {item.hasOverdueDebts ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-red-100 text-red-800">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        Inadimplente ({formatCurrencyBRL(item.overdueAmount)})
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-emerald-100 text-emerald-800">
+                                        <CheckCircle2 className="h-3 w-3" />
+                                        Em Dia / Quitado
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Histórico de Fechamentos Anteriores de Comissão */}
+                {commissionRecordsHistory.length > 0 && (
+                  <div className="pt-2">
+                    <h4 className="text-xs font-bold text-[#22301E] mb-2 uppercase tracking-wider">
+                      Histórico de Fechamentos de Comissão Gravados
+                    </h4>
+                    <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
+                            <th className="py-2 px-3">Competência</th>
+                            <th className="py-2 px-3 text-right">Vendas Base</th>
+                            <th className="py-2 px-2 text-center">%</th>
+                            <th className="py-2 px-3 text-right">Bruto</th>
+                            <th className="py-2 px-3 text-right text-red-700">Retido</th>
+                            <th className="py-2 px-3 text-right text-blue-700">Liberado</th>
+                            <th className="py-2 px-3 text-right font-bold text-[#2D5A27]">
+                              Líquido
+                            </th>
+                            <th className="py-2 px-3 text-center">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 text-[11px]">
+                          {commissionRecordsHistory.map((rec) => (
+                            <tr key={rec.id} className="hover:bg-gray-50">
+                              <td className="py-2 px-3 font-semibold text-gray-900">
+                                {rec.competence}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono">
+                                {formatCurrencyBRL(rec.sales_amount)}
+                              </td>
+                              <td className="py-2 px-2 text-center font-mono">
+                                {rec.commission_pct}%
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-gray-700">
+                                {formatCurrencyBRL(rec.commission_gross)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-red-600">
+                                {rec.commission_withheld > 0
+                                  ? formatCurrencyBRL(rec.commission_withheld)
+                                  : '-'}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-blue-700 font-medium">
+                                {rec.commission_released > 0
+                                  ? `+${formatCurrencyBRL(rec.commission_released)}`
+                                  : '-'}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-[#2D5A27]">
+                                {formatCurrencyBRL(rec.commission_net_payable)}
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[9.5px] uppercase font-bold ${
+                                    rec.status === 'paga'
+                                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                      : rec.status === 'retida_atraso'
+                                        ? 'border-red-300 bg-red-50 text-red-800'
+                                        : rec.status === 'parcialmente_retida'
+                                          ? 'border-amber-300 bg-amber-50 text-amber-800'
+                                          : 'border-blue-300 bg-blue-50 text-blue-800'
+                                  }`}
+                                >
+                                  {rec.status === 'paga'
+                                    ? 'Paga'
+                                    : rec.status === 'retida_atraso'
+                                      ? 'Retida por Atraso'
+                                      : rec.status === 'parcialmente_retida'
+                                        ? 'Parcialm. Retida'
+                                        : 'Apurada'}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* =================================================================== */}
+            {/* ABA 3: HOLERITE (Cálculos salariais vigentes, INSS, IRRF, FGTS, etc)*/}
             {/* =================================================================== */}
             <TabsContent value="holerite" className="space-y-4 py-3">
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
@@ -2845,6 +3418,38 @@ export default function Vendedores() {
                 : editingCollaborator
                   ? 'Salvar Ficha do Colaborador'
                   : 'Cadastrar Colaborador'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: RELATÓRIO DE COMISSÕES (SINTÉTICO, ANALÍTICO E GRÁFICOS)           */}
+      {/* ========================================================================= */}
+      <Dialog open={modalRelatorioComissaoOpen} onOpenChange={setModalRelatorioComissaoOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-[#3F6B37]" />
+              Relatório de Comissões, Atrasos e Recebíveis
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Demonstrativo consolidado e detalhado por cliente das vendas da competência{' '}
+              {commissionCompetence}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-2">
+            {commissionSummary && <RelatorioComissoesConsolidado summary={commissionSummary} />}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setModalRelatorioComissaoOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Fechar
             </Button>
           </DialogFooter>
         </DialogContent>

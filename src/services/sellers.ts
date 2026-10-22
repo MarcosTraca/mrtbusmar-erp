@@ -19,6 +19,7 @@ export interface SellerModel extends RecordModel {
   whatsapp?: string
   birth_date?: string
   commission_rate?: number
+  commission_pct?: number
   email?: string
   notes?: string
   department?: string
