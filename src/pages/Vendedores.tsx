@@ -8,7 +8,6 @@ import {
   Percent,
   Mail,
   Trash2,
-  BadgeCheck,
   Building2,
   KeyRound,
   RefreshCw,
@@ -83,7 +82,6 @@ import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
-import { SystemLockButton } from '@/components/SystemLockButton'
 import {
   blockCollaborator,
   unblockCollaborator,
@@ -134,6 +132,39 @@ import {
 } from '@/services/commissions'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import { checkBillingPermission } from '@/services/billingPermissions'
+
+function formatFirstAndLastName(fullName?: string | null): string {
+  if (!fullName) return ''
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return ''
+  if (parts.length === 1) return parts[0].toUpperCase()
+  return `${parts[0]} ${parts[parts.length - 1]}`.toUpperCase()
+}
+
+function getContractStatus(
+  admissionDate?: string | null,
+  terminationDate?: string | null,
+): { label: string; className: string } {
+  const hasTermination = Boolean(terminationDate && terminationDate.trim())
+  const hasAdmission = Boolean(admissionDate && admissionDate.trim())
+
+  if (hasTermination) {
+    return {
+      label: 'DESLIGADO',
+      className: 'bg-red-100 text-red-700 border-red-300',
+    }
+  }
+  if (hasAdmission) {
+    return {
+      label: 'ADMITIDO',
+      className: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    }
+  }
+  return {
+    label: 'EM ANÁLISE',
+    className: 'bg-gray-100 text-gray-700 border-gray-300',
+  }
+}
 
 export default function Vendedores() {
   const { toast } = useToast()
@@ -1222,24 +1253,14 @@ export default function Vendedores() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Banner do Módulo de RH & DP */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
-            <BadgeCheck className="h-4 w-4" />
-            RECURSOS HUMANOS & DEPARTAMENTO PESSOAL · MRT BUSMAR
-          </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1 uppercase">
-            GESTÃO DE COLABORADORES & RH
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+      {/* Barra de Ações Superior do Módulo de Colaboradores & RH */}
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Botão de Impressão da Relação Geral de Colaboradores */}
           <Button
             variant="outline"
             onClick={() => setModalRelatorioListaOpen(true)}
-            className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
+            className="h-10 sm:h-11 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
             title="IMPRIMIR RELATÓRIO COMPLETO DE COLABORADORES"
           >
             <Printer className="h-4 w-4" />
@@ -1261,7 +1282,7 @@ export default function Vendedores() {
                     setSheetOpen(true)
                   }
                 }}
-                className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase"
                 title="APURAÇÃO E RELATÓRIO DE COMISSÕES DE VENDAS"
               >
                 <TrendingUp className="h-4 w-4" />
@@ -1270,7 +1291,7 @@ export default function Vendedores() {
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioFolhaOpen(true)}
-                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
                 title="RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO"
               >
                 <FileSpreadsheet className="h-4 w-4" />
@@ -1279,7 +1300,7 @@ export default function Vendedores() {
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioPontoGeralOpen(true)}
-                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                className="h-10 sm:h-11 px-3.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
                 title="RELATÓRIO CONSOLIDADO DE BANCO DE HORAS DE TODA A EQUIPE"
               >
                 <Clock className="h-4 w-4" />
@@ -1287,18 +1308,17 @@ export default function Vendedores() {
               </Button>
             </>
           )}
-
-          {isAdmin && <SystemLockButton />}
-          {canAdd && (
-            <Button
-              onClick={openCreateModal}
-              className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
-            >
-              <Plus className="h-4 w-4" />
-              NOVO COLABORADOR
-            </Button>
-          )}
         </div>
+
+        {canAdd && (
+          <Button
+            onClick={openCreateModal}
+            className="h-10 sm:h-11 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase ml-auto"
+          >
+            <Plus className="h-4 w-4" />
+            NOVO COLABORADOR
+          </Button>
+        )}
       </div>
 
       {/* Barra de Filtro / Busca */}
@@ -1378,7 +1398,7 @@ export default function Vendedores() {
                       </div>
                       <div className="min-w-0">
                         <h3 className="font-semibold text-sm text-[#22301E] truncate uppercase">
-                          {collab.name}
+                          {formatFirstAndLastName(collab.name)}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase">
@@ -1394,16 +1414,33 @@ export default function Vendedores() {
                       </div>
                     </div>
 
-                    {collab.agreed_salary !== undefined &&
-                      collab.agreed_salary !== null &&
-                      collab.agreed_salary > 0 && (
-                        <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0 font-mono"
-                          title="SALÁRIO ACORDADO"
-                        >
-                          {formatCurrencyBRL(collab.agreed_salary)}
-                        </span>
-                      )}
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                      {(() => {
+                        const status = getContractStatus(
+                          collab.admission_date,
+                          collab.termination_date,
+                        )
+                        return (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-lg font-semibold text-[11px] border shrink-0 uppercase tracking-wide ${status.className}`}
+                            title="STATUS CONTRATUAL"
+                          >
+                            {status.label}
+                          </span>
+                        )
+                      })()}
+
+                      {collab.agreed_salary !== undefined &&
+                        collab.agreed_salary !== null &&
+                        collab.agreed_salary > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0 font-mono"
+                            title="SALÁRIO ACORDADO"
+                          >
+                            {formatCurrencyBRL(collab.agreed_salary)}
+                          </span>
+                        )}
+                    </div>
                   </div>
 
                   {/* Banner de Bloqueio se aplicável */}
@@ -1682,6 +1719,21 @@ export default function Vendedores() {
                     <span>IMPRIMIR FICHA</span>
                   </Button>
                 )}
+                {editingCollaborator &&
+                  (() => {
+                    const status = getContractStatus(
+                      editingCollaborator.admission_date,
+                      editingCollaborator.termination_date,
+                    )
+                    return (
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border uppercase tracking-wide ${status.className}`}
+                        title="STATUS CONTRATUAL"
+                      >
+                        {status.label}
+                      </span>
+                    )
+                  })()}
                 {editingCollaborator && (
                   <span className="hidden sm:inline-block px-3 py-1 bg-[#EDF4E9] text-[#3F6B37] rounded-full text-xs font-semibold uppercase">
                     {editingCollaborator.role || 'COLABORADOR'}
