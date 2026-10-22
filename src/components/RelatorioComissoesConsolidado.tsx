@@ -230,7 +230,7 @@ export function RelatorioComissoesConsolidado({
       </div>
 
       {/* Papel do Relatório */}
-      <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
         {/* Cabeçalho da Empresa com Logo */}
         <ReportHeaderLogo
           title={`Relatório de Comissões — ${

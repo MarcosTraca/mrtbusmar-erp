@@ -46,7 +46,7 @@ export function FichaColaboradorImpressao({
   const statusLabel = isTerminated ? 'DESLIGADO' : isBlocked ? 'ACESSO BLOQUEADO' : 'ATIVO'
 
   return (
-    <div className="bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full text-xs space-y-4">
+    <div className="report-print-root bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full text-xs space-y-4">
       <ReportHeaderLogo
         title="FICHA CADASTRAL COMPLETA DO COLABORADOR"
         subtitle={`REGISTRO FUNCIONAL & HISTÓRICO DE RH · ${collaborator.name?.toUpperCase()}`}

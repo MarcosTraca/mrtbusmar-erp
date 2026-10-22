@@ -34,7 +34,7 @@ export function ReportHeaderLogo({
 
   return (
     <div
-      className={`border-b-2 border-gray-400 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+      className={`report-print-header border-b-2 border-gray-400 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
     >
       <div className="flex items-center gap-3">
         {logoUrl && !logoFailed ? (

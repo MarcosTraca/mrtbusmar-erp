@@ -107,7 +107,7 @@ export function RelatorioGeralBancoHoras({
         </Button>
       </div>
 
-      <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
         <ReportHeaderLogo
           title="RELATÓRIO GERAL DE PONTO & BANCO DE HORAS"
           subtitle="VISÃO CONSOLIDADA DE FREQUÊNCIA, SALDOS E CONVENÇÃO 42H SEMANAIS"

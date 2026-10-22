@@ -77,7 +77,7 @@ export function RelatorioPontoConsolidado({
       </div>
 
       <div
-        className="bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs print:m-0 print:border-black print:p-2"
+        className="report-print-root bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs print:m-0 print:border-black print:p-0 print:max-w-none print:w-full"
         style={{ maxWidth: '820px', margin: '0 auto' }}
       >
         <ReportHeaderLogo

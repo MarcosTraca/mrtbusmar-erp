@@ -94,7 +94,7 @@ export function RelatorioFolhaConsolidada({
         </Button>
       </div>
 
-      <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
         <ReportHeaderLogo
           title="RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO"
           subtitle="RESUMO CONTÁBIL, ENCARGOS TRABALHISTAS & CONVENÇÃO 42H SEMANAIS"

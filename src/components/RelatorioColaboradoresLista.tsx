@@ -27,7 +27,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
   }).format(new Date())
 
   return (
-    <div className="bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full text-xs">
+    <div className="report-print-root bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full text-xs">
       <ReportHeaderLogo
         title="RELAÇÃO DE COLABORADORES & RH"
         subtitle="QUADRO DE FUNCIONÁRIOS E REGISTRO CADASTRAL"

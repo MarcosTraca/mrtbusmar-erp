@@ -286,6 +286,92 @@
     box-shadow: none !important;
     text-shadow: none !important;
   }
+
+  /* ==========================================================================
+     CORREÇÃO DO CABEÇALHO NO RODAPÉ DA FOLHA (relatórios de colaboradores)
+     Os relatórios são impressos a partir de um Dialog (modal). O DialogContent
+     é position:fixed e centralizado com transform/translate; na impressão o
+     navegador usa a folha como viewport, deslocando o topo do modal (cabeçalho
+     institucional) para fora da 1ª página — o cabeçalho acabava saindo no
+     rodapé. Aqui o modal volta ao FLUXO NORMAL do documento: estático, sem
+     transform, sem altura máxima e sem rolagem, com o cabeçalho como PRIMEIRO
+     elemento no topo da 1ª folha (cabeçalho apenas na 1ª folha em relatórios
+     de várias páginas, pois segue o fluxo natural do documento).
+     ========================================================================== */
+
+  /* Fundo da página por trás do modal não entra na impressão:
+     o portal do Dialog fica fora de #root, então basta ocultar #root
+     quando existe um diálogo aberto. */
+  body:has([role='dialog']) #root {
+    display: none !important;
+  }
+
+  /* Backdrop/overlay do modal não pode imprimir (fundiria a folha de escuro) */
+  [data-slot='dialog-overlay'],
+  [data-radix-dialog-overlay],
+  .fixed.bg-black\/80,
+  .fixed.bg-black\/60,
+  .fixed.bg-black\/50 {
+    display: none !important;
+  }
+
+  /* O conteúdo do modal volta ao fluxo normal: estático, sem centralização,
+     sem max-height e sem overflow — o cabeçalho impresso começa no topo. */
+  [role='dialog'],
+  [data-slot='dialog-content'] {
+    position: static !important;
+    inset: auto !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    translate: none !important;
+    animation: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    display: block !important;
+  }
+
+  /* Contêineres internos com altura/rolagem fixa também liberam o fluxo,
+     para que nada empurre o cabeçalho para o fim da área imprimível */
+  [role='dialog'] * {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Cabeçalho institucional dos relatórios: primeiro bloco no fluxo,
+     estático, no topo da 1ª folha, sem quebra entre cabeçalho e conteúdo */
+  .report-print-header {
+    position: static !important;
+    display: block !important;
+    margin-top: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Raiz do relatório impresso ocupa toda a largura da folha em fluxo normal */
+  .report-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
 }
 
 /* Suporte à cor de fundo customizada e modelos de layout */
