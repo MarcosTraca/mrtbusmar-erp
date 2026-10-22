@@ -9,12 +9,14 @@ interface RelatorioColaboradoresListaProps {
 }
 
 export function RelatorioColaboradoresLista({ collaborators }: RelatorioColaboradoresListaProps) {
-  const activeCollabs = collaborators.filter((c) => !c.is_blocked && !c.termination_date)
-  const terminatedOrBlockedCollabs = collaborators.filter(
-    (c) => c.is_blocked || Boolean(c.termination_date),
+  // Filtra colaboradores desligados (com termination_date preenchido)
+  const nonTerminatedCollabs = collaborators.filter(
+    (c) => !c.termination_date || !c.termination_date.trim(),
   )
+  const activeCollabs = nonTerminatedCollabs.filter((c) => !c.is_blocked)
+  const blockedCollabs = nonTerminatedCollabs.filter((c) => c.is_blocked)
 
-  const totalAgreedSalary = collaborators.reduce(
+  const totalAgreedSalary = nonTerminatedCollabs.reduce(
     (acc, c) => acc + (Number(c.agreed_salary) || 0),
     0,
   )
@@ -35,7 +37,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
               EMITIDO EM: {currentDateFormatted}
             </span>
             <span className="text-[10px] text-gray-600 uppercase">
-              TOTAL: {collaborators.length} COLABORADOR(ES)
+              TOTAL: {nonTerminatedCollabs.length} COLABORADOR(ES) ATIVO(S)
             </span>
           </div>
         }
@@ -56,14 +58,9 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {collaborators.map((c) => {
-              const isTerminated = Boolean(c.termination_date)
+            {nonTerminatedCollabs.map((c) => {
               const isBlocked = Boolean(c.is_blocked)
-              const statusText = isTerminated
-                ? 'DESLIGADO'
-                : isBlocked
-                  ? 'ACESSO BLOQUEADO'
-                  : 'ATIVO'
+              const statusText = isBlocked ? 'ACESSO BLOQUEADO' : 'ATIVO'
 
               const deptName = c.expand?.department?.name || 'Geral'
 
@@ -86,9 +83,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
                   <td className="py-2 px-2 text-center border-r border-gray-200">
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                        isTerminated || isBlocked
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-emerald-100 text-emerald-800'
+                        isBlocked ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
                       {statusText}
@@ -118,27 +113,25 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
       {/* Totais do Rodapé */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t-2 border-gray-300">
         <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
-          <span className="text-[10px] font-bold text-gray-600 uppercase block">
-            TOTAL DE COLABORADORES
-          </span>
+          <span className="text-[10px] font-bold text-gray-600 uppercase block">TOTAL ATIVOS</span>
           <span className="text-base font-bold font-mono text-gray-900">
-            {collaborators.length}
+            {nonTerminatedCollabs.length}
           </span>
         </div>
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
           <span className="text-[10px] font-bold text-emerald-700 uppercase block">
-            COLABORADORES ATIVOS
+            ACESSO LIBERADO
           </span>
           <span className="text-base font-bold font-mono text-emerald-900">
             {activeCollabs.length}
           </span>
         </div>
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-          <span className="text-[10px] font-bold text-red-700 uppercase block">
-            DESLIGADOS / BLOQUEADOS
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <span className="text-[10px] font-bold text-amber-800 uppercase block">
+            ACESSO BLOQUEADO
           </span>
-          <span className="text-base font-bold font-mono text-red-900">
-            {terminatedOrBlockedCollabs.length}
+          <span className="text-base font-bold font-mono text-amber-900">
+            {blockedCollabs.length}
           </span>
         </div>
         <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">

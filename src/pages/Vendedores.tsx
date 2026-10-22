@@ -71,10 +71,12 @@ import {
   createCollaborator,
   updateCollaborator,
   deleteCollaborator,
+  migrateClientSeller,
   type CollaboratorModel,
   type WeekScheduleByDay,
   type DayScheduleConfig,
 } from '@/services/sellers'
+import { getClients, type ClientModel } from '@/services/clients'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import {
   setCollaboratorPassword,
@@ -275,6 +277,10 @@ export default function Vendedores() {
   })
   const [lunchStart, setLunchStart] = useState('12:00')
   const [lunchEnd, setLunchEnd] = useState('13:00')
+  const [bulkScheduleStart, setBulkScheduleStart] = useState('07:00')
+  const [bulkScheduleEnd, setBulkScheduleEnd] = useState('16:24')
+  const [bulkLunchStart, setBulkLunchStart] = useState('12:00')
+  const [bulkLunchEnd, setBulkLunchEnd] = useState('13:00')
 
   // ================= ABA 5: CARTÃO DE PONTO =================
   const [pontoMonth, setPontoMonth] = useState('2025-05')
@@ -304,6 +310,16 @@ export default function Vendedores() {
   const [savingCommissionRecord, setSavingCommissionRecord] = useState(false)
   const [sweepingCommissions, setSweepingCommissions] = useState(false)
   const [modalRelatorioComissaoOpen, setModalRelatorioComissaoOpen] = useState(false)
+
+  // ================= MODAL MIGRAR CLIENTES PARA VENDEDOR =================
+  const [migrateClientsModalOpen, setMigrateClientsModalOpen] = useState(false)
+  const [migrationTargetSellerId, setMigrationTargetSellerId] = useState('')
+  const [migrationReason, setMigrationReason] = useState('')
+  const [migrationSelectionMode, setMigrationSelectionMode] = useState<'all' | 'selected'>('all')
+  const [sellerClientsList, setSellerClientsList] = useState<ClientModel[]>([])
+  const [loadingSellerClients, setLoadingSellerClients] = useState(false)
+  const [selectedClientIdsForMigration, setSelectedClientIdsForMigration] = useState<string[]>([])
+  const [migratingClients, setMigratingClients] = useState(false)
 
   // Cálculo de total trabalhado em um dia na grade semanal (saída - entrada - almoço)
   const calculateDayDurationMinutes = (cfg?: DayScheduleConfig): number => {
@@ -646,6 +662,116 @@ export default function Vendedores() {
       })
     } finally {
       setSweepingCommissions(false)
+    }
+  }
+
+  // Abertura e Execução da Migração de Clientes na Aba Comissão
+  const handleOpenMigrateClientsModal = async () => {
+    if (!editingCollaborator) return
+    setMigrationTargetSellerId('')
+    setMigrationReason('')
+    setMigrationSelectionMode('all')
+    setMigrateClientsModalOpen(true)
+    setLoadingSellerClients(true)
+    try {
+      const allClients = await getClients()
+      // Filtra clientes vinculados ao colaborador atual
+      const linked = allClients.filter((c) => c.seller === editingCollaborator.id)
+      setSellerClientsList(linked)
+      setSelectedClientIdsForMigration(linked.map((c) => c.id))
+    } catch (err) {
+      console.error('Erro ao buscar clientes do vendedor:', err)
+      toast({
+        title: 'ERRO AO CARREGAR CLIENTES',
+        description: 'NÃO FOI POSSÍVEL LISTAR OS CLIENTES DO VENDEDOR.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoadingSellerClients(false)
+    }
+  }
+
+  const handleConfirmMigrateClients = async () => {
+    if (!editingCollaborator) return
+    if (!migrationTargetSellerId) {
+      toast({
+        title: 'VENDEDOR DESTINO OBRIGATÓRIO',
+        description: 'SELECIONE O NOVO VENDEDOR DESTINO DA CARTEIRA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const targetSeller = collaborators.find((c) => c.id === migrationTargetSellerId)
+    if (!targetSeller) {
+      toast({
+        title: 'VENDEDOR DESTINO INVÁLIDO',
+        description: 'VENDEDOR SELECIONADO NÃO ENCONTRADO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const clientIdsToMigrate =
+      migrationSelectionMode === 'all'
+        ? sellerClientsList.map((c) => c.id)
+        : selectedClientIdsForMigration
+
+    if (clientIdsToMigrate.length === 0) {
+      toast({
+        title: 'NENHUM CLIENTE SELECIONADO',
+        description: 'SELECIONE AO MENOS UM CLIENTE PARA MIGRAR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setMigratingClients(true)
+    let successCount = 0
+    let failureCount = 0
+
+    for (const cId of clientIdsToMigrate) {
+      const clientObj = sellerClientsList.find((c) => c.id === cId)
+      if (!clientObj) continue
+      try {
+        await migrateClientSeller(
+          clientObj,
+          targetSeller.id,
+          targetSeller.name,
+          migrationReason.trim().toUpperCase() || 'MIGRAÇÃO DE CARTEIRA DE VENDEDOR',
+          user?.name || user?.email || 'SISTEMA',
+        )
+        successCount++
+      } catch (err) {
+        console.error(`Erro ao migrar cliente ID ${cId}:`, err)
+        failureCount++
+      }
+    }
+
+    setMigratingClients(false)
+    setMigrateClientsModalOpen(false)
+
+    if (successCount > 0 && failureCount === 0) {
+      toast({
+        title: 'CLIENTES MIGRADOS COM SUCESSO',
+        description: `${successCount} CLIENTE(S) MIGRADO(S) PARA ${targetSeller.name.toUpperCase()}.`,
+      })
+    } else if (successCount > 0 && failureCount > 0) {
+      toast({
+        title: 'MIGRAÇÃO PARCIAL',
+        description: `${successCount} CLIENTE(S) MIGRADO(S). ${failureCount} FALHOU(ARAM).`,
+      })
+    } else {
+      toast({
+        title: 'ERRO AO MIGRAR CLIENTES',
+        description: 'NENHUM CLIENTE PÔDE SER MIGRADO.',
+        variant: 'destructive',
+      })
+    }
+
+    // Recalcula apuração de comissões para refletir nova carteira
+    if (editingCollaborator) {
+      handleCalculateCommissions(editingCollaborator, commissionCompetence)
     }
   }
 
@@ -1789,15 +1915,22 @@ export default function Vendedores() {
 
                   {/* Dados contratuais rápidos (Categoria & Carga horária) */}
                   <div className="mt-3 p-2 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] text-[11px] space-y-1">
-                    <div className="flex items-center justify-between text-[#22301E]">
-                      <span className="text-[#6E7A68] uppercase font-semibold">CATEGORIA:</span>
-                      <strong className="truncate max-w-[180px] uppercase">
+                    <div className="flex items-center justify-between gap-2 text-[#22301E] min-w-0">
+                      <span className="text-[#6E7A68] uppercase font-semibold shrink-0">
+                        CATEGORIA:
+                      </span>
+                      <strong
+                        className="truncate min-w-0 text-right uppercase font-bold"
+                        title={collab.category_name || 'METALÚRGICO CLT'}
+                      >
                         {collab.category_name || 'METALÚRGICO CLT'}
                       </strong>
                     </div>
-                    <div className="flex items-center justify-between text-[#22301E]">
-                      <span className="text-[#6E7A68] uppercase font-semibold">JORNADA:</span>
-                      <span className="font-mono uppercase">
+                    <div className="flex items-center justify-between gap-2 text-[#22301E] min-w-0">
+                      <span className="text-[#6E7A68] uppercase font-semibold shrink-0">
+                        JORNADA:
+                      </span>
+                      <span className="font-mono uppercase shrink-0 text-right">
                         {collab.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H/SEM ·{' '}
                         {collab.monthly_hours || CONVENCAO_CARGA_HORARIA_MENSAL}H/MÊS
                       </span>
@@ -1808,8 +1941,13 @@ export default function Vendedores() {
                           INSALUBRIDADE:
                         </span>
                         <span className="font-semibold text-amber-700 uppercase">
-                          {INSALUBRIDADE_LABELS[collab.insalubridade_grau]?.split('—')[1] ||
-                            collab.insalubridade_grau}
+                          {(() => {
+                            const raw =
+                              INSALUBRIDADE_LABELS[collab.insalubridade_grau]?.split('—')[1] ||
+                              collab.insalubridade_grau
+                            const pctMatch = raw.match(/\d+%/)
+                            return pctMatch ? pctMatch[0] : raw
+                          })()}
                         </span>
                       </div>
                     )}
@@ -2348,7 +2486,7 @@ export default function Vendedores() {
                     htmlFor="abaCollabTermination"
                     className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    DATA DESLIGAMENTO (OPCIONAL)
+                    DATA DESLIGAMENTO
                   </Label>
                   <Input
                     id="abaCollabTermination"
@@ -2598,6 +2736,17 @@ export default function Vendedores() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleOpenMigrateClientsModal}
+                      className="h-9 px-3 rounded-xl bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border border-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-2xs"
+                      title="MIGRAR CLIENTES DESTE VENDEDOR PARA OUTRO VENDEDOR"
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5 text-[#3F6B37]" />
+                      <span>MIGRAR CLIENTES PARA VENDEDOR</span>
+                    </Button>
+
                     <Button
                       type="button"
                       variant="outline"
@@ -4075,105 +4224,86 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                {/* Barra de Ações Rápidas / Atalhos */}
-                <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-[#4A5545] mr-1 uppercase">
-                      ATALHOS RÁPIDOS:
+                {/* Barra de Aplicação Rápida de Horário a Todos os Dias */}
+                <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-[#22301E] uppercase">
+                      HORÁRIO PADRÃO:
                     </span>
+                    <div className="flex items-center gap-1.5 bg-[#F7FAF5] px-2 py-1 rounded-lg border border-[#DCE8D6]">
+                      <span className="text-[10px] font-semibold text-[#4A5545] uppercase">
+                        JORNADA:
+                      </span>
+                      <Input
+                        type="time"
+                        value={bulkScheduleStart}
+                        onChange={(e) => setBulkScheduleStart(e.target.value)}
+                        className="h-7 w-20 text-xs font-mono bg-white border-gray-300 p-1 text-center"
+                      />
+                      <span className="text-[10px] text-gray-500 font-semibold">ÀS</span>
+                      <Input
+                        type="time"
+                        value={bulkScheduleEnd}
+                        onChange={(e) => setBulkScheduleEnd(e.target.value)}
+                        className="h-7 w-20 text-xs font-mono bg-white border-gray-300 p-1 text-center"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 bg-amber-50/60 px-2 py-1 rounded-lg border border-amber-200">
+                      <Coffee className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <span className="text-[10px] font-semibold text-amber-900 uppercase">
+                        ALMOÇO:
+                      </span>
+                      <Input
+                        type="time"
+                        value={bulkLunchStart}
+                        onChange={(e) => setBulkLunchStart(e.target.value)}
+                        className="h-7 w-20 text-xs font-mono bg-white border-amber-300 p-1 text-center"
+                      />
+                      <span className="text-[10px] text-amber-700 font-semibold">ÀS</span>
+                      <Input
+                        type="time"
+                        value={bulkLunchEnd}
+                        onChange={(e) => setBulkLunchEnd(e.target.value)}
+                        className="h-7 w-20 text-xs font-mono bg-white border-amber-300 p-1 text-center"
+                      />
+                    </div>
+
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
-                      onClick={() => handleApplyMondayToFriday('07:00', '16:24', '12:00', '13:00')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6] uppercase"
-                      title="MARCA SEG–SEX DAS 07:00 ÀS 16:24 (ALMOÇO 12:00–13:00 = 8H24/DIA = 42H/SEM) E SÁB/DOM COMO FOLGA"
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-1 text-[#3F6B37]" />
-                      APLICAR CONVENÇÃO 42H (07H–16H24)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleApplyMondayToFriday('08:00', '17:24', '12:00', '13:00')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
-                      title="MARCA SEG–SEX DAS 08:00 ÀS 17:24 (ALMOÇO 12:00–13:00 = 8H24/DIA = 42H/SEM) E SÁB/DOM COMO FOLGA"
-                    >
-                      APLICAR CONVENÇÃO 42H (08H–17H24)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleApplyMondayToFriday('07:00', '17:00', '12:00', '13:00')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
-                    >
-                      SEG–SEX 45H (07H–17H)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
                       onClick={() => {
-                        // Marca todos os dias (Dom a Sáb) como dias de trabalho 07h–17h
-                        setScheduleByDay({
-                          '0': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '1': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '2': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '3': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '4': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '5': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
-                          '6': {
-                            active: true,
-                            start: '07:00',
-                            end: '17:00',
-                            lunch_start: '12:00',
-                            lunch_end: '13:00',
-                          },
+                        setScheduleByDay((prev) => {
+                          const next: WeekScheduleByDay = { ...prev }
+                          for (let d = 0; d <= 6; d++) {
+                            const key = String(d)
+                            const current = next[key]
+                            if (current?.active) {
+                              next[key] = {
+                                ...current,
+                                start: bulkScheduleStart || '07:00',
+                                end: bulkScheduleEnd || '16:24',
+                                lunch_start: bulkLunchStart || '12:00',
+                                lunch_end: bulkLunchEnd || '13:00',
+                              }
+                            }
+                          }
+                          return next
                         })
-                        setAllowedDays([0, 1, 2, 3, 4, 5, 6])
-                        setWeeklyOffDays([])
+                        setAllowedStart(bulkScheduleStart || '07:00')
+                        setAllowedEnd(bulkScheduleEnd || '16:24')
+                        setLunchStart(bulkLunchStart || '12:00')
+                        setLunchEnd(bulkLunchEnd || '13:00')
+                        toast({
+                          title: 'HORÁRIO APLICADO',
+                          description: `JORNADA (${bulkScheduleStart}–${bulkScheduleEnd}) E ALMOÇO (${bulkLunchStart}–${bulkLunchEnd}) APLICADOS A TODOS OS DIAS DE TRABALHO.`,
+                        })
                       }}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
+                      className="h-8 px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-xs"
+                      title="CARREGA ESTES HORÁRIOS EM TODOS OS DIAS MARCADOS COMO TRABALHO"
                     >
-                      TODOS OS DIAS (07H–17H)
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>APLICAR A TODOS OS DIAS</span>
                     </Button>
                   </div>
 
@@ -4194,10 +4324,10 @@ export default function Vendedores() {
                       setAllowedEnd('')
                       setInactivityTimeoutMin('')
                     }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-red-50 border border-red-200 text-red-600 ml-auto"
-                    title="Limpa horários e libera acesso 24h sem restrição"
+                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-white hover:bg-red-50 border border-red-200 text-red-600 ml-auto uppercase"
+                    title="LIMPA HORÁRIOS E LIBERA ACESSO 24H SEM RESTRIÇÃO"
                   >
-                    Acesso Livre (Sem restrições)
+                    ACESSO LIVRE (SEM RESTRIÇÕES)
                   </button>
                 </div>
 
@@ -4364,21 +4494,6 @@ export default function Vendedores() {
                                 Dia configurado como folga (acesso bloqueado neste dia).
                               </div>
                             )}
-
-                            {/* Botão Copiar para outros dias */}
-                            {dayCfg.active && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleCopyDayToWorkingDays(d.val)}
-                                className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9] shrink-0"
-                                title={`Copiar horário e almoço de ${d.label} para todos os outros dias marcados como trabalho`}
-                              >
-                                <Copy className="h-3 w-3 mr-1" />
-                                <span>Copiar p/ outros dias</span>
-                              </Button>
-                            )}
                           </div>
                         </div>
                       )
@@ -4519,7 +4634,7 @@ export default function Vendedores() {
 
                 {/* Formulário para o Financeiro / Gestor Lançar ou Ajustar Batida de Ponto */}
                 {(isAdmin || isFinance) && (
-                  <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2">
+                  <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2 print:hidden">
                     <span className="text-xs font-bold text-[#22301E] block">
                       Lançamento / Ajuste de Ponto Manual (Financeiro & DP)
                     </span>
@@ -4598,7 +4713,7 @@ export default function Vendedores() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white">
+                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white print:hidden">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="bg-gray-50 text-[10px] uppercase font-bold text-gray-700 border-b">
@@ -4669,11 +4784,32 @@ export default function Vendedores() {
 
                     {/* Espelho de Ponto Individual Pronto para Impressão */}
                     {editingCollaborator && (
-                      <RelatorioPontoConsolidado
-                        collaborator={editingCollaborator}
-                        entries={pontoEntries}
-                        monthStr={pontoMonth}
-                      />
+                      <div className="pt-2">
+                        <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE8D6] print:hidden">
+                          <div>
+                            <span className="text-xs font-bold text-[#22301E] uppercase block">
+                              ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
+                            </span>
+                            <span className="text-[11px] text-[#6E7A68] uppercase block">
+                              PRONTO PARA IMPRESSÃO / ARQUIVO DIGITAL
+                            </span>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => window.print()}
+                            className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            <span>IMPRIMIR ESPELHO</span>
+                          </Button>
+                        </div>
+                        <RelatorioPontoConsolidado
+                          collaborator={editingCollaborator}
+                          entries={pontoEntries}
+                          monthStr={pontoMonth}
+                        />
+                      </div>
                     )}
                   </div>
                 )}
@@ -4759,7 +4895,9 @@ export default function Vendedores() {
 
           <div className="py-2">
             <RelatorioFolhaConsolidada
-              collaborators={collaborators}
+              collaborators={collaborators.filter(
+                (c) => !c.termination_date || !c.termination_date.trim(),
+              )}
               competence={relatorioCompetence}
             />
           </div>
@@ -4792,7 +4930,9 @@ export default function Vendedores() {
 
           <div className="py-2">
             <RelatorioGeralBancoHoras
-              collaborators={collaborators}
+              collaborators={collaborators.filter(
+                (c) => !c.termination_date || !c.termination_date.trim(),
+              )}
               monthStr={relatorioCompetence}
             />
           </div>
@@ -4926,7 +5066,11 @@ export default function Vendedores() {
           </DialogHeader>
 
           <div className="py-2">
-            <RelatorioColaboradoresLista collaborators={collaborators} />
+            <RelatorioColaboradoresLista
+              collaborators={collaborators.filter(
+                (c) => !c.termination_date || !c.termination_date.trim(),
+              )}
+            />
           </div>
 
           <DialogFooter className="print:hidden">
@@ -4943,6 +5087,220 @@ export default function Vendedores() {
             >
               <Printer className="h-4 w-4" />
               <span>IMPRIMIR AGORA</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: MIGRAR CLIENTES PARA VENDEDOR                                      */}
+      {/* ========================================================================= */}
+      <Dialog open={migrateClientsModalOpen} onOpenChange={setMigrateClientsModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+          <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] flex items-center justify-center shrink-0">
+                <ArrowRightLeft className="h-5 w-5 text-[#3F6B37]" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E] uppercase">
+                  MIGRAR CLIENTES PARA VENDEDOR
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  ORIGEM:{' '}
+                  <strong className="text-[#22301E]">
+                    {editingCollaborator?.name?.toUpperCase() || 'VENDEDOR ATUAL'}
+                  </strong>
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Escolha do Vendedor Destino */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-[#22301E] uppercase">
+                VENDEDOR DESTINO *
+              </Label>
+              <Select value={migrationTargetSellerId} onValueChange={setMigrationTargetSellerId}>
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                  <SelectValue placeholder="SELECIONE O NOVO VENDEDOR..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {collaborators
+                    .filter((c) => c.id !== editingCollaborator?.id)
+                    .map((s) => (
+                      <SelectItem key={s.id} value={s.id} className="text-xs uppercase font-medium">
+                        {s.name.toUpperCase()} {s.role ? `— ${s.role.toUpperCase()}` : ''}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Motivo da migração */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-[#22301E] uppercase">
+                MOTIVO DA MIGRAÇÃO (HISTÓRICO)
+              </Label>
+              <Textarea
+                rows={2}
+                value={migrationReason}
+                onChange={(e) => setMigrationReason(e.target.value.toUpperCase())}
+                className="rounded-xl border-[#DCE8D6] text-xs uppercase"
+                placeholder="EX.: REORGANIZAÇÃO DE CARTEIRA REGIONAL..."
+              />
+            </div>
+
+            {/* Modo de Seleção: Todos ou Selecionados */}
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#22301E] uppercase">
+                  CLIENTES A MIGRAR ({sellerClientsList.length} VINCULADOS)
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-[#22301E] uppercase">
+                    <input
+                      type="radio"
+                      name="migMode"
+                      checked={migrationSelectionMode === 'all'}
+                      onChange={() => {
+                        setMigrationSelectionMode('all')
+                        setSelectedClientIdsForMigration(sellerClientsList.map((c) => c.id))
+                      }}
+                      className="text-[#3F6B37]"
+                    />
+                    TODOS
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-[#22301E] uppercase">
+                    <input
+                      type="radio"
+                      name="migMode"
+                      checked={migrationSelectionMode === 'selected'}
+                      onChange={() => setMigrationSelectionMode('selected')}
+                      className="text-[#3F6B37]"
+                    />
+                    SELECIONADOS
+                  </label>
+                </div>
+              </div>
+
+              {migrationSelectionMode === 'selected' && (
+                <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[#EDF4E9]">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setSelectedClientIdsForMigration(sellerClientsList.map((c) => c.id))
+                    }
+                    className="h-6 px-2 text-[10.5px] font-bold text-[#3F6B37] border-[#DCE8D6] uppercase"
+                  >
+                    TODOS
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedClientIdsForMigration([])}
+                    className="h-6 px-2 text-[10.5px] font-bold text-gray-600 border-gray-300 uppercase"
+                  >
+                    NENHUM
+                  </Button>
+                </div>
+              )}
+
+              {/* Lista dos clientes */}
+              <div className="border border-[#DCE8D6] rounded-xl divide-y divide-gray-100 max-h-56 overflow-y-auto bg-white p-1">
+                {loadingSellerClients ? (
+                  <div className="p-4 text-center text-xs text-[#6E7A68] uppercase">
+                    CARREGANDO CLIENTES...
+                  </div>
+                ) : sellerClientsList.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-[#6E7A68] uppercase">
+                    NENHUM CLIENTE VINCULADO A ESTE VENDEDOR.
+                  </div>
+                ) : (
+                  sellerClientsList.map((cli) => {
+                    const isSelected =
+                      migrationSelectionMode === 'all' ||
+                      selectedClientIdsForMigration.includes(cli.id)
+
+                    return (
+                      <div
+                        key={cli.id}
+                        onClick={() => {
+                          if (migrationSelectionMode !== 'selected') return
+                          setSelectedClientIdsForMigration((prev) =>
+                            prev.includes(cli.id)
+                              ? prev.filter((id) => id !== cli.id)
+                              : [...prev, cli.id],
+                          )
+                        }}
+                        className={`p-2 rounded-lg flex items-center justify-between gap-2 transition-colors ${
+                          migrationSelectionMode === 'selected' ? 'cursor-pointer' : ''
+                        } ${isSelected ? 'bg-[#F2F7F0]' : 'hover:bg-[#FAFBF9]'}`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {migrationSelectionMode === 'selected' && (
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={(chk) => {
+                                setSelectedClientIdsForMigration((prev) =>
+                                  chk ? [...prev, cli.id] : prev.filter((id) => id !== cli.id),
+                                )
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-[#22301E] uppercase block truncate">
+                              {cli.name || cli.razao_social || 'CLIENTE SEM NOME'}
+                            </span>
+                            <span className="text-[10px] text-[#6E7A68] uppercase block truncate">
+                              {cli.city ? `${cli.city} - ${cli.state || ''}` : cli.cpf_cnpj || ''}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-[#EDF4E9]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMigrateClientsModalOpen(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs font-bold text-[#4A5545] uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                migratingClients ||
+                !migrationTargetSellerId ||
+                (migrationSelectionMode === 'selected' &&
+                  selectedClientIdsForMigration.length === 0) ||
+                sellerClientsList.length === 0
+              }
+              onClick={handleConfirmMigrateClients}
+              className="rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>
+                {migratingClients
+                  ? 'MIGRANDO...'
+                  : `CONFIRMAR MIGRAÇÃO (${
+                      migrationSelectionMode === 'all'
+                        ? sellerClientsList.length
+                        : selectedClientIdsForMigration.length
+                    })`}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -304,16 +304,21 @@ export function HoleriteVisual({
                 : '-'}
             </span>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-gray-500 block uppercase text-[9px] font-bold">Categoria</span>
-            <span className="truncate">{collaborator.category_name || 'Industrial CLT'}</span>
+            <span
+              className="truncate block font-semibold"
+              title={collaborator.category_name || 'Industrial CLT'}
+            >
+              {collaborator.category_name || 'Industrial CLT'}
+            </span>
           </div>
-          <div>
+          <div className="min-w-0">
             <span className="text-gray-500 block uppercase text-[9px] font-bold">
               JORNADA SEMANAL (CONVENÇÃO)
             </span>
-            <span className="uppercase">
-              {calculation.weeklyHours}H SEMANAIS / {calculation.monthlyHours}H MÊS
+            <span className="uppercase block font-semibold truncate">
+              {calculation.weeklyHours}H SEM / {calculation.monthlyHours}H MÊS
             </span>
           </div>
         </div>

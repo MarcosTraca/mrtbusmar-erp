@@ -40,8 +40,13 @@ export function RelatorioFolhaConsolidada({
   ]
   const monthLabel = monthStr ? monthNames[Number(monthStr) - 1] || monthStr : ''
 
-  // Calcula para cada colaborador os totais da folha
-  const list = collaborators.map((c) => {
+  // Filtra colaboradores desligados (com termination_date preenchido)
+  const activeCollaborators = collaborators.filter(
+    (c) => !c.termination_date || !c.termination_date.trim(),
+  )
+
+  // Calcula para cada colaborador ativo os totais da folha
+  const list = activeCollaborators.map((c) => {
     const calc = calculateFullPayroll({
       agreedSalary: c.agreed_salary || 0,
       weeklyHours: c.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL,
@@ -74,8 +79,8 @@ export function RelatorioFolhaConsolidada({
             FOLHA DE PAGAMENTO CONSOLIDADA — {monthLabel.toUpperCase()} / {yearStr}
           </h4>
           <p className="text-[11px] text-[#6E7A68] uppercase">
-            RESUMO CONTÁBIL E DE ENCARGOS DE TODOS OS {collaborators.length} COLABORADORES
-            (CONVENÇÃO PADRÃO: 42H SEMANAIS / 210H MENSAIS).
+            RESUMO CONTÁBIL E DE ENCARGOS DE TODOS OS {activeCollaborators.length} COLABORADORES
+            ATIVOS (CONVENÇÃO PADRÃO: 42H SEMANAIS / 210H MENSAIS).
           </p>
         </div>
         <Button
