@@ -119,6 +119,12 @@ import { RelatorioFolhaConsolidada } from '@/components/RelatorioFolhaConsolidad
 import { RelatorioPontoConsolidado } from '@/components/RelatorioPontoConsolidado'
 import { RelatorioGeralBancoHoras } from '@/components/RelatorioGeralBancoHoras'
 import { RelatorioComissoesConsolidado } from '@/components/RelatorioComissoesConsolidado'
+import { RelatorioColaboradoresLista } from '@/components/RelatorioColaboradoresLista'
+import { FichaColaboradorImpressao } from '@/components/FichaColaboradorImpressao'
+import {
+  getCollaboratorDocuments,
+  type CollaboratorDocumentModel,
+} from '@/services/collaboratorDocuments'
 import {
   calculateSellerCommissions,
   saveCommissionRecord,
@@ -347,6 +353,11 @@ export default function Vendedores() {
   // Modais de Relatórios Consolidados
   const [modalRelatorioFolhaOpen, setModalRelatorioFolhaOpen] = useState(false)
   const [modalRelatorioPontoGeralOpen, setModalRelatorioPontoGeralOpen] = useState(false)
+  const [modalRelatorioListaOpen, setModalRelatorioListaOpen] = useState(false)
+  const [modalFichaImpressaoOpen, setModalFichaImpressaoOpen] = useState(false)
+  const [collaboratorDocuments, setCollaboratorDocuments] = useState<CollaboratorDocumentModel[]>(
+    [],
+  )
   const [relatorioCompetence, setRelatorioCompetence] = useState('2025-05')
 
   // Ações de Apuração da Comissão na Aba 6
@@ -741,6 +752,11 @@ export default function Vendedores() {
     }
     setLunchStart(fallbackLunchStart)
     setLunchEnd(fallbackLunchEnd)
+
+    // Carrega documentos do colaborador em segundo plano para ficha cadastral
+    getCollaboratorDocuments(collab.id)
+      .then((docs) => setCollaboratorDocuments(docs))
+      .catch(() => setCollaboratorDocuments([]))
 
     setFormErrors({})
     setSheetOpen(true)

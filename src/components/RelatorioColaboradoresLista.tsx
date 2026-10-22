@@ -27,15 +27,15 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
   return (
     <div className="bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full text-xs">
       <ReportHeaderLogo
-        title="Relação de Colaboradores & RH"
-        subtitle="Quadro de Funcionários e Registro Cadastral"
+        title="RELAÇÃO DE COLABORADORES & RH"
+        subtitle="QUADRO DE FUNCIONÁRIOS E REGISTRO CADASTRAL"
         rightInfo={
           <div className="text-right">
             <span className="font-semibold text-gray-800 text-xs block">
-              Emitido em: {currentDateFormatted}
+              EMITIDO EM: {currentDateFormatted}
             </span>
-            <span className="text-[10px] text-gray-600">
-              Total: {collaborators.length} colaborador(es)
+            <span className="text-[10px] text-gray-600 uppercase">
+              TOTAL: {collaborators.length} COLABORADOR(ES)
             </span>
           </div>
         }
@@ -46,13 +46,13 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
         <table className="w-full text-left border-collapse border border-gray-300 text-xs">
           <thead>
             <tr className="bg-gray-100 border-b border-gray-300 font-bold uppercase text-[10px] text-gray-800">
-              <th className="py-2 px-2.5 border-r border-gray-300">Colaborador</th>
-              <th className="py-2 px-2.5 border-r border-gray-300">Cargo / Função</th>
-              <th className="py-2 px-2.5 border-r border-gray-300">Departamento</th>
-              <th className="py-2 px-2 text-center border-r border-gray-300">Status</th>
-              <th className="py-2 px-2 border-r border-gray-300">Contato / E-mail</th>
-              <th className="py-2 px-2.5 text-right border-r border-gray-300">Salário Acordado</th>
-              <th className="py-2 px-2 text-center">Admissão</th>
+              <th className="py-2 px-2.5 border-r border-gray-300">COLABORADOR</th>
+              <th className="py-2 px-2.5 border-r border-gray-300">CARGO / FUNÇÃO</th>
+              <th className="py-2 px-2.5 border-r border-gray-300">DEPARTAMENTO</th>
+              <th className="py-2 px-2 text-center border-r border-gray-300">STATUS</th>
+              <th className="py-2 px-2 border-r border-gray-300">CONTATO / E-MAIL</th>
+              <th className="py-2 px-2.5 text-right border-r border-gray-300">SALÁRIO ACORDADO</th>
+              <th className="py-2 px-2 text-center">ADMISSÃO</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
@@ -60,27 +60,29 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
               const isTerminated = Boolean(c.termination_date)
               const isBlocked = Boolean(c.is_blocked)
               const statusText = isTerminated
-                ? 'Desligado'
+                ? 'DESLIGADO'
                 : isBlocked
-                  ? 'Acesso Bloqueado'
-                  : 'Ativo'
+                  ? 'ACESSO BLOQUEADO'
+                  : 'ATIVO'
 
               const deptName = c.expand?.department?.name || 'Geral'
 
               return (
                 <tr key={c.id} className="hover:bg-gray-50">
                   <td className="py-2 px-2.5 border-r border-gray-200">
-                    <strong className="block text-gray-900 font-bold">{c.name}</strong>
+                    <strong className="block text-gray-900 font-bold uppercase">{c.name}</strong>
                     {c.cpf && (
                       <span className="text-[10px] text-gray-500 font-mono">
                         CPF: {formatCpf(c.cpf)}
                       </span>
                     )}
                   </td>
-                  <td className="py-2 px-2.5 border-r border-gray-200 text-gray-800">
+                  <td className="py-2 px-2.5 border-r border-gray-200 text-gray-800 uppercase">
                     {c.role || '-'}
                   </td>
-                  <td className="py-2 px-2.5 border-r border-gray-200 text-gray-700">{deptName}</td>
+                  <td className="py-2 px-2.5 border-r border-gray-200 text-gray-700 uppercase">
+                    {deptName}
+                  </td>
                   <td className="py-2 px-2 text-center border-r border-gray-200">
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -93,7 +95,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
                     </span>
                   </td>
                   <td className="py-2 px-2 border-r border-gray-200 text-[11px] text-gray-700">
-                    <div>
+                    <div className="font-mono">
                       {c.whatsapp ? formatPhone(c.whatsapp) : c.phone ? formatPhone(c.phone) : '-'}
                     </div>
                     {c.email && (
@@ -117,7 +119,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t-2 border-gray-300">
         <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
           <span className="text-[10px] font-bold text-gray-600 uppercase block">
-            Total de Colaboradores
+            TOTAL DE COLABORADORES
           </span>
           <span className="text-base font-bold font-mono text-gray-900">
             {collaborators.length}
@@ -125,7 +127,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
         </div>
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
           <span className="text-[10px] font-bold text-emerald-700 uppercase block">
-            Colaboradores Ativos
+            COLABORADORES ATIVOS
           </span>
           <span className="text-base font-bold font-mono text-emerald-900">
             {activeCollabs.length}
@@ -133,7 +135,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
         </div>
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
           <span className="text-[10px] font-bold text-red-700 uppercase block">
-            Desligados / Bloqueados
+            DESLIGADOS / BLOQUEADOS
           </span>
           <span className="text-base font-bold font-mono text-red-900">
             {terminatedOrBlockedCollabs.length}
@@ -141,7 +143,7 @@ export function RelatorioColaboradoresLista({ collaborators }: RelatorioColabora
         </div>
         <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
           <span className="text-[10px] font-bold text-gray-600 uppercase block">
-            Massa Salarial Acordada
+            MASSA SALARIAL ACORDADA
           </span>
           <span className="text-base font-bold font-mono text-gray-900">
             {formatCurrencyBRL(totalAgreedSalary)}
