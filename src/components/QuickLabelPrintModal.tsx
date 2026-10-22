@@ -81,8 +81,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // Calibração guiada por régua
   const [calibration, setCalibration] = useState<LabelCalibrationData>(DEFAULT_CALIBRATION)
   const [showCalibrationBlock, setShowCalibrationBlock] = useState<boolean>(false)
-  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('31')
-  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('23')
+  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('23')
+  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('31')
   const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('4')
   const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
   const [isPrintingCalibration, setIsPrintingCalibration] = useState<boolean>(false)
@@ -94,8 +94,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     getActiveCalibration()
       .then((cal) => {
         setCalibration(cal)
-        setMeasuredWidthInput(String(cal.measured_width_mm ?? 31))
-        setMeasuredHeightInput(String(cal.measured_height_mm ?? 23))
+        setMeasuredWidthInput(String(cal.measured_width_mm ?? 23))
+        setMeasuredHeightInput(String(cal.measured_height_mm ?? 31))
         setMeasuredOffsetXInput(
           String(cal.measured_offset_x_mm ?? (cal.offset_x_mm ? Math.abs(cal.offset_x_mm) : 4)),
         )
@@ -475,8 +475,8 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const handleResetCalibration = async () => {
     const res = await resetCalibration()
     setCalibration(res)
-    setMeasuredWidthInput(String(res.measured_width_mm || 31))
-    setMeasuredHeightInput(String(res.measured_height_mm || 23))
+    setMeasuredWidthInput(String(res.measured_width_mm || 23))
+    setMeasuredHeightInput(String(res.measured_height_mm || 31))
     setMeasuredOffsetXInput(String(res.measured_offset_x_mm || 4))
     setMeasuredOffsetYInput(String(res.measured_offset_y_mm || 14))
     toast({
