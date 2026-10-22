@@ -57,6 +57,7 @@ export interface SellerModel extends RecordModel {
   vacation_start_date?: string
   vacation_days?: number
   vacation_end_date?: string
+  advance_salary?: number
   advance_salary_pct?: number
   advance_salary_fixed?: number
 
