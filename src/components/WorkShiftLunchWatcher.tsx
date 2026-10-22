@@ -110,7 +110,7 @@ export function RequestOvertimeModal({ open, onOpenChange, collaboratorId }: Ove
             <Timer className="h-5 w-5" />
           </div>
           <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-            Solicitar Hora Extra
+            Solicitação de Hora
           </DialogTitle>
           <DialogDescription className="text-xs text-[#6E7A68]">
             Envie sua solicitação para a gestão / financeiro. Limite máximo permitido pelo sistema:{' '}
@@ -394,8 +394,8 @@ export function WorkShiftLunchWatcher() {
           </DialogHeader>
 
           <p className="text-xs text-gray-700 py-2">
-            Para continuar utilizando o sistema após o horário regulamentar, solicite a autorização
-            de hora extra no menu do seu perfil (círculo no topo direito).
+            Para continuar utilizando o sistema após o horário regulamentar, acesse a{' '}
+            <strong>Solicitação de Hora</strong> no menu do seu perfil (círculo no topo direito).
           </p>
 
           <DialogFooter>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import {
   Printer,
   TrendingUp,
@@ -149,29 +150,27 @@ export function RelatorioComissoesConsolidado({
 
       {/* Papel do Relatório */}
       <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
-        {/* Cabeçalho da Empresa */}
-        <div className="border-b border-gray-300 pb-3 mb-4">
-          <h2 className="font-bold text-sm text-gray-900 uppercase">{companyName}</h2>
-          <div className="flex flex-wrap items-center justify-between text-xs text-gray-600 mt-1">
-            <span className="font-semibold text-gray-800">
-              Relatório de Comissões e Recebíveis —{' '}
-              {reportView === 'sintetico'
-                ? 'Visão Sintética'
-                : reportView === 'analitico'
-                  ? 'Visão Analítica'
-                  : 'Demonstrativo Visual'}
-            </span>
-            <div className="flex items-center gap-3">
-              <span>
-                Colaborador: <strong>{summary.sellerName}</strong> ({summary.commissionPct}%
-                comissão)
-              </span>
-              <span className="font-semibold text-gray-800">
+        {/* Cabeçalho da Empresa com Logo */}
+        <ReportHeaderLogo
+          title={`Relatório de Comissões — ${
+            reportView === 'sintetico'
+              ? 'Visão Sintética'
+              : reportView === 'analitico'
+                ? 'Visão Analítica'
+                : 'Demonstrativo Visual'
+          }`}
+          subtitle={`Vendedor: ${summary.sellerName}`}
+          rightInfo={
+            <div className="text-right">
+              <span className="text-xs font-bold text-gray-900 block">
                 Competência: {monthLabel} / {yearStr}
               </span>
+              <span className="text-[11px] text-[#3F6B37] font-semibold">
+                Taxa de Comissão: {summary.commissionPct}%
+              </span>
             </div>
-          </div>
-        </div>
+          }
+        />
 
         {/* Quadro de Resumo de Indicadores da Competência */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">

@@ -233,8 +233,16 @@ export interface PayrollInputParams {
   overtimeHours100?: number // Horas extras 100% (domingos/feriados)
   insalubridadeGrau?: InsalubridadeGrau
   otherEarnings?: number // Outros proventos / bônus
-  otherDiscounts?: number // Outros descontos (ex: adiantamento)
+  otherDiscounts?: number // Outros descontos gerais
   dependentsCount?: number
+
+  // Novos campos exigidos pela legislação / usuário:
+  advanceSalaryDiscount?: number // Adiantamento salarial (Vale)
+  thirteenthFirstHalf?: number // 50% 13º Salário
+  vacationPay?: number // Provento de férias
+  vacationOneThird?: number // 1/3 Constitucional de férias
+  customMinWage?: number
+  customFgtsRate?: number
 }
 
 export interface PayrollCalculationResult {
@@ -250,12 +258,16 @@ export interface PayrollCalculationResult {
   overtime50Value: number
   overtime100Value: number
   dsrOvertimeValue: number
+  thirteenthFirstHalf: number
+  vacationPay: number
+  vacationOneThird: number
   otherEarnings: number
   totalGrossEarnings: number
 
   // Descontos
   absenceDiscountValue: number
   delayDiscountValue: number
+  advanceSalaryDiscount: number
   inssDiscount: number
   inssEffectiveRate: number
   irrfDiscount: number
@@ -294,14 +306,21 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
   const otherDiscounts = Math.max(0, Number(params.otherDiscounts || 0))
   const insalubridadeGrau = params.insalubridadeGrau || 'nenhum'
 
+  const thirteenthFirstHalf = Math.max(0, Number(params.thirteenthFirstHalf || 0))
+  const vacationPay = Math.max(0, Number(params.vacationPay || 0))
+  const vacationOneThird = Math.max(0, Number(params.vacationOneThird || 0))
+  const advanceSalaryDiscount = Math.max(0, Number(params.advanceSalaryDiscount || 0))
+  const minWage = params.customMinWage || SALARIO_MINIMO_NACIONAL
+  const fgtsRate = params.customFgtsRate !== undefined ? params.customFgtsRate : FGTS_RATE
+
   // Valor da hora e do dia
   const hourlyRate = monthlyHours > 0 ? baseSalary / monthlyHours : 0
   const dailyRate = totalDays > 0 ? baseSalary / totalDays : 0
 
   // 1. Proventos
-  // Adicional de insalubridade (calculado sobre o salário mínimo nacional)
+  // Adicional de insalubridade (calculado sobre o salário mínimo vigente)
   const insalubridadeRate = INSALUBRIDADE_RATES[insalubridadeGrau] || 0
-  const insalubridadeValue = Number((SALARIO_MINIMO_NACIONAL * insalubridadeRate).toFixed(2))
+  const insalubridadeValue = Number((minWage * insalubridadeRate).toFixed(2))
 
   // Salário-base do mês
   const salaryProportional = baseSalary
@@ -327,6 +346,9 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
       overtime50Value +
       overtime100Value +
       dsrOvertimeValue +
+      thirteenthFirstHalf +
+      vacationPay +
+      vacationOneThird +
       otherEarnings
     ).toFixed(2),
   )
@@ -335,24 +357,29 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
   const absenceDiscountValue = Number((absenceDays * dailyRate).toFixed(2))
   const delayDiscountValue = Number((delayHours * hourlyRate).toFixed(2))
 
-  // Base para cálculo previdenciário (INSS e FGTS) = Total bruto tributável menos faltas/atrasos
-  const inssBase = Math.max(0, totalGrossEarnings - absenceDiscountValue - delayDiscountValue)
+  // Base para cálculo previdenciário (INSS e FGTS) = Total bruto tributável menos faltas/atrasos.
+  // Nota legal: A 1ª parcela do 13º salário não tem incidência de INSS (o INSS incide integralmente na 2ª parcela em dezembro).
+  const inssBase = Math.max(
+    0,
+    totalGrossEarnings - thirteenthFirstHalf - absenceDiscountValue - delayDiscountValue,
+  )
 
   // 3. INSS Progressivo
   const inssResult = calculateProgressiveInss(inssBase)
   const inssDiscount = inssResult.totalInss
   const inssEffectiveRate = inssResult.effectiveRate
 
-  // 4. IRRF
+  // 4. IRRF (sobre base tributável)
   const irrfBaseTributavel = Math.max(0, inssBase - inssDiscount)
   const irrfResult = calculateIrrf(irrfBaseTributavel, params.dependentsCount || 0)
   const irrfDiscount = irrfResult.irrfValue
 
-  // 5. Total de descontos
+  // 5. Total de descontos (inclui adiantamento/vale)
   const totalDiscounts = Number(
     (
       absenceDiscountValue +
       delayDiscountValue +
+      advanceSalaryDiscount +
       inssDiscount +
       irrfDiscount +
       otherDiscounts
@@ -381,8 +408,13 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
     otherEarnings: Number(otherEarnings.toFixed(2)),
     totalGrossEarnings,
 
+    thirteenthFirstHalf,
+    vacationPay,
+    vacationOneThird,
+
     absenceDiscountValue,
     delayDiscountValue,
+    advanceSalaryDiscount,
     inssDiscount,
     inssEffectiveRate,
     irrfDiscount,
@@ -392,7 +424,7 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
     netSalary,
 
     fgtsBase: Number(fgtsBase.toFixed(2)),
-    fgtsValue,
+    fgtsValue: Number((fgtsBase * fgtsRate).toFixed(2)),
 
     inssBreakdowns: inssResult.breakdowns,
     irrfDetails: {

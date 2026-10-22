@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import {
   Calendar,
   Clock,
@@ -78,22 +79,20 @@ export function RelatorioPontoConsolidado({
         className="bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs print:m-0 print:border-black print:p-2"
         style={{ maxWidth: '820px', margin: '0 auto' }}
       >
-        <div className="border-b-2 border-gray-400 pb-2 mb-3 flex items-start justify-between">
-          <div>
-            <h3 className="font-bold text-xs uppercase tracking-wide">
-              MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA
-            </h3>
-            <p className="text-[10px] text-gray-600">
-              Folha de Ponto e Controle de Frequência Individual (CLT)
-            </p>
-          </div>
-          <div className="text-right">
-            <span className="font-bold text-xs uppercase text-gray-800">Espelho de Ponto</span>
-            <p className="text-[10px] font-semibold text-gray-600">
-              {monthLabel} / {year}
-            </p>
-          </div>
-        </div>
+        <ReportHeaderLogo
+          title="Espelho de Ponto Eletrônico"
+          subtitle="Folha de Frequência Individual (CLT)"
+          rightInfo={
+            <div className="text-right">
+              <span className="font-bold text-xs uppercase text-gray-800 block">
+                Espelho de Ponto
+              </span>
+              <p className="text-[10px] font-semibold text-gray-600">
+                {monthLabel} / {year}
+              </p>
+            </div>
+          }
+        />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3">
           <div>

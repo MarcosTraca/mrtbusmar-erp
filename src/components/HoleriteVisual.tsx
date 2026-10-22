@@ -9,6 +9,7 @@ import {
   Download,
   Info,
 } from 'lucide-react'
+import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import { Button } from '@/components/ui/button'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import type { CollaboratorModel } from '@/services/sellers'
@@ -177,10 +178,50 @@ export function HoleriteVisual({
     })
   }
 
+  if (calculation.advanceSalaryDiscount > 0) {
+    items.push({
+      code: '210',
+      description: 'Adiantamento Salarial (Vale)',
+      reference: 'Adiantamento',
+      earnings: null,
+      discounts: calculation.advanceSalaryDiscount,
+    })
+  }
+
+  if (calculation.thirteenthFirstHalf > 0) {
+    items.push({
+      code: '060',
+      description: '1ª Parcela 13º Salário (50%)',
+      reference: '50% 13º',
+      earnings: calculation.thirteenthFirstHalf,
+      discounts: null,
+    })
+  }
+
+  if (calculation.vacationPay > 0) {
+    items.push({
+      code: '070',
+      description: 'Férias Gozadas no Mês',
+      reference: 'Férias',
+      earnings: calculation.vacationPay,
+      discounts: null,
+    })
+  }
+
+  if (calculation.vacationOneThird > 0) {
+    items.push({
+      code: '071',
+      description: '1/3 Constitucional de Férias',
+      reference: '1/3 Férias',
+      earnings: calculation.vacationOneThird,
+      discounts: null,
+    })
+  }
+
   if (calculation.otherDiscounts > 0) {
     items.push({
       code: '299',
-      description: 'Outros Descontos / Adiantamentos',
+      description: 'Outros Descontos em Folha',
       reference: '-',
       earnings: null,
       discounts: calculation.otherDiscounts,
@@ -211,25 +252,21 @@ export function HoleriteVisual({
         className="bg-white border-2 border-gray-400 rounded-xl p-5 sm:p-6 text-gray-900 font-sans shadow-xs print:m-0 print:p-4 print:border-black print:shadow-none"
         style={{ maxWidth: '820px', margin: '0 auto' }}
       >
-        {/* Cabeçalho da Empresa */}
-        <div className="border-b-2 border-gray-400 pb-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-sm tracking-wide text-gray-900 uppercase">
-              {companyName}
-            </h2>
-            <p className="text-[11px] text-gray-600">
-              CNPJ: <span className="font-mono">{companyCnpj}</span> · MRT Busmar Solução em Aço
-            </p>
-          </div>
-          <div className="text-right sm:self-start">
-            <span className="inline-block px-2.5 py-1 bg-gray-100 border border-gray-300 rounded font-bold text-xs uppercase tracking-wider text-gray-800">
-              Recibo de Pagamento a Empregado
-            </span>
-            <p className="text-[11px] font-semibold text-gray-700 mt-0.5">
-              Competência: <strong className="text-black">{competenceDisplay}</strong>
-            </p>
-          </div>
-        </div>
+        {/* Cabeçalho Oficial com Logo MRT Busmar */}
+        <ReportHeaderLogo
+          title="Recibo de Pagamento de Salário"
+          subtitle="Holerite Oficial CLT"
+          rightInfo={
+            <div>
+              <span className="inline-block px-2.5 py-1 bg-gray-100 border border-gray-300 rounded font-bold text-xs uppercase tracking-wider text-gray-800">
+                Recibo de Pagamento a Empregado
+              </span>
+              <p className="text-[11px] font-semibold text-gray-700 mt-0.5">
+                Competência: <strong className="text-black">{competenceDisplay}</strong>
+              </p>
+            </div>
+          }
+        />
 
         {/* Dados do Empregado */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-3 border-b border-gray-300 text-[11px]">

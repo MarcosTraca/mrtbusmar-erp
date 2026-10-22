@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import { Printer, Download, Users, FileText, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatCurrencyBRL } from '@/lib/formatters'
@@ -84,15 +85,18 @@ export function RelatorioFolhaConsolidada({
       </div>
 
       <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
-        <div className="border-b border-gray-300 pb-3 mb-4">
-          <h2 className="font-bold text-sm text-gray-900 uppercase">{companyName}</h2>
-          <div className="flex items-center justify-between text-xs text-gray-600 mt-1">
-            <span>Relatório Consolidado de Folha de Pagamento</span>
-            <span className="font-semibold text-gray-800">
-              Competência: {monthLabel} / {yearStr}
-            </span>
-          </div>
-        </div>
+        <ReportHeaderLogo
+          title="Relatório Consolidado de Folha de Pagamento"
+          subtitle="Resumo Contábil e de Encargos Trabalhistas"
+          rightInfo={
+            <div className="text-right">
+              <span className="font-semibold text-gray-800 text-xs block">
+                Competência: {monthLabel} / {yearStr}
+              </span>
+              <span className="text-[10px] text-gray-500">{list.length} colaborador(es)</span>
+            </div>
+          }
+        />
 
         {/* Tabela de Colaboradores */}
         <div className="overflow-x-auto">

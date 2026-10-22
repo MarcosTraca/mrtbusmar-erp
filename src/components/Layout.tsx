@@ -887,14 +887,7 @@ export default function Layout() {
                       className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20]"
                     >
                       <Timer className="h-4 w-4 text-[#5B8C51]" />
-                      <span>Solicitar Hora Extra</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setOvertimeModalOpen(true)}
-                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20]"
-                    >
-                      <span className="h-4 w-4 text-[#5B8C51] font-bold">⏱</span>
-                      <span>Solicitar Hora Extra</span>
+                      <span>Solicitação de Hora</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setCustomizationModalOpen(true)}

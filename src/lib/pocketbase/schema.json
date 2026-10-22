@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-22T02:52:53.291Z",
+  "generatedAt": "2026-10-22T04:09:36.264Z",
   "collections": [
     {
       "name": "users",
@@ -446,6 +446,30 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "client_origin",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "migrated_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "original_seller_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "previous_sellers_history",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -833,6 +857,42 @@
         },
         {
           "name": "commission_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_rate_migrated",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_end_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "advance_salary_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "advance_salary_fixed",
           "type": "number",
           "required": false,
           "system": false
@@ -4625,6 +4685,180 @@
         "CREATE INDEX idx_comm_seller_comp ON commission_records (seller, competence)",
         "CREATE INDEX idx_comm_status ON commission_records (status)"
       ]
+    },
+    {
+      "name": "collaborator_documents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "doc_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "competence",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "document_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_collab_docs_seller ON collaborator_documents (seller)",
+        "CREATE INDEX idx_collab_docs_comp ON collaborator_documents (seller, competence)"
+      ]
+    },
+    {
+      "name": "payroll_salary_parameters",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "year",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "min_wage",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "inss_ceiling",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "inss_table",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "irrf_table",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "irrf_dependent_deduction",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "irrf_simplified_discount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fgts_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

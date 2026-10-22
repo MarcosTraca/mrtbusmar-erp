@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ReportHeaderLogo } from '@/components/ReportHeaderLogo'
 import { Clock, Plus, Trash2, Calendar, CheckCircle2, User, Printer, History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -105,15 +106,20 @@ export function RelatorioGeralBancoHoras({
       </div>
 
       <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
-        <div className="border-b border-gray-300 pb-3 mb-4">
-          <h2 className="font-bold text-sm text-gray-900 uppercase">{companyName}</h2>
-          <div className="flex items-center justify-between text-xs text-gray-600 mt-1">
-            <span>Relatório Consolidado de Frequência e Banco de Horas</span>
-            <span className="font-semibold text-gray-800">
-              Competência: {monthLabel} / {year}
-            </span>
-          </div>
-        </div>
+        <ReportHeaderLogo
+          title="Relatório Geral de Ponto & Banco de Horas"
+          subtitle="Visão Consolidada de Frequência e Saldos"
+          rightInfo={
+            <div className="text-right">
+              <span className="font-semibold text-gray-800 text-xs block">
+                Competência: {monthLabel} / {year}
+              </span>
+              <span className="text-[10px] text-gray-500">
+                {summaryByCollab.length} colaborador(es)
+              </span>
+            </div>
+          }
+        />
 
         {loading ? (
           <div className="py-8 text-center text-xs text-gray-500">

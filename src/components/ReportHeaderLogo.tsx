@@ -1,0 +1,71 @@
+import React, { useState, useEffect } from 'react'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
+
+interface ReportHeaderLogoProps {
+  title: string
+  subtitle?: string
+  rightInfo?: React.ReactNode
+  className?: string
+}
+
+export function ReportHeaderLogo({
+  title,
+  subtitle,
+  rightInfo,
+  className = '',
+}: ReportHeaderLogoProps) {
+  const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoFailed, setLogoFailed] = useState(false)
+
+  useEffect(() => {
+    getCompanyProfile().then((p) => {
+      if (p) setProfile(p)
+    })
+  }, [])
+
+  const logoUrl = getCompanyLogoUrl(profile)
+  const companyName = profile?.legal_name || 'MRT BUSMAR COMÉRCIO E SERVIÇOS EM AÇO LTDA'
+  const tradeName = profile?.trade_name || 'MRT Busmar Soluções em Aço'
+  const cnpj = profile?.cnpj || '58.822.441/0001-38'
+
+  return (
+    <div
+      className={`border-b-2 border-gray-400 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+    >
+      <div className="flex items-center gap-3">
+        {logoUrl && !logoFailed ? (
+          <div className="h-14 w-auto max-w-[140px] flex items-center justify-center p-1 bg-white rounded-lg border border-gray-200 shrink-0">
+            <img
+              src={logoUrl}
+              alt={tradeName}
+              onError={() => setLogoFailed(true)}
+              className="max-h-12 max-w-full object-contain"
+            />
+          </div>
+        ) : (
+          <div className="h-12 w-12 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-serif italic font-bold text-lg shadow-sm shrink-0">
+            MB
+          </div>
+        )}
+        <div className="min-w-0">
+          <h2 className="font-bold text-sm tracking-wide text-gray-900 uppercase truncate">
+            {companyName}
+          </h2>
+          <p className="text-[11px] text-gray-600">
+            CNPJ: <span className="font-mono">{cnpj}</span> · {tradeName}
+          </p>
+          <div className="mt-0.5 flex items-center gap-2">
+            <span className="font-semibold text-xs text-[#3F6B37] uppercase">{title}</span>
+            {subtitle && <span className="text-[11px] text-gray-500">· {subtitle}</span>}
+          </div>
+        </div>
+      </div>
+
+      {rightInfo && <div className="text-right sm:self-auto shrink-0">{rightInfo}</div>}
+    </div>
+  )
+}
