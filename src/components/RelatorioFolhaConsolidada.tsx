@@ -39,8 +39,8 @@ export function RelatorioFolhaConsolidada({
   const list = collaborators.map((c) => {
     const calc = calculateFullPayroll({
       agreedSalary: c.agreed_salary || 0,
-      weeklyHours: c.weekly_hours || 44,
-      monthlyHours: c.monthly_hours || 220,
+      weeklyHours: c.weekly_hours || 42,
+      monthlyHours: c.monthly_hours || 184,
       insalubridadeGrau: c.insalubridade_grau || 'nenhum',
     })
     return {

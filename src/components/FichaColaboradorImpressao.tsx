@@ -189,7 +189,7 @@ export function FichaColaboradorImpressao({
               CARGA HORÁRIA:
             </span>
             <span className="font-mono text-gray-900 uppercase">
-              {collaborator.weekly_hours || 44}H/SEM · {collaborator.monthly_hours || 220}H/MÊS
+              {collaborator.weekly_hours || 42}H/SEM · {collaborator.monthly_hours || 184}H/MÊS
             </span>
           </div>
           <div>

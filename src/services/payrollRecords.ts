@@ -22,6 +22,10 @@ export interface PayrollRecordModel extends RecordModel {
   fgts_value?: number
   absences_discount?: number
   delay_discount?: number
+  advance_salary_discount?: number
+  thirteenth_first_half?: number
+  vacation_pay?: number
+  vacation_one_third?: number
   other_earnings?: number
   other_discounts?: number
   net_salary?: number

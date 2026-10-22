@@ -84,74 +84,75 @@ export interface ProfessionalCategoryOption {
 export const DEFAULT_PROFESSIONAL_CATEGORIES: ProfessionalCategoryOption[] = [
   {
     id: 'metalurgico_42h',
-    name: 'Metalúrgico (42h semanais / 210h mensais)',
+    name: 'METALÚRGICO (42H SEMANAIS / 184H MENSAIS)',
     weeklyHours: 42,
-    monthlyHours: 210,
-    description: 'Setor Metalmecânico, Corte e Dobra, Produção Industrial CLT padrão MRT Busmar',
-    defaultInsalubridade: 'medio',
-  },
-  {
-    id: 'metalurgico_44h',
-    name: 'Metalúrgico (44h semanais / 220h mensais)',
-    weeklyHours: 44,
-    monthlyHours: 220,
-    description: 'Setor Metalmecânico CLT padrão 44h',
-    defaultInsalubridade: 'medio',
-  },
-  {
-    id: 'metalurgico_40h',
-    name: 'Metalúrgico (40h semanais / 200h mensais)',
-    weeklyHours: 40,
-    monthlyHours: 200,
-    description: 'Jornada reduzida ou acordo coletivo específico',
+    monthlyHours: 184,
+    description:
+      'SETOR METALMECÂNICO, CORTE E DOBRA, PRODUÇÃO INDUSTRIAL CLT PADRÃO MRT BUSMAR (42H SEMANAIS / 184H/MÊS)',
     defaultInsalubridade: 'medio',
   },
   {
     id: 'administrativo_42h',
-    name: 'Administrativo / Escritório (42h semanais / 210h mensais)',
+    name: 'ADMINISTRATIVO / ESCRITÓRIO (42H SEMANAIS / 184H MENSAIS)',
     weeklyHours: 42,
-    monthlyHours: 210,
-    description: 'Faturamento, Comercial, RH, Financeiro e Apoio (Padrão 42h)',
-    defaultInsalubridade: 'nenhum',
-  },
-  {
-    id: 'administrativo_44h',
-    name: 'Administrativo / Escritório (44h semanais / 220h mensais)',
-    weeklyHours: 44,
-    monthlyHours: 220,
-    description: 'Faturamento, Comercial, RH, Financeiro e Apoio',
+    monthlyHours: 184,
+    description: 'FATURAMENTO, COMERCIAL, RH, FINANCEIRO E APOIO (PADRÃO 42H / 184H/MÊS)',
     defaultInsalubridade: 'nenhum',
   },
   {
     id: 'comercial_42h',
-    name: 'Comércio / Vendas (42h semanais / 210h mensais)',
+    name: 'COMÉRCIO / VENDAS (42H SEMANAIS / 184H MENSAIS)',
     weeklyHours: 42,
-    monthlyHours: 210,
-    description: 'Vendedores internos, consultores e orçamentistas (Padrão 42h)',
+    monthlyHours: 184,
+    description: 'VENDEDORES INTERNOS, CONSULTORES E ORÇAMENTISTAS (PADRÃO 42H / 184H/MÊS)',
+    defaultInsalubridade: 'nenhum',
+  },
+  {
+    id: 'metalurgico_44h',
+    name: 'METALÚRGICO (44H SEMANAIS / 220H MENSAIS)',
+    weeklyHours: 44,
+    monthlyHours: 220,
+    description: 'SETOR METALMECÂNICO CLT PADRÃO 44H',
+    defaultInsalubridade: 'medio',
+  },
+  {
+    id: 'metalurgico_40h',
+    name: 'METALÚRGICO (40H SEMANAIS / 200H MENSAIS)',
+    weeklyHours: 40,
+    monthlyHours: 200,
+    description: 'JORNADA REDUZIDA OU ACORDO COLETIVO ESPECÍFICO',
+    defaultInsalubridade: 'medio',
+  },
+  {
+    id: 'administrativo_44h',
+    name: 'ADMINISTRATIVO / ESCRITÓRIO (44H SEMANAIS / 220H MENSAIS)',
+    weeklyHours: 44,
+    monthlyHours: 220,
+    description: 'FATURAMENTO, COMERCIAL, RH, FINANCEIRO E APOIO (44H)',
     defaultInsalubridade: 'nenhum',
   },
   {
     id: 'comercial_44h',
-    name: 'Comércio / Vendas (44h semanais / 220h mensais)',
+    name: 'COMÉRCIO / VENDAS (44H SEMANAIS / 220H MENSAIS)',
     weeklyHours: 44,
     monthlyHours: 220,
-    description: 'Vendedores internos, consultores e orçamentistas',
+    description: 'VENDEDORES INTERNOS, CONSULTORES E ORÇAMENTISTAS (44H)',
     defaultInsalubridade: 'nenhum',
   },
   {
     id: 'operacional_36h',
-    name: 'Operacional Turno de Revezamento (36h semanais / 180h mensais)',
+    name: 'OPERACIONAL TURNO DE REVEZAMENTO (36H SEMANAIS / 180H MENSAIS)',
     weeklyHours: 36,
     monthlyHours: 180,
-    description: 'Turnos ininterruptos de revezamento conforme CLT',
+    description: 'TURNOS ININTERRUPTOS DE REVEZAMENTO CONFORME CLT',
     defaultInsalubridade: 'medio',
   },
   {
     id: 'estagiario_30h',
-    name: 'Estágio Profissional (30h semanais / 150h mensais)',
+    name: 'ESTÁGIO PROFISSIONAL (30H SEMANAIS / 150H MENSAIS)',
     weeklyHours: 30,
     monthlyHours: 150,
-    description: 'Bolsa estágio conforme lei 11.788/2008',
+    description: 'BOLSA ESTÁGIO CONFORME LEI 11.788/2008',
     defaultInsalubridade: 'nenhum',
   },
 ]
@@ -331,7 +332,10 @@ export interface PayrollCalculationResult {
 export function calculateFullPayroll(params: PayrollInputParams): PayrollCalculationResult {
   const baseSalary = Math.max(0, Number(params.agreedSalary || 0))
   const weeklyHours = Number(params.weeklyHours || 42)
-  const monthlyHours = Number(params.monthlyHours || (weeklyHours === 42 ? 210 : 220))
+  const monthlyHours = Number(
+    params.monthlyHours ||
+      (weeklyHours === 42 ? 184 : weeklyHours === 44 ? 220 : Math.round(weeklyHours * (52 / 12))),
+  )
   const totalDays = Number(params.totalMonthDays || 30)
   const absenceDays = Math.max(0, Number(params.absenceDays || 0))
   const delayHours = Math.max(0, Number(params.delayHours || 0))

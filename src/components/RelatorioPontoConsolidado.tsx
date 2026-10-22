@@ -109,7 +109,7 @@ export function RelatorioPontoConsolidado({
           </div>
           <div>
             <span className="text-gray-500 uppercase text-[9px] font-bold block">Jornada</span>
-            <span>{collaborator.weekly_hours || 44}h semanais</span>
+            <span>{collaborator.weekly_hours || 42}H SEMANAIS</span>
           </div>
         </div>
 
