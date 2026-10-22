@@ -103,17 +103,70 @@ export function formatAccessSummary(
     }
   }
 
-  const days = parseAllowedDays(rules.allowed_days)
-  const hasDayRestriction = days.length > 0 && days.length < 7
-  const start = (rules.allowed_start || '').trim()
-  const end = (rules.allowed_end || '').trim()
-  const hasHoursRestriction = Boolean(start || end)
   const timeoutMin =
     rules.inactivity_timeout_min !== undefined &&
     rules.inactivity_timeout_min !== null &&
     Number(rules.inactivity_timeout_min) > 0
       ? Number(rules.inactivity_timeout_min)
       : null
+  const inactivityLabel = timeoutMin ? `${timeoutMin} min` : '90 min (padrão)'
+
+  // Se tiver schedule_by_day configurado, analisa a grade semanal
+  if (rules.schedule_by_day) {
+    try {
+      const scheduleMap = JSON.parse(rules.schedule_by_day)
+      if (scheduleMap && typeof scheduleMap === 'object') {
+        const activeDays: number[] = []
+        const hoursList: string[] = []
+        for (let d = 0; d <= 6; d++) {
+          const cfg = scheduleMap[String(d)]
+          if (cfg && cfg.active !== false) {
+            activeDays.push(d)
+            if (cfg.start && cfg.end) {
+              hoursList.push(`${cfg.start}–${cfg.end}`)
+            } else if (cfg.start) {
+              hoursList.push(`A partir das ${cfg.start}`)
+            } else if (cfg.end) {
+              hoursList.push(`Até às ${cfg.end}`)
+            }
+          }
+        }
+
+        const daysLabel =
+          activeDays.length > 0 ? formatDaysLabel(activeDays) : 'Nenhum dia (Folga integral)'
+        // Checa se todos os dias ativos têm o mesmo horário
+        const uniqueHours = Array.from(new Set(hoursList))
+        const hoursLabel =
+          uniqueHours.length === 1
+            ? uniqueHours[0]
+            : uniqueHours.length > 1
+              ? `${uniqueHours[0]} (variável)`
+              : '24h'
+
+        const parts: string[] = [daysLabel]
+        if (hoursLabel !== '24h') parts.push(hoursLabel)
+        if (timeoutMin) parts.push(`inatividade ${timeoutMin} min`)
+
+        return {
+          hasRestriction: true,
+          daysLabel,
+          hoursLabel,
+          inactivityLabel,
+          fullSummary: parts.join(' · '),
+          badgeText: `${daysLabel} ${hoursLabel}`,
+          badgeVariant: 'restricted',
+        }
+      }
+    } catch {
+      // Segue para fallback
+    }
+  }
+
+  const days = parseAllowedDays(rules.allowed_days)
+  const hasDayRestriction = days.length > 0 && days.length < 7
+  const start = (rules.allowed_start || '').trim()
+  const end = (rules.allowed_end || '').trim()
+  const hasHoursRestriction = Boolean(start || end)
 
   const hasRestriction = hasDayRestriction || hasHoursRestriction || timeoutMin !== null
 
@@ -138,8 +191,6 @@ export function formatAccessSummary(
   } else if (end) {
     hoursLabel = `Até às ${end}`
   }
-
-  const inactivityLabel = timeoutMin ? `${timeoutMin} min` : '90 min (padrão)'
 
   const parts: string[] = []
   if (hasDayRestriction) parts.push(daysLabel)

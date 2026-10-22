@@ -65,6 +65,7 @@ import {
   deleteCollaborator,
   type CollaboratorModel,
   type WeekScheduleByDay,
+  type DayScheduleConfig,
 } from '@/services/sellers'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import {
@@ -108,6 +109,7 @@ import {
   type TimeTrackingModel,
   type OvertimeRequestModel,
   minutesToDisplay,
+  timeStringToMinutes,
 } from '@/services/timeTracking'
 import { HoleriteVisual } from '@/components/HoleriteVisual'
 import { RelatorioFolhaConsolidada } from '@/components/RelatorioFolhaConsolidada'
@@ -191,15 +193,15 @@ export default function Vendedores() {
   const [allowedEnd, setAllowedEnd] = useState('') // faixa única
   const [inactivityTimeoutMin, setInactivityTimeoutMin] = useState<number | ''>('')
   // Horário por dia da semana individual (Melhoria requerida pelo usuário)
-  const [useIndividualSchedule, setUseIndividualSchedule] = useState(false)
+  const [useIndividualSchedule, setUseIndividualSchedule] = useState(true)
   const [scheduleByDay, setScheduleByDay] = useState<WeekScheduleByDay>({
-    '0': { active: false, start: '', end: '' }, // Dom (folga padrão)
-    '1': { active: true, start: '07:00', end: '17:00' }, // Seg
-    '2': { active: true, start: '07:00', end: '17:00' }, // Ter
-    '3': { active: true, start: '07:00', end: '17:00' }, // Qua
-    '4': { active: true, start: '07:00', end: '17:00' }, // Qui
-    '5': { active: true, start: '07:00', end: '16:00' }, // Sex
-    '6': { active: false, start: '', end: '' }, // Sáb
+    '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Dom (folga padrão)
+    '1': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Seg
+    '2': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Ter
+    '3': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Qua
+    '4': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Qui
+    '5': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Sex
+    '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Sáb
   })
   const [lunchStart, setLunchStart] = useState('12:00')
   const [lunchEnd, setLunchEnd] = useState('13:00')
@@ -217,6 +219,100 @@ export default function Vendedores() {
   const [newPontoS2, setNewPontoS2] = useState('17:00')
   const [newPontoNotes, setNewPontoNotes] = useState('')
   const [savingPontoEntry, setSavingPontoEntry] = useState(false)
+
+  // Cálculo de total trabalhado em um dia na grade semanal (saída - entrada - almoço)
+  const calculateDayDurationMinutes = (cfg?: DayScheduleConfig): number => {
+    if (!cfg || !cfg.active || !cfg.start || !cfg.end) return 0
+    const startMin = timeStringToMinutes(cfg.start)
+    const endMin = timeStringToMinutes(cfg.end)
+    if (startMin === null || endMin === null || endMin <= startMin) return 0
+
+    let lunchDuration = 0
+    if (cfg.lunch_start && cfg.lunch_end) {
+      const lsMin = timeStringToMinutes(cfg.lunch_start)
+      const leMin = timeStringToMinutes(cfg.lunch_end)
+      if (lsMin !== null && leMin !== null && leMin > lsMin) {
+        lunchDuration = leMin - lsMin
+      }
+    }
+    const net = endMin - startMin - lunchDuration
+    return Math.max(0, net)
+  }
+
+  const formatDailyWorkHours = (cfg?: DayScheduleConfig): string => {
+    if (!cfg || !cfg.active) return 'Folga'
+    const mins = calculateDayDurationMinutes(cfg)
+    if (mins === 0) return '0h00'
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    return `${h}h${String(m).padStart(2, '0')}`
+  }
+
+  // Atalho 1: Copiar horário e almoço de um dia específico para todos os outros dias marcados como trabalho
+  const handleCopyDayToWorkingDays = (sourceDayIndex: number) => {
+    const source = scheduleByDay[String(sourceDayIndex)]
+    if (!source) return
+    const sStart = source.start || '07:00'
+    const sEnd = source.end || '17:00'
+    const sLStart = source.lunch_start || '12:00'
+    const sLEnd = source.lunch_end || '13:00'
+
+    setScheduleByDay((prev) => {
+      const next: WeekScheduleByDay = { ...prev }
+      for (let d = 0; d <= 6; d++) {
+        const key = String(d)
+        const current = next[key] || { active: false }
+        if (current.active) {
+          next[key] = {
+            ...current,
+            start: sStart,
+            end: sEnd,
+            lunch_start: sLStart,
+            lunch_end: sLEnd,
+          }
+        }
+      }
+      return next
+    })
+    toast({
+      title: 'Horário copiado',
+      description: `Horário de ${WEEK_DAYS.find((w) => w.val === sourceDayIndex)?.label} (${sStart}–${sEnd}, almoço ${sLStart}–${sLEnd}) aplicado a todos os dias de trabalho.`,
+    })
+  }
+
+  // Atalho 2: Aplicar Seg–Sex (marca Seg-Sex ativos, preenche horário/almoço padrão, deixa Sáb/Dom como folga)
+  const handleApplyMondayToFriday = (
+    customStart = '07:00',
+    customEnd = '17:00',
+    customLStart = '12:00',
+    customLEnd = '13:00',
+  ) => {
+    setScheduleByDay((prev) => {
+      const next: WeekScheduleByDay = { ...prev }
+      for (let d = 0; d <= 6; d++) {
+        const key = String(d)
+        const isMonToFri = d >= 1 && d <= 5
+        next[key] = {
+          active: isMonToFri,
+          start: isMonToFri ? next[key]?.start || customStart : '',
+          end: isMonToFri ? next[key]?.end || customEnd : '',
+          lunch_start: isMonToFri ? next[key]?.lunch_start || customLStart : '',
+          lunch_end: isMonToFri ? next[key]?.lunch_end || customLEnd : '',
+        }
+      }
+      return next
+    })
+    setAllowedDays([1, 2, 3, 4, 5])
+    setAllowedStart(customStart)
+    setAllowedEnd(customEnd)
+    setLunchStart(customLStart)
+    setLunchEnd(customLEnd)
+    setWeeklyOffDays([0, 6])
+    toast({
+      title: 'Segunda a Sexta aplicado',
+      description: `Seg–Sex configurados (${customStart}–${customEnd}, almoço ${customLStart}–${customLEnd}). Sáb e Dom definidos como folga.`,
+    })
+  }
 
   // Erros de validação
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
@@ -350,6 +446,13 @@ export default function Vendedores() {
     }
   }
 
+  // Sincroniza horas semanais automaticamente a partir do total da grade semanal
+  const totalWeeklyMinutesFromSchedule = Object.values(scheduleByDay).reduce(
+    (sum, cfg) => sum + calculateDayDurationMinutes(cfg),
+    0,
+  )
+  const totalWeeklyHoursFromSchedule = (totalWeeklyMinutesFromSchedule / 60).toFixed(1)
+
   const openCreateModal = () => {
     setEditingCollaborator(null)
     setActiveTab('dados')
@@ -392,15 +495,15 @@ export default function Vendedores() {
     setAllowedStart('')
     setAllowedEnd('')
     setInactivityTimeoutMin('')
-    setUseIndividualSchedule(false)
+    setUseIndividualSchedule(true)
     setScheduleByDay({
-      '0': { active: false, start: '', end: '' },
-      '1': { active: true, start: '07:00', end: '17:00' },
-      '2': { active: true, start: '07:00', end: '17:00' },
-      '3': { active: true, start: '07:00', end: '17:00' },
-      '4': { active: true, start: '07:00', end: '17:00' },
-      '5': { active: true, start: '07:00', end: '16:00' },
-      '6': { active: false, start: '', end: '' },
+      '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+      '1': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '2': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '3': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '4': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '5': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
     })
     setLunchStart('12:00')
     setLunchEnd('13:00')
@@ -477,19 +580,51 @@ export default function Vendedores() {
         : '',
     )
 
+    const fallbackLunchStart = collab.lunch_start || '12:00'
+    const fallbackLunchEnd = collab.lunch_end || '13:00'
+    const fallbackStart = collab.allowed_start || '07:00'
+    const fallbackEnd = collab.allowed_end || '17:00'
+
     if (collab.schedule_by_day) {
       try {
         const parsed = JSON.parse(collab.schedule_by_day)
-        setScheduleByDay(parsed)
+        // Garante que cada dia possua campos de almoço se faltarem
+        const normalized: WeekScheduleByDay = {}
+        for (let d = 0; d <= 6; d++) {
+          const key = String(d)
+          const item = parsed[key] || {}
+          normalized[key] = {
+            active: item.active !== undefined ? Boolean(item.active) : d >= 1 && d <= 5,
+            start: item.start || (d >= 1 && d <= 5 ? fallbackStart : ''),
+            end: item.end || (d >= 1 && d <= 5 ? fallbackEnd : ''),
+            lunch_start: item.lunch_start || (d >= 1 && d <= 5 ? fallbackLunchStart : ''),
+            lunch_end: item.lunch_end || (d >= 1 && d <= 5 ? fallbackLunchEnd : ''),
+          }
+        }
+        setScheduleByDay(normalized)
         setUseIndividualSchedule(true)
       } catch {
-        setUseIndividualSchedule(false)
+        setUseIndividualSchedule(true)
       }
     } else {
-      setUseIndividualSchedule(false)
+      // Se não havia schedule_by_day salvo, inicializa a partir de allowed_days ou Seg-Sex padrão
+      const activeDays = parsedDays.length > 0 ? parsedDays : [1, 2, 3, 4, 5]
+      const initialMap: WeekScheduleByDay = {}
+      for (let d = 0; d <= 6; d++) {
+        const isActive = activeDays.includes(d)
+        initialMap[String(d)] = {
+          active: isActive,
+          start: isActive ? fallbackStart : '',
+          end: isActive ? fallbackEnd : '',
+          lunch_start: isActive ? fallbackLunchStart : '',
+          lunch_end: isActive ? fallbackLunchEnd : '',
+        }
+      }
+      setScheduleByDay(initialMap)
+      setUseIndividualSchedule(true)
     }
-    setLunchStart(collab.lunch_start || '12:00')
-    setLunchEnd(collab.lunch_end || '13:00')
+    setLunchStart(fallbackLunchStart)
+    setLunchEnd(fallbackLunchEnd)
 
     setFormErrors({})
     setSheetOpen(true)
@@ -540,6 +675,36 @@ export default function Vendedores() {
     }
 
     setSaving(true)
+
+    // Extrai dias de trabalho ativos da grade para manter allowed_days e weekly_off_days sincronizados
+    const activeDaysFromSchedule: number[] = []
+    const offDaysFromSchedule: number[] = []
+    let primaryStart = allowedStart || ''
+    let primaryEnd = allowedEnd || ''
+    let primaryLunchStart = lunchStart || '12:00'
+    let primaryLunchEnd = lunchEnd || '13:00'
+
+    for (let d = 0; d <= 6; d++) {
+      const cfg = scheduleByDay[String(d)]
+      if (cfg && cfg.active) {
+        activeDaysFromSchedule.push(d)
+        if (!primaryStart && cfg.start) primaryStart = cfg.start
+        if (!primaryEnd && cfg.end) primaryEnd = cfg.end
+        if (cfg.lunch_start) primaryLunchStart = cfg.lunch_start
+        if (cfg.lunch_end) primaryLunchEnd = cfg.lunch_end
+      } else {
+        offDaysFromSchedule.push(d)
+      }
+    }
+
+    // Se houver dia 1 (Segunda) ativo, usa ele como espelho padrão
+    if (scheduleByDay['1']?.active) {
+      if (scheduleByDay['1'].start) primaryStart = scheduleByDay['1'].start
+      if (scheduleByDay['1'].end) primaryEnd = scheduleByDay['1'].end
+      if (scheduleByDay['1'].lunch_start) primaryLunchStart = scheduleByDay['1'].lunch_start
+      if (scheduleByDay['1'].lunch_end) primaryLunchEnd = scheduleByDay['1'].lunch_end
+    }
+
     const payload = {
       name: name.trim(),
       department: department || undefined,
@@ -555,7 +720,7 @@ export default function Vendedores() {
       category_name: categoryName.trim(),
       weekly_hours: Number(weeklyHours) || 44,
       monthly_hours: Number(monthlyHours) || 220,
-      weekly_off_days: JSON.stringify(weeklyOffDays),
+      weekly_off_days: JSON.stringify(offDaysFromSchedule),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       email: email.trim(),
       notes: notes.trim(),
@@ -564,17 +729,17 @@ export default function Vendedores() {
       agreed_salary: agreedSalary === '' ? 0 : Number(agreedSalary),
       insalubridade_grau: insalubridadeGrau,
 
-      // Controle de Horários
-      allowed_days: allowedDays.length > 0 ? JSON.stringify(allowedDays) : '',
-      allowed_start: allowedStart || '',
-      allowed_end: allowedEnd || '',
+      // Controle de Horários: persiste a grade completa
+      allowed_days: activeDaysFromSchedule.length > 0 ? JSON.stringify(activeDaysFromSchedule) : '',
+      allowed_start: primaryStart || '07:00',
+      allowed_end: primaryEnd || '17:00',
       inactivity_timeout_min:
         inactivityTimeoutMin !== '' && Number(inactivityTimeoutMin) > 0
           ? Number(inactivityTimeoutMin)
           : 0,
-      schedule_by_day: useIndividualSchedule ? JSON.stringify(scheduleByDay) : '',
-      lunch_start: lunchStart || '12:00',
-      lunch_end: lunchEnd || '13:00',
+      schedule_by_day: JSON.stringify(scheduleByDay),
+      lunch_start: primaryLunchStart,
+      lunch_end: primaryLunchEnd,
     }
 
     try {
@@ -1599,36 +1764,65 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                {/* Folgas semanais */}
+                {/* Folgas semanais sincronizadas com a grade semanal */}
                 <div className="space-y-1.5 pt-1">
-                  <Label className="text-xs font-semibold text-[#22301E]">
-                    Folgas Semanais Habituais
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Dias de Trabalho & Folgas da Semana
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('horarios')}
+                      className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                    >
+                      <Clock className="h-3 w-3" />
+                      Editar Grade Completa na aba "Horários"
+                    </button>
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {WEEK_DAYS.map((d) => {
-                      const isOff = weeklyOffDays.includes(d.val)
+                      const cfg = scheduleByDay[String(d.val)]
+                      const isActive = cfg ? cfg.active : !weeklyOffDays.includes(d.val)
                       return (
                         <button
                           key={d.val}
                           type="button"
                           onClick={() => {
+                            const newActive = !isActive
+                            setScheduleByDay((prev) => ({
+                              ...prev,
+                              [String(d.val)]: {
+                                ...(prev[String(d.val)] || {}),
+                                active: newActive,
+                                start: newActive ? prev[String(d.val)]?.start || '07:00' : '',
+                                end: newActive ? prev[String(d.val)]?.end || '17:00' : '',
+                                lunch_start: newActive
+                                  ? prev[String(d.val)]?.lunch_start || '12:00'
+                                  : '',
+                                lunch_end: newActive
+                                  ? prev[String(d.val)]?.lunch_end || '13:00'
+                                  : '',
+                              },
+                            }))
                             setWeeklyOffDays((prev) =>
-                              prev.includes(d.val)
-                                ? prev.filter((x) => x !== d.val)
-                                : [...prev, d.val],
+                              newActive ? prev.filter((x) => x !== d.val) : [...prev, d.val],
                             )
                           }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                            isOff
+                            isActive
                               ? 'bg-[#3F6B37] text-white border-[#3F6B37]'
-                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F2F7F0]'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
-                          {d.label} {isOff ? '(Folga)' : ''}
+                          {d.label} {isActive ? '(Trabalho)' : '(Folga)'}
                         </button>
                       )
                     })}
                   </div>
+                  <p className="text-[10.5px] text-[#6E7A68]">
+                    Clique em qualquer dia para alternar entre Trabalho e Folga. Os horários
+                    detalhados de cada dia ficam na aba "Horários".
+                  </p>
                 </div>
               </div>
 
@@ -1716,11 +1910,26 @@ export default function Vendedores() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Carga Horária Derivada
-                    </Label>
-                    <div className="h-10 rounded-xl border border-[#DCE8D6] bg-white px-3 flex items-center text-xs font-mono text-[#22301E]">
-                      {weeklyHours}h semanais / {monthlyHours}h mês
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold text-[#22301E]">
+                        Carga Horária Derivada
+                      </Label>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('horarios')}
+                        className="text-[10.5px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                      >
+                        <Clock className="h-3 w-3" />
+                        Ver Grade Semanal
+                      </button>
+                    </div>
+                    <div className="h-10 rounded-xl border border-[#DCE8D6] bg-white px-3 flex items-center justify-between text-xs font-mono text-[#22301E]">
+                      <span>
+                        {weeklyHours}h semanais / {monthlyHours}h mês
+                      </span>
+                      <span className="text-[10px] text-gray-500 font-sans">
+                        (Grade: {totalWeeklyHoursFromSchedule}h/sem)
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1994,241 +2203,343 @@ export default function Vendedores() {
             </TabsContent>
 
             {/* =================================================================== */}
-            {/* ABA 4: CONTROLE DE ACESSO E HORÁRIO (Com Horário por Dia Individual)*/}
+            {/* ABA 4: CONTROLE DE ACESSO E HORÁRIO (Com Grade Semanal Completa)    */}
             {/* =================================================================== */}
             <TabsContent value="horarios" className="space-y-4 py-3">
-              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
-                <div className="flex items-center justify-between">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-[#5B8C51]" />
-                    <span className="text-xs font-bold text-[#22301E]">
-                      Política de Acesso & Horário de Expediente
+                    <div className="w-8 h-8 rounded-xl bg-[#EDF4E9] border border-[#DCE8D6] flex items-center justify-center">
+                      <Clock className="h-4 w-4 text-[#3F6B37]" />
+                    </div>
+                    <div>
+                      <span className="text-sm font-bold text-[#22301E] block">
+                        Grade de Horários & Controle de Acesso Semanal
+                      </span>
+                      <span className="text-[11px] text-[#6E7A68]">
+                        Defina entrada, saída e almoço para cada dia da semana.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-1 rounded-full border border-[#DCE8D6]">
+                      Total Semanal: {totalWeeklyHoursFromSchedule}h
+                    </span>
+                    <span className="text-[10px] uppercase font-bold text-[#2D5A27] bg-white px-2.5 py-1 rounded-full border border-[#DCE8D6]">
+                      Segurança MRT
                     </span>
                   </div>
-                  <span className="text-[10px] uppercase font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-0.5 rounded-full border border-[#DCE8D6]">
-                    Segurança MRT
-                  </span>
                 </div>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Configure os horários em que este colaborador tem permissão para usar o sistema.
-                  Fora da faixa ou por inatividade, o acesso será interrompido (administradores são
-                  isentos).
-                </p>
 
-                {/* Predefinições Rápidas */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10.5px] font-semibold text-[#4A5545] mr-1">
-                    Predefinições:
-                  </span>
+                {/* Barra de Ações Rápidas / Atalhos */}
+                <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-[#4A5545] mr-1">
+                      Atalhos Rápidos:
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleApplyMondayToFriday('07:00', '17:00', '12:00', '13:00')}
+                      className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6]"
+                      title="Marca Seg–Sex das 07:00 às 17:00 (almoço 12:00–13:00) e Sáb/Dom como folga"
+                    >
+                      <Copy className="h-3.5 w-3.5 mr-1 text-[#3F6B37]" />
+                      Aplicar Seg–Sex (07h–17h)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleApplyMondayToFriday('08:00', '18:00', '12:00', '13:00')}
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700"
+                    >
+                      Aplicar Seg–Sex (08h–18h)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        // Marca todos os dias (Dom a Sáb) como dias de trabalho 07h–17h
+                        setScheduleByDay({
+                          '0': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '1': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '2': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '3': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '4': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '5': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                          '6': {
+                            active: true,
+                            start: '07:00',
+                            end: '17:00',
+                            lunch_start: '12:00',
+                            lunch_end: '13:00',
+                          },
+                        })
+                        setAllowedDays([0, 1, 2, 3, 4, 5, 6])
+                        setWeeklyOffDays([])
+                      }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700"
+                    >
+                      Todos os Dias (07h–17h)
+                    </Button>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => {
-                      setAllowedDays([1, 2, 3, 4, 5])
-                      setAllowedStart('07:00')
-                      setAllowedEnd('17:00')
-                      setInactivityTimeoutMin(30)
-                    }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27]"
-                  >
-                    Seg–Sex 07h–17h (30m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAllowedDays([1, 2, 3, 4, 5, 6])
-                      setAllowedStart('07:00')
-                      setAllowedEnd('17:00')
-                      setInactivityTimeoutMin(30)
-                    }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27]"
-                  >
-                    Seg–Sáb 07h–17h (30m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                      setScheduleByDay({
+                        '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '1': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '2': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '3': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '4': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '5': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                        '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
+                      })
                       setAllowedDays([])
                       setAllowedStart('')
                       setAllowedEnd('')
                       setInactivityTimeoutMin('')
-                      setUseIndividualSchedule(false)
                     }}
                     className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-red-50 border border-red-200 text-red-600 ml-auto"
+                    title="Limpa horários e libera acesso 24h sem restrição"
                   >
                     Acesso Livre (Sem restrições)
                   </button>
                 </div>
 
-                {/* Seletor de Modo: Faixa Única vs Horário por Dia Individual */}
-                <div className="pt-2 border-t border-[#DCE8D6]">
-                  <div className="flex items-center justify-between">
+                {/* GRADE SEMANAL VISÍVEL E ÓBVIA */}
+                <div className="bg-white rounded-xl border border-[#DCE8D6] overflow-hidden shadow-xs">
+                  <div className="bg-[#EDF4E9]/70 px-3.5 py-2.5 border-b border-[#DCE8D6] flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-semibold text-[#22301E] block">
-                        Configurar Horário por Dia da Semana Individual
+                      <span className="text-xs font-bold text-[#22301E] block">
+                        Horários de Trabalho e Almoço por Dia da Semana
                       </span>
-                      <span className="text-[11px] text-[#6E7A68]">
-                        Permite definir horários diferentes ou folga para cada dia (Seg a Dom).
+                      <span className="text-[10.5px] text-[#55634F]">
+                        Preencha individualmente. Use o botão de cópia na linha para replicar para
+                        os outros dias de trabalho.
                       </span>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setUseIndividualSchedule(!useIndividualSchedule)}
-                      className={`h-8 px-3 rounded-xl text-xs font-semibold ${
-                        useIndividualSchedule
-                          ? 'bg-[#3F6B37] text-white hover:bg-[#2D5A27]'
-                          : 'border-[#DCE8D6]'
-                      }`}
-                    >
-                      {useIndividualSchedule ? 'Modo Individual Ativo' : 'Ativar Modo Individual'}
-                    </Button>
                   </div>
 
-                  {useIndividualSchedule ? (
-                    <div className="mt-3 space-y-2 bg-white p-3 rounded-xl border border-[#DCE8D6]">
-                      {WEEK_DAYS.map((d) => {
-                        const dayCfg = scheduleByDay[String(d.val)] || {
-                          active: true,
-                          start: '07:00',
-                          end: '17:00',
-                        }
-                        return (
-                          <div
-                            key={d.val}
-                            className={`p-2 rounded-lg flex items-center justify-between gap-3 text-xs border ${
-                              dayCfg.active
-                                ? 'bg-white border-gray-200'
-                                : 'bg-gray-50 border-gray-200 text-gray-400'
-                            }`}
-                          >
-                            <div className="w-28 flex items-center gap-2">
+                  <div className="divide-y divide-gray-100">
+                    {WEEK_DAYS.map((d) => {
+                      const dayCfg = scheduleByDay[String(d.val)] || {
+                        active: d.val >= 1 && d.val <= 5,
+                        start: d.val >= 1 && d.val <= 5 ? '07:00' : '',
+                        end: d.val >= 1 && d.val <= 5 ? '17:00' : '',
+                        lunch_start: d.val >= 1 && d.val <= 5 ? '12:00' : '',
+                        lunch_end: d.val >= 1 && d.val <= 5 ? '13:00' : '',
+                      }
+                      const workedHoursLabel = formatDailyWorkHours(dayCfg)
+
+                      return (
+                        <div
+                          key={d.val}
+                          className={`p-3 transition-colors ${
+                            dayCfg.active
+                              ? 'bg-white hover:bg-[#F9FCF8]'
+                              : 'bg-gray-50/70 text-gray-400'
+                          }`}
+                        >
+                          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            {/* Dia e Checkbox de Trabalho */}
+                            <div className="flex items-center gap-2.5 min-w-[140px]">
                               <input
                                 type="checkbox"
+                                id={`day-check-${d.val}`}
                                 checked={dayCfg.active}
                                 onChange={(e) => {
                                   const active = e.target.checked
                                   setScheduleByDay((prev) => ({
                                     ...prev,
-                                    [String(d.val)]: { ...dayCfg, active },
+                                    [String(d.val)]: {
+                                      ...dayCfg,
+                                      active,
+                                      start: active ? dayCfg.start || '07:00' : '',
+                                      end: active ? dayCfg.end || '17:00' : '',
+                                      lunch_start: active ? dayCfg.lunch_start || '12:00' : '',
+                                      lunch_end: active ? dayCfg.lunch_end || '13:00' : '',
+                                    },
                                   }))
                                 }}
-                                className="h-4 w-4 rounded text-[#5B8C51]"
+                                className="h-4 w-4 rounded border-gray-300 text-[#3F6B37] focus:ring-[#3F6B37] cursor-pointer"
                               />
-                              <span
-                                className={`font-semibold ${dayCfg.active ? 'text-[#22301E]' : 'line-through'}`}
+                              <label
+                                htmlFor={`day-check-${d.val}`}
+                                className={`text-xs font-bold cursor-pointer select-none ${
+                                  dayCfg.active ? 'text-[#22301E]' : 'line-through text-gray-400'
+                                }`}
                               >
                                 {d.label}
-                              </span>
+                              </label>
+                              {!dayCfg.active && (
+                                <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                  Folga
+                                </span>
+                              )}
                             </div>
 
+                            {/* Campos de Horário de Trabalho e Almoço */}
                             {dayCfg.active ? (
-                              <div className="flex items-center gap-2">
-                                <span className="text-[11px] text-gray-500">Início:</span>
-                                <Input
-                                  type="time"
-                                  value={dayCfg.start || '07:00'}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    setScheduleByDay((prev) => ({
-                                      ...prev,
-                                      [String(d.val)]: { ...dayCfg, start: val },
-                                    }))
-                                  }}
-                                  className="h-8 w-24 text-xs font-mono"
-                                />
-                                <span className="text-[11px] text-gray-500">Fim:</span>
-                                <Input
-                                  type="time"
-                                  value={dayCfg.end || '17:00'}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    setScheduleByDay((prev) => ({
-                                      ...prev,
-                                      [String(d.val)]: { ...dayCfg, end: val },
-                                    }))
-                                  }}
-                                  className="h-8 w-24 text-xs font-mono"
-                                />
+                              <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                                {/* Jornada: Entrada e Saída */}
+                                <div className="flex items-center gap-1.5 bg-[#F7FAF5] px-2.5 py-1.5 rounded-lg border border-[#DCE8D6]">
+                                  <span className="text-[10.5px] font-semibold text-[#4A5545]">
+                                    Entrada:
+                                  </span>
+                                  <Input
+                                    type="time"
+                                    value={dayCfg.start || '07:00'}
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setScheduleByDay((prev) => ({
+                                        ...prev,
+                                        [String(d.val)]: { ...dayCfg, start: val },
+                                      }))
+                                    }}
+                                    className="h-7 w-22 text-xs font-mono bg-white border-gray-300"
+                                  />
+                                  <span className="text-[10.5px] font-semibold text-[#4A5545] ml-1">
+                                    Saída:
+                                  </span>
+                                  <Input
+                                    type="time"
+                                    value={dayCfg.end || '17:00'}
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setScheduleByDay((prev) => ({
+                                        ...prev,
+                                        [String(d.val)]: { ...dayCfg, end: val },
+                                      }))
+                                    }}
+                                    className="h-7 w-22 text-xs font-mono bg-white border-gray-300"
+                                  />
+                                </div>
+
+                                {/* Intervalo de Almoço */}
+                                <div className="flex items-center gap-1.5 bg-amber-50/50 px-2.5 py-1.5 rounded-lg border border-amber-200/70">
+                                  <Coffee className="h-3.5 w-3.5 text-amber-600" />
+                                  <span className="text-[10.5px] font-semibold text-amber-900">
+                                    Almoço:
+                                  </span>
+                                  <Input
+                                    type="time"
+                                    value={dayCfg.lunch_start || '12:00'}
+                                    placeholder="12:00"
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setScheduleByDay((prev) => ({
+                                        ...prev,
+                                        [String(d.val)]: { ...dayCfg, lunch_start: val },
+                                      }))
+                                    }}
+                                    className="h-7 w-22 text-xs font-mono bg-white border-amber-300"
+                                    title="Início do intervalo de almoço"
+                                  />
+                                  <span className="text-[10.5px] text-amber-700">até</span>
+                                  <Input
+                                    type="time"
+                                    value={dayCfg.lunch_end || '13:00'}
+                                    placeholder="13:00"
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setScheduleByDay((prev) => ({
+                                        ...prev,
+                                        [String(d.val)]: { ...dayCfg, lunch_end: val },
+                                      }))
+                                    }}
+                                    className="h-7 w-22 text-xs font-mono bg-white border-amber-300"
+                                    title="Retorno do intervalo de almoço"
+                                  />
+                                </div>
+
+                                {/* Total de horas calculadas */}
+                                <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-50 border border-gray-200">
+                                  <span className="text-[10px] uppercase font-semibold text-gray-500">
+                                    Líquido:
+                                  </span>
+                                  <span className="text-xs font-bold text-[#2D5A27] font-mono">
+                                    {workedHoursLabel}
+                                  </span>
+                                </div>
                               </div>
                             ) : (
-                              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
-                                Dia de Folga
-                              </span>
+                              <div className="flex-1 py-1 text-xs text-gray-400 italic">
+                                Dia configurado como folga (acesso bloqueado neste dia).
+                              </div>
+                            )}
+
+                            {/* Botão Copiar para outros dias */}
+                            {dayCfg.active && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleCopyDayToWorkingDays(d.val)}
+                                className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9] shrink-0"
+                                title={`Copiar horário e almoço de ${d.label} para todos os outros dias marcados como trabalho`}
+                              >
+                                <Copy className="h-3 w-3 mr-1" />
+                                <span>Copiar p/ outros dias</span>
+                              </Button>
                             )}
                           </div>
-                        )
-                      })}
-                    </div>
-                  ) : (
-                    /* Faixa Única */
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="allStart" className="text-xs font-semibold text-[#22301E]">
-                          Horário Inicial Padrão
-                        </Label>
-                        <Input
-                          id="allStart"
-                          type="time"
-                          value={allowedStart}
-                          onChange={(e) => setAllowedStart(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="allEnd" className="text-xs font-semibold text-[#22301E]">
-                          Horário Final Padrão
-                        </Label>
-                        <Input
-                          id="allEnd"
-                          type="time"
-                          value={allowedEnd}
-                          onChange={(e) => setAllowedEnd(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                        />
-                      </div>
-                    </div>
-                  )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
 
-                {/* Intervalo de Almoço */}
-                <div className="pt-2 border-t border-[#DCE8D6] space-y-2">
+                {/* Tempo de Inatividade para Logout */}
+                <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
-                      <Coffee className="h-4 w-4 text-amber-600" />
-                      Horário Padrão de Almoço (1 hora obrigatória)
-                    </span>
-                    <span className="text-[10px] text-gray-500">
-                      Lembrete 5 min antes / Bloqueio de 1h
+                    <Label htmlFor="abaInactivity" className="text-xs font-semibold text-[#22301E]">
+                      Tempo de Inatividade para Logout Automático (Minutos)
+                    </Label>
+                    <span className="text-[10.5px] text-[#6E7A68]">
+                      Padrão de segurança: 30 a 90 minutos
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-[#6E7A68]">Início Almoço</Label>
-                      <Input
-                        type="time"
-                        value={lunchStart}
-                        onChange={(e) => setLunchStart(e.target.value)}
-                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-[11px] text-[#6E7A68]">Término Almoço</Label>
-                      <Input
-                        type="time"
-                        value={lunchEnd}
-                        onChange={(e) => setLunchEnd(e.target.value)}
-                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tempo de Inatividade */}
-                <div className="space-y-1 pt-1">
-                  <Label htmlFor="abaInactivity" className="text-xs font-semibold text-[#22301E]">
-                    Tempo de Inatividade para Logout (Minutos)
-                  </Label>
                   <Input
                     id="abaInactivity"
                     type="number"
@@ -2240,8 +2551,12 @@ export default function Vendedores() {
                       const v = e.target.value
                       setInactivityTimeoutMin(v === '' ? '' : Math.max(1, Number(v)))
                     }}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
                   />
+                  <p className="text-[10.5px] text-[#6E7A68]">
+                    Se o colaborador passar este tempo sem movimentar o mouse ou teclado, o sistema
+                    bloqueará a tela e exigirá senha.
+                  </p>
                 </div>
               </div>
             </TabsContent>

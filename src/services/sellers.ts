@@ -6,6 +6,8 @@ export interface DayScheduleConfig {
   active: boolean // se false, dia é folga
   start?: string // "07:00"
   end?: string // "17:00"
+  lunch_start?: string // "12:00"
+  lunch_end?: string // "13:00"
 }
 
 export type WeekScheduleByDay = Record<string, DayScheduleConfig> // chaves "0" a "6"

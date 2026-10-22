@@ -215,13 +215,41 @@ export function WorkShiftLunchWatcher() {
       const curMins = now.getMinutes()
       const currentMinutesOfDay = curHours * 60 + curMins
 
-      const lunchStartStr = collab.lunch_start || '12:00'
-      const [lh, lm] = lunchStartStr.split(':').map(Number)
+      // Determina horários do dia atual (a partir do schedule_by_day ou campos gerais)
+      const currentDay = now.getDay()
+      let dayLunchStartStr = collab.lunch_start || '12:00'
+      let dayLunchEndStr = collab.lunch_end || '13:00'
+      let dayWorkEndStr = collab.allowed_end || '17:00'
+
+      if (collab.schedule_by_day) {
+        try {
+          const scheduleMap = JSON.parse(collab.schedule_by_day)
+          const todayCfg = scheduleMap[String(currentDay)]
+          if (todayCfg) {
+            // Se hoje for folga definida no schedule_by_day, não aplica bloqueio de almoço
+            if (todayCfg.active === false) {
+              setLunchBlockedScreen(false)
+              return
+            }
+            if (todayCfg.lunch_start) dayLunchStartStr = todayCfg.lunch_start
+            if (todayCfg.lunch_end) dayLunchEndStr = todayCfg.lunch_end
+            if (todayCfg.end) dayWorkEndStr = todayCfg.end
+          }
+        } catch {
+          // ignora erro e usa padrão
+        }
+      }
+
+      const [lh, lm] = dayLunchStartStr.split(':').map(Number)
       const lunchStartMin = !isNaN(lh) && !isNaN(lm) ? lh * 60 + lm : 12 * 60
 
-      // Duração de almoço: 60 minutos (+ eventual prorrogação solicitada)
+      const [leh, lem] = dayLunchEndStr.split(':').map(Number)
+      const configuredLunchEndMin = !isNaN(leh) && !isNaN(lem) ? leh * 60 + lem : lunchStartMin + 60
+
+      // Duração de almoço: respeita intervalo configurado (ou mín 60 minutos) + prorrogação
+      const baseDurationMin = Math.max(30, configuredLunchEndMin - lunchStartMin)
       const extraLunch = Number(collab.lunch_extra_minutes || 0)
-      const lunchEndMin = lunchStartMin + 60 + extraLunch
+      const lunchEndMin = lunchStartMin + baseDurationMin + extraLunch
 
       // 1. Lembrete 5 minutos antes da saída para almoço
       const minutesToLunch = lunchStartMin - currentMinutesOfDay
@@ -234,7 +262,7 @@ export function WorkShiftLunchWatcher() {
         setLunchReminderOpen(true)
       }
 
-      // 2. Bloqueio de sessão durante a hora de almoço (só pode retornar após completar 1h)
+      // 2. Bloqueio de sessão durante a hora de almoço
       if (currentMinutesOfDay >= lunchStartMin && currentMinutesOfDay < lunchEndMin) {
         setLunchBlockedScreen(true)
         setLunchRemainingMinutes(lunchEndMin - currentMinutesOfDay)
@@ -243,8 +271,7 @@ export function WorkShiftLunchWatcher() {
       }
 
       // 3. Lembrete 10 minutos antes do término do expediente
-      const allowedEndStr = collab.allowed_end || '17:00'
-      const [eh, em] = allowedEndStr.split(':').map(Number)
+      const [eh, em] = dayWorkEndStr.split(':').map(Number)
       const endMin = !isNaN(eh) && !isNaN(em) ? eh * 60 + em : 17 * 60
 
       const minutesToEnd = endMin - currentMinutesOfDay
