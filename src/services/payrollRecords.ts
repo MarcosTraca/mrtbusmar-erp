@@ -24,11 +24,22 @@ export interface PayrollRecordModel extends RecordModel {
   delay_discount?: number
   advance_salary_discount?: number
   thirteenth_first_half?: number
+  thirteenth_advance_pay?: number
+  thirteenth_advance_date?: string
+  thirteenth_final_pay?: number
+  thirteenth_final_date?: string
+  vt_discount_val?: number
+  vt_discount_pct?: number
+  vt_operator?: string
   vacation_days?: number
   vacation_start_date?: string
   vacation_end_date?: string
   vacation_pay?: number
   vacation_one_third?: number
+  vacation_is_collective?: boolean
+  vacation_acquisitive_period?: string
+  vacation_concessive_period?: string
+  vacation_abono_pecuniario?: number
   other_earnings?: number
   other_discounts?: number
   net_salary?: number

@@ -454,7 +454,7 @@ export function FichaColaboradorImpressao({
       </div>
 
       {/* SEÇÃO 6: DOCUMENTOS ARQUIVADOS */}
-      <div className="border border-gray-300 rounded-lg p-3">
+      <div className="report-section print-avoid-break border border-gray-300 rounded-lg p-3">
         <h3 className="font-bold uppercase text-[11px] text-[#3F6B37] border-b border-gray-200 pb-1 mb-2">
           6. DOCUMENTOS ARQUIVADOS ({documents.length} ARQUIVO(S))
         </h3>

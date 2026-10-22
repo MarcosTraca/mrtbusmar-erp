@@ -281,10 +281,27 @@ export interface PayrollInputParams {
 
   // Novos campos exigidos pela legislação / usuário:
   advanceSalaryDiscount?: number // Adiantamento salarial (Vale)
-  thirteenthFirstHalf?: number // 50% 13º Salário
+  thirteenthFirstHalf?: number // 50% Adiantamento 13º Salário (1ª parcela isenta INSS)
+  thirteenthAdvanceDate?: string // Data de pagamento do adiantamento do 13º
+  thirteenthFinalPay?: number // 13º Salário integral / 2ª parcela
+  thirteenthFinalDate?: string // Data de pagamento do 13º salário
+
+  // Vale Transporte (CLT: desconto legal máx 6% do salário base, operadoras ex: JAE, MOBI, FETRANSPOR)
+  vtDiscountVal?: number
+  vtDiscountPct?: number // Padrão legal até 6%
+  vtOperator?: string // ex: JAE, MOBI, FETRANSPOR
+
+  // Férias e Férias Coletivas
   vacationDays?: number // Dias de gozo de férias na competência
+  vacationStartDate?: string
+  vacationEndDate?: string
   vacationPay?: number // Provento de férias
   vacationOneThird?: number // 1/3 Constitucional de férias
+  vacationIsCollective?: boolean // Férias coletivas CLT
+  vacationAcquisitivePeriod?: string // Período aquisitivo (ex: 2024/2025)
+  vacationConcessivePeriod?: string // Período concessivo
+  vacationAbonoPecuniario?: number // Abono pecuniário (venda de até 1/3)
+
   customMinWage?: number
   customFgtsRate?: number
 }
@@ -303,8 +320,15 @@ export interface PayrollCalculationResult {
   overtime100Value: number
   dsrOvertimeValue: number
   thirteenthFirstHalf: number
+  thirteenthAdvanceDate?: string
+  thirteenthFinalPay: number
+  thirteenthFinalDate?: string
   vacationPay: number
   vacationOneThird: number
+  vacationIsCollective?: boolean
+  vacationAcquisitivePeriod?: string
+  vacationConcessivePeriod?: string
+  vacationAbonoPecuniario?: number
   otherEarnings: number
   totalGrossEarnings: number
 
@@ -312,6 +336,9 @@ export interface PayrollCalculationResult {
   absenceDiscountValue: number
   delayDiscountValue: number
   advanceSalaryDiscount: number
+  vtDiscountValue: number
+  vtDiscountPct: number
+  vtOperator?: string
   inssDiscount: number
   inssEffectiveRate: number
   irrfDiscount: number
@@ -358,8 +385,32 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
   const insalubridadeGrau = params.insalubridadeGrau || 'nenhum'
 
   const thirteenthFirstHalf = Math.max(0, Number(params.thirteenthFirstHalf || 0))
+  const thirteenthAdvanceDate = params.thirteenthAdvanceDate || ''
+  const thirteenthFinalPay = Math.max(0, Number(params.thirteenthFinalPay || 0))
+  const thirteenthFinalDate = params.thirteenthFinalDate || ''
+
   const vacationPay = Math.max(0, Number(params.vacationPay || 0))
   const vacationOneThird = Math.max(0, Number(params.vacationOneThird || 0))
+  const vacationAbonoPecuniario = Math.max(0, Number(params.vacationAbonoPecuniario || 0))
+  const vacationIsCollective = Boolean(params.vacationIsCollective)
+  const vacationAcquisitivePeriod = params.vacationAcquisitivePeriod || ''
+  const vacationConcessivePeriod = params.vacationConcessivePeriod || ''
+
+  // Vale Transporte: cálculo legal CLT máx 6% do salário base se não informado diretamente
+  const vtDiscountPct =
+    params.vtDiscountPct !== undefined && params.vtDiscountPct !== null
+      ? Number(params.vtDiscountPct)
+      : params.vtDiscountVal !== undefined && params.vtDiscountVal !== null && baseSalary > 0
+        ? Number(((Number(params.vtDiscountVal) / baseSalary) * 100).toFixed(2))
+        : 0
+  const vtDiscountValue =
+    params.vtDiscountVal !== undefined && params.vtDiscountVal !== null
+      ? Math.max(0, Number(params.vtDiscountVal))
+      : vtDiscountPct > 0
+        ? Number(((baseSalary * Math.min(6, vtDiscountPct)) / 100).toFixed(2))
+        : 0
+  const vtOperator = params.vtOperator || ''
+
   const advanceSalaryDiscount = Math.max(0, Number(params.advanceSalaryDiscount || 0))
   const minWage = params.customMinWage || SALARIO_MINIMO_NACIONAL
   const fgtsRate = params.customFgtsRate !== undefined ? params.customFgtsRate : FGTS_RATE
@@ -398,8 +449,10 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
       overtime100Value +
       dsrOvertimeValue +
       thirteenthFirstHalf +
+      thirteenthFinalPay +
       vacationPay +
       vacationOneThird +
+      vacationAbonoPecuniario +
       otherEarnings
     ).toFixed(2),
   )
@@ -425,12 +478,13 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
   const irrfResult = calculateIrrf(irrfBaseTributavel, params.dependentsCount || 0)
   const irrfDiscount = irrfResult.irrfValue
 
-  // 5. Total de descontos (inclui adiantamento/vale)
+  // 5. Total de descontos (inclui adiantamento/vale, vale transporte)
   const totalDiscounts = Number(
     (
       absenceDiscountValue +
       delayDiscountValue +
       advanceSalaryDiscount +
+      vtDiscountValue +
       inssDiscount +
       irrfDiscount +
       otherDiscounts
@@ -460,12 +514,22 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
     totalGrossEarnings,
 
     thirteenthFirstHalf,
+    thirteenthAdvanceDate,
+    thirteenthFinalPay,
+    thirteenthFinalDate,
     vacationPay,
     vacationOneThird,
+    vacationIsCollective,
+    vacationAcquisitivePeriod,
+    vacationConcessivePeriod,
+    vacationAbonoPecuniario,
 
     absenceDiscountValue,
     delayDiscountValue,
     advanceSalaryDiscount,
+    vtDiscountValue,
+    vtDiscountPct,
+    vtOperator,
     inssDiscount,
     inssEffectiveRate,
     irrfDiscount,

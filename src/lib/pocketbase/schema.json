@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-22T19:47:05.490Z",
+  "generatedAt": "2026-10-22T20:27:34.087Z",
   "collections": [
     {
       "name": "users",
@@ -4357,6 +4357,48 @@
         {
           "name": "thirteenth_final_date",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vt_discount_val",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vt_discount_pct",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vt_operator",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_is_collective",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_acquisitive_period",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_concessive_period",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vacation_abono_pecuniario",
+          "type": "number",
           "required": false,
           "system": false
         }

@@ -43,6 +43,8 @@ import {
   ArrowLeft,
   ArrowRightLeft,
   Save,
+  Bus,
+  Gift,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -151,9 +153,11 @@ import { checkBillingPermission } from '@/services/billingPermissions'
 
 function formatFirstAndLastName(fullName?: string | null): string {
   if (!fullName) return ''
-  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  const clean = fullName.trim()
+  const parts = clean.split(/\s+/).filter(Boolean)
   if (parts.length === 0) return ''
   if (parts.length === 1) return parts[0].toUpperCase()
+  // Retorna primeiro nome + último sobrenome completo sem cortar nada
   return `${parts[0]} ${parts[parts.length - 1]}`.toUpperCase()
 }
 
@@ -240,11 +244,29 @@ export default function Vendedores() {
   const [otherDiscounts, setOtherDiscounts] = useState<number | string>(0)
   // Campos de VALE (adiantamento salarial) e FÉRIAS (+1/3)
   const [advanceSalaryDiscount, setAdvanceSalaryDiscount] = useState<number | string>(0)
+
+  // 13º Salário (Adiantamento 50% 1ª parcela e Pagamento 2ª parcela / Integral)
+  const [thirteenthFirstHalf, setThirteenthFirstHalf] = useState<number | string>(0)
+  const [thirteenthAdvanceDate, setThirteenthAdvanceDate] = useState('')
+  const [thirteenthFinalPay, setThirteenthFinalPay] = useState<number | string>(0)
+  const [thirteenthFinalDate, setThirteenthFinalDate] = useState('')
+
+  // Vale Transporte (CLT: desconto legal máx 6% do salário base + operadoras)
+  const [vtDiscountVal, setVtDiscountVal] = useState<number | string>(0)
+  const [vtDiscountPct, setVtDiscountPct] = useState<number | string>(6)
+  const [vtOperator, setVtOperator] = useState('')
+  const [autoCalcVt, setAutoCalcVt] = useState(true)
+
+  // Férias e Férias Coletivas CLT
   const [vacationDays, setVacationDays] = useState<number | string>(0)
   const [vacationStartDate, setVacationStartDate] = useState('')
   const [vacationEndDate, setVacationEndDate] = useState('')
   const [vacationPay, setVacationPay] = useState<number | string>(0)
   const [vacationOneThird, setVacationOneThird] = useState<number | string>(0)
+  const [vacationIsCollective, setVacationIsCollective] = useState(false)
+  const [vacationAcquisitivePeriod, setVacationAcquisitivePeriod] = useState('')
+  const [vacationConcessivePeriod, setVacationConcessivePeriod] = useState('')
+  const [vacationAbonoPecuniario, setVacationAbonoPecuniario] = useState<number | string>(0)
   const [autoCalcVacation, setAutoCalcVacation] = useState(true)
   const [calculatedPayroll, setCalculatedPayroll] = useState<PayrollCalculationResult | null>(null)
   const [savingPayroll, setSavingPayroll] = useState(false)
@@ -844,6 +866,20 @@ export default function Vendedores() {
     }
   }, [autoCalcVacation, agreedSalary, vacationDays])
 
+  // Auto-cálculo do Vale Transporte (CLT: desconto máx 6% do salário base)
+  useEffect(() => {
+    if (!autoCalcVt) return
+    const sal = Number(agreedSalary) || 0
+    const pct = Number(vtDiscountPct) || 0
+    if (sal > 0 && pct > 0) {
+      const effectivePct = Math.min(6, pct)
+      const val = Math.round(((sal * effectivePct) / 100) * 100) / 100
+      setVtDiscountVal(val)
+    } else if (pct === 0) {
+      setVtDiscountVal(0)
+    }
+  }, [autoCalcVt, agreedSalary, vtDiscountPct])
+
   // Recalcula holerite automaticamente ao mudar parâmetros
   useEffect(() => {
     const calc = calculateFullPayroll({
@@ -858,9 +894,22 @@ export default function Vendedores() {
       otherEarnings: Number(otherEarnings) || 0,
       otherDiscounts: Number(otherDiscounts) || 0,
       advanceSalaryDiscount: Number(advanceSalaryDiscount) || 0,
+      thirteenthFirstHalf: Number(thirteenthFirstHalf) || 0,
+      thirteenthAdvanceDate: thirteenthAdvanceDate || undefined,
+      thirteenthFinalPay: Number(thirteenthFinalPay) || 0,
+      thirteenthFinalDate: thirteenthFinalDate || undefined,
+      vtDiscountVal: Number(vtDiscountVal) || 0,
+      vtDiscountPct: Number(vtDiscountPct) || 0,
+      vtOperator: vtOperator || undefined,
       vacationDays: Number(vacationDays) || 0,
+      vacationStartDate: vacationStartDate || undefined,
+      vacationEndDate: vacationEndDate || undefined,
       vacationPay: Number(vacationPay) || 0,
       vacationOneThird: Number(vacationOneThird) || 0,
+      vacationIsCollective,
+      vacationAcquisitivePeriod: vacationAcquisitivePeriod || undefined,
+      vacationConcessivePeriod: vacationConcessivePeriod || undefined,
+      vacationAbonoPecuniario: Number(vacationAbonoPecuniario) || 0,
     })
     setCalculatedPayroll(calc)
   }, [
@@ -875,9 +924,22 @@ export default function Vendedores() {
     otherEarnings,
     otherDiscounts,
     advanceSalaryDiscount,
+    thirteenthFirstHalf,
+    thirteenthAdvanceDate,
+    thirteenthFinalPay,
+    thirteenthFinalDate,
+    vtDiscountVal,
+    vtDiscountPct,
+    vtOperator,
     vacationDays,
+    vacationStartDate,
+    vacationEndDate,
     vacationPay,
     vacationOneThird,
+    vacationIsCollective,
+    vacationAcquisitivePeriod,
+    vacationConcessivePeriod,
+    vacationAbonoPecuniario,
   ])
 
   // Carrega pontos e horas extras do colaborador ao selecionar competência ou abrir aba
@@ -1061,11 +1123,23 @@ export default function Vendedores() {
     setOtherEarnings(0)
     setOtherDiscounts(0)
     setAdvanceSalaryDiscount(0)
+    setThirteenthFirstHalf(0)
+    setThirteenthAdvanceDate('')
+    setThirteenthFinalPay(0)
+    setThirteenthFinalDate('')
+    setVtDiscountVal(0)
+    setVtDiscountPct(6)
+    setVtOperator('')
+    setAutoCalcVt(true)
     setVacationDays(0)
     setVacationStartDate('')
     setVacationEndDate('')
     setVacationPay(0)
     setVacationOneThird(0)
+    setVacationIsCollective(false)
+    setVacationAcquisitivePeriod('')
+    setVacationConcessivePeriod('')
+    setVacationAbonoPecuniario(0)
     setAutoCalcVacation(true)
 
     // Credenciais
@@ -1143,11 +1217,35 @@ export default function Vendedores() {
     setOtherEarnings(0)
     setOtherDiscounts(0)
     setAdvanceSalaryDiscount(collab.advance_salary ?? 0)
+    setThirteenthFirstHalf(collab.thirteenth_advance_pay ?? collab.thirteenth_first_half ?? 0)
+    setThirteenthAdvanceDate(
+      collab.thirteenth_advance_date ? collab.thirteenth_advance_date.substring(0, 10) : '',
+    )
+    setThirteenthFinalPay(collab.thirteenth_final_pay ?? 0)
+    setThirteenthFinalDate(
+      collab.thirteenth_final_date ? collab.thirteenth_final_date.substring(0, 10) : '',
+    )
+    setVtDiscountVal(collab.vt_discount_val ?? 0)
+    setVtDiscountPct(
+      collab.vt_discount_pct ??
+        (collab.vt_discount_val
+          ? Math.min(
+              6,
+              Math.round((collab.vt_discount_val / (collab.agreed_salary || 1)) * 100 * 100) / 100,
+            )
+          : 6),
+    )
+    setVtOperator(collab.vt_operator ?? '')
+    setAutoCalcVt(collab.vt_discount_val ? false : true)
     setVacationDays(collab.vacation_days ?? 0)
     setVacationStartDate(
       collab.vacation_start_date ? collab.vacation_start_date.substring(0, 10) : '',
     )
     setVacationEndDate(collab.vacation_end_date ? collab.vacation_end_date.substring(0, 10) : '')
+    setVacationIsCollective(Boolean(collab.vacation_is_collective))
+    setVacationAcquisitivePeriod(collab.vacation_acquisitive_period || '')
+    setVacationConcessivePeriod(collab.vacation_concessive_period || '')
+    setVacationAbonoPecuniario(collab.vacation_abono_pecuniario ?? 0)
     setVacationPay(0)
     setVacationOneThird(0)
     setAutoCalcVacation(true)
@@ -1418,11 +1516,23 @@ export default function Vendedores() {
         other_discounts: calculatedPayroll.otherDiscounts,
         net_salary: calculatedPayroll.netSalary,
         advance_salary_discount: Number(advanceSalaryDiscount) || 0,
+        thirteenth_first_half: Number(thirteenthFirstHalf) || 0,
+        thirteenth_advance_pay: Number(thirteenthFirstHalf) || 0,
+        thirteenth_advance_date: thirteenthAdvanceDate || undefined,
+        thirteenth_final_pay: Number(thirteenthFinalPay) || 0,
+        thirteenth_final_date: thirteenthFinalDate || undefined,
+        vt_discount_val: Number(vtDiscountVal) || 0,
+        vt_discount_pct: Number(vtDiscountPct) || 0,
+        vt_operator: vtOperator || undefined,
         vacation_days: Number(vacationDays) || 0,
         vacation_start_date: vacationStartDate || undefined,
         vacation_end_date: vacationEndDate || undefined,
         vacation_pay: Number(vacationPay) || 0,
         vacation_one_third: Number(vacationOneThird) || 0,
+        vacation_is_collective: vacationIsCollective,
+        vacation_acquisitive_period: vacationAcquisitivePeriod || undefined,
+        vacation_concessive_period: vacationConcessivePeriod || undefined,
+        vacation_abono_pecuniario: Number(vacationAbonoPecuniario) || 0,
         calculation_details: calculatedPayroll,
       })
 
@@ -2161,11 +2271,21 @@ export default function Vendedores() {
           <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0">
-                <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] truncate uppercase">
-                  {editingCollaborator ? editingCollaborator.name : 'NOVO COLABORADOR'}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-                  {editingCollaborator?.role || 'FICHA DO COLABORADOR · RECURSOS HUMANOS & DP'}
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold break-words">
+                    {name
+                      ? name.toUpperCase()
+                      : editingCollaborator
+                        ? editingCollaborator.name.toUpperCase()
+                        : 'NOVO COLABORADOR'}
+                  </DialogTitle>
+                </div>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase mt-0.5">
+                  {(
+                    role ||
+                    editingCollaborator?.role ||
+                    'FICHA DO COLABORADOR · RECURSOS HUMANOS & DP'
+                  ).toUpperCase()}
                 </DialogDescription>
               </div>
 
@@ -3303,16 +3423,303 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                {/* BLOCO: VALE (ADIANTAMENTO SALARIAL) E FÉRIAS (+1/3 CONSTITUCIONAL) */}
+                {/* BLOCO: VALE TRANSPORTE (CLT MÁX 6% DO SALÁRIO BASE + OPERADORAS) */}
+                <div className="p-3.5 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#EDF4E9]">
+                    <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                      <Bus className="h-4 w-4 text-[#5B8C51]" />
+                      VALE TRANSPORTE (CLT — MÁX 6% DO SALÁRIO BASE)
+                    </span>
+                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                      DESCONTO LEGAL CLT
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* PERCENTUAL DE DESCONTO VT */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVtPct"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          DESCONTO (%)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVtDiscountPct(6)
+                            setAutoCalcVt(true)
+                          }}
+                          className="text-[10px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                          title="APLICAR 6% PADRÃO CLT"
+                        >
+                          6% CLT
+                        </button>
+                      </div>
+                      <Input
+                        id="abaVtPct"
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={6}
+                        placeholder="6.0"
+                        value={vtDiscountPct}
+                        onChange={(e) => {
+                          setVtDiscountPct(e.target.value)
+                          setAutoCalcVt(true)
+                        }}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        LIMITE MÁXIMO LEGAL DE 6% DO SALÁRIO BASE.
+                      </p>
+                    </div>
+
+                    {/* VALOR R$ DE DESCONTO VT */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVtVal"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          VALOR DESCONTO (R$)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setAutoCalcVt(!autoCalcVt)}
+                          className="text-[10px] text-gray-500 hover:text-gray-800 underline uppercase"
+                        >
+                          {autoCalcVt ? 'MANUAL' : 'AUTO (6%)'}
+                        </button>
+                      </div>
+                      <Input
+                        id="abaVtVal"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={vtDiscountVal}
+                        disabled={autoCalcVt}
+                        onChange={(e) => {
+                          setVtDiscountVal(e.target.value)
+                          setAutoCalcVt(false)
+                        }}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#22301E]"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        RUBRICA DE DESCONTO VT NO HOLERITE.
+                      </p>
+                    </div>
+
+                    {/* OPERADORA VT (EXEMPLOS: JAÉ, MOBI, FETRANSPOR) */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVtOperator"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          OPERADORA / CARTÃO VT
+                        </Label>
+                        <div className="flex items-center gap-1 text-[10px] text-[#6E7A68]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const curr = vtOperator ? vtOperator + ' + JAÉ' : 'JAÉ'
+                              setVtOperator(curr)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            +JAÉ
+                          </button>
+                          <span>/</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const curr = vtOperator ? vtOperator + ' + MOBI' : 'MOBI'
+                              setVtOperator(curr)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            +MOBI
+                          </button>
+                          <span>/</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const curr = vtOperator ? vtOperator + ' + FETRANSPOR' : 'FETRANSPOR'
+                              setVtOperator(curr)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            +FETRANSPOR
+                          </button>
+                        </div>
+                      </div>
+                      <Input
+                        id="abaVtOperator"
+                        type="text"
+                        placeholder="EX: JAÉ + MOBI + FETRANSPOR"
+                        value={vtOperator}
+                        onChange={(e) => setVtOperator(e.target.value.toUpperCase())}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        CONCESSIONÁRIAS OU CARTÕES DE TRANSPORTE UTILIZADOS.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BLOCO: 13º SALÁRIO (ADIANTAMENTO 50% ISENTO DE INSS E 2ª PARCELA/INTEGRAL COM DATA DE PAGAMENTO) */}
+                <div className="p-3.5 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#EDF4E9]">
+                    <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                      <Gift className="h-4 w-4 text-[#5B8C51]" />
+                      13º SALÁRIO — ADIANTAMENTO (1ª PARCELA 50%) & 2ª PARCELA / INTEGRAL
+                    </span>
+                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                      CLT — LEI 4.749/1965
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* ADIANTAMENTO 13º (50% 1ª PARCELA) */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="aba13Adiantamento"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          ADIANTAMENTO 13º (R$)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sal = Number(agreedSalary) || 0
+                            const half = Math.round((sal / 2) * 100) / 100
+                            setThirteenthFirstHalf(half)
+                          }}
+                          className="text-[10px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                          title="CALCULAR 50% DO SALÁRIO"
+                        >
+                          50% SALÁRIO
+                        </button>
+                      </div>
+                      <Input
+                        id="aba13Adiantamento"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={thirteenthFirstHalf}
+                        onChange={(e) => setThirteenthFirstHalf(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#2D5A27]"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        1ª PARCELA (ATÉ 30/NOV) — ISENTA DE INSS.
+                      </p>
+                    </div>
+
+                    {/* DATA DE PAGAMENTO DO ADIANTAMENTO 13º */}
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="aba13AdiantamentoData"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        DATA PAGTO ADIANTAMENTO 13º
+                      </Label>
+                      <Input
+                        id="aba13AdiantamentoData"
+                        type="date"
+                        value={thirteenthAdvanceDate}
+                        onChange={(e) => setThirteenthAdvanceDate(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        DATA EFETIVA DO DEPÓSITO DA 1ª PARCELA.
+                      </p>
+                    </div>
+
+                    {/* 13º SALÁRIO (2ª PARCELA / INTEGRAL) */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="aba13Final"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          13º SALÁRIO (R$)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sal = Number(agreedSalary) || 0
+                            setThirteenthFinalPay(sal)
+                          }}
+                          className="text-[10px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                          title="CALCULAR SALÁRIO INTEGRAL"
+                        >
+                          100% SALÁRIO
+                        </button>
+                      </div>
+                      <Input
+                        id="aba13Final"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={thirteenthFinalPay}
+                        onChange={(e) => setThirteenthFinalPay(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#2D5A27]"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        2ª PARCELA OU VALOR INTEGRAL (ATÉ 20/DEZ).
+                      </p>
+                    </div>
+
+                    {/* DATA DE PAGAMENTO DO 13º SALÁRIO */}
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="aba13FinalData"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        DATA PAGAMENTO 13º SALÁRIO
+                      </Label>
+                      <Input
+                        id="aba13FinalData"
+                        type="date"
+                        value={thirteenthFinalDate}
+                        onChange={(e) => setThirteenthFinalDate(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        DATA EFETIVA DO DEPÓSITO DO 13º SALÁRIO.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BLOCO: VALE (ADIANTAMENTO SALARIAL) E FÉRIAS / FÉRIAS COLETIVAS (+1/3 CONSTITUCIONAL) */}
                 <div className="p-3.5 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#EDF4E9]">
                     <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
                       <DollarSign className="h-4 w-4 text-[#5B8C51]" />
-                      VALE (ADIANTAMENTO) & FÉRIAS (+1/3 CONSTITUCIONAL)
+                      VALE (ADIANTAMENTO QUINZENAL) & FÉRIAS INDIVIDUAIS / COLETIVAS (CLT)
                     </span>
-                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
-                      INTEGRAÇÃO CLT DIRETA
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-[#2D5A27] cursor-pointer uppercase">
+                        <input
+                          type="checkbox"
+                          checked={vacationIsCollective}
+                          onChange={(e) => setVacationIsCollective(e.target.checked)}
+                          className="rounded border-[#BCD4B4] text-[#5B8C51] focus:ring-[#5B8C51]"
+                        />
+                        <span>FÉRIAS COLETIVAS CLT</span>
+                      </label>
+                      <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                        INTEGRAÇÃO CLT DIRETA
+                      </span>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -3361,7 +3768,7 @@ export default function Vendedores() {
                           htmlFor="abaVacationDays"
                           className="text-xs font-bold text-[#22301E] uppercase"
                         >
-                          DIAS DE FÉRIAS
+                          DIAS DE FÉRIAS {vacationIsCollective ? '(COLETIVAS)' : ''}
                         </Label>
                         <div className="flex items-center gap-1 text-[10px] text-[#6E7A68]">
                           <button
@@ -3387,9 +3794,20 @@ export default function Vendedores() {
                           <button
                             type="button"
                             onClick={() => {
+                              setVacationDays(15)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            15D
+                          </button>
+                          <span>/</span>
+                          <button
+                            type="button"
+                            onClick={() => {
                               setVacationDays(0)
                               setVacationPay(0)
                               setVacationOneThird(0)
+                              setVacationAbonoPecuniario(0)
                             }}
                             className="font-bold text-gray-500 hover:underline uppercase"
                           >
@@ -3407,7 +3825,9 @@ export default function Vendedores() {
                         className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold"
                       />
                       <p className="text-[10px] text-[#6E7A68] uppercase">
-                        QUANTIDADE DE DIAS DE GOZO NA COMPETÊNCIA.
+                        {vacationIsCollective
+                          ? 'DIAS DE GOZO COLETIVO CONFORME ART. 139 DA CLT (MÍNIMO 10 DIAS).'
+                          : 'QUANTIDADE DE DIAS DE GOZO NA COMPETÊNCIA.'}
                       </p>
                     </div>
 
@@ -3465,7 +3885,87 @@ export default function Vendedores() {
                     </div>
                   </div>
 
-                  {/* PROVENTOS CALCULADOS DE FÉRIAS (+1/3) */}
+                  {/* CAMPOS COMPLEMENTARES DE FÉRIAS COLETIVAS (CLT: PERÍODO AQUISITIVO, CONCESSIVO E ABONO) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="abaVacationAquisitivo"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        PERÍODO AQUISITIVO (CLT)
+                      </Label>
+                      <Input
+                        id="abaVacationAquisitivo"
+                        type="text"
+                        placeholder="EX: 01/2024 A 12/2024"
+                        value={vacationAcquisitivePeriod}
+                        onChange={(e) => setVacationAcquisitivePeriod(e.target.value.toUpperCase())}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        PERÍODO DE 12 MESES TRABALHADOS.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="abaVacationConcessivo"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        PERÍODO CONCESSIVO (CLT)
+                      </Label>
+                      <Input
+                        id="abaVacationConcessivo"
+                        type="text"
+                        placeholder="EX: ATÉ 12/2025"
+                        value={vacationConcessivePeriod}
+                        onChange={(e) => setVacationConcessivePeriod(e.target.value.toUpperCase())}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        PRAZO MÁXIMO LEGAL PARA CONCESSÃO.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVacationAbono"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          ABONO PECUNIÁRIO (VENDA 1/3 R$)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sal = Number(agreedSalary) || 0
+                            // 10 dias de salário (1/3)
+                            const abonoVal = Math.round((sal / 30) * 10 * 100) / 100
+                            setVacationAbonoPecuniario(abonoVal)
+                          }}
+                          className="text-[10px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                          title="CALCULAR 10 DIAS (1/3 CLT)"
+                        >
+                          10 DIAS (1/3)
+                        </button>
+                      </div>
+                      <Input
+                        id="abaVacationAbono"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={vacationAbonoPecuniario}
+                        onChange={(e) => setVacationAbonoPecuniario(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        CONVERSÃO DE ATÉ 1/3 DO PERÍODO EM PECÚNIA (ART. 143 CLT).
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* PROVENTOS CALCULADOS DE FÉRIAS (+1/3 CONSTITUCIONAL E ABONO) */}
                   {Number(vacationDays) > 0 && (
                     <div className="p-3 bg-[#F7FAF5] rounded-xl border border-[#BCD4B4] grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-0.5">
@@ -3500,11 +4000,13 @@ export default function Vendedores() {
 
                       <div className="space-y-0.5 flex flex-col justify-center">
                         <span className="text-[10px] font-bold text-[#2D5A27] uppercase block">
-                          TOTAL BRUTO DE FÉRIAS (+1/3)
+                          TOTAL BRUTO DE FÉRIAS (+1/3 + ABONO)
                         </span>
                         <span className="text-sm font-mono font-bold text-[#22301E]">
                           {formatCurrencyBRL(
-                            (Number(vacationPay) || 0) + (Number(vacationOneThird) || 0),
+                            (Number(vacationPay) || 0) +
+                              (Number(vacationOneThird) || 0) +
+                              (Number(vacationAbonoPecuniario) || 0),
                           )}
                         </span>
                         <button

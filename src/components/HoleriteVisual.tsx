@@ -191,9 +191,19 @@ export function HoleriteVisual({
   if (calculation.thirteenthFirstHalf > 0) {
     items.push({
       code: '060',
-      description: '1ª Parcela 13º Salário (50%)',
+      description: `Adiantamento 13º Salário (50% 1ª Parcela)${calculation.thirteenthAdvanceDate ? ` [PG: ${calculation.thirteenthAdvanceDate}]` : ''}`,
       reference: '50% 13º',
       earnings: calculation.thirteenthFirstHalf,
+      discounts: null,
+    })
+  }
+
+  if ((calculation.thirteenthFinalPay || 0) > 0) {
+    items.push({
+      code: '061',
+      description: `13º Salário (2ª Parcela / Integral)${calculation.thirteenthFinalDate ? ` [PG: ${calculation.thirteenthFinalDate}]` : ''}`,
+      reference: '13º Sal.',
+      earnings: calculation.thirteenthFinalPay || 0,
       discounts: null,
     })
   }
@@ -201,7 +211,7 @@ export function HoleriteVisual({
   if (calculation.vacationPay > 0) {
     items.push({
       code: '070',
-      description: 'Férias Gozadas no Mês',
+      description: `Férias ${calculation.vacationIsCollective ? 'Coletivas ' : ''}Gozadas no Mês`,
       reference: 'Férias',
       earnings: calculation.vacationPay,
       discounts: null,
@@ -218,6 +228,26 @@ export function HoleriteVisual({
     })
   }
 
+  if ((calculation.vacationAbonoPecuniario || 0) > 0) {
+    items.push({
+      code: '072',
+      description: 'Abono Pecuniário de Férias (Art. 143 CLT)',
+      reference: 'Abono 1/3',
+      earnings: calculation.vacationAbonoPecuniario || 0,
+      discounts: null,
+    })
+  }
+
+  if ((calculation.vtDiscountValue || 0) > 0) {
+    items.push({
+      code: '215',
+      description: `Vale Transporte (${calculation.vtDiscountPct || 6}%)${calculation.vtOperator ? ` [${calculation.vtOperator.toUpperCase()}]` : ''}`,
+      reference: `${calculation.vtDiscountPct || 6}% VT`,
+      earnings: null,
+      discounts: calculation.vtDiscountValue || 0,
+    })
+  }
+
   if (calculation.otherDiscounts > 0) {
     items.push({
       code: '299',
@@ -227,6 +257,171 @@ export function HoleriteVisual({
       discounts: calculation.otherDiscounts,
     })
   }
+
+  // Render de uma via do recibo do holerite (para permitir 2 recibos por folha A4 na impressão)
+  const renderReceiptContent = (receiptTitle: string) => (
+    <div className="holerite-receipt bg-white border border-gray-400 rounded-lg p-3 text-gray-900 font-sans shadow-none text-[10px] space-y-2">
+      {/* Topo do Recibo com identificação da empresa e via */}
+      <div className="flex items-center justify-between border-b pb-1.5 border-gray-300">
+        <div>
+          <span className="font-bold text-xs text-[#22301E] tracking-tight block">MRT BUSMAR METALÚRGICA LTDA</span>
+          <span className="text-[9px] text-gray-500 font-mono">RECIBO DE PAGAMENTO DE SALÁRIO · CLT 2025</span>
+        </div>
+        <div className="text-right">
+          <span className="inline-block px-2 py-0.5 bg-gray-100 border border-gray-300 rounded font-bold text-[9px] uppercase tracking-wider text-gray-800">
+            {receiptTitle}
+          </span>
+          <p className="text-[9.5px] font-semibold text-gray-700 mt-0.5">
+            COMPETÊNCIA: <strong className="text-black">{competenceDisplay}</strong>
+          </p>
+        </div>
+      </div>
+
+      {/* Dados do Empregado */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 py-1.5 border-b border-gray-200 text-[9.5px]">
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">COLABORADOR</span>
+          <strong className="text-gray-900 truncate block">{collaborator.name}</strong>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">CARGO / FUNÇÃO</span>
+          <span className="truncate block">{collaborator.role || 'NÃO ESPECIFICADO'}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">CPF</span>
+          <span className="font-mono">{collaborator.cpf ? formatCpf(collaborator.cpf) : '-'}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">CTPS / SÉRIE</span>
+          <span>{collaborator.ctps_number || 'ESOCIAL'}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">DEPARTAMENTO</span>
+          <span>{collaborator.expand?.department?.name || 'GERAL'}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">ADMISSÃO</span>
+          <span>
+            {collaborator.admission_date
+              ? new Date(collaborator.admission_date).toLocaleDateString('pt-BR')
+              : '-'}
+          </span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">CATEGORIA</span>
+          <span className="truncate block font-semibold">{collaborator.category_name || 'INDUSTRIAL CLT'}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase text-[8px] font-bold">CARGA HORÁRIA</span>
+          <span className="truncate block font-semibold">{calculation.weeklyHours}H SEM / {calculation.monthlyHours}H MÊS</span>
+        </div>
+      </div>
+
+      {/* Tabela de Lançamentos */}
+      <div>
+        <table className="w-full text-left text-[9.5px] border-collapse">
+          <thead>
+            <tr className="border-b border-gray-400 text-[8.5px] uppercase font-bold text-gray-700 bg-gray-50">
+              <th className="py-1 px-1.5 w-10">CÓD.</th>
+              <th className="py-1 px-1.5">DESCRIÇÃO</th>
+              <th className="py-1 px-1.5 text-center w-20">REF.</th>
+              <th className="py-1 px-1.5 text-right w-24">PROVENTOS</th>
+              <th className="py-1 px-1.5 text-right w-24">DESCONTOS</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {items.map((item, idx) => (
+              <tr key={idx} className="hover:bg-gray-50">
+                <td className="py-0.5 px-1.5 font-mono text-gray-500 text-[8.5px]">{item.code}</td>
+                <td className="py-0.5 px-1.5 font-medium text-gray-900">{item.description}</td>
+                <td className="py-0.5 px-1.5 text-center text-gray-600 text-[8.5px]">{item.reference}</td>
+                <td className="py-0.5 px-1.5 text-right font-mono font-medium text-gray-900">
+                  {item.earnings !== null ? formatCurrencyBRL(item.earnings) : ''}
+                </td>
+                <td className="py-0.5 px-1.5 text-right font-mono font-medium text-red-700">
+                  {item.discounts !== null ? formatCurrencyBRL(item.discounts) : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Totais do Recibo */}
+      <div className="grid grid-cols-3 gap-1.5 text-center pt-1 border-t border-gray-300">
+        <div className="p-1 bg-gray-50 border border-gray-200 rounded">
+          <span className="text-[8px] font-bold text-gray-600 uppercase block">TOTAL PROVENTOS</span>
+          <span className="text-xs font-bold font-mono text-emerald-800">{formatCurrencyBRL(calculation.totalGrossEarnings)}</span>
+        </div>
+        <div className="p-1 bg-gray-50 border border-gray-200 rounded">
+          <span className="text-[8px] font-bold text-gray-600 uppercase block">TOTAL DESCONTOS</span>
+          <span className="text-xs font-bold font-mono text-red-700">{formatCurrencyBRL(calculation.totalDiscounts)}</span>
+        </div>
+        <div className="p-1 bg-emerald-50 border border-emerald-400 rounded">
+          <span className="text-[8px] font-bold text-emerald-900 uppercase block">LÍQUIDO A RECEBER</span>
+          <span className="text-xs font-extrabold font-mono text-emerald-900">{formatCurrencyBRL(calculation.netSalary)}</span>
+        </div>
+      </div>
+
+      {/* Bases fiscais */}
+      <div className="grid grid-cols-5 gap-1 border border-gray-200 bg-gray-50 p-1 text-[8px] rounded text-center">
+        <div>
+          <span className="text-gray-500 block uppercase font-bold text-[7.5px]">SALÁRIO BASE</span>
+          <span className="font-mono font-semibold">{formatCurrencyBRL(calculation.baseSalary)}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase font-bold text-[7.5px]">BASE INSS</span>
+          <span className="font-mono font-semibold">{formatCurrencyBRL(calculation.fgtsBase)}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase font-bold text-[7.5px]">BASE FGTS</span>
+          <span className="font-mono font-semibold">{formatCurrencyBRL(calculation.fgtsBase)}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase font-bold text-[7.5px]">FGTS DO MÊS</span>
+          <span className="font-mono font-semibold text-blue-900">{formatCurrencyBRL(calculation.fgtsValue)}</span>
+        </div>
+        <div>
+          <span className="text-gray-500 block uppercase font-bold text-[7.5px]">BASE IRRF</span>
+          <span className="font-mono font-semibold">{formatCurrencyBRL(calculation.irrfDetails.baseIrrf)}</span>
+        </div>
+      </div>
+
+      {/* Observações CLT */}
+      {(calculation.vacationIsCollective ||
+        calculation.vacationAcquisitivePeriod ||
+        calculation.vacationConcessivePeriod ||
+        calculation.thirteenthAdvanceDate ||
+        calculation.thirteenthFinalDate ||
+        calculation.vtOperator) && (
+        <div className="p-1 bg-gray-50 border border-gray-200 rounded text-[8px] text-gray-700 uppercase space-y-0.5">
+          <span className="font-bold text-[#22301E] block">OBSERVAÇÕES CLT:</span>
+          {calculation.vacationIsCollective && <div>• FÉRIAS COLETIVAS (ART. 139 CLT).</div>}
+          {calculation.vacationAcquisitivePeriod && <div>• AQUISITIVO: {calculation.vacationAcquisitivePeriod}</div>}
+          {calculation.vacationConcessivePeriod && <div>• CONCESSIVO: {calculation.vacationConcessivePeriod}</div>}
+          {calculation.vtOperator && <div>• VT OPERADORA(S): {calculation.vtOperator.toUpperCase()} (DESCONTO MÁX. 6%).</div>}
+          {calculation.thirteenthAdvanceDate && <div>• ADIANT. 13º PAGO EM {calculation.thirteenthAdvanceDate}.</div>}
+          {calculation.thirteenthFinalDate && <div>• 13º SALÁRIO PAGO EM {calculation.thirteenthFinalDate}.</div>}
+        </div>
+      )}
+
+      {/* Canhoto de Quitação */}
+      <div className="border-t border-dashed border-gray-400 pt-1 text-[8.5px] text-gray-600">
+        <p className="italic text-[8px]">
+          DECLARO TER RECEBIDO A IMPORTÂNCIA LÍQUIDA DESTE RECIBO, NADA MAIS TENDO A RECLAMAR.
+        </p>
+        <div className="flex items-end justify-between gap-4 mt-2">
+          <div>
+            <p className="text-[8px] font-mono">DATA: _____/_____/_________</p>
+          </div>
+          <div className="text-center w-52 border-t border-gray-800 pt-0.5">
+            <p className="text-[8.5px] font-semibold text-gray-800">{collaborator.name}</p>
+            <p className="text-[7.5px] uppercase text-gray-500 font-bold">ASSINATURA DO COLABORADOR</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 
   return (
     <div className="space-y-4">
@@ -246,27 +441,45 @@ export function HoleriteVisual({
         </Button>
       </div>
 
-      {/* Recibo / Holerite Imprimível */}
+      {/* Recibo / Holerite Imprimível (2 Vias por folha A4 na impressão, sem cabeçalho institucional grande) */}
       <div
         ref={printRef}
-        className="bg-white border-2 border-gray-400 rounded-xl p-5 sm:p-6 text-gray-900 font-sans shadow-xs print:m-0 print:p-4 print:border-black print:shadow-none"
+        className="bg-white border-2 border-gray-400 rounded-xl p-4 sm:p-5 text-gray-900 font-sans shadow-xs print:m-0 print:p-2 print:border-none print:shadow-none space-y-3"
         style={{ maxWidth: '820px', margin: '0 auto' }}
       >
-        {/* Cabeçalho Oficial com Logo MRT Busmar */}
-        <ReportHeaderLogo
-          title="Recibo de Pagamento de Salário"
-          subtitle="Holerite Oficial CLT"
-          rightInfo={
-            <div>
-              <span className="inline-block px-2.5 py-1 bg-gray-100 border border-gray-300 rounded font-bold text-xs uppercase tracking-wider text-gray-800">
-                Recibo de Pagamento a Empregado
-              </span>
-              <p className="text-[11px] font-semibold text-gray-700 mt-0.5">
-                Competência: <strong className="text-black">{competenceDisplay}</strong>
-              </p>
-            </div>
-          }
-        />
+        {/* Na visualização em tela, mostra o cabeçalho completo institucional */}
+        <div className="print:hidden">
+          <ReportHeaderLogo
+            title="Recibo de Pagamento de Salário"
+            subtitle="Holerite Oficial CLT"
+            rightInfo={
+              <div>
+                <span className="inline-block px-2.5 py-1 bg-gray-100 border border-gray-300 rounded font-bold text-xs uppercase tracking-wider text-gray-800">
+                  Recibo de Pagamento a Empregado
+                </span>
+                <p className="text-[11px] font-semibold text-gray-700 mt-0.5">
+                  Competência: <strong className="text-black">{competenceDisplay}</strong>
+                </p>
+              </div>
+            }
+          />
+        </div>
+
+        {/* 1ª VIA (EMPREGADO) */}
+        <div className="print-avoid-break">
+          {renderReceiptContent('1ª VIA — COLABORADOR')}
+        </div>
+
+        {/* Linha pontilhada divisória de corte entre as 2 vias no A4 */}
+        <div className="hidden print:flex items-center justify-center my-2 text-[8px] text-gray-500 uppercase tracking-widest border-t-2 border-dashed border-gray-400 pt-1">
+          ✂ CORTE AQUI — MRT BUSMAR METALÚRGICA LTDA ✂
+        </div>
+
+        {/* 2ª VIA (EMPREGADOR / ARQUIVO RH) — emitida na mesma folha A4 na impressão */}
+        <div className="hidden print:block print-avoid-break">
+          {renderReceiptContent('2ª VIA — EMPRESA / ARQUIVO RH')}
+        </div>
+      </div>
 
         {/* Dados do Empregado */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-3 border-b border-gray-300 text-[11px]">
@@ -439,13 +652,43 @@ export function HoleriteVisual({
           </div>
         </div>
 
+        {/* Informações Complementares (CLT Férias Coletivas, Prazos e Operadora VT) */}
+        {(calculation.vacationIsCollective ||
+          calculation.vacationAcquisitivePeriod ||
+          calculation.vacationConcessivePeriod ||
+          calculation.thirteenthAdvanceDate ||
+          calculation.thirteenthFinalDate ||
+          calculation.vtOperator) && (
+          <div className="mt-3 p-2 bg-gray-50 border border-gray-300 rounded text-[9.5px] text-gray-700 uppercase space-y-0.5">
+            <span className="font-bold text-[#22301E] block">INFORMAÇÕES COMPLEMENTARES / OBSERVAÇÕES CLT:</span>
+            {calculation.vacationIsCollective && (
+              <div>• FÉRIAS COLETIVAS (ART. 139 CLT) CONFORME COMUNICAÇÃO OFICIAL.</div>
+            )}
+            {calculation.vacationAcquisitivePeriod && (
+              <div>• PERÍODO AQUISITIVO DE FÉRIAS: {calculation.vacationAcquisitivePeriod}</div>
+            )}
+            {calculation.vacationConcessivePeriod && (
+              <div>• PERÍODO CONCESSIVO: {calculation.vacationConcessivePeriod}</div>
+            )}
+            {calculation.vtOperator && (
+              <div>• VALE TRANSPORTE: OPERADORA(S) {calculation.vtOperator.toUpperCase()} (DESCONTO MÁXIMO LEGAL DE 6%).</div>
+            )}
+            {calculation.thirteenthAdvanceDate && (
+              <div>• ADIANTAMENTO 13º SALÁRIO (1ª PARCELA): PAGO EM {calculation.thirteenthAdvanceDate}.</div>
+            )}
+            {calculation.thirteenthFinalDate && (
+              <div>• 13º SALÁRIO (2ª PARCELA / INTEGRAL): PAGO EM {calculation.thirteenthFinalDate}.</div>
+            )}
+          </div>
+        )}
+
         {/* Canhoto de Quitação */}
-        <div className="border-t border-dashed border-gray-400 mt-6 pt-4 text-[10px] text-gray-600">
+        <div className="border-t border-dashed border-gray-400 mt-5 pt-3 text-[10px] text-gray-600">
           <p className="italic">
             DECLARO TER RECEBIDO A IMPORTÂNCIA LÍQUIDA DISCRIMINADA NESTE RECIBO, NADA MAIS TENDO A
             RECLAMAR QUANTO À RESPECTIVA COMPETÊNCIA.
           </p>
-          <div className="flex flex-col sm:flex-row items-end justify-between gap-6 mt-6 pt-2">
+          <div className="flex flex-col sm:flex-row items-end justify-between gap-6 mt-4 pt-2">
             <div>
               <p>____/____/________</p>
               <p className="text-[9px] uppercase text-gray-500 font-bold">Data</p>

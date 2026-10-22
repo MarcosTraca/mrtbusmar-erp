@@ -351,15 +351,16 @@
   }
 
   /* Cabeçalho institucional dos relatórios: primeiro bloco no fluxo,
-     estático, no topo da 1ª folha, sem quebra entre cabeçalho e conteúdo */
+     estático, no topo da folha A4, sem quebra interna e sem empurrar para o rodapé */
   .report-print-header {
     position: static !important;
     display: block !important;
     margin-top: 0 !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
-    break-after: avoid;
-    page-break-after: avoid;
+    padding-top: 0 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
   }
 
   /* Raiz do relatório impresso ocupa toda a largura da folha em fluxo normal */
@@ -371,6 +372,46 @@
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
+  }
+
+  /* ==========================================================================
+     PAGINAÇÃO A4 PRECISA E SEM QUEBRAS NO MEIO DE ELEMENTOS
+     - Evita cortes de tabelas, seções de ficha, linhas e canhotos de recibos.
+     - Cabeçalhos de tabelas repetem ou se mantêm no início de novas folhas.
+     - Holerite com 2 recibos por folha A4 sem quebra entre as metades.
+     ========================================================================== */
+  .print-page-break-before {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .print-page-break-after {
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .print-avoid-break,
+  .print-avoid-break-inside,
+  tr,
+  tbody tr,
+  .report-section,
+  .holerite-receipt,
+  .holerite-via,
+  .ficha-bloco {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }
 
