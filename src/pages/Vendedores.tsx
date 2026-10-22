@@ -735,11 +735,11 @@ export default function Vendedores() {
       if (!clientObj) continue
       try {
         await migrateClientSeller(
-          clientObj,
+          clientObj.id,
           targetSeller.id,
           targetSeller.name,
-          migrationReason.trim().toUpperCase() || 'MIGRAÇÃO DE CARTEIRA DE VENDEDOR',
           user?.name || user?.email || 'SISTEMA',
+          migrationReason.trim().toUpperCase() || 'MIGRAÇÃO DE CARTEIRA DE VENDEDOR',
         )
         successCount++
       } catch (err) {
