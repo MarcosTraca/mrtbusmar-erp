@@ -438,7 +438,7 @@ export default function Movimentacoes() {
 
       {/* Modal de Confirmação de Exclusão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-md p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />

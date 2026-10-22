@@ -362,34 +362,36 @@ export default function Clientes() {
                   className="p-4 hover:bg-[#F9FCF8] transition-colors cursor-pointer space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-semibold text-sm text-[#22301E] uppercase">
+                        <h3 className="font-semibold text-sm text-[#22301E] uppercase truncate max-w-full">
                           {client.name}
                         </h3>
                         {client.person_type && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase shrink-0">
                             {client.person_type}
                           </span>
                         )}
                         {client.client_origin === 'migrado' && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shrink-0">
                             <ArrowRightLeft className="h-2.5 w-2.5" />
                             MIGRADO
                           </span>
                         )}
                       </div>
                       {/* VENDEDOR EM DESTAQUE NO CARD MOBILE */}
-                      <div className="mt-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase">
-                          <UserCheck className="h-3 w-3 text-[#3F6B37]" />
-                          Vendedor:{' '}
-                          {client.expand?.seller?.name ||
-                            client.responsible_name ||
-                            'NÃO ATRIBUÍDO'}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase shrink-0">
+                          <UserCheck className="h-3 w-3 text-[#3F6B37] shrink-0" />
+                          <span className="truncate max-w-[190px]">
+                            Vendedor:{' '}
+                            {client.expand?.seller?.name ||
+                              client.responsible_name ||
+                              'NÃO ATRIBUÍDO'}
+                          </span>
                         </span>
                       </div>
-                      <p className="text-xs font-mono text-[#6E7A68]">
+                      <p className="text-xs font-mono text-[#6E7A68] truncate mt-0.5">
                         {client.cnpj
                           ? `CNPJ: ${client.cnpj}`
                           : client.cpf
@@ -398,11 +400,11 @@ export default function Clientes() {
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         {client.billing_released ? (
-                          <span className="text-[10px] font-semibold text-[#5B8C51]">
+                          <span className="text-[10px] font-semibold text-[#5B8C51] uppercase">
                             ✓ Liberado para faturamento
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-[#B85D19]">
+                          <span className="text-[10px] font-bold text-[#B85D19] uppercase">
                             • Somente à vista
                           </span>
                         )}
@@ -413,7 +415,7 @@ export default function Clientes() {
                               e.stopPropagation()
                               navigate(`/financeiro?client=${client.id}`)
                             }}
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2]"
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] uppercase"
                           >
                             <AlertTriangle className="h-2.5 w-2.5" />
                             Cliente em atraso
@@ -462,7 +464,7 @@ export default function Clientes() {
 
       {/* MODAL DE MIGRAÇÃO DE CLIENTE ENTRE VENDEDORES */}
       <Dialog open={migrationModalOpen} onOpenChange={setMigrationModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <div className="h-11 w-11 rounded-2xl bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A] flex items-center justify-center mb-1">
               <ArrowRightLeft className="h-5 w-5" />

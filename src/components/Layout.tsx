@@ -807,7 +807,7 @@ export default function Layout() {
                   !isOrdensListPage) ||
                   isPropostaFormPage) && (
                   <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
-                    <h2 className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate">
+                    <h2 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate max-w-[200px] sm:max-w-[340px] md:max-w-none">
                       {getPageTitle()}
                     </h2>
                     {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
@@ -1000,8 +1000,10 @@ export default function Layout() {
           </main>
 
           {/* Rodapé Institucional */}
-          <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.202</p>
+          <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-4 sm:px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+            <p className="break-words">
+              MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.219
+            </p>
           </footer>
         </div>
       </div>

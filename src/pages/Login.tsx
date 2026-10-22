@@ -434,8 +434,8 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-[#E8F2E4] via-[#F4F8F2] to-[#D6E8CF]">
-      <div className="w-full max-w-md bg-white rounded-[24px] shadow-[0_8px_30px_rgba(91,140,81,0.16)] border border-[#DCE8D6] p-8 sm:p-10 transition-all">
+    <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-4 bg-gradient-to-br from-[#E8F2E4] via-[#F4F8F2] to-[#D6E8CF]">
+      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-[24px] shadow-[0_8px_30px_rgba(91,140,81,0.16)] border border-[#DCE8D6] p-5 sm:p-8 md:p-10 transition-all">
         {/* Logo Minha Empresa com Fallback para Monograma MB */}
         <div className="flex flex-col items-center text-center mb-6">
           {(() => {
@@ -593,13 +593,13 @@ export default function Login() {
                 </p>
               )}
 
-              <div className="pt-2 border-t border-[#F5C2BC]/50 flex items-center justify-between">
+              <div className="pt-2 border-t border-[#F5C2BC]/50 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={handleManualResetAttempts}
                   className="inline-flex items-center gap-1 text-[11px] text-[#6E7A68] hover:text-[#22301E] underline"
                 >
-                  <RotateCcw className="h-3 w-3" />
+                  <RotateCcw className="h-3 w-3 shrink-0" />
                   Lembrei minha senha, tentar de novo
                 </button>
                 <Link
@@ -782,10 +782,10 @@ export default function Login() {
           <button
             type="button"
             onClick={fillDemoCredentials}
-            className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5B8C51] bg-[#EDF4E9] hover:bg-[#DCE8D6] px-3 py-1.5 rounded-full transition-colors"
+            className="mt-4 inline-flex max-w-full items-center justify-center gap-1.5 text-[11px] font-medium text-[#5B8C51] bg-[#EDF4E9] hover:bg-[#DCE8D6] px-3 py-1.5 rounded-full transition-colors text-center break-words"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Usar usuário de demonstração (marcostraca@icloud.com)
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>Usar usuário de demonstração (marcostraca@icloud.com)</span>
           </button>
         </div>
       </div>

@@ -805,11 +805,11 @@ export default function Painel() {
               )}
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between">
+            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629] flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
                 Registros integrados com atualização instantânea de estoque.
               </span>
-              <Link to="/movimentacoes/novo">
+              <Link to="/movimentacoes/novo" className="shrink-0">
                 <Button
                   variant="outline"
                   size="sm"

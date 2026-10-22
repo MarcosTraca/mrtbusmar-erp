@@ -1469,7 +1469,7 @@ export default function Financeiro() {
 
       {/* Modal Criar / Editar Lançamento */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
           <form onSubmit={handleSaveEntry} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
@@ -1903,7 +1903,7 @@ export default function Financeiro() {
 
       {/* Modal Envio de Anexo aos Cadastros do Cliente */}
       <Dialog open={sendAttachmentModalOpen} onOpenChange={setSendAttachmentModalOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
+        <DialogContent className="w-[95vw] sm:max-w-lg rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white flex items-center gap-2">
               <Send className="h-5 w-5 text-[#5B8C51]" />
@@ -2100,7 +2100,7 @@ export default function Financeiro() {
 
       {/* Modal Confirmar Exclusão com Regra de Permissão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A]">
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5" />

@@ -1715,22 +1715,22 @@ export default function Vendedores() {
                 className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between cursor-pointer hover:border-[#5B8C51]/60"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pb-3 border-b border-[#EDF4E9]">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
                         {collab.name.charAt(0).toUpperCase()}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-sm text-[#22301E] truncate uppercase">
                           {formatFirstAndLastName(collab.name)}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase shrink-0">
                             <Building2 className="h-2.5 w-2.5" />
-                            {deptName}
+                            <span className="truncate max-w-[120px]">{deptName}</span>
                           </span>
                           {collab.role && (
-                            <span className="text-[11px] text-[#6E7A68] truncate font-medium uppercase">
+                            <span className="text-[11px] text-[#6E7A68] truncate max-w-[140px] font-medium uppercase">
                               · {collab.role}
                             </span>
                           )}
@@ -1738,7 +1738,7 @@ export default function Vendedores() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                    <div className="flex items-center gap-1.5 flex-wrap sm:justify-end shrink-0 pl-14 sm:pl-0">
                       {(() => {
                         const status = getContractStatus(
                           collab.admission_date,
@@ -2018,7 +2018,7 @@ export default function Vendedores() {
       {/* MODAL PRINCIPAL: FICHA DO COLABORADOR ORGANIZADA EM ABAS (RH COMPLETO)    */}
       {/* ========================================================================= */}
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0">
@@ -2030,45 +2030,47 @@ export default function Vendedores() {
                 </DialogDescription>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                 {/* Botões de Ação do Cabeçalho da Ficha */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSheetOpen(false)}
-                  className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
-                  title="VOLTAR À LISTA SEM SALVAR"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>VOLTAR</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={saving}
-                  onClick={handleSaveCollaborator}
-                  className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
-                  title="SALVAR FICHA SEM SAIR DA TELA"
-                >
-                  <Save className="h-4 w-4" />
-                  <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
-                </Button>
-
-                {editingCollaborator && (
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setModalFichaImpressaoOpen(true)}
-                    className="h-9 px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
-                    title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
+                    onClick={() => setSheetOpen(false)}
+                    className="h-9 px-2.5 sm:px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1 uppercase"
+                    title="VOLTAR À LISTA SEM SALVAR"
                   >
-                    <Printer className="h-4 w-4" />
-                    <span className="hidden sm:inline">IMPRIMIR FICHA</span>
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>VOLTAR</span>
                   </Button>
-                )}
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saving}
+                    onClick={handleSaveCollaborator}
+                    className="h-9 px-3 sm:px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                    title="SALVAR FICHA SEM SAIR DA TELA"
+                  >
+                    <Save className="h-4 w-4" />
+                    <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
+                  </Button>
+
+                  {editingCollaborator && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setModalFichaImpressaoOpen(true)}
+                      className="h-9 px-2.5 sm:px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                      title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span className="hidden xs:inline sm:inline">IMPRIMIR FICHA</span>
+                    </Button>
+                  )}
+                </div>
 
                 {editingCollaborator &&
                   (() => {
@@ -2078,7 +2080,7 @@ export default function Vendedores() {
                     )
                     return (
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border uppercase tracking-wide ${status.className}`}
+                        className={`inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border uppercase tracking-wide shrink-0 ${status.className}`}
                         title="STATUS CONTRATUAL"
                       >
                         {status.label}
@@ -2090,8 +2092,8 @@ export default function Vendedores() {
           </DialogHeader>
 
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3">
-            <div className="overflow-x-auto pb-1 scrollbar-thin">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3 min-w-0">
+            <div className="overflow-x-auto pb-1.5 scrollbar-thin max-w-full">
               <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
@@ -4024,21 +4026,23 @@ export default function Vendedores() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <div className="flex items-center gap-1.5 flex-wrap sm:justify-end">
                     {(isAdmin || isFinance) && (
                       <Button
                         type="button"
                         size="sm"
                         onClick={handleOpenCopyScheduleModal}
-                        className="h-8 px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-xs"
+                        className="h-8 px-2.5 sm:px-3 rounded-xl bg-[#3F6B37] hover:bg-[#2D5A27] text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-xs shrink-0"
                         title="COPIAR HORÁRIOS DESTE COLABORADOR PARA OUTROS"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        <span>COPIAR PARA OUTROS COLABORADORES</span>
+                        <span className="truncate max-w-[200px] sm:max-w-none">
+                          COPIAR PARA OUTROS
+                        </span>
                       </Button>
                     )}
-                    <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-1 rounded-full border border-[#DCE8D6] uppercase">
-                      TOTAL SEMANAL: {totalWeeklyHoursFromSchedule}H
+                    <span className="text-[10.5px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2 py-0.5 rounded-full border border-[#DCE8D6] uppercase shrink-0">
+                      TOTAL: {totalWeeklyHoursFromSchedule}H
                     </span>
                     {(() => {
                       const diff =
@@ -4047,7 +4051,7 @@ export default function Vendedores() {
                       const isOver = diff > 0.05
                       return (
                         <span
-                          className={`text-[10.5px] font-bold px-2.5 py-1 rounded-full border uppercase ${
+                          className={`text-[10px] sm:text-[10.5px] font-bold px-2 py-0.5 rounded-full border uppercase shrink-0 ${
                             isExact
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                               : isOver
@@ -4055,9 +4059,9 @@ export default function Vendedores() {
                                 : 'bg-blue-50 text-blue-900 border-blue-300'
                           }`}
                         >
-                          CONVENÇÃO: {CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS (
+                          CONVENÇÃO {CONVENCAO_CARGA_HORARIA_SEMANAL}H (
                           {isExact
-                            ? 'CONFORME CONVENÇÃO'
+                            ? 'CONFORME'
                             : isOver
                               ? `SALDO +${diff.toFixed(1)}H`
                               : `FALTA ${Math.abs(diff).toFixed(1)}H`}
@@ -4065,7 +4069,7 @@ export default function Vendedores() {
                         </span>
                       )
                     })()}
-                    <span className="text-[10px] uppercase font-bold text-[#2D5A27] bg-white px-2.5 py-1 rounded-full border border-[#DCE8D6]">
+                    <span className="text-[9.5px] uppercase font-bold text-[#2D5A27] bg-white px-2 py-0.5 rounded-full border border-[#DCE8D6] shrink-0">
                       SEGURANÇA MRT
                     </span>
                   </div>
@@ -4271,10 +4275,10 @@ export default function Vendedores() {
 
                             {/* Campos de Horário de Trabalho e Almoço */}
                             {dayCfg.active ? (
-                              <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                                 {/* Jornada: Entrada e Saída */}
-                                <div className="flex items-center gap-1.5 bg-[#F7FAF5] px-2.5 py-1.5 rounded-lg border border-[#DCE8D6]">
-                                  <span className="text-[10.5px] font-semibold text-[#4A5545]">
+                                <div className="flex items-center gap-1 sm:gap-1.5 bg-[#F7FAF5] px-2 sm:px-2.5 py-1.5 rounded-lg border border-[#DCE8D6] flex-wrap">
+                                  <span className="text-[10px] sm:text-[10.5px] font-semibold text-[#4A5545]">
                                     Entrada:
                                   </span>
                                   <Input
@@ -4287,9 +4291,9 @@ export default function Vendedores() {
                                         [String(d.val)]: { ...dayCfg, start: val },
                                       }))
                                     }}
-                                    className="h-7 w-22 text-xs font-mono bg-white border-gray-300"
+                                    className="h-7 w-20 sm:w-22 text-xs font-mono bg-white border-gray-300 p-1 text-center"
                                   />
-                                  <span className="text-[10.5px] font-semibold text-[#4A5545] ml-1">
+                                  <span className="text-[10px] sm:text-[10.5px] font-semibold text-[#4A5545] ml-0.5 sm:ml-1">
                                     Saída:
                                   </span>
                                   <Input
@@ -4302,14 +4306,14 @@ export default function Vendedores() {
                                         [String(d.val)]: { ...dayCfg, end: val },
                                       }))
                                     }}
-                                    className="h-7 w-22 text-xs font-mono bg-white border-gray-300"
+                                    className="h-7 w-20 sm:w-22 text-xs font-mono bg-white border-gray-300 p-1 text-center"
                                   />
                                 </div>
 
                                 {/* Intervalo de Almoço */}
-                                <div className="flex items-center gap-1.5 bg-amber-50/50 px-2.5 py-1.5 rounded-lg border border-amber-200/70">
-                                  <Coffee className="h-3.5 w-3.5 text-amber-600" />
-                                  <span className="text-[10.5px] font-semibold text-amber-900">
+                                <div className="flex items-center gap-1 sm:gap-1.5 bg-amber-50/50 px-2 sm:px-2.5 py-1.5 rounded-lg border border-amber-200/70 flex-wrap">
+                                  <Coffee className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                  <span className="text-[10px] sm:text-[10.5px] font-semibold text-amber-900">
                                     Almoço:
                                   </span>
                                   <Input
@@ -4323,10 +4327,12 @@ export default function Vendedores() {
                                         [String(d.val)]: { ...dayCfg, lunch_start: val },
                                       }))
                                     }}
-                                    className="h-7 w-22 text-xs font-mono bg-white border-amber-300"
+                                    className="h-7 w-20 sm:w-22 text-xs font-mono bg-white border-amber-300 p-1 text-center"
                                     title="Início do intervalo de almoço"
                                   />
-                                  <span className="text-[10.5px] text-amber-700">até</span>
+                                  <span className="text-[10px] sm:text-[10.5px] text-amber-700">
+                                    até
+                                  </span>
                                   <Input
                                     type="time"
                                     value={dayCfg.lunch_end || '13:00'}
@@ -4338,15 +4344,15 @@ export default function Vendedores() {
                                         [String(d.val)]: { ...dayCfg, lunch_end: val },
                                       }))
                                     }}
-                                    className="h-7 w-22 text-xs font-mono bg-white border-amber-300"
+                                    className="h-7 w-20 sm:w-22 text-xs font-mono bg-white border-amber-300 p-1 text-center"
                                     title="Retorno do intervalo de almoço"
                                   />
                                 </div>
 
                                 {/* Total de horas calculadas */}
-                                <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-50 border border-gray-200">
-                                  <span className="text-[10px] uppercase font-semibold text-gray-500">
-                                    Líquido:
+                                <div className="flex items-center gap-1 px-2 py-1 rounded bg-gray-50 border border-gray-200 shrink-0">
+                                  <span className="text-[9.5px] uppercase font-semibold text-gray-500">
+                                    Líq:
                                   </span>
                                   <span className="text-xs font-bold text-[#2D5A27] font-mono">
                                     {workedHoursLabel}
@@ -4708,7 +4714,7 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO DE COMISSÕES (SINTÉTICO, ANALÍTICO E GRÁFICOS)           */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioComissaoOpen} onOpenChange={setModalRelatorioComissaoOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-[#3F6B37]" />
@@ -4740,7 +4746,7 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO (TODOS)                */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioFolhaOpen} onOpenChange={setModalRelatorioFolhaOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E]">
               Folha de Pagamento Consolidada — MRT Busmar
@@ -4774,7 +4780,7 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO GERAL DE BANCO DE HORAS E FREQUÊNCIA (TODOS)             */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioPontoGeralOpen} onOpenChange={setModalRelatorioPontoGeralOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E]">
               Relatório Consolidado de Banco de Horas
@@ -4805,7 +4811,7 @@ export default function Vendedores() {
 
       {/* Modal de Bloqueio / Desbloqueio Individual */}
       <Dialog open={blockModalOpen} onOpenChange={setBlockModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader>
             <div
               className={`h-11 w-11 rounded-2xl flex items-center justify-center mb-2 ${
@@ -4863,7 +4869,7 @@ export default function Vendedores() {
 
       {/* Modal de Exclusão */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-md p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
               EXCLUIR COLABORADOR?
@@ -4897,7 +4903,7 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO / IMPRESSÃO DE LISTA DE COLABORADORES                    */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioListaOpen} onOpenChange={setModalRelatorioListaOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
           <DialogHeader className="print:hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
@@ -4946,7 +4952,7 @@ export default function Vendedores() {
       {/* MODAL: COPIAR HORÁRIOS PARA OUTROS COLABORADORES                          */}
       {/* ========================================================================= */}
       <Dialog open={copyScheduleModalOpen} onOpenChange={setCopyScheduleModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] flex items-center justify-center shrink-0">
@@ -5124,7 +5130,7 @@ export default function Vendedores() {
       {/* MODAL: IMPRESSÃO DA FICHA COMPLETA DO COLABORADOR                        */}
       {/* ========================================================================= */}
       <Dialog open={modalFichaImpressaoOpen} onOpenChange={setModalFichaImpressaoOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
           <DialogHeader className="print:hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>

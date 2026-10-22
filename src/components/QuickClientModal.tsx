@@ -300,7 +300,7 @@ export function QuickClientModal({
         onOpenChange(next)
       }}
     >
-      <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[92vh] overflow-y-auto">
+      <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-lg max-h-[92vh] overflow-y-auto p-4 sm:p-6">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">

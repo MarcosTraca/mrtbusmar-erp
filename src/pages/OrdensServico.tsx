@@ -787,7 +787,7 @@ export default function OrdensServico() {
 
       {/* Modal Nova / Editar OS */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-2xl rounded-3xl border-[#DCE8D6] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] max-h-[90vh] overflow-y-auto p-4 sm:p-6">
           <form onSubmit={handleSaveOrder} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E]">
@@ -1061,7 +1061,7 @@ export default function OrdensServico() {
 
       {/* Modal Cancelamento da OS com validação de senha de gerente/administrador */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
-        <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="w-[95vw] sm:max-w-lg rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Ban className="h-5 w-5 text-[#C76A5A]" />
@@ -1175,7 +1175,7 @@ export default function OrdensServico() {
 
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5" />
