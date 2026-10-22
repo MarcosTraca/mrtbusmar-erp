@@ -1,0 +1,213 @@
+import pb from '@/lib/pocketbase/client'
+import type { RecordModel } from 'pocketbase'
+
+export interface TimeTrackingModel extends RecordModel {
+  seller: string
+  date: string // "YYYY-MM-DD"
+  entry_1?: string // "08:00"
+  exit_1?: string // "12:00"
+  entry_2?: string // "13:00"
+  exit_2?: string // "17:00"
+  entry_3?: string // hora extra entrada
+  exit_3?: string // hora extra saída
+  total_worked_minutes?: number
+  overtime_minutes?: number
+  delay_minutes?: number
+  is_day_off?: boolean
+  is_absent?: boolean
+  notes?: string
+  lunch_extended_min?: number
+  expand?: {
+    seller?: RecordModel
+  }
+}
+
+export interface OvertimeRequestModel extends RecordModel {
+  seller: string
+  requested_date: string // "YYYY-MM-DD"
+  requested_minutes: number // até 60 min
+  authorized_minutes?: number // até 60 min
+  reason?: string
+  status: 'pendente' | 'aprovada' | 'rejeitada'
+  approved_by_name?: string
+  approved_by_role?: string
+  decision_at?: string
+  decision_notes?: string
+  expand?: {
+    seller?: RecordModel
+  }
+}
+
+/**
+ * Converte "HH:MM" em minutos do dia.
+ */
+export function timeStringToMinutes(timeStr?: string): number | null {
+  if (!timeStr || !timeStr.includes(':')) return null
+  const [h, m] = timeStr.split(':').map(Number)
+  if (isNaN(h) || isNaN(m)) return null
+  return h * 60 + m
+}
+
+/**
+ * Converte minutos em formato "Xh YYm" ou "HH:MM".
+ */
+export function minutesToDisplay(minutes?: number | null): string {
+  if (minutes === null || minutes === undefined || isNaN(minutes)) return '0h 00m'
+  const isNegative = minutes < 0
+  const abs = Math.abs(minutes)
+  const h = Math.floor(abs / 60)
+  const m = abs % 60
+  return `${isNegative ? '-' : ''}${h}h ${String(m).padStart(2, '0')}m`
+}
+
+/**
+ * Calcula total trabalhado no dia a partir dos pares de horários.
+ */
+export function calculateDayWorkedMinutes(record: {
+  entry_1?: string
+  exit_1?: string
+  entry_2?: string
+  exit_2?: string
+  entry_3?: string
+  exit_3?: string
+}): number {
+  let total = 0
+
+  const p1_start = timeStringToMinutes(record.entry_1)
+  const p1_end = timeStringToMinutes(record.exit_1)
+  if (p1_start !== null && p1_end !== null && p1_end > p1_start) {
+    total += p1_end - p1_start
+  }
+
+  const p2_start = timeStringToMinutes(record.entry_2)
+  const p2_end = timeStringToMinutes(record.exit_2)
+  if (p2_start !== null && p2_end !== null && p2_end > p2_start) {
+    total += p2_end - p2_start
+  }
+
+  const p3_start = timeStringToMinutes(record.entry_3)
+  const p3_end = timeStringToMinutes(record.exit_3)
+  if (p3_start !== null && p3_end !== null && p3_end > p3_start) {
+    total += p3_end - p3_start
+  }
+
+  return total
+}
+
+export async function getTimeTrackingEntries(params: {
+  sellerId: string
+  startDate?: string // "YYYY-MM-01"
+  endDate?: string // "YYYY-MM-31"
+}): Promise<TimeTrackingModel[]> {
+  const filters: string[] = [`seller = "${params.sellerId}"`]
+  if (params.startDate) {
+    filters.push(`date >= "${params.startDate} 00:00:00"`)
+  }
+  if (params.endDate) {
+    filters.push(`date <= "${params.endDate} 23:59:59"`)
+  }
+
+  return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
+    filter: filters.join(' && '),
+    sort: 'date',
+  })
+}
+
+export async function getAllTimeTrackingForMonth(monthStr: string): Promise<TimeTrackingModel[]> {
+  // monthStr: "YYYY-MM"
+  const start = `${monthStr}-01 00:00:00`
+  const end = `${monthStr}-31 23:59:59`
+  return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
+    filter: `date >= "${start}" && date <= "${end}"`,
+    sort: 'date',
+    expand: 'seller,seller.department',
+  })
+}
+
+export async function upsertTimeTracking(
+  data: Partial<TimeTrackingModel> & { seller: string; date: string },
+): Promise<TimeTrackingModel> {
+  const dateStr = data.date.substring(0, 10)
+  const existing = await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
+    filter: `seller = "${data.seller}" && date ~ "${dateStr}"`,
+    limit: 1,
+  })
+
+  // Recalcula total de minutos se os campos foram passados
+  const totalWorked = calculateDayWorkedMinutes(data)
+  const payload = {
+    ...data,
+    total_worked_minutes: totalWorked,
+  }
+
+  if (existing.length > 0) {
+    return await pb.collection('time_tracking').update<TimeTrackingModel>(existing[0].id, payload)
+  }
+
+  return await pb.collection('time_tracking').create<TimeTrackingModel>(payload)
+}
+
+export async function deleteTimeTracking(id: string): Promise<boolean> {
+  return await pb.collection('time_tracking').delete(id)
+}
+
+// HORAS EXTRAS: Solicitação e Autorização (máx 60 min)
+export async function getOvertimeRequests(params?: {
+  sellerId?: string
+  status?: 'pendente' | 'aprovada' | 'rejeitada'
+  date?: string
+}): Promise<OvertimeRequestModel[]> {
+  const filters: string[] = []
+  if (params?.sellerId) {
+    filters.push(`seller = "${params.sellerId}"`)
+  }
+  if (params?.status) {
+    filters.push(`status = "${params.status}"`)
+  }
+  if (params?.date) {
+    filters.push(`requested_date ~ "${params.date}"`)
+  }
+
+  return await pb.collection('overtime_requests').getFullList<OvertimeRequestModel>({
+    filter: filters.length > 0 ? filters.join(' && ') : undefined,
+    sort: '-created',
+    expand: 'seller,seller.department',
+  })
+}
+
+export async function createOvertimeRequest(data: {
+  sellerId: string
+  date: string
+  minutes: number
+  reason?: string
+}): Promise<OvertimeRequestModel> {
+  const boundedMinutes = Math.min(60, Math.max(1, data.minutes))
+  return await pb.collection('overtime_requests').create<OvertimeRequestModel>({
+    seller: data.sellerId,
+    requested_date: data.date,
+    requested_minutes: boundedMinutes,
+    reason: data.reason || 'Necessidade operacional / continuidade de serviço',
+    status: 'pendente',
+  })
+}
+
+export async function decideOvertimeRequest(params: {
+  requestId: string
+  status: 'aprovada' | 'rejeitada'
+  authorizedMinutes?: number
+  approverName: string
+  approverRole?: string
+  decisionNotes?: string
+}): Promise<OvertimeRequestModel> {
+  const minutes =
+    params.status === 'aprovada' ? Math.min(60, Math.max(0, params.authorizedMinutes ?? 60)) : 0
+
+  return await pb.collection('overtime_requests').update<OvertimeRequestModel>(params.requestId, {
+    status: params.status,
+    authorized_minutes: minutes,
+    approved_by_name: params.approverName,
+    approved_by_role: params.approverRole || 'Gestor Autorizado',
+    decision_at: new Date().toISOString(),
+    decision_notes: params.decisionNotes || '',
+  })
+}

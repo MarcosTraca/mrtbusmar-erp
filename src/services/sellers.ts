@@ -2,6 +2,14 @@ import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { DepartmentModel } from './departments'
 
+export interface DayScheduleConfig {
+  active: boolean // se false, dia é folga
+  start?: string // "07:00"
+  end?: string // "17:00"
+}
+
+export type WeekScheduleByDay = Record<string, DayScheduleConfig> // chaves "0" a "6"
+
 export interface SellerModel extends RecordModel {
   name: string
   cpf?: string
@@ -20,10 +28,27 @@ export interface SellerModel extends RecordModel {
   blocked_by_name?: string
   blocked_by_email?: string
   block_reason?: string
-  allowed_days?: string // JSON array de dias da semana em texto (ex.: "[1,2,3,4,5]" ou "['seg','ter',...]")
-  allowed_start?: string // "07:00"
-  allowed_end?: string // "18:00"
+  allowed_days?: string // JSON array de dias da semana em texto (ex.: "[1,2,3,4,5]")
+  allowed_start?: string // "07:00" (faixa padrão)
+  allowed_end?: string // "18:00" (faixa padrão)
   inactivity_timeout_min?: number // Ex.: 30 (minutos de inatividade)
+
+  // Novos campos de RH / DP e Ponto
+  address?: string
+  ctps_number?: string
+  admission_date?: string
+  termination_date?: string
+  category_name?: string
+  weekly_hours?: number
+  monthly_hours?: number
+  weekly_off_days?: string // JSON array de folgas semanais ex: "[0]"
+  agreed_salary?: number
+  insalubridade_grau?: 'nenhum' | 'minimo' | 'medio' | 'maximo'
+  schedule_by_day?: string // JSON string de WeekScheduleByDay
+  lunch_start?: string // ex: "12:00"
+  lunch_end?: string // ex: "13:00"
+  lunch_extra_minutes?: number // Minutos extras concedidos (default 15)
+
   expand?: {
     department?: DepartmentModel
     user_account?: RecordModel

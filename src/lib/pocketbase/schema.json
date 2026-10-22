@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-22T01:42:34.259Z",
+  "generatedAt": "2026-10-22T02:23:43.761Z",
   "collections": [
     {
       "name": "users",
@@ -743,6 +743,90 @@
         },
         {
           "name": "inactivity_timeout_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ctps_number",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "weekly_off_days",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "schedule_by_day",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lunch_start",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lunch_end",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "insalubridade_grau",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "admission_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "termination_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "weekly_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "agreed_salary",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lunch_extra_minutes",
           "type": "number",
           "required": false,
           "system": false
@@ -4014,6 +4098,390 @@
       "indexes": [
         "CREATE INDEX idx_label_calibration_printer ON label_calibration (printer_name)",
         "CREATE INDEX idx_label_calibration_created ON label_calibration (created DESC)"
+      ]
+    },
+    {
+      "name": "payroll_records",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "competence",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "base_salary",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "weekly_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "worked_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "absences_days",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delay_hours",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "overtime_hours_50",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "overtime_hours_100",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "insalubridade_grau",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "insalubridade_val",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gross_salary",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "inss_discount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "inss_effective_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "irrf_discount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fgts_value",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "absences_discount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delay_discount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "other_earnings",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "other_discounts",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "net_salary",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "calculation_details",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_payroll_seller_comp ON payroll_records (seller, competence)"]
+    },
+    {
+      "name": "time_tracking",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "entry_1",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exit_1",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "entry_2",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exit_2",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "entry_3",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exit_3",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_worked_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "overtime_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "delay_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_day_off",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_absent",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "lunch_extended_min",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_time_tracking_seller_date ON time_tracking (seller, date)"]
+    },
+    {
+      "name": "overtime_requests",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sellers"
+        },
+        {
+          "name": "requested_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "requested_minutes",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "authorized_minutes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "approved_by_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "approved_by_role",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "decision_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "decision_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_overtime_seller_date ON overtime_requests (seller, requested_date)",
+        "CREATE INDEX idx_overtime_status ON overtime_requests (status)"
       ]
     }
   ]

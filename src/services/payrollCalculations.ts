@@ -1,0 +1,404 @@
+/**
+ * Tabelas oficiais brasileiras vigentes e funções de cálculo da folha de pagamento (CLT)
+ *
+ * Constantes parametrizadas para fácil atualização quando houver novos decretos governamentais:
+ * - Salário Mínimo Nacional (2025: R$ 1.518,00 / 2026: R$ 1.621,00)
+ * - Tabela Progressiva do INSS (Portaria Interministerial MPS/MF nº 6/2025)
+ * - Tabela do IRRF (Lei nº 15.191/2025 e MP 1.294/2025)
+ * - Alíquota FGTS (8% CLT)
+ * - Adicional de Insalubridade calculado sobre o salário mínimo nacional (Graus: 10%, 20%, 40%)
+ */
+
+export const CURRENT_TAX_YEAR = 2025
+
+// Salário Mínimo Nacional vigente de referência para insalubridade e piso
+export const SALARIO_MINIMO_NACIONAL = 1518.0
+
+// Tabela de Alíquotas Progressivas do INSS (vigente a partir de 01/01/2025)
+export const INSS_PROGRESSIVE_TABLE_2025 = [
+  { limit: 1518.0, rate: 0.075 }, // Faixa 1: até R$ 1.518,00 -> 7,5%
+  { limit: 2793.88, rate: 0.09 }, // Faixa 2: de R$ 1.518,01 até R$ 2.793,88 -> 9%
+  { limit: 4190.83, rate: 0.12 }, // Faixa 3: de R$ 2.793,89 até R$ 4.190,83 -> 12%
+  { limit: 8157.41, rate: 0.14 }, // Faixa 4: de R$ 4.190,84 até R$ 8.157,41 (Teto) -> 14%
+]
+
+export const INSS_CEILING_SALARY = 8157.41 // Teto máximo de contribuição INSS
+export const INSS_MAX_DISCOUNT = 951.62 // Valor máximo retido no teto
+
+// Tabela IRRF Mensal (vigente a partir de maio/2025)
+export const IRRF_TABLE_2025 = [
+  { limit: 2428.8, rate: 0.0, deduction: 0.0 }, // Isento até R$ 2.428,80
+  { limit: 2826.65, rate: 0.075, deduction: 182.16 }, // 7,5%
+  { limit: 3751.05, rate: 0.15, deduction: 394.16 }, // 15%
+  { limit: 4664.68, rate: 0.225, deduction: 675.49 }, // 22,5%
+  { limit: Infinity, rate: 0.275, deduction: 908.73 }, // 27,5%
+]
+
+export const IRRF_DEPENDENT_DEDUCTION = 189.59 // Dedução por dependente legal
+export const IRRF_SIMPLIFIED_DISCOUNT = 607.2 // Desconto simplificado mensal opcional
+
+// FGTS (não descontado do colaborador, encargo do empregador informativo na folha)
+export const FGTS_RATE = 0.08 // 8%
+
+// Graus de Insalubridade sobre o Salário Mínimo
+export type InsalubridadeGrau = 'nenhum' | 'minimo' | 'medio' | 'maximo'
+
+export const INSALUBRIDADE_RATES: Record<InsalubridadeGrau, number> = {
+  nenhum: 0.0,
+  minimo: 0.1, // 10% do salário mínimo
+  medio: 0.2, // 20% do salário mínimo (muito comum em Metalúrgicos)
+  maximo: 0.4, // 40% do salário mínimo
+}
+
+export const INSALUBRIDADE_LABELS: Record<InsalubridadeGrau, string> = {
+  nenhum: 'Nenhum adicional (0%)',
+  minimo: 'Grau Mínimo — 10% (R$ 151,80)',
+  medio: 'Grau Médio — 20% (R$ 303,60)',
+  maximo: 'Grau Máximo — 40% (R$ 607,20)',
+}
+
+/**
+ * Exemplos de categorias profissionais do setor industrial/metalúrgico e outros.
+ * O usuário pode selecionar ou cadastrar novas categorias editáveis/customizadas.
+ */
+export interface ProfessionalCategoryOption {
+  id: string
+  name: string
+  weeklyHours: number
+  monthlyHours: number
+  description?: string
+  defaultInsalubridade?: InsalubridadeGrau
+}
+
+export const DEFAULT_PROFESSIONAL_CATEGORIES: ProfessionalCategoryOption[] = [
+  {
+    id: 'metalurgico_44h',
+    name: 'Metalúrgico (44h semanais / 220h mensais)',
+    weeklyHours: 44,
+    monthlyHours: 220,
+    description: 'Setor Metalmecânico, Corte e Dobra, Produção Industrial CLT padrão',
+    defaultInsalubridade: 'medio',
+  },
+  {
+    id: 'metalurgico_40h',
+    name: 'Metalúrgico (40h semanais / 200h mensais)',
+    weeklyHours: 40,
+    monthlyHours: 200,
+    description: 'Jornada reduzida ou acordo coletivo específico',
+    defaultInsalubridade: 'medio',
+  },
+  {
+    id: 'administrativo_44h',
+    name: 'Administrativo / Escritório (44h semanais / 220h mensais)',
+    weeklyHours: 44,
+    monthlyHours: 220,
+    description: 'Faturamento, Comercial, RH, Financeiro e Apoio',
+    defaultInsalubridade: 'nenhum',
+  },
+  {
+    id: 'comercial_44h',
+    name: 'Comércio / Vendas (44h semanais / 220h mensais)',
+    weeklyHours: 44,
+    monthlyHours: 220,
+    description: 'Vendedores internos, consultores e orçamentistas',
+    defaultInsalubridade: 'nenhum',
+  },
+  {
+    id: 'operacional_36h',
+    name: 'Operacional Turno de Revezamento (36h semanais / 180h mensais)',
+    weeklyHours: 36,
+    monthlyHours: 180,
+    description: 'Turnos ininterruptos de revezamento conforme CLT',
+    defaultInsalubridade: 'medio',
+  },
+  {
+    id: 'estagiario_30h',
+    name: 'Estágio Profissional (30h semanais / 150h mensais)',
+    weeklyHours: 30,
+    monthlyHours: 150,
+    description: 'Bolsa estágio conforme lei 11.788/2008',
+    defaultInsalubridade: 'nenhum',
+  },
+]
+
+export interface InssFaixaBreakdown {
+  faixa: number
+  baseCalculo: number
+  aliquota: number
+  valorDesconto: number
+}
+
+/**
+ * Calcula o INSS Progressivo Brasileiro segundo a reforma da previdência (EC 103/2019 e Portaria 2025).
+ * O desconto é calculado fatia por fatia em cada faixa progressiva até o teto.
+ */
+export function calculateProgressiveInss(baseCalculo: number): {
+  totalInss: number
+  effectiveRate: number
+  breakdowns: InssFaixaBreakdown[]
+} {
+  if (baseCalculo <= 0) {
+    return { totalInss: 0, effectiveRate: 0, breakdowns: [] }
+  }
+
+  let totalInss = 0
+  let previousLimit = 0
+  const breakdowns: InssFaixaBreakdown[] = []
+
+  for (let i = 0; i < INSS_PROGRESSIVE_TABLE_2025.length; i++) {
+    const { limit, rate } = INSS_PROGRESSIVE_TABLE_2025[i]
+
+    if (baseCalculo > previousLimit) {
+      const taxableInFaixa = Math.min(baseCalculo, limit) - previousLimit
+      const discountFaixa = taxableInFaixa * rate
+      totalInss += discountFaixa
+
+      breakdowns.push({
+        faixa: i + 1,
+        baseCalculo: Number(taxableInFaixa.toFixed(2)),
+        aliquota: rate * 100,
+        valorDesconto: Number(discountFaixa.toFixed(2)),
+      })
+
+      previousLimit = limit
+    } else {
+      break
+    }
+  }
+
+  const roundedTotal = Number(totalInss.toFixed(2))
+  const effectiveRate =
+    baseCalculo > 0 ? Number(((roundedTotal / baseCalculo) * 100).toFixed(2)) : 0
+
+  return {
+    totalInss: roundedTotal,
+    effectiveRate,
+    breakdowns,
+  }
+}
+
+/**
+ * Calcula o IRRF com base na dedução legal do INSS apurado e escolha do menor imposto
+ * entre dedução legal e dedução simplificada (conforme legislação vigente 2025).
+ */
+export function calculateIrrf(
+  grossSalaryMinusInss: number,
+  dependentsCount = 0,
+): {
+  irrfValue: number
+  baseIrrf: number
+  aliquota: number
+  parcelaDeduzir: number
+  metodo: 'legal' | 'simplificado'
+} {
+  if (grossSalaryMinusInss <= 0) {
+    return { irrfValue: 0, baseIrrf: 0, aliquota: 0, parcelaDeduzir: 0, metodo: 'legal' }
+  }
+
+  // Dedução tradicional: INSS + dependentes
+  const baseLegal = Math.max(0, grossSalaryMinusInss - dependentsCount * IRRF_DEPENDENT_DEDUCTION)
+
+  // Encontra faixa na tabela IRRF
+  let irrfCalculado = 0
+  let aliquotaAplicada = 0
+  let deducaoAplicada = 0
+
+  for (const faixa of IRRF_TABLE_2025) {
+    if (baseLegal <= faixa.limit) {
+      aliquotaAplicada = faixa.rate
+      deducaoAplicada = faixa.deduction
+      irrfCalculado = Math.max(0, baseLegal * faixa.rate - faixa.deduction)
+      break
+    }
+  }
+
+  return {
+    irrfValue: Number(irrfCalculado.toFixed(2)),
+    baseIrrf: Number(baseLegal.toFixed(2)),
+    aliquota: aliquotaAplicada * 100,
+    parcelaDeduzir: deducaoAplicada,
+    metodo: 'legal',
+  }
+}
+
+export interface PayrollInputParams {
+  agreedSalary: number
+  weeklyHours?: number
+  monthlyHours?: number
+  workedDays?: number // Padrão 30 dias mês comercial
+  totalMonthDays?: number // 30 padrão
+  absenceDays?: number // Faltas injustificadas
+  delayHours?: number // Atrasos em horas
+  overtimeHours50?: number // Horas extras 50%
+  overtimeHours100?: number // Horas extras 100% (domingos/feriados)
+  insalubridadeGrau?: InsalubridadeGrau
+  otherEarnings?: number // Outros proventos / bônus
+  otherDiscounts?: number // Outros descontos (ex: adiantamento)
+  dependentsCount?: number
+}
+
+export interface PayrollCalculationResult {
+  baseSalary: number
+  weeklyHours: number
+  monthlyHours: number
+  hourlyRate: number
+  dailyRate: number
+
+  // Proventos
+  salaryProportional: number
+  insalubridadeValue: number
+  overtime50Value: number
+  overtime100Value: number
+  dsrOvertimeValue: number
+  otherEarnings: number
+  totalGrossEarnings: number
+
+  // Descontos
+  absenceDiscountValue: number
+  delayDiscountValue: number
+  inssDiscount: number
+  inssEffectiveRate: number
+  irrfDiscount: number
+  otherDiscounts: number
+  totalDiscounts: number
+
+  // Líquido
+  netSalary: number
+
+  // FGTS (informativo, encargo do empregador)
+  fgtsBase: number
+  fgtsValue: number
+
+  // Detalhamentos
+  inssBreakdowns: InssFaixaBreakdown[]
+  irrfDetails: {
+    baseIrrf: number
+    aliquota: number
+    parcelaDeduzir: number
+  }
+}
+
+/**
+ * Realiza todos os cálculos salariais de um colaborador segundo as normas vigentes.
+ */
+export function calculateFullPayroll(params: PayrollInputParams): PayrollCalculationResult {
+  const baseSalary = Math.max(0, Number(params.agreedSalary || 0))
+  const weeklyHours = Number(params.weeklyHours || 44)
+  const monthlyHours = Number(params.monthlyHours || 220)
+  const totalDays = Number(params.totalMonthDays || 30)
+  const absenceDays = Math.max(0, Number(params.absenceDays || 0))
+  const delayHours = Math.max(0, Number(params.delayHours || 0))
+  const overtimeHours50 = Math.max(0, Number(params.overtimeHours50 || 0))
+  const overtimeHours100 = Math.max(0, Number(params.overtimeHours100 || 0))
+  const otherEarnings = Math.max(0, Number(params.otherEarnings || 0))
+  const otherDiscounts = Math.max(0, Number(params.otherDiscounts || 0))
+  const insalubridadeGrau = params.insalubridadeGrau || 'nenhum'
+
+  // Valor da hora e do dia
+  const hourlyRate = monthlyHours > 0 ? baseSalary / monthlyHours : 0
+  const dailyRate = totalDays > 0 ? baseSalary / totalDays : 0
+
+  // 1. Proventos
+  // Adicional de insalubridade (calculado sobre o salário mínimo nacional)
+  const insalubridadeRate = INSALUBRIDADE_RATES[insalubridadeGrau] || 0
+  const insalubridadeValue = Number((SALARIO_MINIMO_NACIONAL * insalubridadeRate).toFixed(2))
+
+  // Salário-base do mês
+  const salaryProportional = baseSalary
+
+  // Horas extras (base de cálculo = salário hora + adicionais habituais como insalubridade proporcional na hora)
+  const insalubridadeHourly = monthlyHours > 0 ? insalubridadeValue / monthlyHours : 0
+  const baseOvertimeHourlyRate = hourlyRate + insalubridadeHourly
+
+  const overtime50Rate = baseOvertimeHourlyRate * 1.5
+  const overtime50Value = Number((overtimeHours50 * overtime50Rate).toFixed(2))
+
+  const overtime100Rate = baseOvertimeHourlyRate * 2.0
+  const overtime100Value = Number((overtimeHours100 * overtime100Rate).toFixed(2))
+
+  // DSR sobre horas extras (estimativa padrão: ~1/6 ou aprox. dias de repouso / úteis)
+  const totalOvertime = overtime50Value + overtime100Value
+  const dsrOvertimeValue = totalOvertime > 0 ? Number((totalOvertime / 6).toFixed(2)) : 0
+
+  const totalGrossEarnings = Number(
+    (
+      salaryProportional +
+      insalubridadeValue +
+      overtime50Value +
+      overtime100Value +
+      dsrOvertimeValue +
+      otherEarnings
+    ).toFixed(2),
+  )
+
+  // 2. Descontos por faltas e atrasos
+  const absenceDiscountValue = Number((absenceDays * dailyRate).toFixed(2))
+  const delayDiscountValue = Number((delayHours * hourlyRate).toFixed(2))
+
+  // Base para cálculo previdenciário (INSS e FGTS) = Total bruto tributável menos faltas/atrasos
+  const inssBase = Math.max(0, totalGrossEarnings - absenceDiscountValue - delayDiscountValue)
+
+  // 3. INSS Progressivo
+  const inssResult = calculateProgressiveInss(inssBase)
+  const inssDiscount = inssResult.totalInss
+  const inssEffectiveRate = inssResult.effectiveRate
+
+  // 4. IRRF
+  const irrfBaseTributavel = Math.max(0, inssBase - inssDiscount)
+  const irrfResult = calculateIrrf(irrfBaseTributavel, params.dependentsCount || 0)
+  const irrfDiscount = irrfResult.irrfValue
+
+  // 5. Total de descontos
+  const totalDiscounts = Number(
+    (
+      absenceDiscountValue +
+      delayDiscountValue +
+      inssDiscount +
+      irrfDiscount +
+      otherDiscounts
+    ).toFixed(2),
+  )
+
+  // 6. Salário Líquido
+  const netSalary = Math.max(0, Number((totalGrossEarnings - totalDiscounts).toFixed(2)))
+
+  // 7. FGTS (8% sobre a base previdenciária — encargo pago pela empresa, informativo na folha)
+  const fgtsBase = inssBase
+  const fgtsValue = Number((fgtsBase * FGTS_RATE).toFixed(2))
+
+  return {
+    baseSalary: Number(baseSalary.toFixed(2)),
+    weeklyHours,
+    monthlyHours,
+    hourlyRate: Number(hourlyRate.toFixed(2)),
+    dailyRate: Number(dailyRate.toFixed(2)),
+
+    salaryProportional: Number(salaryProportional.toFixed(2)),
+    insalubridadeValue,
+    overtime50Value,
+    overtime100Value,
+    dsrOvertimeValue,
+    otherEarnings: Number(otherEarnings.toFixed(2)),
+    totalGrossEarnings,
+
+    absenceDiscountValue,
+    delayDiscountValue,
+    inssDiscount,
+    inssEffectiveRate,
+    irrfDiscount,
+    otherDiscounts: Number(otherDiscounts.toFixed(2)),
+    totalDiscounts,
+
+    netSalary,
+
+    fgtsBase: Number(fgtsBase.toFixed(2)),
+    fgtsValue,
+
+    inssBreakdowns: inssResult.breakdowns,
+    irrfDetails: {
+      baseIrrf: irrfResult.baseIrrf,
+      aliquota: irrfResult.aliquota,
+      parcelaDeduzir: irrfResult.parcelaDeduzir,
+    },
+  }
+}

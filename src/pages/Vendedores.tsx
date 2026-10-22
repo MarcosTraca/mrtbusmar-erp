@@ -13,7 +13,6 @@ import {
   Building2,
   KeyRound,
   RefreshCw,
-  Send,
   Eye,
   EyeOff,
   Copy,
@@ -24,12 +23,18 @@ import {
   Wand2,
   UserX,
   UserCheck2,
-  ShieldAlert,
   History,
   Cake,
   Clock,
   CalendarCheck,
   Timer,
+  FileSpreadsheet,
+  Printer,
+  Calendar,
+  AlertTriangle,
+  Briefcase,
+  DollarSign,
+  Coffee,
   CheckCircle2,
 } from 'lucide-react'
 import { formatAccessSummary, WEEK_DAYS, parseAllowedDays } from '@/services/accessControl'
@@ -52,12 +57,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   getCollaborators,
   createCollaborator,
   updateCollaborator,
   deleteCollaborator,
   type CollaboratorModel,
+  type WeekScheduleByDay,
 } from '@/services/sellers'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import {
@@ -80,24 +87,62 @@ import {
   getCollaboratorLockHistory,
   type CollaboratorLockHistoryModel,
 } from '@/services/collaboratorLock'
+import {
+  DEFAULT_PROFESSIONAL_CATEGORIES,
+  INSALUBRIDADE_LABELS,
+  calculateFullPayroll,
+  type InsalubridadeGrau,
+  type PayrollCalculationResult,
+} from '@/services/payrollCalculations'
+import {
+  savePayrollRecord,
+  getPayrollRecords,
+  type PayrollRecordModel,
+} from '@/services/payrollRecords'
+import {
+  getTimeTrackingEntries,
+  upsertTimeTracking,
+  deleteTimeTracking,
+  getOvertimeRequests,
+  decideOvertimeRequest,
+  type TimeTrackingModel,
+  type OvertimeRequestModel,
+  minutesToDisplay,
+} from '@/services/timeTracking'
+import { HoleriteVisual } from '@/components/HoleriteVisual'
+import { RelatorioFolhaConsolidada } from '@/components/RelatorioFolhaConsolidada'
+import { RelatorioPontoConsolidado } from '@/components/RelatorioPontoConsolidado'
+import { RelatorioGeralBancoHoras } from '@/components/RelatorioGeralBancoHoras'
+import { formatCurrencyBRL } from '@/lib/formatters'
+import { checkBillingPermission } from '@/services/billingPermissions'
 
 export default function Vendedores() {
   const { toast } = useToast()
   const { user } = useAuth()
   const isAdmin = isUserAdmin(user)
   const { canAdd, canUpdate, canDelete } = useModulePermission('colaboradores')
+
+  // Permissão financeira (admin ou departamento/cargo financeiro)
+  const [isFinance, setIsFinance] = useState(false)
+  useEffect(() => {
+    checkBillingPermission(user).then((res) => {
+      setIsFinance(res.isAdmin || res.isFinanceRole)
+    })
+  }, [user])
+
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [departments, setDepartments] = useState<DepartmentModel[]>([])
   const [authStatusMap, setAuthStatusMap] = useState<Record<string, CollaboratorAuthInfo>>({})
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
-  // Modal de criação / edição de dados cadastrais
-  const [formOpen, setFormOpen] = useState(false)
+  // Modal com Abas da Ficha do Colaborador (Criação / Edição / RH completo)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [editingCollaborator, setEditingCollaborator] = useState<CollaboratorModel | null>(null)
+  const [activeTab, setActiveTab] = useState('dados')
   const [saving, setSaving] = useState(false)
 
-  // Campos do formulário
+  // ================= ABA 1: DADOS DO COLABORADOR =================
   const [name, setName] = useState('')
   const [department, setDepartment] = useState('')
   const [role, setRole] = useState('')
@@ -105,36 +150,88 @@ export default function Vendedores() {
   const [birthDate, setBirthDate] = useState('')
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
+  const [address, setAddress] = useState('')
+  const [ctpsNumber, setCtpsNumber] = useState('')
+  const [admissionDate, setAdmissionDate] = useState('')
+  const [terminationDate, setTerminationDate] = useState('')
+  const [categoryName, setCategoryName] = useState('')
+  const [weeklyHours, setWeeklyHours] = useState<number | string>(44)
+  const [monthlyHours, setMonthlyHours] = useState<number | string>(220)
+  const [weeklyOffDays, setWeeklyOffDays] = useState<number[]>([0]) // [0] = domingo padrão
+  const [notes, setNotes] = useState('')
   const [commissionRate, setCommissionRate] = useState<number | string>('')
+
+  // ================= ABA 2: HOLERITE / SALÁRIO =================
+  const [agreedSalary, setAgreedSalary] = useState<number | string>('')
+  const [insalubridadeGrau, setInsalubridadeGrau] = useState<InsalubridadeGrau>('nenhum')
+  const [holeriteCompetence, setHoleriteCompetence] = useState('2025-05')
+  const [absenceDays, setAbsenceDays] = useState<number | string>(0)
+  const [delayHours, setDelayHours] = useState<number | string>(0)
+  const [overtimeHours50, setOvertimeHours50] = useState<number | string>(0)
+  const [overtimeHours100, setOvertimeHours100] = useState<number | string>(0)
+  const [otherEarnings, setOtherEarnings] = useState<number | string>(0)
+  const [otherDiscounts, setOtherDiscounts] = useState<number | string>(0)
+  const [calculatedPayroll, setCalculatedPayroll] = useState<PayrollCalculationResult | null>(null)
+  const [savingPayroll, setSavingPayroll] = useState(false)
+
+  // ================= ABA 3: CREDENCIAIS E SENHA =================
   const [email, setEmail] = useState('')
   const [initialPassword, setInitialPassword] = useState('')
   const [showInitialPassword, setShowInitialPassword] = useState(false)
-  const [notes, setNotes] = useState('')
-  // Controle de acesso: dias da semana (0 = Domingo, 1 = Segunda, ..., 6 = Sábado), horário permitido e inatividade
-  const [allowedDays, setAllowedDays] = useState<number[]>([]) // vazio = sem restrição
-  const [allowedStart, setAllowedStart] = useState('') // "" = sem restrição (ex: "07:00")
-  const [allowedEnd, setAllowedEnd] = useState('') // "" = sem restrição (ex: "18:00")
-  const [inactivityTimeoutMin, setInactivityTimeoutMin] = useState<number | ''>('') // vazio = sem restrição
-  const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
-
-  // Modal de gerenciamento de senha / credencial do colaborador
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false)
-  const [targetCollaborator, setTargetCollaborator] = useState<CollaboratorModel | null>(null)
-  const [targetAuthInfo, setTargetAuthInfo] = useState<CollaboratorAuthInfo | null>(null)
-  const [passwordMode, setPasswordMode] = useState<'manual' | 'auto'>('manual')
-  const [newPassword, setNewPassword] = useState('')
-  const [showNewPassword, setShowNewPassword] = useState(false)
-  const [passwordError, setPasswordError] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [savingPassword, setSavingPassword] = useState(false)
+  const [credPasswordMode, setCredPasswordMode] = useState<'manual' | 'auto'>('manual')
+  const [credNewPassword, setCredNewPassword] = useState('')
+  const [showCredPassword, setShowCredPassword] = useState(false)
+  const [copiedCred, setCopiedCred] = useState(false)
+  const [savingCredPassword, setSavingCredPassword] = useState(false)
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
 
-  // Modal de exclusão
+  // ================= ABA 4: CONTROLE DE ACESSO E HORÁRIO =================
+  const [allowedDays, setAllowedDays] = useState<number[]>([]) // vazio = sem restrição
+  const [allowedStart, setAllowedStart] = useState('') // faixa única
+  const [allowedEnd, setAllowedEnd] = useState('') // faixa única
+  const [inactivityTimeoutMin, setInactivityTimeoutMin] = useState<number | ''>('')
+  // Horário por dia da semana individual (Melhoria requerida pelo usuário)
+  const [useIndividualSchedule, setUseIndividualSchedule] = useState(false)
+  const [scheduleByDay, setScheduleByDay] = useState<WeekScheduleByDay>({
+    '0': { active: false, start: '', end: '' }, // Dom (folga padrão)
+    '1': { active: true, start: '07:00', end: '17:00' }, // Seg
+    '2': { active: true, start: '07:00', end: '17:00' }, // Ter
+    '3': { active: true, start: '07:00', end: '17:00' }, // Qua
+    '4': { active: true, start: '07:00', end: '17:00' }, // Qui
+    '5': { active: true, start: '07:00', end: '16:00' }, // Sex
+    '6': { active: false, start: '', end: '' }, // Sáb
+  })
+  const [lunchStart, setLunchStart] = useState('12:00')
+  const [lunchEnd, setLunchEnd] = useState('13:00')
+
+  // ================= ABA 5: CARTÃO DE PONTO =================
+  const [pontoMonth, setPontoMonth] = useState('2025-05')
+  const [pontoEntries, setPontoEntries] = useState<TimeTrackingModel[]>([])
+  const [loadingPonto, setLoadingPonto] = useState(false)
+  const [overtimeRequestsList, setOvertimeRequestsList] = useState<OvertimeRequestModel[]>([])
+  // Formulário de lançamento manual de ponto
+  const [newPontoDate, setNewPontoDate] = useState('')
+  const [newPontoE1, setNewPontoE1] = useState('07:00')
+  const [newPontoS1, setNewPontoS1] = useState('12:00')
+  const [newPontoE2, setNewPontoE2] = useState('13:00')
+  const [newPontoS2, setNewPontoS2] = useState('17:00')
+  const [newPontoNotes, setNewPontoNotes] = useState('')
+  const [savingPontoEntry, setSavingPontoEntry] = useState(false)
+
+  // Erros de validação
+  const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
+
+  // Modais de Relatórios Consolidados
+  const [modalRelatorioFolhaOpen, setModalRelatorioFolhaOpen] = useState(false)
+  const [modalRelatorioPontoGeralOpen, setModalRelatorioPontoGeralOpen] = useState(false)
+  const [relatorioCompetence, setRelatorioCompetence] = useState('2025-05')
+
+  // Modal de Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [collaboratorToDelete, setCollaboratorToDelete] = useState<CollaboratorModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  // Modal de Bloqueio / Desbloqueio Individual de Colaborador
+  // Modal de Bloqueio / Desbloqueio Individual
   const [blockModalOpen, setBlockModalOpen] = useState(false)
   const [collaboratorToBlock, setCollaboratorToBlock] = useState<CollaboratorModel | null>(null)
   const [blockActionType, setBlockActionType] = useState<'block' | 'unblock'>('block')
@@ -153,7 +250,7 @@ export default function Vendedores() {
       setCollaborators(collabsData)
       setDepartments(deptsData)
 
-      // Carrega em background o status de autenticação dos colaboradores
+      // Background auth
       const statusEntries: Record<string, CollaboratorAuthInfo> = {}
       for (const c of collabsData) {
         if (c.email) {
@@ -161,12 +258,12 @@ export default function Vendedores() {
             const info = await getCollaboratorAuthInfo(c)
             statusEntries[c.id] = info
           } catch {
-            /* intentionally ignored */
+            /* ignore */
           }
         }
       }
       setAuthStatusMap(statusEntries)
-    } catch (err: any) {
+    } catch {
       toast({
         title: 'Erro ao carregar',
         description: 'Não foi possível buscar a lista de colaboradores ou departamentos.',
@@ -181,8 +278,81 @@ export default function Vendedores() {
     loadData(search)
   }, [search])
 
+  // Recalcula holerite automaticamente ao mudar parâmetros
+  useEffect(() => {
+    const calc = calculateFullPayroll({
+      agreedSalary: Number(agreedSalary) || 0,
+      weeklyHours: Number(weeklyHours) || 44,
+      monthlyHours: Number(monthlyHours) || 220,
+      absenceDays: Number(absenceDays) || 0,
+      delayHours: Number(delayHours) || 0,
+      overtimeHours50: Number(overtimeHours50) || 0,
+      overtimeHours100: Number(overtimeHours100) || 0,
+      insalubridadeGrau,
+      otherEarnings: Number(otherEarnings) || 0,
+      otherDiscounts: Number(otherDiscounts) || 0,
+    })
+    setCalculatedPayroll(calc)
+  }, [
+    agreedSalary,
+    weeklyHours,
+    monthlyHours,
+    absenceDays,
+    delayHours,
+    overtimeHours50,
+    overtimeHours100,
+    insalubridadeGrau,
+    otherEarnings,
+    otherDiscounts,
+  ])
+
+  // Carrega pontos e horas extras do colaborador ao selecionar competência ou abrir aba
+  const loadPontoData = async (collabId: string, month: string) => {
+    try {
+      setLoadingPonto(true)
+      const [entries, requests] = await Promise.all([
+        getTimeTrackingEntries({
+          sellerId: collabId,
+          startDate: `${month}-01`,
+          endDate: `${month}-31`,
+        }),
+        getOvertimeRequests({ sellerId: collabId }),
+      ])
+      setPontoEntries(entries)
+      setOvertimeRequestsList(requests)
+    } catch (e) {
+      console.warn('Erro ao carregar registros de ponto:', e)
+    } finally {
+      setLoadingPonto(false)
+    }
+  }
+
+  useEffect(() => {
+    if (editingCollaborator && (activeTab === 'ponto' || activeTab === 'holerite')) {
+      loadPontoData(editingCollaborator.id, pontoMonth)
+    }
+  }, [editingCollaborator, pontoMonth, activeTab])
+
+  // Manipulação de Categorias Profissionais: preenche horas semanais e mensais automaticamente
+  const handleSelectCategory = (catIdOrName: string) => {
+    const found = DEFAULT_PROFESSIONAL_CATEGORIES.find(
+      (c) => c.id === catIdOrName || c.name === catIdOrName,
+    )
+    if (found) {
+      setCategoryName(found.name)
+      setWeeklyHours(found.weeklyHours)
+      setMonthlyHours(found.monthlyHours)
+      if (found.defaultInsalubridade && insalubridadeGrau === 'nenhum') {
+        setInsalubridadeGrau(found.defaultInsalubridade)
+      }
+    } else {
+      setCategoryName(catIdOrName)
+    }
+  }
+
   const openCreateModal = () => {
     setEditingCollaborator(null)
+    setActiveTab('dados')
     setName('')
     setDepartment(departments[0]?.id || '')
     setRole('')
@@ -190,21 +360,62 @@ export default function Vendedores() {
     setBirthDate('')
     setPhone('')
     setWhatsapp('')
+    setAddress('')
+    setCtpsNumber('')
+    setAdmissionDate('')
+    setTerminationDate('')
+    setCategoryName('Metalúrgico (44h semanais / 220h mensais)')
+    setWeeklyHours(44)
+    setMonthlyHours(220)
+    setWeeklyOffDays([0])
     setCommissionRate('')
+    setNotes('')
+
+    // Holerite
+    setAgreedSalary(2800)
+    setInsalubridadeGrau('medio')
+    setAbsenceDays(0)
+    setDelayHours(0)
+    setOvertimeHours50(0)
+    setOvertimeHours100(0)
+    setOtherEarnings(0)
+    setOtherDiscounts(0)
+
+    // Credenciais
     setEmail('')
     setInitialPassword(generateRandomPassword(8))
     setShowInitialPassword(false)
-    setNotes('')
+    setCredNewPassword('')
+
+    // Acessos
     setAllowedDays([])
     setAllowedStart('')
     setAllowedEnd('')
     setInactivityTimeoutMin('')
+    setUseIndividualSchedule(false)
+    setScheduleByDay({
+      '0': { active: false, start: '', end: '' },
+      '1': { active: true, start: '07:00', end: '17:00' },
+      '2': { active: true, start: '07:00', end: '17:00' },
+      '3': { active: true, start: '07:00', end: '17:00' },
+      '4': { active: true, start: '07:00', end: '17:00' },
+      '5': { active: true, start: '07:00', end: '16:00' },
+      '6': { active: false, start: '', end: '' },
+    })
+    setLunchStart('12:00')
+    setLunchEnd('13:00')
+
+    setPontoEntries([])
+    setOvertimeRequestsList([])
     setFormErrors({})
-    setFormOpen(true)
+    setSheetOpen(true)
   }
 
-  const openEditModal = (collab: CollaboratorModel) => {
+  const openEditModal = (collab: CollaboratorModel, initialTab = 'dados') => {
     setEditingCollaborator(collab)
+    setActiveTab(initialTab)
+
+    // Aba 1
     setName(collab.name || '')
     setDepartment(collab.department || '')
     setRole(collab.role || '')
@@ -212,11 +423,42 @@ export default function Vendedores() {
     setBirthDate(collab.birth_date ? collab.birth_date.substring(0, 10) : '')
     setPhone(collab.phone ? formatPhone(collab.phone) : '')
     setWhatsapp(collab.whatsapp ? formatPhone(collab.whatsapp) : '')
+    setAddress(collab.address || '')
+    setCtpsNumber(collab.ctps_number || '')
+    setAdmissionDate(collab.admission_date ? collab.admission_date.substring(0, 10) : '')
+    setTerminationDate(collab.termination_date ? collab.termination_date.substring(0, 10) : '')
+    setCategoryName(collab.category_name || 'Metalúrgico (44h semanais / 220h mensais)')
+    setWeeklyHours(collab.weekly_hours ?? 44)
+    setMonthlyHours(collab.monthly_hours ?? 220)
+    let parsedOffDays = [0]
+    if (collab.weekly_off_days) {
+      try {
+        const arr = JSON.parse(collab.weekly_off_days)
+        if (Array.isArray(arr)) parsedOffDays = arr.map(Number)
+      } catch {
+        parsedOffDays = [0]
+      }
+    }
+    setWeeklyOffDays(parsedOffDays)
     setCommissionRate(collab.commission_rate ?? '')
+    setNotes(collab.notes || '')
+
+    // Aba 2
+    setAgreedSalary(collab.agreed_salary ?? 2800)
+    setInsalubridadeGrau(collab.insalubridade_grau || 'medio')
+    setAbsenceDays(0)
+    setDelayHours(0)
+    setOvertimeHours50(0)
+    setOvertimeHours100(0)
+    setOtherEarnings(0)
+    setOtherDiscounts(0)
+
+    // Aba 3
     setEmail(collab.email || '')
     setInitialPassword('')
-    setShowInitialPassword(false)
-    setNotes(collab.notes || '')
+    setCredNewPassword('')
+
+    // Aba 4
     let parsedDays: number[] = []
     if (collab.allowed_days) {
       try {
@@ -234,43 +476,36 @@ export default function Vendedores() {
         ? collab.inactivity_timeout_min
         : '',
     )
-    setFormErrors({})
-    setFormOpen(true)
-  }
 
-  const openPasswordModal = async (collab: CollaboratorModel) => {
-    setTargetCollaborator(collab)
-    setPasswordMode('manual')
-    setNewPassword('')
-    setPasswordError('')
-    setShowNewPassword(false)
-    setCopied(false)
-    setPasswordModalOpen(true)
-
-    try {
-      const info = await getCollaboratorAuthInfo(collab)
-      setTargetAuthInfo(info)
-    } catch {
-      setTargetAuthInfo(null)
+    if (collab.schedule_by_day) {
+      try {
+        const parsed = JSON.parse(collab.schedule_by_day)
+        setScheduleByDay(parsed)
+        setUseIndividualSchedule(true)
+      } catch {
+        setUseIndividualSchedule(false)
+      }
+    } else {
+      setUseIndividualSchedule(false)
     }
+    setLunchStart(collab.lunch_start || '12:00')
+    setLunchEnd(collab.lunch_end || '13:00')
+
+    setFormErrors({})
+    setSheetOpen(true)
   }
 
-  const handleCpfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCpf(formatCpf(e.target.value))
-  }
-
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPhone(formatPhone(e.target.value))
-  }
-
-  const handleWhatsappChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setWhatsapp(formatPhone(e.target.value))
-  }
-
-  const validate = () => {
+  // Validação dos dados obrigatórios
+  const validateForm = () => {
     const errs: { [key: string]: string } = {}
     if (!name.trim()) {
       errs.name = 'Nome do colaborador é obrigatório.'
+    }
+    if (!role.trim()) {
+      errs.role = 'Cargo / Função é obrigatório.'
+    }
+    if (!cpf.trim()) {
+      errs.cpf = 'CPF é obrigatório.'
     }
 
     if (!editingCollaborator) {
@@ -291,9 +526,18 @@ export default function Vendedores() {
     return Object.keys(errs).length === 0
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!validate()) return
+  // Salva ficha completa do colaborador
+  const handleSaveCollaborator = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    if (!validateForm()) {
+      setActiveTab('dados')
+      toast({
+        title: 'Campos obrigatórios pendentes',
+        description: 'Por favor preencha Nome, Cargo/Função e CPF na aba Dados do Colaborador.',
+        variant: 'destructive',
+      })
+      return
+    }
 
     setSaving(true)
     const payload = {
@@ -304,9 +548,23 @@ export default function Vendedores() {
       birth_date: birthDate || undefined,
       phone: phone.trim(),
       whatsapp: whatsapp.trim(),
+      address: address.trim(),
+      ctps_number: ctpsNumber.trim(),
+      admission_date: admissionDate || undefined,
+      termination_date: terminationDate || undefined,
+      category_name: categoryName.trim(),
+      weekly_hours: Number(weeklyHours) || 44,
+      monthly_hours: Number(monthlyHours) || 220,
+      weekly_off_days: JSON.stringify(weeklyOffDays),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       email: email.trim(),
       notes: notes.trim(),
+
+      // Salário e holerite
+      agreed_salary: agreedSalary === '' ? 0 : Number(agreedSalary),
+      insalubridade_grau: insalubridadeGrau,
+
+      // Controle de Horários
       allowed_days: allowedDays.length > 0 ? JSON.stringify(allowedDays) : '',
       allowed_start: allowedStart || '',
       allowed_end: allowedEnd || '',
@@ -314,19 +572,20 @@ export default function Vendedores() {
         inactivityTimeoutMin !== '' && Number(inactivityTimeoutMin) > 0
           ? Number(inactivityTimeoutMin)
           : 0,
+      schedule_by_day: useIndividualSchedule ? JSON.stringify(scheduleByDay) : '',
+      lunch_start: lunchStart || '12:00',
+      lunch_end: lunchEnd || '13:00',
     }
 
     try {
       if (editingCollaborator) {
         await updateCollaborator(editingCollaborator.id, payload)
         toast({
-          title: 'Colaborador atualizado',
-          description: `Os dados de ${payload.name} foram salvos com sucesso.`,
+          title: 'Ficha do colaborador salva',
+          description: `Os tópicos de ${payload.name} foram atualizados com sucesso.`,
         })
       } else {
-        // Criação de novo colaborador + criação automática de credencial de login
         const created = await createCollaborator(payload)
-
         if (payload.email && initialPassword) {
           try {
             await setCollaboratorPassword({
@@ -337,24 +596,14 @@ export default function Vendedores() {
             })
             toast({
               title: 'Colaborador cadastrado com login!',
-              description: `${payload.name} foi criado com acesso pelo e-mail ${payload.email}. Senha: ${initialPassword}`,
+              description: `${payload.name} foi criado com acesso pelo e-mail ${payload.email}.`,
             })
           } catch (pwdErr: any) {
-            console.error('Falha ao criar credencial do colaborador:', pwdErr)
-            toast({
-              title: 'Colaborador salvo com alerta',
-              description: `Dados salvos, mas a senha precisará ser redefinida: ${pwdErr.message}`,
-              variant: 'destructive',
-            })
+            console.warn('Erro ao criar credencial:', pwdErr)
           }
-        } else {
-          toast({
-            title: 'Colaborador cadastrado',
-            description: `${payload.name} foi adicionado à equipe.`,
-          })
         }
       }
-      setFormOpen(false)
+      setSheetOpen(false)
       loadData(search)
     } catch (err: any) {
       toast({
@@ -367,91 +616,192 @@ export default function Vendedores() {
     }
   }
 
-  const handleSavePassword = async () => {
-    if (!targetCollaborator) return
-    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
+  // Grava fechamento de holerite no banco de dados
+  const handleSavePayrollToDb = async () => {
+    if (!editingCollaborator || !calculatedPayroll) return
+    setSavingPayroll(true)
+    try {
+      await savePayrollRecord({
+        seller: editingCollaborator.id,
+        competence: holeriteCompetence,
+        base_salary: calculatedPayroll.baseSalary,
+        weekly_hours: calculatedPayroll.weeklyHours,
+        monthly_hours: calculatedPayroll.monthlyHours,
+        worked_days: 30 - Number(absenceDays || 0),
+        absences_days: Number(absenceDays || 0),
+        delay_hours: Number(delayHours || 0),
+        overtime_hours_50: Number(overtimeHours50 || 0),
+        overtime_hours_100: Number(overtimeHours100 || 0),
+        insalubridade_grau: insalubridadeGrau,
+        insalubridade_val: calculatedPayroll.insalubridadeValue,
+        gross_salary: calculatedPayroll.totalGrossEarnings,
+        inss_discount: calculatedPayroll.inssDiscount,
+        inss_effective_rate: calculatedPayroll.inssEffectiveRate,
+        irrf_discount: calculatedPayroll.irrfDiscount,
+        fgts_value: calculatedPayroll.fgtsValue,
+        absences_discount: calculatedPayroll.absenceDiscountValue,
+        delay_discount: calculatedPayroll.delayDiscountValue,
+        other_earnings: calculatedPayroll.otherEarnings,
+        other_discounts: calculatedPayroll.otherDiscounts,
+        net_salary: calculatedPayroll.netSalary,
+        calculation_details: calculatedPayroll,
+      })
 
+      toast({
+        title: 'Holerite gravado com sucesso!',
+        description: `Competência ${holeriteCompetence} fechada e registrada para ${editingCollaborator.name}.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar holerite',
+        description: err?.message || 'Falha ao registrar holerite.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingPayroll(false)
+    }
+  }
+
+  // Lança registro de ponto manual
+  const handleAddPontoEntry = async () => {
+    if (!editingCollaborator) return
+    if (!newPontoDate) {
+      toast({
+        title: 'Data obrigatória',
+        description: 'Selecione a data do registro de ponto.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingPontoEntry(true)
+    try {
+      await upsertTimeTracking({
+        seller: editingCollaborator.id,
+        date: newPontoDate,
+        entry_1: newPontoE1,
+        exit_1: newPontoS1,
+        entry_2: newPontoE2,
+        exit_2: newPontoS2,
+        notes: newPontoNotes.trim() || undefined,
+      })
+
+      toast({
+        title: 'Registro de ponto salvo!',
+        description: `Ponto de ${newPontoDate} gravado com sucesso.`,
+      })
+
+      setNewPontoDate('')
+      setNewPontoNotes('')
+      loadPontoData(editingCollaborator.id, pontoMonth)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar ponto',
+        description: err?.message || 'Falha ao registrar batida de ponto.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingPontoEntry(false)
+    }
+  }
+
+  const handleDeletePonto = async (id: string) => {
+    try {
+      await deleteTimeTracking(id)
+      toast({ title: 'Apontamento removido' })
+      if (editingCollaborator) loadPontoData(editingCollaborator.id, pontoMonth)
+    } catch (err: any) {
+      toast({ title: 'Erro ao remover', variant: 'destructive' })
+    }
+  }
+
+  // Autorizar solicitação de hora extra (pelo Financeiro/Admin/Gerente)
+  const handleAuthorizeOvertime = async (
+    reqId: string,
+    status: 'aprovada' | 'rejeitada',
+    minutes = 60,
+  ) => {
+    try {
+      await decideOvertimeRequest({
+        requestId: reqId,
+        status,
+        authorizedMinutes: minutes,
+        approverName: user?.name || user?.email || 'Gestor Autorizado',
+        approverRole: isFinance ? 'Financeiro / DP' : 'Administrador',
+      })
+
+      toast({
+        title: status === 'aprovada' ? 'Hora extra liberada!' : 'Solicitação rejeitada',
+        description:
+          status === 'aprovada'
+            ? `Autorizado ${minutes} minutos de hora extra para o colaborador.`
+            : 'A solicitação foi recusada.',
+      })
+
+      if (editingCollaborator) loadPontoData(editingCollaborator.id, pontoMonth)
+    } catch (err: any) {
+      toast({ title: 'Erro ao atualizar solicitação', variant: 'destructive' })
+    }
+  }
+
+  // Ações de Credencial dentro da Aba 3
+  const handleSaveCredPassword = async () => {
+    if (!editingCollaborator) return
+    const targetEmail = (editingCollaborator.email || email || '').trim().toLowerCase()
     if (!targetEmail) {
       toast({
         title: 'E-mail não informado',
-        description:
-          'Cadastre um e-mail para este colaborador antes de definir ou alterar a senha de acesso.',
+        description: 'Cadastre um e-mail antes de alterar a senha.',
         variant: 'destructive',
       })
       return
     }
 
-    if (!newPassword || newPassword.trim().length < 6) {
-      setPasswordError('A senha deve ter no mínimo 6 caracteres.')
+    if (!credNewPassword || credNewPassword.trim().length < 6) {
       toast({
         title: 'Senha muito curta',
-        description: 'A senha de acesso deve ter pelo menos 6 caracteres.',
+        description: 'A senha de acesso deve ter no mínimo 6 caracteres.',
         variant: 'destructive',
       })
       return
     }
 
-    setSavingPassword(true)
+    setSavingCredPassword(true)
     try {
       await setCollaboratorPassword({
-        sellerId: targetCollaborator.id,
+        sellerId: editingCollaborator.id,
         email: targetEmail,
-        name: targetCollaborator.name,
-        newPassword: newPassword,
+        name: editingCollaborator.name,
+        newPassword: credNewPassword,
       })
-
       toast({
-        title: 'Senha atualizada com sucesso!',
-        description: `Nova senha definida para ${targetCollaborator.name} (${targetEmail}).`,
+        title: 'Senha atualizada!',
+        description: `Nova senha definida para ${editingCollaborator.name}.`,
       })
-
-      // Atualiza o cache local
-      const updatedInfo = await getCollaboratorAuthInfo(targetCollaborator)
-      setTargetAuthInfo(updatedInfo)
-      setAuthStatusMap((prev) => ({
-        ...prev,
-        [targetCollaborator.id]: updatedInfo,
-      }))
-
-      setPasswordModalOpen(false)
+      setCredNewPassword('')
       loadData(search)
     } catch (err: any) {
       toast({
         title: 'Erro ao definir senha',
-        description: err?.message || 'Não foi possível atualizar a senha de acesso do colaborador.',
+        description: err?.message || 'Falha ao atualizar senha.',
         variant: 'destructive',
       })
     } finally {
-      setSavingPassword(false)
+      setSavingCredPassword(false)
     }
   }
 
-  const handleSendResetEmail = async () => {
-    if (!targetCollaborator) return
-    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
-
-    if (!targetEmail) {
-      toast({
-        title: 'E-mail não informado',
-        description: 'Este colaborador não possui e-mail cadastrado para receber instruções.',
-        variant: 'destructive',
-      })
-      return
-    }
-
+  const handleSendResetEmailAba = async () => {
+    const targetEmail = (editingCollaborator?.email || email || '').trim().toLowerCase()
+    if (!targetEmail) return
     setSendingResetEmail(true)
     try {
       const res = await sendCollaboratorPasswordResetEmail(targetEmail)
-      toast({
-        title: 'Recuperação enviada!',
-        description: res.message,
-      })
+      toast({ title: 'Recuperação enviada!', description: res.message })
     } catch (err: any) {
       toast({
-        title: 'Envio de recuperação indisponível',
-        description:
-          err?.message ||
-          'O servidor de e-mail pode não estar configurado. Você pode enviar por WhatsApp ou definir a senha diretamente.',
+        title: 'Envio indisponível',
+        description: err?.message || 'Servidor de e-mail não disponível no momento.',
         variant: 'destructive',
       })
     } finally {
@@ -459,16 +809,13 @@ export default function Vendedores() {
     }
   }
 
-  const handleSendResetWhatsApp = () => {
-    if (!targetCollaborator) return
-    const targetEmail = (targetCollaborator.email || '').trim().toLowerCase()
-    const targetPhone = targetCollaborator.whatsapp || targetCollaborator.phone
-
+  const handleSendResetWhatsAppAba = () => {
+    const targetEmail = (editingCollaborator?.email || email || '').trim().toLowerCase()
+    const targetPhone = whatsapp || phone
     if (!targetPhone) {
       toast({
         title: 'WhatsApp não cadastrado',
-        description:
-          'Este colaborador não possui número de WhatsApp ou celular cadastrado. Use o envio por E-mail ou defina a senha acima.',
+        description: 'Cadastre o celular/WhatsApp do colaborador na aba Dados.',
         variant: 'destructive',
       })
       return
@@ -476,30 +823,18 @@ export default function Vendedores() {
 
     const { url, phoneFormatted } = buildPasswordResetWhatsAppUrl({
       phoneOrWa: targetPhone,
-      name: targetCollaborator.name,
+      name: editingCollaborator?.name || name,
       email: targetEmail,
       source: 'admin_collaborator',
     })
-
     toast({
       title: 'Abrindo WhatsApp...',
-      description: `Iniciando contato para ${phoneFormatted || targetPhone}.`,
+      description: `Iniciando contato com ${phoneFormatted || targetPhone}.`,
     })
-
-    if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer')
-    }
-  }
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-    toast({
-      title: 'Copiado para a área de transferência',
-      description: text,
-    })
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
   }
 
+  // Modais de Bloqueio/Desbloqueio Individual
   const openBlockModal = async (collab: CollaboratorModel, action: 'block' | 'unblock') => {
     setCollaboratorToBlock(collab)
     setBlockActionType(action)
@@ -531,8 +866,8 @@ export default function Vendedores() {
           reason: blockReason.trim() || undefined,
         })
         toast({
-          title: 'Colaborador bloqueado com sucesso',
-          description: `${collaboratorToBlock.name} teve seu acesso suspenso no sistema.`,
+          title: 'Colaborador bloqueado',
+          description: `${collaboratorToBlock.name} teve seu acesso suspenso.`,
           variant: 'destructive',
         })
       } else {
@@ -544,16 +879,15 @@ export default function Vendedores() {
         })
         toast({
           title: 'Colaborador desbloqueado',
-          description: `O acesso de ${collaboratorToBlock.name} foi restabelecido normalmente.`,
+          description: `Acesso restabelecido para ${collaboratorToBlock.name}.`,
         })
       }
       setBlockModalOpen(false)
-      setCollaboratorToBlock(null)
       loadData(search)
     } catch (err: any) {
       toast({
         title: 'Erro ao processar',
-        description: err?.message || 'Falha ao alterar status de bloqueio.',
+        description: err?.message || 'Falha ao alterar status.',
         variant: 'destructive',
       })
     } finally {
@@ -591,23 +925,48 @@ export default function Vendedores() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Banner */}
+      {/* Top Banner do Módulo de RH & DP */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
             <BadgeCheck className="h-4 w-4" />
-            Equipe & Quadro de Pessoal MRT Busmar
+            Recursos Humanos & Departamento Pessoal · MRT Busmar
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Cadastro de Colaboradores & Acessos
+            Gestão de Colaboradores & RH
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Gerencie os colaboradores da MRT Busmar, departamentos, dados de contato e as{' '}
-            <strong>senhas de login de cada colaborador</strong> para acesso individual ao sistema.
+            Módulo completo organizado em <strong>abas clicáveis</strong>: Dados do Colaborador,
+            Holerite oficial com cálculos CLT/2025, Credenciais de Login, Controle de Acesso por dia
+            e Cartão de Ponto eletrônico com gestão de horas extras e almoço.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {/* Relatórios Consolidados para Financeiro / Admin */}
+          {(isAdmin || isFinance) && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => setModalRelatorioFolhaOpen(true)}
+                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                title="Relatório Consolidado de Folha de Pagamento"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>Folha Geral</span>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setModalRelatorioPontoGeralOpen(true)}
+                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+                title="Relatório Consolidado de Banco de Horas de Toda a Equipe"
+              >
+                <Clock className="h-4 w-4" />
+                <span>Banco de Horas Geral</span>
+              </Button>
+            </>
+          )}
+
           {isAdmin && <SystemLockButton />}
           {canAdd && (
             <Button
@@ -626,7 +985,7 @@ export default function Vendedores() {
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="Buscar colaborador por nome, departamento, CPF, telefone ou e-mail..."
+          placeholder="Buscar colaborador por nome, cargo, departamento, CPF, CTPS ou e-mail..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent"
@@ -644,11 +1003,11 @@ export default function Vendedores() {
         )}
       </div>
 
-      {/* Listagem */}
+      {/* Listagem de Colaboradores em Cards Modernos */}
       {loading ? (
         <div className="py-20 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68]">Carregando colaboradores...</p>
+          <p className="text-xs text-[#6E7A68]">Carregando colaboradores e dados de RH...</p>
         </div>
       ) : collaborators.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6]">
@@ -659,7 +1018,7 @@ export default function Vendedores() {
           <p className="text-xs text-[#6E7A68] mt-1 mb-4 max-w-md mx-auto">
             {search
               ? 'Não encontramos nenhum colaborador com os termos pesquisados.'
-              : 'Cadastre os colaboradores da empresa informando o e-mail e senha de login individual.'}
+              : 'Cadastre os colaboradores da empresa para gerenciar dados contratuais, folha de pagamento e ponto eletrônico.'}
           </p>
           {canAdd && (
             <Button
@@ -705,7 +1064,7 @@ export default function Vendedores() {
                             {deptName}
                           </span>
                           {collab.role && (
-                            <span className="text-[11px] text-[#6E7A68] truncate">
+                            <span className="text-[11px] text-[#6E7A68] truncate font-medium">
                               · {collab.role}
                             </span>
                           )}
@@ -713,20 +1072,19 @@ export default function Vendedores() {
                       </div>
                     </div>
 
-                    {collab.commission_rate !== undefined &&
-                      collab.commission_rate !== null &&
-                      collab.commission_rate > 0 && (
+                    {collab.agreed_salary !== undefined &&
+                      collab.agreed_salary !== null &&
+                      collab.agreed_salary > 0 && (
                         <span
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0"
-                          title="Comissão de vendas"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0 font-mono"
+                          title="Salário Acordado"
                         >
-                          <Percent className="h-3 w-3" />
-                          {collab.commission_rate}%
+                          {formatCurrencyBRL(collab.agreed_salary)}
                         </span>
                       )}
                   </div>
 
-                  {/* Banner de Colaborador Bloqueado se estiver ativo */}
+                  {/* Banner de Bloqueio se aplicável */}
                   {collab.is_blocked && (
                     <div className="mt-3 p-2.5 rounded-2xl bg-red-50 border border-red-300 text-red-900 space-y-1">
                       <div className="flex items-center justify-between">
@@ -746,100 +1104,32 @@ export default function Vendedores() {
                     </div>
                   )}
 
-                  {/* Status do Acesso e Credencial de Login */}
-                  <div className="mt-3 p-2.5 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`h-7 w-7 rounded-xl flex items-center justify-center shrink-0 ${
-                          collab.is_blocked
-                            ? 'bg-red-100 text-red-600'
-                            : hasAuthAccount
-                              ? 'bg-[#E3EFE0] text-[#3F6B37]'
-                              : 'bg-[#FDF2F0] text-[#C76A5A]'
-                        }`}
-                      >
-                        {collab.is_blocked ? (
-                          <UserX className="h-3.5 w-3.5" />
-                        ) : (
-                          <Lock className="h-3.5 w-3.5" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-semibold text-[#22301E] flex items-center gap-1.5 truncate">
-                          <span>Login no Sistema:</span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                              collab.is_blocked
-                                ? 'bg-red-100 text-red-700'
-                                : hasAuthAccount
-                                  ? 'bg-[#5B8C51]/10 text-[#3F6B37]'
-                                  : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {collab.is_blocked
-                              ? 'Bloqueado'
-                              : hasAuthAccount
-                                ? 'Conta Ativa'
-                                : 'Sem Senha'}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-[#6E7A68] truncate">
-                          {collab.email ? `E-mail: ${collab.email}` : 'E-mail não cadastrado'}
-                        </p>
-                      </div>
+                  {/* Dados contratuais rápidos (Categoria & Carga horária) */}
+                  <div className="mt-3 p-2 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] text-[11px] space-y-1">
+                    <div className="flex items-center justify-between text-[#22301E]">
+                      <span className="text-[#6E7A68]">Categoria:</span>
+                      <strong className="truncate max-w-[180px]">
+                        {collab.category_name || 'Metalúrgico CLT'}
+                      </strong>
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {(isAdmin || canUpdate) && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => openPasswordModal(collab)}
-                          className="h-7 px-2 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-semibold flex items-center gap-1 shadow-2xs"
-                          title="Gerenciar senha e credencial de login"
-                        >
-                          <KeyRound className="h-3 w-3" />
-                          <span>{hasAuthAccount ? 'Senha' : 'Definir'}</span>
-                        </Button>
-                      )}
-
-                      {/* Botão de Bloqueio/Desbloqueio Individual para Administradores */}
-                      {isAdmin && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
-                          }
-                          className={`h-7 px-2 rounded-xl text-[11px] font-semibold flex items-center gap-1 transition-all ${
-                            collab.is_blocked
-                              ? 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                              : 'border-red-200 text-red-600 bg-red-50 hover:bg-red-100'
-                          }`}
-                          title={
-                            collab.is_blocked
-                              ? 'Desbloquear acesso deste colaborador'
-                              : 'Bloquear acesso deste colaborador'
-                          }
-                        >
-                          {collab.is_blocked ? (
-                            <>
-                              <UserCheck2 className="h-3 w-3 text-emerald-600" />
-                              <span className="hidden sm:inline">Liberar</span>
-                            </>
-                          ) : (
-                            <>
-                              <UserX className="h-3 w-3 text-red-600" />
-                              <span className="hidden sm:inline">Bloquear</span>
-                            </>
-                          )}
-                        </Button>
-                      )}
+                    <div className="flex items-center justify-between text-[#22301E]">
+                      <span className="text-[#6E7A68]">Jornada:</span>
+                      <span className="font-mono">
+                        {collab.weekly_hours || 44}h/sem · {collab.monthly_hours || 220}h/mês
+                      </span>
                     </div>
+                    {collab.insalubridade_grau && collab.insalubridade_grau !== 'nenhum' && (
+                      <div className="flex items-center justify-between text-[#22301E]">
+                        <span className="text-[#6E7A68]">Insalubridade:</span>
+                        <span className="font-semibold text-amber-700">
+                          {INSALUBRIDADE_LABELS[collab.insalubridade_grau]?.split('—')[1] ||
+                            collab.insalubridade_grau}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Resumo do Horário & Controle de Acesso */}
+                  {/* Resumo de Acesso & Horário */}
                   {(() => {
                     const summary = formatAccessSummary(collab)
                     return (
@@ -857,7 +1147,7 @@ export default function Vendedores() {
                                 summary.hasRestriction ? 'text-[#3F6B37]' : 'text-[#8A9684]'
                               }`}
                             />
-                            <span>Horários de Acesso:</span>
+                            <span>Horários Permitidos:</span>
                           </div>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
@@ -869,38 +1159,20 @@ export default function Vendedores() {
                             {summary.badgeText}
                           </span>
                         </div>
-                        <div className="text-[10.5px] flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          {summary.hasRestriction ? (
-                            <>
-                              <span className="inline-flex items-center gap-1 font-medium text-[#2E4B25]">
-                                <CalendarCheck className="h-3 w-3" />
-                                {summary.daysLabel}
-                              </span>
-                              <span>·</span>
-                              <span className="inline-flex items-center gap-1 font-medium text-[#2E4B25]">
-                                <Clock className="h-3 w-3" />
-                                {summary.hoursLabel}
-                              </span>
-                              <span>·</span>
-                              <span className="inline-flex items-center gap-1 text-[#556350]">
-                                <Timer className="h-3 w-3" />
-                                Inat. {summary.inactivityLabel}
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-[#6E7A68] italic">
-                              Sem restrição de dias/horários · Inatividade 90 min (padrão)
-                            </span>
-                          )}
-                        </div>
+                        <p className="text-[10px] text-[#556350] truncate">{summary.fullSummary}</p>
                       </div>
                     )
                   })()}
 
-                  <div className="py-3 space-y-2 text-xs text-[#4A5545]">
+                  <div className="py-3 space-y-1.5 text-xs text-[#4A5545]">
                     {collab.cpf && (
                       <p className="text-[11px] text-[#6E7A68] font-mono">
                         CPF: {formatCpf(collab.cpf)}
+                      </p>
+                    )}
+                    {collab.ctps_number && (
+                      <p className="text-[11px] text-[#6E7A68]">
+                        CTPS: <span className="font-mono">{collab.ctps_number}</span>
                       </p>
                     )}
                     {collab.birth_date && (
@@ -922,37 +1194,47 @@ export default function Vendedores() {
                         <span className="truncate">WhatsApp: {collab.whatsapp}</span>
                       </div>
                     )}
-                    {collab.phone && (
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                        <span className="truncate">Tel: {collab.phone}</span>
-                      </div>
-                    )}
                     {collab.email && (
                       <div className="flex items-center gap-2">
                         <Mail className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
                         <span className="truncate font-mono text-[11px]">{collab.email}</span>
                       </div>
                     )}
-                    {collab.notes && (
-                      <div className="pt-2 text-[11px] text-[#6E7A68] line-clamp-2 italic">
-                        "{collab.notes}"
-                      </div>
-                    )}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openPasswordModal(collab)}
-                    className="text-[11px] text-[#5B8C51] hover:text-[#3F6B37] font-semibold flex items-center gap-1 shrink-0"
-                  >
-                    <KeyRound className="h-3 w-3 shrink-0" />
-                    <span>Gerenciar Acesso</span>
-                  </button>
+                {/* Ações do Card: Abertura Direta nas Abas de RH */}
+                <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(collab, 'holerite')}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#3F6B37] bg-[#EDF4E9] hover:bg-[#DCE8D6] flex items-center gap-1"
+                      title="Ver Holerite e Cálculos Salariais"
+                    >
+                      <DollarSign className="h-3 w-3" />
+                      <span>Holerite</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(collab, 'ponto')}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#2D5A27] bg-[#F2F7F0] hover:bg-[#E4ECE1] flex items-center gap-1"
+                      title="Ver Cartão de Ponto e Banco de Horas"
+                    >
+                      <Clock className="h-3 w-3" />
+                      <span>Ponto</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(collab, 'credenciais')}
+                      className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+                      title="Credenciais e Senha de Acesso"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                  <div className="flex items-center gap-1 shrink-0">
                     {isAdmin && (
                       <Button
                         type="button"
@@ -961,27 +1243,17 @@ export default function Vendedores() {
                         onClick={() =>
                           openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
                         }
-                        className={`h-8 px-2 rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0 ${
+                        className={`h-8 px-2 rounded-xl text-xs font-semibold ${
                           collab.is_blocked
                             ? 'text-emerald-700 hover:bg-emerald-50'
                             : 'text-red-600 hover:bg-red-50'
                         }`}
-                        title={
-                          collab.is_blocked
-                            ? 'Desbloquear colaborador'
-                            : 'Bloquear acesso do colaborador'
-                        }
+                        title={collab.is_blocked ? 'Desbloquear' : 'Bloquear'}
                       >
                         {collab.is_blocked ? (
-                          <>
-                            <UserCheck2 className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Desbloquear</span>
-                          </>
+                          <UserCheck2 className="h-3.5 w-3.5" />
                         ) : (
-                          <>
-                            <UserX className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Bloquear</span>
-                          </>
+                          <UserX className="h-3.5 w-3.5" />
                         )}
                       </Button>
                     )}
@@ -990,12 +1262,11 @@ export default function Vendedores() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => openEditModal(collab)}
-                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1 shrink-0"
-                        title="Editar colaborador"
+                        onClick={() => openEditModal(collab, 'dados')}
+                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
-                        <span className="hidden xs:inline sm:inline">Editar</span>
+                        <span>Ficha</span>
                       </Button>
                     )}
                     {canDelete && (
@@ -1004,9 +1275,8 @@ export default function Vendedores() {
                         variant="outline"
                         size="sm"
                         onClick={() => confirmDelete(collab)}
-                        className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] flex items-center justify-center shrink-0"
+                        className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] flex items-center justify-center"
                         title="Excluir colaborador"
-                        aria-label="Excluir colaborador"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -1019,48 +1289,111 @@ export default function Vendedores() {
         </div>
       )}
 
-      {/* Modal de Formulário (Criar / Editar) */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-xl max-h-[90vh] overflow-y-auto">
-          <form onSubmit={handleSubmit}>
-            <DialogHeader>
-              <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                {editingCollaborator ? 'Editar Colaborador' : 'Cadastrar Novo Colaborador'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Informe o nome, departamento, dados de contato e credenciais de acesso para a equipe
-                MRT Busmar.
-              </DialogDescription>
-            </DialogHeader>
+      {/* ========================================================================= */}
+      {/* MODAL PRINCIPAL: FICHA DO COLABORADOR ORGANIZADA EM ABAS (RH COMPLETO)    */}
+      {/* ========================================================================= */}
+      <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
+          <DialogHeader className="pb-2 border-b border-[#EDF4E9]">
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E]">
+                  {editingCollaborator ? editingCollaborator.name : 'Novo Colaborador'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68]">
+                  Ficha do Colaborador · Módulo Completo de Recursos Humanos & Departamento Pessoal
+                </DialogDescription>
+              </div>
+              {editingCollaborator && (
+                <span className="hidden sm:inline-block px-3 py-1 bg-[#EDF4E9] text-[#3F6B37] rounded-full text-xs font-semibold">
+                  {editingCollaborator.role || 'Colaborador'}
+                </span>
+              )}
+            </div>
+          </DialogHeader>
 
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="collabName" className="text-xs font-semibold text-[#22301E]">
-                  Nome Completo *
-                </Label>
-                <Input
-                  id="collabName"
-                  type="text"
-                  placeholder="Ex.: Carlos Eduardo Silveira"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={`h-11 rounded-xl border-[#DCE8D6] ${
-                    formErrors.name ? 'border-[#C76A5A]' : ''
-                  }`}
-                />
-                {formErrors.name && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{formErrors.name}</p>
-                )}
+          {/* Abas Clicáveis dentro da Ficha do Colaborador */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-2">
+            <TabsList className="grid grid-cols-2 sm:grid-cols-5 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+              <TabsTrigger
+                value="dados"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
+              >
+                1. Dados
+              </TabsTrigger>
+              <TabsTrigger
+                value="holerite"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
+              >
+                2. Holerite
+              </TabsTrigger>
+              <TabsTrigger
+                value="credenciais"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
+              >
+                3. Credenciais
+              </TabsTrigger>
+              <TabsTrigger
+                value="horarios"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
+              >
+                4. Horários
+              </TabsTrigger>
+              <TabsTrigger
+                value="ponto"
+                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold col-span-2 sm:col-span-1"
+              >
+                5. Cartão Ponto
+              </TabsTrigger>
+            </TabsList>
+
+            {/* =================================================================== */}
+            {/* ABA 1: DADOS DO COLABORADOR (Nome, Cargo, CPF obrigatórios e outros) */}
+            {/* =================================================================== */}
+            <TabsContent value="dados" className="space-y-4 py-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabName" className="text-xs font-semibold text-[#22301E]">
+                    Nome Completo *
+                  </Label>
+                  <Input
+                    id="abaCollabName"
+                    type="text"
+                    placeholder="Ex.: Carlos Eduardo Silveira"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                      formErrors.name ? 'border-red-500' : ''
+                    }`}
+                  />
+                  {formErrors.name && <p className="text-[11px] text-red-600">{formErrors.name}</p>}
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabRole" className="text-xs font-semibold text-[#22301E]">
+                    Cargo / Função *
+                  </Label>
+                  <Input
+                    id="abaCollabRole"
+                    type="text"
+                    placeholder="Ex.: Operador de Dobradeira CNC / Vendedor Industrial"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                      formErrors.role ? 'border-red-500' : ''
+                    }`}
+                  />
+                  {formErrors.role && <p className="text-[11px] text-red-600">{formErrors.role}</p>}
+                </div>
               </div>
 
-              {/* Menu suspenso Depto. e Cargo */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabDept" className="text-xs font-semibold text-[#22301E]">
-                    Depto. (Departamento)
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabDept" className="text-xs font-semibold text-[#22301E]">
+                    Departamento
                   </Label>
                   <Select value={department} onValueChange={setDepartment}>
-                    <SelectTrigger id="collabDept" className="h-11 rounded-xl border-[#DCE8D6]">
+                    <SelectTrigger id="abaCollabDept" className="h-10 rounded-xl border-[#DCE8D6]">
                       <SelectValue placeholder="Selecione o Depto..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -1073,70 +1406,474 @@ export default function Vendedores() {
                   </Select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabRole" className="text-xs font-semibold text-[#22301E]">
-                    Cargo / Função (Opcional)
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabCpf" className="text-xs font-semibold text-[#22301E]">
+                    CPF *
                   </Label>
                   <Input
-                    id="collabRole"
+                    id="abaCollabCpf"
                     type="text"
-                    placeholder="Ex.: Vendedor Industrial, Faturista..."
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6]"
+                    placeholder="000.000.000-00"
+                    value={cpf}
+                    onChange={(e) => setCpf(formatCpf(e.target.value))}
+                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                      formErrors.cpf ? 'border-red-500' : ''
+                    }`}
+                  />
+                  {formErrors.cpf && <p className="text-[11px] text-red-600">{formErrors.cpf}</p>}
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabBirthDate"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Data Aniversário
+                  </Label>
+                  <Input
+                    id="abaCollabBirthDate"
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
                   />
                 </div>
               </div>
 
-              {/* Bloco de Login & Senha de acesso */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabWhatsapp"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Tel / WhatsApp
+                  </Label>
+                  <Input
+                    id="abaCollabWhatsapp"
+                    type="text"
+                    placeholder="(00) 00000-0000"
+                    value={whatsapp}
+                    onChange={(e) => setWhatsapp(formatPhone(e.target.value))}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabPhone" className="text-xs font-semibold text-[#22301E]">
+                    Telefone Fixo
+                  </Label>
+                  <Input
+                    id="abaCollabPhone"
+                    type="text"
+                    placeholder="(00) 0000-0000"
+                    value={phone}
+                    onChange={(e) => setPhone(formatPhone(e.target.value))}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="abaCollabAddress" className="text-xs font-semibold text-[#22301E]">
+                  Endereço Residencial Completo
+                </Label>
+                <Input
+                  id="abaCollabAddress"
+                  type="text"
+                  placeholder="Rua, número, complemento, bairro, cidade - UF, CEP"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="h-10 rounded-xl border-[#DCE8D6]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="abaCollabCtps" className="text-xs font-semibold text-[#22301E]">
+                    Nº Carteira de Trabalho (CTPS)
+                  </Label>
+                  <Input
+                    id="abaCollabCtps"
+                    type="text"
+                    placeholder="Nº / Série / eSocial"
+                    value={ctpsNumber}
+                    onChange={(e) => setCtpsNumber(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabAdmission"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Data Admissão
+                  </Label>
+                  <Input
+                    id="abaCollabAdmission"
+                    type="date"
+                    value={admissionDate}
+                    onChange={(e) => setAdmissionDate(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="abaCollabTermination"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Data Desligamento (Opcional)
+                  </Label>
+                  <Input
+                    id="abaCollabTermination"
+                    type="date"
+                    value={terminationDate}
+                    onChange={(e) => setTerminationDate(e.target.value)}
+                    className="h-10 rounded-xl border-[#DCE8D6]"
+                  />
+                </div>
+              </div>
+
+              {/* Bloco de Categoria e Horas Derivadas */}
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                    <Briefcase className="h-4 w-4 text-[#5B8C51]" />
+                    Categoria Profissional & Carga Horária
+                  </span>
+                  <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full">
+                    Deriva Horas Automático
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Selecionar Categoria
+                    </Label>
+                    <Select value={categoryName} onValueChange={handleSelectCategory}>
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white">
+                        <SelectValue placeholder="Escolha a categoria..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                        {DEFAULT_PROFESSIONAL_CATEGORIES.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.name}>
+                            {cat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="abaWeeklyHours"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      Horas Semanais (da Categoria)
+                    </Label>
+                    <Input
+                      id="abaWeeklyHours"
+                      type="number"
+                      value={weeklyHours}
+                      onChange={(e) => setWeeklyHours(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="abaMonthlyHours"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      Horas Mensais (da Categoria)
+                    </Label>
+                    <Input
+                      id="abaMonthlyHours"
+                      type="number"
+                      value={monthlyHours}
+                      onChange={(e) => setMonthlyHours(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Folgas semanais */}
+                <div className="space-y-1.5 pt-1">
+                  <Label className="text-xs font-semibold text-[#22301E]">
+                    Folgas Semanais Habituais
+                  </Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {WEEK_DAYS.map((d) => {
+                      const isOff = weeklyOffDays.includes(d.val)
+                      return (
+                        <button
+                          key={d.val}
+                          type="button"
+                          onClick={() => {
+                            setWeeklyOffDays((prev) =>
+                              prev.includes(d.val)
+                                ? prev.filter((x) => x !== d.val)
+                                : [...prev, d.val],
+                            )
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                            isOff
+                              ? 'bg-[#3F6B37] text-white border-[#3F6B37]'
+                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F2F7F0]'
+                          }`}
+                        >
+                          {d.label} {isOff ? '(Folga)' : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="abaCollabNotes" className="text-xs font-semibold text-[#22301E]">
+                  Observações / Ramal
+                </Label>
+                <Textarea
+                  id="abaCollabNotes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="rounded-xl border-[#DCE8D6]"
+                  placeholder="Anotações internas sobre o colaborador..."
+                />
+              </div>
+            </TabsContent>
+
+            {/* =================================================================== */}
+            {/* ABA 2: HOLERITE (Cálculos salariais vigentes, INSS, IRRF, FGTS, etc)*/}
+            {/* =================================================================== */}
+            <TabsContent value="holerite" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-bold text-[#22301E]">
+                      Parâmetros Salariais & Competência
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Cálculos em conformidade com o sistema governamental brasileiro (INSS
+                      progressivo 2025, IRRF e FGTS 8%).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor="compInput"
+                      className="text-xs font-semibold text-[#22301E] shrink-0"
+                    >
+                      Competência:
+                    </Label>
+                    <Input
+                      id="compInput"
+                      type="month"
+                      value={holeriteCompetence}
+                      onChange={(e) => setHoleriteCompetence(e.target.value)}
+                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="space-y-1">
+                    <Label htmlFor="agreedSal" className="text-xs font-semibold text-[#22301E]">
+                      Salário Acordado (R$)
+                    </Label>
+                    <Input
+                      id="agreedSal"
+                      type="number"
+                      step="0.01"
+                      placeholder="Ex: 3000.00"
+                      value={agreedSalary}
+                      onChange={(e) => setAgreedSalary(e.target.value)}
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-semibold"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Adicional de Insalubridade
+                    </Label>
+                    <Select
+                      value={insalubridadeGrau}
+                      onValueChange={(v) => setInsalubridadeGrau(v as InsalubridadeGrau)}
+                    >
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6]">
+                        <SelectItem value="nenhum">Nenhum adicional (0%)</SelectItem>
+                        <SelectItem value="minimo">Grau Mínimo — 10% (R$ 151,80)</SelectItem>
+                        <SelectItem value="medio">Grau Médio — 20% (R$ 303,60)</SelectItem>
+                        <SelectItem value="maximo">Grau Máximo — 40% (R$ 607,20)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold text-[#22301E]">
+                      Carga Horária Derivada
+                    </Label>
+                    <div className="h-10 rounded-xl border border-[#DCE8D6] bg-white px-3 flex items-center text-xs font-mono text-[#22301E]">
+                      {weeklyHours}h semanais / {monthlyHours}h mês
+                    </div>
+                  </div>
+                </div>
+
+                {/* Campos adicionais: Faltas, Atrasos e Horas Extras */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  <div className="space-y-1">
+                    <Label htmlFor="faltasInput" className="text-xs font-semibold text-[#22301E]">
+                      Faltas (Dias)
+                    </Label>
+                    <Input
+                      id="faltasInput"
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={absenceDays}
+                      onChange={(e) => setAbsenceDays(e.target.value)}
+                      className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="atrasosInput" className="text-xs font-semibold text-[#22301E]">
+                      Atrasos (Horas)
+                    </Label>
+                    <Input
+                      id="atrasosInput"
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={delayHours}
+                      onChange={(e) => setDelayHours(e.target.value)}
+                      className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="he50Input" className="text-xs font-semibold text-[#22301E]">
+                      H. Extras 50% (Horas)
+                    </Label>
+                    <Input
+                      id="he50Input"
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={overtimeHours50}
+                      onChange={(e) => setOvertimeHours50(e.target.value)}
+                      className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="he100Input" className="text-xs font-semibold text-[#22301E]">
+                      H. Extras 100% (Horas)
+                    </Label>
+                    <Input
+                      id="he100Input"
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      value={overtimeHours100}
+                      onChange={(e) => setOvertimeHours100(e.target.value)}
+                      className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Botão de Fechar e Salvar Holerite no Histórico */}
+                {editingCollaborator && (
+                  <div className="flex items-center justify-end pt-2">
+                    <Button
+                      type="button"
+                      disabled={savingPayroll}
+                      onClick={handleSavePayrollToDb}
+                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>
+                        {savingPayroll
+                          ? 'Gravando Fechamento...'
+                          : 'Gravar Holerite desta Competência'}
+                      </span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Renderização do Holerite Visual Completo pronto para Impressão */}
+              {calculatedPayroll && (
+                <div className="pt-2">
+                  <HoleriteVisual
+                    collaborator={
+                      editingCollaborator ||
+                      ({
+                        name: name || 'Colaborador Exemplo',
+                        role: role || 'Função',
+                        cpf: cpf || '000.000.000-00',
+                        ctps_number: ctpsNumber,
+                        admission_date: admissionDate,
+                        category_name: categoryName,
+                        weekly_hours: Number(weeklyHours),
+                        monthly_hours: Number(monthlyHours),
+                      } as any)
+                    }
+                    calculation={calculatedPayroll}
+                    competence={holeriteCompetence}
+                    insalubridadeGrau={insalubridadeGrau}
+                  />
+                </div>
+              )}
+            </TabsContent>
+
+            {/* =================================================================== */}
+            {/* ABA 3: CREDENCIAIS E SENHA DO SISTEMA                               */}
+            {/* =================================================================== */}
+            <TabsContent value="credenciais" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-[#5B8C51]" />
                     <span className="text-xs font-bold text-[#22301E]">
-                      Credenciais de Acesso ao Sistema
+                      Credenciais de Acesso Individual
                     </span>
                   </div>
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-[#5B8C51] bg-[#EAF2E8] px-2 py-0.5 rounded-full">
-                    Login Individual
+                  <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full">
+                    Acesso Seguro
                   </span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabEmail" className="text-xs font-semibold text-[#22301E]">
-                    E-mail (Utilizado como Login) {!editingCollaborator && '*'}
+                <div className="space-y-1">
+                  <Label htmlFor="abaEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail de Login {!editingCollaborator && '*'}
                   </Label>
                   <Input
-                    id="collabEmail"
+                    id="abaEmail"
                     type="email"
                     placeholder="colaborador@mrtbusmar.com.br"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className={`h-11 rounded-xl border-[#DCE8D6] bg-white ${
-                      formErrors.email ? 'border-[#C76A5A]' : ''
-                    }`}
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
                   />
-                  {formErrors.email && (
-                    <p className="text-[11px] text-[#C76A5A] font-medium">{formErrors.email}</p>
-                  )}
-                  <p className="text-[11px] text-[#6E7A68]">
-                    O colaborador usará este endereço de e-mail na tela de login.
+                  <p className="text-[10.5px] text-[#6E7A68]">
+                    Este endereço é o identificador único para entrada no MRT Busmar.
                   </p>
                 </div>
 
-                {!editingCollaborator && (
-                  <div className="space-y-1.5 pt-1">
+                {!editingCollaborator ? (
+                  <div className="space-y-1 pt-1">
                     <div className="flex items-center justify-between">
-                      <Label
-                        htmlFor="collabPassword"
-                        className="text-xs font-semibold text-[#22301E]"
-                      >
-                        Senha Inicial de Acesso *
+                      <Label htmlFor="abaInitPwd" className="text-xs font-semibold text-[#22301E]">
+                        Senha Inicial *
                       </Label>
                       <button
                         type="button"
                         onClick={() => setInitialPassword(generateRandomPassword(8))}
-                        className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1"
                       >
                         <Sparkles className="h-3 w-3" />
                         Gerar Senha
@@ -1144,19 +1881,16 @@ export default function Vendedores() {
                     </div>
                     <div className="relative">
                       <Input
-                        id="collabPassword"
+                        id="abaInitPwd"
                         type={showInitialPassword ? 'text' : 'password'}
-                        placeholder="Mínimo 8 caracteres"
                         value={initialPassword}
                         onChange={(e) => setInitialPassword(e.target.value)}
-                        className={`h-11 rounded-xl border-[#DCE8D6] bg-white pr-10 font-mono ${
-                          formErrors.initialPassword ? 'border-[#C76A5A]' : ''
-                        }`}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs"
                       />
                       <button
                         type="button"
                         onClick={() => setShowInitialPassword(!showInitialPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
                       >
                         {showInitialPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -1165,40 +1899,124 @@ export default function Vendedores() {
                         )}
                       </button>
                     </div>
-                    {formErrors.initialPassword && (
-                      <p className="text-[11px] text-[#C76A5A] font-medium">
-                        {formErrors.initialPassword}
-                      </p>
-                    )}
-                    <p className="text-[11px] text-[#6E7A68]">
-                      A conta será criada automaticamente no backend PocketBase com esta senha.
-                    </p>
+                  </div>
+                ) : (
+                  <div className="pt-2 border-t border-[#DCE8D6] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#22301E]">
+                        Definir / Redefinir Senha do Colaborador
+                      </span>
+                      <div className="flex items-center gap-1 bg-[#F0F5EE] p-0.5 rounded-lg border border-[#DCE8D6]">
+                        <button
+                          type="button"
+                          onClick={() => setCredPasswordMode('manual')}
+                          className={`px-2 py-1 text-[10.5px] rounded font-semibold ${
+                            credPasswordMode === 'manual' ? 'bg-white shadow-xs' : 'text-gray-600'
+                          }`}
+                        >
+                          Manual
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCredPasswordMode('auto')
+                            setCredNewPassword(generateRandomPassword(8))
+                          }}
+                          className={`px-2 py-1 text-[10.5px] rounded font-semibold ${
+                            credPasswordMode === 'auto' ? 'bg-white shadow-xs' : 'text-gray-600'
+                          }`}
+                        >
+                          Automática
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <Input
+                        type={showCredPassword ? 'text' : 'password'}
+                        placeholder="Digite a nova senha (mínimo 6 caracteres)"
+                        value={credNewPassword}
+                        onChange={(e) => setCredNewPassword(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredPassword(!showCredPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                      >
+                        {showCredPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <Button
+                        type="button"
+                        disabled={
+                          savingCredPassword || !credNewPassword || credNewPassword.length < 6
+                        }
+                        onClick={handleSaveCredPassword}
+                        className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                      >
+                        {savingCredPassword ? 'Gravando Senha...' : 'Salvar Nova Senha'}
+                      </Button>
+
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={sendingResetEmail}
+                          onClick={handleSendResetEmailAba}
+                          className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37]"
+                          title="Enviar link de redefinição por e-mail"
+                        >
+                          <Mail className="h-3.5 w-3.5 mr-1" />
+                          <span>Por E-mail</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleSendResetWhatsAppAba}
+                          className="h-9 px-3 rounded-xl border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                          title="Enviar link por WhatsApp"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                          <span>WhatsApp</span>
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
+            </TabsContent>
 
-              {/* BLOCO SEMPRE VISÍVEL: Controle de Acesso, Dias e Horários Permitidos */}
-              {/* Posicionado em destaque logo após os dados de identificação e login */}
-              <div className="p-4 rounded-2xl bg-[#F8FAF7] border-2 border-[#DCE8D6] space-y-3.5 shadow-2xs">
+            {/* =================================================================== */}
+            {/* ABA 4: CONTROLE DE ACESSO E HORÁRIO (Com Horário por Dia Individual)*/}
+            {/* =================================================================== */}
+            <TabsContent value="horarios" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-[#5B8C51]" />
                     <span className="text-xs font-bold text-[#22301E]">
-                      Controle de Acesso & Horários Permitidos
+                      Política de Acesso & Horário de Expediente
                     </span>
                   </div>
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-0.5 rounded-full border border-[#DCE8D6]">
-                    Segurança Ativa
+                  <span className="text-[10px] uppercase font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-0.5 rounded-full border border-[#DCE8D6]">
+                    Segurança MRT
                   </span>
                 </div>
                 <p className="text-[11px] text-[#6E7A68]">
-                  Defina os dias da semana e horários em que este colaborador pode acessar o
-                  sistema. Fora do período ou por inatividade, a sessão será encerrada
-                  automaticamente (administradores são sempre isentos).
+                  Configure os horários em que este colaborador tem permissão para usar o sistema.
+                  Fora da faixa ou por inatividade, o acesso será interrompido (administradores são
+                  isentos).
                 </p>
 
-                {/* Botões de Predefinições Rápidas de Horário */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pb-1">
+                {/* Predefinições Rápidas */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-[10.5px] font-semibold text-[#4A5545] mr-1">
                     Predefinições:
                   </span>
@@ -1207,36 +2025,24 @@ export default function Vendedores() {
                     onClick={() => {
                       setAllowedDays([1, 2, 3, 4, 5])
                       setAllowedStart('07:00')
-                      setAllowedEnd('18:00')
+                      setAllowedEnd('17:00')
                       setInactivityTimeoutMin(30)
                     }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27]"
                   >
-                    Seg–Sex 07h–18h (30m)
+                    Seg–Sex 07h–17h (30m)
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setAllowedDays([1, 2, 3, 4, 5, 6])
                       setAllowedStart('07:00')
-                      setAllowedEnd('18:00')
+                      setAllowedEnd('17:00')
                       setInactivityTimeoutMin(30)
                     }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27]"
                   >
-                    Seg–Sáb 07h–18h (30m)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAllowedDays([1, 2, 3, 4, 5])
-                      setAllowedStart('08:00')
-                      setAllowedEnd('17:00')
-                      setInactivityTimeoutMin(60)
-                    }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
-                  >
-                    Comercial 08h–17h
+                    Seg–Sáb 07h–17h (30m)
                   </button>
                   <button
                     type="button"
@@ -1245,130 +2051,190 @@ export default function Vendedores() {
                       setAllowedStart('')
                       setAllowedEnd('')
                       setInactivityTimeoutMin('')
+                      setUseIndividualSchedule(false)
                     }}
-                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-red-50 border border-red-200 text-red-600 transition-colors ml-auto"
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-red-50 border border-red-200 text-red-600 ml-auto"
                   >
-                    Limpar Restrições
+                    Acesso Livre (Sem restrições)
                   </button>
                 </div>
 
-                {/* Dias da Semana Permitidos */}
-                <div className="space-y-1.5 pt-0.5">
+                {/* Seletor de Modo: Faixa Única vs Horário por Dia Individual */}
+                <div className="pt-2 border-t border-[#DCE8D6]">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Dias da Semana Permitidos
-                    </Label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAllowedDays([1, 2, 3, 4, 5])}
-                        className="text-[10px] text-[#2D5A27] hover:underline font-medium"
-                      >
-                        (Seg–Sex)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAllowedDays([0, 1, 2, 3, 4, 5, 6])}
-                        className="text-[10px] text-[#2D5A27] hover:underline font-medium"
-                      >
-                        (Todos)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAllowedDays([])}
-                        className="text-[10px] text-gray-500 hover:underline"
-                      >
-                        (Nenhum)
-                      </button>
-                      <span className="text-[10px] text-gray-500 font-medium">
-                        {allowedDays.length === 0
-                          ? 'Sem restrição (livre)'
-                          : `${allowedDays.length} dia(s)`}
+                    <div>
+                      <span className="text-xs font-semibold text-[#22301E] block">
+                        Configurar Horário por Dia da Semana Individual
+                      </span>
+                      <span className="text-[11px] text-[#6E7A68]">
+                        Permite definir horários diferentes ou folga para cada dia (Seg a Dom).
                       </span>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setUseIndividualSchedule(!useIndividualSchedule)}
+                      className={`h-8 px-3 rounded-xl text-xs font-semibold ${
+                        useIndividualSchedule
+                          ? 'bg-[#3F6B37] text-white hover:bg-[#2D5A27]'
+                          : 'border-[#DCE8D6]'
+                      }`}
+                    >
+                      {useIndividualSchedule ? 'Modo Individual Ativo' : 'Ativar Modo Individual'}
+                    </Button>
                   </div>
-                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                    {[
-                      { val: 0, label: 'Dom', full: 'Domingo' },
-                      { val: 1, label: 'Seg', full: 'Segunda-feira' },
-                      { val: 2, label: 'Ter', full: 'Terça-feira' },
-                      { val: 3, label: 'Qua', full: 'Quarta-feira' },
-                      { val: 4, label: 'Qui', full: 'Quinta-feira' },
-                      { val: 5, label: 'Sex', full: 'Sexta-feira' },
-                      { val: 6, label: 'Sáb', full: 'Sábado' },
-                    ].map((d) => {
-                      const isChecked = allowedDays.includes(d.val)
-                      return (
-                        <button
-                          key={d.val}
-                          type="button"
-                          onClick={() => {
-                            setAllowedDays((prev) =>
-                              prev.includes(d.val)
-                                ? prev.filter((x) => x !== d.val)
-                                : [...prev, d.val],
-                            )
-                          }}
-                          className={`py-1.5 px-1 rounded-xl text-xs font-semibold border text-center transition-all ${
-                            isChecked
-                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs ring-2 ring-[#2D5A27]/20'
-                              : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F4F8F2]'
-                          }`}
-                          title={d.full}
-                        >
-                          {d.label}
-                        </button>
-                      )
-                    })}
-                  </div>
+
+                  {useIndividualSchedule ? (
+                    <div className="mt-3 space-y-2 bg-white p-3 rounded-xl border border-[#DCE8D6]">
+                      {WEEK_DAYS.map((d) => {
+                        const dayCfg = scheduleByDay[String(d.val)] || {
+                          active: true,
+                          start: '07:00',
+                          end: '17:00',
+                        }
+                        return (
+                          <div
+                            key={d.val}
+                            className={`p-2 rounded-lg flex items-center justify-between gap-3 text-xs border ${
+                              dayCfg.active
+                                ? 'bg-white border-gray-200'
+                                : 'bg-gray-50 border-gray-200 text-gray-400'
+                            }`}
+                          >
+                            <div className="w-28 flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={dayCfg.active}
+                                onChange={(e) => {
+                                  const active = e.target.checked
+                                  setScheduleByDay((prev) => ({
+                                    ...prev,
+                                    [String(d.val)]: { ...dayCfg, active },
+                                  }))
+                                }}
+                                className="h-4 w-4 rounded text-[#5B8C51]"
+                              />
+                              <span
+                                className={`font-semibold ${dayCfg.active ? 'text-[#22301E]' : 'line-through'}`}
+                              >
+                                {d.label}
+                              </span>
+                            </div>
+
+                            {dayCfg.active ? (
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] text-gray-500">Início:</span>
+                                <Input
+                                  type="time"
+                                  value={dayCfg.start || '07:00'}
+                                  onChange={(e) => {
+                                    const val = e.target.value
+                                    setScheduleByDay((prev) => ({
+                                      ...prev,
+                                      [String(d.val)]: { ...dayCfg, start: val },
+                                    }))
+                                  }}
+                                  className="h-8 w-24 text-xs font-mono"
+                                />
+                                <span className="text-[11px] text-gray-500">Fim:</span>
+                                <Input
+                                  type="time"
+                                  value={dayCfg.end || '17:00'}
+                                  onChange={(e) => {
+                                    const val = e.target.value
+                                    setScheduleByDay((prev) => ({
+                                      ...prev,
+                                      [String(d.val)]: { ...dayCfg, end: val },
+                                    }))
+                                  }}
+                                  className="h-8 w-24 text-xs font-mono"
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                                Dia de Folga
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    /* Faixa Única */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                      <div className="space-y-1">
+                        <Label htmlFor="allStart" className="text-xs font-semibold text-[#22301E]">
+                          Horário Inicial Padrão
+                        </Label>
+                        <Input
+                          id="allStart"
+                          type="time"
+                          value={allowedStart}
+                          onChange={(e) => setAllowedStart(e.target.value)}
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="allEnd" className="text-xs font-semibold text-[#22301E]">
+                          Horário Final Padrão
+                        </Label>
+                        <Input
+                          id="allEnd"
+                          type="time"
+                          value={allowedEnd}
+                          onChange={(e) => setAllowedEnd(e.target.value)}
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Horário Permitido (Início e Fim) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
-                  <div className="space-y-1">
-                    <Label htmlFor="allowedStart" className="text-xs font-semibold text-[#22301E]">
-                      Horário Inicial (Ex.: 07:00)
-                    </Label>
-                    <Input
-                      id="allowedStart"
-                      type="time"
-                      value={allowedStart}
-                      onChange={(e) => setAllowedStart(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="allowedEnd" className="text-xs font-semibold text-[#22301E]">
-                      Horário Final (Ex.: 18:00)
-                    </Label>
-                    <Input
-                      id="allowedEnd"
-                      type="time"
-                      value={allowedEnd}
-                      onChange={(e) => setAllowedEnd(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Tempo de Inatividade em Minutos */}
-                <div className="space-y-1 pt-0.5">
+                {/* Intervalo de Almoço */}
+                <div className="pt-2 border-t border-[#DCE8D6] space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="inactivityMin" className="text-xs font-semibold text-[#22301E]">
-                      Tempo de Inatividade para Logout (Minutos)
-                    </Label>
-                    <span className="text-[10px] text-gray-500 font-medium">
-                      {inactivityTimeoutMin
-                        ? `${inactivityTimeoutMin} min`
-                        : 'Padrão geral (90 min)'}
+                    <span className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
+                      <Coffee className="h-4 w-4 text-amber-600" />
+                      Horário Padrão de Almoço (1 hora obrigatória)
+                    </span>
+                    <span className="text-[10px] text-gray-500">
+                      Lembrete 5 min antes / Bloqueio de 1h
                     </span>
                   </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-[#6E7A68]">Início Almoço</Label>
+                      <Input
+                        type="time"
+                        value={lunchStart}
+                        onChange={(e) => setLunchStart(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-[#6E7A68]">Término Almoço</Label>
+                      <Input
+                        type="time"
+                        value={lunchEnd}
+                        onChange={(e) => setLunchEnd(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tempo de Inatividade */}
+                <div className="space-y-1 pt-1">
+                  <Label htmlFor="abaInactivity" className="text-xs font-semibold text-[#22301E]">
+                    Tempo de Inatividade para Logout (Minutos)
+                  </Label>
                   <Input
-                    id="inactivityMin"
+                    id="abaInactivity"
                     type="number"
                     min={1}
                     max={1440}
-                    placeholder="Ex.: 30 (deixe em branco para o padrão de 90 min)"
+                    placeholder="Padrão geral (90 minutos)"
                     value={inactivityTimeoutMin}
                     onChange={(e) => {
                       const v = e.target.value
@@ -1378,408 +2244,365 @@ export default function Vendedores() {
                   />
                 </div>
               </div>
+            </TabsContent>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabCpf" className="text-xs font-semibold text-[#22301E]">
-                    CPF
-                  </Label>
-                  <Input
-                    id="collabCpf"
-                    type="text"
-                    placeholder="000.000.000-00"
-                    value={cpf}
-                    onChange={handleCpfChange}
-                    className="h-11 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabBirthDate" className="text-xs font-semibold text-[#22301E]">
-                    Data de Aniversário
-                  </Label>
-                  <Input
-                    id="collabBirthDate"
-                    type="date"
-                    value={birthDate}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="collabCommission"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    % de Comissão
-                  </Label>
-                  <div className="relative">
+            {/* =================================================================== */}
+            {/* ABA 5: CARTÃO DE PONTO (Entradas/Saídas, Almoço, Hora Extra, Relat) */}
+            {/* =================================================================== */}
+            <TabsContent value="ponto" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-[#22301E]">
+                      Cartão de Ponto Eletrônico & Gestão de Frequência
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Controle das batidas de ponto, pausas de almoço e banco de horas.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-xs font-semibold text-[#22301E]">Mês:</Label>
                     <Input
-                      id="collabCommission"
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="100"
-                      placeholder="0,0"
-                      value={commissionRate}
-                      onChange={(e) => setCommissionRate(e.target.value)}
-                      className="h-11 rounded-xl border-[#DCE8D6] pr-8"
+                      type="month"
+                      value={pontoMonth}
+                      onChange={(e) => setPontoMonth(e.target.value)}
+                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#6E7A68]">
-                      %
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabWhatsapp" className="text-xs font-semibold text-[#22301E]">
-                    Tel / WhatsApp
-                  </Label>
-                  <Input
-                    id="collabWhatsapp"
-                    type="text"
-                    placeholder="(00) 00000-0000"
-                    value={whatsapp}
-                    onChange={handleWhatsappChange}
-                    className="h-11 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="collabPhone" className="text-xs font-semibold text-[#22301E]">
-                    Telefone Fixo (Opcional)
-                  </Label>
-                  <Input
-                    id="collabPhone"
-                    type="text"
-                    placeholder="(00) 0000-0000"
-                    value={phone}
-                    onChange={handlePhoneChange}
-                    className="h-11 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="collabNotes" className="text-xs font-semibold text-[#22301E]">
-                  Observações / Ramal / Área de Atuação
-                </Label>
-                <Textarea
-                  id="collabNotes"
-                  rows={3}
-                  placeholder="Ex.: Ramal: 205. Responsável pelo atendimento a construtoras e corte a laser no Grande Rio."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="rounded-2xl border-[#DCE8D6]"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-                className="rounded-xl border-[#DCE8D6]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={saving}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
-              >
-                {saving ? 'Gravando...' : editingCollaborator ? 'Salvar Alterações' : 'Cadastrar'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal de Gerenciamento / Redefinição de Senha do Colaborador */}
-      <Dialog open={passwordModalOpen} onOpenChange={setPasswordModalOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
-          <DialogHeader>
-            <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center mb-2 border border-[#8FB887]/40">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Definir / Redefinir Senha de Acesso
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Gerencie a credencial de login de <strong>{targetCollaborator?.name}</strong>. O login
-              é efetuado com o e-mail:
-              <span className="block mt-1 font-mono font-semibold text-[#22301E]">
-                {targetCollaborator?.email || 'Nenhum e-mail cadastrado'}
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-
-          {!targetCollaborator?.email ? (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-2">
-              <p className="font-semibold">Colaborador sem e-mail cadastrado!</p>
-              <p>
-                Para habilitar o login deste colaborador, feche esta janela, edite o cadastro e
-                adicione o e-mail corporativo.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4 py-2">
-              {/* Seletor de Modo: Manual vs Automática */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E]">
-                  Forma de definição de senha
-                </Label>
-                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F0F5EE] border border-[#DCE8D6] gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPasswordMode('manual')
-                      if (passwordError && newPassword && newPassword.trim().length >= 6) {
-                        setPasswordError('')
-                      }
-                    }}
-                    className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                      passwordMode === 'manual'
-                        ? 'bg-white text-[#22301E] shadow-sm font-bold border border-[#DCE8D6]/80'
-                        : 'text-[#6E7A68] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <PenLine className="h-3.5 w-3.5 text-[#5B8C51]" />
-                    <span>Digitar Manual</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPasswordMode('auto')
-                      setPasswordError('')
-                      if (!newPassword || newPassword.length < 6) {
-                        setNewPassword(generateRandomPassword(8))
-                      }
-                    }}
-                    className={`h-9 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                      passwordMode === 'auto'
-                        ? 'bg-white text-[#22301E] shadow-sm font-bold border border-[#DCE8D6]/80'
-                        : 'text-[#6E7A68] hover:text-[#22301E]'
-                    }`}
-                  >
-                    <Wand2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                    <span>Gerar Automática</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Bloco de Ação / Instrução de acordo com o modo */}
-              {passwordMode === 'auto' ? (
-                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between gap-2">
-                  <div className="text-xs text-[#556350]">
-                    <span className="font-semibold text-[#22301E] block">
-                      Gerador de senha forte
-                    </span>
-                    <span className="text-[11px] text-[#6E7A68]">
-                      Cria uma combinação segura pronta para uso.
-                    </span>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      const generated = generateRandomPassword(8)
-                      setNewPassword(generated)
-                      setPasswordError('')
-                      copyToClipboard(generated)
-                    }}
-                    className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-xs"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Gerar e Copiar</span>
-                  </Button>
-                </div>
-              ) : (
-                <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs text-[#556350]">
-                  <p className="font-semibold text-[#22301E]">
-                    Definição manual pelo administrador
-                  </p>
-                  <p className="text-[11px] text-[#6E7A68] mt-0.5">
-                    Digite a senha desejada abaixo (mínimo de 6 caracteres).
-                  </p>
-                </div>
-              )}
-
-              {/* Campo de Senha Nova (visível e editável em ambos os modos) */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor="adminNewPassword"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    {passwordMode === 'manual' ? 'Digite a Nova Senha *' : 'Senha Gerada *'}
-                  </Label>
-                  {passwordMode === 'auto' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const generated = generateRandomPassword(8)
-                        setNewPassword(generated)
-                        setPasswordError('')
-                      }}
-                      className="text-[11px] font-semibold text-[#5B8C51] hover:text-[#3F6B37] flex items-center gap-1"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      Gerar Outra Senha
-                    </button>
-                  )}
-                </div>
-
-                <div className="relative">
-                  <Input
-                    id="adminNewPassword"
-                    type={showNewPassword ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setNewPassword(val)
-                      if (passwordError && val.trim().length >= 6) {
-                        setPasswordError('')
-                      }
-                    }}
-                    className={`h-11 rounded-xl border-[#DCE8D6] bg-white font-mono text-sm pr-20 ${
-                      passwordError ? 'border-[#C76A5A]' : ''
-                    }`}
-                    placeholder={
-                      passwordMode === 'manual'
-                        ? 'Digite a senha (mínimo 6 caracteres)'
-                        : 'Senha gerada automaticamente'
-                    }
-                  />
-                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={!newPassword}
-                      onClick={() => copyToClipboard(newPassword)}
-                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9] disabled:opacity-40"
-                      title="Copiar senha"
-                    >
-                      {copied ? (
-                        <Check className="h-4 w-4 text-[#5B8C51]" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!newPassword}
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      className="p-1.5 text-[#6E7A68] hover:text-[#22301E] rounded-lg hover:bg-[#EDF4E9] disabled:opacity-40"
-                      title={showNewPassword ? 'Ocultar' : 'Exibir'}
-                    >
-                      {showNewPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
                   </div>
                 </div>
 
-                {passwordError && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{passwordError}</p>
+                {/* Painel de Solicitações de Hora Extra (Liberadas pelo Financeiro/Admin) */}
+                {overtimeRequestsList.length > 0 && (
+                  <div className="p-3 rounded-xl bg-white border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <AlertTriangle className="h-4 w-4 text-amber-600" />
+                        Solicitações de Hora Extra (Máximo 60 minutos)
+                      </span>
+                      <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                        Autorização Financeiro / Gestor
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {overtimeRequestsList.map((req) => (
+                        <div
+                          key={req.id}
+                          className="p-2 rounded-lg bg-amber-50/50 border border-amber-200/60 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div>
+                            <span className="font-semibold text-gray-900">
+                              Data: {req.requested_date.substring(0, 10)}
+                            </span>
+                            <span className="text-gray-600 ml-2">
+                              Pedido: <strong>{req.requested_minutes} min</strong> ({req.reason})
+                            </span>
+                            {req.status !== 'pendente' && (
+                              <span
+                                className={`ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                                  req.status === 'aprovada'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-red-100 text-red-800'
+                                }`}
+                              >
+                                {req.status === 'aprovada'
+                                  ? `Aprovada (${req.authorized_minutes}m)`
+                                  : 'Rejeitada'}{' '}
+                                por {req.approved_by_name}
+                              </span>
+                            )}
+                          </div>
+
+                          {(isAdmin || isFinance) && req.status === 'pendente' && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() =>
+                                  handleAuthorizeOvertime(
+                                    req.id,
+                                    'aprovada',
+                                    Math.min(60, req.requested_minutes),
+                                  )
+                                }
+                                className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px]"
+                              >
+                                Liberar {req.requested_minutes}m
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleAuthorizeOvertime(req.id, 'rejeitada')}
+                                className="h-7 px-2 rounded-lg border-red-300 text-red-600 text-[11px]"
+                              >
+                                Negar
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
 
-                <p className="text-[11px] text-[#6E7A68]">
-                  Ao clicar em <strong>Salvar Senha</strong>, a credencial é gravada no sistema e o
-                  colaborador poderá entrar imediatamente.
-                </p>
-              </div>
+                {/* Formulário para o Financeiro / Gestor Lançar ou Ajustar Batida de Ponto */}
+                {(isAdmin || isFinance) && (
+                  <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-2">
+                    <span className="text-xs font-bold text-[#22301E] block">
+                      Lançamento / Ajuste de Ponto Manual (Financeiro & DP)
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[10px] text-gray-500">Data *</Label>
+                        <Input
+                          type="date"
+                          value={newPontoDate}
+                          onChange={(e) => setNewPontoDate(e.target.value)}
+                          className="h-8 text-xs rounded-lg"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-gray-500">Entr. 1</Label>
+                        <Input
+                          type="time"
+                          value={newPontoE1}
+                          onChange={(e) => setNewPontoE1(e.target.value)}
+                          className="h-8 text-xs font-mono rounded-lg"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-gray-500">Saída Alm.</Label>
+                        <Input
+                          type="time"
+                          value={newPontoS1}
+                          onChange={(e) => setNewPontoS1(e.target.value)}
+                          className="h-8 text-xs font-mono rounded-lg"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-gray-500">Retorno Alm.</Label>
+                        <Input
+                          type="time"
+                          value={newPontoE2}
+                          onChange={(e) => setNewPontoE2(e.target.value)}
+                          className="h-8 text-xs font-mono rounded-lg"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-gray-500">Saída Final</Label>
+                        <Input
+                          type="time"
+                          value={newPontoS2}
+                          onChange={(e) => setNewPontoS2(e.target.value)}
+                          className="h-8 text-xs font-mono rounded-lg"
+                        />
+                      </div>
+                    </div>
 
-              {/* Seção de Escolha de Canal: E-mail ou WhatsApp */}
-              <div className="pt-3 border-t border-[#EDF4E9] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#22301E]">
-                    Enviar redefinição ao colaborador:
-                  </span>
-                  <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full">
-                    Escolha o canal
-                  </span>
-                </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <Input
+                        type="text"
+                        placeholder="Observações do dia (opcional)"
+                        value={newPontoNotes}
+                        onChange={(e) => setNewPontoNotes(e.target.value)}
+                        className="h-8 text-xs rounded-lg flex-1"
+                      />
+                      <Button
+                        type="button"
+                        disabled={savingPontoEntry}
+                        onClick={handleAddPontoEntry}
+                        className="h-8 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0"
+                      >
+                        {savingPontoEntry ? 'Salvando...' : 'Gravar Ponto'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {/* Opção 1: Enviar por E-mail */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={sendingResetEmail}
-                    onClick={handleSendResetEmail}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2"
-                  >
-                    {sendingResetEmail ? (
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Mail className="h-3.5 w-3.5 text-[#5B8C51]" />
+                {/* Tabela de Lançamentos do Mês */}
+                {loadingPonto ? (
+                  <div className="py-6 text-center text-xs text-gray-500">
+                    Carregando batidas do ponto...
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-gray-50 text-[10px] uppercase font-bold text-gray-700 border-b">
+                            <th className="py-2 px-2">Data</th>
+                            <th className="py-2 px-2 text-center">Entr. 1</th>
+                            <th className="py-2 px-2 text-center">Saída Alm.</th>
+                            <th className="py-2 px-2 text-center">Retorno Alm.</th>
+                            <th className="py-2 px-2 text-center">Saída 2</th>
+                            <th className="py-2 px-2 text-right">Total Trabalhado</th>
+                            <th className="py-2 px-2">Obs.</th>
+                            {(isAdmin || isFinance) && (
+                              <th className="py-2 px-2 text-center w-10">Ação</th>
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 text-[11px]">
+                          {pontoEntries.length === 0 ? (
+                            <tr>
+                              <td colSpan={8} className="py-4 text-center text-gray-400 italic">
+                                Nenhum apontamento no mês de {pontoMonth}.
+                              </td>
+                            </tr>
+                          ) : (
+                            pontoEntries.map((p) => {
+                              const d = p.date.substring(0, 10).split('-')
+                              return (
+                                <tr key={p.id} className="hover:bg-gray-50">
+                                  <td className="py-1.5 px-2 font-mono font-medium">
+                                    {d[2]}/{d[1]}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono">
+                                    {p.entry_1 || '-'}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono">
+                                    {p.exit_1 || '-'}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono">
+                                    {p.entry_2 || '-'}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono">
+                                    {p.exit_2 || '-'}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono font-bold text-[#2E4B25]">
+                                    {minutesToDisplay(p.total_worked_minutes)}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-[10px] text-gray-500 truncate max-w-[120px]">
+                                    {p.notes || '-'}
+                                  </td>
+                                  {(isAdmin || isFinance) && (
+                                    <td className="py-1.5 px-2 text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeletePonto(p.id)}
+                                        className="p-1 text-red-500 hover:text-red-700"
+                                        title="Excluir batida"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </td>
+                                  )}
+                                </tr>
+                              )
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Espelho de Ponto Individual Pronto para Impressão */}
+                    {editingCollaborator && (
+                      <RelatorioPontoConsolidado
+                        collaborator={editingCollaborator}
+                        entries={pontoEntries}
+                        monthStr={pontoMonth}
+                      />
                     )}
-                    <span>Por E-mail</span>
-                  </Button>
-
-                  {/* Opção 2: Enviar por WhatsApp */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleSendResetWhatsApp}
-                    className="h-10 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-900 flex items-center justify-center gap-2"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>Por WhatsApp</span>
-                  </Button>
-                </div>
-
-                <p className="text-[10px] text-[#6E7A68]">
-                  {targetCollaborator?.whatsapp || targetCollaborator?.phone ? (
-                    <>
-                      E-mail: <span className="font-mono">{targetCollaborator?.email}</span> ·
-                      WhatsApp:{' '}
-                      <span className="font-mono">
-                        {targetCollaborator?.whatsapp || targetCollaborator?.phone}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      E-mail: <span className="font-mono">{targetCollaborator?.email}</span>{' '}
-                      (WhatsApp não cadastrado na ficha do colaborador)
-                    </>
-                  )}
-                </p>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            </TabsContent>
+          </Tabs>
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+          <DialogFooter className="gap-2 sm:gap-0 mt-4 pt-3 border-t border-[#EDF4E9]">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setPasswordModalOpen(false)}
+              onClick={() => setSheetOpen(false)}
               className="rounded-xl border-[#DCE8D6]"
             >
               Fechar
             </Button>
-            {targetCollaborator?.email && (
-              <Button
-                type="button"
-                disabled={savingPassword || !newPassword || newPassword.trim().length < 6}
-                onClick={handleSavePassword}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
-              >
-                {savingPassword ? 'Gravando...' : 'Salvar Senha'}
-              </Button>
-            )}
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveCollaborator}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+            >
+              {saving
+                ? 'Gravando...'
+                : editingCollaborator
+                  ? 'Salvar Ficha do Colaborador'
+                  : 'Cadastrar Colaborador'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Bloqueio / Desbloqueio Individual de Colaborador */}
+      {/* ========================================================================= */}
+      {/* MODAL: RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO (TODOS)                */}
+      {/* ========================================================================= */}
+      <Dialog open={modalRelatorioFolhaOpen} onOpenChange={setModalRelatorioFolhaOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Folha de Pagamento Consolidada — MRT Busmar
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Resumo contábil e de encargos de todos os colaboradores para o departamento
+              Financeiro.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-2">
+            <RelatorioFolhaConsolidada
+              collaborators={collaborators}
+              competence={relatorioCompetence}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setModalRelatorioFolhaOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: RELATÓRIO GERAL DE BANCO DE HORAS E FREQUÊNCIA (TODOS)             */}
+      {/* ========================================================================= */}
+      <Dialog open={modalRelatorioPontoGeralOpen} onOpenChange={setModalRelatorioPontoGeralOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+              Relatório Consolidado de Banco de Horas
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Visão geral de horas trabalhadas e saldos acumulados de toda a equipe MRT Busmar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-2">
+            <RelatorioGeralBancoHoras
+              collaborators={collaborators}
+              monthStr={relatorioCompetence}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setModalRelatorioPontoGeralOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Bloqueio / Desbloqueio Individual */}
       <Dialog open={blockModalOpen} onOpenChange={setBlockModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -1801,136 +2624,37 @@ export default function Vendedores() {
                 ? `Bloquear Acesso de ${collaboratorToBlock?.name}`
                 : `Desbloquear Acesso de ${collaboratorToBlock?.name}`}
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              {blockActionType === 'block'
-                ? 'O colaborador não conseguirá realizar login. Se estiver conectado no momento, sua sessão será interrompida e redirecionada para tela de bloqueio.'
-                : 'O acesso do colaborador será restabelecido imediatamente, permitindo novos logins e uso pleno do sistema.'}
-            </DialogDescription>
           </DialogHeader>
-
           <div className="space-y-4 py-2">
-            {/* Dados do Colaborador */}
-            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs space-y-1">
+            <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
               <p className="font-semibold text-[#22301E]">{collaboratorToBlock?.name}</p>
               <p className="text-[11px] text-[#6E7A68] font-mono">
-                E-mail: {collaboratorToBlock?.email || 'Não informado'}
+                {collaboratorToBlock?.email || 'Sem e-mail'}
               </p>
-              {collaboratorToBlock?.role && (
-                <p className="text-[11px] text-[#6E7A68]">Cargo: {collaboratorToBlock.role}</p>
-              )}
             </div>
-
-            {/* Motivo do Bloqueio / Desbloqueio (Opcional) */}
             <div className="space-y-1.5">
-              <Label htmlFor="blockReasonInput" className="text-xs font-semibold text-[#22301E]">
-                Motivo {blockActionType === 'block' ? 'do Bloqueio' : 'do Desbloqueio'} (Opcional)
-              </Label>
+              <Label className="text-xs font-semibold text-[#22301E]">Motivo (Opcional)</Label>
               <Textarea
-                id="blockReasonInput"
-                rows={3}
-                placeholder={
-                  blockActionType === 'block'
-                    ? 'Ex.: Suspensão temporária para revisão de credenciais ou afastamento.'
-                    : 'Ex.: Regularização de cadastro e reintegração.'
-                }
+                rows={2}
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
                 className="rounded-2xl border-[#DCE8D6] text-xs"
+                placeholder="Ex.: Suspensão temporária para revisão..."
               />
-              <p className="text-[11px] text-[#6E7A68]">
-                Este motivo será registrado no histórico de auditoria do sistema.
-              </p>
-            </div>
-
-            {/* Histórico Recente de Auditoria deste Colaborador */}
-            <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#22301E]">
-                <History className="h-3.5 w-3.5 text-[#5B8C51]" />
-                <span>Histórico de Auditoria do Colaborador</span>
-              </div>
-
-              {loadingAuditHistory ? (
-                <p className="text-[11px] text-[#6E7A68]">Carregando histórico...</p>
-              ) : collabAuditHistory.length === 0 ? (
-                <p className="text-[11px] text-[#6E7A68] italic">
-                  Nenhum registro anterior de bloqueio/desbloqueio para este colaborador.
-                </p>
-              ) : (
-                <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
-                  {collabAuditHistory.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-2 rounded-xl bg-white border border-[#DCE8D6] text-[11px] flex items-start justify-between gap-2"
-                    >
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                              item.action === 'block'
-                                ? 'bg-red-100 text-red-700'
-                                : 'bg-emerald-100 text-emerald-700'
-                            }`}
-                          >
-                            {item.action === 'block' ? 'Bloqueado' : 'Desbloqueado'}
-                          </span>
-                          <span className="font-semibold text-[#22301E]">
-                            Por: {item.performed_by_name}
-                          </span>
-                        </div>
-                        {item.reason && (
-                          <p className="text-[10px] text-[#6E7A68] mt-0.5 italic">
-                            "{item.reason}"
-                          </p>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-[#8F9E8B] shrink-0 font-mono">
-                        {item.timestamp
-                          ? new Date(item.timestamp).toLocaleDateString('pt-BR', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              year: 'numeric',
-                            })
-                          : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
-
-          <DialogFooter className="gap-2 sm:gap-0 mt-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setBlockModalOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
-            >
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBlockModalOpen(false)}>
               Cancelar
             </Button>
             <Button
-              type="button"
               disabled={processingBlock}
               onClick={handleConfirmBlockAction}
-              className={`rounded-xl font-semibold text-white ${
-                blockActionType === 'block'
-                  ? 'bg-[#C76A5A] hover:bg-[#A84F40]'
-                  : 'bg-[#5B8C51] hover:bg-[#3F6B37]'
+              className={`font-semibold text-white ${
+                blockActionType === 'block' ? 'bg-[#C76A5A]' : 'bg-[#5B8C51]'
               }`}
             >
-              {processingBlock ? (
-                'Processando...'
-              ) : blockActionType === 'block' ? (
-                <>
-                  <UserX className="h-4 w-4 mr-1.5" />
-                  Confirmar Bloqueio
-                </>
-              ) : (
-                <>
-                  <UserCheck2 className="h-4 w-4 mr-1.5" />
-                  Confirmar Desbloqueio
-                </>
-              )}
+              {processingBlock ? 'Processando...' : 'Confirmar'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1948,19 +2672,15 @@ export default function Vendedores() {
               <strong>"{collaboratorToDelete?.name}"</strong>?
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0 mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setDeleteModalOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
-            >
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
               Cancelar
             </Button>
             <Button
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
+              className="bg-[#C76A5A]"
             >
               {deleting ? 'Excluindo...' : 'Sim, Excluir'}
             </Button>

@@ -194,11 +194,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       allowedStart: string
       allowedEnd: string
       inactivityTimeoutMin: number
+      scheduleByDay?: string
     } = {
       allowedDays: [],
       allowedStart: '',
       allowedEnd: '',
       inactivityTimeoutMin: 90,
+      scheduleByDay: '',
     }
 
     let isMounted = true
@@ -233,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           allowedStart: collab.allowed_start || '',
           allowedEnd: collab.allowed_end || '',
           inactivityTimeoutMin: timeout,
+          scheduleByDay: collab.schedule_by_day || '',
         }
 
         // Verifica imediatamente com as regras recém-carregadas
@@ -264,6 +267,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const currentHours = String(now.getHours()).padStart(2, '0')
       const currentMinutes = String(now.getMinutes()).padStart(2, '0')
       const currentTimeStr = `${currentHours}:${currentMinutes}`
+
+      // Checa horário específico por dia da semana (se configurado)
+      if ((collaboratorConfig as any).scheduleByDay) {
+        try {
+          const map = JSON.parse((collaboratorConfig as any).scheduleByDay)
+          const dayCfg = map[String(currentDay)]
+          if (dayCfg) {
+            if (dayCfg.active === false) {
+              console.warn('Hoje é dia de folga para o colaborador.')
+              signOut()
+              window.location.href = '/login?reason=schedule_day'
+              return
+            }
+            if (dayCfg.start && currentTimeStr < dayCfg.start) {
+              console.warn('Acesso antes do horário diário individual permitido.')
+              signOut()
+              window.location.href = '/login?reason=schedule_time'
+              return
+            }
+            if (dayCfg.end && currentTimeStr > dayCfg.end) {
+              console.warn('Acesso após o horário diário individual permitido.')
+              signOut()
+              window.location.href = '/login?reason=schedule_time'
+              return
+            }
+            // Se o dia individual validou, passa
+            return
+          }
+        } catch {
+          // segue para a checagem padrão
+        }
+      }
 
       if (collaboratorConfig.allowedStart && currentTimeStr < collaboratorConfig.allowedStart) {
         console.warn('Acesso antes do horário inicial permitido.')

@@ -6,6 +6,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { NotificationBell } from '@/components/NotificationBell'
 import { UserCustomizationModal } from '@/components/UserCustomizationModal'
 import { SuggestionsModal } from '@/components/SuggestionsModal'
+import { RequestOvertimeModal, WorkShiftLunchWatcher } from '@/components/WorkShiftLunchWatcher'
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -46,6 +47,7 @@ import {
   MessageSquare,
   Truck,
   Printer,
+  Timer,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -78,6 +80,7 @@ export default function Layout() {
   const [logoFailed, setLogoFailed] = useState(false)
   const [customizationModalOpen, setCustomizationModalOpen] = useState(false)
   const [suggestionsModalOpen, setSuggestionsModalOpen] = useState(false)
+  const [overtimeModalOpen, setOvertimeModalOpen] = useState(false)
 
   // Carrega dados da Minha Empresa (logo e nome) para exibir no topo da sidebar
   const fetchProfile = async () => {
@@ -880,6 +883,20 @@ export default function Layout() {
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
                     <DropdownMenuItem
+                      onClick={() => setOvertimeModalOpen(true)}
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20]"
+                    >
+                      <Timer className="h-4 w-4 text-[#5B8C51]" />
+                      <span>Solicitar Hora Extra</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setOvertimeModalOpen(true)}
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20]"
+                    >
+                      <span className="h-4 w-4 text-[#5B8C51] font-bold">⏱</span>
+                      <span>Solicitar Hora Extra</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       onClick={() => setCustomizationModalOpen(true)}
                       className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0]"
                     >
@@ -990,10 +1007,16 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.198</p>
+            <p>MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.200</p>
           </footer>
         </div>
       </div>
+
+      {/* Modal de Solicitação de Hora Extra acessado via avatar */}
+      <RequestOvertimeModal open={overtimeModalOpen} onOpenChange={setOvertimeModalOpen} />
+
+      {/* Observador ativo de Almoço (lembrete 5 min antes, bloqueio 1h) e Hora Extra (lembrete 10 min antes) */}
+      <WorkShiftLunchWatcher />
     </TooltipProvider>
   )
 }

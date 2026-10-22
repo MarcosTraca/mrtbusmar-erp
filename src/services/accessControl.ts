@@ -5,6 +5,9 @@ export interface CollaboratorAccessRules {
   allowed_start?: string // "07:00"
   allowed_end?: string // "18:00"
   inactivity_timeout_min?: number // ex: 30
+  schedule_by_day?: string // JSON de WeekScheduleByDay com horários individuais
+  lunch_start?: string
+  lunch_end?: string
 }
 
 export const WEEK_DAYS = [
@@ -189,6 +192,45 @@ export function checkCollaboratorSchedule(
   const currentMinutes = String(now.getMinutes()).padStart(2, '0')
   const currentTimeStr = `${currentHours}:${currentMinutes}`
 
+  // 1. Verifica se há configuração individual por dia da semana
+  if (rules.schedule_by_day) {
+    try {
+      const scheduleMap = JSON.parse(rules.schedule_by_day)
+      const dayConfig = scheduleMap[String(currentDay)]
+      if (dayConfig) {
+        if (dayConfig.active === false) {
+          const dayLabel = WEEK_DAYS.find((w) => w.val === currentDay)?.label || 'hoje'
+          return {
+            allowed: false,
+            reason: `Acesso não autorizado: hoje (${dayLabel}) está configurado como folga para o seu usuário.`,
+          }
+        }
+
+        const dStart = (dayConfig.start || '').trim()
+        const dEnd = (dayConfig.end || '').trim()
+
+        if (dStart && currentTimeStr < dStart) {
+          return {
+            allowed: false,
+            reason: `Acesso fora do horário individual de hoje. Início autorizado a partir das ${dStart}.`,
+          }
+        }
+        if (dEnd && currentTimeStr > dEnd) {
+          return {
+            allowed: false,
+            reason: `Acesso fora do horário individual de hoje. Término autorizado até as ${dEnd}.`,
+          }
+        }
+
+        // Se o dia individual tem regras válidas atendidas, está autorizado
+        return { allowed: true }
+      }
+    } catch {
+      // Ignora erro de parse e cai no fallback da faixa geral
+    }
+  }
+
+  // 2. Fallback: faixa geral única (allowed_start e allowed_end)
   const start = (rules.allowed_start || '').trim()
   const end = (rules.allowed_end || '').trim()
 
