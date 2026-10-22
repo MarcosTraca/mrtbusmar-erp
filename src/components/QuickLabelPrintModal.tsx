@@ -81,10 +81,10 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   // Calibração guiada por régua
   const [calibration, setCalibration] = useState<LabelCalibrationData>(DEFAULT_CALIBRATION)
   const [showCalibrationBlock, setShowCalibrationBlock] = useState<boolean>(false)
-  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('33')
-  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('33')
-  const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('0')
-  const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('0')
+  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('31')
+  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('23')
+  const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('4')
+  const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
   const [isPrintingCalibration, setIsPrintingCalibration] = useState<boolean>(false)
   const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
 
@@ -94,10 +94,14 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
     getActiveCalibration()
       .then((cal) => {
         setCalibration(cal)
-        setMeasuredWidthInput(String(cal.measured_width_mm ?? 33))
-        setMeasuredHeightInput(String(cal.measured_height_mm ?? 33))
-        setMeasuredOffsetXInput(String(cal.measured_offset_x_mm ?? cal.offset_x_mm ?? 0))
-        setMeasuredOffsetYInput(String(cal.measured_offset_y_mm ?? cal.offset_y_mm ?? 0))
+        setMeasuredWidthInput(String(cal.measured_width_mm ?? 31))
+        setMeasuredHeightInput(String(cal.measured_height_mm ?? 23))
+        setMeasuredOffsetXInput(
+          String(cal.measured_offset_x_mm ?? (cal.offset_x_mm ? Math.abs(cal.offset_x_mm) : 4)),
+        )
+        setMeasuredOffsetYInput(
+          String(cal.measured_offset_y_mm ?? (cal.offset_y_mm ? Math.abs(cal.offset_y_mm) : 14)),
+        )
       })
       .catch((err) => console.warn('Erro ao ler calibração:', err))
   }, [isOpen])
@@ -436,17 +440,20 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
       return
     }
 
-    // Fator de compensação: se o papel imprimiu 22mm para um alvo de 33mm,
-    // o fator de compensação é 33 / 22 = 1.50 (amplia em 1.50x na rasterização)
+    // Fator de compensação: se o papel imprimiu 31mm para um alvo de 33mm,
+    // o fator de compensação é 33 / 31 ≈ 1.0645 (amplia em 1.0645x na rasterização).
+    // Se mediu offset de +4mm em branco da borda, compensa -4mm para mover à esquerda.
     const factorX = Number((33 / measuredW).toFixed(4))
     const factorY = Number((33 / measuredH).toFixed(4))
+    const compOffsetX = -Math.abs(measuredOffX)
+    const compOffsetY = -Math.abs(measuredOffY)
 
     const updated: LabelCalibrationData = {
       printer_name: 'Elgin L42 Pro',
       scale_x: factorX,
       scale_y: factorY,
-      offset_x_mm: measuredOffX,
-      offset_y_mm: measuredOffY,
+      offset_x_mm: compOffsetX,
+      offset_y_mm: compOffsetY,
       measured_width_mm: measuredW,
       measured_height_mm: measuredH,
       measured_offset_x_mm: measuredOffX,
@@ -460,7 +467,7 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
 
     toast({
       title: 'Calibração salva com sucesso!',
-      description: `Escala X: ${factorX.toFixed(2)} | Y: ${factorY.toFixed(2)} | Offsets: X ${measuredOffX}mm, Y ${measuredOffY}mm aplicados em toda impressão.`,
+      description: `Escala X: ${factorX.toFixed(4)} | Y: ${factorY.toFixed(4)} | Offsets: X ${compOffsetX}mm, Y ${compOffsetY}mm aplicados em toda impressão.`,
     })
   }
 
@@ -468,13 +475,13 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
   const handleResetCalibration = async () => {
     const res = await resetCalibration()
     setCalibration(res)
-    setMeasuredWidthInput('33')
-    setMeasuredHeightInput('33')
-    setMeasuredOffsetXInput('0')
-    setMeasuredOffsetYInput('0')
+    setMeasuredWidthInput(String(res.measured_width_mm || 31))
+    setMeasuredHeightInput(String(res.measured_height_mm || 23))
+    setMeasuredOffsetXInput(String(res.measured_offset_x_mm || 4))
+    setMeasuredOffsetYInput(String(res.measured_offset_y_mm || 14))
     toast({
       title: 'Calibração redefinida',
-      description: 'Fatores de escala retornados para 1,00 e offsets zerados.',
+      description: `Calibração ativa restaurada (Escala X: ${res.scale_x.toFixed(4)} / Y: ${res.scale_y.toFixed(4)} / Offsets: ${res.offset_x_mm}mm, ${res.offset_y_mm}mm).`,
     })
   }
   const selectedCount =
@@ -1009,24 +1016,24 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                 </div>
 
                 {/* Status atual da calibração */}
-                <div className="flex items-center justify-between flex-wrap gap-2 text-[11px] bg-white p-2 rounded-xl border border-[#DCE8D6]">
+                <div className="flex items-center justify-between flex-wrap gap-2 text-[11px] bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
                   <div className="flex items-center gap-2 text-[#2D5A27] font-semibold">
-                    <Crosshair className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    <Crosshair className="h-4 w-4 text-[#5B8C51] shrink-0" />
                     <span>
-                      Calibração ativa: escala X:{' '}
+                      Calibração ativa: Escala X{' '}
                       <strong className="font-mono">
-                        {calibration.is_active ? calibration.scale_x.toFixed(2) : '1.00'}
+                        {calibration.is_active ? calibration.scale_x.toFixed(4) : '1.0000'}
                       </strong>{' '}
-                      | Y:{' '}
+                      · Escala Y{' '}
                       <strong className="font-mono">
-                        {calibration.is_active ? calibration.scale_y.toFixed(2) : '1.00'}
+                        {calibration.is_active ? calibration.scale_y.toFixed(4) : '1.0000'}
                       </strong>{' '}
-                      | offsets X:{' '}
+                      · Offsets X{' '}
                       <strong className="font-mono">
                         {calibration.is_active ? (calibration.offset_x_mm || 0).toFixed(1) : '0.0'}
                         mm
                       </strong>
-                      , Y:{' '}
+                      , Y{' '}
                       <strong className="font-mono">
                         {calibration.is_active ? (calibration.offset_y_mm || 0).toFixed(1) : '0.0'}
                         mm
@@ -1040,14 +1047,13 @@ export const QuickLabelPrintModal: React.FC<QuickLabelPrintModalProps> = ({
                       size="sm"
                       onClick={handleResetCalibration}
                       className="h-6 px-2 text-[10px] text-gray-600 hover:text-red-700 hover:bg-red-50 flex items-center gap-1"
-                      title="Redefinir calibração para 1,00 e offsets 0mm"
+                      title="Restaurar calibração padrão calibrada (Elgin L42)"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>Redefinir</span>
                     </Button>
                   </div>
                 </div>
-
                 {/* Formulário expandido de medição com régua */}
                 {showCalibrationBlock && (
                   <div className="space-y-3 pt-1 border-t border-[#DCE8D6]">

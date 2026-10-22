@@ -153,19 +153,23 @@ export default function Etiquetas() {
   const [calibration, setCalibration] = useState<LabelCalibrationData>(DEFAULT_CALIBRATION)
   const [isCalibratingSheetActive, setIsCalibratingSheetActive] = useState<boolean>(false)
   const [isCalibrationModalOpen, setIsCalibrationModalOpen] = useState<boolean>(false)
-  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('33')
-  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('33')
-  const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('0')
-  const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('0')
+  const [measuredWidthInput, setMeasuredWidthInput] = useState<string>('31')
+  const [measuredHeightInput, setMeasuredHeightInput] = useState<string>('23')
+  const [measuredOffsetXInput, setMeasuredOffsetXInput] = useState<string>('4')
+  const [measuredOffsetYInput, setMeasuredOffsetYInput] = useState<string>('14')
 
   useEffect(() => {
     getActiveCalibration()
       .then((cal) => {
         setCalibration(cal)
-        setMeasuredWidthInput(String(cal.measured_width_mm ?? 33))
-        setMeasuredHeightInput(String(cal.measured_height_mm ?? 33))
-        setMeasuredOffsetXInput(String(cal.measured_offset_x_mm ?? cal.offset_x_mm ?? 0))
-        setMeasuredOffsetYInput(String(cal.measured_offset_y_mm ?? cal.offset_y_mm ?? 0))
+        setMeasuredWidthInput(String(cal.measured_width_mm ?? 31))
+        setMeasuredHeightInput(String(cal.measured_height_mm ?? 23))
+        setMeasuredOffsetXInput(
+          String(cal.measured_offset_x_mm ?? (cal.offset_x_mm ? Math.abs(cal.offset_x_mm) : 4)),
+        )
+        setMeasuredOffsetYInput(
+          String(cal.measured_offset_y_mm ?? (cal.offset_y_mm ? Math.abs(cal.offset_y_mm) : 14)),
+        )
       })
       .catch((err) => console.warn('Erro ao carregar calibração em Etiquetas:', err))
   }, [])
@@ -1418,13 +1422,15 @@ export default function Etiquetas() {
 
     const factorX = Number((33 / measuredW).toFixed(4))
     const factorY = Number((33 / measuredH).toFixed(4))
+    const compOffsetX = -Math.abs(measuredOffX)
+    const compOffsetY = -Math.abs(measuredOffY)
 
     const updated: LabelCalibrationData = {
       printer_name: 'Elgin L42 Pro',
       scale_x: factorX,
       scale_y: factorY,
-      offset_x_mm: measuredOffX,
-      offset_y_mm: measuredOffY,
+      offset_x_mm: compOffsetX,
+      offset_y_mm: compOffsetY,
       measured_width_mm: measuredW,
       measured_height_mm: measuredH,
       measured_offset_x_mm: measuredOffX,
@@ -1439,20 +1445,20 @@ export default function Etiquetas() {
 
     toast({
       title: 'Calibração salva com sucesso!',
-      description: `Escala X: ${factorX.toFixed(2)} | Y: ${factorY.toFixed(2)} | Offsets: X ${measuredOffX}mm, Y ${measuredOffY}mm aplicados em toda impressão.`,
+      description: `Escala X: ${factorX.toFixed(4)} | Y: ${factorY.toFixed(4)} | Offsets: X ${compOffsetX}mm, Y ${compOffsetY}mm aplicados em toda impressão.`,
     })
   }
 
   const handleResetCalibration = async () => {
     const res = await resetCalibration()
     setCalibration(res)
-    setMeasuredWidthInput('33')
-    setMeasuredHeightInput('33')
-    setMeasuredOffsetXInput('0')
-    setMeasuredOffsetYInput('0')
+    setMeasuredWidthInput(String(res.measured_width_mm || 31))
+    setMeasuredHeightInput(String(res.measured_height_mm || 23))
+    setMeasuredOffsetXInput(String(res.measured_offset_x_mm || 4))
+    setMeasuredOffsetYInput(String(res.measured_offset_y_mm || 14))
     toast({
       title: 'Calibração redefinida',
-      description: 'Escala 1,00 e offsets zerados.',
+      description: `Calibração ativa restaurada (Escala X: ${res.scale_x.toFixed(4)} / Y: ${res.scale_y.toFixed(4)} / Offsets: ${res.offset_x_mm}mm, ${res.offset_y_mm}mm).`,
     })
   }
 
@@ -3706,8 +3712,8 @@ export default function Etiquetas() {
               </div>
               <div className="text-[11px] text-gray-700">
                 Fator Escala X:{' '}
-                <strong className="font-mono">{calibration.scale_x.toFixed(2)}x</strong> | Escala Y:{' '}
-                <strong className="font-mono">{calibration.scale_y.toFixed(2)}x</strong>
+                <strong className="font-mono">{calibration.scale_x.toFixed(4)}x</strong> | Escala Y:{' '}
+                <strong className="font-mono">{calibration.scale_y.toFixed(4)}x</strong>
               </div>
               <div className="text-[11px] text-gray-700">
                 Compensação Recuo X:{' '}
@@ -3812,7 +3818,7 @@ export default function Etiquetas() {
               onClick={handleResetCalibration}
               className="text-xs text-gray-600 hover:text-red-700"
             >
-              Redefinir (1,00)
+              Redefinir Padrão
             </Button>
 
             <div className="flex items-center gap-2">

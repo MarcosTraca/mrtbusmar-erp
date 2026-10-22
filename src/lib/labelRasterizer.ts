@@ -108,10 +108,14 @@ export async function rasterizeLabelToCanvas(
   const calibOffsetXmm = calib && calib.is_active ? calib.offset_x_mm || 0 : 0
   const calibOffsetYmm = calib && calib.is_active ? calib.offset_y_mm || 0 : 0
 
-  // Margens de configuração (se houver) + compensação de offset de calibração
-  // Se offset no papel está deslocado para a direita (+X mm), compensa desenhando -X mm à esquerda.
-  const offsetXmm = (Number(config.marginLeft_mm) || 0) - calibOffsetXmm
-  const offsetYmm = (Number(config.marginTop_mm) || 0) - calibOffsetYmm
+  // Margens de configuração (se houver) + compensação de offset de calibração.
+  // O offset salvo é negativo quando precisa puxar o conteúdo para a esquerda/topo:
+  // ex: offset_x_mm = -4mm, offset_y_mm = -14mm.
+  // Somando diretamente ao marginLeft_mm/marginTop_mm:
+  // 0 + (-4mm) = -4mm => desloca 4mm para a esquerda.
+  // 0 + (-14mm) = -14mm => desloca 14mm para cima.
+  const offsetXmm = (Number(config.marginLeft_mm) || 0) + calibOffsetXmm
+  const offsetYmm = (Number(config.marginTop_mm) || 0) + calibOffsetYmm
 
   const offsetXDots = Math.round(offsetXmm * ELGIN_DOTS_PER_MM)
   const offsetYDots = Math.round(offsetYmm * ELGIN_DOTS_PER_MM)

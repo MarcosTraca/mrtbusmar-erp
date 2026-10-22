@@ -20,14 +20,14 @@ const LOCAL_STORAGE_CALIBRATION_KEY = 'mrt_label_calibration_v1'
 
 export const DEFAULT_CALIBRATION: LabelCalibrationData = {
   printer_name: 'Elgin L42 Pro',
-  scale_x: 1.0,
-  scale_y: 1.0,
-  offset_x_mm: 0.0,
-  offset_y_mm: 0.0,
-  measured_width_mm: 33.0,
-  measured_height_mm: 33.0,
-  measured_offset_x_mm: 0.0,
-  measured_offset_y_mm: 0.0,
+  scale_x: 1.0645,
+  scale_y: 1.4348,
+  offset_x_mm: -4.0,
+  offset_y_mm: -14.0,
+  measured_width_mm: 31.0,
+  measured_height_mm: 23.0,
+  measured_offset_x_mm: 4.0,
+  measured_offset_y_mm: 14.0,
   is_active: true,
 }
 
@@ -41,6 +41,19 @@ export function getLocalCalibration(): LabelCalibrationData {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && typeof parsed.scale_x === 'number') {
+        // Se no cache local ainda estiver a calibração neutra legada (1.0 / 1.0 / 0 / 0),
+        // atualiza automaticamente para a DEFAULT_CALIBRATION calibrada da Elgin L42 Pro
+        const isLegacyNeutral =
+          parsed.scale_x === 1.0 &&
+          parsed.scale_y === 1.0 &&
+          parsed.offset_x_mm === 0 &&
+          parsed.offset_y_mm === 0 &&
+          parsed.measured_width_mm === 33
+        if (isLegacyNeutral) {
+          cachedCalibration = { ...DEFAULT_CALIBRATION }
+          setLocalCalibration(cachedCalibration)
+          return cachedCalibration
+        }
         cachedCalibration = { ...DEFAULT_CALIBRATION, ...parsed }
         return cachedCalibration!
       }
