@@ -107,7 +107,7 @@ export function RelatorioGeralBancoHoras({
         </Button>
       </div>
 
-      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs w-full max-w-[194mm] mx-auto box-border print:border-none print:shadow-none print:p-0 print:w-full print:max-w-[194mm]">
         <ReportHeaderLogo
           title="RELATÓRIO GERAL DE PONTO & BANCO DE HORAS"
           subtitle="VISÃO CONSOLIDADA DE FREQUÊNCIA, SALDOS E CONVENÇÃO 42H SEMANAIS"
@@ -124,47 +124,45 @@ export function RelatorioGeralBancoHoras({
         />
 
         {loading ? (
-          <div className="py-8 text-center text-xs text-gray-500">
-            Carregando apontamentos do mês...
+          <div className="py-8 text-center text-xs text-gray-500 uppercase">
+            CARREGANDO APONTAMENTOS DO MÊS...
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="w-full overflow-hidden">
+            <table className="w-full text-left text-[10px] print:text-[9.5px] border-collapse">
               <thead>
-                <tr className="border-b-2 border-gray-300 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
-                  <th className="py-2 px-2">COLABORADOR</th>
-                  <th className="py-2 px-2">CARGO / DEPTO</th>
-                  <th className="py-2 px-2 text-center">DIAS REGISTRADOS</th>
-                  <th className="py-2 px-2 text-right">HORAS PREVISTAS</th>
-                  <th className="py-2 px-2 text-right">HORAS TRABALHADAS</th>
-                  <th className="py-2 px-2 text-right">H. EXTRAS LANÇADAS</th>
-                  <th className="py-2 px-2 text-right font-bold">SALDO BANCO DE HORAS</th>
+                <tr className="border-b-2 border-gray-300 bg-gray-50 text-[9.5px] uppercase font-bold text-gray-700">
+                  <th className="py-1.5 px-2 w-[24%]">COLABORADOR</th>
+                  <th className="py-1.5 px-2 w-[22%]">CARGO / DEPTO</th>
+                  <th className="py-1.5 px-1.5 text-center w-[12%]">REGISTROS</th>
+                  <th className="py-1.5 px-1.5 text-right w-[14%]">HORAS PREVISTAS</th>
+                  <th className="py-1.5 px-1.5 text-right w-[14%]">HORAS TRABALHADAS</th>
+                  <th className="py-1.5 px-1.5 text-right font-bold w-[14%]">SALDO BANCO</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 text-[11px]">
+              <tbody className="divide-y divide-gray-200 text-[10px] print:text-[9px]">
                 {summaryByCollab.map((item) => {
                   const isPositive = item.balanceMinutes >= 0
                   return (
                     <tr key={item.collab.id} className="hover:bg-gray-50">
-                      <td className="py-2 px-2 font-medium text-gray-900">{item.collab.name}</td>
-                      <td className="py-2 px-2 text-gray-600 text-[10.5px]">
+                      <td className="py-1.5 px-2 font-medium text-gray-900 uppercase truncate">
+                        {item.collab.name}
+                      </td>
+                      <td className="py-1.5 px-2 text-gray-600 text-[9.5px] uppercase truncate">
                         {item.collab.role || '-'} ·{' '}
-                        {item.collab.expand?.department?.name || 'Geral'}
+                        {item.collab.expand?.department?.name?.toUpperCase() || 'GERAL'}
                       </td>
-                      <td className="py-2 px-2 text-center font-mono">
-                        {item.entriesCount} dia(s)
+                      <td className="py-1.5 px-1.5 text-center font-mono">
+                        {item.entriesCount} DIA(S)
                       </td>
-                      <td className="py-2 px-2 text-right font-mono text-gray-600">
+                      <td className="py-1.5 px-1.5 text-right font-mono text-gray-600">
                         {minutesToDisplay(item.expectedMinutes)}
                       </td>
-                      <td className="py-2 px-2 text-right font-mono font-medium text-gray-900">
+                      <td className="py-1.5 px-1.5 text-right font-mono font-medium text-gray-900">
                         {minutesToDisplay(item.workedMinutes)}
                       </td>
-                      <td className="py-2 px-2 text-right font-mono text-emerald-700 font-semibold">
-                        {item.overtimeMinutes > 0 ? minutesToDisplay(item.overtimeMinutes) : '-'}
-                      </td>
                       <td
-                        className={`py-2 px-2 text-right font-mono font-bold ${
+                        className={`py-1.5 px-1.5 text-right font-mono font-bold ${
                           isPositive ? 'text-emerald-800' : 'text-red-700'
                         }`}
                       >

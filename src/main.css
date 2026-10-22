@@ -238,24 +238,14 @@
   }
 }
 
-/* Regras de Impressão Limpa (@media print) para Ficha do Cliente */
+/* Regras de Impressão Limpa (@media print) para Ficha do Cliente e Relatórios */
 @media print {
-  aside,
-  header,
-  footer,
-  nav,
-  button,
-  .print\:hidden {
-    display: none !important;
+  @page {
+    size: A4 portrait;
+    margin: 8mm 8mm 10mm 8mm;
   }
 
-  body {
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    font-size: 11pt !important;
-  }
-
-  /* Quando imprimindo etiquetas térmicas via LabelPrintSheet, previne que estilos gerais de main interfiram */
+  /* Preserva configuração de etiquetas térmicas Elgin */
   body:has(.label-print-root),
   html:has(.label-print-root) {
     font-size: initial !important;
@@ -269,6 +259,23 @@
     min-height: 50.8mm !important;
     max-height: 50.8mm !important;
     overflow: hidden !important;
+  }
+
+  aside,
+  header,
+  footer,
+  nav,
+  button,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .print\:block {
@@ -329,18 +336,19 @@
     translate: none !important;
     animation: none !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: 194mm !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
     display: block !important;
+    box-sizing: border-box !important;
   }
 
   /* Contêineres internos com altura/rolagem fixa também liberam o fluxo,
@@ -357,21 +365,44 @@
     display: block !important;
     margin-top: 0 !important;
     padding-top: 0 !important;
+    break-before: avoid !important;
+    page-break-before: avoid !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     break-after: avoid !important;
     page-break-after: avoid !important;
   }
 
-  /* Raiz do relatório impresso ocupa toda a largura da folha em fluxo normal */
-  .report-print-root {
+  /* Raiz do relatório impresso ocupa exatamente os 194mm úteis da folha A4 */
+  .report-print-root,
+  .ficha-colaborador-print {
     display: block !important;
     position: static !important;
     width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
+    max-width: 194mm !important;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
     padding: 0 !important;
     background: #ffffff !important;
+  }
+
+  /* Zerar padding/shadow/border-radius nos cards dentro do relatório em impressão */
+  .report-print-root .border,
+  .report-print-root .rounded-lg,
+  .report-print-root .rounded-xl,
+  .report-print-root .rounded-2xl,
+  .report-print-root .rounded-3xl,
+  .ficha-colaborador-print .border,
+  .ficha-colaborador-print .rounded-lg,
+  .ficha-colaborador-print .rounded-xl,
+  .ficha-colaborador-print .rounded-2xl,
+  .ficha-colaborador-print .rounded-3xl,
+  .ficha-bloco {
+    box-shadow: none !important;
+    border-radius: 4px !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box !important;
   }
 
   /* ==========================================================================
@@ -397,7 +428,8 @@
   .report-section,
   .holerite-receipt,
   .holerite-via,
-  .ficha-bloco {
+  .ficha-bloco,
+  .grade-horarios-container {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }

@@ -230,24 +230,24 @@ export function RelatorioComissoesConsolidado({
       </div>
 
       {/* Papel do Relatório */}
-      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+      <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs w-full max-w-[194mm] mx-auto box-border print:border-none print:shadow-none print:p-0 print:w-full print:max-w-[194mm]">
         {/* Cabeçalho da Empresa com Logo */}
         <ReportHeaderLogo
-          title={`Relatório de Comissões — ${
+          title={`RELATÓRIO DE COMISSÕES — ${
             reportView === 'sintetico'
-              ? 'Visão Sintética'
+              ? 'VISÃO SINTÉTICA'
               : reportView === 'analitico'
-                ? 'Visão Analítica'
-                : 'Demonstrativo Visual'
+                ? 'VISÃO ANALÍTICA'
+                : 'DEMONSTRATIVO VISUAL'
           }`}
-          subtitle={`Vendedor: ${summary.sellerName}`}
+          subtitle={`VENDEDOR: ${summary.sellerName?.toUpperCase()}`}
           rightInfo={
-            <div className="text-right">
+            <div className="text-right uppercase">
               <span className="text-xs font-bold text-gray-900 block">
-                Competência: {monthLabel} / {yearStr}
+                COMPETÊNCIA: {monthLabel.toUpperCase()} / {yearStr}
               </span>
               <span className="text-[11px] text-[#3F6B37] font-semibold">
-                Taxa de Comissão: {summary.commissionPct}%
+                TAXA DE COMISSÃO: {summary.commissionPct}%
               </span>
             </div>
           }
@@ -322,29 +322,29 @@ export function RelatorioComissoesConsolidado({
               </span>
             </div>
 
-            <div className="overflow-x-auto border border-gray-200 rounded-xl">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="w-full overflow-hidden border border-gray-200 rounded-xl print:border-gray-300">
+              <table className="w-full text-left text-[10px] print:text-[9px] border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
-                    <th className="py-2.5 px-3">Cliente</th>
-                    <th className="py-2.5 px-2 text-center">Origem</th>
-                    <th className="py-2.5 px-2 text-center">Vendas</th>
-                    <th className="py-2.5 px-3 text-right">Faturamento</th>
-                    <th className="py-2.5 px-3 text-right">Comissão Bruta</th>
-                    <th className="py-2.5 px-3 text-right text-red-700">Retida por Atraso</th>
-                    <th className="py-2.5 px-3 text-right font-bold text-[#2D5A27]">
-                      Comissão Líquida
+                  <tr className="border-b border-gray-200 bg-gray-50 text-[9px] uppercase font-bold text-gray-700">
+                    <th className="py-1.5 px-2 w-[20%]">CLIENTE</th>
+                    <th className="py-1.5 px-1 text-center w-[7%]">ORIGEM</th>
+                    <th className="py-1.5 px-1 text-center w-[5%]">QTD</th>
+                    <th className="py-1.5 px-1.5 text-right w-[11%]">FATURAMENTO</th>
+                    <th className="py-1.5 px-1.5 text-right w-[10%]">COM. BRUTA</th>
+                    <th className="py-1.5 px-1.5 text-right text-red-700 w-[10%]">RETIDA</th>
+                    <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[11%]">
+                      LÍQUIDA
                     </th>
-                    <th className="py-2.5 px-3 text-right text-blue-900 bg-blue-50/50">
-                      A Receber no Mês
+                    <th className="py-1.5 px-1.5 text-right text-blue-900 bg-blue-50/50 w-[9%]">
+                      REC. MÊS
                     </th>
-                    <th className="py-2.5 px-3 text-right text-indigo-900 bg-indigo-50/50">
-                      A Receber Próx. Mês
+                    <th className="py-1.5 px-1.5 text-right text-indigo-900 bg-indigo-50/50 w-[9%]">
+                      PRÓX. MÊS
                     </th>
-                    <th className="py-2.5 px-3 text-center">Situação Financeira</th>
+                    <th className="py-1.5 px-1 text-center w-[8%]">SITUAÇÃO</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 text-[11px]">
+                <tbody className="divide-y divide-gray-200 text-[10px] print:text-[8.5px]">
                   {filteredClientSummaries.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="py-6 text-center text-gray-500">
@@ -461,25 +461,24 @@ export function RelatorioComissoesConsolidado({
               <span className="text-[11px] text-gray-500">{filteredItems.length} registro(s)</span>
             </div>
 
-            <div className="overflow-x-auto border border-gray-200 rounded-xl">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="w-full overflow-hidden border border-gray-200 rounded-xl print:border-gray-300">
+              <table className="w-full text-left text-[10px] print:text-[9px] border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
-                    <th className="py-2 px-3">Documento / OS</th>
-                    <th className="py-2 px-3">Cliente</th>
-                    <th className="py-2 px-2 text-center">Origem</th>
-                    <th className="py-2 px-2 text-center">Data Emissão</th>
-                    <th className="py-2 px-3 text-right">Valor Venda</th>
-                    <th className="py-2 px-2 text-center">% Com.</th>
-                    <th className="py-2 px-3 text-right">Comissão Devida</th>
-                    <th className="py-2 px-3 text-right text-red-700">Retida por Atraso</th>
-                    <th className="py-2 px-3 text-right font-bold text-[#2D5A27]">
-                      Líquido a Pagar
+                  <tr className="border-b border-gray-200 bg-gray-50 text-[9px] uppercase font-bold text-gray-700">
+                    <th className="py-1.5 px-2 w-[15%]">DOC / OS</th>
+                    <th className="py-1.5 px-2 w-[22%]">CLIENTE</th>
+                    <th className="py-1.5 px-1 text-center w-[8%]">ORIGEM</th>
+                    <th className="py-1.5 px-1 text-center w-[9%]">EMISSÃO</th>
+                    <th className="py-1.5 px-1.5 text-right w-[11%]">VALOR</th>
+                    <th className="py-1.5 px-1 text-center w-[5%]">%</th>
+                    <th className="py-1.5 px-1.5 text-right w-[10%]">COMISSÃO</th>
+                    <th className="py-1.5 px-1.5 text-right text-red-700 w-[10%]">RETIDA</th>
+                    <th className="py-1.5 px-1.5 text-right font-bold text-[#2D5A27] w-[10%]">
+                      LÍQUIDO
                     </th>
-                    <th className="py-2 px-3 text-center">Status Comissional</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 text-[11px]">
+                <tbody className="divide-y divide-gray-200 text-[10px] print:text-[8.5px]">
                   {filteredItems.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="py-6 text-center text-gray-500">

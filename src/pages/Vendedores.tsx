@@ -5353,29 +5353,29 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO DE COMISSÕES (SINTÉTICO, ANALÍTICO E GRÁFICOS)           */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioComissaoOpen} onOpenChange={setModalRelatorioComissaoOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2 uppercase">
               <TrendingUp className="h-5 w-5 text-[#3F6B37]" />
-              Relatório de Comissões, Atrasos e Recebíveis
+              RELATÓRIO DE COMISSÕES, ATRASOS E RECEBÍVEIS
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Demonstrativo consolidado e detalhado por cliente das vendas da competência{' '}
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              DEMONSTRATIVO CONSOLIDADO E DETALHADO POR CLIENTE DAS VENDAS DA COMPETÊNCIA{' '}
               {commissionCompetence}.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-2">
+          <div className="py-2 print:p-0 print:m-0">
             {commissionSummary && <RelatorioComissoesConsolidado summary={commissionSummary} />}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="print:hidden">
             <Button
               variant="outline"
               onClick={() => setModalRelatorioComissaoOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] uppercase"
             >
-              Fechar
+              FECHAR
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -5385,18 +5385,18 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO (TODOS)                */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioFolhaOpen} onOpenChange={setModalRelatorioFolhaOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Folha de Pagamento Consolidada — MRT Busmar
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+              FOLHA DE PAGAMENTO CONSOLIDADA — MRT BUSMAR
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Resumo contábil e de encargos de todos os colaboradores para o departamento
-              Financeiro.
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              RESUMO CONTÁBIL E DE ENCARGOS DE TODOS OS COLABORADORES PARA O DEPARTAMENTO
+              FINANCEIRO.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-2">
+          <div className="py-2 print:p-0 print:m-0">
             <RelatorioFolhaConsolidada
               collaborators={collaborators.filter(
                 (c) => !c.termination_date || !c.termination_date.trim(),
@@ -5405,13 +5405,13 @@ export default function Vendedores() {
             />
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="print:hidden">
             <Button
               variant="outline"
               onClick={() => setModalRelatorioFolhaOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] uppercase"
             >
-              Fechar
+              FECHAR
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -5421,17 +5421,17 @@ export default function Vendedores() {
       {/* MODAL: RELATÓRIO GERAL DE BANCO DE HORAS E FREQUÊNCIA (TODOS)             */}
       {/* ========================================================================= */}
       <Dialog open={modalRelatorioPontoGeralOpen} onOpenChange={setModalRelatorioPontoGeralOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Relatório Consolidado de Banco de Horas
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+              RELATÓRIO CONSOLIDADO DE BANCO DE HORAS
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Visão geral de horas trabalhadas e saldos acumulados de toda a equipe MRT Busmar.
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              VISÃO GERAL DE HORAS TRABALHADAS E SALDOS ACUMULADOS DE TODA A EQUIPE MRT BUSMAR.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-2">
+          <div className="py-2 print:p-0 print:m-0">
             <RelatorioGeralBancoHoras
               collaborators={collaborators.filter(
                 (c) => !c.termination_date || !c.termination_date.trim(),
@@ -5440,13 +5440,13 @@ export default function Vendedores() {
             />
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="print:hidden">
             <Button
               variant="outline"
               onClick={() => setModalRelatorioPontoGeralOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] uppercase"
             >
-              Fechar
+              FECHAR
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -5568,7 +5568,7 @@ export default function Vendedores() {
             </div>
           </DialogHeader>
 
-          <div className="py-2">
+          <div className="py-2 print:p-0 print:m-0">
             <RelatorioColaboradoresLista
               collaborators={collaborators.filter(
                 (c) => !c.termination_date || !c.termination_date.trim(),

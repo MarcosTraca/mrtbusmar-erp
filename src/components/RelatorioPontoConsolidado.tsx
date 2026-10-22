@@ -76,64 +76,65 @@ export function RelatorioPontoConsolidado({
         </Button>
       </div>
 
-      <div
-        className="report-print-root bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs print:m-0 print:border-black print:p-0 print:max-w-none print:w-full"
-        style={{ maxWidth: '820px', margin: '0 auto' }}
-      >
+      <div className="report-print-root bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs w-full max-w-[194mm] mx-auto box-border print:m-0 print:border-black print:p-0 print:w-full print:max-w-[194mm]">
         <ReportHeaderLogo
-          title="Espelho de Ponto Eletrônico"
-          subtitle="Folha de Frequência Individual (CLT)"
+          title="ESPELHO DE PONTO ELETRÔNICO"
+          subtitle="FOLHA DE FREQUÊNCIA INDIVIDUAL (CLT)"
           rightInfo={
             <div className="text-right">
               <span className="font-bold text-xs uppercase text-gray-800 block">
-                Espelho de Ponto
+                ESPELHO DE PONTO
               </span>
-              <p className="text-[10px] font-semibold text-gray-600">
+              <p className="text-[10px] font-semibold text-gray-600 uppercase">
                 {monthLabel} / {year}
               </p>
             </div>
           }
         />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase">
-          <div>
+        <div className="grid grid-cols-12 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase w-full">
+          <div className="col-span-6 sm:col-span-3">
             <span className="text-gray-500 uppercase text-[9px] font-bold block">COLABORADOR</span>
-            <strong>{collaborator.name}</strong>
+            <strong className="block truncate">{collaborator.name}</strong>
           </div>
-          <div>
+          <div className="col-span-6 sm:col-span-3">
             <span className="text-gray-500 uppercase text-[9px] font-bold block">CARGO</span>
-            <span>{collaborator.role || 'GERAL'}</span>
+            <span className="block truncate">{collaborator.role || 'GERAL'}</span>
           </div>
-          <div>
+          <div className="col-span-6 sm:col-span-3">
             <span className="text-gray-500 uppercase text-[9px] font-bold block">DEPARTAMENTO</span>
-            <span>{collaborator.expand?.department?.name || 'GERAL'}</span>
+            <span className="block truncate">
+              {collaborator.expand?.department?.name || 'GERAL'}
+            </span>
           </div>
-          <div>
+          <div className="col-span-6 sm:col-span-3">
             <span className="text-gray-500 uppercase text-[9px] font-bold block">
               JORNADA (CONVENÇÃO)
             </span>
-            <span>{collaborator.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS</span>
+            <span className="block truncate">
+              {collaborator.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS
+            </span>
           </div>
         </div>
 
         <table className="w-full text-left text-[10px] border-collapse">
           <thead>
             <tr className="border-b-2 border-gray-400 bg-gray-50 uppercase font-bold text-gray-700">
-              <th className="py-1 px-1.5 w-20">DATA</th>
-              <th className="py-1 px-1.5 text-center">ENTR. 1</th>
-              <th className="py-1 px-1.5 text-center">SAÍDA 1 (ALM.)</th>
-              <th className="py-1 px-1.5 text-center">ENTR. 2</th>
-              <th className="py-1 px-1.5 text-center">SAÍDA 2</th>
-              <th className="py-1 px-1.5 text-center">H. EXTRA</th>
-              <th className="py-1 px-1.5 text-right font-bold">TOTAL TRAB.</th>
-              <th className="py-1 px-1.5">OBS.</th>
+              <th className="py-1 px-1.5 w-[14%]">DATA</th>
+              <th className="py-1 px-1.5 text-center w-[12%]">ENTR. 1</th>
+              <th className="py-1 px-1.5 text-center w-[12%]">SAÍDA 1 (ALM.)</th>
+              <th className="py-1 px-1.5 text-center w-[12%]">ENTR. 2</th>
+              <th className="py-1 px-1.5 text-center w-[12%]">SAÍDA 2</th>
+              <th className="py-1 px-1.5 text-center w-[12%]">H. EXTRA</th>
+              <th className="py-1 px-1.5 text-right font-bold w-[13%]">TOTAL TRAB.</th>
+              <th className="py-1 px-1.5 w-[13%]">OBS.</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
             {entries.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-4 text-center text-gray-500 italic">
-                  Nenhum registro de ponto lançado para este mês.
+                <td colSpan={8} className="py-4 text-center text-gray-500 italic uppercase">
+                  NENHUM REGISTRO DE PONTO LANÇADO PARA ESTE MÊS.
                 </td>
               </tr>
             ) : (
@@ -153,8 +154,8 @@ export function RelatorioPontoConsolidado({
                     <td className="py-1 px-1.5 text-right font-mono font-bold text-gray-900">
                       {minutesToDisplay(entry.total_worked_minutes)}
                     </td>
-                    <td className="py-1 px-1.5 text-[9px] text-gray-500">
-                      {entry.is_day_off ? 'Folga' : entry.is_absent ? 'Falta' : entry.notes || ''}
+                    <td className="py-1 px-1.5 text-[9px] text-gray-500 uppercase truncate">
+                      {entry.is_day_off ? 'FOLGA' : entry.is_absent ? 'FALTA' : entry.notes || ''}
                     </td>
                   </tr>
                 )
@@ -162,7 +163,7 @@ export function RelatorioPontoConsolidado({
             )}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-gray-400 bg-gray-100 font-bold text-[10.5px]">
+            <tr className="border-t-2 border-gray-400 bg-gray-100 font-bold text-[10.5px] uppercase">
               <td colSpan={6} className="py-1.5 px-2">
                 TOTAL HORAS TRABALHADAS NO MÊS
               </td>
@@ -175,17 +176,17 @@ export function RelatorioPontoConsolidado({
         </table>
 
         {/* Assinatura */}
-        <div className="border-t border-dashed border-gray-400 mt-6 pt-3 text-[10px] text-gray-600 flex justify-between gap-6">
+        <div className="report-section print-avoid-break border-t border-dashed border-gray-400 mt-6 pt-3 text-[10px] text-gray-600 flex justify-between gap-6 uppercase">
           <div className="w-56 text-center border-t border-gray-800 pt-1 mt-6">
-            <span className="font-semibold block">{collaborator.name}</span>
+            <span className="font-semibold block uppercase">{collaborator.name}</span>
             <span className="text-[8.5px] uppercase font-bold text-gray-500">
-              Assinatura do Colaborador
+              ASSINATURA DO COLABORADOR
             </span>
           </div>
           <div className="w-56 text-center border-t border-gray-800 pt-1 mt-6">
-            <span className="font-semibold block">MRT BUSMAR LTDA</span>
+            <span className="font-semibold block uppercase">MRT BUSMAR LTDA</span>
             <span className="text-[8.5px] uppercase font-bold text-gray-500">
-              Responsável / DP / RH
+              RESPONSÁVEL / DP / RH
             </span>
           </div>
         </div>
