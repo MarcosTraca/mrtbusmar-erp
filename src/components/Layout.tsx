@@ -245,7 +245,7 @@ export default function Layout() {
     if (path.startsWith('/tipos-producao')) return 'Tipos de Serviço'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
-      return 'Cadastro de Colaboradores'
+      return 'GESTÃO DE COLABORADORES & RH'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
     if (path.startsWith('/formas-pagamento')) return 'Cadastro de Formas de Pagamento'
     if (path.startsWith('/bancos')) return 'Cadastro de Bancos'
@@ -300,7 +300,8 @@ export default function Layout() {
   const isEtiquetasPage = location.pathname.startsWith('/etiquetas')
   const isMovimentacoesPage = location.pathname.startsWith('/movimentacoes')
   const isWebdeskPage = location.pathname.startsWith('/webdesk')
-  const isColaboradoresPage = location.pathname.startsWith('/colaboradores')
+  const isColaboradoresPage =
+    location.pathname.startsWith('/colaboradores') || location.pathname.startsWith('/vendedores')
 
   const hideGlobalHeaderActions =
     isClienteFormPage ||
