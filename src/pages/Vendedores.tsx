@@ -99,6 +99,8 @@ import {
   DEFAULT_PROFESSIONAL_CATEGORIES,
   INSALUBRIDADE_LABELS,
   calculateFullPayroll,
+  CONVENCAO_CARGA_HORARIA_SEMANAL,
+  CONVENCAO_CARGA_HORARIA_MENSAL,
   type InsalubridadeGrau,
   type PayrollCalculationResult,
 } from '@/services/payrollCalculations'
@@ -216,9 +218,9 @@ export default function Vendedores() {
   const [admissionDate, setAdmissionDate] = useState('')
   const [terminationDate, setTerminationDate] = useState('')
   const [categoryName, setCategoryName] = useState('')
-  const [weeklyHours, setWeeklyHours] = useState<number | string>(42)
-  const [monthlyHours, setMonthlyHours] = useState<number | string>(210)
-  const [weeklyOffDays, setWeeklyOffDays] = useState<number[]>([0]) // [0] = domingo padrão
+  const [weeklyHours, setWeeklyHours] = useState<number | string>(CONVENCAO_CARGA_HORARIA_SEMANAL)
+  const [monthlyHours, setMonthlyHours] = useState<number | string>(CONVENCAO_CARGA_HORARIA_MENSAL)
+  const [weeklyOffDays, setWeeklyOffDays] = useState<number[]>([0, 6]) // Sáb e Dom como folga padrão (42h = Seg a Sex)
   const [notes, setNotes] = useState('')
   const [commissionRate, setCommissionRate] = useState<number | string>('')
   const [commissionRateMigrated, setCommissionRateMigrated] = useState<number | string>('')
@@ -260,16 +262,16 @@ export default function Vendedores() {
   const [allowedStart, setAllowedStart] = useState('') // faixa única
   const [allowedEnd, setAllowedEnd] = useState('') // faixa única
   const [inactivityTimeoutMin, setInactivityTimeoutMin] = useState<number | ''>('')
-  // Horário por dia da semana individual (Melhoria requerida pelo usuário)
+  // Horário por dia da semana individual (Convenção 42h: Seg-Sex 07:00 às 16:24 com 1h almoço = 8h24/dia = 42h/sem)
   const [useIndividualSchedule, setUseIndividualSchedule] = useState(true)
   const [scheduleByDay, setScheduleByDay] = useState<WeekScheduleByDay>({
-    '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Dom (folga padrão)
-    '1': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Seg
-    '2': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Ter
-    '3': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Qua
-    '4': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Qui
-    '5': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' }, // Sex
-    '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Sáb
+    '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Dom (folga)
+    '1': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' }, // Seg (8h24)
+    '2': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' }, // Ter (8h24)
+    '3': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' }, // Qua (8h24)
+    '4': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' }, // Qui (8h24)
+    '5': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' }, // Sex (8h24)
+    '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' }, // Sáb (folga)
   })
   const [lunchStart, setLunchStart] = useState('12:00')
   const [lunchEnd, setLunchEnd] = useState('13:00')
@@ -719,8 +721,8 @@ export default function Vendedores() {
   useEffect(() => {
     const calc = calculateFullPayroll({
       agreedSalary: Number(agreedSalary) || 0,
-      weeklyHours: Number(weeklyHours) || 42,
-      monthlyHours: Number(monthlyHours) || 210,
+      weeklyHours: Number(weeklyHours) || CONVENCAO_CARGA_HORARIA_SEMANAL,
+      monthlyHours: Number(monthlyHours) || CONVENCAO_CARGA_HORARIA_MENSAL,
       absenceDays: Number(absenceDays) || 0,
       delayHours: Number(delayHours) || 0,
       overtimeHours50: Number(overtimeHours50) || 0,
@@ -792,8 +794,8 @@ export default function Vendedores() {
     if (found) {
       setCategoryName(found.name)
       // Mantém o padrão do sistema de 42h semanais / 210h mensais caso a categoria seja a padrão ou geral
-      const wHours = found.id === 'geral' ? 42 : found.weeklyHours
-      const mHours = found.id === 'geral' ? 210 : found.monthlyHours
+      const wHours = found.id === 'geral' ? CONVENCAO_CARGA_HORARIA_SEMANAL : found.weeklyHours
+      const mHours = found.id === 'geral' ? CONVENCAO_CARGA_HORARIA_MENSAL : found.monthlyHours
       setWeeklyHours(wHours)
       setMonthlyHours(mHours)
       if (found.defaultInsalubridade && insalubridadeGrau === 'nenhum') {
@@ -914,8 +916,8 @@ export default function Vendedores() {
     setAdmissionDate('')
     setTerminationDate('')
     setCategoryName('Geral (42h semanais / 210h mensais)')
-    setWeeklyHours(42)
-    setMonthlyHours(210)
+    setWeeklyHours(CONVENCAO_CARGA_HORARIA_SEMANAL)
+    setMonthlyHours(CONVENCAO_CARGA_HORARIA_MENSAL)
     setWeeklyOffDays([0, 6])
     setCommissionRate('')
     setCommissionPctInput('')
@@ -986,8 +988,8 @@ export default function Vendedores() {
     setAdmissionDate(collab.admission_date ? collab.admission_date.substring(0, 10) : '')
     setTerminationDate(collab.termination_date ? collab.termination_date.substring(0, 10) : '')
     setCategoryName(collab.category_name || 'Geral (42h semanais / 210h mensais)')
-    setWeeklyHours(collab.weekly_hours ?? 42)
-    setMonthlyHours(collab.monthly_hours ?? 210)
+    setWeeklyHours(collab.weekly_hours ?? CONVENCAO_CARGA_HORARIA_SEMANAL)
+    setMonthlyHours(collab.monthly_hours ?? CONVENCAO_CARGA_HORARIA_MENSAL)
     let parsedOffDays = [0, 6]
     if (collab.weekly_off_days) {
       try {
@@ -1190,8 +1192,8 @@ export default function Vendedores() {
       admission_date: admissionDate || undefined,
       termination_date: terminationDate || undefined,
       category_name: categoryName.trim(),
-      weekly_hours: Number(weeklyHours) || 42,
-      monthly_hours: Number(monthlyHours) || 210,
+      weekly_hours: Number(weeklyHours) || CONVENCAO_CARGA_HORARIA_SEMANAL,
+      monthly_hours: Number(monthlyHours) || CONVENCAO_CARGA_HORARIA_MENSAL,
       weekly_off_days: JSON.stringify(offDaysFromSchedule),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       commission_pct: commissionRate === '' ? 0 : Number(commissionRate),
@@ -1796,7 +1798,8 @@ export default function Vendedores() {
                     <div className="flex items-center justify-between text-[#22301E]">
                       <span className="text-[#6E7A68] uppercase font-semibold">JORNADA:</span>
                       <span className="font-mono uppercase">
-                        {collab.weekly_hours || 44}H/SEM · {collab.monthly_hours || 220}H/MÊS
+                        {collab.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H/SEM ·{' '}
+                        {collab.monthly_hours || CONVENCAO_CARGA_HORARIA_MENSAL}H/MÊS
                       </span>
                     </div>
                     {collab.insalubridade_grau && collab.insalubridade_grau !== 'nenhum' && (
@@ -2363,7 +2366,8 @@ export default function Vendedores() {
                     CATEGORIA PROFISSIONAL & CARGA HORÁRIA
                   </span>
                   <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
-                    PADRÃO 42H SEMANAIS
+                    CONVENÇÃO: {CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS (
+                    {CONVENCAO_CARGA_HORARIA_MENSAL}H/MÊS)
                   </span>
                 </div>
 
@@ -4033,11 +4037,36 @@ export default function Vendedores() {
                         <span>COPIAR PARA OUTROS COLABORADORES</span>
                       </Button>
                     )}
-                    <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-1 rounded-full border border-[#DCE8D6]">
-                      Total Semanal: {totalWeeklyHoursFromSchedule}h
+                    <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-2.5 py-1 rounded-full border border-[#DCE8D6] uppercase">
+                      TOTAL SEMANAL: {totalWeeklyHoursFromSchedule}H
                     </span>
+                    {(() => {
+                      const diff =
+                        Number(totalWeeklyHoursFromSchedule) - CONVENCAO_CARGA_HORARIA_SEMANAL
+                      const isExact = Math.abs(diff) < 0.05
+                      const isOver = diff > 0.05
+                      return (
+                        <span
+                          className={`text-[10.5px] font-bold px-2.5 py-1 rounded-full border uppercase ${
+                            isExact
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                              : isOver
+                                ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                : 'bg-blue-50 text-blue-900 border-blue-300'
+                          }`}
+                        >
+                          CONVENÇÃO: {CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS (
+                          {isExact
+                            ? 'CONFORME CONVENÇÃO'
+                            : isOver
+                              ? `SALDO +${diff.toFixed(1)}H`
+                              : `FALTA ${Math.abs(diff).toFixed(1)}H`}
+                          )
+                        </span>
+                      )
+                    })()}
                     <span className="text-[10px] uppercase font-bold text-[#2D5A27] bg-white px-2.5 py-1 rounded-full border border-[#DCE8D6]">
-                      Segurança MRT
+                      SEGURANÇA MRT
                     </span>
                   </div>
                 </div>
@@ -4045,28 +4074,38 @@ export default function Vendedores() {
                 {/* Barra de Ações Rápidas / Atalhos */}
                 <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-[#4A5545] mr-1">
-                      Atalhos Rápidos:
+                    <span className="text-[11px] font-semibold text-[#4A5545] mr-1 uppercase">
+                      ATALHOS RÁPIDOS:
                     </span>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => handleApplyMondayToFriday('07:00', '16:24', '12:00', '13:00')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6]"
-                      title="Marca Seg–Sex das 07:00 às 17:00 (almoço 12:00–13:00) e Sáb/Dom como folga"
+                      className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6] uppercase"
+                      title="MARCA SEG–SEX DAS 07:00 ÀS 16:24 (ALMOÇO 12:00–13:00 = 8H24/DIA = 42H/SEM) E SÁB/DOM COMO FOLGA"
                     >
                       <Copy className="h-3.5 w-3.5 mr-1 text-[#3F6B37]" />
-                      Aplicar Seg–Sex (07h–17h)
+                      APLICAR CONVENÇÃO 42H (07H–16H24)
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => handleApplyMondayToFriday('08:00', '18:00', '12:00', '13:00')}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700"
+                      onClick={() => handleApplyMondayToFriday('08:00', '17:24', '12:00', '13:00')}
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
+                      title="MARCA SEG–SEX DAS 08:00 ÀS 17:24 (ALMOÇO 12:00–13:00 = 8H24/DIA = 42H/SEM) E SÁB/DOM COMO FOLGA"
                     >
-                      Aplicar Seg–Sex (08h–18h)
+                      APLICAR CONVENÇÃO 42H (08H–17H24)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleApplyMondayToFriday('07:00', '17:00', '12:00', '13:00')}
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
+                    >
+                      SEG–SEX 45H (07H–17H)
                     </Button>
                     <Button
                       type="button"
@@ -4128,9 +4167,9 @@ export default function Vendedores() {
                         setAllowedDays([0, 1, 2, 3, 4, 5, 6])
                         setWeeklyOffDays([])
                       }}
-                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700"
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium hover:bg-gray-50 border-[#DCE8D6] text-gray-700 uppercase"
                     >
-                      Todos os Dias (07h–17h)
+                      TODOS OS DIAS (07H–17H)
                     </Button>
                   </div>
 

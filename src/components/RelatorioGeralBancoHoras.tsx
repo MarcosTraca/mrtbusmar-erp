@@ -7,6 +7,7 @@ import {
   minutesToDisplay,
   type TimeTrackingModel,
 } from '@/services/timeTracking'
+import { CONVENCAO_CARGA_HORARIA_MENSAL } from '@/services/payrollCalculations'
 import type { CollaboratorModel } from '@/services/sellers'
 
 interface RelatorioGeralBancoHorasProps {
@@ -70,7 +71,7 @@ export function RelatorioGeralBancoHoras({
       (acc, curr) => acc + (curr.overtime_minutes || 0),
       0,
     )
-    const expectedMinutes = (c.monthly_hours || 220) * 60
+    const expectedMinutes = (c.monthly_hours || CONVENCAO_CARGA_HORARIA_MENSAL) * 60
     const balanceMinutes = workedMinutes - expectedMinutes
 
     return {
@@ -87,35 +88,36 @@ export function RelatorioGeralBancoHoras({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
         <div>
-          <h4 className="text-xs font-bold text-[#22301E]">
-            Relatório Geral de Ponto & Banco de Horas — {monthLabel} / {year}
+          <h4 className="text-xs font-bold text-[#22301E] uppercase">
+            RELATÓRIO GERAL DE PONTO & BANCO DE HORAS — {monthLabel.toUpperCase()} / {year}
           </h4>
-          <p className="text-[11px] text-[#6E7A68]">
-            Visão consolidada de frequência e saldo de horas de toda a equipe MRT Busmar.
+          <p className="text-[11px] text-[#6E7A68] uppercase">
+            VISÃO CONSOLIDADA DE FREQUÊNCIA E SALDO DE HORAS (CONVENÇÃO MRT: 42H SEMANAIS / 210H
+            MENSAIS).
           </p>
         </div>
         <Button
           type="button"
           onClick={() => window.print()}
           size="sm"
-          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2"
+          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 uppercase"
         >
           <Printer className="h-3.5 w-3.5" />
-          <span>Imprimir Relatório</span>
+          <span>IMPRIMIR RELATÓRIO</span>
         </Button>
       </div>
 
       <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
         <ReportHeaderLogo
-          title="Relatório Geral de Ponto & Banco de Horas"
-          subtitle="Visão Consolidada de Frequência e Saldos"
+          title="RELATÓRIO GERAL DE PONTO & BANCO DE HORAS"
+          subtitle="VISÃO CONSOLIDADA DE FREQUÊNCIA, SALDOS E CONVENÇÃO 42H SEMANAIS"
           rightInfo={
-            <div className="text-right">
+            <div className="text-right uppercase">
               <span className="font-semibold text-gray-800 text-xs block">
-                Competência: {monthLabel} / {year}
+                COMPETÊNCIA: {monthLabel.toUpperCase()} / {year}
               </span>
-              <span className="text-[10px] text-gray-500">
-                {summaryByCollab.length} colaborador(es)
+              <span className="text-[10px] text-gray-500 block">
+                {summaryByCollab.length} COLABORADOR(ES) · CONVENÇÃO PADRÃO: 210H/MÊS
               </span>
             </div>
           }
@@ -130,13 +132,13 @@ export function RelatorioGeralBancoHoras({
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b-2 border-gray-300 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
-                  <th className="py-2 px-2">Colaborador</th>
-                  <th className="py-2 px-2">Cargo / Depto</th>
-                  <th className="py-2 px-2 text-center">Dias Registrados</th>
-                  <th className="py-2 px-2 text-right">Horas Previstas</th>
-                  <th className="py-2 px-2 text-right">Horas Trabalhadas</th>
-                  <th className="py-2 px-2 text-right">H. Extras Lançadas</th>
-                  <th className="py-2 px-2 text-right font-bold">Saldo Banco de Horas</th>
+                  <th className="py-2 px-2">COLABORADOR</th>
+                  <th className="py-2 px-2">CARGO / DEPTO</th>
+                  <th className="py-2 px-2 text-center">DIAS REGISTRADOS</th>
+                  <th className="py-2 px-2 text-right">HORAS PREVISTAS</th>
+                  <th className="py-2 px-2 text-right">HORAS TRABALHADAS</th>
+                  <th className="py-2 px-2 text-right">H. EXTRAS LANÇADAS</th>
+                  <th className="py-2 px-2 text-right font-bold">SALDO BANCO DE HORAS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 text-[11px]">

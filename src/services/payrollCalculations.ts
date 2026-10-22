@@ -11,6 +11,11 @@
 
 export const CURRENT_TAX_YEAR = 2025
 
+/** Convenção Padrão da Empresa MRT Busmar */
+export const CONVENCAO_CARGA_HORARIA_SEMANAL = 42
+export const CONVENCAO_CARGA_HORARIA_MENSAL = 210
+export const CONVENCAO_HORAS_DIARIAS_REFERENCIA = 8.4 // 42h / 5 dias
+
 export interface InssFaixaConfig {
   limit: number
   rate: number
@@ -84,27 +89,29 @@ export interface ProfessionalCategoryOption {
 export const DEFAULT_PROFESSIONAL_CATEGORIES: ProfessionalCategoryOption[] = [
   {
     id: 'metalurgico_42h',
-    name: 'METALÚRGICO (42H SEMANAIS / 184H MENSAIS)',
-    weeklyHours: 42,
-    monthlyHours: 184,
+    name: 'METALÚRGICO (42H SEMANAIS / 210H MENSAIS)',
+    weeklyHours: CONVENCAO_CARGA_HORARIA_SEMANAL,
+    monthlyHours: CONVENCAO_CARGA_HORARIA_MENSAL,
     description:
-      'SETOR METALMECÂNICO, CORTE E DOBRA, PRODUÇÃO INDUSTRIAL CLT PADRÃO MRT BUSMAR (42H SEMANAIS / 184H/MÊS)',
+      'SETOR METALMECÂNICO, CORTE E DOBRA, PRODUÇÃO INDUSTRIAL CONVENÇÃO MRT BUSMAR (42H SEMANAIS / 210H MENSAIS)',
     defaultInsalubridade: 'medio',
   },
   {
     id: 'administrativo_42h',
-    name: 'ADMINISTRATIVO / ESCRITÓRIO (42H SEMANAIS / 184H MENSAIS)',
-    weeklyHours: 42,
-    monthlyHours: 184,
-    description: 'FATURAMENTO, COMERCIAL, RH, FINANCEIRO E APOIO (PADRÃO 42H / 184H/MÊS)',
+    name: 'ADMINISTRATIVO / ESCRITÓRIO (42H SEMANAIS / 210H MENSAIS)',
+    weeklyHours: CONVENCAO_CARGA_HORARIA_SEMANAL,
+    monthlyHours: CONVENCAO_CARGA_HORARIA_MENSAL,
+    description:
+      'FATURAMENTO, COMERCIAL, RH, FINANCEIRO E APOIO (CONVENÇÃO 42H SEMANAIS / 210H MENSAIS)',
     defaultInsalubridade: 'nenhum',
   },
   {
     id: 'comercial_42h',
-    name: 'COMÉRCIO / VENDAS (42H SEMANAIS / 184H MENSAIS)',
-    weeklyHours: 42,
-    monthlyHours: 184,
-    description: 'VENDEDORES INTERNOS, CONSULTORES E ORÇAMENTISTAS (PADRÃO 42H / 184H/MÊS)',
+    name: 'COMÉRCIO / VENDAS (42H SEMANAIS / 210H MENSAIS)',
+    weeklyHours: CONVENCAO_CARGA_HORARIA_SEMANAL,
+    monthlyHours: CONVENCAO_CARGA_HORARIA_MENSAL,
+    description:
+      'VENDEDORES INTERNOS, CONSULTORES E ORÇAMENTISTAS (CONVENÇÃO 42H SEMANAIS / 210H MENSAIS)',
     defaultInsalubridade: 'nenhum',
   },
   {
@@ -332,10 +339,14 @@ export interface PayrollCalculationResult {
  */
 export function calculateFullPayroll(params: PayrollInputParams): PayrollCalculationResult {
   const baseSalary = Math.max(0, Number(params.agreedSalary || 0))
-  const weeklyHours = Number(params.weeklyHours || 42)
+  const weeklyHours = Number(params.weeklyHours || CONVENCAO_CARGA_HORARIA_SEMANAL)
   const monthlyHours = Number(
     params.monthlyHours ||
-      (weeklyHours === 42 ? 184 : weeklyHours === 44 ? 220 : Math.round(weeklyHours * (52 / 12))),
+      (weeklyHours === 42
+        ? CONVENCAO_CARGA_HORARIA_MENSAL
+        : weeklyHours === 44
+          ? 220
+          : Math.round(weeklyHours * (52 / 12))),
   )
   const totalDays = Number(params.totalMonthDays || 30)
   const absenceDays = Math.max(0, Number(params.absenceDays || 0))

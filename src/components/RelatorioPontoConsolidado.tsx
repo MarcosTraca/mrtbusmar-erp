@@ -18,6 +18,7 @@ import {
   calculateDayWorkedMinutes,
   type TimeTrackingModel,
 } from '@/services/timeTracking'
+import { CONVENCAO_CARGA_HORARIA_SEMANAL } from '@/services/payrollCalculations'
 import type { CollaboratorModel } from '@/services/sellers'
 
 interface RelatorioPontoConsolidadoProps {
@@ -94,36 +95,38 @@ export function RelatorioPontoConsolidado({
           }
         />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase">
           <div>
-            <span className="text-gray-500 uppercase text-[9px] font-bold block">Colaborador</span>
+            <span className="text-gray-500 uppercase text-[9px] font-bold block">COLABORADOR</span>
             <strong>{collaborator.name}</strong>
           </div>
           <div>
-            <span className="text-gray-500 uppercase text-[9px] font-bold block">Cargo</span>
-            <span>{collaborator.role || 'Geral'}</span>
+            <span className="text-gray-500 uppercase text-[9px] font-bold block">CARGO</span>
+            <span>{collaborator.role || 'GERAL'}</span>
           </div>
           <div>
-            <span className="text-gray-500 uppercase text-[9px] font-bold block">Departamento</span>
-            <span>{collaborator.expand?.department?.name || 'Geral'}</span>
+            <span className="text-gray-500 uppercase text-[9px] font-bold block">DEPARTAMENTO</span>
+            <span>{collaborator.expand?.department?.name || 'GERAL'}</span>
           </div>
           <div>
-            <span className="text-gray-500 uppercase text-[9px] font-bold block">Jornada</span>
-            <span>{collaborator.weekly_hours || 42}H SEMANAIS</span>
+            <span className="text-gray-500 uppercase text-[9px] font-bold block">
+              JORNADA (CONVENÇÃO)
+            </span>
+            <span>{collaborator.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS</span>
           </div>
         </div>
 
         <table className="w-full text-left text-[10px] border-collapse">
           <thead>
             <tr className="border-b-2 border-gray-400 bg-gray-50 uppercase font-bold text-gray-700">
-              <th className="py-1 px-1.5 w-20">Data</th>
-              <th className="py-1 px-1.5 text-center">Entr. 1</th>
-              <th className="py-1 px-1.5 text-center">Saída 1 (Alm.)</th>
-              <th className="py-1 px-1.5 text-center">Entr. 2</th>
-              <th className="py-1 px-1.5 text-center">Saída 2</th>
-              <th className="py-1 px-1.5 text-center">H. Extra</th>
-              <th className="py-1 px-1.5 text-right font-bold">Total Trab.</th>
-              <th className="py-1 px-1.5">Obs.</th>
+              <th className="py-1 px-1.5 w-20">DATA</th>
+              <th className="py-1 px-1.5 text-center">ENTR. 1</th>
+              <th className="py-1 px-1.5 text-center">SAÍDA 1 (ALM.)</th>
+              <th className="py-1 px-1.5 text-center">ENTR. 2</th>
+              <th className="py-1 px-1.5 text-center">SAÍDA 2</th>
+              <th className="py-1 px-1.5 text-center">H. EXTRA</th>
+              <th className="py-1 px-1.5 text-right font-bold">TOTAL TRAB.</th>
+              <th className="py-1 px-1.5">OBS.</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">

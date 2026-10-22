@@ -4,7 +4,12 @@ import { Printer, Download, Users, FileText, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import type { CollaboratorModel } from '@/services/sellers'
-import { calculateFullPayroll, type PayrollCalculationResult } from '@/services/payrollCalculations'
+import {
+  calculateFullPayroll,
+  CONVENCAO_CARGA_HORARIA_SEMANAL,
+  CONVENCAO_CARGA_HORARIA_MENSAL,
+  type PayrollCalculationResult,
+} from '@/services/payrollCalculations'
 import { formatCpf } from '@/services/externalLookup'
 
 interface RelatorioFolhaConsolidadaProps {
@@ -39,8 +44,8 @@ export function RelatorioFolhaConsolidada({
   const list = collaborators.map((c) => {
     const calc = calculateFullPayroll({
       agreedSalary: c.agreed_salary || 0,
-      weeklyHours: c.weekly_hours || 42,
-      monthlyHours: c.monthly_hours || 184,
+      weeklyHours: c.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL,
+      monthlyHours: c.monthly_hours || CONVENCAO_CARGA_HORARIA_MENSAL,
       insalubridadeGrau: c.insalubridade_grau || 'nenhum',
     })
     return {
@@ -65,35 +70,37 @@ export function RelatorioFolhaConsolidada({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
         <div>
-          <h4 className="text-xs font-bold text-[#22301E]">
-            Folha de Pagamento Consolidada — {monthLabel} / {yearStr}
+          <h4 className="text-xs font-bold text-[#22301E] uppercase">
+            FOLHA DE PAGAMENTO CONSOLIDADA — {monthLabel.toUpperCase()} / {yearStr}
           </h4>
-          <p className="text-[11px] text-[#6E7A68]">
-            Resumo contábil e de encargos de todos os {collaborators.length} colaboradores
-            cadastrados.
+          <p className="text-[11px] text-[#6E7A68] uppercase">
+            RESUMO CONTÁBIL E DE ENCARGOS DE TODOS OS {collaborators.length} COLABORADORES
+            (CONVENÇÃO PADRÃO: 42H SEMANAIS / 210H MENSAIS).
           </p>
         </div>
         <Button
           type="button"
           onClick={handlePrint}
           size="sm"
-          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2"
+          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 uppercase"
         >
           <Printer className="h-3.5 w-3.5" />
-          <span>Imprimir Relatório</span>
+          <span>IMPRIMIR RELATÓRIO</span>
         </Button>
       </div>
 
       <div className="bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs print:border-none print:shadow-none print:p-0">
         <ReportHeaderLogo
-          title="Relatório Consolidado de Folha de Pagamento"
-          subtitle="Resumo Contábil e de Encargos Trabalhistas"
+          title="RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO"
+          subtitle="RESUMO CONTÁBIL, ENCARGOS TRABALHISTAS & CONVENÇÃO 42H SEMANAIS"
           rightInfo={
-            <div className="text-right">
+            <div className="text-right uppercase">
               <span className="font-semibold text-gray-800 text-xs block">
-                Competência: {monthLabel} / {yearStr}
+                COMPETÊNCIA: {monthLabel.toUpperCase()} / {yearStr}
               </span>
-              <span className="text-[10px] text-gray-500">{list.length} colaborador(es)</span>
+              <span className="text-[10px] text-gray-500 block">
+                {list.length} COLABORADOR(ES) · BASE PADRÃO: 42H/SEM (210H/MÊS)
+              </span>
             </div>
           }
         />
@@ -103,14 +110,15 @@ export function RelatorioFolhaConsolidada({
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b-2 border-gray-300 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
-                <th className="py-2 px-2">Colaborador / Cargo</th>
+                <th className="py-2 px-2">COLABORADOR / CARGO</th>
                 <th className="py-2 px-2 text-center">CPF</th>
-                <th className="py-2 px-2 text-right">Salário Base</th>
-                <th className="py-2 px-2 text-right">Insalubridade</th>
-                <th className="py-2 px-2 text-right">Total Bruto</th>
-                <th className="py-2 px-2 text-right">INSS (Prog.)</th>
+                <th className="py-2 px-2 text-center">JORNADA</th>
+                <th className="py-2 px-2 text-right">SALÁRIO BASE</th>
+                <th className="py-2 px-2 text-right">INSALUBRIDADE</th>
+                <th className="py-2 px-2 text-right">TOTAL BRUTO</th>
+                <th className="py-2 px-2 text-right">INSS (PROG.)</th>
                 <th className="py-2 px-2 text-right">IRRF</th>
-                <th className="py-2 px-2 text-right font-bold text-emerald-900">Líquido</th>
+                <th className="py-2 px-2 text-right font-bold text-emerald-900">LÍQUIDO</th>
                 <th className="py-2 px-2 text-right text-blue-900">FGTS (8%)</th>
               </tr>
             </thead>
@@ -125,6 +133,9 @@ export function RelatorioFolhaConsolidada({
                   </td>
                   <td className="py-2 px-2 text-center font-mono text-[10px] text-gray-600">
                     {collab.cpf ? formatCpf(collab.cpf) : '-'}
+                  </td>
+                  <td className="py-2 px-2 text-center font-mono text-[10px] text-gray-700 uppercase">
+                    {collab.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H/SEM
                   </td>
                   <td className="py-2 px-2 text-right font-mono">
                     {formatCurrencyBRL(calc.baseSalary)}
@@ -151,9 +162,9 @@ export function RelatorioFolhaConsolidada({
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-gray-400 bg-gray-100 font-bold text-[11px] text-gray-900">
-                <td className="py-2 px-2" colSpan={2}>
-                  TOTAL GERAL ({list.length} colaboradores)
+              <tr className="border-t-2 border-gray-400 bg-gray-100 font-bold text-[11px] text-gray-900 uppercase">
+                <td className="py-2 px-2" colSpan={3}>
+                  TOTAL GERAL ({list.length} COLABORADORES)
                 </td>
                 <td className="py-2 px-2 text-right font-mono">{formatCurrencyBRL(totalBase)}</td>
                 <td className="py-2 px-2 text-right font-mono">
@@ -181,7 +192,7 @@ export function RelatorioFolhaConsolidada({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-4 border-t border-gray-300">
           <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl">
             <span className="text-[10px] font-bold text-gray-500 uppercase block">
-              Folha Bruta Total
+              FOLHA BRUTA TOTAL
             </span>
             <span className="text-sm font-bold font-mono text-gray-900">
               {formatCurrencyBRL(totalBruto)}
@@ -189,7 +200,7 @@ export function RelatorioFolhaConsolidada({
           </div>
           <div className="p-3 bg-red-50 border border-red-200 rounded-xl">
             <span className="text-[10px] font-bold text-red-600 uppercase block">
-              Retenções Previdenciárias / Fiscais
+              RETENÇÕES PREVIDENCIÁRIAS / FISCAIS
             </span>
             <span className="text-sm font-bold font-mono text-red-800">
               {formatCurrencyBRL(totalInss + totalIrrf)}
@@ -197,7 +208,7 @@ export function RelatorioFolhaConsolidada({
           </div>
           <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl">
             <span className="text-[10px] font-bold text-emerald-700 uppercase block">
-              Desembolso Líquido Funcionários
+              DESEMBOLSO LÍQUIDO FUNCIONÁRIOS
             </span>
             <span className="text-sm font-bold font-mono text-emerald-900">
               {formatCurrencyBRL(totalLiquido)}
@@ -205,7 +216,7 @@ export function RelatorioFolhaConsolidada({
           </div>
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl">
             <span className="text-[10px] font-bold text-blue-700 uppercase block">
-              FGTS a Recolher (Guia GRF/eSocial)
+              FGTS A RECOLHER (GUIA GRF/ESOCIAL)
             </span>
             <span className="text-sm font-bold font-mono text-blue-900">
               {formatCurrencyBRL(totalFgts)}

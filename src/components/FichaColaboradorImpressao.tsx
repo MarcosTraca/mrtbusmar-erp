@@ -186,10 +186,10 @@ export function FichaColaboradorImpressao({
           </div>
           <div>
             <span className="text-[10px] text-gray-500 uppercase block font-semibold">
-              CARGA HORÁRIA:
+              CARGA HORÁRIA (CONVENÇÃO 42H):
             </span>
             <span className="font-mono text-gray-900 uppercase">
-              {collaborator.weekly_hours || 42}H/SEM · {collaborator.monthly_hours || 184}H/MÊS
+              {collaborator.weekly_hours || 42}H/SEM · {collaborator.monthly_hours || 210}H/MÊS
             </span>
           </div>
           <div>

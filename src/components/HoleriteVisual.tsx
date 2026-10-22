@@ -310,10 +310,10 @@ export function HoleriteVisual({
           </div>
           <div>
             <span className="text-gray-500 block uppercase text-[9px] font-bold">
-              Jornada Semanal
+              JORNADA SEMANAL (CONVENÇÃO)
             </span>
-            <span>
-              {calculation.weeklyHours}h semanais / {calculation.monthlyHours}h mês
+            <span className="uppercase">
+              {calculation.weeklyHours}H SEMANAIS / {calculation.monthlyHours}H MÊS
             </span>
           </div>
         </div>
