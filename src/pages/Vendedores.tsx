@@ -36,6 +36,12 @@ import {
   CheckCircle2,
   TrendingUp,
   RotateCw,
+  FolderOpen,
+  Upload,
+  Download,
+  FileText,
+  ArrowLeft,
+  Save,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatAccessSummary, WEEK_DAYS, parseAllowedDays } from '@/services/accessControl'
@@ -120,7 +126,11 @@ import { RelatorioColaboradoresLista } from '@/components/RelatorioColaboradores
 import { FichaColaboradorImpressao } from '@/components/FichaColaboradorImpressao'
 import {
   getCollaboratorDocuments,
+  createCollaboratorDocument,
+  deleteCollaboratorDocument,
+  getCollaboratorDocumentUrl,
   type CollaboratorDocumentModel,
+  type CollaboratorDocCategory,
 } from '@/services/collaboratorDocuments'
 import {
   calculateSellerCommissions,
@@ -205,11 +215,12 @@ export default function Vendedores() {
   const [admissionDate, setAdmissionDate] = useState('')
   const [terminationDate, setTerminationDate] = useState('')
   const [categoryName, setCategoryName] = useState('')
-  const [weeklyHours, setWeeklyHours] = useState<number | string>(44)
-  const [monthlyHours, setMonthlyHours] = useState<number | string>(220)
+  const [weeklyHours, setWeeklyHours] = useState<number | string>(42)
+  const [monthlyHours, setMonthlyHours] = useState<number | string>(210)
   const [weeklyOffDays, setWeeklyOffDays] = useState<number[]>([0]) // [0] = domingo padrão
   const [notes, setNotes] = useState('')
   const [commissionRate, setCommissionRate] = useState<number | string>('')
+  const [commissionRateMigrated, setCommissionRateMigrated] = useState<number | string>('')
 
   // ================= ABA 2: HOLERITE / SALÁRIO =================
   const [agreedSalary, setAgreedSalary] = useState<number | string>('')
@@ -221,6 +232,14 @@ export default function Vendedores() {
   const [overtimeHours100, setOvertimeHours100] = useState<number | string>(0)
   const [otherEarnings, setOtherEarnings] = useState<number | string>(0)
   const [otherDiscounts, setOtherDiscounts] = useState<number | string>(0)
+  // Campos de VALE (adiantamento salarial) e FÉRIAS (+1/3)
+  const [advanceSalaryDiscount, setAdvanceSalaryDiscount] = useState<number | string>(0)
+  const [vacationDays, setVacationDays] = useState<number | string>(0)
+  const [vacationStartDate, setVacationStartDate] = useState('')
+  const [vacationEndDate, setVacationEndDate] = useState('')
+  const [vacationPay, setVacationPay] = useState<number | string>(0)
+  const [vacationOneThird, setVacationOneThird] = useState<number | string>(0)
+  const [autoCalcVacation, setAutoCalcVacation] = useState(true)
   const [calculatedPayroll, setCalculatedPayroll] = useState<PayrollCalculationResult | null>(null)
   const [savingPayroll, setSavingPayroll] = useState(false)
 
@@ -390,6 +409,20 @@ export default function Vendedores() {
   )
   const [relatorioCompetence, setRelatorioCompetence] = useState('2025-05')
 
+  // ================= ABA DOCUMENTOS =================
+  const [docCategoryTab, setDocCategoryTab] = useState<'admissao' | 'mensal'>('admissao')
+  const [docFilterCompetence, setDocFilterCompetence] = useState(currentMonthCompetence)
+  const [uploadDocTitle, setUploadDocTitle] = useState('')
+  const [uploadDocType, setUploadDocType] = useState('Contrato de Trabalho')
+  const [uploadDocCategory, setUploadDocCategory] = useState<CollaboratorDocCategory>('admissao')
+  const [uploadDocCompetence, setUploadDocCompetence] = useState(currentMonthCompetence)
+  const [uploadDocDate, setUploadDocDate] = useState(new Date().toISOString().substring(0, 10))
+  const [uploadDocNotes, setUploadDocNotes] = useState('')
+  const [uploadDocFile, setUploadDocFile] = useState<File | null>(null)
+  const [uploadingDoc, setUploadingDoc] = useState(false)
+  const [loadingDocs, setLoadingDocs] = useState(false)
+  const [deletingDocId, setDeletingDocId] = useState<string | null>(null)
+
   // Ações de Apuração da Comissão na Aba 6
   const handleCalculateCommissions = async (
     collabOverride?: CollaboratorModel,
@@ -525,12 +558,28 @@ export default function Vendedores() {
     loadData(search)
   }, [search])
 
+  // Auto-cálculo de férias (+1/3) se ativado
+  useEffect(() => {
+    if (!autoCalcVacation) return
+    const sal = Number(agreedSalary) || 0
+    const days = Number(vacationDays) || 0
+    if (days > 0 && sal > 0) {
+      const pay = Math.round((sal / 30) * days * 100) / 100
+      const oneThird = Math.round((pay / 3) * 100) / 100
+      setVacationPay(pay)
+      setVacationOneThird(oneThird)
+    } else if (days === 0) {
+      setVacationPay(0)
+      setVacationOneThird(0)
+    }
+  }, [autoCalcVacation, agreedSalary, vacationDays])
+
   // Recalcula holerite automaticamente ao mudar parâmetros
   useEffect(() => {
     const calc = calculateFullPayroll({
       agreedSalary: Number(agreedSalary) || 0,
-      weeklyHours: Number(weeklyHours) || 44,
-      monthlyHours: Number(monthlyHours) || 220,
+      weeklyHours: Number(weeklyHours) || 42,
+      monthlyHours: Number(monthlyHours) || 210,
       absenceDays: Number(absenceDays) || 0,
       delayHours: Number(delayHours) || 0,
       overtimeHours50: Number(overtimeHours50) || 0,
@@ -538,6 +587,10 @@ export default function Vendedores() {
       insalubridadeGrau,
       otherEarnings: Number(otherEarnings) || 0,
       otherDiscounts: Number(otherDiscounts) || 0,
+      advanceSalaryDiscount: Number(advanceSalaryDiscount) || 0,
+      vacationDays: Number(vacationDays) || 0,
+      vacationPay: Number(vacationPay) || 0,
+      vacationOneThird: Number(vacationOneThird) || 0,
     })
     setCalculatedPayroll(calc)
   }, [
@@ -551,6 +604,10 @@ export default function Vendedores() {
     insalubridadeGrau,
     otherEarnings,
     otherDiscounts,
+    advanceSalaryDiscount,
+    vacationDays,
+    vacationPay,
+    vacationOneThird,
   ])
 
   // Carrega pontos e horas extras do colaborador ao selecionar competência ou abrir aba
@@ -581,6 +638,9 @@ export default function Vendedores() {
     if (editingCollaborator && activeTab === 'comissao') {
       handleCalculateCommissions(editingCollaborator, commissionCompetence)
     }
+    if (editingCollaborator && activeTab === 'documentos') {
+      loadCollaboratorDocs(editingCollaborator.id)
+    }
   }, [editingCollaborator, pontoMonth, commissionCompetence, activeTab])
 
   // Manipulação de Categorias Profissionais: preenche horas semanais e mensais automaticamente
@@ -590,13 +650,104 @@ export default function Vendedores() {
     )
     if (found) {
       setCategoryName(found.name)
-      setWeeklyHours(found.weeklyHours)
-      setMonthlyHours(found.monthlyHours)
+      // Mantém o padrão do sistema de 42h semanais / 210h mensais caso a categoria seja a padrão ou geral
+      const wHours = found.id === 'geral' ? 42 : found.weeklyHours
+      const mHours = found.id === 'geral' ? 210 : found.monthlyHours
+      setWeeklyHours(wHours)
+      setMonthlyHours(mHours)
       if (found.defaultInsalubridade && insalubridadeGrau === 'nenhum') {
         setInsalubridadeGrau(found.defaultInsalubridade)
       }
     } else {
       setCategoryName(catIdOrName)
+    }
+  }
+
+  // Ações da Aba Documentos (Admissão / Arquivo Mensal)
+  const loadCollaboratorDocs = async (collabId: string) => {
+    setLoadingDocs(true)
+    try {
+      const docs = await getCollaboratorDocuments(collabId)
+      setCollaboratorDocuments(docs)
+    } catch (e) {
+      console.warn('Erro ao carregar documentos do colaborador:', e)
+      setCollaboratorDocuments([])
+    } finally {
+      setLoadingDocs(false)
+    }
+  }
+
+  const handleUploadCollaboratorDocument = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingCollaborator) {
+      toast({
+        title: 'SALVE A FICHA ANTES',
+        description: 'SALVE O COLABORADOR ANTES DE ANEXAR DOCUMENTOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (!uploadDocFile) {
+      toast({
+        title: 'ARQUIVO OBRIGATÓRIO',
+        description: 'SELECIONE UM ARQUIVO PARA ANEXAR.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const finalTitle = (uploadDocTitle.trim() || uploadDocType || uploadDocFile.name).toUpperCase()
+
+    setUploadingDoc(true)
+    try {
+      await createCollaboratorDocument({
+        sellerId: editingCollaborator.id,
+        category: uploadDocCategory,
+        documentType: uploadDocType,
+        title: finalTitle,
+        competence: uploadDocCategory === 'mensal' ? uploadDocCompetence : undefined,
+        documentDate: uploadDocDate || undefined,
+        notes: uploadDocNotes.trim() ? uploadDocNotes.trim().toUpperCase() : undefined,
+        file: uploadDocFile,
+      })
+
+      toast({
+        title: 'DOCUMENTO ANEXADO',
+        description: `O ARQUIVO "${finalTitle}" FOI ENVIADO COM SUCESSO.`,
+      })
+
+      setUploadDocTitle('')
+      setUploadDocNotes('')
+      setUploadDocFile(null)
+      loadCollaboratorDocs(editingCollaborator.id)
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO ENVIAR DOCUMENTO',
+        description: err?.message || 'FALHA NO UPLOAD DO ARQUIVO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUploadingDoc(false)
+    }
+  }
+
+  const handleDeleteCollaboratorDoc = async (docId: string, title: string) => {
+    if (!editingCollaborator) return
+    setDeletingDocId(docId)
+    try {
+      await deleteCollaboratorDocument(docId)
+      toast({
+        title: 'DOCUMENTO EXCLUÍDO',
+        description: `DOCUMENTO "${title.toUpperCase()}" REMOVIDO COM SUCESSO.`,
+      })
+      loadCollaboratorDocs(editingCollaborator.id)
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO EXCLUIR DOCUMENTO',
+        description: err?.message || 'NÃO FOI POSSÍVEL REMOVER O DOCUMENTO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDeletingDocId(null)
     }
   }
 
@@ -621,12 +772,13 @@ export default function Vendedores() {
     setCtpsNumber('')
     setAdmissionDate('')
     setTerminationDate('')
-    setCategoryName('Metalúrgico (44h semanais / 220h mensais)')
-    setWeeklyHours(44)
-    setMonthlyHours(220)
-    setWeeklyOffDays([0])
+    setCategoryName('Geral (42h semanais / 210h mensais)')
+    setWeeklyHours(42)
+    setMonthlyHours(210)
+    setWeeklyOffDays([0, 6])
     setCommissionRate('')
     setCommissionPctInput('')
+    setCommissionRateMigrated('')
     setNotes('')
 
     // Holerite
@@ -638,6 +790,13 @@ export default function Vendedores() {
     setOvertimeHours100(0)
     setOtherEarnings(0)
     setOtherDiscounts(0)
+    setAdvanceSalaryDiscount(0)
+    setVacationDays(0)
+    setVacationStartDate('')
+    setVacationEndDate('')
+    setVacationPay(0)
+    setVacationOneThird(0)
+    setAutoCalcVacation(true)
 
     // Credenciais
     setEmail('')
@@ -653,11 +812,11 @@ export default function Vendedores() {
     setUseIndividualSchedule(true)
     setScheduleByDay({
       '0': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
-      '1': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
-      '2': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
-      '3': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
-      '4': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
-      '5': { active: true, start: '07:00', end: '17:00', lunch_start: '12:00', lunch_end: '13:00' },
+      '1': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' },
+      '2': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' },
+      '3': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' },
+      '4': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' },
+      '5': { active: true, start: '07:00', end: '16:24', lunch_start: '12:00', lunch_end: '13:00' },
       '6': { active: false, start: '', end: '', lunch_start: '', lunch_end: '' },
     })
     setLunchStart('12:00')
@@ -685,22 +844,23 @@ export default function Vendedores() {
     setCtpsNumber(collab.ctps_number || '')
     setAdmissionDate(collab.admission_date ? collab.admission_date.substring(0, 10) : '')
     setTerminationDate(collab.termination_date ? collab.termination_date.substring(0, 10) : '')
-    setCategoryName(collab.category_name || 'Metalúrgico (44h semanais / 220h mensais)')
-    setWeeklyHours(collab.weekly_hours ?? 44)
-    setMonthlyHours(collab.monthly_hours ?? 220)
-    let parsedOffDays = [0]
+    setCategoryName(collab.category_name || 'Geral (42h semanais / 210h mensais)')
+    setWeeklyHours(collab.weekly_hours ?? 42)
+    setMonthlyHours(collab.monthly_hours ?? 210)
+    let parsedOffDays = [0, 6]
     if (collab.weekly_off_days) {
       try {
         const arr = JSON.parse(collab.weekly_off_days)
         if (Array.isArray(arr)) parsedOffDays = arr.map(Number)
       } catch {
-        parsedOffDays = [0]
+        parsedOffDays = [0, 6]
       }
     }
     setWeeklyOffDays(parsedOffDays)
     const effectiveCommission = collab.commission_pct ?? collab.commission_rate ?? ''
     setCommissionRate(effectiveCommission)
     setCommissionPctInput(effectiveCommission)
+    setCommissionRateMigrated(collab.commission_rate_migrated ?? '')
     setNotes(collab.notes || '')
 
     // Aba 2
@@ -712,6 +872,13 @@ export default function Vendedores() {
     setOvertimeHours100(0)
     setOtherEarnings(0)
     setOtherDiscounts(0)
+    setAdvanceSalaryDiscount(0)
+    setVacationDays(0)
+    setVacationStartDate('')
+    setVacationEndDate('')
+    setVacationPay(0)
+    setVacationOneThird(0)
+    setAutoCalcVacation(true)
 
     // Aba 3
     setEmail(collab.email || '')
@@ -880,11 +1047,12 @@ export default function Vendedores() {
       admission_date: admissionDate || undefined,
       termination_date: terminationDate || undefined,
       category_name: categoryName.trim(),
-      weekly_hours: Number(weeklyHours) || 44,
-      monthly_hours: Number(monthlyHours) || 220,
+      weekly_hours: Number(weeklyHours) || 42,
+      monthly_hours: Number(monthlyHours) || 210,
       weekly_off_days: JSON.stringify(offDaysFromSchedule),
       commission_rate: commissionRate === '' ? 0 : Number(commissionRate),
       commission_pct: commissionRate === '' ? 0 : Number(commissionRate),
+      commission_rate_migrated: commissionRateMigrated === '' ? 0 : Number(commissionRateMigrated),
       email: email.trim(),
       notes: notes.trim(),
 
@@ -907,13 +1075,15 @@ export default function Vendedores() {
 
     try {
       if (editingCollaborator) {
-        await updateCollaborator(editingCollaborator.id, payload)
+        const updated = await updateCollaborator(editingCollaborator.id, payload)
+        setEditingCollaborator(updated)
         toast({
-          title: 'Ficha do colaborador salva',
-          description: `Os tópicos de ${payload.name} foram atualizados com sucesso.`,
+          title: 'FICHA SALVA',
+          description: `OS DADOS DE ${payload.name} FORAM ATUALIZADOS COM SUCESSO.`,
         })
       } else {
         const created = await createCollaborator(payload)
+        setEditingCollaborator(created)
         if (payload.email && initialPassword) {
           try {
             await setCollaboratorPassword({
@@ -922,16 +1092,15 @@ export default function Vendedores() {
               name: payload.name,
               newPassword: initialPassword,
             })
-            toast({
-              title: 'Colaborador cadastrado com login!',
-              description: `${payload.name} foi criado com acesso pelo e-mail ${payload.email}.`,
-            })
           } catch (pwdErr: any) {
             console.warn('Erro ao criar credencial:', pwdErr)
           }
         }
+        toast({
+          title: 'FICHA SALVA',
+          description: `COLABORADOR ${payload.name} CADASTRADO COM SUCESSO.`,
+        })
       }
-      setSheetOpen(false)
       loadData(search)
     } catch (err: any) {
       toast({
@@ -972,12 +1141,18 @@ export default function Vendedores() {
         other_earnings: calculatedPayroll.otherEarnings,
         other_discounts: calculatedPayroll.otherDiscounts,
         net_salary: calculatedPayroll.netSalary,
+        advance_salary_discount: Number(advanceSalaryDiscount) || 0,
+        vacation_days: Number(vacationDays) || 0,
+        vacation_start_date: vacationStartDate || undefined,
+        vacation_end_date: vacationEndDate || undefined,
+        vacation_pay: Number(vacationPay) || 0,
+        vacation_one_third: Number(vacationOneThird) || 0,
         calculation_details: calculatedPayroll,
       })
 
       toast({
-        title: 'Holerite gravado com sucesso!',
-        description: `Competência ${holeriteCompetence} fechada e registrada para ${editingCollaborator.name}.`,
+        title: 'HOLERITE GRAVADO COM SUCESSO',
+        description: `COMPETÊNCIA ${holeriteCompetence} FECHADA E REGISTRADA PARA ${editingCollaborator.name.toUpperCase()}.`,
       })
     } catch (err: any) {
       toast({
@@ -1705,7 +1880,32 @@ export default function Vendedores() {
                 </DialogDescription>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Botões de Ação do Cabeçalho da Ficha */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSheetOpen(false)}
+                  className="h-9 px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                  title="VOLTAR À LISTA SEM SALVAR"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>VOLTAR</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={handleSaveCollaborator}
+                  className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
+                  title="SALVAR FICHA SEM SAIR DA TELA"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
+                </Button>
+
                 {editingCollaborator && (
                   <Button
                     type="button"
@@ -1716,9 +1916,10 @@ export default function Vendedores() {
                     title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
                   >
                     <Printer className="h-4 w-4" />
-                    <span>IMPRIMIR FICHA</span>
+                    <span className="hidden sm:inline">IMPRIMIR FICHA</span>
                   </Button>
                 )}
+
                 {editingCollaborator &&
                   (() => {
                     const status = getContractStatus(
@@ -1734,11 +1935,6 @@ export default function Vendedores() {
                       </span>
                     )
                   })()}
-                {editingCollaborator && (
-                  <span className="hidden sm:inline-block px-3 py-1 bg-[#EDF4E9] text-[#3F6B37] rounded-full text-xs font-semibold uppercase">
-                    {editingCollaborator.role || 'COLABORADOR'}
-                  </span>
-                )}
               </div>
             </div>
           </DialogHeader>
@@ -1746,43 +1942,50 @@ export default function Vendedores() {
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3">
             <div className="overflow-x-auto pb-1 scrollbar-thin">
-              <TabsList className="inline-flex min-w-full sm:grid sm:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+              <TabsList className="inline-flex min-w-full sm:grid sm:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
                   1. DADOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="comissao"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
                   <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
                   2. COMISSÃO
                 </TabsTrigger>
                 <TabsTrigger
                   value="holerite"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
                   3. HOLERITE
                 </TabsTrigger>
                 <TabsTrigger
-                  value="credenciais"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  value="documentos"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2D5A27] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
-                  4. CREDENCIAIS
+                  <FolderOpen className="h-3.5 w-3.5 mr-1 inline" />
+                  4. DOCUMENTOS
+                </TabsTrigger>
+                <TabsTrigger
+                  value="credenciais"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                >
+                  5. CREDENCIAIS
                 </TabsTrigger>
                 <TabsTrigger
                   value="horarios"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
-                  5. HORÁRIOS
+                  6. HORÁRIOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="ponto"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
                 >
-                  6. CARTÃO PONTO
+                  7. PONTO
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -1793,53 +1996,69 @@ export default function Vendedores() {
             <TabsContent value="dados" className="space-y-4 py-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabName" className="text-xs font-semibold text-[#22301E]">
-                    Nome Completo *
+                  <Label
+                    htmlFor="abaCollabName"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    NOME COMPLETO *
                   </Label>
                   <Input
                     id="abaCollabName"
                     type="text"
-                    placeholder="Ex.: Carlos Eduardo Silveira"
+                    placeholder="EX.: CARLOS EDUARDO SILVEIRA"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                    className={`h-10 rounded-xl border-[#DCE8D6] uppercase ${
                       formErrors.name ? 'border-red-500' : ''
                     }`}
                   />
-                  {formErrors.name && <p className="text-[11px] text-red-600">{formErrors.name}</p>}
+                  {formErrors.name && (
+                    <p className="text-[11px] text-red-600 uppercase">{formErrors.name}</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabRole" className="text-xs font-semibold text-[#22301E]">
-                    Cargo / Função *
+                  <Label
+                    htmlFor="abaCollabRole"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    CARGO / FUNÇÃO *
                   </Label>
                   <Input
                     id="abaCollabRole"
                     type="text"
-                    placeholder="Ex.: Operador de Dobradeira CNC / Vendedor Industrial"
+                    placeholder="EX.: OPERADOR DE DOBRADEIRA CNC / VENDEDOR INDUSTRIAL"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                    className={`h-10 rounded-xl border-[#DCE8D6] uppercase ${
                       formErrors.role ? 'border-red-500' : ''
                     }`}
                   />
-                  {formErrors.role && <p className="text-[11px] text-red-600">{formErrors.role}</p>}
+                  {formErrors.role && (
+                    <p className="text-[11px] text-red-600 uppercase">{formErrors.role}</p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabDept" className="text-xs font-semibold text-[#22301E]">
-                    Departamento
+                  <Label
+                    htmlFor="abaCollabDept"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    DEPARTAMENTO
                   </Label>
                   <Select value={department} onValueChange={setDepartment}>
-                    <SelectTrigger id="abaCollabDept" className="h-10 rounded-xl border-[#DCE8D6]">
-                      <SelectValue placeholder="Selecione o Depto..." />
+                    <SelectTrigger
+                      id="abaCollabDept"
+                      className="h-10 rounded-xl border-[#DCE8D6] uppercase"
+                    >
+                      <SelectValue placeholder="SELECIONE O DEPTO..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {departments.map((d) => (
-                        <SelectItem key={d.id} value={d.id}>
-                          {d.name}
+                        <SelectItem key={d.id} value={d.id} className="uppercase">
+                          {d.name.toUpperCase()}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1847,7 +2066,10 @@ export default function Vendedores() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabCpf" className="text-xs font-semibold text-[#22301E]">
+                  <Label
+                    htmlFor="abaCollabCpf"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
                     CPF *
                   </Label>
                   <Input
@@ -1856,19 +2078,21 @@ export default function Vendedores() {
                     placeholder="000.000.000-00"
                     value={cpf}
                     onChange={(e) => setCpf(formatCpf(e.target.value))}
-                    className={`h-10 rounded-xl border-[#DCE8D6] ${
+                    className={`h-10 rounded-xl border-[#DCE8D6] font-mono ${
                       formErrors.cpf ? 'border-red-500' : ''
                     }`}
                   />
-                  {formErrors.cpf && <p className="text-[11px] text-red-600">{formErrors.cpf}</p>}
+                  {formErrors.cpf && (
+                    <p className="text-[11px] text-red-600 uppercase">{formErrors.cpf}</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
                   <Label
                     htmlFor="abaCollabBirthDate"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    Data Aniversário
+                    DATA ANIVERSÁRIO
                   </Label>
                   <Input
                     id="abaCollabBirthDate"
@@ -1884,9 +2108,9 @@ export default function Vendedores() {
                 <div className="space-y-1">
                   <Label
                     htmlFor="abaCollabWhatsapp"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    Tel / WhatsApp
+                    TEL / WHATSAPP
                   </Label>
                   <Input
                     id="abaCollabWhatsapp"
@@ -1899,8 +2123,11 @@ export default function Vendedores() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabPhone" className="text-xs font-semibold text-[#22301E]">
-                    Telefone Fixo
+                  <Label
+                    htmlFor="abaCollabPhone"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    TELEFONE FIXO
                   </Label>
                   <Input
                     id="abaCollabPhone"
@@ -1914,40 +2141,46 @@ export default function Vendedores() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="abaCollabAddress" className="text-xs font-semibold text-[#22301E]">
-                  Endereço Residencial Completo
+                <Label
+                  htmlFor="abaCollabAddress"
+                  className="text-xs font-bold text-[#22301E] uppercase"
+                >
+                  ENDEREÇO RESIDENCIAL COMPLETO
                 </Label>
                 <Input
                   id="abaCollabAddress"
                   type="text"
-                  placeholder="Rua, número, complemento, bairro, cidade - UF, CEP"
+                  placeholder="RUA, NÚMERO, COMPLEMENTO, BAIRRO, CIDADE - UF, CEP"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6]"
+                  className="h-10 rounded-xl border-[#DCE8D6] uppercase"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="abaCollabCtps" className="text-xs font-semibold text-[#22301E]">
-                    Nº Carteira de Trabalho (CTPS)
+                  <Label
+                    htmlFor="abaCollabCtps"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    Nº CARTEIRA DE TRABALHO (CTPS)
                   </Label>
                   <Input
                     id="abaCollabCtps"
                     type="text"
-                    placeholder="Nº / Série / eSocial"
+                    placeholder="Nº / SÉRIE / ESOCIAL"
                     value={ctpsNumber}
                     onChange={(e) => setCtpsNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
+                    className="h-10 rounded-xl border-[#DCE8D6] uppercase"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <Label
                     htmlFor="abaCollabAdmission"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    Data Admissão
+                    DATA ADMISSÃO
                   </Label>
                   <Input
                     id="abaCollabAdmission"
@@ -1961,9 +2194,9 @@ export default function Vendedores() {
                 <div className="space-y-1">
                   <Label
                     htmlFor="abaCollabTermination"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    Data Desligamento (Opcional)
+                    DATA DESLIGAMENTO (OPCIONAL)
                   </Label>
                   <Input
                     id="abaCollabTermination"
@@ -1978,27 +2211,27 @@ export default function Vendedores() {
               {/* Bloco de Categoria e Horas Derivadas */}
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
                     <Briefcase className="h-4 w-4 text-[#5B8C51]" />
-                    Categoria Profissional & Carga Horária
+                    CATEGORIA PROFISSIONAL & CARGA HORÁRIA
                   </span>
-                  <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full">
-                    Deriva Horas Automático
+                  <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                    PADRÃO 42H SEMANAIS
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1 sm:col-span-1">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Selecionar Categoria
+                    <Label className="text-xs font-bold text-[#22301E] uppercase">
+                      SELECIONAR CATEGORIA
                     </Label>
                     <Select value={categoryName} onValueChange={handleSelectCategory}>
-                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white">
-                        <SelectValue placeholder="Escolha a categoria..." />
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white uppercase">
+                        <SelectValue placeholder="ESCOLHA A CATEGORIA..." />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6]">
                         {DEFAULT_PROFESSIONAL_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat.id} value={cat.name}>
+                          <SelectItem key={cat.id} value={cat.name} className="uppercase">
                             {cat.name}
                           </SelectItem>
                         ))}
@@ -2009,32 +2242,32 @@ export default function Vendedores() {
                   <div className="space-y-1">
                     <Label
                       htmlFor="abaWeeklyHours"
-                      className="text-xs font-semibold text-[#22301E]"
+                      className="text-xs font-bold text-[#22301E] uppercase"
                     >
-                      Horas Semanais (da Categoria)
+                      HORAS SEMANAIS
                     </Label>
                     <Input
                       id="abaWeeklyHours"
                       type="number"
                       value={weeklyHours}
                       onChange={(e) => setWeeklyHours(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <Label
                       htmlFor="abaMonthlyHours"
-                      className="text-xs font-semibold text-[#22301E]"
+                      className="text-xs font-bold text-[#22301E] uppercase"
                     >
-                      Horas Mensais (da Categoria)
+                      HORAS MENSAIS
                     </Label>
                     <Input
                       id="abaMonthlyHours"
                       type="number"
                       value={monthlyHours}
                       onChange={(e) => setMonthlyHours(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold"
                     />
                   </div>
 
@@ -2055,25 +2288,60 @@ export default function Vendedores() {
                         Ver Apuração Completa na aba "Comissão"
                       </button>
                     </div>
-                    <div className="relative max-w-xs">
-                      <Input
-                        id="abaCommissionRateQuick"
-                        type="number"
-                        step="0.01"
-                        min={0}
-                        max={100}
-                        placeholder="0.00"
-                        value={commissionRate}
-                        onChange={(e) => {
-                          const val = e.target.value
-                          setCommissionRate(val)
-                          setCommissionPctInput(val)
-                        }}
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
-                        %
-                      </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="relative">
+                        <Label
+                          htmlFor="abaCommissionRateQuick"
+                          className="text-[11px] font-bold text-[#6E7A68] uppercase block mb-1"
+                        >
+                          CLIENTE NOVO (%)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="abaCommissionRateQuick"
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            max={100}
+                            placeholder="0.00"
+                            value={commissionRate}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setCommissionRate(val)
+                              setCommissionPctInput(val)
+                            }}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
+                            %
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="relative">
+                        <Label
+                          htmlFor="abaCommissionMigratedQuick"
+                          className="text-[11px] font-bold text-[#6E7A68] uppercase block mb-1"
+                        >
+                          % COMISSÃO MIGRADA
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="abaCommissionMigratedQuick"
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            max={100}
+                            placeholder="0.00"
+                            value={commissionRateMigrated}
+                            onChange={(e) => setCommissionRateMigrated(e.target.value)}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
+                            %
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2208,9 +2476,9 @@ export default function Vendedores() {
                   <div className="space-y-1">
                     <Label
                       htmlFor="abaCommissionPctInput"
-                      className="text-xs font-semibold text-[#22301E]"
+                      className="text-xs font-bold text-[#22301E] uppercase"
                     >
-                      Percentual de Comissão (%) *
+                      % COMISSÃO (CLIENTE NOVO) *
                     </Label>
                     <div className="relative">
                       <Input
@@ -2219,7 +2487,7 @@ export default function Vendedores() {
                         step="0.01"
                         min={0}
                         max={100}
-                        placeholder="Ex: 2.5"
+                        placeholder="EX: 2.50"
                         value={commissionPctInput}
                         onChange={(e) => {
                           const val = e.target.value
@@ -2232,17 +2500,45 @@ export default function Vendedores() {
                         %
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-[#6E7A68]">
-                      Percentual aplicado automaticamente sobre as vendas do colaborador.
+                    <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                      PERCENTUAL APLICADO SOBRE VENDAS A CLIENTES NOVOS / PRÓPRIOS.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="abaCommissionMigratedInput"
+                      className="text-xs font-bold text-[#22301E] uppercase"
+                    >
+                      % COMISSÃO MIGRADA
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="abaCommissionMigratedInput"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        max={100}
+                        placeholder="EX: 1.50"
+                        value={commissionRateMigrated}
+                        onChange={(e) => setCommissionRateMigrated(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-bold pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">
+                        %
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                      PERCENTUAL PARA CLIENTE MIGRADO / CARTEIRA HERDADA.
                     </p>
                   </div>
 
                   <div className="space-y-1">
                     <Label
                       htmlFor="abaCommissionCompInput"
-                      className="text-xs font-semibold text-[#22301E]"
+                      className="text-xs font-bold text-[#22301E] uppercase"
                     >
-                      Competência de Apuração
+                      COMPETÊNCIA DE APURAÇÃO
                     </Label>
                     <Input
                       id="abaCommissionCompInput"
@@ -2251,23 +2547,23 @@ export default function Vendedores() {
                       onChange={(e) => setCommissionCompetence(e.target.value)}
                       className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
                     />
-                    <p className="text-[10.5px] text-[#6E7A68]">
-                      Mês de referência das Ordens de Serviço faturadas.
+                    <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                      MÊS DE REFERÊNCIA DAS ORDENS DE SERVIÇO FATURADAS.
                     </p>
                   </div>
 
-                  <div className="flex items-end">
+                  <div className="flex items-end sm:col-span-3">
                     <Button
                       type="button"
                       disabled={loadingCommission}
                       onClick={() => handleCalculateCommissions()}
-                      className="w-full h-10 rounded-xl bg-[#2D5A27] hover:bg-[#22301E] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs"
+                      className="w-full h-10 rounded-xl bg-[#2D5A27] hover:bg-[#22301E] text-white text-xs font-bold uppercase flex items-center justify-center gap-2 shadow-xs"
                     >
                       <RotateCw
                         className={`h-3.5 w-3.5 ${loadingCommission ? 'animate-spin' : ''}`}
                       />
                       <span>
-                        {loadingCommission ? 'Apurando Vendas...' : 'Calcular Comissão do Mês'}
+                        {loadingCommission ? 'APURANDO VENDAS...' : 'CALCULAR COMISSÃO DO MÊS'}
                       </span>
                     </Button>
                   </div>
@@ -2629,8 +2925,11 @@ export default function Vendedores() {
                 {/* Campos adicionais: Faltas, Atrasos e Horas Extras */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                   <div className="space-y-1">
-                    <Label htmlFor="faltasInput" className="text-xs font-semibold text-[#22301E]">
-                      Faltas (Dias)
+                    <Label
+                      htmlFor="faltasInput"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      FALTAS (DIAS)
                     </Label>
                     <Input
                       id="faltasInput"
@@ -2643,8 +2942,11 @@ export default function Vendedores() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="atrasosInput" className="text-xs font-semibold text-[#22301E]">
-                      Atrasos (Horas)
+                    <Label
+                      htmlFor="atrasosInput"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      ATRASOS (HORAS)
                     </Label>
                     <Input
                       id="atrasosInput"
@@ -2657,8 +2959,11 @@ export default function Vendedores() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="he50Input" className="text-xs font-semibold text-[#22301E]">
-                      H. Extras 50% (Horas)
+                    <Label
+                      htmlFor="he50Input"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      H. EXTRAS 50% (HORAS)
                     </Label>
                     <Input
                       id="he50Input"
@@ -2671,8 +2976,11 @@ export default function Vendedores() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="he100Input" className="text-xs font-semibold text-[#22301E]">
-                      H. Extras 100% (Horas)
+                    <Label
+                      htmlFor="he100Input"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      H. EXTRAS 100% (HORAS)
                     </Label>
                     <Input
                       id="he100Input"
@@ -2684,6 +2992,224 @@ export default function Vendedores() {
                       className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
                     />
                   </div>
+                </div>
+
+                {/* BLOCO: VALE (ADIANTAMENTO SALARIAL) E FÉRIAS (+1/3 CONSTITUCIONAL) */}
+                <div className="p-3.5 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#EDF4E9]">
+                    <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                      <DollarSign className="h-4 w-4 text-[#5B8C51]" />
+                      VALE (ADIANTAMENTO) & FÉRIAS (+1/3 CONSTITUCIONAL)
+                    </span>
+                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                      INTEGRAÇÃO CLT DIRETA
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* VALE / ADIANTAMENTO SALARIAL */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaAdvanceSalary"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          VALE (ADIANTAMENTO R$)
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sal = Number(agreedSalary) || 0
+                            // Sugestão padrão CLT: 40% do salário
+                            const stdAdvance = Math.round(sal * 0.4 * 100) / 100
+                            setAdvanceSalaryDiscount(stdAdvance)
+                          }}
+                          className="text-[10px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                          title="CALCULAR 40% PADRÃO CLT"
+                        >
+                          40% DO SALÁRIO
+                        </button>
+                      </div>
+                      <Input
+                        id="abaAdvanceSalary"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={advanceSalaryDiscount}
+                        onChange={(e) => setAdvanceSalaryDiscount(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        DESCONTO DE ADIANTAMENTO QUINZENAL NO HOLERITE.
+                      </p>
+                    </div>
+
+                    {/* FÉRIAS: DIAS DE GOZO */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVacationDays"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          DIAS DE FÉRIAS
+                        </Label>
+                        <div className="flex items-center gap-1 text-[10px] text-[#6E7A68]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVacationDays(30)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            30D
+                          </button>
+                          <span>/</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVacationDays(20)
+                            }}
+                            className="font-bold text-[#3F6B37] hover:underline uppercase"
+                          >
+                            20D
+                          </button>
+                          <span>/</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVacationDays(0)
+                              setVacationPay(0)
+                              setVacationOneThird(0)
+                            }}
+                            className="font-bold text-gray-500 hover:underline uppercase"
+                          >
+                            0D
+                          </button>
+                        </div>
+                      </div>
+                      <Input
+                        id="abaVacationDays"
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={vacationDays}
+                        onChange={(e) => setVacationDays(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        QUANTIDADE DE DIAS DE GOZO NA COMPETÊNCIA.
+                      </p>
+                    </div>
+
+                    {/* DATA DAS FÉRIAS (INÍCIO) */}
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="abaVacationStart"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        DATA INÍCIO DAS FÉRIAS
+                      </Label>
+                      <Input
+                        id="abaVacationStart"
+                        type="date"
+                        value={vacationStartDate}
+                        onChange={(e) => {
+                          const start = e.target.value
+                          setVacationStartDate(start)
+                          const days = Number(vacationDays) || 0
+                          if (start && days > 0) {
+                            try {
+                              const d = new Date(start)
+                              d.setDate(d.getDate() + (days - 1))
+                              setVacationEndDate(d.toISOString().substring(0, 10))
+                            } catch {
+                              /* ignore */
+                            }
+                          }
+                        }}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        DATA DE INÍCIO DO PERÍODO DE FÉRIAS.
+                      </p>
+                    </div>
+
+                    {/* DATA DAS FÉRIAS (TÉRMINO) */}
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor="abaVacationEnd"
+                        className="text-xs font-bold text-[#22301E] uppercase"
+                      >
+                        DATA TÉRMINO DAS FÉRIAS
+                      </Label>
+                      <Input
+                        id="abaVacationEnd"
+                        type="date"
+                        value={vacationEndDate}
+                        onChange={(e) => setVacationEndDate(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        RETORNO AO TRABALHO APÓS ESSA DATA.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* PROVENTOS CALCULADOS DE FÉRIAS (+1/3) */}
+                  {Number(vacationDays) > 0 && (
+                    <div className="p-3 bg-[#F7FAF5] rounded-xl border border-[#BCD4B4] grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                          FÉRIAS PROPORCIONAIS ({vacationDays} DIAS)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={vacationPay}
+                            disabled={autoCalcVacation}
+                            onChange={(e) => setVacationPay(e.target.value)}
+                            className="h-8 rounded-lg border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#22301E]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                          1/3 CONSTITUCIONAL DE FÉRIAS
+                        </span>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={vacationOneThird}
+                          disabled={autoCalcVacation}
+                          onChange={(e) => setVacationOneThird(e.target.value)}
+                          className="h-8 rounded-lg border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#2D5A27]"
+                        />
+                      </div>
+
+                      <div className="space-y-0.5 flex flex-col justify-center">
+                        <span className="text-[10px] font-bold text-[#2D5A27] uppercase block">
+                          TOTAL BRUTO DE FÉRIAS (+1/3)
+                        </span>
+                        <span className="text-sm font-mono font-bold text-[#22301E]">
+                          {formatCurrencyBRL(
+                            (Number(vacationPay) || 0) + (Number(vacationOneThird) || 0),
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAutoCalcVacation(!autoCalcVacation)}
+                          className="text-[10px] text-gray-500 hover:text-gray-800 text-left underline uppercase"
+                        >
+                          {autoCalcVacation
+                            ? 'EDITAR VALORES MANUALMENTE'
+                            : 'ATIVAR CÁLCULO AUTOMÁTICO'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Botão de Fechar e Salvar Holerite no Histórico */}
@@ -2732,7 +3258,429 @@ export default function Vendedores() {
             </TabsContent>
 
             {/* =================================================================== */}
-            {/* ABA 3: CREDENCIAIS E SENHA DO SISTEMA                               */}
+            {/* ABA: DOCUMENTOS (ADMISSÃO E ARQUIVO MENSAL POR COMPETÊNCIA)        */}
+            {/* =================================================================== */}
+            <TabsContent value="documentos" className="space-y-4 py-3">
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                      <FolderOpen className="h-4 w-4 text-[#5B8C51]" />
+                      DOCUMENTOS DO COLABORADOR
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      ORGANIZADOS EM DUAS SEÇÕES: ADMISSÃO (DOCUMENTOS FIXOS/CONTRATUAIS) E ARQUIVO
+                      MENSAL (ORGANIZADO POR COMPETÊNCIA).
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={loadingDocs || !editingCollaborator}
+                      onClick={() =>
+                        editingCollaborator && loadCollaboratorDocs(editingCollaborator.id)
+                      }
+                      className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-bold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5 uppercase"
+                      title="ATUALIZAR LISTA DE DOCUMENTOS"
+                    >
+                      <RotateCw className={`h-3.5 w-3.5 ${loadingDocs ? 'animate-spin' : ''}`} />
+                      <span>ATUALIZAR</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {!editingCollaborator ? (
+                  <div className="p-6 bg-white rounded-2xl border border-dashed border-[#BCD4B4] text-center space-y-2">
+                    <FolderOpen className="h-8 w-8 text-[#5B8C51] mx-auto" />
+                    <p className="text-xs font-bold text-[#22301E] uppercase">
+                      SALVE A FICHA ANTES DE ANEXAR DOCUMENTOS
+                    </p>
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      CADASTRE NOME, CARGO E CPF NA PRIMEIRA ABA E CLIQUE EM SALVAR PARA HABILITAR O
+                      ARQUIVO DIGITAL.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* SELETOR DE SUB-SEÇÃO: ADMISSÃO vs ARQUIVO MENSAL */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex p-1 bg-white rounded-2xl border border-[#DCE8D6] shadow-2xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDocCategoryTab('admissao')
+                            setUploadDocCategory('admissao')
+                            setUploadDocType('Contrato de Trabalho')
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase transition-all ${
+                            docCategoryTab === 'admissao'
+                              ? 'bg-[#3F6B37] text-white shadow-xs'
+                              : 'text-[#4A5545] hover:text-[#22301E]'
+                          }`}
+                        >
+                          DOCUMENTOS DE ADMISSÃO
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDocCategoryTab('mensal')
+                            setUploadDocCategory('mensal')
+                            setUploadDocType('Holerite Assinado')
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase transition-all ${
+                            docCategoryTab === 'mensal'
+                              ? 'bg-[#3F6B37] text-white shadow-xs'
+                              : 'text-[#4A5545] hover:text-[#22301E]'
+                          }`}
+                        >
+                          ARQUIVO MENSAL (COMPETÊNCIA)
+                        </button>
+                      </div>
+
+                      {docCategoryTab === 'mensal' && (
+                        <div className="flex items-center gap-2">
+                          <Label
+                            htmlFor="docFilterComp"
+                            className="text-xs font-bold text-[#22301E] uppercase shrink-0"
+                          >
+                            FILTRAR COMPETÊNCIA:
+                          </Label>
+                          <Input
+                            id="docFilterComp"
+                            type="month"
+                            value={docFilterCompetence}
+                            onChange={(e) => setDocFilterCompetence(e.target.value)}
+                            className="h-8 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold"
+                          />
+                          {docFilterCompetence && (
+                            <button
+                              type="button"
+                              onClick={() => setDocFilterCompetence('')}
+                              className="text-[10.5px] text-[#3F6B37] font-semibold hover:underline uppercase"
+                            >
+                              VER TODAS
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* FORMULÁRIO DE UPLOAD DO DOCUMENTO */}
+                    <form
+                      onSubmit={handleUploadCollaboratorDocument}
+                      className="p-4 bg-white rounded-2xl border border-[#DCE8D6] space-y-3"
+                    >
+                      <div className="flex items-center justify-between pb-1 border-b border-gray-100">
+                        <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                          <Upload className="h-4 w-4 text-[#5B8C51]" />
+                          ANEXAR NOVO DOCUMENTO — SEÇÃO{' '}
+                          {docCategoryTab === 'admissao' ? 'ADMISSÃO' : 'ARQUIVO MENSAL'}
+                        </span>
+                        <span className="text-[10px] text-gray-500 uppercase">
+                          PDF, DOCX, XLSX, PNG OU JPG (MÁX 15MB)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs font-bold text-[#22301E] uppercase">
+                            TIPO DE DOCUMENTO *
+                          </Label>
+                          <Select
+                            value={uploadDocType}
+                            onValueChange={(val) => {
+                              setUploadDocType(val)
+                              if (!uploadDocTitle) setUploadDocTitle(val.toUpperCase())
+                            }}
+                          >
+                            <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              {docCategoryTab === 'admissao' ? (
+                                <>
+                                  <SelectItem value="Contrato de Trabalho">
+                                    CONTRATO DE TRABALHO
+                                  </SelectItem>
+                                  <SelectItem value="Ficha de Registro">
+                                    FICHA DE REGISTRO
+                                  </SelectItem>
+                                  <SelectItem value="RG / CPF / CNH">RG / CPF / CNH</SelectItem>
+                                  <SelectItem value="CTPS Digital">CTPS DIGITAL</SelectItem>
+                                  <SelectItem value="Comprovante de Endereço">
+                                    COMPROVANTE DE ENDEREÇO
+                                  </SelectItem>
+                                  <SelectItem value="Exame Admissional (ASO)">
+                                    EXAME ADMISSIOAL (ASO)
+                                  </SelectItem>
+                                  <SelectItem value="Termo de Confidencialidade">
+                                    TERMO DE CONFIDENCIALIDADE
+                                  </SelectItem>
+                                  <SelectItem value="Outro (Admissão)">
+                                    OUTRO DOCUMENTO ADMISSÃO
+                                  </SelectItem>
+                                </>
+                              ) : (
+                                <>
+                                  <SelectItem value="Holerite Assinado">
+                                    HOLERITE ASSINADO
+                                  </SelectItem>
+                                  <SelectItem value="Recibo de Férias">RECIBO DE FÉRIAS</SelectItem>
+                                  <SelectItem value="Comprovante de Vale">
+                                    COMPROVANTE DE VALE
+                                  </SelectItem>
+                                  <SelectItem value="Espelho de Ponto Assinado">
+                                    ESPELHO DE PONTO ASSINADO
+                                  </SelectItem>
+                                  <SelectItem value="Atestado Médico">ATESTADO MÉDICO</SelectItem>
+                                  <SelectItem value="Recibo de Comissão">
+                                    RECIBO DE COMISSÃO
+                                  </SelectItem>
+                                  <SelectItem value="Comprovante de Pagamento">
+                                    COMPROVANTE DE PAGAMENTO
+                                  </SelectItem>
+                                  <SelectItem value="Outro (Mensal)">
+                                    OUTRO DOCUMENTO MENSAL
+                                  </SelectItem>
+                                </>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor="abaUploadTitle"
+                            className="text-xs font-bold text-[#22301E] uppercase"
+                          >
+                            TÍTULO / DESCRIÇÃO DO ARQUIVO
+                          </Label>
+                          <Input
+                            id="abaUploadTitle"
+                            type="text"
+                            placeholder="EX: CONTRATO DE EXPERIÊNCIA ASSINADO"
+                            value={uploadDocTitle}
+                            onChange={(e) => setUploadDocTitle(e.target.value)}
+                            className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                          />
+                        </div>
+
+                        {docCategoryTab === 'mensal' ? (
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor="abaUploadComp"
+                              className="text-xs font-bold text-[#22301E] uppercase"
+                            >
+                              COMPETÊNCIA *
+                            </Label>
+                            <Input
+                              id="abaUploadComp"
+                              type="month"
+                              value={uploadDocCompetence}
+                              onChange={(e) => setUploadDocCompetence(e.target.value)}
+                              className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold"
+                            />
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <Label
+                              htmlFor="abaUploadDate"
+                              className="text-xs font-bold text-[#22301E] uppercase"
+                            >
+                              DATA DO DOCUMENTO
+                            </Label>
+                            <Input
+                              id="abaUploadDate"
+                              type="date"
+                              value={uploadDocDate}
+                              onChange={(e) => setUploadDocDate(e.target.value)}
+                              className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                            />
+                          </div>
+                        )}
+
+                        <div className="space-y-1 sm:col-span-3 lg:col-span-1">
+                          <Label
+                            htmlFor="abaUploadFileInput"
+                            className="text-xs font-bold text-[#22301E] uppercase"
+                          >
+                            SELECIONAR ARQUIVO *
+                          </Label>
+                          <Input
+                            id="abaUploadFileInput"
+                            type="file"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null
+                              setUploadDocFile(file)
+                              if (file && !uploadDocTitle) {
+                                setUploadDocTitle(file.name.replace(/\.[^/.]+$/, '').toUpperCase())
+                              }
+                            }}
+                            className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-bold file:bg-[#EDF4E9] file:text-[#2D5A27]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+                        <Input
+                          type="text"
+                          placeholder="OBSERVAÇÕES ADICIONAIS SOBRE O DOCUMENTO (OPCIONAL)"
+                          value={uploadDocNotes}
+                          onChange={(e) => setUploadDocNotes(e.target.value)}
+                          className="h-8 rounded-xl border-[#DCE8D6] bg-[#F7FAF5] text-xs uppercase sm:max-w-md"
+                        />
+
+                        <Button
+                          type="submit"
+                          disabled={uploadingDoc || !uploadDocFile}
+                          className="h-9 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#22301E] text-white text-xs font-bold uppercase flex items-center justify-center gap-1.5 shadow-xs shrink-0"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{uploadingDoc ? 'ENVIANDO...' : 'ENVIAR DOCUMENTO'}</span>
+                        </Button>
+                      </div>
+                    </form>
+
+                    {/* LISTAGEM DOS DOCUMENTOS ANEXADOS */}
+                    <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+                      <div className="p-3 bg-[#F7FAF5] border-b border-[#DCE8D6] flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                          <FileText className="h-4 w-4 text-[#5B8C51]" />
+                          DOCUMENTOS SALVOS (
+                          {
+                            collaboratorDocuments.filter(
+                              (d) =>
+                                d.category === docCategoryTab &&
+                                (docCategoryTab !== 'mensal' ||
+                                  !docFilterCompetence ||
+                                  d.competence === docFilterCompetence),
+                            ).length
+                          }
+                          )
+                        </span>
+                        <span className="text-[11px] text-[#6E7A68] uppercase">
+                          DOWNLOAD E EXCLUSÃO PERMITIDOS
+                        </span>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-gray-200 bg-gray-50 text-[10px] uppercase font-bold text-gray-700">
+                              <th className="py-2 px-3">TÍTULO / ARQUIVO</th>
+                              <th className="py-2 px-3">TIPO</th>
+                              {docCategoryTab === 'mensal' ? (
+                                <th className="py-2 px-3">COMPETÊNCIA</th>
+                              ) : (
+                                <th className="py-2 px-3">DATA</th>
+                              )}
+                              <th className="py-2 px-3">OBSERVAÇÕES</th>
+                              <th className="py-2 px-3 text-center w-28">AÇÕES</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100 text-[11px]">
+                            {(() => {
+                              const filtered = collaboratorDocuments.filter(
+                                (d) =>
+                                  d.category === docCategoryTab &&
+                                  (docCategoryTab !== 'mensal' ||
+                                    !docFilterCompetence ||
+                                    d.competence === docFilterCompetence),
+                              )
+
+                              if (filtered.length === 0) {
+                                return (
+                                  <tr>
+                                    <td
+                                      colSpan={5}
+                                      className="py-8 text-center text-gray-400 uppercase italic"
+                                    >
+                                      NENHUM DOCUMENTO ENCONTRADO NESTA SEÇÃO
+                                      {docFilterCompetence
+                                        ? ` PARA A COMPETÊNCIA ${docFilterCompetence}`
+                                        : ''}
+                                      .
+                                    </td>
+                                  </tr>
+                                )
+                              }
+
+                              return filtered.map((doc) => {
+                                const downloadUrl = getCollaboratorDocumentUrl(doc)
+                                return (
+                                  <tr key={doc.id} className="hover:bg-gray-50">
+                                    <td className="py-2 px-3 font-semibold text-gray-900 uppercase">
+                                      <div className="flex items-center gap-2">
+                                        <FileText className="h-4 w-4 text-[#3F6B37] shrink-0" />
+                                        <span className="truncate max-w-[240px] sm:max-w-xs">
+                                          {doc.title}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className="py-2 px-3 text-gray-700 uppercase">
+                                      <span className="inline-block px-2 py-0.5 bg-[#EDF4E9] text-[#2D5A27] rounded-md text-[10px] font-bold">
+                                        {doc.document_type || 'DOCUMENTO'}
+                                      </span>
+                                    </td>
+                                    {docCategoryTab === 'mensal' ? (
+                                      <td className="py-2 px-3 font-mono font-bold text-gray-900 uppercase">
+                                        {doc.competence || '-'}
+                                      </td>
+                                    ) : (
+                                      <td className="py-2 px-3 font-mono text-gray-700 uppercase">
+                                        {doc.document_date
+                                          ? doc.document_date.substring(0, 10)
+                                          : '-'}
+                                      </td>
+                                    )}
+                                    <td className="py-2 px-3 text-gray-500 uppercase truncate max-w-[180px]">
+                                      {doc.notes || '-'}
+                                    </td>
+                                    <td className="py-2 px-3 text-center">
+                                      <div className="flex items-center justify-center gap-1.5">
+                                        {downloadUrl && (
+                                          <a
+                                            href={downloadUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            download
+                                            className="p-1.5 rounded-lg border border-[#DCE8D6] bg-white text-[#2D5A27] hover:bg-[#EDF4E9] transition-colors"
+                                            title="BAIXAR / VISUALIZAR ARQUIVO"
+                                          >
+                                            <Download className="h-3.5 w-3.5" />
+                                          </a>
+                                        )}
+                                        <button
+                                          type="button"
+                                          disabled={deletingDocId === doc.id}
+                                          onClick={() =>
+                                            handleDeleteCollaboratorDoc(doc.id, doc.title)
+                                          }
+                                          className="p-1.5 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 transition-colors"
+                                          title="EXCLUIR DOCUMENTO"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )
+                              })
+                            })()}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* =================================================================== */}
+            {/* ABA: CREDENCIAIS E SENHA DO SISTEMA                                 */}
             {/* =================================================================== */}
             <TabsContent value="credenciais" className="space-y-4 py-3">
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
@@ -2933,7 +3881,7 @@ export default function Vendedores() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => handleApplyMondayToFriday('07:00', '17:00', '12:00', '13:00')}
+                      onClick={() => handleApplyMondayToFriday('07:00', '16:24', '12:00', '13:00')}
                       className="h-8 px-2.5 rounded-lg text-xs font-semibold bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6]"
                       title="Marca Seg–Sex das 07:00 às 17:00 (almoço 12:00–13:00) e Sáb/Dom como folga"
                     >
@@ -3517,26 +4465,30 @@ export default function Vendedores() {
             </TabsContent>
           </Tabs>
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-4 pt-3 border-t border-[#EDF4E9]">
+          <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-[#EDF4E9]">
             <Button
               type="button"
               variant="outline"
               onClick={() => setSheetOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] text-xs font-bold text-[#4A5545] hover:bg-[#EDF4E9] flex items-center justify-center gap-1.5 uppercase"
             >
-              Fechar
+              <ArrowLeft className="h-4 w-4" />
+              <span>VOLTAR À LISTA</span>
             </Button>
             <Button
               type="button"
               disabled={saving}
               onClick={handleSaveCollaborator}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center justify-center gap-1.5 uppercase shadow-xs"
             >
-              {saving
-                ? 'Gravando...'
-                : editingCollaborator
-                  ? 'Salvar Ficha do Colaborador'
-                  : 'Cadastrar Colaborador'}
+              <Save className="h-4 w-4" />
+              <span>
+                {saving
+                  ? 'GRAVANDO...'
+                  : editingCollaborator
+                    ? 'SALVAR FICHA'
+                    : 'CADASTRAR COLABORADOR'}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>
