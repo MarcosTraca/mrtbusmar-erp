@@ -34,6 +34,7 @@ import {
   normalizeEmail,
 } from '@/services/authAttempts'
 import { checkEmailIsBlocked } from '@/services/collaboratorLock'
+import { checkCollaboratorSchedule } from '@/services/accessControl'
 import pb from '@/lib/pocketbase/client'
 
 export default function Login() {
@@ -194,59 +195,23 @@ export default function Login() {
 
       // 0.1 Verifica restrições de dias e horários no login (exceto administrador)
       try {
-        const adminEmails = ['admin@busmar.com.br', 'marcostraca@icloud.com']
-        if (!adminEmails.includes(cleanEmail)) {
+        const isAdminUser =
+          cleanEmail === 'marcostraca@icloud.com' ||
+          cleanEmail === 'marcos@mrtbusmar.com.br' ||
+          cleanEmail === 'admin@busmar.com.br' ||
+          cleanEmail.includes('admin')
+
+        if (!isAdminUser) {
           const sellerRecords = await pb.collection('sellers').getFullList({
             filter: `email = "${cleanEmail}"`,
           })
           if (sellerRecords.length > 0) {
             const collab = sellerRecords[0]
-            const now = new Date()
-            const currentDay = now.getDay()
-
-            let allowedDaysList: number[] = []
-            if (collab.allowed_days) {
-              try {
-                const arr = JSON.parse(collab.allowed_days)
-                if (Array.isArray(arr)) allowedDaysList = arr.map(Number)
-              } catch {
-                allowedDaysList = []
-              }
-            }
-
-            if (allowedDaysList.length > 0 && !allowedDaysList.includes(currentDay)) {
+            const scheduleCheck = checkCollaboratorSchedule(collab as any, cleanEmail)
+            if (!scheduleCheck.allowed) {
               setLoading(false)
               const msg =
-                'Acesso fora do horário permitido (dia não autorizado para este colaborador).'
-              setErrors({ general: msg })
-              toast({
-                title: 'Acesso fora do horário permitido',
-                description:
-                  'Seu usuário não tem autorização para acessar o sistema no dia de hoje.',
-                variant: 'destructive',
-              })
-              return
-            }
-
-            const currentHours = String(now.getHours()).padStart(2, '0')
-            const currentMinutes = String(now.getMinutes()).padStart(2, '0')
-            const currentTimeStr = `${currentHours}:${currentMinutes}`
-
-            if (collab.allowed_start && currentTimeStr < collab.allowed_start) {
-              setLoading(false)
-              const msg = `Acesso fora do horário permitido. Início autorizado a partir das ${collab.allowed_start}.`
-              setErrors({ general: msg })
-              toast({
-                title: 'Acesso fora do horário permitido',
-                description: msg,
-                variant: 'destructive',
-              })
-              return
-            }
-
-            if (collab.allowed_end && currentTimeStr > collab.allowed_end) {
-              setLoading(false)
-              const msg = `Acesso fora do horário permitido. Término autorizado até as ${collab.allowed_end}.`
+                scheduleCheck.reason || 'Acesso fora do horário permitido para este colaborador.'
               setErrors({ general: msg })
               toast({
                 title: 'Acesso fora do horário permitido',

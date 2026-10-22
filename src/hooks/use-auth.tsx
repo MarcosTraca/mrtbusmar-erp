@@ -185,7 +185,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user.role === 'admin' ||
       user.role === 'administrador' ||
       userEmail === 'admin@busmar.com.br' ||
-      userEmail === 'marcostraca@icloud.com'
+      userEmail === 'marcos@mrtbusmar.com.br' ||
+      userEmail === 'marcostraca@icloud.com' ||
+      (user as any).is_admin === true
 
     let collaboratorConfig: {
       allowedDays: number[]
@@ -283,16 +285,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Executa verificação a cada 60 segundos
     const scheduleInterval = setInterval(checkScheduleAccess, 60 * 1000)
 
-    // 2. Timer de inatividade (derruba a sessão após tempo configurado)
+    // 2. Timer de inatividade (derruba a sessão após tempo configurado) — administradores isentos
     let inactivityTimer: ReturnType<typeof setTimeout> | null = null
 
     const handleInactivityLogout = () => {
+      if (isAdmin) return
       console.warn('Sessão encerrada por inatividade.')
       signOut()
       window.location.href = '/login?reason=inactivity'
     }
 
     const resetInactivityTimer = () => {
+      if (isAdmin) return
       if (inactivityTimer) clearTimeout(inactivityTimer)
       const timeoutMs = (collaboratorConfig.inactivityTimeoutMin || 90) * 60 * 1000
       inactivityTimer = setTimeout(handleInactivityLogout, timeoutMs)
@@ -308,9 +312,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'focus',
     ]
 
-    activityEvents.forEach((evt) => {
-      window.addEventListener(evt, resetInactivityTimer, { passive: true })
-    })
+    if (!isAdmin) {
+      activityEvents.forEach((evt) => {
+        window.addEventListener(evt, resetInactivityTimer, { passive: true })
+      })
+    }
 
     resetInactivityTimer()
 

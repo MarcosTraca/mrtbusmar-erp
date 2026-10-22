@@ -28,7 +28,11 @@ import {
   History,
   Cake,
   Clock,
+  CalendarCheck,
+  Timer,
+  CheckCircle2,
 } from 'lucide-react'
+import { formatAccessSummary, WEEK_DAYS, parseAllowedDays } from '@/services/accessControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -835,6 +839,64 @@ export default function Vendedores() {
                     </div>
                   </div>
 
+                  {/* Resumo do Horário & Controle de Acesso */}
+                  {(() => {
+                    const summary = formatAccessSummary(collab)
+                    return (
+                      <div
+                        className={`mt-2 p-2.5 rounded-2xl border text-xs transition-colors ${
+                          summary.hasRestriction
+                            ? 'bg-[#F2F7F0] border-[#BCD4B4] text-[#22301E]'
+                            : 'bg-[#FAFBF9] border-[#E8EEE6] text-[#6E7A68]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 mb-1">
+                          <div className="flex items-center gap-1.5 font-semibold text-[11px]">
+                            <Clock
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                summary.hasRestriction ? 'text-[#3F6B37]' : 'text-[#8A9684]'
+                              }`}
+                            />
+                            <span>Horários de Acesso:</span>
+                          </div>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                              summary.hasRestriction
+                                ? 'bg-[#3F6B37] text-white'
+                                : 'bg-[#E8EEE6] text-[#556350]'
+                            }`}
+                          >
+                            {summary.badgeText}
+                          </span>
+                        </div>
+                        <div className="text-[10.5px] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          {summary.hasRestriction ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 font-medium text-[#2E4B25]">
+                                <CalendarCheck className="h-3 w-3" />
+                                {summary.daysLabel}
+                              </span>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1 font-medium text-[#2E4B25]">
+                                <Clock className="h-3 w-3" />
+                                {summary.hoursLabel}
+                              </span>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1 text-[#556350]">
+                                <Timer className="h-3 w-3" />
+                                Inat. {summary.inactivityLabel}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[#6E7A68] italic">
+                              Sem restrição de dias/horários · Inatividade 90 min (padrão)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })()}
+
                   <div className="py-3 space-y-2 text-xs text-[#4A5545]">
                     {collab.cpf && (
                       <p className="text-[11px] text-[#6E7A68] font-mono">
@@ -1135,17 +1197,95 @@ export default function Vendedores() {
                   automaticamente (administradores são sempre isentos).
                 </p>
 
+                {/* Botões de Predefinições Rápidas de Horário */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pb-1">
+                  <span className="text-[10.5px] font-semibold text-[#4A5545] mr-1">
+                    Predefinições:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllowedDays([1, 2, 3, 4, 5])
+                      setAllowedStart('07:00')
+                      setAllowedEnd('18:00')
+                      setInactivityTimeoutMin(30)
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
+                  >
+                    Seg–Sex 07h–18h (30m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllowedDays([1, 2, 3, 4, 5, 6])
+                      setAllowedStart('07:00')
+                      setAllowedEnd('18:00')
+                      setInactivityTimeoutMin(30)
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
+                  >
+                    Seg–Sáb 07h–18h (30m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllowedDays([1, 2, 3, 4, 5])
+                      setAllowedStart('08:00')
+                      setAllowedEnd('17:00')
+                      setInactivityTimeoutMin(60)
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-[#EDF4E9] border border-[#DCE8D6] text-[#2D5A27] transition-colors"
+                  >
+                    Comercial 08h–17h
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllowedDays([])
+                      setAllowedStart('')
+                      setAllowedEnd('')
+                      setInactivityTimeoutMin('')
+                    }}
+                    className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-white hover:bg-red-50 border border-red-200 text-red-600 transition-colors ml-auto"
+                  >
+                    Limpar Restrições
+                  </button>
+                </div>
+
                 {/* Dias da Semana Permitidos */}
                 <div className="space-y-1.5 pt-0.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-semibold text-[#22301E]">
                       Dias da Semana Permitidos
                     </Label>
-                    <span className="text-[10px] text-gray-500 font-medium">
-                      {allowedDays.length === 0
-                        ? 'Sem restrição (todos os dias)'
-                        : `${allowedDays.length} dia(s) selecionado(s)`}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAllowedDays([1, 2, 3, 4, 5])}
+                        className="text-[10px] text-[#2D5A27] hover:underline font-medium"
+                      >
+                        (Seg–Sex)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllowedDays([0, 1, 2, 3, 4, 5, 6])}
+                        className="text-[10px] text-[#2D5A27] hover:underline font-medium"
+                      >
+                        (Todos)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllowedDays([])}
+                        className="text-[10px] text-gray-500 hover:underline"
+                      >
+                        (Nenhum)
+                      </button>
+                      <span className="text-[10px] text-gray-500 font-medium">
+                        {allowedDays.length === 0
+                          ? 'Sem restrição (livre)'
+                          : `${allowedDays.length} dia(s)`}
+                      </span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                     {[
@@ -1171,7 +1311,7 @@ export default function Vendedores() {
                           }}
                           className={`py-1.5 px-1 rounded-xl text-xs font-semibold border text-center transition-all ${
                             isChecked
-                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs'
+                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-xs ring-2 ring-[#2D5A27]/20'
                               : 'bg-white text-gray-600 border-[#DCE8D6] hover:bg-[#F4F8F2]'
                           }`}
                           title={d.full}
