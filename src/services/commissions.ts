@@ -10,11 +10,14 @@ export type CommissionRecordStatus =
   | 'retida_atraso'
   | 'cancelada'
 
+export type CommissionClientOriginFilter = 'todos' | 'novos' | 'migrados'
+
 export interface CommissionItemDetail {
   orderId?: string
   orderNumber: string
   clientId: string
   clientName: string
+  clientOrigin: 'novo' | 'migrado'
   saleDate: string
   saleAmount: number
   commissionRate: number
@@ -31,6 +34,7 @@ export interface CommissionItemDetail {
 export interface ClientCommissionSummary {
   clientId: string
   clientName: string
+  clientOrigin: 'novo' | 'migrado'
   ordersCount: number
   totalSales: number
   commissionGross: number
@@ -49,8 +53,14 @@ export interface CommissionCalculationSummary {
   sellerId: string
   sellerName: string
   commissionPct: number
+  commissionRateMigrated?: number
+  originFilter?: CommissionClientOriginFilter
   totalSales: number
+  totalSalesNewClients: number
+  totalSalesMigratedClients: number
   totalCommissionGross: number
+  totalCommissionGrossNewClients: number
+  totalCommissionGrossMigratedClients: number
   totalCommissionWithheld: number
   totalCommissionReleased: number
   totalCommissionNetPayable: number
@@ -127,11 +137,16 @@ export async function calculateSellerCommissions(
   seller: CollaboratorModel,
   competence: string, // "YYYY-MM"
   customPct?: number,
+  originFilter: CommissionClientOriginFilter = 'todos',
 ): Promise<CommissionCalculationSummary> {
-  const effectivePct =
+  const baseRate =
     customPct !== undefined
       ? Number(customPct)
       : Number(seller.commission_pct ?? seller.commission_rate ?? 0)
+  const migratedRate =
+    seller.commission_rate_migrated !== undefined && seller.commission_rate_migrated !== null
+      ? Number(seller.commission_rate_migrated)
+      : baseRate
 
   // 1. Carrega OSs do sistema
   const [compYear, compMonth] = competence.split('-').map(Number)
@@ -199,15 +214,21 @@ export async function calculateSellerCommissions(
     const clientObj = o.expand?.client
     const clientName = clientObj?.trade_name || clientObj?.name || 'Cliente'
     const clientId = o.client || clientObj?.id || ''
+    const clientOrigin: 'novo' | 'migrado' =
+      clientObj?.client_origin === 'migrado' ? 'migrado' : 'novo'
+
+    if (originFilter === 'novos' && clientOrigin !== 'novo') return
+    if (originFilter === 'migrados' && clientOrigin !== 'migrado') return
 
     salesMap.set(`os_${o.id}`, {
       id: o.id,
       orderNumber: o.number || `OS #${o.id}`,
       clientId,
       clientName,
+      clientOrigin,
       date: rawDate,
       total: Number(o.total || 0),
-    })
+    } as any)
   })
 
   // 1.2 Se nenhuma OS bateu, checa se há propostas aprovadas da competência
@@ -221,52 +242,80 @@ export async function calculateSellerCommissions(
       const clientObj = p.expand?.client
       const clientName = clientObj?.trade_name || clientObj?.name || 'Cliente'
       const clientId = p.client || clientObj?.id || ''
+      const clientOrigin: 'novo' | 'migrado' =
+        clientObj?.client_origin === 'migrado' ? 'migrado' : 'novo'
+
+      if (originFilter === 'novos' && clientOrigin !== 'novo') return
+      if (originFilter === 'migrados' && clientOrigin !== 'migrado') return
 
       salesMap.set(`ps_${p.id}`, {
         id: p.id,
         orderNumber: p.number || `Proposta #${p.id}`,
         clientId,
         clientName,
+        clientOrigin,
         date: rawDate,
         total: Number(p.total || 0),
-      })
+      } as any)
     })
   }
 
   // 2. Apuração por cliente e verificação de débitos em atraso (Regra 4)
-  const clientDebtCache = new Map<string, { hasDebts: boolean; overdueTotal: number }>()
+  const clientDebtCache = new Map<
+    string,
+    { hasDebts: boolean; overdueTotal: number; clientOrigin: 'novo' | 'migrado' }
+  >()
 
   // Pré-calcula débitos em atraso para cada cliente participante
   const clientIds = Array.from(
-    new Set(Array.from(salesMap.values()).map((s) => s.clientId)),
+    new Set(Array.from(salesMap.values()).map((s: any) => s.clientId)),
   ).filter(Boolean)
 
   for (const cid of clientIds) {
     try {
       const summary = await getClientDebtSummary(cid)
+      let origin: 'novo' | 'migrado' = 'novo'
+      try {
+        const cRec = await pb.collection('clients').getOne(cid)
+        if (cRec.client_origin === 'migrado') origin = 'migrado'
+      } catch {
+        /* ignore */
+      }
+
       clientDebtCache.set(cid, {
         hasDebts: summary.hasDebts,
         overdueTotal: summary.overdueTotal,
+        clientOrigin: origin,
       })
     } catch {
-      clientDebtCache.set(cid, { hasDebts: false, overdueTotal: 0 })
+      clientDebtCache.set(cid, { hasDebts: false, overdueTotal: 0, clientOrigin: 'novo' })
     }
   }
 
   // 3. Monta itens analíticos
   const items: CommissionItemDetail[] = []
   let totalSales = 0
+  let totalSalesNewClients = 0
+  let totalSalesMigratedClients = 0
   let totalGross = 0
+  let totalGrossNewClients = 0
+  let totalGrossMigratedClients = 0
   let totalWithheld = 0
   let totalPayable = 0
   let totalOverdue = 0
 
   const clientSummariesMap = new Map<string, ClientCommissionSummary>()
 
-  for (const sale of salesMap.values()) {
+  for (const sale of salesMap.values() as any) {
     const saleAmount = sale.total
-    const commGross = Number(((saleAmount * effectivePct) / 100).toFixed(2))
-    const debtInfo = clientDebtCache.get(sale.clientId) || { hasDebts: false, overdueTotal: 0 }
+    const debtInfo = clientDebtCache.get(sale.clientId) || {
+      hasDebts: false,
+      overdueTotal: 0,
+      clientOrigin: sale.clientOrigin || 'novo',
+    }
+    const actualOrigin: 'novo' | 'migrado' = sale.clientOrigin || debtInfo.clientOrigin || 'novo'
+    const applicableRate = actualOrigin === 'migrado' ? migratedRate : baseRate
+    const commGross = Number(((saleAmount * applicableRate) / 100).toFixed(2))
 
     // Calcula recebíveis a vencer no mês e próximo mês para este cliente
     let recCurrentMonth = 0
@@ -295,6 +344,14 @@ export async function calculateSellerCommissions(
 
     totalSales += saleAmount
     totalGross += commGross
+    if (actualOrigin === 'migrado') {
+      totalSalesMigratedClients += saleAmount
+      totalGrossMigratedClients += commGross
+    } else {
+      totalSalesNewClients += saleAmount
+      totalGrossNewClients += commGross
+    }
+
     totalWithheld += withheldAmount
     totalPayable += payableAmount
     if (isOverdue) totalOverdue += debtInfo.overdueTotal
@@ -304,9 +361,10 @@ export async function calculateSellerCommissions(
       orderNumber: sale.orderNumber,
       clientId: sale.clientId,
       clientName: sale.clientName,
+      clientOrigin: actualOrigin,
       saleDate: sale.date,
       saleAmount,
-      commissionRate: effectivePct,
+      commissionRate: applicableRate,
       commissionAmount: commGross,
       hasOverdueDebts: isOverdue,
       overdueAmount: debtInfo.overdueTotal,
@@ -332,6 +390,7 @@ export async function calculateSellerCommissions(
       clientSummariesMap.set(sale.clientId, {
         clientId: sale.clientId,
         clientName: sale.clientName,
+        clientOrigin: actualOrigin,
         ordersCount: 1,
         totalSales: saleAmount,
         commissionGross: commGross,
@@ -395,9 +454,15 @@ export async function calculateSellerCommissions(
     competence,
     sellerId,
     sellerName: seller.name,
-    commissionPct: effectivePct,
+    commissionPct: baseRate,
+    commissionRateMigrated: migratedRate,
+    originFilter,
     totalSales: Number(totalSales.toFixed(2)),
+    totalSalesNewClients: Number(totalSalesNewClients.toFixed(2)),
+    totalSalesMigratedClients: Number(totalSalesMigratedClients.toFixed(2)),
     totalCommissionGross: Number(totalGross.toFixed(2)),
+    totalCommissionGrossNewClients: Number(totalGrossNewClients.toFixed(2)),
+    totalCommissionGrossMigratedClients: Number(totalGrossMigratedClients.toFixed(2)),
     totalCommissionWithheld: Number(totalWithheld.toFixed(2)),
     totalCommissionReleased: Number(totalReleased.toFixed(2)),
     totalCommissionNetPayable: Number(netPayable.toFixed(2)),

@@ -11,11 +11,22 @@
 
 export const CURRENT_TAX_YEAR = 2025
 
+export interface InssFaixaConfig {
+  limit: number
+  rate: number
+}
+
+export interface IrrfFaixaConfig {
+  limit: number
+  rate: number
+  deduction: number
+}
+
 // Salário Mínimo Nacional vigente de referência para insalubridade e piso
 export const SALARIO_MINIMO_NACIONAL = 1518.0
 
 // Tabela de Alíquotas Progressivas do INSS (vigente a partir de 01/01/2025)
-export const INSS_PROGRESSIVE_TABLE_2025 = [
+export const INSS_PROGRESSIVE_TABLE_2025: InssFaixaConfig[] = [
   { limit: 1518.0, rate: 0.075 }, // Faixa 1: até R$ 1.518,00 -> 7,5%
   { limit: 2793.88, rate: 0.09 }, // Faixa 2: de R$ 1.518,01 até R$ 2.793,88 -> 9%
   { limit: 4190.83, rate: 0.12 }, // Faixa 3: de R$ 2.793,89 até R$ 4.190,83 -> 12%
@@ -26,7 +37,7 @@ export const INSS_CEILING_SALARY = 8157.41 // Teto máximo de contribuição INS
 export const INSS_MAX_DISCOUNT = 951.62 // Valor máximo retido no teto
 
 // Tabela IRRF Mensal (vigente a partir de maio/2025)
-export const IRRF_TABLE_2025 = [
+export const IRRF_TABLE_2025: IrrfFaixaConfig[] = [
   { limit: 2428.8, rate: 0.0, deduction: 0.0 }, // Isento até R$ 2.428,80
   { limit: 2826.65, rate: 0.075, deduction: 182.16 }, // 7,5%
   { limit: 3751.05, rate: 0.15, deduction: 394.16 }, // 15%

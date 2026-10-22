@@ -105,6 +105,20 @@ export interface ClientModel extends RecordModel {
   credit_requested_by_user?: string
   last_purchase_date?: string
   credit_proposal_number?: string
+  client_origin?: 'novo' | 'migrado'
+  migrated_at?: string
+  original_seller_name?: string
+  previous_sellers_history?:
+    | Array<{
+        date: string
+        previous_seller_id?: string
+        previous_seller_name?: string
+        new_seller_id?: string
+        new_seller_name?: string
+        migrated_by?: string
+        reason?: string
+      }>
+    | string
   expand?: {
     seller?: {
       id: string
@@ -179,14 +193,8 @@ export async function createClient(
   if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
   }
-  if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
-    payload.company_contacts = JSON.stringify(payload.company_contacts)
-  }
-  if (payload.purchase_contacts && typeof payload.purchase_contacts !== 'string') {
-    payload.purchase_contacts = JSON.stringify(payload.purchase_contacts)
-  }
-  if (payload.finance_contacts && typeof payload.finance_contacts !== 'string') {
-    payload.finance_contacts = JSON.stringify(payload.finance_contacts)
+  if (payload.previous_sellers_history && typeof payload.previous_sellers_history !== 'string') {
+    payload.previous_sellers_history = JSON.stringify(payload.previous_sellers_history)
   }
   if (payload.company_contacts && typeof payload.company_contacts !== 'string') {
     payload.company_contacts = JSON.stringify(payload.company_contacts)
@@ -222,6 +230,9 @@ export async function updateClient(
   const payload: any = { ...data }
   if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+  if (payload.previous_sellers_history && typeof payload.previous_sellers_history !== 'string') {
+    payload.previous_sellers_history = JSON.stringify(payload.previous_sellers_history)
   }
 
   if (newFiles && newFiles.length > 0) {

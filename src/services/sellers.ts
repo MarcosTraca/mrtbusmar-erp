@@ -52,6 +52,14 @@ export interface SellerModel extends RecordModel {
   lunch_end?: string // ex: "13:00"
   lunch_extra_minutes?: number // Minutos extras concedidos (default 15)
 
+  // Comissão diferenciada para cliente migrado e controle de férias/adiantamento
+  commission_rate_migrated?: number
+  vacation_start_date?: string
+  vacation_days?: number
+  vacation_end_date?: string
+  advance_salary_pct?: number
+  advance_salary_fixed?: number
+
   expand?: {
     department?: DepartmentModel
     user_account?: RecordModel
