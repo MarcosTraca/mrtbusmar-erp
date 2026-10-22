@@ -8,7 +8,6 @@ import {
   Percent,
   Mail,
   Trash2,
-  Edit2,
   BadgeCheck,
   Building2,
   KeyRound,
@@ -1228,19 +1227,25 @@ export default function Vendedores() {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
             <BadgeCheck className="h-4 w-4" />
-            Recursos Humanos & Departamento Pessoal · MRT Busmar
+            RECURSOS HUMANOS & DEPARTAMENTO PESSOAL · MRT BUSMAR
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Gestão de Colaboradores & RH
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1 uppercase">
+            GESTÃO DE COLABORADORES & RH
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Módulo completo organizado em <strong>abas clicáveis</strong>: Dados do Colaborador,
-            Comissão sobre vendas com controle de atrasos financeiros, Holerite oficial CLT/2025,
-            Credenciais de Login, Controle de Acesso por dia e Cartão de Ponto eletrônico.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {/* Botão de Impressão da Relação Geral de Colaboradores */}
+          <Button
+            variant="outline"
+            onClick={() => setModalRelatorioListaOpen(true)}
+            className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
+            title="IMPRIMIR RELATÓRIO COMPLETO DE COLABORADORES"
+          >
+            <Printer className="h-4 w-4" />
+            <span>IMPRIMIR</span>
+          </Button>
+
           {/* Relatórios Consolidados para Financeiro / Admin */}
           {(isAdmin || isFinance) && (
             <>
@@ -1256,29 +1261,29 @@ export default function Vendedores() {
                     setSheetOpen(true)
                   }
                 }}
-                className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
-                title="Apuração e Relatório de Comissões de Vendas"
+                className="h-11 px-3.5 rounded-2xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase"
+                title="APURAÇÃO E RELATÓRIO DE COMISSÕES DE VENDAS"
               >
                 <TrendingUp className="h-4 w-4" />
-                <span>Comissões</span>
+                <span>COMISSÕES</span>
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioFolhaOpen(true)}
-                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                title="Relatório Consolidado de Folha de Pagamento"
+                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                title="RELATÓRIO CONSOLIDADO DE FOLHA DE PAGAMENTO"
               >
                 <FileSpreadsheet className="h-4 w-4" />
-                <span>Folha Geral</span>
+                <span>FOLHA GERAL</span>
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setModalRelatorioPontoGeralOpen(true)}
-                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                title="Relatório Consolidado de Banco de Horas de Toda a Equipe"
+                className="h-11 px-3.5 rounded-2xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1.5 uppercase"
+                title="RELATÓRIO CONSOLIDADO DE BANCO DE HORAS DE TODA A EQUIPE"
               >
                 <Clock className="h-4 w-4" />
-                <span>Banco de Horas Geral</span>
+                <span>BANCO DE HORAS GERAL</span>
               </Button>
             </>
           )}
@@ -1287,10 +1292,10 @@ export default function Vendedores() {
           {canAdd && (
             <Button
               onClick={openCreateModal}
-              className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+              className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
             >
               <Plus className="h-4 w-4" />
-              Novo Colaborador
+              NOVO COLABORADOR
             </Button>
           )}
         </div>
@@ -1362,7 +1367,8 @@ export default function Vendedores() {
             return (
               <div
                 key={collab.id}
-                className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between"
+                onClick={() => openEditModal(collab, 'dados')}
+                className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between cursor-pointer hover:border-[#5B8C51]/60"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
@@ -1371,16 +1377,16 @@ export default function Vendedores() {
                         {collab.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-semibold text-sm text-[#22301E] truncate">
+                        <h3 className="font-semibold text-sm text-[#22301E] truncate uppercase">
                           {collab.name}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase">
                             <Building2 className="h-2.5 w-2.5" />
                             {deptName}
                           </span>
                           {collab.role && (
-                            <span className="text-[11px] text-[#6E7A68] truncate font-medium">
+                            <span className="text-[11px] text-[#6E7A68] truncate font-medium uppercase">
                               · {collab.role}
                             </span>
                           )}
@@ -1393,7 +1399,7 @@ export default function Vendedores() {
                       collab.agreed_salary > 0 && (
                         <span
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0 font-mono"
-                          title="Salário Acordado"
+                          title="SALÁRIO ACORDADO"
                         >
                           {formatCurrencyBRL(collab.agreed_salary)}
                         </span>
@@ -1406,11 +1412,11 @@ export default function Vendedores() {
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold uppercase tracking-wider">
                           <UserX className="h-3 w-3" />
-                          Acesso Bloqueado
+                          ACESSO BLOQUEADO
                         </span>
                         {collab.blocked_by_name && (
-                          <span className="text-[10px] text-red-600">
-                            Por: {collab.blocked_by_name}
+                          <span className="text-[10px] text-red-600 uppercase">
+                            POR: {collab.blocked_by_name}
                           </span>
                         )}
                       </div>
@@ -1423,21 +1429,23 @@ export default function Vendedores() {
                   {/* Dados contratuais rápidos (Categoria & Carga horária) */}
                   <div className="mt-3 p-2 rounded-2xl bg-[#F8FAF7] border border-[#E4ECE1] text-[11px] space-y-1">
                     <div className="flex items-center justify-between text-[#22301E]">
-                      <span className="text-[#6E7A68]">Categoria:</span>
-                      <strong className="truncate max-w-[180px]">
-                        {collab.category_name || 'Metalúrgico CLT'}
+                      <span className="text-[#6E7A68] uppercase font-semibold">CATEGORIA:</span>
+                      <strong className="truncate max-w-[180px] uppercase">
+                        {collab.category_name || 'METALÚRGICO CLT'}
                       </strong>
                     </div>
                     <div className="flex items-center justify-between text-[#22301E]">
-                      <span className="text-[#6E7A68]">Jornada:</span>
-                      <span className="font-mono">
-                        {collab.weekly_hours || 44}h/sem · {collab.monthly_hours || 220}h/mês
+                      <span className="text-[#6E7A68] uppercase font-semibold">JORNADA:</span>
+                      <span className="font-mono uppercase">
+                        {collab.weekly_hours || 44}H/SEM · {collab.monthly_hours || 220}H/MÊS
                       </span>
                     </div>
                     {collab.insalubridade_grau && collab.insalubridade_grau !== 'nenhum' && (
                       <div className="flex items-center justify-between text-[#22301E]">
-                        <span className="text-[#6E7A68]">Insalubridade:</span>
-                        <span className="font-semibold text-amber-700">
+                        <span className="text-[#6E7A68] uppercase font-semibold">
+                          INSALUBRIDADE:
+                        </span>
+                        <span className="font-semibold text-amber-700 uppercase">
                           {INSALUBRIDADE_LABELS[collab.insalubridade_grau]?.split('—')[1] ||
                             collab.insalubridade_grau}
                         </span>
@@ -1463,10 +1471,10 @@ export default function Vendedores() {
                                 summary.hasRestriction ? 'text-[#3F6B37]' : 'text-[#8A9684]'
                               }`}
                             />
-                            <span>Horários Permitidos:</span>
+                            <span className="uppercase">HORÁRIOS PERMITIDOS:</span>
                           </div>
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold uppercase ${
                               summary.hasRestriction
                                 ? 'bg-[#3F6B37] text-white'
                                 : 'bg-[#E8EEE6] text-[#556350]'
@@ -1475,7 +1483,9 @@ export default function Vendedores() {
                             {summary.badgeText}
                           </span>
                         </div>
-                        <p className="text-[10px] text-[#556350] truncate">{summary.fullSummary}</p>
+                        <p className="text-[10px] text-[#556350] truncate uppercase">
+                          {summary.fullSummary}
+                        </p>
                       </div>
                     )
                   })()}
@@ -1492,10 +1502,10 @@ export default function Vendedores() {
                       </p>
                     )}
                     {collab.birth_date && (
-                      <p className="text-[11px] text-[#5B8C51] flex items-center gap-1.5 font-medium">
+                      <p className="text-[11px] text-[#5B8C51] flex items-center gap-1.5 font-medium uppercase">
                         <Cake className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
                         <span>
-                          Aniversário:{' '}
+                          ANIVERSÁRIO:{' '}
                           {(() => {
                             const raw = collab.birth_date.substring(0, 10)
                             const [y, m, d] = raw.split('-')
@@ -1507,30 +1517,38 @@ export default function Vendedores() {
                     {collab.whatsapp && (
                       <div className="flex items-center gap-2">
                         <MessageSquare className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                        <span className="truncate">WhatsApp: {collab.whatsapp}</span>
+                        <span className="truncate uppercase">WHATSAPP: {collab.whatsapp}</span>
                       </div>
                     )}
                     {collab.email && (
                       <div className="flex items-center gap-2">
                         <Mail className="h-3.5 w-3.5 text-[#6E7A68] shrink-0" />
-                        <span className="truncate font-mono text-[11px]">{collab.email}</span>
+                        <span className="truncate font-mono text-[11px] lowercase">
+                          {collab.email}
+                        </span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Ações do Card: Abertura Direta nas Abas de RH */}
-                <div className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center justify-between gap-1.5">
+                <div
+                  className="pt-3 border-t border-[#EDF4E9] flex flex-wrap items-center justify-between gap-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <div className="flex items-center gap-1 flex-wrap">
                     <button
                       type="button"
-                      onClick={() => openEditModal(collab, 'comissao')}
-                      className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#2D5A27] bg-[#E4ECE1] hover:bg-[#D4E4CF] flex items-center gap-1 border border-[#BCD4B4]"
-                      title="Ver e Apurar Comissões de Vendas"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openEditModal(collab, 'comissao')
+                      }}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#2D5A27] bg-[#E4ECE1] hover:bg-[#D4E4CF] flex items-center gap-1 border border-[#BCD4B4] uppercase"
+                      title="VER E APURAR COMISSÕES DE VENDAS"
                     >
                       <TrendingUp className="h-3 w-3 text-[#3F6B37]" />
                       <span>
-                        Comissão
+                        COMISSÃO
                         {(collab.commission_pct ?? collab.commission_rate)
                           ? ` (${collab.commission_pct ?? collab.commission_rate}%)`
                           : ''}
@@ -1538,27 +1556,36 @@ export default function Vendedores() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => openEditModal(collab, 'holerite')}
-                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#3F6B37] bg-[#EDF4E9] hover:bg-[#DCE8D6] flex items-center gap-1"
-                      title="Ver Holerite e Cálculos Salariais"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openEditModal(collab, 'holerite')
+                      }}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#3F6B37] bg-[#EDF4E9] hover:bg-[#DCE8D6] flex items-center gap-1 uppercase"
+                      title="VER HOLERITE E CÁLCULOS SALARIAIS"
                     >
                       <DollarSign className="h-3 w-3" />
-                      <span>Holerite</span>
+                      <span>HOLERITE</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => openEditModal(collab, 'ponto')}
-                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#2D5A27] bg-[#F2F7F0] hover:bg-[#E4ECE1] flex items-center gap-1"
-                      title="Ver Cartão de Ponto e Banco de Horas"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openEditModal(collab, 'ponto')
+                      }}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold text-[#2D5A27] bg-[#F2F7F0] hover:bg-[#E4ECE1] flex items-center gap-1 uppercase"
+                      title="VER CARTÃO DE PONTO E BANCO DE HORAS"
                     >
                       <Clock className="h-3 w-3" />
-                      <span>Ponto</span>
+                      <span>PONTO</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => openEditModal(collab, 'credenciais')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openEditModal(collab, 'credenciais')
+                      }}
                       className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100"
-                      title="Credenciais e Senha de Acesso"
+                      title="CREDENCIAIS E SENHA DE ACESSO"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                     </button>
@@ -1570,15 +1597,16 @@ export default function Vendedores() {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation()
                           openBlockModal(collab, collab.is_blocked ? 'unblock' : 'block')
-                        }
+                        }}
                         className={`h-8 px-2 rounded-xl text-xs font-semibold ${
                           collab.is_blocked
                             ? 'text-emerald-700 hover:bg-emerald-50'
                             : 'text-red-600 hover:bg-red-50'
                         }`}
-                        title={collab.is_blocked ? 'Desbloquear' : 'Bloquear'}
+                        title={collab.is_blocked ? 'DESBLOQUEAR' : 'BLOQUEAR'}
                       >
                         {collab.is_blocked ? (
                           <UserCheck2 className="h-3.5 w-3.5" />
@@ -1592,11 +1620,13 @@ export default function Vendedores() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => openEditModal(collab, 'dados')}
-                        className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openEditModal(collab, 'dados')
+                        }}
+                        className="h-8 px-3 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
-                        <span>Ficha</span>
+                        <span>FICHA</span>
                       </Button>
                     )}
                     {canDelete && (
@@ -1604,9 +1634,12 @@ export default function Vendedores() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => confirmDelete(collab)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          confirmDelete(collab)
+                        }}
                         className="h-8 w-8 p-0 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] flex items-center justify-center"
-                        title="Excluir colaborador"
+                        title="EXCLUIR COLABORADOR"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -1624,65 +1657,83 @@ export default function Vendedores() {
       {/* ========================================================================= */}
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader className="pb-2 border-b border-[#EDF4E9]">
-            <div className="flex items-center justify-between">
-              <div>
-                <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E]">
-                  {editingCollaborator ? editingCollaborator.name : 'Novo Colaborador'}
+          <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="min-w-0">
+                <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] truncate uppercase">
+                  {editingCollaborator ? editingCollaborator.name : 'NOVO COLABORADOR'}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#6E7A68]">
-                  Ficha do Colaborador · Módulo Completo de Recursos Humanos & Departamento Pessoal
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  {editingCollaborator?.role || 'FICHA DO COLABORADOR · RECURSOS HUMANOS & DP'}
                 </DialogDescription>
               </div>
-              {editingCollaborator && (
-                <span className="hidden sm:inline-block px-3 py-1 bg-[#EDF4E9] text-[#3F6B37] rounded-full text-xs font-semibold">
-                  {editingCollaborator.role || 'Colaborador'}
-                </span>
-              )}
+
+              <div className="flex items-center gap-2 shrink-0">
+                {editingCollaborator && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setModalFichaImpressaoOpen(true)}
+                    className="h-9 px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-xs"
+                    title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>IMPRIMIR FICHA</span>
+                  </Button>
+                )}
+                {editingCollaborator && (
+                  <span className="hidden sm:inline-block px-3 py-1 bg-[#EDF4E9] text-[#3F6B37] rounded-full text-xs font-semibold uppercase">
+                    {editingCollaborator.role || 'COLABORADOR'}
+                  </span>
+                )}
+              </div>
             </div>
           </DialogHeader>
 
-          {/* Abas Clicáveis dentro da Ficha do Colaborador */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-2">
-            <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
-              <TabsTrigger
-                value="dados"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
-              >
-                1. Dados
-              </TabsTrigger>
-              <TabsTrigger
-                value="comissao"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-semibold"
-              >
-                <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
-                2. Comissão
-              </TabsTrigger>
-              <TabsTrigger
-                value="holerite"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
-              >
-                3. Holerite
-              </TabsTrigger>
-              <TabsTrigger
-                value="credenciais"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
-              >
-                4. Credenciais
-              </TabsTrigger>
-              <TabsTrigger
-                value="horarios"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
-              >
-                5. Horários
-              </TabsTrigger>
-              <TabsTrigger
-                value="ponto"
-                className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-semibold"
-              >
-                6. Cartão Ponto
-              </TabsTrigger>
-            </TabsList>
+          {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3">
+            <div className="overflow-x-auto pb-1 scrollbar-thin">
+              <TabsList className="inline-flex min-w-full sm:grid sm:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+                <TabsTrigger
+                  value="dados"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  1. DADOS
+                </TabsTrigger>
+                <TabsTrigger
+                  value="comissao"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
+                  2. COMISSÃO
+                </TabsTrigger>
+                <TabsTrigger
+                  value="holerite"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  3. HOLERITE
+                </TabsTrigger>
+                <TabsTrigger
+                  value="credenciais"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  4. CREDENCIAIS
+                </TabsTrigger>
+                <TabsTrigger
+                  value="horarios"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  5. HORÁRIOS
+                </TabsTrigger>
+                <TabsTrigger
+                  value="ponto"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3"
+                >
+                  6. CARTÃO PONTO
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
             {/* =================================================================== */}
             {/* ABA 1: DADOS DO COLABORADOR (Nome, Cargo, CPF obrigatórios e outros) */}
@@ -3600,25 +3651,135 @@ export default function Vendedores() {
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Excluir Colaborador?
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+              EXCLUIR COLABORADOR?
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68] pt-2">
-              Tem certeza que deseja remover o colaborador{' '}
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+              TEM CERTEZA QUE DESEJA REMOVER O COLABORADOR{' '}
               <strong>"{collaboratorToDelete?.name}"</strong>?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-4">
-            <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
-              Cancelar
+            <Button
+              variant="outline"
+              onClick={() => setDeleteModalOpen(false)}
+              className="uppercase"
+            >
+              CANCELAR
             </Button>
             <Button
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="bg-[#C76A5A]"
+              className="bg-[#C76A5A] uppercase font-bold"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: RELATÓRIO / IMPRESSÃO DE LISTA DE COLABORADORES                    */}
+      {/* ========================================================================= */}
+      <Dialog open={modalRelatorioListaOpen} onOpenChange={setModalRelatorioListaOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  RELAÇÃO GERAL DE COLABORADORES
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  QUADRO DE COLABORADORES, CONTATOS, STATUS E MASSA SALARIAL
+                </DialogDescription>
+              </div>
+              <Button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
+              >
+                <Printer className="h-4 w-4" />
+                <span>IMPRIMIR RELATÓRIO</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="py-2">
+            <RelatorioColaboradoresLista collaborators={collaborators} />
+          </div>
+
+          <DialogFooter className="print:hidden">
+            <Button
+              variant="outline"
+              onClick={() => setModalRelatorioListaOpen(false)}
+              className="rounded-xl border-[#DCE8D6] uppercase"
+            >
+              FECHAR
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              <span>IMPRIMIR AGORA</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: IMPRESSÃO DA FICHA COMPLETA DO COLABORADOR                        */}
+      {/* ========================================================================= */}
+      <Dialog open={modalFichaImpressaoOpen} onOpenChange={setModalFichaImpressaoOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  IMPRESSÃO DA FICHA DO COLABORADOR
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  RELATÓRIO COMPLETO COM DADOS CADASTRAIS, REMUNERAÇÃO, CLT, GRADE E PONTO
+                </DialogDescription>
+              </div>
+              <Button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
+              >
+                <Printer className="h-4 w-4" />
+                <span>IMPRIMIR FICHA</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="py-2">
+            {editingCollaborator && (
+              <FichaColaboradorImpressao
+                collaborator={editingCollaborator}
+                payrollCalculation={calculatedPayroll}
+                commissionSummary={commissionSummary}
+                pontoEntries={pontoEntries}
+                documents={collaboratorDocuments}
+              />
+            )}
+          </div>
+
+          <DialogFooter className="print:hidden">
+            <Button
+              variant="outline"
+              onClick={() => setModalFichaImpressaoOpen(false)}
+              className="rounded-xl border-[#DCE8D6] uppercase"
+            >
+              FECHAR
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              <span>IMPRIMIR AGORA</span>
             </Button>
           </DialogFooter>
         </DialogContent>
