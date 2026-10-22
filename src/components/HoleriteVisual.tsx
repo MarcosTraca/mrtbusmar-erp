@@ -273,7 +273,9 @@ export function HoleriteVisual({
   }
 
   if ((calculation.vtDiscountValue || 0) > 0) {
-    const isFixed = (payrollRecord?.vt_fixed_val ?? 0) > 0
+    const isFixed = Boolean(
+      calculation.vtDiscountPct === 0 && (calculation.vtDiscountValue || 0) > 0,
+    )
     const refLabel = isFixed ? 'VT FIXO' : `${calculation.vtDiscountPct || 6}% VT`
     const descLabel = isFixed
       ? `VALE TRANSPORTE FIXO${calculation.vtOperator ? ` [${calculation.vtOperator.toUpperCase()}]` : ''}`.toUpperCase()
@@ -458,34 +460,6 @@ export function HoleriteVisual({
           </span>
         </div>
       </div>
-
-      {/* Observações CLT */}
-      {(calculation.vacationIsCollective ||
-        calculation.vacationAcquisitivePeriod ||
-        calculation.vacationConcessivePeriod ||
-        calculation.thirteenthAdvanceDate ||
-        calculation.thirteenthFinalDate ||
-        calculation.vtOperator) && (
-        <div className="p-1 bg-gray-50 border border-gray-200 rounded text-[8px] text-gray-700 uppercase space-y-0.5">
-          <span className="font-bold text-[#22301E] block">OBSERVAÇÕES CLT:</span>
-          {calculation.vacationIsCollective && <div>• FÉRIAS COLETIVAS (ART. 139 CLT).</div>}
-          {calculation.vacationAcquisitivePeriod && (
-            <div>• AQUISITIVO: {calculation.vacationAcquisitivePeriod}</div>
-          )}
-          {calculation.vacationConcessivePeriod && (
-            <div>• CONCESSIVO: {calculation.vacationConcessivePeriod}</div>
-          )}
-          {calculation.vtOperator && (
-            <div>• VT OPERADORA(S): {calculation.vtOperator.toUpperCase()} (DESCONTO MÁX. 6%).</div>
-          )}
-          {calculation.thirteenthAdvanceDate && (
-            <div>• ADIANT. 13º PAGO EM {calculation.thirteenthAdvanceDate}.</div>
-          )}
-          {calculation.thirteenthFinalDate && (
-            <div>• 13º SALÁRIO PAGO EM {calculation.thirteenthFinalDate}.</div>
-          )}
-        </div>
-      )}
 
       {/* Canhoto de Quitação */}
       <div className="border-t border-dashed border-gray-400 pt-1 text-[8.5px] text-gray-600 uppercase">

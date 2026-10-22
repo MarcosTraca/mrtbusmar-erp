@@ -520,10 +520,10 @@ export function FichaColaboradorImpressao({
                 </div>
               </div>
 
-              {/* SEÇÃO 5: CARTÃO DE PONTO (RESUMO DOS REGISTROS RECENTES) */}
+              {/* SEÇÃO 5: CARTÃO DE PONTO (ESPELHO DE MARCAÇÕES) */}
               <div className="ficha-bloco border border-gray-300 rounded-lg p-3 print:p-2 print:border-gray-400 w-full box-border">
                 <h3 className="font-bold uppercase text-[11px] text-[#3F6B37] border-b border-gray-200 pb-1 mb-2">
-                  5. CARTÃO DE PONTO ELETRÔNICO ({pontoEntries.length} REGISTRO(S))
+                  5. ESPELHO DO CARTÃO DE PONTO ELETRÔNICO ({pontoEntries.length} REGISTRO(S))
                 </h3>
                 {pontoEntries.length === 0 ? (
                   <p className="text-[11px] text-gray-500 italic uppercase">
@@ -561,7 +561,7 @@ export function FichaColaboradorImpressao({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200 font-mono">
-                        {pontoEntries.slice(0, 15).map((p) => {
+                        {pontoEntries.map((p) => {
                           const totalH = p.total_worked_minutes
                             ? `${Math.floor(p.total_worked_minutes / 60)}h${String(
                                 p.total_worked_minutes % 60,
