@@ -26,12 +26,14 @@ interface RelatorioPontoConsolidadoProps {
   entries: TimeTrackingModel[]
   monthStr: string // "YYYY-MM"
   onPrint?: () => void
+  companyName?: string
 }
 
 export function RelatorioPontoConsolidado({
   collaborator,
   entries,
   monthStr,
+  onPrint,
   companyName = 'MRT BUSMAR METALÚRGICA LTDA',
 }: RelatorioPontoConsolidadoProps) {
   const [year, month] = monthStr.split('-')
