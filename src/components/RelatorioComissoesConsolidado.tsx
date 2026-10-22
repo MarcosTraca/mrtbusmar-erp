@@ -232,7 +232,7 @@ export function RelatorioComissoesConsolidado({
       {/* Papel do Relatório */}
       <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs w-full max-w-[194mm] mx-auto box-border print:border-none print:shadow-none print:p-0 print:w-full print:max-w-[194mm]">
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
-          <thead style={{ display: 'table-header-group' }} className="report-master-thead">
+          <thead className="print:table-header-group report-master-thead">
             <tr>
               <td className="p-0 border-none pb-4">
                 <ReportHeaderLogo
@@ -381,7 +381,7 @@ export function RelatorioComissoesConsolidado({
                                   : '-'}
                               </td>
                               <td className="py-2 px-1.5 text-right font-mono font-bold text-[#2D5A27] overflow-hidden text-ellipsis whitespace-nowrap">
-                                {formatCurrencyBRL(s.totalCommissionPayable)}
+                                {formatCurrencyBRL(s.totalCommissionNetPayable)}
                               </td>
                             </tr>
                           ))}

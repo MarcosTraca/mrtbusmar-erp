@@ -52,6 +52,7 @@ export interface CommissionCalculationSummary {
   competence: string // "YYYY-MM"
   sellerId: string
   sellerName: string
+  sellerRole?: string
   commissionPct: number
   commissionRateMigrated?: number
   originFilter?: CommissionClientOriginFilter
@@ -454,6 +455,7 @@ export async function calculateSellerCommissions(
     competence,
     sellerId,
     sellerName: seller.name,
+    sellerRole: seller.role || undefined,
     commissionPct: baseRate,
     commissionRateMigrated: migratedRate,
     originFilter,

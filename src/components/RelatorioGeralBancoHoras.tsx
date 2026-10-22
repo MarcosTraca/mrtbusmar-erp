@@ -109,7 +109,7 @@ export function RelatorioGeralBancoHoras({
 
       <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs w-full max-w-[194mm] mx-auto box-border print:border-none print:shadow-none print:p-0 print:w-full print:max-w-[194mm]">
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
-          <thead style={{ display: 'table-header-group' }} className="report-master-thead">
+          <thead className="print:table-header-group report-master-thead">
             <tr>
               <td className="p-0 border-none pb-4">
                 <ReportHeaderLogo

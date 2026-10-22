@@ -96,7 +96,7 @@ export function RelatorioFolhaConsolidada({
 
       <div className="report-print-root bg-white border border-[#DCE8D6] rounded-2xl p-5 shadow-xs w-full max-w-[194mm] mx-auto box-border print:border-none print:shadow-none print:p-0 print:w-full print:max-w-[194mm]">
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
-          <thead style={{ display: 'table-header-group' }} className="report-master-thead">
+          <thead className="print:table-header-group report-master-thead">
             <tr>
               <td className="p-0 border-none pb-4">
                 <ReportHeaderLogo
@@ -105,10 +105,10 @@ export function RelatorioFolhaConsolidada({
                   rightInfo={
                     <div className="text-right uppercase">
                       <span className="text-xs font-bold text-gray-900 block">
-                        COMPETÊNCIA: {monthLabel.toUpperCase()} / {year}
+                        COMPETÊNCIA: {monthLabel.toUpperCase()} / {yearStr}
                       </span>
                       <span className="text-[11px] text-[#3F6B37] font-semibold">
-                        TOTAL: {collaboratorList.length} COLABORADOR(ES)
+                        TOTAL: {list.length} COLABORADOR(ES)
                       </span>
                     </div>
                   }

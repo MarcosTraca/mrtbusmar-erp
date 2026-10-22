@@ -31,6 +31,8 @@ export interface PayrollRecordModel extends RecordModel {
   vt_discount_val?: number
   vt_discount_pct?: number
   vt_operator?: string
+  vt_fixed_val?: number
+  vt_included?: boolean
   vacation_days?: number
   vacation_start_date?: string
   vacation_end_date?: string

@@ -80,7 +80,7 @@ export function RelatorioPontoConsolidado({
 
       <div className="report-print-root bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs w-full max-w-[194mm] mx-auto box-border print:m-0 print:border-black print:p-0 print:w-full print:max-w-[194mm]">
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
-          <thead style={{ display: 'table-header-group' }} className="report-master-thead">
+          <thead className="print:table-header-group report-master-thead">
             <tr>
               <td className="p-0 border-none pb-4">
                 <ReportHeaderLogo

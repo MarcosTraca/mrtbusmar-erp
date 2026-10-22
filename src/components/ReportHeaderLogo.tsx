@@ -31,10 +31,13 @@ export function ReportHeaderLogo({
   const companyName = (
     profile?.company_name ||
     profile?.legal_name ||
-    'MRT BUSMAR METALÚRGICA LTDA'
+    'MRT BUSMAR METALÚRGICA LTDA — RIO DE JANEIRO/RJ'
   ).toUpperCase()
   const tradeName = (profile?.trade_name || 'MRT BUSMAR').toUpperCase()
   const cnpj = profile?.cnpj || '58.822.441/0001-38'
+  const cityState = (
+    profile?.city && profile?.state ? `${profile.city} - ${profile.state}` : 'RIO DE JANEIRO - RJ'
+  ).toUpperCase()
 
   return (
     <div
@@ -59,7 +62,7 @@ export function ReportHeaderLogo({
           <h2 className="font-bold text-sm tracking-wide text-gray-900 uppercase truncate">
             {companyName}
           </h2>
-          <p className="text-[11px] text-gray-600">
+          <p className="text-[11px] text-gray-600 uppercase">
             CNPJ: <span className="font-mono">{cnpj}</span> · {tradeName}
           </p>
           <div className="mt-0.5 flex items-center gap-2">
@@ -67,7 +70,7 @@ export function ReportHeaderLogo({
             {subtitle && <span className="text-[11px] text-gray-500 uppercase">· {subtitle}</span>}
           </div>
           <p className="text-[9px] text-gray-500 font-mono mt-0.5 uppercase">
-            RIO DE JANEIRO - RJ · USINAGEM, CORTE &amp; DOBRA DE CHAPAS METÁLICAS
+            {cityState} · USINAGEM, CORTE &amp; DOBRA DE CHAPAS METÁLICAS
           </p>
         </div>
       </div>

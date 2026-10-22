@@ -48,7 +48,7 @@ export function FichaColaboradorImpressao({
   return (
     <div className="report-print-root ficha-colaborador-print bg-white text-black p-4 sm:p-6 print:p-0 print:m-0 w-full max-w-[194mm] mx-auto text-xs box-border">
       <table className="w-full border-collapse report-print-table max-w-[194mm]">
-        <thead style={{ display: 'table-header-group' }} className="report-master-thead">
+        <thead className="print:table-header-group report-master-thead">
           <tr>
             <td className="p-0 border-none pb-4">
               <ReportHeaderLogo

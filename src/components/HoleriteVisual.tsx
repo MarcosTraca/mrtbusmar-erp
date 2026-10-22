@@ -273,11 +273,16 @@ export function HoleriteVisual({
   }
 
   if ((calculation.vtDiscountValue || 0) > 0) {
+    const isFixed = (payrollRecord?.vt_fixed_val ?? 0) > 0
+    const refLabel = isFixed ? 'VT FIXO' : `${calculation.vtDiscountPct || 6}% VT`
+    const descLabel = isFixed
+      ? `VALE TRANSPORTE FIXO${calculation.vtOperator ? ` [${calculation.vtOperator.toUpperCase()}]` : ''}`.toUpperCase()
+      : `VALE TRANSPORTE (${calculation.vtDiscountPct || 6}%)${calculation.vtOperator ? ` [${calculation.vtOperator.toUpperCase()}]` : ''}`.toUpperCase()
+
     items.push({
       code: '215',
-      description:
-        `VALE TRANSPORTE (${calculation.vtDiscountPct || 6}%)${calculation.vtOperator ? ` [${calculation.vtOperator.toUpperCase()}]` : ''}`.toUpperCase(),
-      reference: `${calculation.vtDiscountPct || 6}% VT`,
+      description: descLabel,
+      reference: refLabel,
       earnings: null,
       discounts: calculation.vtDiscountValue || 0,
     })

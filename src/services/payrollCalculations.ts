@@ -290,6 +290,8 @@ export interface PayrollInputParams {
   vtDiscountVal?: number
   vtDiscountPct?: number // Padrão legal até 6%
   vtOperator?: string // ex: JAE, MOBI, FETRANSPOR
+  vtFixedVal?: number // Valor fixo de VT
+  vtIncluded?: boolean // Se false, VT é desconsiderado no fechamento (desconto = 0)
 
   // Férias e Férias Coletivas
   vacationDays?: number // Dias de gozo de férias na competência
@@ -396,20 +398,35 @@ export function calculateFullPayroll(params: PayrollInputParams): PayrollCalcula
   const vacationAcquisitivePeriod = params.vacationAcquisitivePeriod || ''
   const vacationConcessivePeriod = params.vacationConcessivePeriod || ''
 
-  // Vale Transporte: cálculo legal CLT máx 6% do salário base se não informado diretamente
-  const vtDiscountPct =
-    params.vtDiscountPct !== undefined && params.vtDiscountPct !== null
-      ? Number(params.vtDiscountPct)
-      : params.vtDiscountVal !== undefined && params.vtDiscountVal !== null && baseSalary > 0
-        ? Number(((Number(params.vtDiscountVal) / baseSalary) * 100).toFixed(2))
-        : 0
-  const vtDiscountValue =
-    params.vtDiscountVal !== undefined && params.vtDiscountVal !== null
-      ? Math.max(0, Number(params.vtDiscountVal))
-      : vtDiscountPct > 0
-        ? Number(((baseSalary * Math.min(6, vtDiscountPct)) / 100).toFixed(2))
-        : 0
-  const vtOperator = params.vtOperator || ''
+  // Vale Transporte: regra com condição de inclusão e valor fixo
+  const vtIncluded = params.vtIncluded !== false // default true
+  const vtFixedVal = Number(params.vtFixedVal ?? 0)
+
+  let vtDiscountPct = 0
+  let vtDiscountValue = 0
+
+  if (vtIncluded) {
+    if (vtFixedVal > 0) {
+      vtDiscountValue = vtFixedVal
+      vtDiscountPct = baseSalary > 0 ? Number(((vtFixedVal / baseSalary) * 100).toFixed(2)) : 0
+    } else if (params.vtDiscountVal !== undefined && params.vtDiscountVal !== null) {
+      vtDiscountValue = Math.max(0, Number(params.vtDiscountVal))
+      vtDiscountPct =
+        params.vtDiscountPct !== undefined && params.vtDiscountPct !== null
+          ? Number(params.vtDiscountPct)
+          : baseSalary > 0
+            ? Number(((vtDiscountValue / baseSalary) * 100).toFixed(2))
+            : 0
+    } else {
+      const pct =
+        params.vtDiscountPct !== undefined && params.vtDiscountPct !== null
+          ? Number(params.vtDiscountPct)
+          : 6
+      vtDiscountPct = pct
+      vtDiscountValue = Number(((baseSalary * Math.min(6, pct)) / 100).toFixed(2))
+    }
+  }
+  const vtOperator = vtIncluded ? params.vtOperator || '' : ''
 
   const advanceSalaryDiscount = Math.max(0, Number(params.advanceSalaryDiscount || 0))
   const minWage = params.customMinWage || SALARIO_MINIMO_NACIONAL

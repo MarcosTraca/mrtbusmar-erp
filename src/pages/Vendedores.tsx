@@ -251,11 +251,13 @@ export default function Vendedores() {
   const [thirteenthFinalPay, setThirteenthFinalPay] = useState<number | string>(0)
   const [thirteenthFinalDate, setThirteenthFinalDate] = useState('')
 
-  // Vale Transporte (CLT: desconto legal máx 6% do salário base + operadoras)
+  // Vale Transporte (CLT: desconto legal máx 6% do salário base + operadoras + VT Fixo e Inclusão)
   const [vtDiscountVal, setVtDiscountVal] = useState<number | string>(0)
   const [vtDiscountPct, setVtDiscountPct] = useState<number | string>(6)
   const [vtOperator, setVtOperator] = useState('')
   const [autoCalcVt, setAutoCalcVt] = useState(true)
+  const [vtIncluded, setVtIncluded] = useState(true)
+  const [vtFixedVal, setVtFixedVal] = useState<number | string>(0)
 
   // Férias e Férias Coletivas CLT
   const [vacationDays, setVacationDays] = useState<number | string>(0)
@@ -901,6 +903,8 @@ export default function Vendedores() {
       vtDiscountVal: Number(vtDiscountVal) || 0,
       vtDiscountPct: Number(vtDiscountPct) || 0,
       vtOperator: vtOperator || undefined,
+      vtFixedVal: Number(vtFixedVal) || 0,
+      vtIncluded,
       vacationDays: Number(vacationDays) || 0,
       vacationStartDate: vacationStartDate || undefined,
       vacationEndDate: vacationEndDate || undefined,
@@ -931,6 +935,8 @@ export default function Vendedores() {
     vtDiscountVal,
     vtDiscountPct,
     vtOperator,
+    vtFixedVal,
+    vtIncluded,
     vacationDays,
     vacationStartDate,
     vacationEndDate,
@@ -1131,6 +1137,8 @@ export default function Vendedores() {
     setVtDiscountPct(6)
     setVtOperator('')
     setAutoCalcVt(true)
+    setVtIncluded(true)
+    setVtFixedVal(0)
     setVacationDays(0)
     setVacationStartDate('')
     setVacationEndDate('')
@@ -1236,6 +1244,8 @@ export default function Vendedores() {
           : 6),
     )
     setVtOperator(collab.vt_operator ?? '')
+    setVtFixedVal(collab.vt_discount_val || 0)
+    setVtIncluded(true)
     setAutoCalcVt(collab.vt_discount_val ? false : true)
     setVacationDays(collab.vacation_days ?? 0)
     setVacationStartDate(
@@ -1521,9 +1531,11 @@ export default function Vendedores() {
         thirteenth_advance_date: thirteenthAdvanceDate || undefined,
         thirteenth_final_pay: Number(thirteenthFinalPay) || 0,
         thirteenth_final_date: thirteenthFinalDate || undefined,
-        vt_discount_val: Number(vtDiscountVal) || 0,
-        vt_discount_pct: Number(vtDiscountPct) || 0,
+        vt_discount_val: Number(calculatedPayroll.vtDiscountValue ?? vtDiscountVal) || 0,
+        vt_discount_pct: Number(calculatedPayroll.vtDiscountPct ?? vtDiscountPct) || 0,
         vt_operator: vtOperator || undefined,
+        vt_fixed_val: Number(vtFixedVal) || 0,
+        vt_included: vtIncluded,
         vacation_days: Number(vacationDays) || 0,
         vacation_start_date: vacationStartDate || undefined,
         vacation_end_date: vacationEndDate || undefined,
@@ -3423,19 +3435,78 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                {/* BLOCO: VALE TRANSPORTE (CLT MÁX 6% DO SALÁRIO BASE + OPERADORAS) */}
+                {/* BLOCO: VALE TRANSPORTE (CLT MÁX 6% DO SALÁRIO BASE + OPERADORAS + FIXO / CONDIÇÃO DE INCLUSÃO) */}
                 <div className="p-3.5 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#EDF4E9]">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#EDF4E9]">
                     <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
                       <Bus className="h-4 w-4 text-[#5B8C51]" />
-                      VALE TRANSPORTE (CLT — MÁX 6% DO SALÁRIO BASE)
+                      VALE TRANSPORTE (CLT — MÁX 6% DO SALÁRIO BASE / FIXO)
                     </span>
-                    <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
-                      DESCONTO LEGAL CLT
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 cursor-pointer bg-[#EDF4E9] px-2.5 py-1 rounded-xl border border-[#DCE8D6]">
+                        <input
+                          type="checkbox"
+                          checked={vtIncluded}
+                          onChange={(e) => setVtIncluded(e.target.checked)}
+                          className="h-4 w-4 rounded border-[#BCD4B4] text-[#5B8C51] focus:ring-[#5B8C51]"
+                        />
+                        <span className="text-xs font-bold text-[#22301E] uppercase">
+                          INCLUIR VALE TRANSPORTE NESTE PAGAMENTO
+                        </span>
+                      </label>
+                      <span className="text-[10px] text-[#5B8C51] font-semibold bg-[#EDF4E9] px-2 py-0.5 rounded-full uppercase">
+                        DESCONTO LEGAL CLT
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {!vtIncluded && (
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-semibold uppercase flex items-center gap-2">
+                      <span>
+                        ⚠️ VALE TRANSPORTE DESATIVADO PARA ESTE FECHAMENTO (DESCONTO R$ 0,00). OS
+                        VALORES CONFIGURADOS PERMANECEM SALVOS.
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 ${!vtIncluded ? 'opacity-60' : ''}`}
+                  >
+                    {/* VALOR FIXO DE VALE TRANSPORTE */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaVtFixedVal"
+                          className="text-xs font-bold text-[#22301E] uppercase"
+                        >
+                          VALOR FIXO DE VALE TRANSPORTE (R$)
+                        </Label>
+                        {Number(vtFixedVal) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setVtFixedVal(0)}
+                            className="text-[10px] text-gray-500 hover:text-gray-800 underline uppercase"
+                            title="ZERAR VALOR FIXO E USAR 6%"
+                          >
+                            ZERAR
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        id="abaVtFixedVal"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        placeholder="0.00"
+                        value={vtFixedVal}
+                        onChange={(e) => setVtFixedVal(e.target.value)}
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs font-bold text-[#22301E]"
+                      />
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        QUANDO MAIOR QUE ZERO, SUBSTITUI O DESCONTO DE 6%.
+                      </p>
+                    </div>
+
                     {/* PERCENTUAL DE DESCONTO VT */}
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
@@ -3464,6 +3535,7 @@ export default function Vendedores() {
                         min={0}
                         max={6}
                         placeholder="6.0"
+                        disabled={Number(vtFixedVal) > 0}
                         value={vtDiscountPct}
                         onChange={(e) => {
                           setVtDiscountPct(e.target.value)
@@ -3499,8 +3571,8 @@ export default function Vendedores() {
                         step="0.01"
                         min={0}
                         placeholder="0.00"
-                        value={vtDiscountVal}
-                        disabled={autoCalcVt}
+                        value={Number(vtFixedVal) > 0 ? vtFixedVal : vtDiscountVal}
+                        disabled={autoCalcVt || Number(vtFixedVal) > 0}
                         onChange={(e) => {
                           setVtDiscountVal(e.target.value)
                           setAutoCalcVt(false)

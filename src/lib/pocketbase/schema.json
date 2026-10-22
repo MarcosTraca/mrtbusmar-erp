@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-22T22:38:37.604Z",
+  "generatedAt": "2026-10-22T23:17:39.188Z",
   "collections": [
     {
       "name": "users",
@@ -4399,6 +4399,18 @@
         {
           "name": "vacation_abono_pecuniario",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vt_fixed_val",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vt_included",
+          "type": "bool",
           "required": false,
           "system": false
         }
