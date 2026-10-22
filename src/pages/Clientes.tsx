@@ -13,26 +13,59 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { getClients, type ClientModel } from '@/services/clients'
+import { getClients, type ClientModel, migrateClientSeller } from '@/services/clients'
+import { getSellers, type SellerModel } from '@/services/sellers'
 import { getFinanceEntries } from '@/services/finance'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { Plus } from 'lucide-react'
+import { useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2 } from 'lucide-react'
 
 export default function Clientes() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [overdueClientsMap, setOverdueClientsMap] = useState<{ [clientId: string]: boolean }>({})
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
+
+  // Estado do Modal de Migração de Cliente
+  const [migrationModalOpen, setMigrationModalOpen] = useState(false)
+  const [clientToMigrate, setClientToMigrate] = useState<ClientModel | null>(null)
+  const [selectedNewSellerId, setSelectedNewSellerId] = useState('')
+  const [migrationReason, setMigrationReason] = useState('')
+  const [migrating, setMigrating] = useState(false)
+
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const { toast } = useToast()
   const { canAdd, canUpdate, isAdmin } = useModulePermission('clientes')
 
   const fetchClients = async () => {
     try {
-      const [data, financeData] = await Promise.all([
+      const [data, financeData, sellers] = await Promise.all([
         getClients(search),
         getFinanceEntries({ type: 'receivable', status: 'vencido' }).catch(() => []),
+        getSellers().catch(() => []),
       ])
+      setSellersList(sellers)
 
       const map: { [clientId: string]: boolean } = {}
       financeData.forEach((fe) => {
@@ -56,6 +89,57 @@ export default function Clientes() {
 
   useRealtime('clients', () => fetchClients())
   useRealtime('finance_entries', () => fetchClients())
+
+  const handleOpenMigrationModal = (client: ClientModel, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    setClientToMigrate(client)
+    setSelectedNewSellerId('')
+    setMigrationReason('MIGRAÇÃO DE CARTEIRA COMERCIAL')
+    setMigrationModalOpen(true)
+  }
+
+  const handleConfirmMigration = async () => {
+    if (!clientToMigrate || !selectedNewSellerId) {
+      toast({
+        title: 'SELECIONE O VENDEDOR',
+        description: 'É NECESSÁRIO SELECIONAR O VENDEDOR QUE RECEBERÁ O CLIENTE.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const targetSeller = sellersList.find((s) => s.id === selectedNewSellerId)
+    const newSellerName = targetSeller?.name || 'VENDEDOR DESTINO'
+    const operatorName = user?.name || user?.email || 'ADMINISTRADOR'
+
+    setMigrating(true)
+    try {
+      await migrateClientSeller(
+        clientToMigrate.id,
+        selectedNewSellerId,
+        newSellerName,
+        operatorName,
+        migrationReason.trim(),
+      )
+
+      toast({
+        title: 'CLIENTE MIGRADO COM SUCESSO!',
+        description: `CARTEIRA DE "${clientToMigrate.name.toUpperCase()}" TRANSFERIDA PARA ${newSellerName.toUpperCase()}.`,
+      })
+      setMigrationModalOpen(false)
+      setClientToMigrate(null)
+      fetchClients()
+    } catch (err: any) {
+      console.error('Erro ao migrar cliente:', err)
+      toast({
+        title: 'ERRO AO MIGRAR CLIENTE',
+        description: err?.message || 'NÃO FOI POSSÍVEL CONCLUIR A MIGRAÇÃO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setMigrating(false)
+    }
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -130,8 +214,8 @@ export default function Clientes() {
                 <thead>
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
                     <th className="py-4 px-6 font-semibold">Razão Social / Nome</th>
-                    <th className="py-4 px-4 font-semibold">CNPJ</th>
-                    <th className="py-4 px-4 font-semibold">Vendedor / Local</th>
+                    <th className="py-4 px-4 font-semibold">CNPJ / CPF</th>
+                    <th className="py-4 px-4 font-semibold">Vendedor Responsável</th>
                     <th className="py-4 px-4 font-semibold">Compras / Financeiro</th>
                     <th className="py-4 px-6 font-semibold text-right">Ações</th>
                   </tr>
@@ -150,20 +234,29 @@ export default function Clientes() {
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors">
+                              <p className="font-semibold text-[#22301E] group-hover:text-[#3F6B37] transition-colors uppercase">
                                 {client.name}
                               </p>
                               {client.person_type && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/30">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/30 uppercase">
                                   {client.person_type}
                                 </span>
                               )}
+                              {client.client_origin === 'migrado' && (
+                                <span
+                                  title={`Cliente Migrado de Carteira${client.original_seller_name ? ` (Original: ${client.original_seller_name})` : ''}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shadow-2xs"
+                                >
+                                  <ArrowRightLeft className="h-3 w-3" />
+                                  MIGRADO
+                                </span>
+                              )}
                               {client.billing_released ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E5F2E1] text-[#3F6B37]">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E5F2E1] text-[#3F6B37] uppercase">
                                   Faturamento OK
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#B85D19] border border-[#FED7AA]">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FFF7ED] text-[#B85D19] border border-[#FED7AA] uppercase">
                                   Somente à vista
                                 </span>
                               )}
@@ -194,21 +287,22 @@ export default function Clientes() {
                       </td>
 
                       <td className="py-4 px-4 text-[#6E7A68]">
-                        <div className="space-y-0.5 text-[11px]">
-                          {(client.responsible_name || client.expand?.seller?.name) && (
-                            <p className="font-semibold text-[#3F6B37]">
-                              {client.responsible_name || client.expand?.seller?.name}
-                            </p>
-                          )}
+                        <div className="space-y-1 text-[11px]">
+                          {/* Nome do Vendedor em Destaque */}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase">
+                              <UserCheck className="h-3 w-3 text-[#3F6B37]" />
+                              {client.expand?.seller?.name ||
+                                client.responsible_name ||
+                                'NÃO ATRIBUÍDO'}
+                            </span>
+                          </div>
                           {client.city && (
-                            <p className="text-[#6E7A68]">
+                            <p className="text-[#6E7A68] uppercase text-[10px]">
                               {client.city}
                               {client.state ? ` - ${client.state}` : ''}
                             </p>
                           )}
-                          {!client.responsible_name &&
-                            !client.expand?.seller?.name &&
-                            !client.city && <span>-</span>}
                         </div>
                       </td>
 
@@ -225,18 +319,33 @@ export default function Clientes() {
                       </td>
 
                       <td className="py-4 px-6 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            navigate(`/clientes/${client.id}`)
-                          }}
-                          className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium"
-                        >
-                          <Edit2 className="h-3.5 w-3.5 mr-1" />
-                          {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {(isAdmin || canUpdate) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => handleOpenMigrationModal(client, e)}
+                              title="Migrar cliente para outro vendedor"
+                              className="h-8 px-2.5 rounded-lg text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#FDE68A] text-[11px] font-bold uppercase flex items-center gap-1"
+                            >
+                              <ArrowRightLeft className="h-3.5 w-3.5 text-[#D97706]" />
+                              <span>MIGRAR</span>
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`/clientes/${client.id}`)
+                            }}
+                            className="h-8 px-3 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] font-medium uppercase"
+                          >
+                            <Edit2 className="h-3.5 w-3.5 mr-1" />
+                            {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -254,13 +363,31 @@ export default function Clientes() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-semibold text-sm text-[#22301E]">{client.name}</h3>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="font-semibold text-sm text-[#22301E] uppercase">
+                          {client.name}
+                        </h3>
                         {client.person_type && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37]">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase">
                             {client.person_type}
                           </span>
                         )}
+                        {client.client_origin === 'migrado' && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]">
+                            <ArrowRightLeft className="h-2.5 w-2.5" />
+                            MIGRADO
+                          </span>
+                        )}
+                      </div>
+                      {/* VENDEDOR EM DESTAQUE NO CARD MOBILE */}
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase">
+                          <UserCheck className="h-3 w-3 text-[#3F6B37]" />
+                          Vendedor:{' '}
+                          {client.expand?.seller?.name ||
+                            client.responsible_name ||
+                            'NÃO ATRIBUÍDO'}
+                        </span>
                       </div>
                       <p className="text-xs font-mono text-[#6E7A68]">
                         {client.cnpj
@@ -311,6 +438,20 @@ export default function Clientes() {
                     {client.purchase_email && (
                       <p className="text-[11px] text-[#3F6B37]">Compras: {client.purchase_email}</p>
                     )}
+                    {(isAdmin || canUpdate) && (
+                      <div className="pt-1.5 flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => handleOpenMigrationModal(client, e)}
+                          className="h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg text-[#92400E] bg-white border-[#FDE68A] hover:bg-[#FEF3C7] flex items-center gap-1"
+                        >
+                          <ArrowRightLeft className="h-3 w-3 text-[#D97706]" />
+                          MIGRAR CLIENTE
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -318,6 +459,142 @@ export default function Clientes() {
           </>
         )}
       </div>
+
+      {/* MODAL DE MIGRAÇÃO DE CLIENTE ENTRE VENDEDORES */}
+      <Dialog open={migrationModalOpen} onOpenChange={setMigrationModalOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="h-11 w-11 rounded-2xl bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A] flex items-center justify-center mb-1">
+              <ArrowRightLeft className="h-5 w-5" />
+            </div>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+              MIGRAR CLIENTE DE CARTEIRA
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              TRANSFIRA A GESTÃO COMERCIAL DO CLIENTE PARA OUTRO VENDEDOR PRESERVANDO HISTÓRICO.
+            </DialogDescription>
+          </DialogHeader>
+
+          {clientToMigrate && (
+            <div className="space-y-4 py-2">
+              <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase">CLIENTE</span>
+                  {clientToMigrate.client_origin === 'migrado' && (
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#FEF3C7] text-[#92400E]">
+                      JÁ MIGRADO ANTERIORMENTE
+                    </span>
+                  )}
+                </div>
+                <p className="font-bold text-sm text-[#22301E] uppercase">{clientToMigrate.name}</p>
+                <div className="flex items-center gap-2 text-[#6E7A68] text-[11px] uppercase pt-1 border-t border-[#EDF4E9]">
+                  <span className="font-semibold text-[#3F6B37]">VENDEDOR ATUAL:</span>
+                  <span className="font-bold text-[#22301E]">
+                    {clientToMigrate.expand?.seller?.name ||
+                      clientToMigrate.responsible_name ||
+                      'SEM VENDEDOR ATRIBUÍDO'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                  VENDEDOR QUE VAI RECEBER O CLIENTE *
+                </Label>
+                <Select value={selectedNewSellerId} onValueChange={setSelectedNewSellerId}>
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                    <SelectValue placeholder="SELECIONE O NOVO VENDEDOR..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {sellersList
+                      .filter((s) => s.id !== clientToMigrate.seller)
+                      .map((s) => (
+                        <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
+                          {s.name} {s.role ? `(${s.role})` : ''}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-[#6E7A68] uppercase">
+                  O NOVO VENDEDOR RECEBERÁ AS VENDAS COM A TAXA DE COMISSÃO MIGRADA DEFINIDA NA SUA
+                  FICHA.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                  MOTIVO DA MIGRAÇÃO (REGISTRADO NO HISTÓRICO)
+                </Label>
+                <Textarea
+                  rows={2}
+                  value={migrationReason}
+                  onChange={(e) => setMigrationReason(e.target.value.toUpperCase())}
+                  className="rounded-xl border-[#DCE8D6] text-xs uppercase"
+                  placeholder="EX.: REORGANIZAÇÃO DE CARTEIRA REGIONAL RJ..."
+                />
+              </div>
+
+              {/* Histórico anterior caso já exista */}
+              {clientToMigrate.previous_sellers_history && (
+                <div className="pt-2 border-t border-[#EDF4E9]">
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center gap-1 mb-1.5">
+                    <History className="h-3 w-3 text-[#5B8C51]" />
+                    HISTÓRICO DE MIGRAÇÕES ANTERIORES
+                  </span>
+                  <div className="max-h-28 overflow-y-auto space-y-1 text-[10px] font-mono bg-[#FAFCF9] p-2 rounded-xl border border-[#DCE8D6]">
+                    {(() => {
+                      let list: any[] = []
+                      if (Array.isArray(clientToMigrate.previous_sellers_history)) {
+                        list = clientToMigrate.previous_sellers_history
+                      } else if (typeof clientToMigrate.previous_sellers_history === 'string') {
+                        try {
+                          list = JSON.parse(clientToMigrate.previous_sellers_history)
+                        } catch {
+                          list = []
+                        }
+                      }
+                      if (!list || list.length === 0)
+                        return <p className="text-gray-400">SEM HISTÓRICO</p>
+                      return list.map((item, idx) => (
+                        <div key={idx} className="border-b border-gray-100 pb-1">
+                          <span className="text-gray-500">
+                            {item.date ? new Date(item.date).toLocaleDateString('pt-BR') : '-'}
+                          </span>{' '}
+                          · {item.previous_seller_name || 'Vendedor anterior'} →{' '}
+                          <strong className="text-[#3F6B37]">
+                            {item.new_seller_name || 'Novo vendedor'}
+                          </strong>
+                          {item.migrated_by ? ` (por ${item.migrated_by})` : ''}
+                        </div>
+                      ))
+                    })()}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMigrationModalOpen(false)}
+              className="rounded-xl uppercase text-xs"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={migrating || !selectedNewSellerId}
+              onClick={handleConfirmMigration}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase text-xs flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{migrating ? 'MIGRANDO...' : 'CONFIRMAR MIGRAÇÃO'}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

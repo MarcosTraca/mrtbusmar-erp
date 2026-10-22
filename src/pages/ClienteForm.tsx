@@ -111,6 +111,7 @@ import {
 import { parseClientContactList, type ClientContactPerson } from '@/services/clients'
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
+import { getSellers, type SellerModel } from '@/services/sellers'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -195,6 +196,8 @@ export default function ClienteForm() {
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
   const [responsibleName, setResponsibleName] = useState<string>('')
   const [responsibleUserId, setResponsibleUserId] = useState<string>('')
+  const [selectedSellerId, setSelectedSellerId] = useState<string>('')
+  const [sellersList, setSellersList] = useState<SellerModel[]>([])
 
   // Empresa (dados carregados para referência)
   const [, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
@@ -320,15 +323,28 @@ export default function ClienteForm() {
     })
   }, [user])
 
-  // Ao criar novo cliente, preenche o Responsável automaticamente com o usuário logado
+  // Ao criar novo cliente, preenche o Responsável automaticamente com o usuário logado (editável)
   useEffect(() => {
     if (!isEditing) {
       setResponsibleName(currentLoggedUserName)
       if (user?.id) {
         setResponsibleUserId(user.id)
       }
+      // Se encontrar vendedor correspondente ao usuário logado na lista de sellers, vincula o sellerId
+      if (sellersList.length > 0) {
+        const matchingSeller = sellersList.find(
+          (s) =>
+            (user?.id && s.user_account === user.id) ||
+            (user?.email && s.email && s.email.toLowerCase() === user.email.toLowerCase()) ||
+            (user?.name && s.name && s.name.toLowerCase() === user.name.toLowerCase()),
+        )
+        if (matchingSeller) {
+          setSelectedSellerId(matchingSeller.id)
+          setResponsibleName(matchingSeller.name)
+        }
+      }
     }
-  }, [isEditing, user, currentLoggedUserName])
+  }, [isEditing, user, currentLoggedUserName, sellersList])
 
   // Carregar formas de pagamento disponíveis e dados da empresa
   useEffect(() => {
@@ -342,6 +358,11 @@ export default function ClienteForm() {
     getCompanyProfile()
       .then((p) => {
         if (p) setCompanyProfile(p)
+      })
+      .catch(() => {})
+    getSellers()
+      .then((sellers) => {
+        setSellersList(sellers)
       })
       .catch(() => {})
   }, [])
@@ -441,6 +462,7 @@ export default function ClienteForm() {
           c.responsible_name || c.expand?.responsible_user?.name || c.expand?.seller?.name || ''
         setResponsibleName(initialResp)
         setResponsibleUserId(c.responsible_user || '')
+        setSelectedSellerId(c.seller || '')
 
         // Endereço
         setPostalCode(c.postal_code ? formatCep(c.postal_code) : '')
@@ -1137,7 +1159,8 @@ export default function ClienteForm() {
       municipal_registration: personType === 'PJ' ? municipalRegistration.trim() : '',
       nire: personType === 'PJ' ? nire.trim() : '',
 
-      // Responsável comercial pelo cadastro (sem comissão)
+      // Responsável comercial pelo cadastro
+      seller: selectedSellerId || undefined,
       responsible_name: finalResponsibleName.trim(),
       responsible_user: finalResponsibleUserId,
 
@@ -1720,20 +1743,50 @@ export default function ClienteForm() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Nome do Responsável (somente leitura) */}
+            {/* Vendedor / Responsável pelo Cadastro (preenchido com usuário logado e editável) */}
             <div className="space-y-1.5">
-              <Label htmlFor="responsibleDisplay" className="text-xs font-semibold text-[#22301E]">
-                Nome do Responsável
+              <Label
+                htmlFor="responsibleDisplay"
+                className="text-xs font-semibold text-[#22301E] uppercase"
+              >
+                Vendedor Responsável (Automático / Editável)
               </Label>
-              <Input
-                id="responsibleDisplay"
-                type="text"
-                readOnly
-                value={responsibleName || currentLoggedUserName}
-                className="h-11 rounded-xl bg-[#F8FAF7] border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] cursor-not-allowed"
-              />
-              <p className="text-[11px] text-[#6E7A68]">
-                Usuário logado responsável pelo atendimento e lançamento.
+              <div className="flex gap-2">
+                <Input
+                  id="responsibleDisplay"
+                  type="text"
+                  value={responsibleName}
+                  onChange={(e) => setResponsibleName(e.target.value.toUpperCase())}
+                  placeholder="NOME DO VENDEDOR..."
+                  className="h-11 rounded-xl bg-white border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] uppercase"
+                />
+                {sellersList.length > 0 && (
+                  <Select
+                    value={selectedSellerId}
+                    onValueChange={(val) => {
+                      setSelectedSellerId(val)
+                      const found = sellersList.find((s) => s.id === val)
+                      if (found) {
+                        setResponsibleName(found.name.toUpperCase())
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="h-11 w-44 rounded-xl border-[#DCE8D6] bg-[#F8FAF7] text-xs font-semibold uppercase shrink-0">
+                      <SelectValue placeholder="VINCULAR..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      {sellersList.map((s) => (
+                        <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              <p className="text-[11px] text-[#6E7A68] uppercase">
+                PREENCHIDO COM O USUÁRIO LOGADO NO CADASTRO, COM POSSIBILIDADE DE EDIÇÃO OU VÍNCULO
+                COM A EQUIPE.
               </p>
             </div>
 

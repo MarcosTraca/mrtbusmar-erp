@@ -120,3 +120,6 @@ export async function deleteSeller(id: string): Promise<boolean> {
 }
 
 export const deleteCollaborator = deleteSeller
+
+// Reexporta função canônica de migração de cliente
+export { migrateClientSeller } from './clients'

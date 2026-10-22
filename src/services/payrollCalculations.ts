@@ -83,11 +83,19 @@ export interface ProfessionalCategoryOption {
 
 export const DEFAULT_PROFESSIONAL_CATEGORIES: ProfessionalCategoryOption[] = [
   {
+    id: 'metalurgico_42h',
+    name: 'Metalúrgico (42h semanais / 210h mensais)',
+    weeklyHours: 42,
+    monthlyHours: 210,
+    description: 'Setor Metalmecânico, Corte e Dobra, Produção Industrial CLT padrão MRT Busmar',
+    defaultInsalubridade: 'medio',
+  },
+  {
     id: 'metalurgico_44h',
     name: 'Metalúrgico (44h semanais / 220h mensais)',
     weeklyHours: 44,
     monthlyHours: 220,
-    description: 'Setor Metalmecânico, Corte e Dobra, Produção Industrial CLT padrão',
+    description: 'Setor Metalmecânico CLT padrão 44h',
     defaultInsalubridade: 'medio',
   },
   {
@@ -99,11 +107,27 @@ export const DEFAULT_PROFESSIONAL_CATEGORIES: ProfessionalCategoryOption[] = [
     defaultInsalubridade: 'medio',
   },
   {
+    id: 'administrativo_42h',
+    name: 'Administrativo / Escritório (42h semanais / 210h mensais)',
+    weeklyHours: 42,
+    monthlyHours: 210,
+    description: 'Faturamento, Comercial, RH, Financeiro e Apoio (Padrão 42h)',
+    defaultInsalubridade: 'nenhum',
+  },
+  {
     id: 'administrativo_44h',
     name: 'Administrativo / Escritório (44h semanais / 220h mensais)',
     weeklyHours: 44,
     monthlyHours: 220,
     description: 'Faturamento, Comercial, RH, Financeiro e Apoio',
+    defaultInsalubridade: 'nenhum',
+  },
+  {
+    id: 'comercial_42h',
+    name: 'Comércio / Vendas (42h semanais / 210h mensais)',
+    weeklyHours: 42,
+    monthlyHours: 210,
+    description: 'Vendedores internos, consultores e orçamentistas (Padrão 42h)',
     defaultInsalubridade: 'nenhum',
   },
   {
@@ -306,8 +330,8 @@ export interface PayrollCalculationResult {
  */
 export function calculateFullPayroll(params: PayrollInputParams): PayrollCalculationResult {
   const baseSalary = Math.max(0, Number(params.agreedSalary || 0))
-  const weeklyHours = Number(params.weeklyHours || 44)
-  const monthlyHours = Number(params.monthlyHours || 220)
+  const weeklyHours = Number(params.weeklyHours || 42)
+  const monthlyHours = Number(params.monthlyHours || (weeklyHours === 42 ? 210 : 220))
   const totalDays = Number(params.totalMonthDays || 30)
   const absenceDays = Math.max(0, Number(params.absenceDays || 0))
   const delayHours = Math.max(0, Number(params.delayHours || 0))
