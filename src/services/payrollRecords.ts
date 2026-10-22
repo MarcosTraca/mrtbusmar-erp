@@ -24,6 +24,9 @@ export interface PayrollRecordModel extends RecordModel {
   delay_discount?: number
   advance_salary_discount?: number
   thirteenth_first_half?: number
+  vacation_days?: number
+  vacation_start_date?: string
+  vacation_end_date?: string
   vacation_pay?: number
   vacation_one_third?: number
   other_earnings?: number

@@ -275,6 +275,7 @@ export interface PayrollInputParams {
   // Novos campos exigidos pela legislação / usuário:
   advanceSalaryDiscount?: number // Adiantamento salarial (Vale)
   thirteenthFirstHalf?: number // 50% 13º Salário
+  vacationDays?: number // Dias de gozo de férias na competência
   vacationPay?: number // Provento de férias
   vacationOneThird?: number // 1/3 Constitucional de férias
   customMinWage?: number

@@ -7,6 +7,7 @@ export interface CollaboratorDocumentModel extends RecordModel {
   seller: string
   category: CollaboratorDocCategory
   doc_type?: string // 'Atestado Médico', 'CTPS', 'Contrato de Trabalho', 'Exame Admissional', 'Holerite Assinado', etc.
+  document_type?: string // alias conveniente para doc_type
   competence?: string // 'YYYY-MM'
   title: string
   file?: string
@@ -22,13 +23,16 @@ export interface CollaboratorDocumentModel extends RecordModel {
 }
 
 export interface CollaboratorDocumentInput {
-  seller: string
+  seller?: string
+  sellerId?: string // alias conveniente
   category: CollaboratorDocCategory
   doc_type?: string
+  documentType?: string // alias conveniente
   competence?: string
   title: string
   notes?: string
   document_date?: string
+  documentDate?: string // alias conveniente
   file?: File
 }
 
@@ -44,27 +48,48 @@ export async function getCollaboratorDocuments(
     filterParts.push(`competence = '${options.competence}'`)
   }
 
-  return await pb.collection('collaborator_documents').getFullList<CollaboratorDocumentModel>({
-    filter: filterParts.join(' && '),
-    sort: '-created',
-    expand: 'seller',
+  const list = await pb
+    .collection('collaborator_documents')
+    .getFullList<CollaboratorDocumentModel>({
+      filter: filterParts.join(' && '),
+      sort: '-created',
+      expand: 'seller',
+    })
+  return list.map((item) => {
+    if (!item.document_type && item.doc_type) {
+      item.document_type = item.doc_type
+    }
+    return item
   })
 }
 
 export async function createCollaboratorDocument(
   data: CollaboratorDocumentInput,
 ): Promise<CollaboratorDocumentModel> {
+  const sellerId = data.seller || data.sellerId
+  if (!sellerId) {
+    throw new Error('ID do colaborador não informado para salvar documento')
+  }
+  const docType = data.doc_type || data.documentType
+  const docDate = data.document_date || data.documentDate
+
   const formData = new FormData()
-  formData.append('seller', data.seller)
+  formData.append('seller', sellerId)
   formData.append('category', data.category)
   formData.append('title', data.title)
-  if (data.doc_type) formData.append('doc_type', data.doc_type)
+  if (docType) formData.append('doc_type', docType)
   if (data.competence) formData.append('competence', data.competence)
   if (data.notes) formData.append('notes', data.notes)
-  if (data.document_date) formData.append('document_date', data.document_date)
+  if (docDate) formData.append('document_date', docDate)
   if (data.file) formData.append('file', data.file)
 
-  return await pb.collection('collaborator_documents').create<CollaboratorDocumentModel>(formData)
+  const record = await pb
+    .collection('collaborator_documents')
+    .create<CollaboratorDocumentModel>(formData)
+  if (!record.document_type && record.doc_type) {
+    record.document_type = record.doc_type
+  }
+  return record
 }
 
 export async function deleteCollaboratorDocument(id: string): Promise<boolean> {

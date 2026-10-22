@@ -872,10 +872,12 @@ export default function Vendedores() {
     setOvertimeHours100(0)
     setOtherEarnings(0)
     setOtherDiscounts(0)
-    setAdvanceSalaryDiscount(0)
-    setVacationDays(0)
-    setVacationStartDate('')
-    setVacationEndDate('')
+    setAdvanceSalaryDiscount(collab.advance_salary ?? 0)
+    setVacationDays(collab.vacation_days ?? 0)
+    setVacationStartDate(
+      collab.vacation_start_date ? collab.vacation_start_date.substring(0, 10) : '',
+    )
+    setVacationEndDate(collab.vacation_end_date ? collab.vacation_end_date.substring(0, 10) : '')
     setVacationPay(0)
     setVacationOneThird(0)
     setAutoCalcVacation(true)
@@ -1059,6 +1061,10 @@ export default function Vendedores() {
       // Salário e holerite
       agreed_salary: agreedSalary === '' ? 0 : Number(agreedSalary),
       insalubridade_grau: insalubridadeGrau,
+      advance_salary: advanceSalaryDiscount === '' ? 0 : Number(advanceSalaryDiscount),
+      vacation_days: vacationDays === '' ? 0 : Number(vacationDays),
+      vacation_start_date: vacationStartDate || undefined,
+      vacation_end_date: vacationEndDate || undefined,
 
       // Controle de Horários: persiste a grade completa
       allowed_days: activeDaysFromSchedule.length > 0 ? JSON.stringify(activeDaysFromSchedule) : '',
@@ -1942,48 +1948,48 @@ export default function Vendedores() {
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3">
             <div className="overflow-x-auto pb-1 scrollbar-thin">
-              <TabsList className="inline-flex min-w-full sm:grid sm:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+              <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   1. DADOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="comissao"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#3F6B37] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   <TrendingUp className="h-3.5 w-3.5 mr-1 inline" />
                   2. COMISSÃO
                 </TabsTrigger>
                 <TabsTrigger
                   value="holerite"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   3. HOLERITE
                 </TabsTrigger>
                 <TabsTrigger
                   value="documentos"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2D5A27] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-[#2D5A27] data-[state=active]:text-white data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   <FolderOpen className="h-3.5 w-3.5 mr-1 inline" />
                   4. DOCUMENTOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="credenciais"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   5. CREDENCIAIS
                 </TabsTrigger>
                 <TabsTrigger
                   value="horarios"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   6. HORÁRIOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="ponto"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-2.5"
+                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
                   7. PONTO
                 </TabsTrigger>
@@ -2275,17 +2281,17 @@ export default function Vendedores() {
                     <div className="flex items-center justify-between">
                       <Label
                         htmlFor="abaCommissionRateQuick"
-                        className="text-xs font-semibold text-[#22301E]"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
                       >
-                        % de Comissão Padrão sobre Vendas
+                        % DE COMISSÃO PADRÃO SOBRE VENDAS
                       </Label>
                       <button
                         type="button"
                         onClick={() => setActiveTab('comissao')}
-                        className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1 uppercase"
                       >
                         <TrendingUp className="h-3 w-3" />
-                        Ver Apuração Completa na aba "Comissão"
+                        VER APURAÇÃO COMPLETA NA ABA "COMISSÃO"
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2349,16 +2355,16 @@ export default function Vendedores() {
                 {/* Folgas semanais sincronizadas com a grade semanal */}
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Dias de Trabalho & Folgas da Semana
+                    <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                      DIAS DE TRABALHO & FOLGAS DA SEMANA
                     </Label>
                     <button
                       type="button"
                       onClick={() => setActiveTab('horarios')}
-                      className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                      className="text-[11px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1 uppercase"
                     >
                       <Clock className="h-3 w-3" />
-                      Editar Grade Completa na aba "Horários"
+                      EDITAR GRADE COMPLETA NA ABA "HORÁRIOS"
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -2401,24 +2407,27 @@ export default function Vendedores() {
                       )
                     })}
                   </div>
-                  <p className="text-[10.5px] text-[#6E7A68]">
-                    Clique em qualquer dia para alternar entre Trabalho e Folga. Os horários
-                    detalhados de cada dia ficam na aba "Horários".
+                  <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                    CLIQUE EM QUALQUER DIA PARA ALTERNAR ENTRE TRABALHO E FOLGA. OS HORÁRIOS
+                    DETALHADOS DE CADA DIA FICAM NA ABA "HORÁRIOS".
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="abaCollabNotes" className="text-xs font-semibold text-[#22301E]">
-                  Observações / Ramal
+                <Label
+                  htmlFor="abaCollabNotes"
+                  className="text-xs font-semibold text-[#22301E] uppercase"
+                >
+                  OBSERVAÇÕES / RAMAL
                 </Label>
                 <Textarea
                   id="abaCollabNotes"
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6]"
-                  placeholder="Anotações internas sobre o colaborador..."
+                  className="rounded-xl border-[#DCE8D6] uppercase"
+                  placeholder="ANOTAÇÕES INTERNAS SOBRE O COLABORADOR..."
                 />
               </div>
             </TabsContent>
@@ -2430,14 +2439,14 @@ export default function Vendedores() {
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6]">
                   <div>
-                    <h3 className="text-sm font-bold text-[#22301E] flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
                       <TrendingUp className="h-4 w-4 text-[#5B8C51]" />
-                      Apuração de Comissões sobre Vendas & Recebimentos
+                      APURAÇÃO DE COMISSÕES SOBRE VENDAS & RECEBIMENTOS
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68]">
-                      A comissão incide sobre as vendas do mês. Se houver débito em atraso no Contas
-                      a Receber, a comissão é descontada preventivamente e retorna automaticamente
-                      assim que o cliente quitar.
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      A COMISSÃO INCIDE SOBRE AS VENDAS DO MÊS. SE HOUVER DÉBITO EM ATRASO NO CONTAS
+                      A RECEBER, A COMISSÃO É DESCONTADA PREVENTIVAMENTE E RETORNA AUTOMATICAMENTE
+                      ASSIM QUE O CLIENTE QUITAR.
                     </p>
                   </div>
 
@@ -2448,13 +2457,13 @@ export default function Vendedores() {
                       size="sm"
                       disabled={sweepingCommissions}
                       onClick={handleSweepAndRelease}
-                      className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5"
-                      title="Fazer varredura no Contas a Receber e liberar comissões de clientes que já pagaram"
+                      className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5 uppercase"
+                      title="FAZER VARREDURA NO CONTAS A RECEBER E LIBERAR COMISSÕES"
                     >
                       <RotateCw
                         className={`h-3.5 w-3.5 ${sweepingCommissions ? 'animate-spin' : ''}`}
                       />
-                      <span>{sweepingCommissions ? 'Verificando...' : 'Varredura de Atrasos'}</span>
+                      <span>{sweepingCommissions ? 'VERIFICANDO...' : 'VARREDURA DE ATRASOS'}</span>
                     </Button>
 
                     {commissionSummary && (
@@ -2462,10 +2471,10 @@ export default function Vendedores() {
                         type="button"
                         size="sm"
                         onClick={() => setModalRelatorioComissaoOpen(true)}
-                        className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                        className="h-9 px-3.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 uppercase"
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5" />
-                        <span>Relatório & Gráficos</span>
+                        <span>RELATÓRIO & GRÁFICOS</span>
                       </Button>
                     )}
                   </div>
@@ -2836,41 +2845,44 @@ export default function Vendedores() {
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-xs font-bold text-[#22301E]">
-                      Parâmetros Salariais & Competência
+                    <h3 className="text-xs font-bold text-[#22301E] uppercase">
+                      PARÂMETROS SALARIAIS & COMPETÊNCIA
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68]">
-                      Cálculos em conformidade com o sistema governamental brasileiro (INSS
-                      progressivo 2025, IRRF e FGTS 8%).
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      CÁLCULOS EM CONFORMIDADE COM O SISTEMA GOVERNAMENTAL BRASILEIRO (INSS
+                      PROGRESSIVO 2025, IRRF E FGTS 8%).
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Label
                       htmlFor="compInput"
-                      className="text-xs font-semibold text-[#22301E] shrink-0"
+                      className="text-xs font-semibold text-[#22301E] shrink-0 uppercase"
                     >
-                      Competência:
+                      COMPETÊNCIA:
                     </Label>
                     <Input
                       id="compInput"
                       type="month"
                       value={holeriteCompetence}
                       onChange={(e) => setHoleriteCompetence(e.target.value)}
-                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   <div className="space-y-1">
-                    <Label htmlFor="agreedSal" className="text-xs font-semibold text-[#22301E]">
-                      Salário Acordado (R$)
+                    <Label
+                      htmlFor="agreedSal"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      SALÁRIO ACORDADO (R$)
                     </Label>
                     <Input
                       id="agreedSal"
                       type="number"
                       step="0.01"
-                      placeholder="Ex: 3000.00"
+                      placeholder="0.00"
                       value={agreedSalary}
                       onChange={(e) => setAgreedSalary(e.target.value)}
                       className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono font-semibold"
@@ -2878,45 +2890,45 @@ export default function Vendedores() {
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Adicional de Insalubridade
+                    <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                      ADICIONAL DE INSALUBRIDADE
                     </Label>
                     <Select
                       value={insalubridadeGrau}
                       onValueChange={(v) => setInsalubridadeGrau(v as InsalubridadeGrau)}
                     >
-                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white">
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white uppercase">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        <SelectItem value="nenhum">Nenhum adicional (0%)</SelectItem>
-                        <SelectItem value="minimo">Grau Mínimo — 10% (R$ 151,80)</SelectItem>
-                        <SelectItem value="medio">Grau Médio — 20% (R$ 303,60)</SelectItem>
-                        <SelectItem value="maximo">Grau Máximo — 40% (R$ 607,20)</SelectItem>
+                        <SelectItem value="nenhum">NENHUM ADICIONAL (0%)</SelectItem>
+                        <SelectItem value="minimo">GRAU MÍNIMO — 10% (R$ 151,80)</SelectItem>
+                        <SelectItem value="medio">GRAU MÉDIO — 20% (R$ 303,60)</SelectItem>
+                        <SelectItem value="maximo">GRAU MÁXIMO — 40% (R$ 607,20)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-[#22301E]">
-                        Carga Horária Derivada
+                      <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                        CARGA HORÁRIA DERIVADA
                       </Label>
                       <button
                         type="button"
                         onClick={() => setActiveTab('horarios')}
-                        className="text-[10.5px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1"
+                        className="text-[10.5px] font-semibold text-[#3F6B37] hover:underline flex items-center gap-1 uppercase"
                       >
                         <Clock className="h-3 w-3" />
-                        Ver Grade Semanal
+                        VER GRADE SEMANAL
                       </button>
                     </div>
                     <div className="h-10 rounded-xl border border-[#DCE8D6] bg-white px-3 flex items-center justify-between text-xs font-mono text-[#22301E]">
                       <span>
-                        {weeklyHours}h semanais / {monthlyHours}h mês
+                        {weeklyHours}H SEMANAIS / {monthlyHours}H MÊS
                       </span>
-                      <span className="text-[10px] text-gray-500 font-sans">
-                        (Grade: {totalWeeklyHoursFromSchedule}h/sem)
+                      <span className="text-[10px] text-gray-500 font-sans uppercase">
+                        (GRADE: {totalWeeklyHoursFromSchedule}H/SEM)
                       </span>
                     </div>
                   </div>
@@ -3219,13 +3231,13 @@ export default function Vendedores() {
                       type="button"
                       disabled={savingPayroll}
                       onClick={handleSavePayrollToDb}
-                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 uppercase"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>
                         {savingPayroll
-                          ? 'Gravando Fechamento...'
-                          : 'Gravar Holerite desta Competência'}
+                          ? 'GRAVANDO FECHAMENTO...'
+                          : 'GRAVAR HOLERITE DESTA COMPETÊNCIA'}
                       </span>
                     </Button>
                   </div>
@@ -3687,18 +3699,21 @@ export default function Vendedores() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-[#5B8C51]" />
-                    <span className="text-xs font-bold text-[#22301E]">
-                      Credenciais de Acesso Individual
+                    <span className="text-xs font-bold text-[#22301E] uppercase">
+                      CREDENCIAIS DE ACESSO INDIVIDUAL
                     </span>
                   </div>
                   <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full">
-                    Acesso Seguro
+                    ACESSO SEGURO
                   </span>
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="abaEmail" className="text-xs font-semibold text-[#22301E]">
-                    E-mail de Login {!editingCollaborator && '*'}
+                  <Label
+                    htmlFor="abaEmail"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    E-MAIL DE LOGIN {!editingCollaborator && '*'}
                   </Label>
                   <Input
                     id="abaEmail"
@@ -3708,24 +3723,27 @@ export default function Vendedores() {
                     onChange={(e) => setEmail(e.target.value)}
                     className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
                   />
-                  <p className="text-[10.5px] text-[#6E7A68]">
-                    Este endereço é o identificador único para entrada no MRT Busmar.
+                  <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                    ESTE ENDEREÇO É O IDENTIFICADOR ÚNICO PARA ENTRADA NO MRT BUSMAR.
                   </p>
                 </div>
 
                 {!editingCollaborator ? (
                   <div className="space-y-1 pt-1">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="abaInitPwd" className="text-xs font-semibold text-[#22301E]">
-                        Senha Inicial *
+                      <Label
+                        htmlFor="abaInitPwd"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        SENHA INICIAL *
                       </Label>
                       <button
                         type="button"
                         onClick={() => setInitialPassword(generateRandomPassword(8))}
-                        className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1 uppercase"
                       >
                         <Sparkles className="h-3 w-3" />
-                        Gerar Senha
+                        GERAR SENHA
                       </button>
                     </div>
                     <div className="relative">
@@ -3752,18 +3770,18 @@ export default function Vendedores() {
                 ) : (
                   <div className="pt-2 border-t border-[#DCE8D6] space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#22301E]">
-                        Definir / Redefinir Senha do Colaborador
+                      <span className="text-xs font-semibold text-[#22301E] uppercase">
+                        DEFINIR / REDEFINIR SENHA DO COLABORADOR
                       </span>
                       <div className="flex items-center gap-1 bg-[#F0F5EE] p-0.5 rounded-lg border border-[#DCE8D6]">
                         <button
                           type="button"
                           onClick={() => setCredPasswordMode('manual')}
-                          className={`px-2 py-1 text-[10.5px] rounded font-semibold ${
+                          className={`px-2 py-1 text-[10.5px] rounded font-semibold uppercase ${
                             credPasswordMode === 'manual' ? 'bg-white shadow-xs' : 'text-gray-600'
                           }`}
                         >
-                          Manual
+                          MANUAL
                         </button>
                         <button
                           type="button"
@@ -3771,11 +3789,11 @@ export default function Vendedores() {
                             setCredPasswordMode('auto')
                             setCredNewPassword(generateRandomPassword(8))
                           }}
-                          className={`px-2 py-1 text-[10.5px] rounded font-semibold ${
+                          className={`px-2 py-1 text-[10.5px] rounded font-semibold uppercase ${
                             credPasswordMode === 'auto' ? 'bg-white shadow-xs' : 'text-gray-600'
                           }`}
                         >
-                          Automática
+                          AUTOMÁTICA
                         </button>
                       </div>
                     </div>
@@ -3783,7 +3801,7 @@ export default function Vendedores() {
                     <div className="relative">
                       <Input
                         type={showCredPassword ? 'text' : 'password'}
-                        placeholder="Digite a nova senha (mínimo 6 caracteres)"
+                        placeholder="DIGITE A NOVA SENHA (MÍNIMO 6 CARACTERES)"
                         value={credNewPassword}
                         onChange={(e) => setCredNewPassword(e.target.value)}
                         className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16"
@@ -3808,9 +3826,9 @@ export default function Vendedores() {
                           savingCredPassword || !credNewPassword || credNewPassword.length < 6
                         }
                         onClick={handleSaveCredPassword}
-                        className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                        className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold uppercase"
                       >
-                        {savingCredPassword ? 'Gravando Senha...' : 'Salvar Nova Senha'}
+                        {savingCredPassword ? 'GRAVANDO SENHA...' : 'SALVAR NOVA SENHA'}
                       </Button>
 
                       <div className="flex items-center gap-1.5">
@@ -3819,21 +3837,21 @@ export default function Vendedores() {
                           variant="outline"
                           disabled={sendingResetEmail}
                           onClick={handleSendResetEmailAba}
-                          className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37]"
-                          title="Enviar link de redefinição por e-mail"
+                          className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] uppercase"
+                          title="ENVIAR LINK DE REDEFINIÇÃO POR E-MAIL"
                         >
                           <Mail className="h-3.5 w-3.5 mr-1" />
-                          <span>Por E-mail</span>
+                          <span>POR E-MAIL</span>
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={handleSendResetWhatsAppAba}
-                          className="h-9 px-3 rounded-xl border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                          title="Enviar link por WhatsApp"
+                          className="h-9 px-3 rounded-xl border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 uppercase"
+                          title="ENVIAR LINK POR WHATSAPP"
                         >
                           <MessageSquare className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-                          <span>WhatsApp</span>
+                          <span>WHATSAPP</span>
                         </Button>
                       </div>
                     </div>
