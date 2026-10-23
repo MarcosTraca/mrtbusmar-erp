@@ -27,6 +27,7 @@ interface RelatorioPontoConsolidadoProps {
   monthStr: string // "YYYY-MM"
   onPrint?: () => void
   companyName?: string
+  showTopBar?: boolean
 }
 
 export function RelatorioPontoConsolidado({
@@ -35,6 +36,7 @@ export function RelatorioPontoConsolidado({
   monthStr,
   onPrint,
   companyName = 'MRT BUSMAR METALÚRGICA LTDA',
+  showTopBar = false,
 }: RelatorioPontoConsolidadoProps) {
   const [year, month] = monthStr.split('-')
   const totalWorked = entries.reduce((acc, curr) => acc + (curr.total_worked_minutes || 0), 0)
@@ -57,26 +59,30 @@ export function RelatorioPontoConsolidado({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
-        <div>
-          <h4 className="text-xs font-bold text-[#22301E] uppercase">
-            ESPELHO DE PONTO INDIVIDUAL — {collaborator.name.toUpperCase()}
-          </h4>
-          <p className="text-[11px] text-[#6E7A68] uppercase">
-            COMPETÊNCIA {monthLabel.toUpperCase()} / {year} · TOTAL REGISTRADO:{' '}
-            <strong>{minutesToDisplay(totalWorked)}</strong>
-          </p>
+      {showTopBar && (
+        <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
+          <div>
+            <h4 className="text-xs font-bold text-[#22301E] uppercase">
+              ESPELHO DE PONTO INDIVIDUAL — {collaborator.name.toUpperCase()}
+            </h4>
+            <p className="text-[11px] text-[#6E7A68] uppercase">
+              COMPETÊNCIA {monthLabel.toUpperCase()} / {year} · TOTAL REGISTRADO:{' '}
+              <strong>{minutesToDisplay(totalWorked)}</strong>
+            </p>
+          </div>
+          {onPrint && (
+            <Button
+              type="button"
+              onClick={onPrint}
+              size="sm"
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 uppercase"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>IMPRIMIR ESPELHO DE PONTO</span>
+            </Button>
+          )}
         </div>
-        <Button
-          type="button"
-          onClick={() => (onPrint ? onPrint() : window.print())}
-          size="sm"
-          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 uppercase"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          <span>IMPRIMIR ESPELHO DE PONTO</span>
-        </Button>
-      </div>
+      )}
 
       <div className="report-print-root bg-white border-2 border-gray-400 rounded-xl p-5 text-gray-900 font-sans shadow-xs w-full max-w-[194mm] mx-auto box-border print:m-0 print:border-none print:p-0 print:w-full print:max-w-[194mm]">
         <table className="w-full border-collapse report-print-table max-w-[194mm]">
@@ -103,9 +109,9 @@ export function RelatorioPontoConsolidado({
           <tbody>
             <tr>
               <td className="p-0 border-none">
-                {/* Identificação sintética do colaborador para o espelho */}
+                {/* Identificação sintética do colaborador na visualização em tela; oculto na impressão por solicitação do usuário */}
                 <div
-                  className="grid grid-cols-12 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase w-full report-group-block"
+                  className="grid grid-cols-12 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase w-full report-group-block print:hidden"
                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                 >
                   <div className="col-span-6 sm:col-span-3">

@@ -1965,13 +1965,13 @@ export default function Vendedores() {
               >
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pb-3 border-b border-[#EDF4E9]">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1 shrink-0">
                       <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
                         {collab.name.charAt(0).toUpperCase()}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-sm text-[#22301E] truncate uppercase">
-                          {formatFirstAndLastName(collab.name)}
+                      <div className="min-w-0 flex-1 shrink-0">
+                        <h3 className="font-bold text-sm text-[#22301E] uppercase whitespace-normal break-words">
+                          {formatFirstAndLastName(collab.name || '')}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase shrink-0">
@@ -2282,23 +2282,30 @@ export default function Vendedores() {
         <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 shrink-0">
                 <div className="flex items-center gap-2">
-                  <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold break-words">
-                    {name
-                      ? name.toUpperCase()
-                      : editingCollaborator
-                        ? editingCollaborator.name.toUpperCase()
-                        : 'NOVO COLABORADOR'}
+                  <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold whitespace-normal break-words">
+                    {formatFirstAndLastName(name || editingCollaborator?.name || '') ||
+                      (name
+                        ? name.toUpperCase()
+                        : editingCollaborator
+                          ? editingCollaborator.name.toUpperCase()
+                          : 'NOVO COLABORADOR')}
                   </DialogTitle>
                 </div>
-                <DialogDescription className="text-xs text-[#6E7A68] uppercase mt-0.5">
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase mt-0.5 font-medium">
                   {(
                     role ||
                     editingCollaborator?.role ||
                     'FICHA DO COLABORADOR · RECURSOS HUMANOS & DP'
                   ).toUpperCase()}
                 </DialogDescription>
+                {/* Nome completo como subtítulo quando existir nome composto */}
+                {(name || editingCollaborator?.name) && (
+                  <p className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 whitespace-normal break-words">
+                    {(name || editingCollaborator?.name || '').toUpperCase()}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
@@ -5373,16 +5380,18 @@ export default function Vendedores() {
                             type="button"
                             size="sm"
                             onClick={() => window.print()}
-                            className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5"
+                            className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
+                            title="IMPRIMIR ESPELHO DE PONTO"
                           >
-                            <Printer className="h-3.5 w-3.5" />
-                            <span>IMPRIMIR ESPELHO</span>
+                            <Printer className="h-4 w-4" />
+                            <span>IMPRIMIR ESPELHO DE PONTO</span>
                           </Button>
                         </div>
                         <RelatorioPontoConsolidado
                           collaborator={editingCollaborator}
                           entries={pontoEntries}
                           monthStr={pontoMonth}
+                          showTopBar={false}
                         />
                       </div>
                     )}
