@@ -9,6 +9,7 @@ import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute'
 import { SystemLockProvider, useSystemLock } from '@/hooks/use-system-lock'
 import { SystemLockScreen } from '@/components/SystemLockScreen'
 import { CollaboratorBlockedScreen } from '@/components/CollaboratorBlockedScreen'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAuth } from '@/hooks/use-auth'
 import Layout from '@/components/Layout'
 
@@ -95,7 +96,13 @@ function AppRoutes() {
 
         {/* Rotas Protegidas dentro do Layout Corporativo MRT Busmar */}
         <Route element={<ProtectedRoute />}>
-          <Route element={<Layout />}>
+          <Route
+            element={
+              <ErrorBoundary>
+                <Layout />
+              </ErrorBoundary>
+            }
+          >
             <Route path="/painel" element={<Painel />} />
             <Route path="/clientes" element={<Clientes />} />
             <Route path="/clientes/novo" element={<ClienteForm />} />

@@ -29,14 +29,20 @@ export interface ProposalItem {
 }
 
 export interface ProposalInstallment {
-  number: number
-  label: string
-  discount: number
-  amount: number
-  dueDate: string
-  status: 'Pendente' | 'Pago' | 'Baixado' | 'Cancelado'
+  number?: number
+  label?: string
+  discount?: number
+  amount?: number
+  dueDate?: string
+  status?: 'Pendente' | 'Pago' | 'Baixado' | 'Cancelado' | string
   receipt_type?: 'parcelado' | 'total'
   receipt_amount?: number
+  parcela?: number
+  vencimento?: string
+  valor?: number
+  forma_pagamento?: string
+  documento_numero?: string
+  observacao?: string
 }
 
 export interface CommentAttachmentItem {
@@ -61,8 +67,10 @@ export interface ProposalAttachmentItem {
   name: string
   size?: number
   category: ProposalAttachmentCategory
-  uploadedAt: string
+  uploadedAt?: string
+  created?: string
   file_data?: string
+  file_url?: string
 }
 
 export interface ProposalInternalComment {

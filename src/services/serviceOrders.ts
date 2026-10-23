@@ -3,17 +3,36 @@ import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 
-export type ServiceOrderStatus = 'aberta' | 'em producao' | 'pronta' | 'entregue' | 'cancelada'
+export type ServiceOrderStatus =
+  | 'aberta'
+  | 'em producao'
+  | 'em_producao'
+  | 'aguardando_material'
+  | 'pausada'
+  | 'pronta'
+  | 'entregue'
+  | 'cancelada'
+  | string
 
 export interface ServiceOrderItem {
+  id?: string
   itemId?: string
+  item_id?: string
   code?: string
-  name: string
+  name?: string
+  description?: string
   unit?: string
   quantity: number
-  unitPrice: number
-  subtotal: number
-  description?: string
+  unitPrice?: number
+  unit_price?: number
+  subtotal?: number
+  total_price?: number
+  production_type?: string
+  material?: string
+  thickness?: string
+  cutting_length?: string
+  folds_count?: number
+  paint_type?: string
 }
 
 export interface ServiceOrderModel extends RecordModel {

@@ -62,8 +62,6 @@ import {
   deleteServiceOrder,
   formatOrderOfficialNumber,
   downloadOrderAttachment,
-  OrderAttachmentCategory,
-  OrderAttachmentItem,
 } from '@/services/serviceOrders'
 import { generateReceivablesFromServiceOrder } from '@/services/finance'
 import { getClients, ClientModel } from '@/services/clients'
@@ -77,10 +75,16 @@ import {
 import {
   getPaymentMethods,
   PaymentMethodModel,
+  calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
 } from '@/services/paymentMethods'
 import { getSellers, SellerModel } from '@/services/sellers'
-import { INVOICE_TYPES, syncOrderToLinkedProposal } from '@/services/serviceProposals'
+import {
+  INVOICE_TYPES,
+  syncOrderToLinkedProposal,
+  ProposalAttachmentCategory as OrderAttachmentCategory,
+  ProposalAttachmentItem as OrderAttachmentItem,
+} from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
@@ -139,7 +143,7 @@ export function OrdemServicoForm() {
     }
   }, [canView, navigate])
 
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -382,7 +386,16 @@ export function OrdemServicoForm() {
 
         // Parcelas
         if (Array.isArray(ord.installments_data) && ord.installments_data.length > 0) {
-          setInstallments(ord.installments_data)
+          setInstallments(
+            ord.installments_data.map((inst: any, idx: number) => ({
+              parcela: Number(inst.parcela ?? inst.number) || idx + 1,
+              vencimento: inst.vencimento || inst.dueDate || '',
+              valor: Number(inst.valor ?? inst.amount) || 0,
+              forma_pagamento: inst.forma_pagamento || inst.label || 'Boleto Bancário',
+              documento_numero: inst.documento_numero || '',
+              observacao: inst.observacao || inst.label || '',
+            })),
+          )
         }
 
         // Anexos
@@ -467,19 +480,21 @@ export function OrdemServicoForm() {
       return
     }
 
-    const previews = calculateDueDatePreviews(
-      method,
-      totalAmount,
-      issueDate ? new Date(issueDate) : new Date(),
-    )
+    const baseDate = issueDate ? new Date(issueDate) : new Date()
+    const offsets = calculateInstallmentDayOffsets(method)
+    const dueDates = calculateDueDatePreviews(baseDate, offsets)
+    const count = offsets.length || 1
+    const portion = Number((totalAmount / count).toFixed(2))
+
     setInstallments(
-      previews.map((p) => ({
-        parcela: p.parcela,
-        vencimento: p.dataVencimento,
-        valor: p.valorParcela,
+      dueDates.map((d, idx) => ({
+        parcela: idx + 1,
+        vencimento: d.toISOString().split('T')[0],
+        valor:
+          idx === count - 1 ? Number((totalAmount - portion * (count - 1)).toFixed(2)) : portion,
         forma_pagamento: method.payment_type || 'Boleto Bancário',
         documento_numero: '',
-        observacao: p.label,
+        observacao: `${idx + 1}ª Parcela - ${method.name}`,
       })),
     )
   }, [paymentTerm, totalAmount, issueDate, paymentMethodsList])
@@ -1517,8 +1532,8 @@ export function OrdemServicoForm() {
                             </SelectItem>
                           ))
                         : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
-                            <SelectItem key={cs.name} value={cs.name} className="text-xs">
-                              {cs.name}
+                            <SelectItem key={cs} value={cs} className="text-xs">
+                              {cs}
                             </SelectItem>
                           ))}
                     </SelectContent>
@@ -1662,8 +1677,8 @@ export function OrdemServicoForm() {
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {INVOICE_TYPES.map((t) => (
-                        <SelectItem key={t.value} value={t.value} className="text-xs">
-                          {t.label}
+                        <SelectItem key={t} value={t} className="text-xs">
+                          {t}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1838,42 +1853,116 @@ export function OrdemServicoForm() {
             </div>
 
             {/* CARD 3: TRANSPORTE / FRETE (COMPLETO COM SECTION MULTI-VOLUMES) */}
-            <TransporteVolumeSection
-              frete={frete}
-              onFreteChange={(val) => setFrete(val)}
-              freteTipoTerceirizado={freteTipoTerceirizado}
-              onFreteTipoTerceirizadoChange={setFreteTipoTerceirizado}
-              freteTerceirizadoNome={freteTerceirizadoNome}
-              onFreteTerceirizadoNomeChange={setFreteTerceirizadoNome}
-              freteTerceirizadoPlaca={freteTerceirizadoPlaca}
-              onFreteTerceirizadoPlacaChange={setFreteTerceirizadoPlaca}
-              freteTerceirizadoCpf={freteTerceirizadoCpf}
-              onFreteTerceirizadoCpfChange={setFreteTerceirizadoCpf}
-              freteTerceirizadoTelefone={freteTerceirizadoTelefone}
-              onFreteTerceirizadoTelefoneChange={setFreteTerceirizadoTelefone}
-              transporteId={transporteId}
-              onTransporteIdChange={setTransporteId}
-              transporteNome={transporteNome}
-              onTransporteNomeChange={setTransporteNome}
-              numeroColeta={numeroColeta}
-              onNumeroColetaChange={setNumeroColeta}
-              dataPedidoColeta={dataPedidoColeta}
-              onDataPedidoColetaChange={setDataPedidoColeta}
-              nomeAtendente={nomeAtendente}
-              onNomeAtendenteChange={setNomeAtendente}
-              valorTransporte={valorTransporte}
-              onValorTransporteChange={setValorTransporte}
-              quantVolumes={quantVolumes}
-              onQuantVolumesChange={setQuantVolumes}
-              totalVolume={totalVolume}
-              onTotalVolumeChange={setTotalVolume}
-              totalPeso={totalPeso}
-              onTotalPesoChange={setTotalPeso}
-              volumeItems={volumeItems}
-              onVolumeItemsChange={setVolumeItems}
-              transportadorasList={transportadorasList}
-              onOpenQuickTransportadoraModal={() => setQuickTransportadoraModalOpen(true)}
-            />
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+              <div className="border-b border-[#EDF4E9] pb-3">
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  3. Transporte / Frete & Coleta
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Modalidade de frete, transportadora e detalhamento de volumes
+                </p>
+              </div>
+
+              {/* Modalidade de Frete */}
+              <div className="space-y-3">
+                <Label className="text-xs font-semibold text-[#22301E] block">
+                  Transporte / Frete *
+                </Label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label
+                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      frete === 'SEM FRETE'
+                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frete"
+                      value="SEM FRETE"
+                      checked={frete === 'SEM FRETE'}
+                      onChange={() => setFrete('SEM FRETE')}
+                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                        SEM FRETE
+                      </span>
+                      <p className="text-xs text-[#556350]">
+                        Retirada no balcão / sem custo de frete
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      frete === 'FOB'
+                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frete"
+                      value="FOB"
+                      checked={frete === 'FOB'}
+                      onChange={() => setFrete('FOB')}
+                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold text-[#22301E]">FOB</span>
+                      <p className="text-xs text-[#556350]">Transporte por conta do contratante</p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      frete === 'CIF'
+                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frete"
+                      value="CIF"
+                      checked={frete === 'CIF'}
+                      onChange={() => setFrete('CIF')}
+                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold text-[#22301E]">CIF</span>
+                      <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Seção Transporte / Frete & Coleta com TransporteVolumeSection */}
+              <TransporteVolumeSection
+                numeroColeta={numeroColeta}
+                onNumeroColetaChange={setNumeroColeta}
+                dataPedidoColeta={dataPedidoColeta}
+                onDataPedidoColetaChange={setDataPedidoColeta}
+                nomeAtendente={nomeAtendente}
+                onNomeAtendenteChange={setNomeAtendente}
+                transporteId={transporteId}
+                onTransporteIdChange={(newId, transp) => {
+                  setTransporteId(newId)
+                  if (transp) {
+                    setTransporteNome(transp.nome)
+                  } else {
+                    setTransporteNome('')
+                  }
+                }}
+                valorTransporte={valorTransporte}
+                onValorTransporteChange={setValorTransporte}
+                volumeItems={volumeItems}
+                onVolumeItemsChange={setVolumeItems}
+                transportadoras={transportadorasList}
+                onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
+              />
+            </div>
 
             {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
