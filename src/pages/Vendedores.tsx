@@ -455,6 +455,7 @@ export default function Vendedores() {
   const [modalRelatorioPontoGeralOpen, setModalRelatorioPontoGeralOpen] = useState(false)
   const [modalRelatorioListaOpen, setModalRelatorioListaOpen] = useState(false)
   const [modalFichaImpressaoOpen, setModalFichaImpressaoOpen] = useState(false)
+  const [modalEspelhoPontoOpen, setModalEspelhoPontoOpen] = useState(false)
   const [collaboratorDocuments, setCollaboratorDocuments] = useState<CollaboratorDocumentModel[]>(
     [],
   )
@@ -2282,12 +2283,13 @@ export default function Vendedores() {
         <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9] print:hidden">
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
-              {/* Bloco de Identificação: Nome na horizontal e badges abaixo */}
-              <div className="min-w-0 flex-1 sm:min-w-[280px]">
-                {/* Nome horizontal: única linha no desktop com scroll horizontal se necessário; no mobile até 2 linhas */}
-                <div className="flex items-center gap-2 min-w-0 overflow-x-auto sm:whitespace-nowrap scrollbar-none py-0.5">
+              {/* Bloco de Identificação: Nome SEMPRE na horizontal no topo e badges abaixo */}
+              <div className="min-w-0 flex-1 sm:min-w-[320px] w-full sm:w-auto">
+                {/* Nome horizontal: SEMPRE em linha única, sem quebra vertical, com scroll horizontal se muito longo */}
+                <div className="w-full min-w-full overflow-x-auto scrollbar-none py-0.5">
                   <DialogTitle
-                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold sm:whitespace-nowrap line-clamp-2 sm:line-clamp-none tracking-tight"
+                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold whitespace-nowrap tracking-tight block w-max"
+                    style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
                     title={(name || editingCollaborator?.name || '').toUpperCase()}
                   >
                     {formatFirstAndLastName(name || editingCollaborator?.name || '') ||
@@ -2301,12 +2303,19 @@ export default function Vendedores() {
 
                 {/* Subtítulo: Nome completo quando disponível e diferente do exibido */}
                 {(name || editingCollaborator?.name) && (
-                  <p
-                    className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 sm:whitespace-nowrap truncate"
-                    title={(name || editingCollaborator?.name || '').toUpperCase()}
-                  >
-                    {(name || editingCollaborator?.name || '').toUpperCase()}
-                  </p>
+                  <div className="w-full min-w-full overflow-x-auto scrollbar-none">
+                    <p
+                      className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 whitespace-nowrap block w-max"
+                      style={{
+                        whiteSpace: 'nowrap',
+                        wordBreak: 'keep-all',
+                        overflowWrap: 'normal',
+                      }}
+                      title={(name || editingCollaborator?.name || '').toUpperCase()}
+                    >
+                      {(name || editingCollaborator?.name || '').toUpperCase()}
+                    </p>
+                  </div>
                 )}
 
                 {/* Linha própria para badges abaixo do nome — nunca sobrepostos */}
@@ -2457,7 +2466,6 @@ export default function Vendedores() {
                 </TabsTrigger>
               </TabsList>
             </div>
-
             {/* =================================================================== */}
             {/* ABA 1: DADOS DO COLABORADOR (Nome, Cargo, CPF obrigatórios e outros) */}
             {/* =================================================================== */}
@@ -2894,7 +2902,6 @@ export default function Vendedores() {
                 />
               </div>
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA 2: COMISSÃO (Percentual, Apuração sobre vendas, Atrasos, etc)  */}
             {/* =================================================================== */}
@@ -3311,7 +3318,6 @@ export default function Vendedores() {
                 )}
               </div>
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA 3: HOLERITE (Cálculos salariais vigentes, INSS, IRRF, FGTS, etc)*/}
             {/* =================================================================== */}
@@ -4189,7 +4195,6 @@ export default function Vendedores() {
                 </div>
               )}
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA: DOCUMENTOS (ADMISSÃO E ARQUIVO MENSAL POR COMPETÊNCIA)        */}
             {/* =================================================================== */}
@@ -4611,7 +4616,6 @@ export default function Vendedores() {
                 )}
               </div>
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA: CREDENCIAIS E SENHA DO SISTEMA                                 */}
             {/* =================================================================== */}
@@ -4780,7 +4784,6 @@ export default function Vendedores() {
                 )}
               </div>
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA 4: CONTROLE DE ACESSO E HORÁRIO (Com Grade Semanal Completa)    */}
             {/* =================================================================== */}
@@ -5156,7 +5159,6 @@ export default function Vendedores() {
                 </div>
               </div>
             </TabsContent>
-
             {/* =================================================================== */}
             {/* ABA 5: CARTÃO DE PONTO (Entradas/Saídas, Almoço, Hora Extra, Relat) */}
             {/* =================================================================== */}
@@ -5407,42 +5409,42 @@ export default function Vendedores() {
                         </tbody>
                       </table>
                     </div>
-
-                    {/* Espelho de Ponto Individual Pronto para Impressão */}
-                    {editingCollaborator && (
-                      <div className="pt-2">
-                        <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE8D6] print:hidden">
-                          <div>
-                            <span className="text-xs font-bold text-[#22301E] uppercase block">
-                              ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
-                            </span>
-                            <span className="text-[11px] text-[#6E7A68] uppercase block">
-                              PRONTO PARA IMPRESSÃO / ARQUIVO DIGITAL
-                            </span>
-                          </div>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => window.print()}
-                            className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
-                            title="IMPRIMIR ESPELHO DE PONTO"
-                          >
-                            <Printer className="h-4 w-4" />
-                            <span>IMPRIMIR ESPELHO DE PONTO</span>
-                          </Button>
-                        </div>
-                        <RelatorioPontoConsolidado
-                          collaborator={editingCollaborator}
-                          entries={pontoEntries}
-                          monthStr={pontoMonth}
-                          showTopBar={false}
-                        />
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
-            </TabsContent>
+
+              {/* Espelho de Ponto Individual Pronto para Impressão — FORA do bloco print:hidden */}
+              {editingCollaborator && (
+                <div className="pt-2">
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#DCE8D6] print:hidden">
+                    <div>
+                      <span className="text-xs font-bold text-[#22301E] uppercase block">
+                        ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
+                      </span>
+                      <span className="text-[11px] text-[#6E7A68] uppercase block">
+                        PRONTO PARA IMPRESSÃO / ARQUIVO DIGITAL
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setModalEspelhoPontoOpen(true)}
+                      className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-xs"
+                      title="IMPRIMIR ESPELHO DE PONTO"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>IMPRIMIR ESPELHO DE PONTO</span>
+                    </Button>
+                  </div>
+                  <RelatorioPontoConsolidado
+                    collaborator={editingCollaborator}
+                    entries={pontoEntries}
+                    monthStr={pontoMonth}
+                    showTopBar={false}
+                  />
+                </div>
+              )}
+            </TabsContent>{' '}
           </Tabs>
 
           <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-[#EDF4E9] print:hidden">
@@ -6154,6 +6156,62 @@ export default function Vendedores() {
             <Button
               variant="outline"
               onClick={() => setModalFichaImpressaoOpen(false)}
+              className="rounded-xl border-[#DCE8D6] uppercase"
+            >
+              FECHAR
+            </Button>
+            <Button
+              onClick={() => window.print()}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase flex items-center gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              <span>IMPRIMIR AGORA</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: IMPRESSÃO DO ESPELHO DE PONTO INDIVIDUAL (A4 LIMPO)                 */}
+      {/* ========================================================================= */}
+      <Dialog open={modalEspelhoPontoOpen} onOpenChange={setModalEspelhoPontoOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] w-[95vw] sm:max-w-5xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 print:p-0 print:border-none print:shadow-none print:max-w-none print:max-h-none">
+          <DialogHeader className="print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  ESPELHO DE PONTO INDIVIDUAL (MÊS {pontoMonth})
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  FOLHA DE FREQUÊNCIA INDIVIDUAL (CLT) — {editingCollaborator?.name?.toUpperCase()}
+                </DialogDescription>
+              </div>
+              <Button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-[0_4px_14px_rgba(91,140,81,0.25)] shrink-0"
+              >
+                <Printer className="h-4 w-4" />
+                <span>IMPRIMIR AGORA</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="py-2 print:p-0 print:m-0">
+            {editingCollaborator && (
+              <RelatorioPontoConsolidado
+                collaborator={editingCollaborator}
+                entries={pontoEntries}
+                monthStr={pontoMonth}
+                showTopBar={false}
+              />
+            )}
+          </div>
+
+          <DialogFooter className="print:hidden">
+            <Button
+              variant="outline"
+              onClick={() => setModalEspelhoPontoOpen(false)}
               className="rounded-xl border-[#DCE8D6] uppercase"
             >
               FECHAR
