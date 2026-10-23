@@ -80,6 +80,7 @@ import { Ban, X, Paperclip, Upload, RotateCcw } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
+import { getSellers, type SellerModel } from '@/services/sellers'
 import {
   getCommercialStatuses,
   resolveCommercialStatus,
@@ -113,12 +114,14 @@ export default function PropostasServico() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
   const [commercialStatuses, setCommercialStatuses] = useState<CommercialStatusModel[]>([])
+  const [sellers, setSellers] = useState<SellerModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filtros
   const [statusFilter, setStatusFilter] = useState<ServiceProposalStatus | 'all'>('all')
   const [commercialFilter, setCommercialFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
+  const [sellerFilter, setSellerFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
 
   // Impressão rápida pela listagem
@@ -209,21 +212,24 @@ export default function PropostasServico() {
 
   const loadData = async () => {
     try {
-      const [proposalsData, clientsData, itemsData, csData] = await Promise.all([
+      const [proposalsData, clientsData, itemsData, csData, sellersData] = await Promise.all([
         getServiceProposals({
           status: statusFilter,
           commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
           clientId: clientFilter !== 'all' ? clientFilter : undefined,
+          sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
           search,
         }),
         getClients(),
         getItems(),
         getCommercialStatuses(),
+        getSellers(),
       ])
       setProposals(proposalsData)
       setClients(clientsData)
       setCatalogItems(itemsData)
       setCommercialStatuses(csData)
+      setSellers(sellersData)
     } catch (err) {
       console.error('Erro ao carregar propostas:', err)
       toast({
@@ -244,7 +250,7 @@ export default function PropostasServico() {
         setSelectedManagerOrAdminEmail(list[0].email)
       }
     })
-  }, [statusFilter, commercialFilter, clientFilter])
+  }, [statusFilter, commercialFilter, clientFilter, sellerFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -714,7 +720,7 @@ export default function PropostasServico() {
         </div>
 
         {/* 2. CLIENTE */}
-        <div className="w-full md:w-64">
+        <div className="w-full md:w-56">
           <Select value={clientFilter} onValueChange={setClientFilter}>
             <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
               <SelectValue placeholder="FILTRAR POR CLIENTE" />
@@ -732,12 +738,31 @@ export default function PropostasServico() {
           </Select>
         </div>
 
-        {/* 3. BUSCA (Lado direito, canto) */}
+        {/* 3. VENDEDOR */}
+        <div className="w-full md:w-56">
+          <Select value={sellerFilter} onValueChange={setSellerFilter}>
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+              <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+              <SelectItem value="all" className="text-xs font-semibold uppercase">
+                TODOS OS VENDEDORES
+              </SelectItem>
+              {sellers.map((s) => (
+                <SelectItem key={s.id} value={s.name} className="text-xs font-semibold uppercase">
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* 4. BUSCA COMPLETA E MULTI-TERMO (Lado direito, canto) */}
         <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
           <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
           <Input
             type="text"
-            placeholder="BUSCAR POR: Nº PROPOSTA, CNPJ, SOLICITANTE, DESCRIÇÃO..."
+            placeholder="BUSCA COMPLETA: PRODUTO, DESCRIÇÃO, TEL, VALOR, SOLICITANTE, OC, NF..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"

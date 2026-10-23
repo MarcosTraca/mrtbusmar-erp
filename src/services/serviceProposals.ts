@@ -183,6 +183,8 @@ export interface ServiceProposalFilterOptions {
   status?: ServiceProposalStatus | 'all'
   commercialStatus?: string
   clientId?: string
+  sellerId?: string
+  sellerName?: string
   search?: string
 }
 
@@ -472,73 +474,137 @@ export async function getServiceProposals(
     internal_comments: parseProposalInternalComments(r.internal_comments),
   }))
 
-  // Busca ampliada multifiltro: número, CNPJ, solicitante, insc estadual, insc municipal, descrição do item e do serviço
+  // Filtro por Vendedor (responsável)
+  if (filters?.sellerName && filters.sellerName !== 'all') {
+    const sName = filters.sellerName.toLowerCase().trim()
+    result = result.filter((prop) => {
+      const resp = (prop.order_responsible || prop.responsible || '').toLowerCase().trim()
+      return resp.includes(sName)
+    })
+  }
+
+  // Busca ampliada e multi-termo:
+  // DESCRIÇÃO, TELEFONE, VALOR, SOLICITANTE DO PEDIDO, OC (ordem de compra), NF (nota fiscal),
+  // E-MAIL, CÓDIGO, PRODUTO, CNPJ, Inscrições e outros campos relevantes.
+  // Vários termos na mesma busca: cada termo separado por espaço deve ser encontrado (lógica AND).
   if (filters?.search && filters.search.trim()) {
-    const qLower = filters.search.trim().toLowerCase()
-    const cleanDigits = qLower.replace(/\D/g, '')
+    const terms = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean)
 
     result = result.filter((prop) => {
       const client = prop.expand?.client
-      // 1. Número da proposta
-      if (prop.number?.toLowerCase().includes(qLower)) return true
+      const items = (prop.items as ProposalItem[]) || []
+
+      // Coleta textual consolidada de todos os campos pesquisáveis da proposta
+      const searchableParts: string[] = []
+
+      // 1. Número da proposta (formatos puro e oficial)
+      if (prop.number) searchableParts.push(prop.number)
       const offNum = formatProposalOfficialNumber(
         prop.number,
         prop.proposal_seq,
         prop.proposal_year,
-      ).toLowerCase()
-      if (offNum.includes(qLower)) return true
+      )
+      searchableParts.push(offNum)
 
-      // 2. CNPJ
+      // 2. Cliente (Nome, Razão Social, Nome Fantasia, CNPJ/CPF, Inscrições)
+      if (client?.name) searchableParts.push(client.name)
+      if (client?.trade_name) searchableParts.push(client.trade_name)
       if (client?.cnpj) {
-        if (client.cnpj.toLowerCase().includes(qLower)) return true
-        if (cleanDigits && client.cnpj.replace(/\D/g, '').includes(cleanDigits)) return true
+        searchableParts.push(client.cnpj)
+        searchableParts.push(client.cnpj.replace(/\D/g, ''))
+      }
+      if (client?.cpf) {
+        searchableParts.push(client.cpf)
+        searchableParts.push(client.cpf.replace(/\D/g, ''))
+      }
+      if (client?.state_registration) {
+        searchableParts.push(client.state_registration)
+        searchableParts.push(client.state_registration.replace(/\D/g, ''))
+      }
+      if (client?.municipal_registration) {
+        searchableParts.push(client.municipal_registration)
+        searchableParts.push(client.municipal_registration.replace(/\D/g, ''))
+      }
+      if (client?.contact_person) searchableParts.push(client.contact_person)
+
+      // 3. Telefone / WhatsApp (cliente, solicitante, terceirizado)
+      if (client?.phone) {
+        searchableParts.push(client.phone)
+        searchableParts.push(client.phone.replace(/\D/g, ''))
+      }
+      if (client?.whatsapp) {
+        searchableParts.push(client.whatsapp)
+        searchableParts.push(client.whatsapp.replace(/\D/g, ''))
+      }
+      if (prop.requester_phone) {
+        searchableParts.push(prop.requester_phone)
+        searchableParts.push(prop.requester_phone.replace(/\D/g, ''))
+      }
+      if (prop.frete_terceirizado_telefone) {
+        searchableParts.push(prop.frete_terceirizado_telefone)
+        searchableParts.push(prop.frete_terceirizado_telefone.replace(/\D/g, ''))
       }
 
-      // 3. Solicitante / Responsável
-      if (prop.order_responsible?.toLowerCase().includes(qLower)) return true
-      if (client?.contact_person?.toLowerCase().includes(qLower)) return true
-      if (client?.name?.toLowerCase().includes(qLower)) return true
-      if (client?.trade_name?.toLowerCase().includes(qLower)) return true
+      // 4. E-mail (cliente, solicitante)
+      if (client?.email) searchableParts.push(client.email)
+      if (client?.purchase_email) searchableParts.push(client.purchase_email)
+      if (client?.finance_email) searchableParts.push(client.finance_email)
+      if (client?.invoice_email) searchableParts.push(client.invoice_email)
+      if (prop.requester_email) searchableParts.push(prop.requester_email)
 
-      // 4. Inscrição Estadual
-      if (client?.state_registration && client.state_registration.toLowerCase().includes(qLower))
-        return true
-      if (
-        cleanDigits &&
-        client?.state_registration &&
-        client.state_registration.replace(/\D/g, '').includes(cleanDigits)
-      )
-        return true
+      // 5. Solicitante do Pedido / Responsável / Vendedor
+      if (prop.requester_name) searchableParts.push(prop.requester_name)
+      if (prop.requester_contact) searchableParts.push(prop.requester_contact)
+      if (prop.order_responsible) searchableParts.push(prop.order_responsible)
+      if (prop.responsible) searchableParts.push(prop.responsible)
 
-      // 5. Inscrição Municipal
-      if (
-        client?.municipal_registration &&
-        client.municipal_registration.toLowerCase().includes(qLower)
-      )
-        return true
-      if (
-        cleanDigits &&
-        client?.municipal_registration &&
-        client.municipal_registration.replace(/\D/g, '').includes(cleanDigits)
-      )
-        return true
+      // 6. OC (Ordem de Compra nº / Pedido do Cliente)
+      if (prop.purchase_order_number) searchableParts.push(prop.purchase_order_number)
 
-      // 6. Descrição do item e descrição do serviço
-      const items = prop.items as ProposalItem[]
+      // 7. NF (Nota Fiscal nº, tipo, observações)
+      if (prop.invoice_number) searchableParts.push(prop.invoice_number)
+      if (prop.invoice_type) searchableParts.push(prop.invoice_type)
+      if (prop.invoice_notes) searchableParts.push(prop.invoice_notes)
+
+      // 8. Valor (total, subtotais e valores unitários formatados e numéricos)
+      if (typeof prop.total === 'number') {
+        searchableParts.push(String(prop.total))
+        searchableParts.push(formatCurrencyBRL(prop.total))
+        searchableParts.push(prop.total.toFixed(2))
+        searchableParts.push(prop.total.toFixed(2).replace('.', ','))
+      }
+
+      // 9. Produtos e Serviços (Nome, Descrição, Código, Quantidade, Valor Unitário, Subtotal)
       if (Array.isArray(items)) {
         for (const it of items) {
-          if (it.name?.toLowerCase().includes(qLower)) return true
-          if (it.description?.toLowerCase().includes(qLower)) return true
+          if (it.name) searchableParts.push(it.name)
+          if (it.description) searchableParts.push(it.description)
+          if (it.code) searchableParts.push(it.code)
+          if (typeof it.unitPrice === 'number') {
+            searchableParts.push(String(it.unitPrice))
+            searchableParts.push(it.unitPrice.toFixed(2).replace('.', ','))
+          }
+          if (typeof it.subtotal === 'number') {
+            searchableParts.push(String(it.subtotal))
+            searchableParts.push(it.subtotal.toFixed(2).replace('.', ','))
+          }
         }
       }
 
-      // 7. Notas, ref OS, etc
-      if (prop.notes?.toLowerCase().includes(qLower)) return true
-      if (prop.ref_order_number?.toLowerCase().includes(qLower)) return true
-      if (prop.purchase_order_number?.toLowerCase().includes(qLower)) return true
-      if (prop.invoice_number?.toLowerCase().includes(qLower)) return true
+      // 10. Outros campos relevantes (Notas gerais, Ref OS, Frete, Status, etc)
+      if (prop.notes) searchableParts.push(prop.notes)
+      if (prop.ref_order_number) searchableParts.push(prop.ref_order_number)
+      if (prop.frete) searchableParts.push(prop.frete)
+      if (prop.frete_terceirizado_nome) searchableParts.push(prop.frete_terceirizado_nome)
+      if (prop.frete_terceirizado_placa) searchableParts.push(prop.frete_terceirizado_placa)
+      if (prop.commercial_status) searchableParts.push(prop.commercial_status)
+      if (prop.service_type) searchableParts.push(prop.service_type)
+      if (prop.payment_term) searchableParts.push(prop.payment_term)
 
-      return false
+      const fullHaystack = searchableParts.join(' ').toLowerCase()
+
+      // Todos os termos digitados devem estar presentes na haystack (lógica AND)
+      return terms.every((t) => fullHaystack.includes(t))
     })
   }
 

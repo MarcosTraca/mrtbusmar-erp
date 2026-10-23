@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T15:58:56.744Z",
+  "generatedAt": "2026-10-23T16:25:02.323Z",
   "collections": [
     {
       "name": "users",
@@ -5081,6 +5081,61 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "proposal_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "proposal_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "service_proposals"
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "detalhe",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_prop_hist_proposal ON proposal_history (proposal_id, created DESC)"
+      ]
     }
   ]
 }
