@@ -976,16 +976,20 @@ export default function PropostasServico() {
                     {/* 2. Cliente */}
                     <td className="py-4 px-4">
                       {prop.expand?.client ? (
-                        <Link
-                          to={`/clientes/${prop.expand.client.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5 uppercase"
-                        >
-                          <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate max-w-[240px] uppercase">
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            to={`/clientes/${prop.expand.client.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                            title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
+                            aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
+                          >
+                            <Building className="h-3.5 w-3.5" />
+                          </Link>
+                          <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
                             {prop.expand.client.name.toUpperCase()}
                           </span>
-                        </Link>
+                        </div>
                       ) : (
                         <span className="font-medium text-xs text-[#6E7A68] uppercase">
                           CLIENTE NÃO INFORMADO
