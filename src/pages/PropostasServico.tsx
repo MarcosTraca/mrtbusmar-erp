@@ -120,8 +120,9 @@ export default function PropostasServico() {
   // Filtros
   const [statusFilter, setStatusFilter] = useState<ServiceProposalStatus | 'all'>('all')
   const [commercialFilter, setCommercialFilter] = useState<string>('all')
-  const [clientFilter, setClientFilter] = useState<string>('all')
   const [sellerFilter, setSellerFilter] = useState<string>('all')
+  const [startDateFilter, setStartDateFilter] = useState<string>('')
+  const [endDateFilter, setEndDateFilter] = useState<string>('')
   const [search, setSearch] = useState('')
 
   // Impressão rápida pela listagem
@@ -216,8 +217,9 @@ export default function PropostasServico() {
         getServiceProposals({
           status: statusFilter,
           commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
-          clientId: clientFilter !== 'all' ? clientFilter : undefined,
           sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
+          startDate: startDateFilter || undefined,
+          endDate: endDateFilter || undefined,
           search,
         }),
         getClients(),
@@ -250,7 +252,7 @@ export default function PropostasServico() {
         setSelectedManagerOrAdminEmail(list[0].email)
       }
     })
-  }, [statusFilter, commercialFilter, clientFilter, sellerFilter])
+  }, [statusFilter, commercialFilter, sellerFilter, startDateFilter, endDateFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -682,100 +684,161 @@ export default function PropostasServico() {
         )}
       </div>
 
-      {/* Barra de Filtros: 3 filtros na ordem (1) STATUS COMERCIAIS, (2) CLIENTE, (3) BUSCA no lado direito */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        {/* 1. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
-        <div className="w-full md:w-60">
-          <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
-              <SelectValue placeholder="STATUS COMERCIAL" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="all" className="text-xs font-semibold uppercase">
-                TODOS OS STATUS COMERCIAIS
-              </SelectItem>
-              <SelectItem value="Em Digitação" className="text-xs font-semibold uppercase">
-                EM DIGITAÇÃO
-              </SelectItem>
-              <SelectItem value="Enviada" className="text-xs font-semibold uppercase">
-                ENVIADA
-              </SelectItem>
-              <SelectItem value="Lida" className="text-xs font-semibold uppercase">
-                LIDA
-              </SelectItem>
-              <SelectItem value="Aprovada" className="text-xs font-semibold uppercase">
-                APROVADA
-              </SelectItem>
-              <SelectItem value="Não Aprovada" className="text-xs font-semibold uppercase">
-                NÃO APROVADA
-              </SelectItem>
-              <SelectItem value="Vencida" className="text-xs font-semibold uppercase">
-                VENCIDA
-              </SelectItem>
-              <SelectItem value="Cancelada" className="text-xs font-semibold uppercase">
-                CANCELADA
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* 2. CLIENTE */}
-        <div className="w-full md:w-56">
-          <Select value={clientFilter} onValueChange={setClientFilter}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
-              <SelectValue placeholder="FILTRAR POR CLIENTE" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-              <SelectItem value="all" className="text-xs font-semibold uppercase">
-                TODOS OS CLIENTES
-              </SelectItem>
-              {clients.map((c) => (
-                <SelectItem key={c.id} value={c.id} className="text-xs font-semibold uppercase">
-                  {c.name}
+      {/* Barra de Filtros: STATUS COMERCIAIS, VENDEDOR, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
+      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          {/* 1. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
+          <div className="w-full lg:w-56 shrink-0">
+            <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
+              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
+                <SelectValue placeholder="STATUS COMERCIAL" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6]">
+                <SelectItem value="all" className="text-xs font-semibold uppercase">
+                  TODOS OS STATUS COMERCIAIS
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* 3. VENDEDOR */}
-        <div className="w-full md:w-56">
-          <Select value={sellerFilter} onValueChange={setSellerFilter}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
-              <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-              <SelectItem value="all" className="text-xs font-semibold uppercase">
-                TODOS OS VENDEDORES
-              </SelectItem>
-              {sellers.map((s) => (
-                <SelectItem key={s.id} value={s.name} className="text-xs font-semibold uppercase">
-                  {s.name.toUpperCase()}
+                <SelectItem value="Em Digitação" className="text-xs font-semibold uppercase">
+                  EM DIGITAÇÃO
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                <SelectItem value="Enviada" className="text-xs font-semibold uppercase">
+                  ENVIADA
+                </SelectItem>
+                <SelectItem value="Lida" className="text-xs font-semibold uppercase">
+                  LIDA
+                </SelectItem>
+                <SelectItem value="Aprovada" className="text-xs font-semibold uppercase">
+                  APROVADA
+                </SelectItem>
+                <SelectItem value="Não Aprovada" className="text-xs font-semibold uppercase">
+                  NÃO APROVADA
+                </SelectItem>
+                <SelectItem value="Vencida" className="text-xs font-semibold uppercase">
+                  VENCIDA
+                </SelectItem>
+                <SelectItem value="Cancelada" className="text-xs font-semibold uppercase">
+                  CANCELADA
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 2. VENDEDOR */}
+          <div className="w-full lg:w-56 shrink-0">
+            <Select value={sellerFilter} onValueChange={setSellerFilter}>
+              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+                <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+                <SelectItem value="all" className="text-xs font-semibold uppercase">
+                  TODOS OS VENDEDORES
+                </SelectItem>
+                {sellers.map((s) => (
+                  <SelectItem key={s.id} value={s.name} className="text-xs font-semibold uppercase">
+                    {s.name.toUpperCase()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 3. FILTRO POR DATA E PERÍODO */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#F8FAF7] p-1.5 rounded-xl border border-[#DCE8D6]">
+            <div className="flex items-center gap-1 px-1.5 text-[#3F6B37] shrink-0">
+              <Calendar className="h-4 w-4" />
+              <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
+                PERÍODO:
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">DE</span>
+              <Input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => setStartDateFilter(e.target.value)}
+                title="DATA INICIAL DO PERÍODO"
+                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">ATÉ</span>
+              <Input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => setEndDateFilter(e.target.value)}
+                title="DATA FINAL DO PERÍODO"
+                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+              />
+            </div>
+
+            {(startDateFilter || endDateFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDateFilter('')
+                  setEndDateFilter('')
+                }}
+                className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors uppercase flex items-center gap-1 shrink-0"
+                title="LIMPAR PERÍODO DE DATAS"
+              >
+                <X className="h-3 w-3" />
+                LIMPAR
+              </button>
+            )}
+          </div>
+
+          {/* 4. BUSCA COMPLETA E MULTI-TERMO (Lado direito) */}
+          <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
+            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+            <Input
+              type="text"
+              placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+              >
+                LIMPAR
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* 4. BUSCA COMPLETA E MULTI-TERMO (Lado direito, canto) */}
-        <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
-          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
-          <Input
-            type="text"
-            placeholder="BUSCA COMPLETA: PRODUTO, DESCRIÇÃO, TEL, VALOR, SOLICITANTE, OC, NF..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
-          />
-          {search && (
+        {/* Indicador de Filtro de Período Ativo */}
+        {(startDateFilter || endDateFilter) && (
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EDF4E9] rounded-xl border border-[#8FB887]/40 text-[11px] text-[#3F6B37]">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                FILTRO POR DATA ATIVO:{' '}
+                <strong>
+                  {startDateFilter && endDateFilter
+                    ? `${formatDate2Digits(startDateFilter)} ATÉ ${formatDate2Digits(endDateFilter)}`
+                    : startDateFilter
+                      ? `A PARTIR DE ${formatDate2Digits(startDateFilter)}`
+                      : `ATÉ ${formatDate2Digits(endDateFilter)}`}
+                </strong>
+                {proposals.length > 0 && ` (${proposals.length} PROPOSTA(S) ENCONTRADA(S))`}
+              </span>
+            </div>
             <button
-              onClick={() => setSearch('')}
-              className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+              type="button"
+              onClick={() => {
+                setStartDateFilter('')
+                setEndDateFilter('')
+              }}
+              className="text-[10px] font-bold text-[#3F6B37] hover:underline uppercase"
             >
-              LIMPAR
+              REMOVER FILTRO DE DATA
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Lista / Tabela */}

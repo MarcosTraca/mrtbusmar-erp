@@ -103,6 +103,9 @@ export interface ValueCompositionData {
 }
 
 export interface ServiceProposalModel extends RecordModel {
+  id: string
+  created: string
+  updated: string
   number: string
   client: string
   status: ServiceProposalStatus
@@ -186,6 +189,8 @@ export interface ServiceProposalFilterOptions {
   sellerId?: string
   sellerName?: string
   search?: string
+  startDate?: string
+  endDate?: string
 }
 
 export function parseProposalItems(items: any): ProposalItem[] {
@@ -473,6 +478,23 @@ export async function getServiceProposals(
     attachments_data: parseProposalAttachments(r.attachments_data),
     internal_comments: parseProposalInternalComments(r.internal_comments),
   }))
+
+  // Filtro por Data e Período (data de emissão / criação)
+  // Suporta: período completo (startDate e endDate), apenas startDate (a partir de) ou apenas endDate (até)
+  if (filters?.startDate || filters?.endDate) {
+    const startStr = filters.startDate ? filters.startDate.trim() : ''
+    const endStr = filters.endDate ? filters.endDate.trim() : ''
+
+    result = result.filter((prop) => {
+      const rawDate = prop.issue_date || (prop as any).created
+      if (!rawDate) return false
+      // Normaliza para YYYY-MM-DD
+      const propDateStr = String(rawDate).slice(0, 10)
+      if (startStr && propDateStr < startStr) return false
+      if (endStr && propDateStr > endStr) return false
+      return true
+    })
+  }
 
   // Filtro por Vendedor (responsável)
   if (filters?.sellerName && filters.sellerName !== 'all') {
