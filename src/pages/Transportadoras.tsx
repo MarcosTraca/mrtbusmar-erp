@@ -68,9 +68,6 @@ export default function Transportadoras() {
     bairro: '',
     cidade: '',
     estado: '',
-    numero_coleta: '',
-    data_pedido_coleta: '',
-    nome_atendente: '',
     telefone: '',
     email: '',
     observacoes: '',
@@ -122,9 +119,6 @@ export default function Transportadoras() {
       bairro: '',
       cidade: '',
       estado: '',
-      numero_coleta: '',
-      data_pedido_coleta: '',
-      nome_atendente: '',
       telefone: '',
       email: '',
       observacoes: '',
@@ -155,9 +149,6 @@ export default function Transportadoras() {
       bairro: item.bairro || '',
       cidade: item.cidade || '',
       estado: item.estado || '',
-      numero_coleta: item.numero_coleta || '',
-      data_pedido_coleta: item.data_pedido_coleta || '',
-      nome_atendente: item.nome_atendente || '',
       telefone: item.telefone || '',
       email: item.email || '',
       observacoes: item.observacoes || '',
@@ -315,9 +306,6 @@ export default function Transportadoras() {
         bairro: (formData.bairro || '').trim().toUpperCase(),
         cidade: (formData.cidade || '').trim().toUpperCase(),
         estado: (formData.estado || '').trim().toUpperCase(),
-        numero_coleta: (formData.numero_coleta || '').trim().toUpperCase(),
-        data_pedido_coleta: formData.data_pedido_coleta || '',
-        nome_atendente: (formData.nome_atendente || '').trim().toUpperCase(),
         telefone: formData.telefone ? formatPhone(formData.telefone) : '',
         email: (formData.email || '').trim().toUpperCase(),
         observacoes: (formData.observacoes || '').trim().toUpperCase(),
@@ -425,7 +413,6 @@ export default function Transportadoras() {
                 <th className="py-3 px-4">TRANSPORTE / RAZÃO SOCIAL</th>
                 <th className="py-3 px-4">PLACA</th>
                 <th className="py-3 px-4">CPF / CNPJ</th>
-                <th className="py-3 px-4">COLETA / ATENDENTE</th>
                 <th className="py-3 px-4">CONTATO</th>
                 <th className="py-3 px-4 text-center">STATUS</th>
                 <th className="py-3 px-4 text-right">AÇÕES</th>
@@ -434,7 +421,7 @@ export default function Transportadoras() {
             <tbody className="divide-y divide-[#F0F5EE]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#6E7A68] uppercase">
+                  <td colSpan={6} className="py-12 text-center text-[#6E7A68] uppercase">
                     <div className="flex items-center justify-center gap-2 text-xs">
                       <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
                       CARREGANDO TRANSPORTADORAS...
@@ -443,7 +430,7 @@ export default function Transportadoras() {
                 </tr>
               ) : transportadoras.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#6E7A68] uppercase">
+                  <td colSpan={6} className="py-12 text-center text-[#6E7A68] uppercase">
                     <p className="text-sm font-medium text-[#22301E]">
                       NENHUMA TRANSPORTADORA ENCONTRADA
                     </p>
@@ -493,29 +480,6 @@ export default function Transportadoras() {
                       {item.cnpj || item.cpf || (
                         <span className="text-[#A2ADA0] italic text-[11px]">—</span>
                       )}
-                    </td>
-
-                    <td className="py-3 px-4 text-[#556350]">
-                      <div className="space-y-0.5 text-[11px]">
-                        {item.numero_coleta && (
-                          <div className="font-mono font-bold text-[#22301E]">
-                            COLETA: #{item.numero_coleta}
-                          </div>
-                        )}
-                        {item.nome_atendente && (
-                          <div className="text-[#6E7A68]">ATENDENTE: {item.nome_atendente}</div>
-                        )}
-                        {item.data_pedido_coleta && (
-                          <div className="text-[10px] text-[#8FA38A] font-mono">
-                            PEDIDO: {item.data_pedido_coleta}
-                          </div>
-                        )}
-                        {!item.numero_coleta &&
-                          !item.nome_atendente &&
-                          !item.data_pedido_coleta && (
-                            <span className="text-[#A2ADA0] italic text-[11px]">—</span>
-                          )}
-                      </div>
                     </td>
 
                     <td className="py-3 px-4 text-[#556350]">
@@ -782,70 +746,6 @@ export default function Transportadoras() {
                     }
                     className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
                   />
-                </div>
-              </div>
-
-              {/* BLOCO DE COLETA E ATENDIMENTO */}
-              <div className="p-3 bg-white rounded-2xl border border-[#DCE8D6] space-y-3">
-                <span className="text-xs font-bold text-[#22301E] uppercase block border-b border-[#EDF4E9] pb-1.5">
-                  DADOS DO PEDIDO DE COLETA & ATENDIMENTO
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <Label
-                      htmlFor="transp-num-coleta"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      Nº COLETA
-                    </Label>
-                    <Input
-                      id="transp-num-coleta"
-                      type="text"
-                      placeholder="EX: COL-2025-098"
-                      value={formData.numero_coleta || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, numero_coleta: e.target.value.toUpperCase() })
-                      }
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase font-mono"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label
-                      htmlFor="transp-data-coleta"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      DATA PEDIDO DA COLETA
-                    </Label>
-                    <Input
-                      id="transp-data-coleta"
-                      type="date"
-                      value={formData.data_pedido_coleta || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, data_pedido_coleta: e.target.value })
-                      }
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label
-                      htmlFor="transp-atendente"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      NOME ATENDENTE
-                    </Label>
-                    <Input
-                      id="transp-atendente"
-                      type="text"
-                      placeholder="EX: MARIANA / CARLOS"
-                      value={formData.nome_atendente || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, nome_atendente: e.target.value.toUpperCase() })
-                      }
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                    />
-                  </div>
                 </div>
               </div>
 

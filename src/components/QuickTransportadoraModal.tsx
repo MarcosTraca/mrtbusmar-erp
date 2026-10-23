@@ -57,9 +57,6 @@ export function QuickTransportadoraModal({
   const [logradouro, setLogradouro] = useState('')
   const [cidade, setCidade] = useState('')
   const [estado, setEstado] = useState('')
-  const [numeroColeta, setNumeroColeta] = useState('')
-  const [dataPedidoColeta, setDataPedidoColeta] = useState('')
-  const [nomeAtendente, setNomeAtendente] = useState('')
   const [telefone, setTelefone] = useState('')
   const [searchingCep, setSearchingCep] = useState(false)
   const [searchingCnpj, setSearchingCnpj] = useState(false)
@@ -76,9 +73,6 @@ export function QuickTransportadoraModal({
       setLogradouro('')
       setCidade('')
       setEstado('')
-      setNumeroColeta('')
-      setDataPedidoColeta('')
-      setNomeAtendente('')
       setTelefone('')
       setErrors({})
     }
@@ -176,9 +170,6 @@ export function QuickTransportadoraModal({
         logradouro: logradouro.trim().toUpperCase(),
         cidade: cidade.trim().toUpperCase(),
         estado: estado.trim().toUpperCase(),
-        numero_coleta: numeroColeta.trim().toUpperCase(),
-        data_pedido_coleta: dataPedidoColeta,
-        nome_atendente: nomeAtendente.trim().toUpperCase(),
         telefone: telefone ? formatPhone(telefone) : '',
         ativo: true,
       })
@@ -345,45 +336,6 @@ export function QuickTransportadoraModal({
                   onChange={(e) => setTelefone(formatPhone(e.target.value))}
                   maxLength={15}
                   className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            {/* DADOS DA COLETA E ATENDENTE */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
-                  Nº COLETA
-                </Label>
-                <Input
-                  type="text"
-                  placeholder="COL-01"
-                  value={numeroColeta}
-                  onChange={(e) => setNumeroColeta(e.target.value.toUpperCase())}
-                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
-                  DATA PEDIDO
-                </Label>
-                <Input
-                  type="date"
-                  value={dataPedidoColeta}
-                  onChange={(e) => setDataPedidoColeta(e.target.value)}
-                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
-                  ATENDENTE
-                </Label>
-                <Input
-                  type="text"
-                  placeholder="NOME"
-                  value={nomeAtendente}
-                  onChange={(e) => setNomeAtendente(e.target.value.toUpperCase())}
-                  className="h-9 rounded-xl border-[#DCE8D6] text-xs uppercase"
                 />
               </div>
             </div>
