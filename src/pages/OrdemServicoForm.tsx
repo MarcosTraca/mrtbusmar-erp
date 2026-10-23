@@ -64,7 +64,6 @@ import {
   downloadOrderAttachment,
   OrderAttachmentCategory,
   OrderAttachmentItem,
-  syncOrderToLinkedProposal,
 } from '@/services/serviceOrders'
 import { generateReceivablesFromServiceOrder } from '@/services/finance'
 import { getClients, ClientModel } from '@/services/clients'
@@ -81,7 +80,7 @@ import {
   calculateDueDatePreviews,
 } from '@/services/paymentMethods'
 import { getSellers, SellerModel } from '@/services/sellers'
-import { INVOICE_TYPES } from '@/services/serviceProposals'
+import { INVOICE_TYPES, syncOrderToLinkedProposal } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
