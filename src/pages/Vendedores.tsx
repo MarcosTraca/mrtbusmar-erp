@@ -29,6 +29,7 @@ import {
   FileSpreadsheet,
   Printer,
   Calendar,
+  AlertCircle,
   AlertTriangle,
   Briefcase,
   DollarSign,
