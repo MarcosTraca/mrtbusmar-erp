@@ -676,76 +676,80 @@ export default function PropostasServico() {
         )}
       </div>
 
-      {/* Barra de Filtros */}
+      {/* Barra de Filtros: 3 filtros na ordem (1) STATUS COMERCIAIS, (2) CLIENTE, (3) BUSCA no lado direito */}
       <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
-          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
-          <Input
-            type="text"
-            placeholder="Buscar por: nº proposta, CNPJ, solicitante, insc. estadual/municipal, descrição do item ou serviço..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent"
-          />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              className="text-xs text-[#6E7A68] hover:text-[#22301E]"
-            >
-              Limpar
-            </button>
-          )}
-        </div>
-
-        <div className="w-full md:w-44">
+        {/* 1. STATUS COMERCIAIS (Canônico: EM DIGITAÇÃO, ENVIADA, LIDA, APROVADA, NÃO APROVADA, VENCIDA, CANCELADA) */}
+        <div className="w-full md:w-60">
           <Select value={commercialFilter} onValueChange={(v: any) => setCommercialFilter(v)}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-              <SelectValue placeholder="Status Comercial" />
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
+              <SelectValue placeholder="STATUS COMERCIAL" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="all">Todos os Status Comerciais</SelectItem>
-              {commercialStatuses.map((cs) => {
-                return (
-                  <SelectItem key={cs.id} value={cs.name}>
-                    {cs.name}
-                  </SelectItem>
-                )
-              })}
+              <SelectItem value="all" className="text-xs font-semibold uppercase">
+                TODOS OS STATUS COMERCIAIS
+              </SelectItem>
+              <SelectItem value="Em Digitação" className="text-xs font-semibold uppercase">
+                EM DIGITAÇÃO
+              </SelectItem>
+              <SelectItem value="Enviada" className="text-xs font-semibold uppercase">
+                ENVIADA
+              </SelectItem>
+              <SelectItem value="Lida" className="text-xs font-semibold uppercase">
+                LIDA
+              </SelectItem>
+              <SelectItem value="Aprovada" className="text-xs font-semibold uppercase">
+                APROVADA
+              </SelectItem>
+              <SelectItem value="Não Aprovada" className="text-xs font-semibold uppercase">
+                NÃO APROVADA
+              </SelectItem>
+              <SelectItem value="Vencida" className="text-xs font-semibold uppercase">
+                VENCIDA
+              </SelectItem>
+              <SelectItem value="Cancelada" className="text-xs font-semibold uppercase">
+                CANCELADA
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
 
-        <div className="w-full md:w-40">
-          <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-              <SelectValue placeholder="Status do Sistema" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="all">Todos os Status</SelectItem>
-              <SelectItem value="rascunho">Em Digitação</SelectItem>
-              <SelectItem value="enviada">Enviada</SelectItem>
-              <SelectItem value="aceita">Aprovada</SelectItem>
-              <SelectItem value="recusada">Não Aprovada</SelectItem>
-              <SelectItem value="vencida">Vencida</SelectItem>
-              <SelectItem value="cancelada">Cancelada</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-full md:w-56">
+        {/* 2. CLIENTE */}
+        <div className="w-full md:w-64">
           <Select value={clientFilter} onValueChange={setClientFilter}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs truncate">
-              <SelectValue placeholder="Filtrar por cliente" />
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+              <SelectValue placeholder="FILTRAR POR CLIENTE" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-              <SelectItem value="all">Todos os clientes</SelectItem>
+              <SelectItem value="all" className="text-xs font-semibold uppercase">
+                TODOS OS CLIENTES
+              </SelectItem>
               {clients.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <SelectItem key={c.id} value={c.id} className="text-xs font-semibold uppercase">
                   {c.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        {/* 3. BUSCA (Lado direito, canto) */}
+        <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
+          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+          <Input
+            type="text"
+            placeholder="BUSCAR POR: Nº PROPOSTA, CNPJ, SOLICITANTE, DESCRIÇÃO..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+            >
+              LIMPAR
+            </button>
+          )}
         </div>
       </div>
 

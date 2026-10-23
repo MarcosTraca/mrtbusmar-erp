@@ -312,7 +312,7 @@ export function QuickTransportadoraModal({
                   htmlFor="quick-transp-placa"
                   className="text-xs font-semibold text-[#22301E] uppercase"
                 >
-                  PLACA DO VEÍCULO (OPCIONAL)
+                  PLACA DO VEÍCULO *
                 </Label>
                 <Input
                   id="quick-transp-placa"

@@ -233,7 +233,7 @@ export default function Transportadoras() {
       if (res) {
         setFormData((prev) => ({
           ...prev,
-          nome: (res.razaoSocial || res.nomeFantasia || prev.nome || '').toUpperCase(),
+          nome: (res.razao_social || res.nome_fantasia || prev.nome || '').toUpperCase(),
           telefone: res.telefone ? formatPhone(res.telefone) : prev.telefone,
           email: (res.email || prev.email || '').toUpperCase(),
           cep: res.cep ? formatCep(res.cep) : prev.cep,
@@ -247,7 +247,7 @@ export default function Transportadoras() {
         setDocumentValue(formatCnpj(rawCnpj))
         toast({
           title: 'CNPJ ENCONTRADO',
-          description: `${(res.razaoSocial || 'EMPRESA').toUpperCase()} PREENCHIDO COM SUCESSO.`,
+          description: `${(res.razao_social || 'EMPRESA').toUpperCase()} PREENCHIDO COM SUCESSO.`,
         })
       } else {
         toast({
@@ -270,9 +270,10 @@ export default function Transportadoras() {
 
   const validate = () => {
     const errs: { [key: string]: string } = {}
-    // Regra Conjunto 3: Transporte / Razão Social, Placa e CPF/CNPJ deixam de ser obrigatórios!
     const cleanPlaca = (formData.placa || '').replace(/[^a-zA-Z0-9]/g, '')
-    if (cleanPlaca && cleanPlaca.length < 7) {
+    if (!cleanPlaca) {
+      errs.placa = 'PLACA DO VEÍCULO É OBRIGATÓRIA.'
+    } else if (cleanPlaca.length < 7) {
       errs.placa = 'PLACA DEVE TER 7 CARACTERES (EX: ABC-1234 OU ABC1D23).'
     }
 
@@ -600,8 +601,7 @@ export default function Transportadoras() {
                 {editingItem ? 'EDITAR TRANSPORTADORA' : 'CADASTRAR TRANSPORTADORA'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-                TRANSPORTE / RAZÃO SOCIAL, PLACA E DOCUMENTO SÃO OPCIONAIS. UTILIZE A BUSCA
-                AUTOMÁTICA POR CNPJ E CEP.
+                PREENCHA OS DADOS DA TRANSPORTADORA. UTILIZE A BUSCA AUTOMÁTICA POR CNPJ E CEP.
               </DialogDescription>
             </DialogHeader>
 
@@ -715,18 +715,19 @@ export default function Transportadoras() {
                 />
               </div>
 
-              {/* PLACA DO VEÍCULO (OPCIONAL) */}
+              {/* PLACA DO VEÍCULO */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label
                     htmlFor="transp-placa"
                     className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    PLACA DO VEÍCULO (OPCIONAL)
+                    PLACA DO VEÍCULO *
                   </Label>
                   <Input
                     id="transp-placa"
                     type="text"
+                    required
                     placeholder="ABC-1234 / ABC1D23"
                     value={formData.placa || ''}
                     onChange={(e) =>
