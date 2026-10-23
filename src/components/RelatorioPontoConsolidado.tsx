@@ -114,25 +114,27 @@ export function RelatorioPontoConsolidado({
                   className="grid grid-cols-12 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase w-full report-group-block print:hidden"
                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                 >
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-gray-500 uppercase text-[9px] font-bold block">
                       COLABORADOR
                     </span>
-                    <strong className="block truncate">{collaborator.name.toUpperCase()}</strong>
+                    <strong className="block break-words uppercase">
+                      {collaborator.name.toUpperCase()}
+                    </strong>
                   </div>
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-gray-500 uppercase text-[9px] font-bold block">
                       CARGO
                     </span>
-                    <span className="block truncate">
+                    <span className="block break-words uppercase">
                       {(collaborator.role || 'GERAL').toUpperCase()}
                     </span>
                   </div>
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-gray-500 uppercase text-[9px] font-bold block">
                       DEPARTAMENTO
                     </span>
-                    <span className="block truncate">
+                    <span className="block break-words uppercase">
                       {(collaborator.expand?.department?.name || 'GERAL').toUpperCase()}
                     </span>
                   </div>
@@ -147,12 +149,16 @@ export function RelatorioPontoConsolidado({
                 </div>
 
                 {/* Strip / linha interna de identificação do colaborador DENTRO do cartão de ponto (visível em tela e na folha impressa) */}
-                <div className="w-full bg-gray-100 border border-gray-400 px-2.5 py-1.5 mb-1.5 text-[9.5px] font-bold uppercase tracking-wide text-gray-900 rounded-sm">
-                  <span>COLABORADOR: {collaborator.name.toUpperCase()}</span>
-                  <span className="mx-2 text-gray-400">•</span>
-                  <span>CARGO: {(collaborator.role || 'GERAL').toUpperCase()}</span>
-                  <span className="mx-2 text-gray-400">•</span>
-                  <span>
+                <div className="w-full bg-gray-100 border border-gray-400 px-2.5 py-1.5 mb-1.5 text-[9.5px] font-bold uppercase tracking-wide text-gray-900 rounded-sm flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="break-words">
+                    COLABORADOR: {collaborator.name.toUpperCase()}
+                  </span>
+                  <span className="text-gray-400 hidden sm:inline">•</span>
+                  <span className="break-words">
+                    CARGO: {(collaborator.role || 'GERAL').toUpperCase()}
+                  </span>
+                  <span className="text-gray-400 hidden sm:inline">•</span>
+                  <span className="break-words">
                     COMPETÊNCIA: {monthLabel.toUpperCase()} / {year}
                   </span>
                 </div>

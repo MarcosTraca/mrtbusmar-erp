@@ -82,27 +82,29 @@ export function FichaColaboradorImpressao({
                   1. DADOS PESSOAIS & CONTRATUAIS
                 </h3>
                 <div className="grid grid-cols-12 gap-2 w-full max-w-full">
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-[10px] text-gray-500 uppercase block font-semibold">
                       NOME COMPLETO:
                     </span>
-                    <span className="font-bold text-gray-900 uppercase truncate block">
-                      {collaborator.name}
+                    <span className="font-bold text-gray-900 uppercase break-words block">
+                      {(collaborator.name || '').toUpperCase()}
                     </span>
                   </div>
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-[10px] text-gray-500 uppercase block font-semibold">
                       CARGO / FUNÇÃO:
                     </span>
-                    <span className="text-gray-900 uppercase truncate block">
-                      {collaborator.role || '-'}
+                    <span className="text-gray-900 uppercase break-words block">
+                      {(collaborator.role || '-').toUpperCase()}
                     </span>
                   </div>
-                  <div className="col-span-6 sm:col-span-3">
+                  <div className="col-span-6 sm:col-span-3 min-w-0">
                     <span className="text-[10px] text-gray-500 uppercase block font-semibold">
                       DEPARTAMENTO:
                     </span>
-                    <span className="text-gray-900 uppercase truncate block">{deptName}</span>
+                    <span className="text-gray-900 uppercase break-words block">
+                      {deptName.toUpperCase()}
+                    </span>
                   </div>
                   <div className="col-span-6 sm:col-span-3">
                     <span className="text-[10px] text-gray-500 uppercase block font-semibold">

@@ -327,47 +327,51 @@ export function HoleriteVisual({
 
       {/* Dados do Empregado */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 py-1.5 border-b border-gray-200 text-[9.5px]">
-        <div>
+        <div className="min-w-0 min-w-[35mm] col-span-2 sm:col-span-1">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">COLABORADOR</span>
-          <strong className="text-gray-900 truncate block">{collaborator.name}</strong>
+          <strong className="text-gray-900 uppercase break-words block leading-snug">
+            {(collaborator.name || '').toUpperCase()}
+          </strong>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CARGO / FUNÇÃO</span>
-          <span className="truncate block uppercase">
+          <span className="break-words block uppercase leading-snug">
             {(collaborator.role || 'NÃO ESPECIFICADO').toUpperCase()}
           </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CPF</span>
-          <span className="font-mono">{collaborator.cpf ? formatCpf(collaborator.cpf) : '-'}</span>
+          <span className="font-mono uppercase">
+            {collaborator.cpf ? formatCpf(collaborator.cpf) : '-'}
+          </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CTPS / SÉRIE</span>
           <span className="uppercase">{collaborator.ctps_number || 'ESOCIAL'}</span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">DEPARTAMENTO</span>
-          <span className="uppercase">
+          <span className="uppercase break-words">
             {(collaborator.expand?.department?.name || 'GERAL').toUpperCase()}
           </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">ADMISSÃO</span>
-          <span>
+          <span className="font-mono uppercase">
             {collaborator.admission_date
               ? new Date(collaborator.admission_date).toLocaleDateString('pt-BR')
               : '-'}
           </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CATEGORIA</span>
-          <span className="truncate block font-semibold uppercase">
+          <span className="break-words block font-semibold uppercase leading-snug">
             {(collaborator.category_name || 'INDUSTRIAL CLT').toUpperCase()}
           </span>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CARGA HORÁRIA</span>
-          <span className="truncate block font-semibold">
+          <span className="break-words block font-semibold uppercase leading-snug">
             {calculation.weeklyHours}H SEM / {calculation.monthlyHours}H MÊS
           </span>
         </div>

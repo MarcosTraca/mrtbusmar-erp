@@ -1970,18 +1970,22 @@ export default function Vendedores() {
                       <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
                         {collab.name.charAt(0).toUpperCase()}
                       </div>
-                      <div className="min-w-0 flex-1 shrink-0">
-                        <h3 className="font-bold text-sm text-[#22301E] uppercase whitespace-normal break-words">
-                          {formatFirstAndLastName(collab.name || '')}
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-sm text-[#22301E] uppercase whitespace-normal break-words leading-snug">
+                          {(
+                            formatFirstAndLastName(collab.name || '') ||
+                            collab.name ||
+                            ''
+                          ).toUpperCase()}
                         </h3>
                         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase shrink-0">
                             <Building2 className="h-2.5 w-2.5" />
-                            <span className="truncate max-w-[120px]">{deptName}</span>
+                            <span className="break-words uppercase">{deptName.toUpperCase()}</span>
                           </span>
                           {collab.role && (
-                            <span className="text-[11px] text-[#6E7A68] truncate max-w-[140px] font-medium uppercase">
-                              · {collab.role}
+                            <span className="text-[11px] text-[#6E7A68] font-medium uppercase break-words">
+                              · {collab.role.toUpperCase()}
                             </span>
                           )}
                         </div>
@@ -2284,33 +2288,27 @@ export default function Vendedores() {
           <DialogHeader className="pb-3 border-b border-[#EDF4E9] print:hidden">
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
               {/* Bloco de Identificação: Nome SEMPRE na horizontal no topo e badges abaixo */}
-              <div className="min-w-0 flex-1 sm:min-w-[320px] w-full sm:w-auto">
-                {/* Nome horizontal: SEMPRE em linha única, sem quebra vertical, com scroll horizontal se muito longo */}
-                <div className="w-full min-w-full overflow-x-auto scrollbar-none py-0.5">
+              <div className="min-w-0 flex-1 w-full sm:w-auto">
+                {/* Nome horizontal: quebra POR PALAVRA (nome + sobrenome), sem quebra letra por letra, ocupando toda a linha superior */}
+                <div className="w-full min-w-0 py-0.5">
                   <DialogTitle
-                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold whitespace-nowrap tracking-tight block w-max"
-                    style={{ whiteSpace: 'nowrap', wordBreak: 'keep-all', overflowWrap: 'normal' }}
+                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold tracking-tight block break-words whitespace-normal leading-tight"
                     title={(name || editingCollaborator?.name || '').toUpperCase()}
                   >
-                    {formatFirstAndLastName(name || editingCollaborator?.name || '') ||
-                      (name
-                        ? name.toUpperCase()
-                        : editingCollaborator
-                          ? editingCollaborator.name.toUpperCase()
-                          : 'NOVO COLABORADOR')}
+                    {(
+                      formatFirstAndLastName(name || editingCollaborator?.name || '') ||
+                      name ||
+                      editingCollaborator?.name ||
+                      'NOVO COLABORADOR'
+                    ).toUpperCase()}
                   </DialogTitle>
                 </div>
 
-                {/* Subtítulo: Nome completo quando disponível e diferente do exibido */}
+                {/* Subtítulo: Nome completo quando disponível */}
                 {(name || editingCollaborator?.name) && (
-                  <div className="w-full min-w-full overflow-x-auto scrollbar-none">
+                  <div className="w-full min-w-0">
                     <p
-                      className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 whitespace-nowrap block w-max"
-                      style={{
-                        whiteSpace: 'nowrap',
-                        wordBreak: 'keep-all',
-                        overflowWrap: 'normal',
-                      }}
+                      className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 block break-words whitespace-normal leading-tight"
                       title={(name || editingCollaborator?.name || '').toUpperCase()}
                     >
                       {(name || editingCollaborator?.name || '').toUpperCase()}
