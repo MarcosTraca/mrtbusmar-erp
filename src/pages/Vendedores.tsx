@@ -1965,34 +1965,29 @@ export default function Vendedores() {
                 className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.08)] transition-all flex flex-col justify-between cursor-pointer hover:border-[#5B8C51]/60"
               >
                 <div>
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pb-3 border-b border-[#EDF4E9]">
-                    <div className="flex items-center gap-3 min-w-0 flex-1 shrink-0">
-                      <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0">
-                        {collab.name.charAt(0).toUpperCase()}
+                  <div className="space-y-2.5 pb-3 border-b border-[#EDF4E9]">
+                    {/* Linha 1: Avatar à esquerda + NOME COMPLETO à direita, 100% horizontal e sozinho */}
+                    <div className="flex items-center gap-3 w-full min-w-0">
+                      <div className="h-11 w-11 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center font-serif italic font-bold text-lg border border-[#8FB887]/40 shrink-0 select-none">
+                        {(collab.name || '?').charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-sm text-[#22301E] uppercase whitespace-normal break-words leading-snug">
+                        <h3
+                          className="font-bold text-sm sm:text-base text-[#22301E] uppercase whitespace-normal break-words leading-snug tracking-tight"
+                          title={(collab.name || '').toUpperCase()}
+                        >
                           {(
                             formatFirstAndLastName(collab.name || '') ||
                             collab.name ||
-                            ''
+                            'COLABORADOR'
                           ).toUpperCase()}
                         </h3>
-                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10px] border border-[#8FB887]/30 uppercase shrink-0">
-                            <Building2 className="h-2.5 w-2.5" />
-                            <span className="break-words uppercase">{deptName.toUpperCase()}</span>
-                          </span>
-                          {collab.role && (
-                            <span className="text-[11px] text-[#6E7A68] font-medium uppercase break-words">
-                              · {collab.role.toUpperCase()}
-                            </span>
-                          )}
-                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap sm:justify-end shrink-0 pl-14 sm:pl-0">
+                    {/* Linha 2: Balões agrupados (Status Contratual + Salário Acordado + Departamento) */}
+                    <div className="flex items-center gap-1.5 flex-wrap w-full min-w-0">
+                      {/* Balão 1: Status (ADMITIDO / DESLIGADO / EM ANÁLISE) */}
                       {(() => {
                         const status = getContractStatus(
                           collab.admission_date,
@@ -2000,7 +1995,7 @@ export default function Vendedores() {
                         )
                         return (
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-lg font-semibold text-[11px] border shrink-0 uppercase tracking-wide ${status.className}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-lg font-semibold text-[10.5px] border shrink-0 uppercase tracking-wide ${status.className}`}
                             title="STATUS CONTRATUAL"
                           >
                             {status.label}
@@ -2008,17 +2003,35 @@ export default function Vendedores() {
                         )
                       })()}
 
+                      {/* Balão 2: Salário acordado (se informado) */}
                       {collab.agreed_salary !== undefined &&
                         collab.agreed_salary !== null &&
                         collab.agreed_salary > 0 && (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[11px] border border-[#8FB887]/30 shrink-0 font-mono"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F2F7F0] text-[#3F6B37] font-semibold text-[10.5px] border border-[#8FB887]/30 shrink-0 font-mono"
                             title="SALÁRIO ACORDADO"
                           >
                             {formatCurrencyBRL(collab.agreed_salary)}
                           </span>
                         )}
+
+                      {/* Balão 3: Departamento */}
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#EDF4E9] text-[#3F6B37] font-semibold text-[10.5px] border border-[#8FB887]/30 uppercase shrink-0 max-w-full truncate"
+                        title={deptName.toUpperCase()}
+                      >
+                        <Building2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate uppercase">{deptName.toUpperCase()}</span>
+                      </span>
                     </div>
+
+                    {/* Linha 3: Cargo em caixa alta, quebra por palavra */}
+                    {collab.role && (
+                      <div className="w-full min-w-0 text-[11px] text-[#6E7A68] font-medium uppercase break-words leading-tight flex items-center gap-1">
+                        <span className="text-[#8FB887] font-bold">·</span>
+                        <span className="break-words">{collab.role.toUpperCase()}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Banner de Bloqueio se aplicável */}
