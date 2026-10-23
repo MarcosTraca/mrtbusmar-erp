@@ -30,6 +30,17 @@ export function formatZeroPad(value: number | string | undefined | null, places 
 export function formatDate2Digits(dateVal?: string | Date | null): string {
   if (!dateVal) return '-'
   try {
+    if (typeof dateVal === 'string') {
+      const trimmed = dateVal.trim()
+      // Se for formato YYYY-MM-DD puro ou com 00:00:00 (UTC midnight de campo apenas data)
+      const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/)
+      if (
+        match &&
+        (trimmed.length === 10 || trimmed.includes('00:00:00') || trimmed.includes('T00:00:00'))
+      ) {
+        return `${match[3]}/${match[2]}/${match[1]}`
+      }
+    }
     const d = typeof dateVal === 'string' ? new Date(dateVal) : dateVal
     if (isNaN(d.getTime())) return String(dateVal)
     return d.toLocaleDateString('pt-BR', {

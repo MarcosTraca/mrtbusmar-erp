@@ -63,6 +63,7 @@ import {
   type ServiceProposalStatus,
   type ProposalAttachmentItem,
 } from '@/services/serviceProposals'
+import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import {
   getManagersAndAdminsList,
   verifyManagerOrAdminPassword,
@@ -115,6 +116,7 @@ export default function PropostasServico() {
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
   const [commercialStatuses, setCommercialStatuses] = useState<CommercialStatusModel[]>([])
   const [sellers, setSellers] = useState<SellerModel[]>([])
+  const [serviceOrdersList, setServiceOrdersList] = useState<ServiceOrderModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filtros
@@ -213,25 +215,28 @@ export default function PropostasServico() {
 
   const loadData = async () => {
     try {
-      const [proposalsData, clientsData, itemsData, csData, sellersData] = await Promise.all([
-        getServiceProposals({
-          status: statusFilter,
-          commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
-          sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
-          startDate: startDateFilter || undefined,
-          endDate: endDateFilter || undefined,
-          search,
-        }),
-        getClients(),
-        getItems(),
-        getCommercialStatuses(),
-        getCommercialSellers(),
-      ])
+      const [proposalsData, clientsData, itemsData, csData, sellersData, ordersData] =
+        await Promise.all([
+          getServiceProposals({
+            status: statusFilter,
+            commercialStatus: commercialFilter !== 'all' ? commercialFilter : undefined,
+            sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
+            startDate: startDateFilter || undefined,
+            endDate: endDateFilter || undefined,
+            search,
+          }),
+          getClients(),
+          getItems(),
+          getCommercialStatuses(),
+          getCommercialSellers(),
+          getServiceOrders().catch(() => [] as ServiceOrderModel[]),
+        ])
       setProposals(proposalsData)
       setClients(clientsData)
       setCatalogItems(itemsData)
       setCommercialStatuses(csData)
       setSellers(sellersData)
+      setServiceOrdersList(ordersData)
     } catch (err) {
       console.error('Erro ao carregar propostas:', err)
       toast({
@@ -262,6 +267,7 @@ export default function PropostasServico() {
   }, [search])
 
   useRealtime('service_proposals', () => loadData())
+  useRealtime('service_orders', () => loadData())
 
   const executeSendWhatsApp = async (
     proposal: ServiceProposalModel,
@@ -871,17 +877,18 @@ export default function PropostasServico() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Nº da Proposta</th>
-                  <th className="py-4 px-4 font-semibold">Cliente</th>
-                  <th className="py-4 px-4 font-semibold">Data</th>
+                  <th className="py-4 px-6 font-semibold uppercase">N.º DA PROPOSTA</th>
+                  <th className="py-4 px-4 font-semibold uppercase">N.º OS</th>
+                  <th className="py-4 px-4 font-semibold uppercase">CLIENTE</th>
+                  <th className="py-4 px-4 font-semibold uppercase">DATA</th>
                   <th
-                    className="py-4 px-4 font-semibold"
-                    title="Status Comercial e Condição de Faturamento"
+                    className="py-4 px-4 font-semibold uppercase"
+                    title="STATUS COMERCIAL E CONDIÇÃO DE FATURAMENTO"
                   >
-                    Status / Faturamento
+                    STATUS / FATURAMENTO
                   </th>
-                  <th className="py-4 px-4 font-semibold text-right">Valor</th>
-                  <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                  <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
+                  <th className="py-4 px-6 font-semibold text-right uppercase">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
@@ -904,29 +911,67 @@ export default function PropostasServico() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2 pt-0.5">
-                          {(() => {
-                            const resolvedComm = resolveCommercialStatus(prop)
-                            const style = getCommercialStatusStyle(resolvedComm)
-                            return (
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold border ${style.badgeClass}`}
-                                style={{
-                                  backgroundColor: style.bg,
-                                  borderColor: style.border,
-                                  color: style.text,
-                                }}
-                              >
-                                {resolvedComm}
-                              </span>
-                            )
-                          })()}
                           {prop.local_execucao && (
-                            <span className="text-[10px] text-[#6E7A68]">
-                              • {prop.local_execucao}
+                            <span className="text-[10px] text-[#6E7A68] uppercase">
+                              • {prop.local_execucao.toUpperCase()}
                             </span>
                           )}
                         </div>
                       </div>
+                    </td>
+
+                    {/* 1.1 Coluna N.º OS (imediatamente ao lado de Proposta) */}
+                    <td
+                      className="py-4 px-4 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {(() => {
+                        const offPropNum = formatProposalOfficialNumber(
+                          prop.number,
+                          prop.proposal_seq,
+                          prop.proposal_year,
+                        )
+                        const rawPropNum = (prop.number || '').trim()
+                        const refOrd = (prop.ref_order_number || '').trim()
+
+                        // Localiza a OS correspondente
+                        const matchedOrder = serviceOrdersList.find((ord) => {
+                          const refProp = (ord.ref_proposal_number || '').trim()
+                          if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
+                            return true
+                          }
+                          if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
+                            return true
+                          }
+                          return false
+                        })
+
+                        if (matchedOrder) {
+                          return (
+                            <Link
+                              to={`/ordens-servico/${matchedOrder.id}`}
+                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
+                              title={`Abrir Ordem de Serviço ${matchedOrder.number}`}
+                            >
+                              <span>{matchedOrder.number.toUpperCase()}</span>
+                            </Link>
+                          )
+                        }
+
+                        // Se a proposta apenas guarda a string do ref_order_number
+                        if (refOrd) {
+                          return (
+                            <span
+                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
+                              title="Número da OS vinculada"
+                            >
+                              {refOrd.toUpperCase()}
+                            </span>
+                          )
+                        }
+
+                        return <span className="text-[#6E7A68] font-mono text-xs">—</span>
+                      })()}
                     </td>
 
                     {/* 2. Cliente */}
@@ -935,14 +980,16 @@ export default function PropostasServico() {
                         <Link
                           to={`/clientes/${prop.expand.client.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
+                          className="font-bold text-sm text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5 uppercase"
                         >
                           <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate max-w-[240px]">{prop.expand.client.name}</span>
+                          <span className="truncate max-w-[240px] uppercase">
+                            {prop.expand.client.name.toUpperCase()}
+                          </span>
                         </Link>
                       ) : (
-                        <span className="font-medium text-xs text-[#6E7A68]">
-                          Cliente não informado
+                        <span className="font-medium text-xs text-[#6E7A68] uppercase">
+                          CLIENTE NÃO INFORMADO
                         </span>
                       )}
                     </td>
@@ -958,15 +1005,29 @@ export default function PropostasServico() {
                     {/* 4. Status Comercial Resolvido & Condição de Faturamento */}
                     <td className="py-4 px-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1 items-start">
-                        {prop.authorization_status ? (
+                        {(() => {
+                          const resolvedComm = resolveCommercialStatus(prop)
+                          const style = getCommercialStatusStyle(resolvedComm)
+                          return (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${style.badgeClass}`}
+                              style={{
+                                backgroundColor: style.bg,
+                                borderColor: style.border,
+                                color: style.text,
+                              }}
+                            >
+                              {resolvedComm.toUpperCase()}
+                            </span>
+                          )
+                        })()}
+                        {prop.authorization_status && (
                           <span
-                            className="text-[10px] text-[#6E7A68] font-medium"
-                            title={`Condição de Faturamento: ${prop.authorization_status}`}
+                            className="text-[10px] text-[#6E7A68] font-medium uppercase"
+                            title={`CONDIÇÃO DE FATURAMENTO: ${prop.authorization_status.toUpperCase()}`}
                           >
-                            Condição: {prop.authorization_status}
+                            CONDIÇÃO: {prop.authorization_status.toUpperCase()}
                           </span>
-                        ) : (
-                          getStatusBadge(prop.status)
                         )}
                       </div>
                     </td>

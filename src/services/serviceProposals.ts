@@ -480,19 +480,57 @@ export async function getServiceProposals(
   }))
 
   // Filtro por Data e Período (data de emissão / criação)
-  // Suporta: período completo (startDate e endDate), apenas startDate (a partir de) ou apenas endDate (até)
+  // Suporta: período completo (startDate e endDate), apenas startDate (a partir de) ou apenas endDate (até).
+  // O filtro é INCLUSIVO: quando o usuário seleciona DE 18/10 e ATÉ 19/10, inclui ambos os dias;
+  // quando seleciona DE 18/10 e ATÉ 18/10 (1 único dia), inclui aquele dia inteiro.
   if (filters?.startDate || filters?.endDate) {
     const startStr = filters.startDate ? filters.startDate.trim() : ''
     const endStr = filters.endDate ? filters.endDate.trim() : ''
 
     result = result.filter((prop) => {
-      const rawDate = prop.issue_date || (prop as any).created
-      if (!rawDate) return false
-      // Normaliza para YYYY-MM-DD
-      const propDateStr = String(rawDate).slice(0, 10)
-      if (startStr && propDateStr < startStr) return false
-      if (endStr && propDateStr > endStr) return false
-      return true
+      // Prioridade: issue_date se existir e tiver data; senão created
+      const rawIssue = prop.issue_date ? String(prop.issue_date).trim() : ''
+      const rawCreated = (prop as any).created ? String((prop as any).created).trim() : ''
+
+      // Extrai YYYY-MM-DD local ou ISO
+      // PocketBase UTC datetime: se issue_date foi gravado como '2026-10-19 00:00:00.000Z'
+      // ou '2026-10-19', o slice(0, 10) é '2026-10-19'.
+      // Para timestamps UTC (ex: created='2026-10-19 02:23:12.909Z'), se no fuso do Brasil (UTC-3)
+      // for dia 18 ou 19, verificamos tanto a data UTC quanto a data local formatada YYYY-MM-DD
+      const extractDateCandidates = (raw: string): string[] => {
+        if (!raw) return []
+        const candidates = new Set<string>()
+        const slice10 = raw.slice(0, 10)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(slice10)) {
+          candidates.add(slice10)
+        }
+        try {
+          const d = new Date(raw)
+          if (!isNaN(d.getTime())) {
+            const year = d.getFullYear()
+            const month = String(d.getMonth() + 1).padStart(2, '0')
+            const day = String(d.getDate()).padStart(2, '0')
+            candidates.add(`${year}-${month}-${day}`)
+          }
+        } catch {
+          /* ignore */
+        }
+        return Array.from(candidates)
+      }
+
+      // Se tiver issue_date, usa os candidatos de issue_date; senão created
+      const primaryCandidates = rawIssue
+        ? extractDateCandidates(rawIssue)
+        : extractDateCandidates(rawCreated)
+
+      if (primaryCandidates.length === 0) return false
+
+      // Se qualquer data candidata do registro estiver dentro do intervalo [startStr, endStr], aceita
+      return primaryCandidates.some((propDateStr) => {
+        if (startStr && propDateStr < startStr) return false
+        if (endStr && propDateStr > endStr) return false
+        return true
+      })
     })
   }
 
