@@ -156,6 +156,7 @@ export interface ServiceProposalModel extends RecordModel {
   total_volume?: number
   total_peso?: number
   valor_transporte?: number
+  volume_items?: any[] | string
   transporte_dados?: any
   proposal_seq?: number
   proposal_year?: number
@@ -1271,6 +1272,19 @@ export async function syncProposalToLinkedOrder(
     ) {
       updatePayload.valor_transporte = sourceProposal.valor_transporte
     }
+    if (sourceProposal.volume_items !== undefined) {
+      const srcVolJson =
+        typeof sourceProposal.volume_items === 'string'
+          ? sourceProposal.volume_items
+          : JSON.stringify(sourceProposal.volume_items)
+      const currentVolJson =
+        typeof (orderRec as any).volume_items === 'string'
+          ? (orderRec as any).volume_items
+          : JSON.stringify((orderRec as any).volume_items || [])
+      if (srcVolJson !== currentVolJson) {
+        updatePayload.volume_items = srcVolJson
+      }
+    }
     if (sourceProposal.transporte_dados !== undefined) {
       updatePayload.transporte_dados = sourceProposal.transporte_dados
     }
@@ -1538,6 +1552,19 @@ export async function syncOrderToLinkedProposal(
       (sourceOrder as any).valor_transporte !== propRec.valor_transporte
     ) {
       updatePayload.valor_transporte = (sourceOrder as any).valor_transporte
+    }
+    if ((sourceOrder as any).volume_items !== undefined) {
+      const srcVolJson =
+        typeof (sourceOrder as any).volume_items === 'string'
+          ? (sourceOrder as any).volume_items
+          : JSON.stringify((sourceOrder as any).volume_items)
+      const currentVolJson =
+        typeof propRec.volume_items === 'string'
+          ? propRec.volume_items
+          : JSON.stringify(propRec.volume_items || [])
+      if (srcVolJson !== currentVolJson) {
+        updatePayload.volume_items = srcVolJson
+      }
     }
     if ((sourceOrder as any).transporte_dados !== undefined) {
       updatePayload.transporte_dados = (sourceOrder as any).transporte_dados

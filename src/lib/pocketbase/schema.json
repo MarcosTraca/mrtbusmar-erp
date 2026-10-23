@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T14:36:29.014Z",
+  "generatedAt": "2026-10-23T15:51:50.932Z",
   "collections": [
     {
       "name": "users",
@@ -1555,6 +1555,78 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "transporte_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transporte_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero_coleta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_pedido_coleta",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nome_atendente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_transporte",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quant_volumes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_por_volume",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_volume",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_peso",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "volume_items",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transporte_dados",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1942,6 +2014,78 @@
         {
           "name": "cancel_reason",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transporte_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transporte_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero_coleta",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_pedido_coleta",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nome_atendente",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_transporte",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quant_volumes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "peso_por_volume",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_volume",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_peso",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "volume_items",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transporte_dados",
+          "type": "json",
           "required": false,
           "system": false
         }
