@@ -266,8 +266,20 @@
   footer,
   nav,
   button,
+  .no-print,
+  .holerite-config-blocks,
+  .holerite-editor-blocks,
+  .holerite-editor-block,
+  [data-print-hidden='true'],
   .print\:hidden {
     display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
   }
 
   body {

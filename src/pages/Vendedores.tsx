@@ -3317,8 +3317,11 @@ export default function Vendedores() {
             {/* =================================================================== */}
             <TabsContent value="holerite" className="space-y-4 py-3">
               {/* BLOCOS CONFIGURÁVEIS: PARÂMETROS SALARIAIS, VALE TRANSPORTE, 13º E VALE
-                  Ocultos na impressão (print:hidden) para que a folha contenha apenas o recibo oficial */}
-              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden">
+                  Ocultos na impressão (print:hidden + holerite-editor-blocks) para que a folha contenha apenas o recibo oficial em 2 vias */}
+              <div
+                className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden holerite-editor-blocks holerite-config-blocks"
+                data-print-hidden="true"
+              >
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-[#22301E] uppercase">
