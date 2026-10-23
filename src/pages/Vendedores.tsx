@@ -274,6 +274,15 @@ export default function Vendedores() {
   const [savingPayroll, setSavingPayroll] = useState(false)
 
   // ================= ABA 3: CREDENCIAIS E SENHA =================
+  // Regra Conjunto 1: Somente Administrador pode vincular e editar credenciais (e-mail, gerar senha, redefinir).
+  // Usuários com permissão de liberação (ou admin) podem realizar liberações. Demais perfis veem apenas em modo leitura.
+  const [canReleaseSystem, setCanReleaseSystem] = useState(false)
+  useEffect(() => {
+    checkBillingPermission(user).then((res) => {
+      setCanReleaseSystem(res.canRelease || res.isAdmin)
+    })
+  }, [user])
+
   const [email, setEmail] = useState('')
   const [initialPassword, setInitialPassword] = useState('')
   const [showInitialPassword, setShowInitialPassword] = useState(false)
@@ -4632,18 +4641,46 @@ export default function Vendedores() {
             {/* =================================================================== */}
             <TabsContent value="credenciais" className="space-y-4 py-3">
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-[#5B8C51]" />
                     <span className="text-xs font-bold text-[#22301E] uppercase">
                       CREDENCIAIS DE ACESSO INDIVIDUAL
                     </span>
                   </div>
-                  <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full">
-                    ACESSO SEGURO
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {isAdmin ? (
+                      <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full border border-[#DCE8D6]">
+                        ADMINISTRADOR — CONTROLE TOTAL
+                      </span>
+                    ) : canReleaseSystem ? (
+                      <span className="text-[10px] uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        AUTORIZADO PARA LIBERAÇÃO DO SISTEMA
+                      </span>
+                    ) : (
+                      <span className="text-[10px] uppercase font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-300">
+                        MODO SOMENTE LEITURA
+                      </span>
+                    )}
+                  </div>
                 </div>
 
+                {/* Banner de Aviso de Permissão */}
+                {!isAdmin && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-amber-900">
+                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-[11px] leading-relaxed uppercase">
+                      <span className="font-bold">ACESSO RESTRITO A CREDENCIAIS:</span> VINCULAÇÃO E
+                      EDIÇÃO DE E-MAIL E SENHA DESTE COLABORADOR SÃO EXCLUSIVAS DO{' '}
+                      <strong>ADMINISTRADOR</strong>.
+                      {canReleaseSystem && (
+                        <span> VOCÊ POSSUI PERMISSÃO PARA FAZER LIBERAÇÕES DO SISTEMA.</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* VINCULAÇÃO DE E-MAIL */}
                 <div className="space-y-1">
                   <Label
                     htmlFor="abaEmail"
@@ -4656,54 +4693,120 @@ export default function Vendedores() {
                     type="email"
                     placeholder="colaborador@mrtbusmar.com.br"
                     value={email}
+                    disabled={!isAdmin}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs"
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs uppercase disabled:bg-gray-100 disabled:text-gray-700 disabled:cursor-not-allowed"
                   />
                   <p className="text-[10.5px] text-[#6E7A68] uppercase">
                     ESTE ENDEREÇO É O IDENTIFICADOR ÚNICO PARA ENTRADA NO MRT BUSMAR.
+                    {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE VINCULAR OU ALTERAR O E-MAIL)'}
                   </p>
                 </div>
 
-                {!editingCollaborator ? (
-                  <div className="space-y-1 pt-1">
-                    <div className="flex items-center justify-between">
-                      <Label
-                        htmlFor="abaInitPwd"
-                        className="text-xs font-semibold text-[#22301E] uppercase"
-                      >
-                        SENHA INICIAL *
-                      </Label>
-                      <button
-                        type="button"
-                        onClick={() => setInitialPassword(generateRandomPassword(8))}
-                        className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1 uppercase"
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        GERAR SENHA
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <Input
-                        id="abaInitPwd"
-                        type={showInitialPassword ? 'text' : 'password'}
-                        value={initialPassword}
-                        onChange={(e) => setInitialPassword(e.target.value)}
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowInitialPassword(!showInitialPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                      >
-                        {showInitialPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
+                {/* AÇÕES DE LIBERAÇÃO DO SISTEMA (PARA ADMINISTRADOR E QUEM TIVER LIBERAÇÃO) */}
+                {editingCollaborator && (
+                  <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-[#22301E] uppercase block">
+                          LIBERAÇÃO DO SISTEMA / BLOQUEIO
+                        </span>
+                        <span className="text-[10.5px] text-[#6E7A68] uppercase">
+                          STATUS DE ACESSO ATUAL:{' '}
+                          <strong
+                            className={
+                              editingCollaborator.is_blocked
+                                ? 'text-red-600 font-bold'
+                                : 'text-emerald-700 font-bold'
+                            }
+                          >
+                            {editingCollaborator.is_blocked
+                              ? 'BLOQUEADO'
+                              : 'LIBERADO (ACESSO ATIVO)'}
+                          </strong>
+                        </span>
+                      </div>
+                      {(isAdmin || canReleaseSystem) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setSheetOpen(false)
+                            openBlockModal(
+                              editingCollaborator,
+                              editingCollaborator.is_blocked ? 'unblock' : 'block',
+                            )
+                          }}
+                          className={`h-8 px-3 rounded-xl text-xs font-bold uppercase shadow-xs ${
+                            editingCollaborator.is_blocked
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              : 'bg-red-600 hover:bg-red-700 text-white'
+                          }`}
+                        >
+                          {editingCollaborator.is_blocked ? (
+                            <>
+                              <UserCheck2 className="h-3.5 w-3.5 mr-1" />
+                              <span>FAZER LIBERAÇÃO DO SISTEMA</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserX className="h-3.5 w-3.5 mr-1" />
+                              <span>BLOQUEAR ACESSO</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </div>
-                ) : (
+                )}
+
+                {/* CRIAÇÃO OU EDIÇÃO DE SENHA (RESTRITO AO ADMINISTRADOR) */}
+                {!editingCollaborator ? (
+                  isAdmin ? (
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="abaInitPwd"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          SENHA INICIAL *
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setInitialPassword(generateRandomPassword(8))}
+                          className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1 uppercase"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          GERAR SENHA
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <Input
+                          id="abaInitPwd"
+                          type={showInitialPassword ? 'text' : 'password'}
+                          value={initialPassword}
+                          onChange={(e) => setInitialPassword(e.target.value)}
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowInitialPassword(!showInitialPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                        >
+                          {showInitialPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 uppercase">
+                      CRIAÇÃO DE SENHAS INICIAIS DISPONÍVEL APENAS PARA ADMINISTRADORES.
+                    </div>
+                  )
+                ) : isAdmin ? (
                   <div className="pt-2 border-t border-[#DCE8D6] space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-[#22301E] uppercase">
@@ -4755,7 +4858,7 @@ export default function Vendedores() {
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                       <Button
                         type="button"
                         disabled={
@@ -4791,6 +4894,16 @@ export default function Vendedores() {
                         </Button>
                       </div>
                     </div>
+                  </div>
+                ) : (
+                  <div className="pt-2 border-t border-[#DCE8D6] space-y-2">
+                    <span className="text-xs font-semibold text-[#22301E] uppercase block">
+                      DEFINIÇÃO / REDEFINIÇÃO DE SENHA
+                    </span>
+                    <p className="text-[11px] text-[#6E7A68] uppercase bg-white p-3 rounded-xl border border-[#DCE8D6]">
+                      A REDEFINIÇÃO DE SENHA DIRETA E O ENVIO DE NOVAS CREDENCIAIS SÃO PERMITIDOS
+                      EXCLUSIVAMENTE AO PERFIL <strong>ADMINISTRADOR</strong>.
+                    </p>
                   </div>
                 )}
               </div>

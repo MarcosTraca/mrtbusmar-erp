@@ -146,6 +146,17 @@ export interface ServiceProposalModel extends RecordModel {
   frete_terceirizado_placa?: string
   frete_terceirizado_cpf?: string
   frete_terceirizado_telefone?: string
+  transporte_id?: string
+  transporte_nome?: string
+  numero_coleta?: string
+  data_pedido_coleta?: string
+  nome_atendente?: string
+  quant_volumes?: number
+  peso_por_volume?: number
+  total_volume?: number
+  total_peso?: number
+  valor_transporte?: number
+  transporte_dados?: any
   proposal_seq?: number
   proposal_year?: number
   rating?: number

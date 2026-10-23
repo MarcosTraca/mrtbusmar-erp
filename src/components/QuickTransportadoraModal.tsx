@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Truck, Loader2 } from 'lucide-react'
+import { Truck, Loader2, Search } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { formatCpf, formatPhone } from '@/services/externalLookup'
+import {
+  formatCpf,
+  formatCnpj,
+  formatCep,
+  formatPhone,
+  lookupCep,
+  lookupCnpj,
+  cleanDigits,
+} from '@/services/externalLookup'
 import { createTransportadora, type TransportadoraModel } from '@/services/transportadoras'
 
 // Formatador de placa veicular brasileira (Padrão Antigo ABC-1234 e Mercosul ABC1D23)
@@ -43,8 +51,18 @@ export function QuickTransportadoraModal({
   const { toast } = useToast()
   const [nome, setNome] = useState(defaultName)
   const [placa, setPlaca] = useState('')
-  const [cpf, setCpf] = useState('')
+  const [documentType, setDocumentType] = useState<'cpf' | 'cnpj'>('cnpj')
+  const [documentValue, setDocumentValue] = useState('')
+  const [cep, setCep] = useState('')
+  const [logradouro, setLogradouro] = useState('')
+  const [cidade, setCidade] = useState('')
+  const [estado, setEstado] = useState('')
+  const [numeroColeta, setNumeroColeta] = useState('')
+  const [dataPedidoColeta, setDataPedidoColeta] = useState('')
+  const [nomeAtendente, setNomeAtendente] = useState('')
   const [telefone, setTelefone] = useState('')
+  const [searchingCep, setSearchingCep] = useState(false)
+  const [searchingCnpj, setSearchingCnpj] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ [key: string]: string }>({})
 
@@ -53,30 +71,89 @@ export function QuickTransportadoraModal({
     if (isOpen) {
       setNome(defaultName)
       setPlaca('')
-      setCpf('')
+      setDocumentValue('')
+      setCep('')
+      setLogradouro('')
+      setCidade('')
+      setEstado('')
+      setNumeroColeta('')
+      setDataPedidoColeta('')
+      setNomeAtendente('')
       setTelefone('')
       setErrors({})
     }
     onOpenChange(isOpen)
   }
 
+  const handleSearchCep = async () => {
+    const rawCep = cleanDigits(cep)
+    if (rawCep.length !== 8) {
+      toast({
+        title: 'CEP INVÁLIDO',
+        description: 'INFORME UM CEP COM 8 DÍGITOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSearchingCep(true)
+    try {
+      const res = await lookupCep(rawCep)
+      if (res) {
+        setCep(formatCep(res.cep || rawCep))
+        setLogradouro((res.street || '').toUpperCase())
+        setCidade((res.city || '').toUpperCase())
+        setEstado((res.state || '').toUpperCase())
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setSearchingCep(false)
+    }
+  }
+
+  const handleSearchCnpj = async () => {
+    const rawCnpj = cleanDigits(documentValue)
+    if (rawCnpj.length !== 14) {
+      toast({
+        title: 'CNPJ INVÁLIDO',
+        description: 'INFORME UM CNPJ COM 14 DÍGITOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setSearchingCnpj(true)
+    try {
+      const res = await lookupCnpj(rawCnpj)
+      if (res) {
+        setNome((res.razaoSocial || res.nomeFantasia || '').toUpperCase())
+        if (res.telefone) setTelefone(formatPhone(res.telefone))
+        if (res.cep) setCep(formatCep(res.cep))
+        if (res.logradouro) setLogradouro(res.logradouro.toUpperCase())
+        if (res.municipio) setCidade(res.municipio.toUpperCase())
+        if (res.uf) setEstado(res.uf.toUpperCase())
+        setDocumentValue(formatCnpj(rawCnpj))
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setSearchingCnpj(false)
+    }
+  }
+
   const validate = () => {
     const errs: { [key: string]: string } = {}
-    if (!nome.trim()) {
-      errs.nome = 'Nome é obrigatório.'
-    }
     const cleanPlaca = placa.replace(/[^a-zA-Z0-9]/g, '')
-    if (!cleanPlaca) {
-      errs.placa = 'Placa é obrigatória.'
-    } else if (cleanPlaca.length < 7) {
-      errs.placa = 'Placa deve ter 7 caracteres (ex: ABC-1234 ou ABC1D23).'
+    if (cleanPlaca && cleanPlaca.length < 7) {
+      errs.placa = 'PLACA DEVE TER 7 CARACTERES.'
     }
 
-    const cleanCpf = cpf.replace(/\D/g, '')
-    if (!cleanCpf) {
-      errs.cpf = 'CPF é obrigatório.'
-    } else if (cleanCpf.length !== 11) {
-      errs.cpf = 'CPF deve conter 11 dígitos.'
+    const cleanDoc = cleanDigits(documentValue)
+    if (cleanDoc) {
+      if (documentType === 'cpf' && cleanDoc.length !== 11) {
+        errs.documento = 'CPF DEVE CONTER 11 DÍGITOS.'
+      } else if (documentType === 'cnpj' && cleanDoc.length !== 14) {
+        errs.documento = 'CNPJ DEVE CONTER 14 DÍGITOS.'
+      }
     }
 
     setErrors(errs)
@@ -89,17 +166,26 @@ export function QuickTransportadoraModal({
 
     setSaving(true)
     try {
+      const cleanDoc = cleanDigits(documentValue)
       const created = await createTransportadora({
-        nome: nome.trim(),
-        placa: formatLicensePlate(placa),
-        cpf: formatCpf(cpf),
+        nome: (nome || 'TRANSPORTADORA SEM RAZÃO').trim().toUpperCase(),
+        placa: placa ? formatLicensePlate(placa) : '',
+        cpf: documentType === 'cpf' && cleanDoc ? formatCpf(cleanDoc) : '',
+        cnpj: documentType === 'cnpj' && cleanDoc ? formatCnpj(cleanDoc) : '',
+        cep: cep ? formatCep(cep) : '',
+        logradouro: logradouro.trim().toUpperCase(),
+        cidade: cidade.trim().toUpperCase(),
+        estado: estado.trim().toUpperCase(),
+        numero_coleta: numeroColeta.trim().toUpperCase(),
+        data_pedido_coleta: dataPedidoColeta,
+        nome_atendente: nomeAtendente.trim().toUpperCase(),
         telefone: telefone ? formatPhone(telefone) : '',
         ativo: true,
       })
 
       toast({
-        title: 'Transportadora cadastrada',
-        description: `"${created.nome}" cadastrada e preenchida com sucesso.`,
+        title: 'TRANSPORTADORA CADASTRADA',
+        description: `"${created.nome}" CADASTRADA E PREENCHIDA COM SUCESSO.`,
       })
 
       onCreated(created)
@@ -107,8 +193,8 @@ export function QuickTransportadoraModal({
     } catch (err: any) {
       console.error('Erro ao cadastrar transportadora:', err)
       toast({
-        title: 'Erro ao cadastrar transportadora',
-        description: err?.message || 'Falha ao salvar no banco de dados.',
+        title: 'ERRO AO CADASTRAR TRANSPORTADORA',
+        description: err?.message || 'FALHA AO SALVAR NO BANCO DE DADOS.',
         variant: 'destructive',
       })
     } finally {
@@ -118,48 +204,115 @@ export function QuickTransportadoraModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChangeInternal}>
-      <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6]">
+      <DialogContent className="sm:max-w-lg rounded-3xl border-[#DCE8D6] max-h-[90vh] overflow-y-auto uppercase">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] flex items-center gap-2">
+            <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] flex items-center gap-2 uppercase">
               <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center">
                 <Truck className="h-5 w-5" />
               </div>
-              Cadastro Rápido de Transportadora
+              CADASTRO RÁPIDO DE TRANSPORTADORA
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Preencha os campos obrigatórios (
-              <span className="text-[#C76A5A] font-semibold">*</span>). Ao salvar, a proposta será
-              preenchida automaticamente com os dados informados.
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              TRANSPORTE / RAZÃO SOCIAL, PLACA E CPF/CNPJ SÃO OPCIONAIS. AO SALVAR, O FRETE SERÁ
+              PREENCHIDO COM ESTES DADOS.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3.5 py-4">
+          <div className="space-y-3 py-3">
+            {/* CPF OU CNPJ COM BUSCA */}
+            <div className="p-2.5 bg-[#F8FAF7] rounded-xl border border-[#DCE8D6] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-[#22301E] uppercase">
+                  DOCUMENTO (CPF OU CNPJ) — OPCIONAL
+                </Label>
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="quickDocType"
+                      value="cnpj"
+                      checked={documentType === 'cnpj'}
+                      onChange={() => setDocumentType('cnpj')}
+                      className="text-[#5B8C51]"
+                    />
+                    <span>CNPJ</span>
+                  </label>
+                  <label className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="quickDocType"
+                      value="cpf"
+                      checked={documentType === 'cpf'}
+                      onChange={() => setDocumentType('cpf')}
+                      className="text-[#5B8C51]"
+                    />
+                    <span>CPF</span>
+                  </label>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="text"
+                  placeholder={documentType === 'cnpj' ? '00.000.000/0000-00' : '000.000.000-00'}
+                  value={documentValue}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setDocumentValue(documentType === 'cnpj' ? formatCnpj(val) : formatCpf(val))
+                  }}
+                  maxLength={documentType === 'cnpj' ? 18 : 14}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono bg-white uppercase"
+                />
+                {documentType === 'cnpj' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSearchCnpj}
+                    disabled={searchingCnpj}
+                    className="h-9 px-2.5 rounded-xl border-[#5B8C51] text-[#3F6B37] text-xs font-bold shrink-0 uppercase"
+                    title="BUSCAR CNPJ"
+                  >
+                    {searchingCnpj ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                )}
+              </div>
+              {errors.documento && (
+                <p className="text-[11px] text-[#C76A5A] font-medium uppercase">
+                  {errors.documento}
+                </p>
+              )}
+            </div>
+
+            {/* TRANSPORTE / RAZÃO SOCIAL */}
             <div className="space-y-1">
-              <Label htmlFor="quick-transp-nome" className="text-xs font-semibold text-[#22301E]">
-                Transporte <span className="text-[#C76A5A]">*</span>
+              <Label
+                htmlFor="quick-transp-nome"
+                className="text-xs font-semibold text-[#22301E] uppercase"
+              >
+                TRANSPORTE / RAZÃO SOCIAL (OPCIONAL)
               </Label>
               <Input
                 id="quick-transp-nome"
                 type="text"
-                placeholder="Ex: Transportadora Santos / João da Silva"
+                placeholder="EX: TRANSPORTADORA SANTOS / JOÃO DA SILVA"
                 value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                className={`h-10 rounded-xl border-[#DCE8D6] text-xs ${errors.nome ? 'border-[#C76A5A]' : ''}`}
+                onChange={(e) => setNome(e.target.value.toUpperCase())}
+                className="h-9 rounded-xl border-[#DCE8D6] text-xs uppercase"
                 autoFocus
               />
-              {errors.nome && (
-                <p className="text-[11px] text-[#C76A5A] font-medium">{errors.nome}</p>
-              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1">
                 <Label
                   htmlFor="quick-transp-placa"
-                  className="text-xs font-semibold text-[#22301E]"
+                  className="text-xs font-semibold text-[#22301E] uppercase"
                 >
-                  Placa do Veículo <span className="text-[#C76A5A]">*</span>
+                  PLACA DO VEÍCULO (OPCIONAL)
                 </Label>
                 <Input
                   id="quick-transp-placa"
@@ -168,45 +321,141 @@ export function QuickTransportadoraModal({
                   value={placa}
                   onChange={(e) => setPlaca(formatLicensePlate(e.target.value))}
                   maxLength={8}
-                  className={`h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase ${errors.placa ? 'border-[#C76A5A]' : ''}`}
+                  className={`h-9 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase ${
+                    errors.placa ? 'border-[#C76A5A]' : ''
+                  }`}
                 />
                 {errors.placa && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{errors.placa}</p>
+                  <p className="text-[11px] text-[#C76A5A] font-medium uppercase">{errors.placa}</p>
                 )}
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="quick-transp-cpf" className="text-xs font-semibold text-[#22301E]">
-                  CPF <span className="text-[#C76A5A]">*</span>
+                <Label
+                  htmlFor="quick-transp-tel"
+                  className="text-xs font-semibold text-[#22301E] uppercase"
+                >
+                  TELEFONE / WHATSAPP
                 </Label>
                 <Input
-                  id="quick-transp-cpf"
+                  id="quick-transp-tel"
                   type="text"
-                  placeholder="000.000.000-00"
-                  value={cpf}
-                  onChange={(e) => setCpf(formatCpf(e.target.value))}
-                  maxLength={14}
-                  className={`h-10 rounded-xl border-[#DCE8D6] text-xs font-mono ${errors.cpf ? 'border-[#C76A5A]' : ''}`}
+                  placeholder="(00) 00000-0000"
+                  value={telefone}
+                  onChange={(e) => setTelefone(formatPhone(e.target.value))}
+                  maxLength={15}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
                 />
-                {errors.cpf && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{errors.cpf}</p>
-                )}
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="quick-transp-tel" className="text-xs font-semibold text-[#22301E]">
-                Telefone (opcional)
-              </Label>
-              <Input
-                id="quick-transp-tel"
-                type="text"
-                placeholder="(00) 00000-0000"
-                value={telefone}
-                onChange={(e) => setTelefone(formatPhone(e.target.value))}
-                maxLength={15}
-                className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
-              />
+            {/* DADOS DA COLETA E ATENDENTE */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                  Nº COLETA
+                </Label>
+                <Input
+                  type="text"
+                  placeholder="COL-01"
+                  value={numeroColeta}
+                  onChange={(e) => setNumeroColeta(e.target.value.toUpperCase())}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                  DATA PEDIDO
+                </Label>
+                <Input
+                  type="date"
+                  value={dataPedidoColeta}
+                  onChange={(e) => setDataPedidoColeta(e.target.value)}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                  ATENDENTE
+                </Label>
+                <Input
+                  type="text"
+                  placeholder="NOME"
+                  value={nomeAtendente}
+                  onChange={(e) => setNomeAtendente(e.target.value.toUpperCase())}
+                  className="h-9 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                />
+              </div>
+            </div>
+
+            {/* ENDEREÇO COM BUSCA DE CEP */}
+            <div className="p-2.5 bg-[#F8FAF7] rounded-xl border border-[#DCE8D6] space-y-2">
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 space-y-1">
+                  <Label className="text-[11px] font-semibold text-[#22301E] uppercase">CEP</Label>
+                  <div className="flex gap-1.5">
+                    <Input
+                      type="text"
+                      placeholder="00000-000"
+                      value={cep}
+                      onChange={(e) => setCep(formatCep(e.target.value))}
+                      maxLength={9}
+                      className="h-9 rounded-xl border-[#DCE8D6] text-xs font-mono bg-white"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleSearchCep}
+                      disabled={searchingCep}
+                      className="h-9 px-2 rounded-xl border-[#5B8C51] text-[#3F6B37]"
+                      title="BUSCAR CEP"
+                    >
+                      {searchingCep ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Search className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex-[2] space-y-1">
+                  <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                    LOGRADOURO
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="RUA / AVENIDA"
+                    value={logradouro}
+                    onChange={(e) => setLogradouro(e.target.value.toUpperCase())}
+                    className="h-9 rounded-xl border-[#DCE8D6] text-xs bg-white uppercase"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                    CIDADE
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="CIDADE"
+                    value={cidade}
+                    onChange={(e) => setCidade(e.target.value.toUpperCase())}
+                    className="h-9 rounded-xl border-[#DCE8D6] text-xs bg-white uppercase"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-semibold text-[#22301E] uppercase">UF</Label>
+                  <Input
+                    type="text"
+                    placeholder="UF"
+                    maxLength={2}
+                    value={estado}
+                    onChange={(e) => setEstado(e.target.value.toUpperCase())}
+                    className="h-9 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono uppercase"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -215,22 +464,22 @@ export function QuickTransportadoraModal({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="h-9 rounded-xl border-[#DCE8D6] text-xs"
+              className="h-9 rounded-xl border-[#DCE8D6] text-xs uppercase"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               type="submit"
               disabled={saving}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs"
+              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold text-xs uppercase"
             >
               {saving ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                  Salvando...
+                  SALVANDO...
                 </>
               ) : (
-                'Salvar e Usar na Proposta'
+                'SALVAR E USAR NA PROPOSTA'
               )}
             </Button>
           </DialogFooter>

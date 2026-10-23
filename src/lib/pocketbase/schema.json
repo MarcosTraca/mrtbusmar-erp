@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T12:16:30.466Z",
+  "generatedAt": "2026-10-23T13:18:28.275Z",
   "collections": [
     {
       "name": "users",
@@ -3954,19 +3954,19 @@
         {
           "name": "nome",
           "type": "text",
-          "required": true,
+          "required": false,
           "system": false
         },
         {
           "name": "placa",
           "type": "text",
-          "required": true,
+          "required": false,
           "system": false
         },
         {
           "name": "cpf",
           "type": "text",
-          "required": true,
+          "required": false,
           "system": false
         },
         {
