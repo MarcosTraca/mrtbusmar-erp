@@ -1168,7 +1168,230 @@ export function OrdemServicoForm() {
             }
           }
 
+          // 6. Frete / Transporte
+          const prevFrete = (prev.frete || '').trim().toUpperCase()
+          const nextFrete = (frete || '').trim().toUpperCase()
+          if (prevFrete && nextFrete && prevFrete !== nextFrete) {
+            diffChanges.push(`FRETE: ${prevFrete} → ${nextFrete}`)
+          }
+          const prevTranspNome = ((prev as any).transporte_nome || '').trim().toUpperCase()
+          const nextTranspNome = (transporteNome || '').trim().toUpperCase()
+          if (prevTranspNome !== nextTranspNome && (prevTranspNome || nextTranspNome)) {
+            diffChanges.push(
+              `TRANSPORTADORA: ${prevTranspNome || 'NÃO DEFINIDA'} → ${nextTranspNome || 'NÃO DEFINIDA'}`,
+            )
+          }
+          const prevValorTransp = Number((prev as any).valor_transporte) || 0
+          if (Math.abs(prevValorTransp - valorTransporte) >= 0.01) {
+            diffChanges.push(
+              `VALOR TRANSPORTE: ${formatCurrencyBRL(prevValorTransp)} → ${formatCurrencyBRL(valorTransporte)}`,
+            )
+          }
+
+          // 7. Prazo de Execução
+          const prevDeadline = (prev.execution_deadline || prev.due_date || '').trim().toUpperCase()
+          const nextDeadline = (executionDeadline || '').trim().toUpperCase()
+          if (prevDeadline && nextDeadline && prevDeadline !== nextDeadline) {
+            diffChanges.push(`PRAZO: ${prevDeadline} → ${nextDeadline}`)
+          }
+
+          // 8. Condição de Pagamento
+          const prevPay = (prev.payment_term || '').trim().toUpperCase()
+          const nextPay = (paymentTerm || '').trim().toUpperCase()
+          if (prevPay && nextPay && prevPay !== nextPay) {
+            diffChanges.push(`PAGAMENTO: ${prevPay} → ${nextPay}`)
+          }
+
+          // 9. Tipo de Serviço
+          const prevSvcType = (prev.service_type || '').trim().toUpperCase()
+          const nextSvcType = (serviceType || '').trim().toUpperCase()
+          if (prevSvcType && nextSvcType && prevSvcType !== nextSvcType) {
+            diffChanges.push(`TIPO DE SERVIÇO: ${prevSvcType} → ${nextSvcType}`)
+          }
+        }
+
         saved = await updateServiceOrder(id, payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+          syncedPropInfo = await syncOrderToLinkedProposal(id, {
+            ...payload,
+            client: clientId,
+            items,
+            total: totalAmount,
+            value_composition: {
+              itemsComposition: itemsCostComposition,
+            },
+            execution_deadline: executionDeadline.trim(),
+            frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+            frete_terceirizado_telefone:
+              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+            transporte_id: transporteId || undefined,
+            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+            data_pedido_coleta: dataPedidoColeta || undefined,
+            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+            quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_peso: volumeItems.reduce((acc, row) => {
+              const q = Number(row.quantidade) || 0
+              const p = Number(row.peso) || 0
+              return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+            }, 0),
+            volume_items: volumeItems,
+            payment_term: paymentTerm.trim(),
+            installments_data: installments,
+            ref_proposal_number: refProposalNumber.trim(),
+          })
+        } catch (syncErr) {
+          console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
+          toast({
+            title: 'Aviso de sincronização',
+            description: 'OS salva, mas houve falha ao atualizar a proposta vinculada.',
+            variant: 'destructive',
+          })
+        }
+
+        const successDesc = syncedPropInfo
+          ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
+          : `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`
+
+        toast({
+          title: 'Ordem de Serviço atualizada',
+          description: successDesc,
+        })
+        setPostSaveSendModalOpen(true)
+      } else {
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        if (refProposalNumber && refProposalNumber.trim()) {
+          try {
+            const syncedProp = await syncOrderToLinkedProposal(saved.id, {
+              ...payload,
+              client: clientId,
+              items,
+              total: totalAmount,
+              value_composition: {
+                itemsComposition: itemsCostComposition,
+              },
+              execution_deadline: executionDeadline.trim(),
+              frete,
+              frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+              frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+              frete_terceirizado_placa:
+                frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+              frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+              frete_terceirizado_telefone:
+                frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+              transporte_id: transporteId || undefined,
+              transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+              numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+              data_pedido_coleta: dataPedidoColeta || undefined,
+              nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+              valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+              quant_volumes: volumeItems.reduce(
+                (acc, row) => acc + (Number(row.quantidade) || 0),
+                0,
+              ),
+              total_volume: volumeItems.reduce(
+                (acc, row) => acc + (Number(row.quantidade) || 0),
+                0,
+              ),
+              total_peso: volumeItems.reduce((acc, row) => {
+                const q = Number(row.quantidade) || 0
+                const p = Number(row.peso) || 0
+                return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+              }, 0),
+              volume_items: volumeItems,
+              payment_term: paymentTerm.trim(),
+              installments_data: installments,
+              ref_proposal_number: refProposalNumber.trim(),
+            })
+            if (syncedProp) {
+              toast({
+                title: 'Sincronização realizada',
+                description: `Proposta nº ${syncedProp.proposalNumber} sincronizada com esta nova OS.`,
+              })
+            }
+          } catch {
+            // Ignora falha de sincronização na criação inicial
+          }
+        }
+
+        // Geração automática de Contas a Receber no Financeiro para a nova OS
+        try {
+          await generateReceivablesFromServiceOrder({
+            orderId: saved.id,
+            orderNumber: formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year),
+            client: clientId,
+            total: totalAmount,
+            paymentTerm: paymentTerm.trim(),
+            installmentsData: installments,
+            refProposalNumber: refProposalNumber.trim() || undefined,
+            issueDate: issueDate || new Date().toISOString(),
+            responsibleName: user?.name || user?.email || 'Comercial',
+          })
+        } catch (finErr) {
+          console.warn('Erro ao gerar Contas a Receber da nova OS:', finErr)
+        }
+
+        toast({
+          title: 'Ordem de Serviço gerada',
+          description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso e títulos de contas a receber gerados no Financeiro.`,
+        })
+        setPostSaveSendModalOpen(true)
+        navigate(`/ordens-servico/${saved.id}`, { replace: true })
+      }
+
+      setOrderRecord(saved)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar OS',
+        description: err?.message || 'Falha ao salvar a ordem de serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+=======
 
         // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
         try {
