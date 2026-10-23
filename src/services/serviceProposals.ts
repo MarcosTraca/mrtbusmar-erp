@@ -1210,6 +1210,71 @@ export async function syncProposalToLinkedOrder(
       updatePayload.frete_terceirizado_telefone = sourceProposal.frete_terceirizado_telefone
     }
 
+    // Campos de transporte / frete adicionais
+    if (
+      sourceProposal.transporte_id !== undefined &&
+      sourceProposal.transporte_id !== (orderRec as any).transporte_id
+    ) {
+      updatePayload.transporte_id = sourceProposal.transporte_id
+    }
+    if (
+      sourceProposal.transporte_nome !== undefined &&
+      sourceProposal.transporte_nome !== (orderRec as any).transporte_nome
+    ) {
+      updatePayload.transporte_nome = sourceProposal.transporte_nome
+    }
+    if (
+      sourceProposal.numero_coleta !== undefined &&
+      sourceProposal.numero_coleta !== (orderRec as any).numero_coleta
+    ) {
+      updatePayload.numero_coleta = sourceProposal.numero_coleta
+    }
+    if (
+      sourceProposal.data_pedido_coleta !== undefined &&
+      sourceProposal.data_pedido_coleta !== (orderRec as any).data_pedido_coleta
+    ) {
+      updatePayload.data_pedido_coleta = sourceProposal.data_pedido_coleta
+    }
+    if (
+      sourceProposal.nome_atendente !== undefined &&
+      sourceProposal.nome_atendente !== (orderRec as any).nome_atendente
+    ) {
+      updatePayload.nome_atendente = sourceProposal.nome_atendente
+    }
+    if (
+      sourceProposal.quant_volumes !== undefined &&
+      sourceProposal.quant_volumes !== (orderRec as any).quant_volumes
+    ) {
+      updatePayload.quant_volumes = sourceProposal.quant_volumes
+    }
+    if (
+      sourceProposal.peso_por_volume !== undefined &&
+      sourceProposal.peso_por_volume !== (orderRec as any).peso_por_volume
+    ) {
+      updatePayload.peso_por_volume = sourceProposal.peso_por_volume
+    }
+    if (
+      sourceProposal.total_volume !== undefined &&
+      sourceProposal.total_volume !== (orderRec as any).total_volume
+    ) {
+      updatePayload.total_volume = sourceProposal.total_volume
+    }
+    if (
+      sourceProposal.total_peso !== undefined &&
+      sourceProposal.total_peso !== (orderRec as any).total_peso
+    ) {
+      updatePayload.total_peso = sourceProposal.total_peso
+    }
+    if (
+      sourceProposal.valor_transporte !== undefined &&
+      sourceProposal.valor_transporte !== (orderRec as any).valor_transporte
+    ) {
+      updatePayload.valor_transporte = sourceProposal.valor_transporte
+    }
+    if (sourceProposal.transporte_dados !== undefined) {
+      updatePayload.transporte_dados = sourceProposal.transporte_dados
+    }
+
     if (
       sourceProposal.payment_term !== undefined &&
       sourceProposal.payment_term !== orderRec.payment_term
@@ -1411,6 +1476,71 @@ export async function syncOrderToLinkedProposal(
       (sourceOrder as any).frete_terceirizado_telefone !== propRec.frete_terceirizado_telefone
     ) {
       updatePayload.frete_terceirizado_telefone = (sourceOrder as any).frete_terceirizado_telefone
+    }
+
+    // Campos de transporte / frete adicionais
+    if (
+      (sourceOrder as any).transporte_id !== undefined &&
+      (sourceOrder as any).transporte_id !== propRec.transporte_id
+    ) {
+      updatePayload.transporte_id = (sourceOrder as any).transporte_id
+    }
+    if (
+      (sourceOrder as any).transporte_nome !== undefined &&
+      (sourceOrder as any).transporte_nome !== propRec.transporte_nome
+    ) {
+      updatePayload.transporte_nome = (sourceOrder as any).transporte_nome
+    }
+    if (
+      (sourceOrder as any).numero_coleta !== undefined &&
+      (sourceOrder as any).numero_coleta !== propRec.numero_coleta
+    ) {
+      updatePayload.numero_coleta = (sourceOrder as any).numero_coleta
+    }
+    if (
+      (sourceOrder as any).data_pedido_coleta !== undefined &&
+      (sourceOrder as any).data_pedido_coleta !== propRec.data_pedido_coleta
+    ) {
+      updatePayload.data_pedido_coleta = (sourceOrder as any).data_pedido_coleta
+    }
+    if (
+      (sourceOrder as any).nome_atendente !== undefined &&
+      (sourceOrder as any).nome_atendente !== propRec.nome_atendente
+    ) {
+      updatePayload.nome_atendente = (sourceOrder as any).nome_atendente
+    }
+    if (
+      (sourceOrder as any).quant_volumes !== undefined &&
+      (sourceOrder as any).quant_volumes !== propRec.quant_volumes
+    ) {
+      updatePayload.quant_volumes = (sourceOrder as any).quant_volumes
+    }
+    if (
+      (sourceOrder as any).peso_por_volume !== undefined &&
+      (sourceOrder as any).peso_por_volume !== propRec.peso_por_volume
+    ) {
+      updatePayload.peso_por_volume = (sourceOrder as any).peso_por_volume
+    }
+    if (
+      (sourceOrder as any).total_volume !== undefined &&
+      (sourceOrder as any).total_volume !== propRec.total_volume
+    ) {
+      updatePayload.total_volume = (sourceOrder as any).total_volume
+    }
+    if (
+      (sourceOrder as any).total_peso !== undefined &&
+      (sourceOrder as any).total_peso !== propRec.total_peso
+    ) {
+      updatePayload.total_peso = (sourceOrder as any).total_peso
+    }
+    if (
+      (sourceOrder as any).valor_transporte !== undefined &&
+      (sourceOrder as any).valor_transporte !== propRec.valor_transporte
+    ) {
+      updatePayload.valor_transporte = (sourceOrder as any).valor_transporte
+    }
+    if ((sourceOrder as any).transporte_dados !== undefined) {
+      updatePayload.transporte_dados = (sourceOrder as any).transporte_dados
     }
 
     if (

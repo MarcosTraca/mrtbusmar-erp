@@ -100,9 +100,9 @@ export function QuickTransportadoraModal({
       const res = await lookupCep(rawCep)
       if (res) {
         setCep(formatCep(res.cep || rawCep))
-        setLogradouro((res.street || '').toUpperCase())
-        setCidade((res.city || '').toUpperCase())
-        setEstado((res.state || '').toUpperCase())
+        setLogradouro((res.logradouro || '').toUpperCase())
+        setCidade((res.localidade || '').toUpperCase())
+        setEstado((res.uf || '').toUpperCase())
       }
     } catch {
       /* ignore */
@@ -125,7 +125,7 @@ export function QuickTransportadoraModal({
     try {
       const res = await lookupCnpj(rawCnpj)
       if (res) {
-        setNome((res.razaoSocial || res.nomeFantasia || '').toUpperCase())
+        setNome((res.razao_social || res.nome_fantasia || '').toUpperCase())
         if (res.telefone) setTelefone(formatPhone(res.telefone))
         if (res.cep) setCep(formatCep(res.cep))
         if (res.logradouro) setLogradouro(res.logradouro.toUpperCase())
