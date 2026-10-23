@@ -333,7 +333,9 @@ export function HoleriteVisual({
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CARGO / FUNÇÃO</span>
-          <span className="truncate block">{collaborator.role || 'NÃO ESPECIFICADO'}</span>
+          <span className="truncate block uppercase">
+            {(collaborator.role || 'NÃO ESPECIFICADO').toUpperCase()}
+          </span>
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CPF</span>
@@ -341,11 +343,13 @@ export function HoleriteVisual({
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CTPS / SÉRIE</span>
-          <span>{collaborator.ctps_number || 'ESOCIAL'}</span>
+          <span className="uppercase">{collaborator.ctps_number || 'ESOCIAL'}</span>
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">DEPARTAMENTO</span>
-          <span>{collaborator.expand?.department?.name || 'GERAL'}</span>
+          <span className="uppercase">
+            {(collaborator.expand?.department?.name || 'GERAL').toUpperCase()}
+          </span>
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">ADMISSÃO</span>
@@ -357,8 +361,8 @@ export function HoleriteVisual({
         </div>
         <div>
           <span className="text-gray-500 block uppercase text-[8px] font-bold">CATEGORIA</span>
-          <span className="truncate block font-semibold">
-            {collaborator.category_name || 'INDUSTRIAL CLT'}
+          <span className="truncate block font-semibold uppercase">
+            {(collaborator.category_name || 'INDUSTRIAL CLT').toUpperCase()}
           </span>
         </div>
         <div>
@@ -487,18 +491,18 @@ export function HoleriteVisual({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 bg-[#F4F8F2] p-3 rounded-2xl border border-[#DCE8D6] print:hidden">
-        <div className="flex items-center gap-2 text-xs text-[#2E4B25]">
+        <div className="flex items-center gap-2 text-xs text-[#2E4B25] uppercase">
           <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
-          <span>Demonstrativo de Pagamento de Salário emitido conforme CLT e legislação 2025.</span>
+          <span>DEMONSTRATIVO DE PAGAMENTO DE SALÁRIO EMITIDO CONFORME CLT E LEGISLAÇÃO 2025.</span>
         </div>
         <Button
           type="button"
           onClick={handleNativePrint}
           size="sm"
-          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 shadow-xs"
+          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-2 shadow-xs uppercase"
         >
           <Printer className="h-3.5 w-3.5" />
-          <span>Imprimir Holerite</span>
+          <span>IMPRIMIR HOLERITE</span>
         </Button>
       </div>
 
