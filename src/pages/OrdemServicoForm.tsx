@@ -121,7 +121,13 @@ import {
   verifyManagerOrAdminPassword,
   type ManagerOrAdminOption,
 } from '@/services/proposalCancellation'
-import { Ban } from 'lucide-react'
+import { Ban, History as HistoryIcon, Layers, ArrowRightLeft } from 'lucide-react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import {
+  getOrderHistory,
+  recordOrderHistory,
+  type OrderHistoryModel,
+} from '@/services/orderHistory'
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
@@ -232,6 +238,37 @@ export function OrdemServicoForm() {
     },
   ])
   const [notes, setNotes] = useState<string>('')
+
+  // Abas do formulário da OS: 'dados' (padrão) e 'historico'
+  const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
+  const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Função para carregar histórico da OS
+  const loadHistory = async (targetId?: string) => {
+    const currentId = targetId || id
+    if (!currentId || currentId === 'nova' || currentId === 'novo') {
+      setOrderHistoryList([])
+      return
+    }
+    setLoadingHistory(true)
+    try {
+      const records = await getOrderHistory(currentId)
+      setOrderHistoryList(records)
+    } catch (err) {
+      console.warn('Erro ao carregar histórico da OS:', err)
+      setOrderHistoryList([])
+    } finally {
+      setLoadingHistory(false)
+    }
+  }
+
+  // Carrega histórico quando mudar para a aba 'historico'
+  useEffect(() => {
+    if (activeFormTab === 'historico' && id && id !== 'nova' && id !== 'novo') {
+      loadHistory(id)
+    }
+  }, [activeFormTab, id])
 
   // Controle de visibilidade de valores na tabela de itens da OS (em tela - afeta apenas colunas Valor Unitário e Subtotal)
   const [showItemValues, setShowItemValues] = useState<boolean>(true)
@@ -1072,10 +1109,221 @@ export function OrdemServicoForm() {
       }
 
       let saved: ServiceOrderModel
+      const currentUserName = (user?.name || user?.email || 'SISTEMA').toUpperCase().trim()
+
       if (isEditing && id) {
+        // Monta o diff campo a campo com a versão anterior (orderRecord)
+        const diffChanges: string[] = []
+        const prev = orderRecord
+
+        if (prev) {
+          // 1. Status operacional
+          const prevStatus = (prev.status || '').trim().toUpperCase()
+          const nextStatus = (status || '').trim().toUpperCase()
+          if (prevStatus && nextStatus && prevStatus !== nextStatus) {
+            diffChanges.push(`STATUS OPERACIONAL: ${prevStatus} → ${nextStatus}`)
+          }
+
+          // 2. Status comercial
+          const prevComm = (prev.commercial_status || '').trim().toUpperCase()
+          const nextComm = (commercialStatus || '').trim().toUpperCase()
+          if (prevComm && nextComm && prevComm !== nextComm) {
+            diffChanges.push(`STATUS COMERCIAL: ${prevComm} → ${nextComm}`)
+          }
+
+          // 3. Cliente
+          const prevClient = prev.client || ''
+          if (prevClient && clientId && prevClient !== clientId) {
+            const oldClientObj = clients.find((c) => c.id === prevClient)
+            const newClientObj = clients.find((c) => c.id === clientId)
+            const oldClientName = (oldClientObj?.name || prevClient).toUpperCase()
+            const newClientName = (newClientObj?.name || clientId).toUpperCase()
+            diffChanges.push(`CLIENTE: ${oldClientName} → ${newClientName}`)
+          }
+
+          // 4. Valor Total
+          const prevTotal = Number(prev.total) || 0
+          if (Math.abs(prevTotal - totalAmount) >= 0.01) {
+            diffChanges.push(
+              `VALOR TOTAL: ${formatCurrencyBRL(prevTotal)} → ${formatCurrencyBRL(totalAmount)}`,
+            )
+          }
+
+          // 5. Quantidade de Itens ou alteração nos itens
+          const prevItems = Array.isArray(prev.items) ? (prev.items as ProposalItem[]) : []
+          if (prevItems.length !== items.length) {
+            diffChanges.push(`ITENS: ${prevItems.length} ITEM(NS) → ${items.length} ITEM(NS)`)
+          } else {
+            const itemsChanged = items.some((it, idx) => {
+              const pit = prevItems[idx]
+              if (!pit) return true
+              return (
+                (it.name || '').trim().toUpperCase() !== (pit.name || '').trim().toUpperCase() ||
+                Number(it.unitPrice || 0) !== Number(pit.unitPrice || 0) ||
+                Number(it.quantity || 0) !== Number(pit.quantity || 0)
+              )
+            })
+            if (itemsChanged) {
+              diffChanges.push(`ITENS: DETALHAMENTO DE ITENS ATUALIZADO`)
+            }
+          }
+
+          // 6. Frete / Transporte
+          const prevFrete = (prev.frete || '').trim().toUpperCase()
+          const nextFrete = (frete || '').trim().toUpperCase()
+          if (prevFrete && nextFrete && prevFrete !== nextFrete) {
+            diffChanges.push(`FRETE: ${prevFrete} → ${nextFrete}`)
+          }
+          const prevTranspNome = ((prev as any).transporte_nome || '').trim().toUpperCase()
+          const nextTranspNome = (transporteNome || '').trim().toUpperCase()
+          if (prevTranspNome !== nextTranspNome && (prevTranspNome || nextTranspNome)) {
+            diffChanges.push(
+              `TRANSPORTADORA: ${prevTranspNome || 'NÃO DEFINIDA'} → ${nextTranspNome || 'NÃO DEFINIDA'}`,
+            )
+          }
+          const prevValorTransp = Number((prev as any).valor_transporte) || 0
+          if (Math.abs(prevValorTransp - valorTransporte) >= 0.01) {
+            diffChanges.push(
+              `VALOR TRANSPORTE: ${formatCurrencyBRL(prevValorTransp)} → ${formatCurrencyBRL(valorTransporte)}`,
+            )
+          }
+
+          // 7. Prazo de Execução
+          const prevDeadline = (prev.execution_deadline || prev.due_date || '').trim().toUpperCase()
+          const nextDeadline = (executionDeadline || '').trim().toUpperCase()
+          if (prevDeadline && nextDeadline && prevDeadline !== nextDeadline) {
+            diffChanges.push(`PRAZO: ${prevDeadline} → ${nextDeadline}`)
+          }
+
+          // 8. Condição de Pagamento
+          const prevPay = (prev.payment_term || '').trim().toUpperCase()
+          const nextPay = (paymentTerm || '').trim().toUpperCase()
+          if (prevPay && nextPay && prevPay !== nextPay) {
+            diffChanges.push(`PAGAMENTO: ${prevPay} → ${nextPay}`)
+          }
+
+          // 9. Tipo de Serviço
+          const prevSvcType = (prev.service_type || '').trim().toUpperCase()
+          const nextSvcType = (serviceType || '').trim().toUpperCase()
+          if (prevSvcType && nextSvcType && prevSvcType !== nextSvcType) {
+            diffChanges.push(`TIPO DE SERVIÇO: ${prevSvcType} → ${nextSvcType}`)
+          }
+        }
+
         saved = await updateServiceOrder(id, payload)
 
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
         // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
         let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
         try {
           syncedPropInfo = await syncOrderToLinkedProposal(id, {
@@ -1552,8 +1800,39 @@ export function OrdemServicoForm() {
         </div>
       </div>
 
-      {/* FORMULÁRIO COMPLETO */}
-      <form onSubmit={handleSaveOrder} className="space-y-6 print:hidden">
+      {/* NAVEGAÇÃO POR ABAS: DADOS DA OS E HISTÓRICO DE ALTERAÇÕES */}
+      <Tabs
+        value={activeFormTab}
+        onValueChange={(val) => setActiveFormTab(val as 'dados' | 'historico')}
+        className="space-y-6 print:hidden"
+      >
+        <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
+          <TabsList className="bg-[#EDF4E9] p-1 rounded-2xl border border-[#DCE8D6]">
+            <TabsTrigger
+              value="dados"
+              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+            >
+              <Layers className="h-4 w-4" />
+              DADOS
+            </TabsTrigger>
+            <TabsTrigger
+              value="historico"
+              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+            >
+              <HistoryIcon className="h-4 w-4" />
+              HISTÓRICO
+              {orderHistoryList.length > 0 && (
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-white/20 text-current ml-1">
+                  {orderHistoryList.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* ABA 1: DADOS (TODAS AS SEÇÕES ORIGINAIS DO FORMULÁRIO DA OS) */}
+        <TabsContent value="dados" className="space-y-6 mt-0">
+          <form onSubmit={handleSaveOrder} className="space-y-6">
         {/* BANNER DE PROPOSTA APROVADA PELO CLIENTE (com data e número) */}
         {(() => {
           const matchedProp = proposalsList.find(
@@ -3482,7 +3761,141 @@ export function OrdemServicoForm() {
             )}
           </div>
         </div>
-      </form>
+          </form>
+        </TabsContent>
+
+        {/* ABA 2: HISTÓRICO DE ALTERAÇÕES DA ORDEM DE SERVIÇO */}
+        <TabsContent value="historico" className="space-y-6 mt-0">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+            <div className="border-b border-[#EDF4E9] pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                  <HistoryIcon className="h-5 w-5 text-[#5B8C51]" />
+                  Histórico de Movimentação da Ordem de Serviço
+                </h2>
+                <p className="text-xs text-[#6E7A68]">
+                  Registro cronológico de criação e alterações realizadas na OS (mais recente
+                  primeiro)
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => loadHistory(id)}
+                disabled={loadingHistory || !id}
+                className="rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-[#5B8C51] ${loadingHistory ? 'animate-spin' : ''}`}
+                />
+                Atualizar Histórico
+              </Button>
+            </div>
+
+            {!id || id === 'nova' || id === 'novo' ? (
+              <div className="py-12 text-center text-[#6E7A68]">
+                <Clock className="h-10 w-10 text-[#8FB887] mx-auto mb-2 opacity-60" />
+                <p className="text-sm font-semibold uppercase">Ordem de Serviço ainda não salva</p>
+                <p className="text-xs text-[#6E7A68] mt-1">
+                  O histórico de movimentação será gravado automaticamente assim que a OS for criada.
+                </p>
+              </div>
+            ) : loadingHistory ? (
+              <div className="py-12 text-center text-[#6E7A68]">
+                <Loader2 className="h-8 w-8 animate-spin rounded-full text-[#5B8C51] mx-auto mb-2" />
+                <p className="text-xs font-semibold uppercase">Carregando histórico...</p>
+              </div>
+            ) : orderHistoryList.length === 0 ? (
+              <div className="py-12 text-center text-[#6E7A68]">
+                <HistoryIcon className="h-10 w-10 text-[#8FB887] mx-auto mb-2 opacity-60" />
+                <p className="text-sm font-semibold uppercase">
+                  Nenhum registro de histórico encontrado
+                </p>
+                <p className="text-xs text-[#6E7A68] mt-1">
+                  As próximas alterações gravadas nesta OS serão listadas aqui automaticamente.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {orderHistoryList.map((hist, index) => {
+                  const dataFormatada = hist.created
+                    ? new Date(hist.created).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '---'
+
+                  const isCriacao = (hist.acao || '').toUpperCase().includes('CRIAÇÃO')
+
+                  return (
+                    <div
+                      key={hist.id || index}
+                      className="p-4 sm:p-5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 hover:border-[#B7D5AE] transition-all"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#E3EDE0] pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              isCriacao
+                                ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
+                                : 'bg-[#E3F2FD] text-[#1565C0] border border-[#90CAF9]'
+                            }`}
+                          >
+                            {hist.acao ? hist.acao.toUpperCase() : 'ALTERAÇÃO'}
+                          </span>
+                          <span className="text-xs font-bold text-[#22301E] uppercase">
+                            {hist.usuario ? hist.usuario.toUpperCase() : 'SISTEMA'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-[#6E7A68] font-mono">
+                          <Clock className="h-3.5 w-3.5 text-[#5B8C51]" />
+                          <span>{dataFormatada}</span>
+                        </div>
+                      </div>
+
+                      {hist.detalhe ? (
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] block">
+                            ALTERAÇÕES REALIZADAS:
+                          </span>
+                          <div className="space-y-1">
+                            {hist.detalhe.split(';').map((linha, lIdx) => {
+                              const trimmed = linha.trim()
+                              if (!trimmed) return null
+                              const hasArrow = trimmed.includes('→')
+                              return (
+                                <div
+                                  key={lIdx}
+                                  className="text-xs font-mono text-[#22301E] uppercase bg-white px-3 py-1.5 rounded-xl border border-[#DCE8D6] flex items-center gap-2"
+                                >
+                                  {hasArrow ? (
+                                    <ArrowRightLeft className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                                  ) : (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#5B8C51] shrink-0" />
+                                  )}
+                                  <span className="break-words">{trimmed}</span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs font-mono text-[#6E7A68] italic uppercase">
+                          SEM DETALHAMENTO DE CAMPOS.
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* DIÁLOGO: ESCOLHA NOVO CLIENTE (RÁPIDO OU COMPLETO) */}
       <NewClientChoiceDialog

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T18:23:37.871Z",
+  "generatedAt": "2026-10-23T18:41:00.198Z",
   "collections": [
     {
       "name": "users",
@@ -5136,6 +5136,59 @@
       "indexes": [
         "CREATE INDEX idx_prop_hist_proposal ON proposal_history (proposal_id, created DESC)"
       ]
+    },
+    {
+      "name": "order_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "service_orders"
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "detalhe",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_ord_hist_order ON order_history (order_id, created DESC)"]
     }
   ]
 }
