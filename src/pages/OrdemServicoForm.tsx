@@ -1391,6 +1391,158 @@ export function OrdemServicoForm() {
       setSaving(false)
     }
   }
+
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
 =======
 
         // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
