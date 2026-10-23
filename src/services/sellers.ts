@@ -91,6 +91,57 @@ export async function getSellers(search?: string): Promise<SellerModel[]> {
 
 export const getCollaborators = getSellers
 
+/**
+ * Retorna se um colaborador/vendedor pertence ao setor/departamento Comercial.
+ * Critérios robustos:
+ * 1. expand.department.name contendo "comercial" ou "vendas"
+ * 2. department (se for string com nome) contendo "comercial" ou "vendas"
+ * 3. role/cargo contendo "vendedor", "vendas", "comercial", "atendimento comercial"
+ * 4. categoria contendo "comercial" ou "vendas"
+ */
+export function isCommercialSeller(seller: SellerModel): boolean {
+  if (!seller) return false
+
+  // 1. Departamento expandido
+  const deptName = (seller.expand?.department?.name || '').trim().toLowerCase()
+  if (deptName.includes('comercial') || deptName.includes('vendas')) {
+    return true
+  }
+
+  // 2. Departamento ID ou string direta
+  const rawDept = (seller.department || '').trim().toLowerCase()
+  if (rawDept.includes('comercial') || rawDept.includes('vendas')) {
+    return true
+  }
+
+  // 3. Cargo / Função (role)
+  const role = (seller.role || '').trim().toLowerCase()
+  if (
+    role.includes('vendedor') ||
+    role.includes('vendedora') ||
+    role.includes('vendas') ||
+    role.includes('comercial')
+  ) {
+    return true
+  }
+
+  // 4. Categoria / Outros indicadores
+  const category = (seller.category_name || '').trim().toLowerCase()
+  if (category.includes('comercial') || category.includes('vendas')) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Retorna apenas colaboradores/vendedores do departamento/setor Comercial.
+ */
+export async function getCommercialSellers(search?: string): Promise<SellerModel[]> {
+  const allSellers = await getSellers(search)
+  return allSellers.filter(isCommercialSeller)
+}
+
 export async function getSellerById(id: string): Promise<SellerModel> {
   return await pb.collection('sellers').getOne<SellerModel>(id, {
     expand: 'department',

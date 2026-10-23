@@ -80,7 +80,7 @@ import { Ban, X, Paperclip, Upload, RotateCcw } from 'lucide-react'
 import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getItems, type ItemModel } from '@/services/items'
-import { getSellers, type SellerModel } from '@/services/sellers'
+import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import {
   getCommercialStatuses,
   resolveCommercialStatus,
@@ -223,7 +223,7 @@ export default function PropostasServico() {
         getClients(),
         getItems(),
         getCommercialStatuses(),
-        getSellers(),
+        getCommercialSellers(),
       ])
       setProposals(proposalsData)
       setClients(clientsData)
@@ -750,7 +750,7 @@ export default function PropostasServico() {
               </SelectItem>
               {sellers.map((s) => (
                 <SelectItem key={s.id} value={s.name} className="text-xs font-semibold uppercase">
-                  {s.name}
+                  {s.name.toUpperCase()}
                 </SelectItem>
               ))}
             </SelectContent>
