@@ -1168,6 +1168,220 @@ export function OrdemServicoForm() {
             }
           }
 
+        saved = await updateServiceOrder(id, payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+=======
+          // 8. Condição de Pagamento
+          const prevPay = (prev.payment_term || '').trim().toUpperCase()
+          const nextPay = (paymentTerm || '').trim().toUpperCase()
+          if (prevPay && nextPay && prevPay !== nextPay) {
+            diffChanges.push(`PAGAMENTO: ${prevPay} → ${nextPay}`)
+          }
+
+          // 9. Tipo de Serviço
+          const prevSvcType = (prev.service_type || '').trim().toUpperCase()
+          const nextSvcType = (serviceType || '').trim().toUpperCase()
+          if (prevSvcType && nextSvcType && prevSvcType !== nextSvcType) {
+            diffChanges.push(`TIPO DE SERVIÇO: ${prevSvcType} → ${nextSvcType}`)
+          }
+        }
+=======
           // 6. Frete / Transporte
           const prevFrete = (prev.frete || '').trim().toUpperCase()
           const nextFrete = (frete || '').trim().toUpperCase()
@@ -1195,6 +1409,132 @@ export function OrdemServicoForm() {
             diffChanges.push(`PRAZO: ${prevDeadline} → ${nextDeadline}`)
           }
 
+          // 8. Condição de Pagamento
+          const prevPay = (prev.payment_term || '').trim().toUpperCase()
+          const nextPay = (paymentTerm || '').trim().toUpperCase()
+          if (prevPay && nextPay && prevPay !== nextPay) {
+            diffChanges.push(`PAGAMENTO: ${prevPay} → ${nextPay}`)
+          }
+
+          // 9. Tipo de Serviço
+          const prevSvcType = (prev.service_type || '').trim().toUpperCase()
+          const nextSvcType = (serviceType || '').trim().toUpperCase()
+          if (prevSvcType && nextSvcType && prevSvcType !== nextSvcType) {
+            diffChanges.push(`TIPO DE SERVIÇO: ${prevSvcType} → ${nextSvcType}`)
+          }
+        }
+=======
+        saved = await updateServiceOrder(id, payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
 <<<<<<< SEARCH
         saved = await createServiceOrder(payload)
 
@@ -1218,6 +1558,241 @@ export function OrdemServicoForm() {
         let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
         try {
 =======
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+=======
+<<<<<<< SEARCH
+        saved = await createServiceOrder(payload)
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+=======
+        saved = await createServiceOrder(payload)
+
+        // Log automático de criação no histórico da OS (try/catch silencioso)
+        try {
+          await recordOrderHistory({
+            order_id: saved.id,
+            usuario: currentUserName,
+            acao: 'CRIAÇÃO',
+            detalhe: 'ORDEM DE SERVIÇO CRIADA',
+          })
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de criação da OS:', histErr)
+        }
+
+        // Se nova OS foi criada já com proposta vinculada informada, sincroniza com a proposta
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+=======
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+=======
+          // 8. Condição de Pagamento
+          const prevPay = (prev.payment_term || '').trim().toUpperCase()
+          const nextPay = (paymentTerm || '').trim().toUpperCase()
+          if (prevPay && nextPay && prevPay !== nextPay) {
+            diffChanges.push(`PAGAMENTO: ${prevPay} → ${nextPay}`)
+          }
+
+        saved = await updateServiceOrder(id, payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+          syncedPropInfo = await syncOrderToLinkedProposal(id, {
+            ...payload,
+            client: clientId,
+            items,
+            total: totalAmount,
+            value_composition: {
+              itemsComposition: itemsCostComposition,
+            },
+            execution_deadline: executionDeadline.trim(),
+            frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+            frete_terceirizado_telefone:
+              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+            transporte_id: transporteId || undefined,
+            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+            data_pedido_coleta: dataPedidoColeta || undefined,
+            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+            quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_peso: volumeItems.reduce((acc, row) => {
+              const q = Number(row.quantidade) || 0
+              const p = Number(row.peso) || 0
+              return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+            }, 0),
+            volume_items: volumeItems,
+            payment_term: paymentTerm.trim(),
+            installments_data: installments,
+            ref_proposal_number: refProposalNumber.trim(),
+          })
+        } catch (syncErr) {
+          console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
+          toast({
+            title: 'Aviso de sincronização',
+            description: 'OS salva, mas houve falha ao atualizar a proposta vinculada.',
+            variant: 'destructive',
+          })
+        }
+
+        const successDesc = syncedPropInfo
+          ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
+          : `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`
+
+        toast({
+          title: 'Ordem de Serviço atualizada',
+          description: successDesc,
+        })
+        setPostSaveSendModalOpen(true)
+      } else {
+        saved = await createServiceOrder(payload)
+=======
+          // 9. Tipo de Serviço
+          const prevSvcType = (prev.service_type || '').trim().toUpperCase()
+          const nextSvcType = (serviceType || '').trim().toUpperCase()
+          if (prevSvcType && nextSvcType && prevSvcType !== nextSvcType) {
+            diffChanges.push(`TIPO DE SERVIÇO: ${prevSvcType} → ${nextSvcType}`)
+          }
+        }
+
+        saved = await updateServiceOrder(id, payload)
+
+        // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
+        try {
+          const detailStr =
+            diffChanges.length > 0
+              ? diffChanges.join('; ').toUpperCase()
+              : 'DADOS DA ORDEM DE SERVIÇO ATUALIZADOS'
+          await recordOrderHistory({
+            order_id: id,
+            usuario: currentUserName,
+            acao: 'ALTERAÇÃO',
+            detalhe: detailStr,
+          })
+          // Atualiza lista em memória se a aba estiver aberta ou para o próximo acesso
+          loadHistory(id)
+        } catch (histErr) {
+          console.warn('Erro ao registrar histórico de alteração da OS:', histErr)
+        }
+
+        // Sincronização automática OS -> Proposta vinculada (se houver)
+        let syncedPropInfo: { proposalId: string; proposalNumber: string } | null = null
+        try {
+          syncedPropInfo = await syncOrderToLinkedProposal(id, {
+            ...payload,
+            client: clientId,
+            items,
+            total: totalAmount,
+            value_composition: {
+              itemsComposition: itemsCostComposition,
+            },
+            execution_deadline: executionDeadline.trim(),
+            frete,
+            frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+            frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+            frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+            frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+            frete_terceirizado_telefone:
+              frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+            transporte_id: transporteId || undefined,
+            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+            data_pedido_coleta: dataPedidoColeta || undefined,
+            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+            quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_peso: volumeItems.reduce((acc, row) => {
+              const q = Number(row.quantidade) || 0
+              const p = Number(row.peso) || 0
+              return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+            }, 0),
+            volume_items: volumeItems,
+            payment_term: paymentTerm.trim(),
+            installments_data: installments,
+            ref_proposal_number: refProposalNumber.trim(),
+          })
+        } catch (syncErr) {
+          console.warn('Falha na sincronização OS -> Proposta vinculada:', syncErr)
+          toast({
+            title: 'Aviso de sincronização',
+            description: 'OS salva, mas houve falha ao atualizar a proposta vinculada.',
+            variant: 'destructive',
+          })
+        }
+
+        const successDesc = syncedPropInfo
+          ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
+          : `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`
+
+        toast({
+          title: 'Ordem de Serviço atualizada',
+          description: successDesc,
+        })
+        setPostSaveSendModalOpen(true)
+      } else {
+        saved = await createServiceOrder(payload)=======
         saved = await updateServiceOrder(id, payload)
 
         // Log automático de alteração no histórico (try/catch silencioso, não trava a gravação principal)
