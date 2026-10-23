@@ -109,7 +109,7 @@ export function RelatorioPontoConsolidado({
           <tbody>
             <tr>
               <td className="p-0 border-none">
-                {/* Identificação sintética do colaborador na visualização em tela; oculto na impressão por solicitação do usuário */}
+                {/* Identificação sintética do colaborador na visualização em tela; 100% oculto na impressão */}
                 <div
                   className="grid grid-cols-12 gap-2 py-2 border-b border-gray-300 text-[10.5px] mb-3 uppercase w-full report-group-block print:hidden"
                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
@@ -144,6 +144,17 @@ export function RelatorioPontoConsolidado({
                       {collaborator.weekly_hours || CONVENCAO_CARGA_HORARIA_SEMANAL}H SEMANAIS
                     </span>
                   </div>
+                </div>
+
+                {/* Strip / linha interna de identificação do colaborador DENTRO do cartão de ponto (visível em tela e na folha impressa) */}
+                <div className="w-full bg-gray-100 border border-gray-400 px-2.5 py-1.5 mb-1.5 text-[9.5px] font-bold uppercase tracking-wide text-gray-900 rounded-sm">
+                  <span>COLABORADOR: {collaborator.name.toUpperCase()}</span>
+                  <span className="mx-2 text-gray-400">•</span>
+                  <span>CARGO: {(collaborator.role || 'GERAL').toUpperCase()}</span>
+                  <span className="mx-2 text-gray-400">•</span>
+                  <span>
+                    COMPETÊNCIA: {monthLabel.toUpperCase()} / {year}
+                  </span>
                 </div>
 
                 {/* Tabela do espelho de ponto */}

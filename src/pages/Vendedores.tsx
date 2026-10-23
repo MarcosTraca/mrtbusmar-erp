@@ -2280,11 +2280,16 @@ export default function Vendedores() {
       {/* ========================================================================= */}
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
-          <DialogHeader className="pb-3 border-b border-[#EDF4E9]">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="min-w-0 flex-1 shrink-0">
-                <div className="flex items-center gap-2">
-                  <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold whitespace-normal break-words">
+          <DialogHeader className="pb-3 border-b border-[#EDF4E9] print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              {/* Bloco de Identificação: Nome na horizontal e badges abaixo */}
+              <div className="min-w-0 flex-1">
+                {/* Nome horizontal: única linha no desktop com scroll/truncamento; no mobile até 2 linhas */}
+                <div className="flex items-center gap-2 min-w-0 overflow-x-auto sm:whitespace-nowrap scrollbar-none py-0.5">
+                  <DialogTitle
+                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold sm:whitespace-nowrap sm:truncate line-clamp-2 sm:line-clamp-none tracking-tight"
+                    title={(name || editingCollaborator?.name || '').toUpperCase()}
+                  >
                     {formatFirstAndLastName(name || editingCollaborator?.name || '') ||
                       (name
                         ? name.toUpperCase()
@@ -2293,85 +2298,118 @@ export default function Vendedores() {
                           : 'NOVO COLABORADOR')}
                   </DialogTitle>
                 </div>
-                <DialogDescription className="text-xs text-[#6E7A68] uppercase mt-0.5 font-medium">
-                  {(
-                    role ||
-                    editingCollaborator?.role ||
-                    'FICHA DO COLABORADOR · RECURSOS HUMANOS & DP'
-                  ).toUpperCase()}
-                </DialogDescription>
-                {/* Nome completo como subtítulo quando existir nome composto */}
+
+                {/* Subtítulo: Nome completo quando disponível e diferente do exibido */}
                 {(name || editingCollaborator?.name) && (
-                  <p className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 whitespace-normal break-words">
+                  <p
+                    className="text-[11px] font-bold text-[#3F6B37] uppercase tracking-wide mt-0.5 sm:whitespace-nowrap truncate"
+                    title={(name || editingCollaborator?.name || '').toUpperCase()}
+                  >
                     {(name || editingCollaborator?.name || '').toUpperCase()}
                   </p>
                 )}
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
-                {/* Botões de Ação do Cabeçalho da Ficha */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSheetOpen(false)}
-                    className="h-9 px-2.5 sm:px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1 uppercase"
-                    title="VOLTAR À LISTA SEM SALVAR"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    <span>VOLTAR</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={saving}
-                    onClick={handleSaveCollaborator}
-                    className="h-9 px-3 sm:px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
-                    title="SALVAR FICHA SEM SAIR DA TELA"
-                  >
-                    <Save className="h-4 w-4" />
-                    <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
-                  </Button>
-
-                  {editingCollaborator && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setModalFichaImpressaoOpen(true)}
-                      className="h-9 px-2.5 sm:px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
-                      title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span className="hidden xs:inline sm:inline">IMPRIMIR FICHA</span>
-                    </Button>
-                  )}
-                </div>
-
-                {editingCollaborator &&
-                  (() => {
+                {/* Linha própria para badges abaixo do nome — nunca sobrepostos */}
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  {/* Badge de Status Contratual: ADMITIDO (verde) / DESLIGADO (vermelho) / EM ANÁLISE (cinza) */}
+                  {(() => {
                     const status = getContractStatus(
-                      editingCollaborator.admission_date,
-                      editingCollaborator.termination_date,
+                      admissionDate || editingCollaborator?.admission_date,
+                      terminationDate || editingCollaborator?.termination_date,
                     )
                     return (
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border uppercase tracking-wide shrink-0 ${status.className}`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border uppercase tracking-wide shrink-0 ${status.className}`}
                         title="STATUS CONTRATUAL"
                       >
                         {status.label}
                       </span>
                     )
                   })()}
+
+                  {/* Balão Financeiro / Salário Acordado (se preenchido) */}
+                  {((agreedSalary !== '' && Number(agreedSalary) > 0) ||
+                    (editingCollaborator?.agreed_salary !== undefined &&
+                      editingCollaborator?.agreed_salary !== null &&
+                      editingCollaborator.agreed_salary > 0)) && (
+                    <span
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F2F7F0] text-[#3F6B37] font-bold text-[10.5px] border border-[#8FB887]/40 shrink-0 font-mono uppercase"
+                      title="SALÁRIO ACORDADO / BASE"
+                    >
+                      <DollarSign className="h-3 w-3" />
+                      <span>
+                        {formatCurrencyBRL(
+                          agreedSalary !== ''
+                            ? Number(agreedSalary)
+                            : editingCollaborator?.agreed_salary || 0,
+                        )}
+                      </span>
+                    </span>
+                  )}
+
+                  {/* Cargo / Função */}
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F4F8F2] text-[#4A5545] font-semibold text-[10.5px] border border-[#DCE8D6] uppercase shrink-0 max-w-full sm:max-w-md truncate"
+                    title={(
+                      role ||
+                      editingCollaborator?.role ||
+                      'CARGO NÃO INFORMADO'
+                    ).toUpperCase()}
+                  >
+                    <Briefcase className="h-3 w-3 text-[#5B8C51] shrink-0" />
+                    <span className="truncate">
+                      {(role || editingCollaborator?.role || 'RECURSOS HUMANOS & DP').toUpperCase()}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Botões de Ação do Cabeçalho da Ficha */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSheetOpen(false)}
+                  className="h-9 px-2.5 sm:px-3 rounded-xl border-[#DCE8D6] text-[#4A5545] hover:bg-[#EDF4E9] text-xs font-bold flex items-center gap-1 uppercase"
+                  title="VOLTAR À LISTA SEM SALVAR"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>VOLTAR</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={handleSaveCollaborator}
+                  className="h-9 px-3 sm:px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                  title="SALVAR FICHA SEM SAIR DA TELA"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{saving ? 'GRAVANDO...' : 'SALVAR'}</span>
+                </Button>
+
+                {editingCollaborator && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setModalFichaImpressaoOpen(true)}
+                    className="h-9 px-2.5 sm:px-3 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold flex items-center gap-1 uppercase shadow-xs"
+                    title="IMPRIMIR FICHA COMPLETA DO COLABORADOR"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span className="hidden xs:inline sm:inline">IMPRIMIR FICHA</span>
+                  </Button>
+                )}
               </div>
             </div>
           </DialogHeader>
 
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3 min-w-0">
-            <div className="overflow-x-auto pb-1.5 scrollbar-thin max-w-full">
+            <div className="overflow-x-auto pb-1.5 scrollbar-thin max-w-full print:hidden">
               <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
@@ -3278,7 +3316,9 @@ export default function Vendedores() {
             {/* ABA 3: HOLERITE (Cálculos salariais vigentes, INSS, IRRF, FGTS, etc)*/}
             {/* =================================================================== */}
             <TabsContent value="holerite" className="space-y-4 py-3">
-              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+              {/* BLOCOS CONFIGURÁVEIS: PARÂMETROS SALARIAIS, VALE TRANSPORTE, 13º E VALE
+                  Ocultos na impressão (print:hidden) para que a folha contenha apenas o recibo oficial */}
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-[#22301E] uppercase">
@@ -5118,37 +5158,38 @@ export default function Vendedores() {
             {/* ABA 5: CARTÃO DE PONTO (Entradas/Saídas, Almoço, Hora Extra, Relat) */}
             {/* =================================================================== */}
             <TabsContent value="ponto" className="space-y-4 py-3">
-              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3">
+              {/* Painel de Controle de Ponto (apenas na tela — print:hidden) */}
+              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3 print:hidden">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-bold text-[#22301E]">
-                      Cartão de Ponto Eletrônico & Gestão de Frequência
+                    <h3 className="text-xs font-bold text-[#22301E] uppercase">
+                      CARTÃO DE PONTO ELETRÔNICO & GESTÃO DE FREQUÊNCIA
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68]">
-                      Controle das batidas de ponto, pausas de almoço e banco de horas.
+                    <p className="text-[11px] text-[#6E7A68] uppercase">
+                      CONTROLE DAS BATIDAS DE PONTO, PAUSAS DE ALMOÇO E BANCO DE HORAS.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Label className="text-xs font-semibold text-[#22301E]">Mês:</Label>
+                    <Label className="text-xs font-semibold text-[#22301E] uppercase">MÊS:</Label>
                     <Input
                       type="month"
                       value={pontoMonth}
                       onChange={(e) => setPontoMonth(e.target.value)}
-                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      className="h-9 w-36 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold"
                     />
                   </div>
                 </div>
 
                 {/* Painel de Solicitações de Hora Extra (Liberadas pelo Financeiro/Admin) */}
                 {overtimeRequestsList.length > 0 && (
-                  <div className="p-3 rounded-xl bg-white border border-amber-200 space-y-2">
+                  <div className="p-3 rounded-xl bg-white border border-amber-200 space-y-2 print:hidden">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5 uppercase">
                         <AlertTriangle className="h-4 w-4 text-amber-600" />
-                        Solicitações de Hora Extra (Máximo 60 minutos)
+                        SOLICITAÇÕES DE HORA EXTRA (MÁXIMO 60 MINUTOS)
                       </span>
-                      <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                        Autorização Financeiro / Gestor
+                      <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full uppercase">
+                        AUTORIZAÇÃO FINANCEIRO / GESTOR
                       </span>
                     </div>
 
@@ -5159,24 +5200,24 @@ export default function Vendedores() {
                           className="p-2 rounded-lg bg-amber-50/50 border border-amber-200/60 flex items-center justify-between gap-2 text-xs"
                         >
                           <div>
-                            <span className="font-semibold text-gray-900">
-                              Data: {req.requested_date.substring(0, 10)}
+                            <span className="font-semibold text-gray-900 uppercase">
+                              DATA: {req.requested_date.substring(0, 10)}
                             </span>
-                            <span className="text-gray-600 ml-2">
-                              Pedido: <strong>{req.requested_minutes} min</strong> ({req.reason})
+                            <span className="text-gray-600 ml-2 uppercase">
+                              PEDIDO: <strong>{req.requested_minutes} MIN</strong> ({req.reason})
                             </span>
                             {req.status !== 'pendente' && (
                               <span
-                                className={`ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                                className={`ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold uppercase ${
                                   req.status === 'aprovada'
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-red-100 text-red-800'
                                 }`}
                               >
                                 {req.status === 'aprovada'
-                                  ? `Aprovada (${req.authorized_minutes}m)`
-                                  : 'Rejeitada'}{' '}
-                                por {req.approved_by_name}
+                                  ? `APROVADA (${req.authorized_minutes}M)`
+                                  : 'REJEITADA'}{' '}
+                                POR {req.approved_by_name?.toUpperCase()}
                               </span>
                             )}
                           </div>
@@ -5193,18 +5234,18 @@ export default function Vendedores() {
                                     Math.min(60, req.requested_minutes),
                                   )
                                 }
-                                className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px]"
+                                className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] uppercase font-bold"
                               >
-                                Liberar {req.requested_minutes}m
+                                LIBERAR {req.requested_minutes}M
                               </Button>
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleAuthorizeOvertime(req.id, 'rejeitada')}
-                                className="h-7 px-2 rounded-lg border-red-300 text-red-600 text-[11px]"
+                                className="h-7 px-2 rounded-lg border-red-300 text-red-600 text-[11px] uppercase font-bold"
                               >
-                                Negar
+                                NEGAR
                               </Button>
                             </div>
                           )}
@@ -5401,7 +5442,7 @@ export default function Vendedores() {
             </TabsContent>
           </Tabs>
 
-          <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-[#EDF4E9]">
+          <DialogFooter className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mt-4 pt-3 border-t border-[#EDF4E9] print:hidden">
             <Button
               type="button"
               variant="outline"
