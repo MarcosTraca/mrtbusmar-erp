@@ -887,7 +887,6 @@ export default function PropostasServico() {
                   >
                     STATUS / FATURAMENTO
                   </th>
-                  <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
                   <th className="py-4 px-6 font-semibold text-right uppercase">AÇÕES</th>
                 </tr>
               </thead>
@@ -1026,18 +1025,13 @@ export default function PropostasServico() {
                             className="text-[10px] text-[#6E7A68] font-medium uppercase"
                             title={`CONDIÇÃO DE FATURAMENTO: ${prop.authorization_status.toUpperCase()}`}
                           >
-                            CONDIÇÃO: {prop.authorization_status.toUpperCase()}
+                            {prop.authorization_status.toUpperCase()}
                           </span>
                         )}
                       </div>
                     </td>
 
-                    {/* 5. Valor */}
-                    <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap font-mono">
-                      {canViewValues ? formatBRL(prop.total) : '—'}
-                    </td>
-
-                    {/* 6. Ações (apenas Ver e Reenviar) */}
+                    {/* 5. Ações (apenas Ver e Reenviar) */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
