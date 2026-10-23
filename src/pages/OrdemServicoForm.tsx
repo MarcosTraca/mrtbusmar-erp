@@ -90,6 +90,11 @@ import {
 import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
 import { getTransportadoras, type TransportadoraModel } from '@/services/transportadoras'
 import { QuickTransportadoraModal, formatLicensePlate } from '@/components/QuickTransportadoraModal'
+import {
+  TransporteVolumeSection,
+  type VolumeItemRow,
+  parseVolumeItemsList,
+} from '@/components/TransporteVolumeSection'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
 import {
   getCommercialStatuses,
@@ -209,6 +214,23 @@ export function OrdemServicoForm() {
   const [freteTerceirizadoPlaca, setFreteTerceirizadoPlaca] = useState<string>('')
   const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState<string>('')
   const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState<string>('')
+
+  // Campos de Transporte / Coleta / Volumes
+  const [transporteId, setTransporteId] = useState<string>('')
+  const [transporteNome, setTransporteNome] = useState<string>('')
+  const [numeroColeta, setNumeroColeta] = useState<string>('')
+  const [dataPedidoColeta, setDataPedidoColeta] = useState<string>('')
+  const [nomeAtendente, setNomeAtendente] = useState<string>('')
+  const [valorTransporte, setValorTransporte] = useState<number>(0)
+  const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([
+    {
+      id: `vol-${Date.now()}-1`,
+      quantidade: 1,
+      peso: 0,
+      tipo: 'VOLUME',
+      dimensao: '',
+    },
+  ])
   const [notes, setNotes] = useState<string>('')
 
   // Controle de visibilidade de valores na tabela de itens da OS (em tela - afeta apenas colunas Valor Unitário e Subtotal)
@@ -368,6 +390,15 @@ export function OrdemServicoForm() {
           setFreteTerceirizadoPlaca(rec.frete_terceirizado_placa || '')
           setFreteTerceirizadoCpf(rec.frete_terceirizado_cpf || '')
           setFreteTerceirizadoTelefone(rec.frete_terceirizado_telefone || '')
+          setTransporteId((rec as any).transporte_id || '')
+          setTransporteNome((rec as any).transporte_nome || '')
+          setNumeroColeta((rec as any).numero_coleta || '')
+          setDataPedidoColeta(
+            (rec as any).data_pedido_coleta ? (rec as any).data_pedido_coleta.slice(0, 10) : '',
+          )
+          setNomeAtendente((rec as any).nome_atendente || '')
+          setValorTransporte(Number((rec as any).valor_transporte) || 0)
+          setVolumeItems(parseVolumeItemsList((rec as any).volume_items))
           setNotes(rec.notes || rec.description || '')
 
           if (rec.items && Array.isArray(rec.items) && rec.items.length > 0) {
@@ -443,6 +474,21 @@ export function OrdemServicoForm() {
           setFreteTerceirizadoPlaca('')
           setFreteTerceirizadoCpf('')
           setFreteTerceirizadoTelefone('')
+          setTransporteId('')
+          setTransporteNome('')
+          setNumeroColeta('')
+          setDataPedidoColeta('')
+          setNomeAtendente('')
+          setValorTransporte(0)
+          setVolumeItems([
+            {
+              id: `vol-${Date.now()}-1`,
+              quantidade: 1,
+              peso: 0,
+              tipo: 'VOLUME',
+              dimensao: '',
+            },
+          ])
           setOrderResponsible(user?.name || user?.email || 'MRT Busmar')
         }
       } catch (err: any) {
@@ -999,6 +1045,20 @@ export function OrdemServicoForm() {
         frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        transporte_id: transporteId || undefined,
+        transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+        numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+        data_pedido_coleta: dataPedidoColeta || undefined,
+        nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+        valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+        quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_peso: volumeItems.reduce((acc, row) => {
+          const q = Number(row.quantidade) || 0
+          const p = Number(row.peso) || 0
+          return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+        }, 0),
+        volume_items: volumeItems,
         items,
         total: totalAmount,
         value_composition: {
@@ -1034,6 +1094,20 @@ export function OrdemServicoForm() {
             frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
             frete_terceirizado_telefone:
               frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+            transporte_id: transporteId || undefined,
+            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+            data_pedido_coleta: dataPedidoColeta || undefined,
+            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+            quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+            total_peso: volumeItems.reduce((acc, row) => {
+              const q = Number(row.quantidade) || 0
+              const p = Number(row.peso) || 0
+              return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+            }, 0),
+            volume_items: volumeItems,
             payment_term: paymentTerm.trim(),
             installments_data: installments,
             ref_proposal_number: refProposalNumber.trim(),
@@ -1079,6 +1153,26 @@ export function OrdemServicoForm() {
               frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
               frete_terceirizado_telefone:
                 frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+              transporte_id: transporteId || undefined,
+              transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+              numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+              data_pedido_coleta: dataPedidoColeta || undefined,
+              nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+              valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+              quant_volumes: volumeItems.reduce(
+                (acc, row) => acc + (Number(row.quantidade) || 0),
+                0,
+              ),
+              total_volume: volumeItems.reduce(
+                (acc, row) => acc + (Number(row.quantidade) || 0),
+                0,
+              ),
+              total_peso: volumeItems.reduce((acc, row) => {
+                const q = Number(row.quantidade) || 0
+                const p = Number(row.peso) || 0
+                return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+              }, 0),
+              volume_items: volumeItems,
               payment_term: paymentTerm.trim(),
               installments_data: installments,
               ref_proposal_number: refProposalNumber.trim(),
@@ -1529,7 +1623,6 @@ export function OrdemServicoForm() {
             </div>
           )
         })()}
-
         {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
           <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
@@ -1863,7 +1956,6 @@ export function OrdemServicoForm() {
             </div>
           </div>
         </div>
-
         {/* CARD 2: RESPONSABILIDADE & DOCUMENTOS FISCAIS */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
           <div className="border-b border-[#EDF4E9] pb-3">
@@ -2162,10 +2254,42 @@ export function OrdemServicoForm() {
                 </div>
               </div>
             )}
+
+            {/* SEÇÃO TRANSPORTE / FRETE & PEDIDO DE COLETA & ITENS DE VOLUME */}
+            <TransporteVolumeSection
+              numeroColeta={numeroColeta}
+              onNumeroColetaChange={setNumeroColeta}
+              dataPedidoColeta={dataPedidoColeta}
+              onDataPedidoColetaChange={setDataPedidoColeta}
+              nomeAtendente={nomeAtendente}
+              onNomeAtendenteChange={setNomeAtendente}
+              transporteId={transporteId}
+              onTransporteIdChange={(newId, transp) => {
+                setTransporteId(newId)
+                if (transp) {
+                  setTransporteNome(transp.nome)
+                  if (frete === 'TERCEIRIZADO') {
+                    setFreteTerceirizadoNome(transp.nome)
+                    setFreteTerceirizadoPlaca(transp.placa || '')
+                    setFreteTerceirizadoCpf(transp.cpf || '')
+                    if (transp.telefone) setFreteTerceirizadoTelefone(transp.telefone)
+                  }
+                } else {
+                  setTransporteNome('')
+                }
+              }}
+              valorTransporte={valorTransporte}
+              onValorTransporteChange={setValorTransporte}
+              volumeItems={volumeItems}
+              onVolumeItemsChange={setVolumeItems}
+              transportadoras={transportadorasList}
+              catalogItems={catalogItems}
+              readOnly={effectiveReadOnly}
+              onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
+            />
           </div>
         </div>
-
-        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS (OPERACIONAL E FÁBRICA) */}
+        {/* CARD 3: ITENS E SERVIÇOS DISCRIMINADOS (OPERACIONAL E FÁBRICA) */}{' '}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
           <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
             <div>
@@ -2859,7 +2983,6 @@ export function OrdemServicoForm() {
             </div>
           </div>
         </div>
-
         {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
           <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
@@ -3009,7 +3132,6 @@ export function OrdemServicoForm() {
             </div>
           )}
         </div>
-
         {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
         {canViewFiles && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
@@ -3239,7 +3361,6 @@ export function OrdemServicoForm() {
             </div>
           </div>
         )}
-
         {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
           <div className="border-b border-[#EDF4E9] pb-3">
@@ -3265,7 +3386,6 @@ export function OrdemServicoForm() {
             />
           </div>
         </div>
-
         {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
         <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

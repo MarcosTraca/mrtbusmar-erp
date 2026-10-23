@@ -117,6 +117,11 @@ import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
 import { getTransportadoras, type TransportadoraModel } from '@/services/transportadoras'
+import {
+  TransporteVolumeSection,
+  type VolumeItemRow,
+  parseVolumeItemsList,
+} from '@/components/TransporteVolumeSection'
 import { getItems, type ItemModel } from '@/services/items'
 import {
   getPaymentMethods,
@@ -327,6 +332,23 @@ export default function PropostaForm() {
   const [freteTerceirizadoPlaca, setFreteTerceirizadoPlaca] = useState('')
   const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState('')
   const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState('')
+
+  // Campos de Transporte / Coleta / Volumes
+  const [transporteId, setTransporteId] = useState('')
+  const [transporteNome, setTransporteNome] = useState('')
+  const [numeroColeta, setNumeroColeta] = useState('')
+  const [dataPedidoColeta, setDataPedidoColeta] = useState('')
+  const [nomeAtendente, setNomeAtendente] = useState('')
+  const [valorTransporte, setValorTransporte] = useState<number>(0)
+  const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([
+    {
+      id: `vol-${Date.now()}-1`,
+      quantidade: 1,
+      peso: 0,
+      tipo: 'VOLUME',
+      dimensao: '',
+    },
+  ])
 
   // Formatador de placa veicular brasileira (Padrão Antigo ABC-1234 e Mercosul ABC1D23)
   const formatLicensePlate = (val: string) => {
@@ -763,6 +785,13 @@ export default function PropostaForm() {
             setFreteTerceirizadoPlaca(prop.frete_terceirizado_placa || '')
             setFreteTerceirizadoCpf(prop.frete_terceirizado_cpf || '')
             setFreteTerceirizadoTelefone(prop.frete_terceirizado_telefone || '')
+            setTransporteId(prop.transporte_id || '')
+            setTransporteNome(prop.transporte_nome || '')
+            setNumeroColeta(prop.numero_coleta || '')
+            setDataPedidoColeta(prop.data_pedido_coleta ? prop.data_pedido_coleta.slice(0, 10) : '')
+            setNomeAtendente(prop.nome_atendente || '')
+            setValorTransporte(Number(prop.valor_transporte) || 0)
+            setVolumeItems(parseVolumeItemsList(prop.volume_items))
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
 
@@ -900,6 +929,21 @@ export default function PropostaForm() {
         setFreteTerceirizadoPlaca('')
         setFreteTerceirizadoCpf('')
         setFreteTerceirizadoTelefone('')
+        setTransporteId('')
+        setTransporteNome('')
+        setNumeroColeta('')
+        setDataPedidoColeta('')
+        setNomeAtendente('')
+        setValorTransporte(0)
+        setVolumeItems([
+          {
+            id: `vol-${Date.now()}-1`,
+            quantidade: 1,
+            peso: 0,
+            tipo: 'VOLUME',
+            dimensao: '',
+          },
+        ])
         setOrderResponsible(user?.name || '')
         setRequesterName('')
         setRequesterContact('')
@@ -2146,6 +2190,20 @@ export default function PropostaForm() {
         frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        transporte_id: transporteId || undefined,
+        transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+        numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+        data_pedido_coleta: dataPedidoColeta || undefined,
+        nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+        valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+        quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_peso: volumeItems.reduce((acc, row) => {
+          const q = Number(row.quantidade) || 0
+          const p = Number(row.peso) || 0
+          return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+        }, 0),
+        volume_items: volumeItems,
         items,
         total: totalAmount,
         installments_data: installments,
@@ -4216,6 +4274,39 @@ export default function PropostaForm() {
                   </div>
                 </div>
               )}
+
+              {/* SEÇÃO TRANSPORTE / FRETE & PEDIDO DE COLETA & ITENS DE VOLUME */}
+              <TransporteVolumeSection
+                numeroColeta={numeroColeta}
+                onNumeroColetaChange={setNumeroColeta}
+                dataPedidoColeta={dataPedidoColeta}
+                onDataPedidoColetaChange={setDataPedidoColeta}
+                nomeAtendente={nomeAtendente}
+                onNomeAtendenteChange={setNomeAtendente}
+                transporteId={transporteId}
+                onTransporteIdChange={(newId, transp) => {
+                  setTransporteId(newId)
+                  if (transp) {
+                    setTransporteNome(transp.nome)
+                    if (frete === 'TERCEIRIZADO') {
+                      setFreteTerceirizadoNome(transp.nome)
+                      setFreteTerceirizadoPlaca(transp.placa || '')
+                      setFreteTerceirizadoCpf(transp.cpf || '')
+                      if (transp.telefone) setFreteTerceirizadoTelefone(transp.telefone)
+                    }
+                  } else {
+                    setTransporteNome('')
+                  }
+                }}
+                valorTransporte={valorTransporte}
+                onValorTransporteChange={setValorTransporte}
+                volumeItems={volumeItems}
+                onVolumeItemsChange={setVolumeItems}
+                transportadoras={transportadorasList}
+                catalogItems={catalogItems}
+                readOnly={effectiveReadOnly}
+                onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
+              />
             </div>
           </div>
 

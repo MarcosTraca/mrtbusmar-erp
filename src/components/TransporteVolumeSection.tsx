@@ -1,0 +1,454 @@
+import React, { useMemo } from 'react'
+import { Plus, Trash2, Package } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import type { TransportadoraModel } from '@/services/transportadoras'
+import type { ItemModel } from '@/services/items'
+
+export interface VolumeItemRow {
+  id: string
+  quantidade: number
+  peso: number
+  tipo: string
+  dimensao: string
+}
+
+export interface TransporteVolumeSectionProps {
+  numeroColeta: string
+  onNumeroColetaChange: (val: string) => void
+  dataPedidoColeta: string
+  onDataPedidoColetaChange: (val: string) => void
+  nomeAtendente: string
+  onNomeAtendenteChange: (val: string) => void
+  transporteId: string
+  onTransporteIdChange: (id: string, transportadora?: TransportadoraModel) => void
+  valorTransporte: number
+  onValorTransporteChange: (val: number) => void
+  volumeItems: VolumeItemRow[]
+  onVolumeItemsChange: (items: VolumeItemRow[]) => void
+  transportadoras: TransportadoraModel[]
+  catalogItems?: ItemModel[]
+  readOnly?: boolean
+  onOpenQuickTransportadora?: () => void
+}
+
+export function parseVolumeItemsList(raw: any): VolumeItemRow[] {
+  if (!raw) {
+    return [
+      {
+        id: `vol-${Date.now()}-1`,
+        quantidade: 1,
+        peso: 0,
+        tipo: 'VOLUME',
+        dimensao: '',
+      },
+    ]
+  }
+
+  let list: any[] = []
+  if (Array.isArray(raw)) {
+    list = raw
+  } else if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) list = parsed
+    } catch {
+      list = []
+    }
+  }
+
+  if (list.length === 0) {
+    return [
+      {
+        id: `vol-${Date.now()}-1`,
+        quantidade: 1,
+        peso: 0,
+        tipo: 'VOLUME',
+        dimensao: '',
+      },
+    ]
+  }
+
+  return list.map((item, idx) => ({
+    id: item.id || `vol-${Date.now()}-${idx}`,
+    quantidade: Number(item.quantidade ?? item.quant_volumes ?? item.quant) || 1,
+    peso: Number(item.peso ?? item.peso_por_volume) || 0,
+    tipo: (item.tipo || item.tipo_volume || 'VOLUME').toString().toUpperCase(),
+    dimensao: (item.dimensao || item.dimensoes || '').toString().toUpperCase(),
+  }))
+}
+
+export function TransporteVolumeSection({
+  numeroColeta,
+  onNumeroColetaChange,
+  dataPedidoColeta,
+  onDataPedidoColetaChange,
+  nomeAtendente,
+  onNomeAtendenteChange,
+  transporteId,
+  onTransporteIdChange,
+  valorTransporte,
+  onValorTransporteChange,
+  volumeItems,
+  onVolumeItemsChange,
+  transportadoras,
+  catalogItems = [],
+  readOnly = false,
+  onOpenQuickTransportadora,
+}: TransporteVolumeSectionProps) {
+  // Sugestões de tipo de volume com base nos itens cadastrados no sistema + padrões usuais
+  const suggestedVolumeTypes = useMemo(() => {
+    const defaultTypes = [
+      'VOLUME',
+      'CAIXA',
+      'FARDO',
+      'PALETE',
+      'CHAPA',
+      'PEÇA',
+      'PACOTE',
+      'ENGRADADO',
+      'ROLO',
+      'TAMBOR',
+      'SACO',
+    ]
+    const fromCatalog = catalogItems
+      .map((it) => (it.unit ? it.unit.toUpperCase() : ''))
+      .filter((u) => u && !['KG', 'M', 'M²', 'ML'].includes(u))
+
+    const set = new Set([...defaultTypes, ...fromCatalog])
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [catalogItems])
+
+  // Totais automáticos em tempo real
+  const totalVolume = useMemo(() => {
+    return volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0)
+  }, [volumeItems])
+
+  const totalPeso = useMemo(() => {
+    return volumeItems.reduce((acc, row) => {
+      const q = Number(row.quantidade) || 0
+      const p = Number(row.peso) || 0
+      return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+    }, 0)
+  }, [volumeItems])
+
+  const handleAddVolumeRow = () => {
+    if (readOnly) return
+    const newRow: VolumeItemRow = {
+      id: `vol-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      quantidade: 1,
+      peso: 0,
+      tipo: 'VOLUME',
+      dimensao: '',
+    }
+    onVolumeItemsChange([...volumeItems, newRow])
+  }
+
+  const handleUpdateVolumeRow = (index: number, patch: Partial<VolumeItemRow>) => {
+    if (readOnly) return
+    const updated = volumeItems.map((row, i) => (i === index ? { ...row, ...patch } : row))
+    onVolumeItemsChange(updated)
+  }
+
+  const handleRemoveVolumeRow = (index: number) => {
+    if (readOnly) return
+    if (volumeItems.length <= 1) return
+    onVolumeItemsChange(volumeItems.filter((_, i) => i !== index))
+  }
+
+  return (
+    <div className="mt-4 p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-4 uppercase">
+      {/* CABEÇALHO DO BLOCO */}
+      <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2.5 gap-2">
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-7 rounded-lg bg-[#EDF4E9] text-[#3F6B37] flex items-center justify-center shrink-0">
+            <Package className="h-4 w-4" />
+          </div>
+          <div>
+            <span className="text-xs font-bold text-[#22301E] tracking-wider block">
+              DADOS DO TRANSPORTE / FRETE & PEDIDO DE COLETA
+            </span>
+            <span className="text-[10px] text-[#6E7A68] normal-case">
+              Preenchimento de coleta, transportadora responsável e especificação de volumes
+            </span>
+          </div>
+        </div>
+
+        {onOpenQuickTransportadora && !readOnly && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onOpenQuickTransportadora}
+            className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none"
+          >
+            <Plus className="h-3 w-3" />
+            NOVA TRANSPORTADORA
+          </Button>
+        )}
+      </div>
+
+      {/* CAMPOS DO PEDIDO DE COLETA */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* Nº COLETA */}
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold text-[#22301E]">Nº COLETA</Label>
+          <Input
+            type="text"
+            disabled={readOnly}
+            placeholder="EX: COL-1234"
+            value={numeroColeta}
+            onChange={(e) => onNumeroColetaChange(e.target.value.toUpperCase())}
+            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+          />
+        </div>
+
+        {/* DATA PEDIDO DE COLETA */}
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold text-[#22301E]">DATA PEDIDO DE COLETA</Label>
+          <Input
+            type="date"
+            disabled={readOnly}
+            value={dataPedidoColeta ? dataPedidoColeta.slice(0, 10) : ''}
+            onChange={(e) => onDataPedidoColetaChange(e.target.value)}
+            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+          />
+        </div>
+
+        {/* NOME ATENDENTE */}
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold text-[#22301E]">NOME ATENDENTE</Label>
+          <Input
+            type="text"
+            disabled={readOnly}
+            placeholder="NOME DO ATENDENTE"
+            value={nomeAtendente}
+            onChange={(e) => onNomeAtendenteChange(e.target.value.toUpperCase())}
+            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+          />
+        </div>
+
+        {/* TRANSPORTADORA */}
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold text-[#22301E]">TRANSPORTADORA</Label>
+          <Select
+            disabled={readOnly}
+            value={transporteId || 'none'}
+            onValueChange={(val) => {
+              if (val === 'none') {
+                onTransporteIdChange('', undefined)
+              } else {
+                const found = transportadoras.find((t) => t.id === val)
+                onTransporteIdChange(val, found)
+              }
+            }}
+          >
+            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase">
+              <SelectValue placeholder="SELECIONE..." />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60 uppercase">
+              <SelectItem value="none" className="text-xs font-medium">
+                NENHUMA SELECIONADA
+              </SelectItem>
+              {transportadoras.map((t) => (
+                <SelectItem key={t.id} value={t.id} className="text-xs">
+                  {t.nome} {t.placa ? `(${t.placa})` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* VALOR DO TRANSPORTE */}
+        <div className="space-y-1">
+          <Label className="text-xs font-semibold text-[#22301E]">VALOR DO TRANSPORTE (R$)</Label>
+          <Input
+            type="number"
+            step="0.01"
+            min="0"
+            disabled={readOnly}
+            placeholder="0,00"
+            value={valorTransporte > 0 ? valorTransporte : ''}
+            onChange={(e) => {
+              const parsed = parseFloat(e.target.value) || 0
+              onValorTransporteChange(parsed)
+            }}
+            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+          />
+        </div>
+      </div>
+
+      {/* LISTA REPETÍVEL: ITENS DE VOLUME */}
+      <div className="space-y-2 pt-2">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs font-bold text-[#22301E] tracking-wider">
+            ITENS DE VOLUME ({volumeItems.length})
+          </Label>
+          {!readOnly && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddVolumeRow}
+              className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              INCLUIR MAIS ITENS
+            </Button>
+          )}
+        </div>
+
+        <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs min-w-[620px]">
+              <thead>
+                <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                  <th className="py-2.5 px-3 w-10 text-center">#</th>
+                  <th className="py-2.5 px-3 w-28 text-center">QT. VOLUME</th>
+                  <th className="py-2.5 px-3 w-32 text-center">PESO (KG)</th>
+                  <th className="py-2.5 px-3 w-48">TIPO DO VOLUME</th>
+                  <th className="py-2.5 px-3">DIMENSÃO (C X L X A)</th>
+                  {!readOnly && <th className="py-2.5 px-3 w-12 text-center"></th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F5EE]">
+                {volumeItems.map((row, idx) => (
+                  <tr key={row.id || idx} className="hover:bg-[#FAFCF9] transition-colors">
+                    <td className="py-2.5 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </td>
+
+                    {/* QT. VOLUME */}
+                    <td className="py-2.5 px-3">
+                      <Input
+                        type="number"
+                        min="1"
+                        disabled={readOnly}
+                        value={row.quantidade > 0 ? row.quantidade : ''}
+                        onChange={(e) =>
+                          handleUpdateVolumeRow(idx, {
+                            quantidade: Math.max(1, parseInt(e.target.value, 10) || 1),
+                          })
+                        }
+                        className="h-9 text-center rounded-xl border-[#DCE8D6] bg-white text-xs font-mono font-bold"
+                        placeholder="1"
+                      />
+                    </td>
+
+                    {/* PESO */}
+                    <td className="py-2.5 px-3">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={readOnly}
+                        value={row.peso > 0 ? row.peso : ''}
+                        onChange={(e) =>
+                          handleUpdateVolumeRow(idx, {
+                            peso: parseFloat(e.target.value) || 0,
+                          })
+                        }
+                        className="h-9 text-center rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                        placeholder="0.00"
+                      />
+                    </td>
+
+                    {/* TIPO DO VOLUME COM OPÇÃO EM BRANCO / EDITÁVEL */}
+                    <td className="py-2.5 px-3">
+                      <div className="relative">
+                        <Input
+                          type="text"
+                          list={`volume-types-list-${idx}`}
+                          disabled={readOnly}
+                          value={row.tipo}
+                          onChange={(e) =>
+                            handleUpdateVolumeRow(idx, {
+                              tipo: e.target.value.toUpperCase(),
+                            })
+                          }
+                          placeholder="DIGITE OU SELECIONE..."
+                          className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                        />
+                        <datalist id={`volume-types-list-${idx}`}>
+                          {suggestedVolumeTypes.map((t) => (
+                            <option key={t} value={t} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </td>
+
+                    {/* DIMENSÃO */}
+                    <td className="py-2.5 px-3">
+                      <Input
+                        type="text"
+                        disabled={readOnly}
+                        value={row.dimensao}
+                        onChange={(e) =>
+                          handleUpdateVolumeRow(idx, {
+                            dimensao: e.target.value.toUpperCase(),
+                          })
+                        }
+                        placeholder="EX: 120 X 80 X 60 CM"
+                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                    </td>
+
+                    {/* BOTÃO REMOVER LINHA (MENOS NA PRIMEIRA SE HOUVER APENAS 1) */}
+                    {!readOnly && (
+                      <td className="py-2.5 px-3 text-center">
+                        {volumeItems.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveVolumeRow(idx)}
+                            className="h-8 w-8 p-0 text-[#C76A5A] hover:bg-[#FDF0EE] rounded-lg"
+                            title="REMOVER VOLUME"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* RODA PÉ COM TOTAIS EM TEMPO REAL */}
+          <div className="bg-[#F8FAF7] border-t border-[#DCE8D6] p-3 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-[#22301E]">
+            <span className="text-[11px] text-[#6E7A68]">
+              TOTAIS CALCULADOS AUTOMATICAMENTE EM TEMPO REAL
+            </span>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-2">
+                <span className="text-[#6E7A68] text-[11px]">TOTAL DE VOLUME:</span>
+                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887]">
+                  {totalVolume}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[#6E7A68] text-[11px]">TOTAL DE PESO:</span>
+                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#EFF5FC] text-[#1D4ED8] border border-[#BFDBFE]">
+                  {totalPeso.toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{' '}
+                  KG
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
