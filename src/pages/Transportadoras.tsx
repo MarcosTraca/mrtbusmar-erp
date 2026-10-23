@@ -186,14 +186,15 @@ export default function Transportadoras() {
         setFormData((prev) => ({
           ...prev,
           cep: formatCep(res.cep || rawCep),
-          logradouro: (res.street || prev.logradouro || '').toUpperCase(),
-          bairro: (res.neighborhood || prev.bairro || '').toUpperCase(),
-          cidade: (res.city || prev.cidade || '').toUpperCase(),
-          estado: (res.state || prev.estado || '').toUpperCase(),
+          logradouro: (res.logradouro || prev.logradouro || '').toUpperCase(),
+          bairro: (res.bairro || prev.bairro || '').toUpperCase(),
+          cidade: (res.localidade || prev.cidade || '').toUpperCase(),
+          estado: (res.uf || prev.estado || '').toUpperCase(),
         }))
         toast({
           title: 'CEP LOCALIZADO',
-          description: `${res.street || 'ENDEREÇO'}, ${res.city || ''}/${res.state || ''}`,
+          description:
+            `${res.logradouro || 'ENDEREÇO'}, ${res.localidade || ''}/${res.uf || ''}`.toUpperCase(),
         })
       } else {
         toast({
