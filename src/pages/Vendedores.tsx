@@ -2281,13 +2281,13 @@ export default function Vendedores() {
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] w-[96vw] sm:max-w-4xl max-h-[94vh] overflow-y-auto p-3 sm:p-6">
           <DialogHeader className="pb-3 border-b border-[#EDF4E9] print:hidden">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
               {/* Bloco de Identificação: Nome na horizontal e badges abaixo */}
-              <div className="min-w-0 flex-1">
-                {/* Nome horizontal: única linha no desktop com scroll/truncamento; no mobile até 2 linhas */}
+              <div className="min-w-0 flex-1 sm:min-w-[280px]">
+                {/* Nome horizontal: única linha no desktop com scroll horizontal se necessário; no mobile até 2 linhas */}
                 <div className="flex items-center gap-2 min-w-0 overflow-x-auto sm:whitespace-nowrap scrollbar-none py-0.5">
                   <DialogTitle
-                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold sm:whitespace-nowrap sm:truncate line-clamp-2 sm:line-clamp-none tracking-tight"
+                    className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-bold sm:whitespace-nowrap line-clamp-2 sm:line-clamp-none tracking-tight"
                     title={(name || editingCollaborator?.name || '').toUpperCase()}
                   >
                     {formatFirstAndLastName(name || editingCollaborator?.name || '') ||
