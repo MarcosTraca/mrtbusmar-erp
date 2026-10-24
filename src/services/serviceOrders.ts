@@ -116,6 +116,8 @@ export function isOrderAuthorized(order: ServiceOrderModel): boolean {
 export interface ServiceOrderFilterOptions {
   status?: ServiceOrderStatus | 'all'
   clientId?: string
+  startDate?: string
+  endDate?: string
   search?: string
 }
 
@@ -344,12 +346,128 @@ export async function getServiceOrders(
   }
 
   const records = await pb.collection('service_orders').getFullList<ServiceOrderModel>(options)
-  return records.map((r) => ({
+  let result = records.map((r) => ({
     ...r,
     items: parseOrderItems(r.items),
     installments_data: parseOrderInstallments(r.installments_data),
     attachments_data: parseOrderAttachments(r.attachments_data),
   }))
+
+  // Filtro por Data e Período (data de emissão / criação)
+  if (filters?.startDate || filters?.endDate) {
+    const startStr = filters.startDate ? filters.startDate.trim() : ''
+    const endStr = filters.endDate ? filters.endDate.trim() : ''
+
+    result = result.filter((ord) => {
+      const rawIssue = ord.issue_date ? String(ord.issue_date).trim() : ''
+      const rawCreated = (ord as any).created ? String((ord as any).created).trim() : ''
+
+      const extractDateCandidates = (raw: string): string[] => {
+        if (!raw) return []
+        const candidates = new Set<string>()
+        const slice10 = raw.slice(0, 10)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(slice10)) {
+          candidates.add(slice10)
+        }
+        try {
+          const d = new Date(raw)
+          if (!isNaN(d.getTime())) {
+            const year = d.getFullYear()
+            const month = String(d.getMonth() + 1).padStart(2, '0')
+            const day = String(d.getDate()).padStart(2, '0')
+            candidates.add(`${year}-${month}-${day}`)
+          }
+        } catch {
+          /* ignore */
+        }
+        return Array.from(candidates)
+      }
+
+      const primaryCandidates = rawIssue
+        ? extractDateCandidates(rawIssue)
+        : extractDateCandidates(rawCreated)
+
+      if (primaryCandidates.length === 0) return false
+
+      return primaryCandidates.some((ordDateStr) => {
+        if (startStr && ordDateStr < startStr) return false
+        if (endStr && ordDateStr > endStr) return false
+        return true
+      })
+    })
+  }
+
+  // Busca ampliada e multi-termo (ignorando pontuação e buscando em múltiplos campos)
+  if (filters?.search && filters.search.trim()) {
+    const terms = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+
+    result = result.filter((ord) => {
+      const client = ord.expand?.client
+      const items = (ord.items as ServiceOrderItem[]) || []
+
+      const searchableParts: string[] = []
+
+      // 1. Número da OS e Ref Proposta
+      if (ord.number) searchableParts.push(ord.number)
+      const offNum = formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)
+      searchableParts.push(offNum)
+      if (ord.ref_proposal_number) searchableParts.push(ord.ref_proposal_number)
+
+      // 2. Cliente (Nome, Razão Social, CNPJ/CPF)
+      if (client?.name) searchableParts.push(client.name)
+      if (client?.trade_name) searchableParts.push(client.trade_name)
+      if (client?.cnpj) {
+        searchableParts.push(client.cnpj)
+        searchableParts.push(client.cnpj.replace(/\D/g, ''))
+      }
+      if (client?.cpf) {
+        searchableParts.push(client.cpf)
+        searchableParts.push(client.cpf.replace(/\D/g, ''))
+      }
+
+      // 3. Telefone / WhatsApp
+      if (client?.phone) {
+        searchableParts.push(client.phone)
+        searchableParts.push(client.phone.replace(/\D/g, ''))
+      }
+      if (client?.whatsapp) {
+        searchableParts.push(client.whatsapp)
+        searchableParts.push(client.whatsapp.replace(/\D/g, ''))
+      }
+
+      // 4. E-mail
+      if (client?.email) searchableParts.push(client.email)
+      if (client?.purchase_email) searchableParts.push(client.purchase_email)
+
+      // 5. Responsável e Solicitante
+      if (ord.responsible) searchableParts.push(ord.responsible)
+      if (ord.order_responsible) searchableParts.push(ord.order_responsible)
+      if (ord.requester_name) searchableParts.push(ord.requester_name)
+
+      // 6. OC e NF
+      if (ord.purchase_order_number) searchableParts.push(ord.purchase_order_number)
+      if (ord.invoice_number) searchableParts.push(ord.invoice_number)
+
+      // 7. Descrição e Notas
+      if (ord.description) searchableParts.push(ord.description)
+      if (ord.notes) searchableParts.push(ord.notes)
+      if (ord.service_type) searchableParts.push(ord.service_type)
+      if (ord.status) searchableParts.push(ord.status)
+
+      // 8. Itens
+      if (Array.isArray(items)) {
+        for (const it of items) {
+          if (it.name) searchableParts.push(it.name)
+          if (it.description) searchableParts.push(it.description)
+        }
+      }
+
+      const fullHaystack = searchableParts.join(' ').toLowerCase()
+      return terms.every((t) => fullHaystack.includes(t))
+    })
+  }
+
+  return result
 }
 
 export async function getServiceOrderById(id: string): Promise<ServiceOrderModel> {

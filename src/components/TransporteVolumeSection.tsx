@@ -38,6 +38,9 @@ export interface TransporteVolumeSectionProps {
   catalogItems?: ItemModel[]
   readOnly?: boolean
   onOpenQuickTransportadora?: () => void
+  frete?: string
+  freteInclusoMercadoria?: boolean
+  onFreteInclusoMercadoriaChange?: (val: boolean) => void
 }
 
 export function parseVolumeItemsList(raw: any): VolumeItemRow[] {
@@ -103,6 +106,9 @@ export function TransporteVolumeSection({
   catalogItems = [],
   readOnly = false,
   onOpenQuickTransportadora,
+  frete,
+  freteInclusoMercadoria = false,
+  onFreteInclusoMercadoriaChange,
 }: TransporteVolumeSectionProps) {
   // Sugestões de tipo de volume com base nos itens cadastrados no sistema + padrões usuais
   const suggestedVolumeTypes = useMemo(() => {
@@ -289,6 +295,49 @@ export function TransporteVolumeSection({
           />
         </div>
       </div>
+
+      {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF E HOUVER TRANSPORTE TERCEIRIZADO/TRANSPORTADORA) */}
+      {frete === 'CIF' && (
+        <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label className="text-xs font-bold text-[#22301E] tracking-wider uppercase">
+              TRANSPORTE INCLUSO NO VALOR DA MERCADORIA? (S/N)
+            </Label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={() => onFreteInclusoMercadoriaChange?.(true)}
+                className={`h-8 px-4 rounded-xl text-xs font-bold transition-all shadow-2xs border ${
+                  freteInclusoMercadoria
+                    ? 'bg-[#5B8C51] text-white border-[#3F6B37] ring-2 ring-[#5B8C51]/30'
+                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                }`}
+              >
+                S
+              </button>
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={() => onFreteInclusoMercadoriaChange?.(false)}
+                className={`h-8 px-4 rounded-xl text-xs font-bold transition-all shadow-2xs border ${
+                  !freteInclusoMercadoria
+                    ? 'bg-[#C76A5A] text-white border-[#B25343] ring-2 ring-[#C76A5A]/30'
+                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#FDF0EE]'
+                }`}
+              >
+                N
+              </button>
+            </div>
+          </div>
+          {freteInclusoMercadoria && (
+            <div className="p-2.5 rounded-lg bg-[#E8F5E9] border border-[#8FB887] text-[#2E7D32] text-[11px] font-bold uppercase tracking-wide animate-fade-in">
+              TRANSPORTE SERÁ RATEADO PELOS ITENS (VALOR TRANSPORTE ÷ QTDE. TOTAL DE PEÇAS, SOMADO
+              AO VALOR UNITÁRIO)
+            </div>
+          )}
+        </div>
+      )}
 
       {/* LISTA REPETÍVEL: ITENS DE VOLUME */}
       <div className="space-y-2 pt-2">
