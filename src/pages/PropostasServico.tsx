@@ -200,7 +200,7 @@ export default function PropostasServico() {
           duplicated.proposal_year,
         )} gerada com sucesso. Redirecionando...`,
       })
-      navigate(`/propostas/${duplicated.id}`)
+      navigate(`/propostas/${duplicated.id}?duplicate=1`)
     } catch (err: any) {
       console.error('Erro ao duplicar proposta:', err)
       toast({

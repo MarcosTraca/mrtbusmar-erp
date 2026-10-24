@@ -190,6 +190,8 @@ export default function PropostaForm() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const isReadOnly = searchParams.get('view') === '1' || searchParams.get('readonly') === '1'
+  const isDuplicate =
+    searchParams.get('duplicate') === '1' || searchParams.get('duplicated') === '1'
   const isEditing = Boolean(id && id !== 'nova' && id !== 'novo')
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -907,17 +909,20 @@ export default function PropostaForm() {
             setRatingDate(prop.rating_date || '')
 
             // Itens
-            if (Array.isArray(prop.items) && prop.items.length > 0) {
-              setItems(prop.items)
-            } else {
-              setItems([
-                {
-                  name: 'Corte e dobra sob medida de chapas metálicas',
-                  quantity: 1,
-                  unitPrice: prop.total || 0,
-                  subtotal: prop.total || 0,
-                },
-              ])
+            const loadedItems =
+              Array.isArray(prop.items) && prop.items.length > 0
+                ? prop.items
+                : [
+                    {
+                      name: 'Corte e dobra sob medida de chapas metálicas',
+                      quantity: 1,
+                      unitPrice: prop.total || 0,
+                      subtotal: prop.total || 0,
+                    },
+                  ]
+            setItems(loadedItems)
+            if (isDuplicate) {
+              setExpandedItems(Object.fromEntries(loadedItems.map((_, idx) => [idx, idx === 0])))
             }
 
             // Anexos em 4 grupos: drawings, fiscal_orders, payment_receipts, client_docs
@@ -1018,6 +1023,7 @@ export default function PropostaForm() {
             subtotal: 0,
           },
         ])
+        setExpandedItems({ 0: true })
 
         setDrawingsAttachments([])
         setFiscalAttachments([])
@@ -1509,6 +1515,7 @@ export default function PropostaForm() {
 
   // Manipuladores de itens
   const handleAddItem = () => {
+    const newIndex = items.length
     setItems((prev) => [
       ...prev,
       {
@@ -1520,6 +1527,10 @@ export default function PropostaForm() {
         subtotal: 0,
       },
     ])
+    setExpandedItems((prev) => ({
+      ...prev,
+      [newIndex]: false,
+    }))
   }
 
   // Duplicar item individual (código, descrição, valores e fatia de composição) logo abaixo
@@ -1539,9 +1550,11 @@ export default function PropostaForm() {
       itemId: sourceItem.itemId,
     }
 
+    const targetIdx = itemIndex + 1
+
     setItems((prev) => {
       const copy = [...prev]
-      copy.splice(itemIndex + 1, 0, duplicatedItem)
+      copy.splice(targetIdx, 0, duplicatedItem)
       return copy
     })
 
@@ -1553,8 +1566,23 @@ export default function PropostaForm() {
         serviceValues: { ...(sourceComp.serviceValues || {}) },
         serviceQuantities: { ...(sourceComp.serviceQuantities || {}) },
       }
-      copy.splice(itemIndex + 1, 0, duplicatedComp)
+      copy.splice(targetIdx, 0, duplicatedComp)
       return copy
+    })
+
+    // Ajusta expandedItems para os índices deslocados e marca o item duplicado como minimizado (false)
+    setExpandedItems((prev) => {
+      const updated: Record<number, boolean> = {}
+      Object.entries(prev).forEach(([key, val]) => {
+        const idx = Number(key)
+        if (idx < targetIdx) {
+          updated[idx] = val
+        } else {
+          updated[idx + 1] = val
+        }
+      })
+      updated[targetIdx] = false
+      return updated
     })
   }
 
@@ -1760,7 +1788,7 @@ export default function PropostaForm() {
         title: 'Proposta duplicada!',
         description: `Nova proposta ${formatProposalOfficialNumber(created.number, created.proposal_seq, created.proposal_year)} criada com sucesso.`,
       })
-      navigate(`/propostas/${created.id}`)
+      navigate(`/propostas/${created.id}?duplicate=1`)
     } catch (err: any) {
       toast({
         title: 'Erro ao duplicar',
@@ -4726,7 +4754,9 @@ export default function PropostaForm() {
                               )
                               const itemTotalCalculated = itemSvcTotal
                               const isItemExpanded =
-                                Boolean(expandedItems[index]) || !hideServicesList
+                                expandedItems[index] !== undefined
+                                  ? Boolean(expandedItems[index])
+                                  : index === 0 || !hideServicesList
 
                               const ITEM_BADGE_PALETTES = [
                                 {
