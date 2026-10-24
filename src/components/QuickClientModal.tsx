@@ -27,7 +27,8 @@ import {
 interface QuickClientModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onClientCreated: (client: ClientModel) => void
+  onClientCreated?: (client: ClientModel) => void
+  onSuccess?: (newClient: ClientModel) => void
   defaultBillingReleased?: boolean
   sourceLabel?: string // e.g. "ordem de serviço" | "proposta de serviço"
 }
@@ -36,6 +37,7 @@ export function QuickClientModal({
   open,
   onOpenChange,
   onClientCreated,
+  onSuccess,
   defaultBillingReleased = false,
   sourceLabel = 'proposta de serviço',
 }: QuickClientModalProps) {
@@ -277,7 +279,8 @@ export function QuickClientModal({
         description: `${created.name} cadastrado e selecionado.`,
       })
 
-      onClientCreated(created)
+      onSuccess?.(created)
+      onClientCreated?.(created)
       onOpenChange(false)
       resetForm()
     } catch (err: any) {
