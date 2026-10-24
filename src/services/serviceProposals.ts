@@ -157,6 +157,7 @@ export interface ServiceProposalModel extends RecordModel {
   frete_terceirizado_placa?: string
   frete_terceirizado_cpf?: string
   frete_terceirizado_telefone?: string
+  frete_incluso_mercadoria?: boolean
   transporte_id?: string
   transporte_nome?: string
   numero_coleta?: string
@@ -1161,6 +1162,7 @@ export async function duplicateServiceProposal(
     frete_terceirizado_placa: sourceProposal.frete_terceirizado_placa || '',
     frete_terceirizado_cpf: sourceProposal.frete_terceirizado_cpf || '',
     frete_terceirizado_telefone: sourceProposal.frete_terceirizado_telefone || '',
+    frete_incluso_mercadoria: !!sourceProposal.frete_incluso_mercadoria,
     items: items.map((it) => ({ ...it })),
     total: sourceProposal.total || 0,
     installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
@@ -1343,6 +1345,13 @@ export async function syncProposalToLinkedOrder(
       sourceProposal.frete_terceirizado_telefone !== (orderRec as any).frete_terceirizado_telefone
     ) {
       updatePayload.frete_terceirizado_telefone = sourceProposal.frete_terceirizado_telefone
+    }
+
+    if (
+      sourceProposal.frete_incluso_mercadoria !== undefined &&
+      sourceProposal.frete_incluso_mercadoria !== (orderRec as any).frete_incluso_mercadoria
+    ) {
+      updatePayload.frete_incluso_mercadoria = sourceProposal.frete_incluso_mercadoria
     }
 
     // Campos de transporte / frete adicionais
@@ -1624,6 +1633,13 @@ export async function syncOrderToLinkedProposal(
       (sourceOrder as any).frete_terceirizado_telefone !== propRec.frete_terceirizado_telefone
     ) {
       updatePayload.frete_terceirizado_telefone = (sourceOrder as any).frete_terceirizado_telefone
+    }
+
+    if (
+      (sourceOrder as any).frete_incluso_mercadoria !== undefined &&
+      (sourceOrder as any).frete_incluso_mercadoria !== propRec.frete_incluso_mercadoria
+    ) {
+      updatePayload.frete_incluso_mercadoria = (sourceOrder as any).frete_incluso_mercadoria
     }
 
     // Campos de transporte / frete adicionais

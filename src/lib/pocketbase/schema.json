@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-24T00:58:03.756Z",
+  "generatedAt": "2026-10-24T01:24:24.487Z",
   "collections": [
     {
       "name": "users",
@@ -1627,6 +1627,12 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "frete_incluso_mercadoria",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -2086,6 +2092,12 @@
         {
           "name": "transporte_dados",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "frete_incluso_mercadoria",
+          "type": "bool",
           "required": false,
           "system": false
         }

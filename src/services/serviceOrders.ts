@@ -67,6 +67,7 @@ export interface ServiceOrderModel extends RecordModel {
   frete_terceirizado_placa?: string
   frete_terceirizado_cpf?: string
   frete_terceirizado_telefone?: string
+  frete_incluso_mercadoria?: boolean
   transporte_id?: string
   transporte_nome?: string
   numero_coleta?: string
