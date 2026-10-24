@@ -211,9 +211,11 @@ export function TransporteVolumeSection({
           />
         </div>
 
-        {/* DATA PEDIDO DE COLETA */}
+        {/* DATA PEDIDO DE COLETA (ABREVIADO) */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]">DATA PEDIDO DE COLETA</Label>
+          <Label className="text-xs font-semibold text-[#22301E]" title="DATA DO PEDIDO DE COLETA">
+            DT. PEDIDO COLETA
+          </Label>
           <Input
             type="date"
             disabled={readOnly}
@@ -267,9 +269,11 @@ export function TransporteVolumeSection({
           </Select>
         </div>
 
-        {/* VALOR DO TRANSPORTE */}
+        {/* VALOR DO TRANSPORTE (ABREVIADO) */}
         <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]">VALOR DO TRANSPORTE (R$)</Label>
+          <Label className="text-xs font-semibold text-[#22301E]" title="VALOR DO TRANSPORTE">
+            VALOR TRANSP. (R$)
+          </Label>
           <Input
             type="number"
             step="0.01"
@@ -423,20 +427,20 @@ export function TransporteVolumeSection({
             </table>
           </div>
 
-          {/* RODA PÉ COM TOTAIS EM TEMPO REAL */}
+          {/* RODA PÉ COM TOTAIS EM TEMPO REAL (ABREVIADO) */}
           <div className="bg-[#F8FAF7] border-t border-[#DCE8D6] p-3 flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-[#22301E]">
-            <span className="text-[11px] text-[#6E7A68]">
-              TOTAIS CALCULADOS AUTOMATICAMENTE EM TEMPO REAL
+            <span className="text-[11px] text-[#6E7A68] uppercase">
+              TOTAIS CALCULADOS AUTOMATICAMENTE
             </span>
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
-                <span className="text-[#6E7A68] text-[11px]">TOTAL DE VOLUME:</span>
+                <span className="text-[#6E7A68] text-[11px] uppercase">TOT. VOLUME:</span>
                 <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887]">
                   {totalVolume}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[#6E7A68] text-[11px]">TOTAL DE PESO:</span>
+                <span className="text-[#6E7A68] text-[11px] uppercase">TOT. PESO (KG):</span>
                 <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#EFF5FC] text-[#1D4ED8] border border-[#BFDBFE]">
                   {totalPeso.toLocaleString('pt-BR', {
                     minimumFractionDigits: 2,

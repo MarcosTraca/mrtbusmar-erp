@@ -887,6 +887,9 @@ export default function PropostasServico() {
                   >
                     STATUS / FATURAMENTO
                   </th>
+                  {canViewValues && (
+                    <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
+                  )}
                   <th className="py-4 px-6 font-semibold text-right uppercase">AÇÕES</th>
                 </tr>
               </thead>
@@ -1034,6 +1037,13 @@ export default function PropostasServico() {
                         )}
                       </div>
                     </td>
+
+                    {/* 4.1. Valor Total da Proposta (R$ alinhado à direita) */}
+                    {canViewValues && (
+                      <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
+                        {formatBRL(prop.total_amount ?? 0)}
+                      </td>
+                    )}
 
                     {/* 5. Ações (apenas Ver e Reenviar) */}
                     <td
