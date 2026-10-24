@@ -3492,21 +3492,16 @@ export default function PropostaForm() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      size="icon"
                       onClick={() => toggleSection(1)}
-                      className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                       title={collapsedSections[1] ? 'Maximizar Seção 1' : 'Minimizar Seção 1'}
+                      aria-label={collapsedSections[1] ? 'Maximizar Seção 1' : 'Minimizar Seção 1'}
                     >
                       {collapsedSections[1] ? (
-                        <>
-                          <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MAXIMIZAR</span>
-                        </>
+                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                       ) : (
-                        <>
-                          <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MINIMIZAR</span>
-                        </>
+                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                       )}
                     </Button>
                   </div>
@@ -4102,21 +4097,16 @@ export default function PropostaForm() {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={() => toggleSection(2)}
-                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                     title={collapsedSections[2] ? 'Maximizar Seção 2' : 'Minimizar Seção 2'}
+                    aria-label={collapsedSections[2] ? 'Maximizar Seção 2' : 'Minimizar Seção 2'}
                   >
                     {collapsedSections[2] ? (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MAXIMIZAR</span>
-                      </>
+                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                     ) : (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MINIMIZAR</span>
-                      </>
+                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                     )}
                   </Button>
                 </div>
@@ -4647,21 +4637,16 @@ export default function PropostaForm() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      size="icon"
                       onClick={() => toggleSection(3)}
-                      className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                       title={collapsedSections[3] ? 'Maximizar Seção 3' : 'Minimizar Seção 3'}
+                      aria-label={collapsedSections[3] ? 'Maximizar Seção 3' : 'Minimizar Seção 3'}
                     >
                       {collapsedSections[3] ? (
-                        <>
-                          <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MAXIMIZAR</span>
-                        </>
+                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                       ) : (
-                        <>
-                          <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MINIMIZAR</span>
-                        </>
+                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                       )}
                     </Button>
 
@@ -5374,21 +5359,16 @@ export default function PropostaForm() {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={() => toggleSection(4)}
-                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                     title={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
+                    aria-label={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
                   >
                     {collapsedSections[4] ? (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MAXIMIZAR</span>
-                      </>
+                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                     ) : (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MINIMIZAR</span>
-                      </>
+                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                     )}
                   </Button>
                 </div>
@@ -5584,21 +5564,16 @@ export default function PropostaForm() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      size="icon"
                       onClick={() => toggleSection(5)}
-                      className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                       title={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
+                      aria-label={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
                     >
                       {collapsedSections[5] ? (
-                        <>
-                          <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MAXIMIZAR</span>
-                        </>
+                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                       ) : (
-                        <>
-                          <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          <span>MINIMIZAR</span>
-                        </>
+                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                       )}
                     </Button>
                   </div>
@@ -5949,21 +5924,16 @@ export default function PropostaForm() {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     onClick={() => toggleSection(6)}
-                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
                     title={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
+                    aria-label={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
                   >
                     {collapsedSections[6] ? (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MAXIMIZAR</span>
-                      </>
+                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                     ) : (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        <span>MINIMIZAR</span>
-                      </>
+                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
                     )}
                   </Button>
                 </div>
