@@ -85,6 +85,9 @@ export interface ServiceOrderModel extends RecordModel {
   ref_proposal_number?: string
   value_composition?: any
 
+  requester_name?: string
+  solicitante?: string
+
   expand?: {
     client?: ClientModel
     responsible_user?: {
