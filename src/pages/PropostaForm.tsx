@@ -366,6 +366,7 @@ export default function PropostaForm() {
   const [dataPedidoColeta, setDataPedidoColeta] = useState('')
   const [nomeAtendente, setNomeAtendente] = useState('')
   const [valorTransporte, setValorTransporte] = useState<number>(0)
+  const [freteInclusoMercadoria, setFreteInclusoMercadoria] = useState<boolean>(false)
   const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([
     {
       id: `vol-${Date.now()}-1`,
@@ -840,6 +841,7 @@ export default function PropostaForm() {
             setDataPedidoColeta(prop.data_pedido_coleta ? prop.data_pedido_coleta.slice(0, 10) : '')
             setNomeAtendente(prop.nome_atendente || '')
             setValorTransporte(Number(prop.valor_transporte) || 0)
+            setFreteInclusoMercadoria(Boolean(prop.frete_incluso_mercadoria))
             setVolumeItems(parseVolumeItemsList(prop.volume_items))
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
@@ -909,7 +911,7 @@ export default function PropostaForm() {
             setRatingDate(prop.rating_date || '')
 
             // Itens
-            const loadedItems =
+            const rawLoadedItems: ProposalItem[] =
               Array.isArray(prop.items) && prop.items.length > 0
                 ? prop.items
                 : [
@@ -920,6 +922,22 @@ export default function PropostaForm() {
                       subtotal: prop.total || 0,
                     },
                   ]
+            const propFreteIncluso = Boolean(prop.frete_incluso_mercadoria)
+            const loadedItems = rawLoadedItems.map((it) => {
+              const currentUnitPrice = Number(it.unitPrice) || 0
+              const basePrice =
+                it.unitPriceBase !== undefined && it.unitPriceBase !== null
+                  ? Number(it.unitPriceBase)
+                  : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
+                    ? Number(it.originalUnitPrice)
+                    : currentUnitPrice
+              return {
+                ...it,
+                unitPriceBase: basePrice,
+                originalUnitPrice: basePrice,
+                freteRateadoUnitario: propFreteIncluso ? it.freteRateadoUnitario : 0,
+              }
+            })
             setItems(loadedItems)
             if (isDuplicate) {
               setExpandedItems(Object.fromEntries(loadedItems.map((_, idx) => [idx, idx === 0])))
@@ -986,6 +1004,7 @@ export default function PropostaForm() {
         setDataPedidoColeta('')
         setNomeAtendente('')
         setValorTransporte(0)
+        setFreteInclusoMercadoria(false)
         setVolumeItems([
           {
             id: `vol-${Date.now()}-1`,
@@ -1021,6 +1040,9 @@ export default function PropostaForm() {
             quantity: 1,
             unitPrice: 0,
             subtotal: 0,
+            unitPriceBase: 0,
+            originalUnitPrice: 0,
+            freteRateadoUnitario: 0,
           },
         ])
         setExpandedItems({ 0: true })
@@ -1513,6 +1535,59 @@ export default function PropostaForm() {
     setInstallments(newInstallments)
   }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
 
+  // Recálculo idempotente do rateio de frete nos itens
+  // Regra: Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0 e total de peças > 0:
+  // adicional = valorTransporte / totalDePecas
+  // unitPrice = Math.round((unitPriceBase + adicional) * 100) / 100
+  // Quando a condição deixar de valer, unitPrice = unitPriceBase e freteRateadoUnitario = 0
+  useEffect(() => {
+    const isRateioActive =
+      (frete === 'CIF' || frete === 'TERCEIRIZADO') && freteInclusoMercadoria && valorTransporte > 0
+
+    const totalPecas = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    const adicionalUnitario =
+      isRateioActive && totalPecas > 0 ? Math.round((valorTransporte / totalPecas) * 100) / 100 : 0
+
+    setItems((prev) => {
+      let changed = false
+      const nextItems = prev.map((it) => {
+        const base =
+          it.unitPriceBase !== undefined && it.unitPriceBase !== null
+            ? Number(it.unitPriceBase)
+            : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
+              ? Number(it.originalUnitPrice)
+              : Number(it.unitPrice) || 0
+
+        const targetRateado = isRateioActive && totalPecas > 0 ? adicionalUnitario : 0
+        const targetUnitPrice =
+          isRateioActive && totalPecas > 0
+            ? Math.round((base + adicionalUnitario) * 100) / 100
+            : base
+        const targetSubtotal = Math.round((Number(it.quantity) || 0) * targetUnitPrice * 100) / 100
+
+        if (
+          it.unitPriceBase !== base ||
+          it.originalUnitPrice !== base ||
+          Math.abs((it.freteRateadoUnitario || 0) - targetRateado) >= 0.001 ||
+          Math.abs(Number(it.unitPrice) - targetUnitPrice) >= 0.001 ||
+          Math.abs(Number(it.subtotal) - targetSubtotal) >= 0.001
+        ) {
+          changed = true
+          return {
+            ...it,
+            unitPriceBase: base,
+            originalUnitPrice: base,
+            freteRateadoUnitario: targetRateado,
+            unitPrice: targetUnitPrice,
+            subtotal: targetSubtotal,
+          }
+        }
+        return it
+      })
+      return changed ? nextItems : prev
+    })
+  }, [frete, freteInclusoMercadoria, valorTransporte, items])
+
   // Manipuladores de itens
   const handleAddItem = () => {
     const newIndex = items.length
@@ -1525,6 +1600,9 @@ export default function PropostaForm() {
         quantity: 1,
         unitPrice: 0,
         subtotal: 0,
+        unitPriceBase: 0,
+        originalUnitPrice: 0,
+        freteRateadoUnitario: 0,
       },
     ])
     setExpandedItems((prev) => ({
@@ -1546,6 +1624,15 @@ export default function PropostaForm() {
       quantity: sourceItem.quantity || 1,
       unitPrice: sourceItem.unitPrice || 0,
       subtotal: sourceItem.subtotal || 0,
+      unitPriceBase:
+        sourceItem.unitPriceBase !== undefined
+          ? sourceItem.unitPriceBase
+          : sourceItem.unitPrice || 0,
+      originalUnitPrice:
+        sourceItem.originalUnitPrice !== undefined
+          ? sourceItem.originalUnitPrice
+          : sourceItem.unitPrice || 0,
+      freteRateadoUnitario: sourceItem.freteRateadoUnitario || 0,
       unit: sourceItem.unit,
       itemId: sourceItem.itemId,
     }
@@ -1604,8 +1691,15 @@ export default function PropostaForm() {
       } else if (field === 'unitPrice') {
         const p =
           typeof value === 'string' ? parseFloat(value.replace(',', '.')) || 0 : Number(value)
-        cur.unitPrice = p
-        cur.subtotal = Math.round((cur.quantity || 0) * p * 100) / 100
+        const isRateioActive =
+          (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+          freteInclusoMercadoria &&
+          valorTransporte > 0
+        const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+        cur.unitPriceBase = p
+        cur.originalUnitPrice = p
+        cur.unitPrice = Math.round((p + rateio) * 100) / 100
+        cur.subtotal = Math.round((cur.quantity || 0) * cur.unitPrice * 100) / 100
       } else if (field === 'itemId') {
         cur.itemId = String(value)
         const cat = catalogItems.find((ci) => ci.id === value)
@@ -1613,8 +1707,15 @@ export default function PropostaForm() {
           cur.name = cat.name
           cur.unit = cat.unit
           if (cat.price) {
-            cur.unitPrice = cat.price
-            cur.subtotal = Math.round((cur.quantity || 1) * cat.price * 100) / 100
+            const isRateioActive =
+              (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+              freteInclusoMercadoria &&
+              valorTransporte > 0
+            const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+            cur.unitPriceBase = cat.price
+            cur.originalUnitPrice = cat.price
+            cur.unitPrice = Math.round((cat.price + rateio) * 100) / 100
+            cur.subtotal = Math.round((cur.quantity || 1) * cur.unitPrice * 100) / 100
           }
         }
       }
@@ -1758,6 +1859,14 @@ export default function PropostaForm() {
         frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        frete_incluso_mercadoria: freteInclusoMercadoria,
+        transporte_id: transporteId || undefined,
+        transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+        numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+        data_pedido_coleta: dataPedidoColeta || undefined,
+        nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+        valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+        volume_items: volumeItems,
         items: items.map((it) => ({ ...it })),
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
@@ -2184,6 +2293,14 @@ export default function PropostaForm() {
             frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
             frete_terceirizado_telefone:
               frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+            frete_incluso_mercadoria: freteInclusoMercadoria,
+            transporte_id: transporteId || undefined,
+            transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+            numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+            data_pedido_coleta: dataPedidoColeta || undefined,
+            nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+            volume_items: volumeItems,
             items: items.map((it) => ({
               itemId: it.itemId,
               name: it.name,
@@ -2191,6 +2308,9 @@ export default function PropostaForm() {
               quantity: it.quantity,
               unitPrice: it.unitPrice,
               subtotal: it.subtotal,
+              unitPriceBase: it.unitPriceBase,
+              originalUnitPrice: it.originalUnitPrice,
+              freteRateadoUnitario: it.freteRateadoUnitario,
               description: it.description,
             })),
             total: totalAmount,
@@ -2264,6 +2384,7 @@ export default function PropostaForm() {
         frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        frete_incluso_mercadoria: freteInclusoMercadoria,
         transporte_id: transporteId || undefined,
         transporte_nome: transporteNome.trim().toUpperCase() || undefined,
         numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
@@ -2363,6 +2484,12 @@ export default function PropostaForm() {
           if (prevFrete && nextFrete && prevFrete !== nextFrete) {
             diffChanges.push(`FRETE: ${prevFrete} → ${nextFrete}`)
           }
+          const prevFreteIncluso = Boolean(prev.frete_incluso_mercadoria)
+          if (prevFreteIncluso !== freteInclusoMercadoria) {
+            diffChanges.push(
+              `TRANSPORTE INCLUSO NA MERCADORIA: ${prevFreteIncluso ? 'SIM' : 'NÃO'} → ${freteInclusoMercadoria ? 'SIM' : 'NÃO'}`,
+            )
+          }
           const prevTranspNome = (prev.transporte_nome || '').trim().toUpperCase()
           const nextTranspNome = (transporteNome || '').trim().toUpperCase()
           if (prevTranspNome !== nextTranspNome && (prevTranspNome || nextTranspNome)) {
@@ -2422,6 +2549,7 @@ export default function PropostaForm() {
             total: totalAmount,
             execution_deadline: executionDeadline.trim(),
             frete,
+            frete_incluso_mercadoria: freteInclusoMercadoria,
             payment_term: paymentTerm.trim(),
             installments_data: installments,
           })
@@ -4612,6 +4740,9 @@ export default function PropostaForm() {
                         }}
                         valorTransporte={valorTransporte}
                         onValorTransporteChange={setValorTransporte}
+                        frete={frete}
+                        freteInclusoMercadoria={freteInclusoMercadoria}
+                        onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
                         volumeItems={volumeItems}
                         onVolumeItemsChange={setVolumeItems}
                         transportadoras={transportadorasList}
@@ -4898,50 +5029,71 @@ export default function PropostaForm() {
                                     </td>
 
                                     <td className="py-3 px-3 text-right">
-                                      <Input
-                                        type="text"
-                                        inputMode="decimal"
-                                        placeholder="0,00"
-                                        value={
-                                          focusedUnitPriceIndex === index
-                                            ? (rawUnitPriceInputs[index] ??
-                                              (item.unitPrice ? String(item.unitPrice) : ''))
-                                            : item.unitPrice
-                                              ? formatCurrencyValue(item.unitPrice)
-                                              : ''
-                                        }
-                                        onFocus={() => {
-                                          setFocusedUnitPriceIndex(index)
-                                          setRawUnitPriceInputs((prev) => ({
-                                            ...prev,
-                                            [index]:
-                                              item.unitPrice !== undefined &&
-                                              item.unitPrice !== null
-                                                ? String(item.unitPrice).replace('.', ',')
-                                                : '',
-                                          }))
-                                        }}
-                                        onChange={(e) => {
-                                          const val = e.target.value
-                                          setRawUnitPriceInputs((prev) => ({
-                                            ...prev,
-                                            [index]: val,
-                                          }))
-                                          const parsed = parseCurrencyInput(val)
-                                          handleUpdateItem(index, 'unitPrice', parsed)
-                                        }}
-                                        onBlur={(e) => {
-                                          setFocusedUnitPriceIndex(null)
-                                          const parsed = parseCurrencyInput(e.target.value)
-                                          handleUpdateItem(index, 'unitPrice', parsed)
-                                          setRawUnitPriceInputs((prev) => {
-                                            const copy = { ...prev }
-                                            delete copy[index]
-                                            return copy
-                                          })
-                                        }}
-                                        className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
-                                      />
+                                      <div className="space-y-0.5">
+                                        <Input
+                                          type="text"
+                                          inputMode="decimal"
+                                          placeholder="0,00"
+                                          value={
+                                            focusedUnitPriceIndex === index
+                                              ? (rawUnitPriceInputs[index] ??
+                                                (item.unitPriceBase !== undefined
+                                                  ? String(item.unitPriceBase)
+                                                  : item.unitPrice
+                                                    ? String(item.unitPrice)
+                                                    : ''))
+                                              : item.unitPrice
+                                                ? formatCurrencyValue(item.unitPrice)
+                                                : ''
+                                          }
+                                          onFocus={() => {
+                                            setFocusedUnitPriceIndex(index)
+                                            const currentBase =
+                                              item.unitPriceBase !== undefined &&
+                                              item.unitPriceBase !== null
+                                                ? item.unitPriceBase
+                                                : item.unitPrice
+                                            setRawUnitPriceInputs((prev) => ({
+                                              ...prev,
+                                              [index]:
+                                                currentBase !== undefined && currentBase !== null
+                                                  ? String(currentBase).replace('.', ',')
+                                                  : '',
+                                            }))
+                                          }}
+                                          onChange={(e) => {
+                                            const val = e.target.value
+                                            setRawUnitPriceInputs((prev) => ({
+                                              ...prev,
+                                              [index]: val,
+                                            }))
+                                            const parsed = parseCurrencyInput(val)
+                                            handleUpdateItem(index, 'unitPrice', parsed)
+                                          }}
+                                          onBlur={(e) => {
+                                            setFocusedUnitPriceIndex(null)
+                                            const parsed = parseCurrencyInput(e.target.value)
+                                            handleUpdateItem(index, 'unitPrice', parsed)
+                                            setRawUnitPriceInputs((prev) => {
+                                              const copy = { ...prev }
+                                              delete copy[index]
+                                              return copy
+                                            })
+                                          }}
+                                          className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono"
+                                        />
+                                        {Boolean(
+                                          item.freteRateadoUnitario &&
+                                          item.freteRateadoUnitario > 0,
+                                        ) && (
+                                          <div
+                                            className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap"
+                                            title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unitPrice)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
+                                          >
+                                            + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                                          </div>
+                                        )}
+                                      </div>
                                     </td>
 
                                     <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm">
