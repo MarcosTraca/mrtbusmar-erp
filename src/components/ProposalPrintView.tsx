@@ -64,14 +64,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     const client = proposal.expand?.client
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
-    const shouldShowInstallments =
-      typeof showInstallments === 'boolean'
-        ? showInstallments
-        : typeof proposal.show_installments_on_print === 'boolean'
-          ? proposal.show_installments_on_print
-          : typeof proposal.showInstallmentsOnPrint === 'boolean'
-            ? proposal.showInstallmentsOnPrint
-            : true
+    const shouldShowInstallments = true
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
 

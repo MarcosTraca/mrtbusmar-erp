@@ -656,7 +656,6 @@ export default function PropostaForm() {
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
   const [installments, setInstallments] = useState<ProposalInstallment[]>([])
-  const [showInstallmentsOnPrint, setShowInstallmentsOnPrint] = useState(true)
 
   // 5. Quatro grupos de anexos solicitados
   const [drawingsAttachments, setDrawingsAttachments] = useState<ProposalAttachmentItem[]>([])
@@ -816,13 +815,6 @@ export default function PropostaForm() {
             )
             setPaymentTerm(prop.payment_term || (deps?.pms[0]?.name ?? 'À vista'))
             setAuthorizationStatus(prop.authorization_status || 'Autorizado à Vista')
-            if (typeof prop.show_installments_on_print === 'boolean') {
-              setShowInstallmentsOnPrint(prop.show_installments_on_print)
-            } else if (typeof prop.showInstallmentsOnPrint === 'boolean') {
-              setShowInstallmentsOnPrint(prop.showInstallmentsOnPrint)
-            } else {
-              setShowInstallmentsOnPrint(true)
-            }
 
             // Novos campos
             setOrderResponsible(prop.order_responsible || '')
@@ -970,7 +962,6 @@ export default function PropostaForm() {
 
         setIssueDate(todayStr)
         setValidUntil(in10Days)
-        setShowInstallmentsOnPrint(true)
         setExecutionDeadline('02 a 04 dias úteis')
         setServiceType('Corte a Laser')
         setStatus('rascunho')
@@ -2227,8 +2218,8 @@ export default function PropostaForm() {
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
         payment_term: paymentTerm.trim(),
         authorization_status: authorizationStatus,
-        show_installments_on_print: showInstallmentsOnPrint,
-        showInstallmentsOnPrint: showInstallmentsOnPrint,
+        show_installments_on_print: true,
+        showInstallmentsOnPrint: true,
         order_responsible: orderResponsible.trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
         requester_name: requesterName.trim(),
@@ -3168,7 +3159,7 @@ export default function PropostaForm() {
           }}
           hidePrices={printHidePrices || !canViewValues}
           hidePaymentTerms={!canViewPaymentTerms}
-          showInstallments={showInstallmentsOnPrint}
+          showInstallments={true}
         />
       </div>
 
@@ -4060,23 +4051,6 @@ export default function PropostaForm() {
                             )}
                           </div>
                         )}
-                      </div>
-
-                      {/* Opção de Impressão: Desmembramento das Parcelas */}
-                      <div className="md:col-span-12 pt-1 border-t border-[#EDF4E9]">
-                        <label className="flex items-center gap-2.5 text-xs font-semibold text-[#22301E] cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={showInstallmentsOnPrint}
-                            onChange={(e) => setShowInstallmentsOnPrint(e.target.checked)}
-                            className="h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32] cursor-pointer"
-                          />
-                          <span>Exibir desmembramento das parcelas na impressão</span>
-                          <span className="text-[11px] font-normal text-[#6E7A68]">
-                            (se desmarcado, a impressão mostra apenas o resumo da condição, sem as
-                            parcelas)
-                          </span>
-                        </label>
                       </div>
                     </div>
                   </>
@@ -5409,23 +5383,6 @@ export default function PropostaForm() {
                             )}
                           </SelectContent>
                         </Select>
-
-                        {/* Controle: Exibir desmembramento das parcelas na impressão */}
-                        <div className="pt-2">
-                          <label className="flex items-center gap-2 text-xs font-semibold text-[#22301E] cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={showInstallmentsOnPrint}
-                              onChange={(e) => setShowInstallmentsOnPrint(e.target.checked)}
-                              className="h-4 w-4 rounded border-[#8FB887] text-[#2E7D32] focus:ring-[#5B8C51] accent-[#2E7D32] cursor-pointer"
-                            />
-                            <span>Exibir desmembramento das parcelas na impressão</span>
-                          </label>
-                          <p className="text-[10px] text-[#6E7A68] pl-6">
-                            Quando marcado (padrão), o quadro com parcelas e vencimentos sai no
-                            PDF/impressão. Quando desmarcado, exibe apenas o resumo da condição.
-                          </p>
-                        </div>
                       </div>
 
                       {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
