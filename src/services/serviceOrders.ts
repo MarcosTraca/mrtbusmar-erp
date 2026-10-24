@@ -27,6 +27,8 @@ export interface ServiceOrderItem {
   unit_price?: number
   subtotal?: number
   total_price?: number
+  originalUnitPrice?: number
+  freteRateadoUnitario?: number
   production_type?: string
   material?: string
   thickness?: string

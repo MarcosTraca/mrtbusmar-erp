@@ -26,6 +26,8 @@ export interface ProposalItem {
   unitPrice: number
   subtotal: number
   description?: string
+  originalUnitPrice?: number
+  freteRateadoUnitario?: number
 }
 
 export interface ProposalInstallment {

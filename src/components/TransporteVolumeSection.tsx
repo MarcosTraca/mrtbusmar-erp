@@ -296,8 +296,8 @@ export function TransporteVolumeSection({
         </div>
       </div>
 
-      {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF E HOUVER TRANSPORTE TERCEIRIZADO/TRANSPORTADORA) */}
-      {frete === 'CIF' && (
+      {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF OU TERCEIRIZADO) */}
+      {(frete === 'CIF' || frete === 'TERCEIRIZADO') && (
         <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Label className="text-xs font-bold text-[#22301E] tracking-wider uppercase">
