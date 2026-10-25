@@ -1606,22 +1606,40 @@ export default function PropostaForm() {
     setInstallments(newInstallments)
   }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
 
-  // Recálculo idempotente do rateio de frete nos itens
-  // Regra: Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0 e total de peças > 0:
-  // adicional = valorTransporte / totalDePecas
-  // unitPrice = Math.round((unitPriceBase + adicional) * 100) / 100
-  // Quando a condição deixar de valer, unitPrice = unitPriceBase e freteRateadoUnitario = 0
+  // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático
+  // Regra 1 (Rateio ativo): Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0:
+  // - O transporte é rateado no unitário das peças (adicional = valorTransporte / totalPecas).
+  // - O item "TRANSPORTE" NÃO DEVE EXISTIR na lista (é removido automaticamente se presente).
+  // Regra 2 (Item TRANSPORTE automático): Quando frete NÃO for rateado nas peças (freteInclusoMercadoria === false OU frete === 'SEM FRETE' / 'FOB')
+  // - Se frete for CIF ou TERCEIRIZADO (ou modalidade com transporte a cobrar) E freteInclusoMercadoria === false E valorTransporte > 0:
+  //   Cria ou atualiza idempotentemente o item "TRANSPORTE" com quantidade 1 e valor = valorTransporte.
+  // - Se frete === 'SEM FRETE' OU frete === 'FOB' OU valorTransporte <= 0 OU freteInclusoMercadoria === true:
+  //   O item "TRANSPORTE" é removido automaticamente da lista.
   useEffect(() => {
-    const isRateioActive =
-      (frete === 'CIF' || frete === 'TERCEIRIZADO') && freteInclusoMercadoria && valorTransporte > 0
+    const isModalidadeFreteCobrado = frete === 'CIF' || frete === 'TERCEIRIZADO'
+    const isRateioActive = isModalidadeFreteCobrado && freteInclusoMercadoria && valorTransporte > 0
+    const shouldHaveTransporteItem =
+      isModalidadeFreteCobrado && !freteInclusoMercadoria && valorTransporte > 0
 
-    const totalPecas = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    const isTransporteRow = (it: ProposalItem) => {
+      const n = (it.name || '').trim().toUpperCase()
+      const d = (it.description || '').trim().toUpperCase()
+      return n === 'TRANSPORTE' || (n === '' && d === 'TRANSPORTE')
+    }
+
+    // Peças reais (excluindo item TRANSPORTE do cálculo de peças)
+    const pecasItems = items.filter((it) => !isTransporteRow(it))
+    const totalPecas = pecasItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
     const adicionalUnitario =
       isRateioActive && totalPecas > 0 ? Math.round((valorTransporte / totalPecas) * 100) / 100 : 0
 
     setItems((prev) => {
       let changed = false
-      const nextItems = prev.map((it) => {
+
+      // 1. Atualiza peças com/sem rateio
+      const updatedPecas = prev.map((it) => {
+        if (isTransporteRow(it)) return it
+
         const base =
           it.unitPriceBase !== undefined && it.unitPriceBase !== null
             ? Number(it.unitPriceBase)
@@ -1655,7 +1673,66 @@ export default function PropostaForm() {
         }
         return it
       })
-      return changed ? nextItems : prev
+
+      // 2. Gerencia o item TRANSPORTE (adicionar, atualizar valor ou remover)
+      const transporteIndex = updatedPecas.findIndex(isTransporteRow)
+
+      if (shouldHaveTransporteItem) {
+        const targetVal = Math.round(valorTransporte * 100) / 100
+        if (transporteIndex >= 0) {
+          // Atualiza item TRANSPORTE existente se mudou valor/quantidade
+          const currentTransp = updatedPecas[transporteIndex]
+          if (
+            Math.abs(Number(currentTransp.unitPrice) - targetVal) >= 0.001 ||
+            Math.abs(Number(currentTransp.subtotal) - targetVal) >= 0.001 ||
+            Number(currentTransp.quantity) !== 1 ||
+            currentTransp.name !== 'TRANSPORTE'
+          ) {
+            changed = true
+            const nextList = [...updatedPecas]
+            nextList[transporteIndex] = {
+              ...currentTransp,
+              name: 'TRANSPORTE',
+              code: currentTransp.code || 'TRANSPORTE',
+              description: currentTransp.description || 'TRANSPORTE / FRETE',
+              unit: currentTransp.unit || 'UN',
+              quantity: 1,
+              unitPrice: targetVal,
+              subtotal: targetVal,
+              unitPriceBase: targetVal,
+              originalUnitPrice: targetVal,
+              freteRateadoUnitario: 0,
+            }
+            return nextList
+          }
+        } else {
+          // Cria novo item TRANSPORTE
+          changed = true
+          return [
+            ...updatedPecas,
+            {
+              name: 'TRANSPORTE',
+              code: 'TRANSPORTE',
+              description: 'TRANSPORTE / FRETE',
+              unit: 'UN',
+              quantity: 1,
+              unitPrice: targetVal,
+              subtotal: targetVal,
+              unitPriceBase: targetVal,
+              originalUnitPrice: targetVal,
+              freteRateadoUnitario: 0,
+            },
+          ]
+        }
+      } else {
+        // Remove item TRANSPORTE se não deve existir
+        if (transporteIndex >= 0) {
+          changed = true
+          return updatedPecas.filter((_, i) => i !== transporteIndex)
+        }
+      }
+
+      return changed ? updatedPecas : prev
     })
   }, [frete, freteInclusoMercadoria, valorTransporte, items])
 
@@ -1868,6 +1945,16 @@ export default function PropostaForm() {
   }
 
   const handleRemoveItem = (index: number) => {
+    const targetItem = items[index]
+    const isTransp =
+      targetItem &&
+      ((targetItem.name || '').trim().toUpperCase() === 'TRANSPORTE' ||
+        (targetItem.description || '').trim().toUpperCase() === 'TRANSPORTE')
+
+    if (isTransp) {
+      setValorTransporte(0)
+    }
+
     setItems((prev) => prev.filter((_, i) => i !== index))
     setItemsCostComposition((prev) => prev.filter((_, i) => i !== index))
   }
@@ -2547,12 +2634,14 @@ export default function PropostaForm() {
               name: it.name,
               unit: it.unit,
               quantity: it.quantity,
+              unit_price: it.unitPrice,
               unitPrice: it.unitPrice,
+              total_price: it.subtotal,
               subtotal: it.subtotal,
               unitPriceBase: it.unitPriceBase,
               originalUnitPrice: it.originalUnitPrice,
               freteRateadoUnitario: it.freteRateadoUnitario,
-              description: it.description,
+              description: it.description || it.name,
             })),
             total: totalAmount,
             installments_data: installments,

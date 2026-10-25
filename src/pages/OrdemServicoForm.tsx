@@ -533,22 +533,40 @@ export function OrdemServicoForm() {
     )
   }, [paymentTerm, totalAmount, issueDate, paymentMethodsList])
 
-  // Recálculo idempotente do rateio de frete nos itens da Ordem de Serviço
-  // Regra: Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0 e total de peças > 0:
-  // adicional = valorTransporte / totalDePecas
-  // unit_price = Math.round((unitPriceBase + adicional) * 100) / 100
-  // Quando a condição deixar de valer, unit_price = unitPriceBase e freteRateadoUnitario = 0
+  // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático na Ordem de Serviço
+  // Regra 1 (Rateio ativo): Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0:
+  // - O transporte é rateado no unitário das peças (adicional = valorTransporte / totalPecas).
+  // - O item "TRANSPORTE" NÃO DEVE EXISTIR na lista (é removido automaticamente se presente).
+  // Regra 2 (Item TRANSPORTE automático): Quando frete NÃO for rateado nas peças (freteInclusoMercadoria === false OU frete === 'SEM FRETE' / 'FOB')
+  // - Se frete for CIF ou TERCEIRIZADO E freteInclusoMercadoria === false E valorTransporte > 0:
+  //   Cria ou atualiza idempotentemente o item "TRANSPORTE" com quantidade 1 e valor = valorTransporte.
+  // - Se frete === 'SEM FRETE' OU frete === 'FOB' OU valorTransporte <= 0 OU freteInclusoMercadoria === true:
+  //   O item "TRANSPORTE" é removido automaticamente da lista.
   useEffect(() => {
-    const isRateioActive =
-      (frete === 'CIF' || frete === 'TERCEIRIZADO') && freteInclusoMercadoria && valorTransporte > 0
+    const isModalidadeFreteCobrado = frete === 'CIF' || frete === 'TERCEIRIZADO'
+    const isRateioActive = isModalidadeFreteCobrado && freteInclusoMercadoria && valorTransporte > 0
+    const shouldHaveTransporteItem =
+      isModalidadeFreteCobrado && !freteInclusoMercadoria && valorTransporte > 0
 
-    const totalPecas = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    const isTransporteRow = (it: ServiceOrderItem) => {
+      const d = (it.description || '').trim().toUpperCase()
+      const n = (it.name || '').trim().toUpperCase()
+      return d === 'TRANSPORTE' || n === 'TRANSPORTE'
+    }
+
+    // Peças reais (excluindo item TRANSPORTE do cálculo de peças)
+    const pecasItems = items.filter((it) => !isTransporteRow(it))
+    const totalPecas = pecasItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
     const adicionalUnitario =
       isRateioActive && totalPecas > 0 ? Math.round((valorTransporte / totalPecas) * 100) / 100 : 0
 
     setItems((prev) => {
       let changed = false
-      const nextItems = prev.map((it) => {
+
+      // 1. Atualiza peças com/sem rateio
+      const updatedPecas = prev.map((it) => {
+        if (isTransporteRow(it)) return it
+
         const base =
           it.unitPriceBase !== undefined && it.unitPriceBase !== null
             ? Number(it.unitPriceBase)
@@ -587,7 +605,71 @@ export function OrdemServicoForm() {
         }
         return it
       })
-      return changed ? nextItems : prev
+
+      // 2. Gerencia o item TRANSPORTE (adicionar, atualizar valor ou remover)
+      const transporteIndex = updatedPecas.findIndex(isTransporteRow)
+
+      if (shouldHaveTransporteItem) {
+        const targetVal = Math.round(valorTransporte * 100) / 100
+        if (transporteIndex >= 0) {
+          // Atualiza item TRANSPORTE existente se mudou valor/quantidade
+          const currentTransp = updatedPecas[transporteIndex]
+          const curPrice = Number(currentTransp.unit_price ?? currentTransp.unitPrice) || 0
+          const curTotal = Number(currentTransp.total_price ?? currentTransp.subtotal) || 0
+          if (
+            Math.abs(curPrice - targetVal) >= 0.001 ||
+            Math.abs(curTotal - targetVal) >= 0.001 ||
+            Number(currentTransp.quantity) !== 1 ||
+            currentTransp.description !== 'TRANSPORTE'
+          ) {
+            changed = true
+            const nextList = [...updatedPecas]
+            nextList[transporteIndex] = {
+              ...currentTransp,
+              description: 'TRANSPORTE',
+              name: 'TRANSPORTE',
+              unit: currentTransp.unit || 'UN',
+              quantity: 1,
+              unit_price: targetVal,
+              unitPrice: targetVal,
+              total_price: targetVal,
+              subtotal: targetVal,
+              unitPriceBase: targetVal,
+              originalUnitPrice: targetVal,
+              freteRateadoUnitario: 0,
+            }
+            return nextList
+          }
+        } else {
+          // Cria novo item TRANSPORTE
+          changed = true
+          return [
+            ...updatedPecas,
+            {
+              id: `item-transporte-${Date.now()}`,
+              description: 'TRANSPORTE',
+              name: 'TRANSPORTE',
+              unit: 'UN',
+              quantity: 1,
+              unit_price: targetVal,
+              unitPrice: targetVal,
+              total_price: targetVal,
+              subtotal: targetVal,
+              unitPriceBase: targetVal,
+              originalUnitPrice: targetVal,
+              freteRateadoUnitario: 0,
+            },
+          ]
+        }
+      } else {
+        // Remove item TRANSPORTE se não deve existir
+        if (transporteIndex >= 0) {
+          changed = true
+          return updatedPecas.filter((_, i) => i !== transporteIndex)
+        }
+      }
+
+      return changed ? updatedPecas : prev
     })
   }, [frete, freteInclusoMercadoria, valorTransporte, items])
 
@@ -610,6 +692,16 @@ export function OrdemServicoForm() {
   }
 
   const handleRemoveItem = (idx: number) => {
+    const targetItem = items[idx]
+    const isTransp =
+      targetItem &&
+      ((targetItem.description || '').trim().toUpperCase() === 'TRANSPORTE' ||
+        (targetItem.name || '').trim().toUpperCase() === 'TRANSPORTE')
+
+    if (isTransp) {
+      setValorTransporte(0)
+    }
+
     setItems((prev) => {
       if (prev.length <= 1) {
         toast({
