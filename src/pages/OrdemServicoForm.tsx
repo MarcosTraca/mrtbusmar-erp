@@ -3046,8 +3046,19 @@ export function OrdemServicoForm() {
                           return (
                             <React.Fragment key={index}>
                               <tr className="hover:bg-[#FAFCF9] transition-colors align-top">
-                                <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
-                                  {formatZeroPad(index + 1, 2)}
+                                <td className="py-3 px-2 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleItemExpansion(index)}
+                                    className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
+                                    title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                    aria-label={
+                                      isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                    }
+                                  >
+                                    <span>{formatZeroPad(index + 1, 2)}</span>
+                                    <span className="text-[9px]">{isItemExpanded ? '▲' : '▼'}</span>
+                                  </button>
                                 </td>
 
                                 <td className="py-3 px-1 text-center">
