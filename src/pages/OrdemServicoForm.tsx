@@ -11,6 +11,7 @@ import {
   Upload,
   Download,
   AlertTriangle,
+  AlertCircle,
   ArrowLeft,
   Loader2,
   Tag,
@@ -115,6 +116,8 @@ import {
   parseCurrencyInput,
   formatCurrencyValue,
   formatZeroPad,
+  formatDate2Digits,
+  formatInstallmentLabel,
 } from '@/lib/formatters'
 import { createNotification } from '@/services/notifications'
 import {
@@ -143,42 +146,42 @@ function getProductionStatusStyle(status?: string): {
   switch (s) {
     case 'aberta':
       return {
-        badgeClass: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+        badgeClass: 'bg-[#2563EB] text-white border-[#1D4ED8] font-bold',
         label: 'ABERTA',
       }
     case 'em_producao':
       return {
-        badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+        badgeClass: 'bg-[#D97706] text-white border-[#B45309] font-bold',
         label: 'EM PRODUÇÃO',
       }
     case 'aguardando_material':
       return {
-        badgeClass: 'bg-[#FFF7ED] text-[#C2410C] border-[#FFEDD5]',
+        badgeClass: 'bg-[#EA580C] text-white border-[#C2410C] font-bold',
         label: 'AGUARDANDO MATERIAL',
       }
     case 'pausada':
       return {
-        badgeClass: 'bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB]',
+        badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
         label: 'PAUSADA',
       }
     case 'pronta':
       return {
-        badgeClass: 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]',
+        badgeClass: 'bg-[#16A34A] text-white border-[#15803D] font-bold',
         label: 'PRONTA',
       }
     case 'entregue':
       return {
-        badgeClass: 'bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]',
+        badgeClass: 'bg-[#4F46E5] text-white border-[#4338CA] font-bold',
         label: 'ENTREGUE',
       }
     case 'cancelada':
       return {
-        badgeClass: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+        badgeClass: 'bg-[#52525B] text-white border-[#3F3F46] font-bold line-through',
         label: 'CANCELADA',
       }
     default:
       return {
-        badgeClass: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
+        badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
         label: s ? s.toUpperCase() : 'NÃO DEFINIDO',
       }
   }
@@ -599,6 +602,13 @@ export function OrdemServicoForm() {
     }>
   >([])
 
+  // Estados de edição manual e controle de inputs de parcelas na OS (idêntico à proposta)
+  const [focusedInstallmentIndex, setFocusedInstallmentIndex] = useState<number | null>(null)
+  const [rawInstallmentInputs, setRawInstallmentInputs] = useState<Record<number, string>>({})
+  const isInstallmentsManuallyEditedRef = useRef<boolean>(false)
+  const lastPaymentTermRef = useRef<string>('')
+  const lastTotalAmountRef = useRef<number>(0)
+
   // Três blocos de anexos independentes
   const [drawingsAttachments, setDrawingsAttachments] = useState<OrderAttachmentItem[]>([])
   const [fiscalAttachments, setFiscalAttachments] = useState<OrderAttachmentItem[]>([])
@@ -616,6 +626,88 @@ export function OrdemServicoForm() {
 
   // Total geral calculado a partir dos itens
   const totalAmount = items.reduce((acc, it) => acc + (Number(it.total_price) || 0), 0)
+
+  // Validação da soma das parcelas vs valor total da OS
+  const installmentsSum = useMemo(() => {
+    if (!installments || installments.length === 0) return 0
+    const sum = installments.reduce((acc, inst) => acc + (Number(inst.valor) || 0), 0)
+    return Math.round(sum * 100) / 100
+  }, [installments])
+
+  const installmentsDifference = useMemo(() => {
+    const diff = Math.round((installmentsSum - totalAmount) * 100) / 100
+    return diff
+  }, [installmentsSum, totalAmount])
+
+  const isInstallmentsSumValid = useMemo(() => {
+    if (!paymentTerm || !paymentTerm.trim()) return true
+    if (installments.length === 0) return totalAmount <= 0
+    return Math.abs(installmentsSum - totalAmount) < 0.01
+  }, [paymentTerm, installments.length, installmentsSum, totalAmount])
+
+  // Manipulador de edição manual do valor de uma parcela individual na OS
+  const handleUpdateInstallmentAmount = (index: number, newAmount: number) => {
+    isInstallmentsManuallyEditedRef.current = true
+    const rounded = Math.round(Math.max(0, newAmount) * 100) / 100
+    setInstallments((prev) => {
+      const copy = [...prev]
+      if (!copy[index]) return prev
+      copy[index] = {
+        ...copy[index],
+        valor: rounded,
+      }
+      return copy
+    })
+  }
+
+  // Manipulador de edição manual da data de vencimento de uma parcela individual na OS
+  const handleUpdateInstallmentDueDate = (index: number, newDueDate: string) => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      const copy = [...prev]
+      if (!copy[index]) return prev
+      copy[index] = {
+        ...copy[index],
+        vencimento: newDueDate,
+      }
+      return copy
+    })
+  }
+
+  // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total da OS
+  const handleResetInstallmentsToDefault = () => {
+    isInstallmentsManuallyEditedRef.current = false
+    setRawInstallmentInputs({})
+    setFocusedInstallmentIndex(null)
+
+    if (!paymentTerm || !paymentTerm.trim() || totalAmount <= 0) {
+      if (totalAmount <= 0) setInstallments([])
+      return
+    }
+
+    const method = paymentMethodsList.find(
+      (pm) => pm.name.toLowerCase() === paymentTerm.toLowerCase(),
+    )
+    if (!method) return
+
+    const baseDate = issueDate ? new Date(issueDate) : new Date()
+    const offsets = calculateInstallmentDayOffsets(method)
+    const dueDates = calculateDueDatePreviews(baseDate, offsets)
+    const count = offsets.length || 1
+    const portion = Number((totalAmount / count).toFixed(2))
+
+    setInstallments(
+      dueDates.map((d, idx) => ({
+        parcela: idx + 1,
+        vencimento: d.toISOString().split('T')[0],
+        valor:
+          idx === count - 1 ? Number((totalAmount - portion * (count - 1)).toFixed(2)) : portion,
+        forma_pagamento: method.payment_type || 'Boleto Bancário',
+        documento_numero: '',
+        observacao: `${idx + 1}ª Parcela - ${method.name}`,
+      })),
+    )
+  }
 
   // Carrega listas iniciais
   useEffect(() => {
@@ -877,9 +969,34 @@ export function OrdemServicoForm() {
     }
   }, [activeFormTab, id])
 
-  // Recalcula parcelas quando valor ou condição de pagamento mudam
+  // Recalcula parcelas quando valor ou condição de pagamento mudam, respeitando edições manuais
   useEffect(() => {
-    if (!paymentTerm) return
+    if (!paymentTerm || !paymentTerm.trim()) {
+      setInstallments([])
+      isInstallmentsManuallyEditedRef.current = false
+      lastPaymentTermRef.current = ''
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
+
+    const termChanged =
+      lastPaymentTermRef.current !== '' && lastPaymentTermRef.current !== paymentTerm
+    if (termChanged) {
+      isInstallmentsManuallyEditedRef.current = false
+    }
+    lastPaymentTermRef.current = paymentTerm
+
+    const totalChanged = Math.abs(lastTotalAmountRef.current - totalAmount) >= 0.01
+    lastTotalAmountRef.current = totalAmount
+
+    if (isInstallmentsManuallyEditedRef.current && !termChanged && !totalChanged) {
+      return
+    }
+
+    if (totalChanged && isInstallmentsManuallyEditedRef.current) {
+      isInstallmentsManuallyEditedRef.current = false
+    }
+
     const method = paymentMethodsList.find(
       (pm) => pm.name.toLowerCase() === paymentTerm.toLowerCase(),
     )
@@ -1501,6 +1618,16 @@ export function OrdemServicoForm() {
       toast({
         title: 'Item obrigatório',
         description: 'Adicione pelo menos um item com descrição preenchida.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // Bloqueio de salvamento quando a soma das parcelas divergir do valor total da OS
+    if (!isInstallmentsSumValid) {
+      toast({
+        title: 'Soma das parcelas divergente',
+        description: `A soma das parcelas (${formatCurrencyBRL(installmentsSum)}) deve ser igual ao valor total da OS (${formatCurrencyBRL(totalAmount)}). Diferença: ${formatCurrencyBRL(Math.abs(installmentsDifference))}.`,
         variant: 'destructive',
       })
       return
@@ -2321,12 +2448,11 @@ export function OrdemServicoForm() {
                       const foundObj = SERVICE_ORDER_STATUSES.find((s) => s.value === status)
                       const displayLabel = foundObj ? foundObj.label.toUpperCase() : prodStyle.label
                       return (
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase border ${prodStyle.badgeClass}`}
+                        <span
+                          className={`inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border shadow-2xs ${prodStyle.badgeClass}`}
                         >
                           {displayLabel}
-                        </Badge>
+                        </span>
                       )
                     })()}
                   </div>
@@ -2359,14 +2485,13 @@ export function OrdemServicoForm() {
                     {(() => {
                       const commStyle = commercialStatus
                         ? getCommercialStatusStyle(commercialStatus)
-                        : { badgeClass: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]' }
+                        : { badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold' }
                       return (
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase border ${commStyle.badgeClass}`}
+                        <span
+                          className={`inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border shadow-2xs ${commStyle.badgeClass}`}
                         >
                           {commercialStatus ? commercialStatus.toUpperCase() : 'NÃO DEFINIDO'}
-                        </Badge>
+                        </span>
                       )
                     })()}
                   </div>
@@ -3377,31 +3502,6 @@ export function OrdemServicoForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <label
                     className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                      frete === 'SEM FRETE'
-                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="frete"
-                      value="SEM FRETE"
-                      checked={frete === 'SEM FRETE'}
-                      onChange={() => setFrete('SEM FRETE')}
-                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                    />
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                        SEM FRETE
-                      </span>
-                      <p className="text-xs text-[#556350]">
-                        Retirada no balcão / sem custo de frete
-                      </p>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                       frete === 'FOB'
                         ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
                         : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
@@ -3464,6 +3564,31 @@ export function OrdemServicoForm() {
                       </p>
                     </div>
                   </label>
+
+                  <label
+                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      frete === 'SEM FRETE'
+                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frete"
+                      value="SEM FRETE"
+                      checked={frete === 'SEM FRETE'}
+                      onChange={() => setFrete('SEM FRETE')}
+                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                        SEM FRETE
+                      </span>
+                      <p className="text-xs text-[#556350]">
+                        Retirada no balcão / sem custo de frete
+                      </p>
+                    </div>
+                  </label>
                 </div>
               </div>
 
@@ -3498,51 +3623,66 @@ export function OrdemServicoForm() {
 
             {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-              <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+              <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
                     4. Condições de Pagamento & Parcelamento
                   </h2>
-                  <p className="text-xs text-[#6E7A68]">
+                  <p className="text-xs uppercase text-[#6E7A68]">
                     Condição negociada e desmembramento automático de parcelas com cálculo
                     financeiro
                   </p>
                 </div>
-                <span className="text-xs font-mono text-[#5B8C51] bg-[#EDF4E9] px-3 py-1 rounded-full font-semibold">
-                  {installments.length} {installments.length === 1 ? 'parcela' : 'parcelas'}
-                </span>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetInstallmentsToDefault}
+                    className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg uppercase"
+                    title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
+                  >
+                    RESTAURAR VALORES PADRÃO
+                  </Button>
+                  <span className="text-xs font-mono text-[#5B8C51] bg-[#EDF4E9] px-3 py-1 rounded-full font-semibold uppercase">
+                    {installments.length} {installments.length === 1 ? 'PARCELA' : 'PARCELAS'}
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="payment_term" className="text-xs font-semibold text-[#22301E]">
+                  <Label
+                    htmlFor="payment_term"
+                    className="text-xs font-semibold uppercase text-[#22301E]"
+                  >
                     Condição de Pagamento
                   </Label>
                   <Select value={paymentTerm} onValueChange={setPaymentTerm}>
                     <SelectTrigger
                       id="payment_term"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
                     >
                       <SelectValue placeholder="Selecione a condição..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {paymentMethodsList.map((pm) => (
-                        <SelectItem key={pm.id} value={pm.name} className="text-xs">
+                        <SelectItem key={pm.id} value={pm.name} className="text-xs uppercase">
                           {pm.name}
                         </SelectItem>
                       ))}
                       {paymentMethodsList.length === 0 && (
                         <>
-                          <SelectItem value="À Vista" className="text-xs">
+                          <SelectItem value="À Vista" className="text-xs uppercase">
                             À Vista
                           </SelectItem>
-                          <SelectItem value="30 Dias" className="text-xs">
+                          <SelectItem value="30 Dias" className="text-xs uppercase">
                             30 Dias
                           </SelectItem>
-                          <SelectItem value="30 / 60 Dias" className="text-xs">
+                          <SelectItem value="30 / 60 Dias" className="text-xs uppercase">
                             30 / 60 Dias
                           </SelectItem>
-                          <SelectItem value="Entrada + 30 / 60" className="text-xs">
+                          <SelectItem value="Entrada + 30 / 60" className="text-xs uppercase">
                             Entrada + 30 / 60
                           </SelectItem>
                         </>
@@ -3552,46 +3692,190 @@ export function OrdemServicoForm() {
                 </div>
               </div>
 
-              {/* Tabela de parcelas calculadas */}
+              {/* Banner verde CONFERE ou banner vermelho DIVERGENTE */}
+              {installments.length > 0 &&
+                (isInstallmentsSumValid ? (
+                  <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-[#2E7D32] uppercase">
+                      <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
+                      <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA ORDEM DE SERVIÇO</span>
+                    </div>
+                    <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
+                      <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
+                      <span>=</span>
+                      <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-extrabold text-[#C62828] uppercase">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
+                      <span>
+                        SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO CORRESPONDE AO
+                        TOTAL DA OS ({formatCurrencyBRL(totalAmount)}) — DIFERENÇA DE{' '}
+                        {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
+                        {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
+                      SALVAMENTO BLOQUEADO ATÉ CONFERIR
+                    </div>
+                  </div>
+                ))}
+
+              {/* Tabela de parcelas calculadas e editáveis */}
               {installments.length > 0 ? (
-                <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#22301E]">
                         <tr>
-                          <th className="py-2.5 px-4 text-left font-semibold">Parcela</th>
-                          <th className="py-2.5 px-4 text-left font-semibold">Vencimento</th>
-                          <th className="py-2.5 px-4 text-left font-semibold">
+                          <th className="py-2.5 px-4 text-left font-semibold uppercase">Parcela</th>
+                          <th className="py-2.5 px-4 text-left font-semibold uppercase">
+                            Vencimento
+                          </th>
+                          <th className="py-2.5 px-4 text-left font-semibold uppercase">
                             Forma de Pagamento
                           </th>
-                          <th className="py-2.5 px-4 text-right font-semibold">Valor da Parcela</th>
+                          <th className="py-2.5 px-4 text-right font-semibold uppercase">
+                            Valor da Parcela
+                          </th>
+                          <th className="py-2.5 px-4 text-center font-semibold uppercase">
+                            Status
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EDF4E9]">
-                        {installments.map((inst, i) => (
-                          <tr key={i} className="hover:bg-[#FAFDF9]">
-                            <td className="py-2.5 px-4 font-mono font-bold text-[#3F6B37]">
-                              {inst.parcela}ª Parcela
-                            </td>
-                            <td className="py-2.5 px-4 font-mono">
-                              {inst.vencimento
-                                ? new Date(inst.vencimento).toLocaleDateString('pt-BR')
-                                : 'À Vista'}
-                            </td>
-                            <td className="py-2.5 px-4 text-[#6E7A68]">
-                              {inst.forma_pagamento || 'Boleto Bancário'}
-                            </td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-[#2E7D32]">
-                              {formatCurrencyBRL(inst.valor)}
-                            </td>
-                          </tr>
-                        ))}
+                        {installments.map((inst, i) => {
+                          const isFocused = focusedInstallmentIndex === i
+                          const rawValue = rawInstallmentInputs[i]
+                          const displayValue = isFocused
+                            ? rawValue !== undefined
+                              ? rawValue
+                              : inst.valor !== undefined && inst.valor !== null
+                                ? String(inst.valor).replace('.', ',')
+                                : ''
+                            : inst.valor !== undefined && inst.valor !== null
+                              ? formatCurrencyValue(inst.valor)
+                              : '0,00'
+
+                          const currentDueDate = inst.vencimento ? inst.vencimento.slice(0, 10) : ''
+
+                          return (
+                            <tr key={i} className="hover:bg-[#FAFDF9] transition-colors">
+                              <td className="py-2.5 px-4 font-mono font-bold text-[#3F6B37] uppercase">
+                                {formatInstallmentLabel(i, installments.length)}
+                              </td>
+                              <td className="py-2 px-4">
+                                <div className="flex items-center gap-2">
+                                  <Input
+                                    type="date"
+                                    aria-label="VENCIMENTO"
+                                    value={currentDueDate}
+                                    onChange={(e) =>
+                                      handleUpdateInstallmentDueDate(i, e.target.value)
+                                    }
+                                    className="h-9 w-40 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono font-medium text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                  />
+                                  {currentDueDate && (
+                                    <span className="text-[11px] font-mono text-[#6E7A68] hidden sm:inline shrink-0 font-medium">
+                                      ({formatDate2Digits(currentDueDate)})
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-4 text-[#6E7A68] uppercase font-mono">
+                                {inst.forma_pagamento || 'Boleto Bancário'}
+                              </td>
+                              <td className="py-2 px-4 text-right">
+                                <div className="inline-flex items-center gap-1.5 justify-end">
+                                  <span className="text-xs font-semibold text-[#6E7A68]">R$</span>
+                                  <Input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={displayValue}
+                                    onFocus={() => {
+                                      setFocusedInstallmentIndex(i)
+                                      setRawInstallmentInputs((prev) => ({
+                                        ...prev,
+                                        [i]:
+                                          inst.valor !== undefined && inst.valor !== null
+                                            ? String(inst.valor).replace('.', ',')
+                                            : '',
+                                      }))
+                                    }}
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setRawInstallmentInputs((prev) => ({
+                                        ...prev,
+                                        [i]: val,
+                                      }))
+                                      const parsed = parseCurrencyInput(val)
+                                      handleUpdateInstallmentAmount(i, parsed)
+                                    }}
+                                    onBlur={(e) => {
+                                      setFocusedInstallmentIndex(null)
+                                      const parsed = parseCurrencyInput(e.target.value)
+                                      handleUpdateInstallmentAmount(i, parsed)
+                                      setRawInstallmentInputs((prev) => {
+                                        const copy = { ...prev }
+                                        delete copy[i]
+                                        return copy
+                                      })
+                                    }}
+                                    className="h-9 w-36 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono font-bold text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                    placeholder="0,00"
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-4 text-center">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                                  REGISTRADO
+                                </span>
+                              </td>
+                            </tr>
+                          )
+                        })}
                       </tbody>
+                      <tfoot>
+                        <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
+                          <td colSpan={3} className="py-3 px-4 font-bold text-[#22301E] uppercase">
+                            SOMA DAS PARCELAS
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex flex-col items-end">
+                              <span
+                                className={`font-bold text-sm ${
+                                  isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
+                                }`}
+                              >
+                                {formatCurrencyBRL(installmentsSum)}
+                              </span>
+                              {!isInstallmentsSumValid && (
+                                <span className="text-[10px] text-[#C62828] font-sans font-semibold uppercase">
+                                  DIFERENÇA: {formatCurrencyBRL(Math.abs(installmentsDifference))}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                isInstallmentsSumValid
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                                  : 'bg-[#FFEBEE] text-[#C62828]'
+                              }`}
+                            >
+                              {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
+                            </span>
+                          </td>
+                        </tr>
+                      </tfoot>
                     </table>
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs uppercase text-[#6E7A68]">
                   <p>
                     Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
                     desmembramento automático das parcelas e cálculo de recibos.
