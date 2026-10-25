@@ -29,6 +29,7 @@ import {
   Eye,
   EyeOff,
   Search,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1792,6 +1793,8 @@ export function OrdemServicoForm() {
           console.warn('Erro ao gerar Contas a Receber da nova OS:', finErr)
         }
 
+        loadReceivablesSummary(saved.id, newOfficialNum)
+
         toast({
           title: 'Ordem de Serviço gerada',
           description: `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} cadastrada com sucesso e títulos de contas a receber gerados no Financeiro.`,
@@ -3418,6 +3421,130 @@ export function OrdemServicoForm() {
                     Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
                     desmembramento automático das parcelas e cálculo de recibos.
                   </p>
+                </div>
+              )}
+            </div>
+
+            {/* CARD FINANCEIRO / CONTAS A RECEBER */}
+            <div className="bg-white dark:bg-[#161B14] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+              <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
+                    FINANCEIRO / CONTAS A RECEBER
+                  </h2>
+                  <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                    ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
+                  </p>
+                </div>
+
+                {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      navigate(
+                        `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
+                      )
+                    }
+                    className="rounded-xl border-[#8FB887] text-[#2D5A27] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EDF4E9] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    VER CONTAS A RECEBER
+                  </Button>
+                )}
+              </div>
+
+              {!isEditing || !id || officialNumber === 'OS-NOVA' ? (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] text-center text-xs font-semibold uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                  SALVE A OS PARA GERAR AS CONTAS A RECEBER
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* TOTAL DA OS */}
+                  <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                      TOTAL DA OS
+                    </span>
+                    <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
+                      {formatCurrencyBRL(
+                        receivablesSummary?.totalAmount ??
+                          (receivablesSummary as any)?.totalOrder ??
+                          totalAmount,
+                      )}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                      {receivablesSummary?.totalInstallments ?? installments.length}{' '}
+                      {(receivablesSummary?.totalInstallments ?? installments.length) === 1
+                        ? 'PARCELA'
+                        : 'PARCELAS'}
+                    </div>
+                  </div>
+
+                  {/* PARCELAS PAGAS */}
+                  <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                      PARCELAS PAGAS
+                    </span>
+                    <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
+                      {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
+                      {receivablesSummary?.paidCount ?? 0}{' '}
+                      {(receivablesSummary?.paidCount ?? 0) === 1 ? 'QUITADA' : 'QUITADAS'}
+                    </div>
+                  </div>
+
+                  {/* PARCELAS EM ABERTO */}
+                  <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                      PARCELAS EM ABERTO
+                    </span>
+                    <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
+                      {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                      {receivablesSummary?.openCount ?? 0}{' '}
+                      {(receivablesSummary?.openCount ?? 0) === 1 ? 'EM ABERTO' : 'EM ABERTO'}
+                    </div>
+                  </div>
+
+                  {/* PARCELAS VENCIDAS */}
+                  <div
+                    className={`p-4 rounded-2xl border space-y-1 ${
+                      (receivablesSummary?.overdueCount ?? 0) > 0
+                        ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
+                        : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
+                    }`}
+                  >
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider ${
+                        (receivablesSummary?.overdueCount ?? 0) > 0
+                          ? 'text-[#C76A5A]'
+                          : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                      }`}
+                    >
+                      PARCELAS VENCIDAS
+                    </span>
+                    <div
+                      className={`text-base sm:text-lg font-mono font-bold ${
+                        (receivablesSummary?.overdueCount ?? 0) > 0
+                          ? 'text-[#C76A5A]'
+                          : 'text-[#22301E] dark:text-[#E2ECD8]'
+                      }`}
+                    >
+                      {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                    </div>
+                    <div
+                      className={`text-[10px] font-mono uppercase ${
+                        (receivablesSummary?.overdueCount ?? 0) > 0
+                          ? 'text-[#C76A5A] font-semibold'
+                          : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                      }`}
+                    >
+                      {receivablesSummary?.overdueCount ?? 0}{' '}
+                      {(receivablesSummary?.overdueCount ?? 0) === 1 ? 'VENCIDA' : 'VENCIDAS'}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

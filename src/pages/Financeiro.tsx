@@ -136,7 +136,12 @@ export default function Financeiro() {
   const urlClientId = searchParams.get('client') || ''
 
   // Aba ativa: 'all' | 'receivable' | 'payable'
-  const [activeTab, setActiveTab] = useState<'receivable' | 'payable' | 'all'>('receivable')
+  const initialTabParam = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState<'receivable' | 'payable' | 'all'>(
+    initialTabParam === 'receivable' || initialTabParam === 'payable' || initialTabParam === 'all'
+      ? initialTabParam
+      : 'receivable',
+  )
 
   const [entries, setEntries] = useState<FinanceEntryModel[]>([])
   const [metrics, setMetrics] = useState<FinanceSummaryMetrics>({
@@ -161,7 +166,7 @@ export default function Financeiro() {
   const [statusFilter, setStatusFilter] = useState<FinanceStatusFilter>('all')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [clientFilter, setClientFilter] = useState<string>('all')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState<string>(searchParams.get('search') || '')
 
   // Overview financeiro do cliente quando em contexto de cliente filtrado
   const [clientOverview, setClientOverview] = useState<ClientFinanceOverview | null>(null)
@@ -223,17 +228,29 @@ export default function Financeiro() {
     checkBillingPermission(user).then((res) => setUserPermission(res))
   }, [user])
 
-  // Sincroniza query param ?client=<id> com os filtros da tela
+  // Sincroniza query params (?client=<id>, ?tab=..., ?search=...) com os filtros da tela no carregamento inicial
   useEffect(() => {
+    const tabParam = searchParams.get('tab')
+    if (tabParam === 'receivable' || tabParam === 'payable' || tabParam === 'all') {
+      setActiveTab(tabParam)
+    }
+
+    const searchParam = searchParams.get('search')
+    if (searchParam !== null) {
+      setSearch(searchParam)
+    }
+
     if (urlClientId) {
       setClientFilter(urlClientId)
       setActiveTab('receivable')
-      setSearch('')
+      if (searchParam === null) {
+        setSearch('')
+      }
       setStatusFilter('all')
     } else {
       setClientFilter('all')
     }
-  }, [urlClientId])
+  }, [urlClientId, searchParams])
 
   // Busca overview consolidado do cliente filtrado
   useEffect(() => {
