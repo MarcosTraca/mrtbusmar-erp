@@ -494,7 +494,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                           : inst.label}
                       </td>
                       <td className="py-1 px-3 font-mono text-gray-700 font-semibold text-[#2E7D32]">
-                        venc. {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
+                        venc.{' '}
+                        {inst.dueDate || inst.vencimento
+                          ? formatDate2Digits(inst.dueDate || inst.vencimento)
+                          : 'À vista'}
                       </td>
                       {!hidePrices && (
                         <>

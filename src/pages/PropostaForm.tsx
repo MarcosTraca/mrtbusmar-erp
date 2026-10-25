@@ -1567,13 +1567,15 @@ export default function PropostaForm() {
       const d = new Date(baseDate)
       const dayOffset = days[0] || 0
       d.setDate(d.getDate() + dayOffset)
+      const dueStr = d.toISOString().slice(0, 10)
       setInstallments([
         {
           number: 1,
           label: 'Parcela única',
           discount: 0,
           amount: totalAmount,
-          dueDate: d.toISOString().slice(0, 10),
+          dueDate: dueStr,
+          vencimento: dueStr,
           status: 'Pendente',
           receipt_type: 'total',
           receipt_amount: totalAmount,
@@ -1586,6 +1588,7 @@ export default function PropostaForm() {
     const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
       const d = new Date(baseDate)
       d.setDate(d.getDate() + dayNum)
+      const dueStr = d.toISOString().slice(0, 10)
       const currentAmount =
         idx === days.length - 1
           ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
@@ -1596,7 +1599,8 @@ export default function PropostaForm() {
         label: formatInstallmentLabel(idx, count),
         discount: 0,
         amount: currentAmount,
-        dueDate: d.toISOString().slice(0, 10),
+        dueDate: dueStr,
+        vencimento: dueStr,
         status: 'Pendente',
         receipt_type: 'parcelado',
         receipt_amount: currentAmount,
@@ -1985,6 +1989,21 @@ export default function PropostaForm() {
     })
   }
 
+  // Manipulador de edição manual da data de vencimento de uma parcela individual
+  const handleUpdateInstallmentDueDate = (index: number, newDueDate: string) => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      const copy = [...prev]
+      if (!copy[index]) return prev
+      copy[index] = {
+        ...copy[index],
+        dueDate: newDueDate,
+        vencimento: newDueDate,
+      }
+      return copy
+    })
+  }
+
   // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total
   const handleResetInstallmentsToDefault = () => {
     isInstallmentsManuallyEditedRef.current = false
@@ -2003,13 +2022,15 @@ export default function PropostaForm() {
       const d = new Date(baseDate)
       const dayOffset = days[0] || 0
       d.setDate(d.getDate() + dayOffset)
+      const dueStr = d.toISOString().slice(0, 10)
       setInstallments([
         {
           number: 1,
           label: 'Parcela única',
           discount: 0,
           amount: totalAmount,
-          dueDate: d.toISOString().slice(0, 10),
+          dueDate: dueStr,
+          vencimento: dueStr,
           status: 'Pendente',
           receipt_type: 'total',
           receipt_amount: totalAmount,
@@ -2022,6 +2043,7 @@ export default function PropostaForm() {
     const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
       const d = new Date(baseDate)
       d.setDate(d.getDate() + dayNum)
+      const dueStr = d.toISOString().slice(0, 10)
       const currentAmount =
         idx === days.length - 1
           ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
@@ -2032,7 +2054,8 @@ export default function PropostaForm() {
         label: formatInstallmentLabel(idx, count),
         discount: 0,
         amount: currentAmount,
-        dueDate: d.toISOString().slice(0, 10),
+        dueDate: dueStr,
+        vencimento: dueStr,
         status: 'Pendente',
         receipt_type: 'parcelado',
         receipt_amount: currentAmount,
@@ -6060,13 +6083,13 @@ export default function PropostaForm() {
                           <table className="w-full text-left text-xs">
                             <thead>
                               <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                                <th className="py-2.5 px-4 font-semibold uppercase">Parcela</th>
-                                <th className="py-2.5 px-4 font-semibold uppercase">Vencimento</th>
+                                <th className="py-2.5 px-4 font-semibold uppercase">PARCELA</th>
+                                <th className="py-2.5 px-4 font-semibold uppercase">VENCIMENTO</th>
                                 <th className="py-2.5 px-4 font-semibold text-right uppercase">
-                                  Valor (R$) Editável
+                                  VALOR (R$) EDITÁVEL
                                 </th>
                                 <th className="py-2.5 px-4 font-semibold text-center uppercase">
-                                  Status
+                                  STATUS
                                 </th>
                               </tr>
                             </thead>
@@ -6084,13 +6107,34 @@ export default function PropostaForm() {
                                     ? formatCurrencyValue(inst.amount)
                                     : '0,00'
 
+                                const currentDueDate = inst.dueDate
+                                  ? inst.dueDate.slice(0, 10)
+                                  : inst.vencimento
+                                    ? inst.vencimento.slice(0, 10)
+                                    : ''
+
                                 return (
                                   <tr key={idx} className="hover:bg-[#FAFCF9] transition-colors">
                                     <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
                                       {inst.label}
                                     </td>
-                                    <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                                      {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À VISTA'}
+                                    <td className="py-2 px-4">
+                                      <div className="flex items-center gap-2">
+                                        <Input
+                                          type="date"
+                                          aria-label="VENCIMENTO"
+                                          value={currentDueDate}
+                                          onChange={(e) =>
+                                            handleUpdateInstallmentDueDate(idx, e.target.value)
+                                          }
+                                          className="h-9 w-40 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono font-medium text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                        />
+                                        {currentDueDate && (
+                                          <span className="text-[11px] font-mono text-[#6E7A68] hidden sm:inline shrink-0 font-medium">
+                                            ({formatDate2Digits(currentDueDate)})
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="py-2 px-4 text-right">
                                       <div className="inline-flex items-center gap-1.5 justify-end">

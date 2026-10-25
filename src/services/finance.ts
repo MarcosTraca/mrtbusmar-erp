@@ -903,7 +903,8 @@ export async function generateReceivablesFromServiceOrder(
     parsedInstallments.forEach((inst, index) => {
       const instNum = index + 1
       const instAmount = Number(inst.amount) || Number((total / totalInst).toFixed(2))
-      let dueDateIso = inst.dueDate ? new Date(inst.dueDate).toISOString() : baseDateIso
+      const rawDue = inst.dueDate || inst.vencimento
+      let dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
 
       const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
       const instLabel = inst.label || `Parcela ${instNum}/${totalInst}`
@@ -927,7 +928,8 @@ export async function generateReceivablesFromServiceOrder(
   } else if (parsedInstallments.length === 1) {
     // Parcela única explícita
     const inst = parsedInstallments[0]
-    const dueDateIso = inst.dueDate ? new Date(inst.dueDate).toISOString() : baseDateIso
+    const rawDue = inst.dueDate || inst.vencimento
+    const dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
     const refLabel = refProposalNumber ? ` · Ref. ${refProposalNumber}` : ''
 
     entriesToCreate.push({

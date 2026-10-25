@@ -625,7 +625,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         inst.label && inst.label.includes('Parcela') && installments.length > 1
                           ? formatInstallmentLabel(idx, installments.length)
                           : inst.label || `Parcela ${formatZeroPad(idx + 1, 2)}`
-                      const dueText = inst.dueDate ? formatDateBR(inst.dueDate) : 'À vista'
+                      const rawDue = inst.dueDate || inst.vencimento
+                      const dueText = rawDue ? formatDateBR(rawDue) : 'À vista'
 
                       return (
                         <tr key={idx} className="even:bg-gray-50/50">
