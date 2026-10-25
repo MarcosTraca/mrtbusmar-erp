@@ -73,8 +73,8 @@ export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(true)
-  const [sistemaFolderOpen, setSistemaFolderOpen] = useState(true)
+  const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
+  const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
@@ -611,7 +611,10 @@ export default function Layout() {
                             <NavLink
                               to="/financeiro"
                               end
-                              onClick={() => setMobileMenuOpen(false)}
+                              onClick={() => {
+                                setMobileMenuOpen(false)
+                                setFinanceiroFolderOpen(false)
+                              }}
                               className={({ isActive }) =>
                                 `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                   isActive
@@ -628,7 +631,10 @@ export default function Layout() {
                           {isMenuVisible('analise_credito') && (
                             <NavLink
                               to="/financeiro/analise-credito"
-                              onClick={() => setMobileMenuOpen(false)}
+                              onClick={() => {
+                                setMobileMenuOpen(false)
+                                setFinanceiroFolderOpen(false)
+                              }}
                               className={({ isActive }) =>
                                 `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                   isActive
@@ -645,7 +651,10 @@ export default function Layout() {
                           {isMenuVisible('colaboradores') && (
                             <NavLink
                               to="/colaboradores"
-                              onClick={() => setMobileMenuOpen(false)}
+                              onClick={() => {
+                                setMobileMenuOpen(false)
+                                setFinanceiroFolderOpen(false)
+                              }}
                               className={({ isActive }) =>
                                 `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                   isActive
@@ -746,7 +755,10 @@ export default function Layout() {
                           <NavLink
                             key={item.path}
                             to={item.path}
-                            onClick={() => setMobileMenuOpen(false)}
+                            onClick={() => {
+                              setMobileMenuOpen(false)
+                              setSistemaFolderOpen(false)
+                            }}
                             className={({ isActive }) =>
                               `flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                 isActive
@@ -1029,7 +1041,7 @@ export default function Layout() {
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-4 sm:px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
             <p className="break-words">
-              MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.253
+              MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.298
             </p>
           </footer>
         </div>
