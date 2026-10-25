@@ -6,6 +6,7 @@ import {
   Trash2,
   Plus,
   X,
+  Link2,
   FileText,
   Upload,
   Download,
@@ -99,6 +100,7 @@ import {
   syncOrderToLinkedProposal,
   ProposalAttachmentCategory as OrderAttachmentCategory,
   ProposalAttachmentItem as OrderAttachmentItem,
+  getServiceProposalById,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { QuickClientModal } from '@/components/QuickClientModal'
@@ -651,8 +653,29 @@ export function OrdemServicoForm() {
         setNotes(ord.notes || '')
 
         // Composição de custos
-        if (ord.value_composition && (ord.value_composition as any).itemsComposition) {
-          setItemsCostComposition((ord.value_composition as any).itemsComposition)
+        let parsedComposition: any = ord.value_composition
+        if (typeof parsedComposition === 'string') {
+          try {
+            parsedComposition = JSON.parse(parsedComposition)
+          } catch (e) {
+            parsedComposition = null
+          }
+        }
+        if (parsedComposition && Array.isArray(parsedComposition.itemsComposition)) {
+          setItemsCostComposition(parsedComposition.itemsComposition)
+        } else if (ord.ref_proposal_id) {
+          try {
+            const linkedProp = await getServiceProposalById(ord.ref_proposal_id)
+            let propComp: any = linkedProp.value_composition
+            if (typeof propComp === 'string') {
+              propComp = JSON.parse(propComp)
+            }
+            if (propComp && Array.isArray(propComp.itemsComposition)) {
+              setItemsCostComposition(propComp.itemsComposition)
+            }
+          } catch (pErr) {
+            console.warn('Erro ao carregar composição da proposta vinculada:', pErr)
+          }
         }
 
         // Itens
@@ -2504,6 +2527,11 @@ export function OrdemServicoForm() {
                     <thead>
                       <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                         <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
+                        <th
+                          className="py-3.5 px-2 w-10 text-center"
+                          title="VINCULAR ITEM"
+                          aria-label="VINCULAR ITEM"
+                        ></th>
                         <th className="py-3.5 px-4 w-[36%]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
                         <th className="py-3.5 px-3 w-36 text-center">CÓDIGO</th>
                         <th className="py-3.5 px-3 w-[13%] text-center">QUANTIDADE</th>
@@ -2515,7 +2543,7 @@ export function OrdemServicoForm() {
                     <tbody className="divide-y divide-[#F0F5EE]">
                       {items.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="py-8 text-center text-[#6E7A68]">
+                          <td colSpan={8} className="py-8 text-center text-[#6E7A68]">
                             NENHUM ITEM INSERIDO. CLIQUE EM "+ INSERIR ITEM" PARA ADICIONAR PEÇAS OU
                             SERVIÇOS.
                           </td>
@@ -2601,6 +2629,73 @@ export function OrdemServicoForm() {
                                   {formatZeroPad(index + 1, 2)}
                                 </td>
 
+                                <td className="py-3 px-1 text-center">
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <button
+                                        type="button"
+                                        className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs mx-auto ${
+                                          item.itemId || item.item_id
+                                            ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                            : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                                        }`}
+                                        title="VINCULAR ITEM"
+                                        aria-label="VINCULAR ITEM"
+                                      >
+                                        <Link2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                      className="w-[min(92vw,420px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl z-50 bg-white"
+                                      align="start"
+                                    >
+                                      <div className="px-1 py-1 border-b border-[#EDF4E9] mb-2.5 flex items-center justify-between">
+                                        <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                          <Link2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                          VINCULAR ITEM DO ESTOQUE
+                                        </span>
+                                        {(item.itemId || item.item_id) && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              handleUpdateItem(index, 'itemId', '')
+                                              handleUpdateItem(index, 'item_id', '')
+                                            }}
+                                            className="text-[10px] text-[#C76A5A] hover:underline uppercase font-semibold"
+                                          >
+                                            DESVINCULAR
+                                          </button>
+                                        )}
+                                      </div>
+                                      <div className="space-y-2">
+                                        <Label className="text-[11px] font-semibold text-[#556350] uppercase">
+                                          SELECIONAR ITEM CADASTRADO NO ESTOQUE:
+                                        </Label>
+                                        <select
+                                          value={item.itemId || item.item_id || ''}
+                                          onChange={(e) => {
+                                            handleSelectItemFromCatalog(index, e.target.value)
+                                          }}
+                                          className="w-full h-10 rounded-xl border border-[#DCE8D6] bg-white text-xs px-3 text-[#22301E] focus:outline-none focus:border-[#5B8C51] font-medium uppercase"
+                                        >
+                                          <option value="">SELECIONE UM ITEM...</option>
+                                          {availableItems.map((ci) => (
+                                            <option key={ci.id} value={ci.id}>
+                                              {ci.name} ({ci.unit}) -{' '}
+                                              {formatCurrencyBRL(Number(ci.price) || 0)}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        {(item.itemId || item.item_id) && (
+                                          <p className="text-[10px] text-[#2E7D32] font-semibold uppercase">
+                                            ✓ ITEM VINCULADO AO CADASTRO DO ESTOQUE
+                                          </p>
+                                        )}
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                </td>
+
                                 <td className="py-3 px-4">
                                   <div className="space-y-2">
                                     <Input
@@ -2635,27 +2730,6 @@ export function OrdemServicoForm() {
                                         ))
                                       )}
                                     </div>
-
-                                    {availableItems.length > 0 && (
-                                      <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68] uppercase">
-                                        <span>OU VINCULAR ITEM DO ESTOQUE:</span>
-                                        <select
-                                          value={item.item_id || item.itemId || ''}
-                                          onChange={(e) =>
-                                            handleSelectItemFromCatalog(index, e.target.value)
-                                          }
-                                          className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none uppercase"
-                                        >
-                                          <option value="">SELECIONE...</option>
-                                          {availableItems.map((ci) => (
-                                            <option key={ci.id} value={ci.id}>
-                                              {ci.name} ({ci.unit}) -{' '}
-                                              {formatCurrencyBRL(Number(ci.price) || 0)}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                    )}
                                   </div>
                                 </td>
 
@@ -2921,7 +2995,7 @@ export function OrdemServicoForm() {
 
                               {/* LINHA DE COMPOSIÇÃO DE VALORES (2.1) LOGO ABAIXO DA DESCRIÇÃO/SERVIÇOS DESTE ITEM */}
                               <tr className="bg-[#FAFDF9]/70">
-                                <td colSpan={7} className="p-2 sm:p-3 border-b border-[#DCE8D6]">
+                                <td colSpan={8} className="p-2 sm:p-3 border-b border-[#DCE8D6]">
                                   <div className="rounded-xl border border-[#DCE8D6] bg-white p-3 space-y-2 transition-colors hover:border-[#8FB887] shadow-2xs">
                                     {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
