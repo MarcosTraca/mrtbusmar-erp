@@ -1751,7 +1751,7 @@ export default function PropostaForm() {
     return normalized === 'À VISTA' || normalized === 'A VISTA' || normalized.includes('VISTA')
   }
 
-  // Resolução da regra de liberação automática: Aprovada + À Vista = Faturamento Liberado
+  // Resolução da regra de liberação automática: Aprovada + À Vista = OS liberada e Condição permanece Autorizado à Vista
   const resolveAutomaticAuthorization = (
     cStatus: string | undefined | null,
     pTerm: string | undefined | null,
@@ -1761,7 +1761,10 @@ export default function PropostaForm() {
     const isCash = isPaymentTermCash(pTerm)
 
     if (isApproved && isCash) {
-      return { targetAuth: 'Faturamento Liberado', isAuto: true, reverted: false }
+      // Se já estava com liberação manual do financeiro/admin, não sobrescreve
+      const target =
+        currentAuth === 'Faturamento Liberado' ? 'Faturamento Liberado' : 'Autorizado à Vista'
+      return { targetAuth: target, isAuto: true, reverted: false }
     }
 
     // Se não preenche os dois requisitos e estava liberado pela regra automática, reverte
@@ -1780,16 +1783,16 @@ export default function PropostaForm() {
     const res = resolveAutomaticAuthorization(newStatus, paymentTerm, authorizationStatus)
     if (res.targetAuth !== authorizationStatus) {
       setAuthorizationStatus(res.targetAuth)
-      if (res.isAuto) {
-        autoReleasedRef.current = true
-        toast({
-          title: 'LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA',
-          description:
-            'A CONDIÇÃO DE FATURAMENTO FOI LIBERADA AUTOMATICAMENTE SEM NECESSIDADE DE ANÁLISE DE CRÉDITO.',
-        })
-      } else if (res.reverted) {
-        autoReleasedRef.current = false
-      }
+    }
+    if (res.isAuto) {
+      autoReleasedRef.current = true
+      toast({
+        title: 'GERAÇÃO DE OS LIBERADA — APROVADA + À VISTA',
+        description:
+          'A ORDEM DE SERVIÇO PODE SER GERADA SEM LIBERAÇÃO DO FINANCEIRO. A CONDIÇÃO DA PROPOSTA PERMANECE AUTORIZADO À VISTA.',
+      })
+    } else if (res.reverted) {
+      autoReleasedRef.current = false
     }
   }
 
@@ -1799,16 +1802,16 @@ export default function PropostaForm() {
     const res = resolveAutomaticAuthorization(commercialStatus, newTerm, authorizationStatus)
     if (res.targetAuth !== authorizationStatus) {
       setAuthorizationStatus(res.targetAuth)
-      if (res.isAuto) {
-        autoReleasedRef.current = true
-        toast({
-          title: 'LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA',
-          description:
-            'A CONDIÇÃO DE FATURAMENTO FOI LIBERADA AUTOMATICAMENTE SEM NECESSIDADE DE ANÁLISE DE CRÉDITO.',
-        })
-      } else if (res.reverted) {
-        autoReleasedRef.current = false
-      }
+    }
+    if (res.isAuto) {
+      autoReleasedRef.current = true
+      toast({
+        title: 'GERAÇÃO DE OS LIBERADA — APROVADA + À VISTA',
+        description:
+          'A ORDEM DE SERVIÇO PODE SER GERADA SEM LIBERAÇÃO DO FINANCEIRO. A CONDIÇÃO DA PROPOSTA PERMANECE AUTORIZADO À VISTA.',
+      })
+    } else if (res.reverted) {
+      autoReleasedRef.current = false
     }
   }
 
@@ -2549,20 +2552,23 @@ export default function PropostaForm() {
       }
     }
 
-    // Aplica regra automática: Aprovada + À Vista = Faturamento Liberado
+    const isApprovedStatus = isApprovedCommercialStatus(commercialStatus)
+
+    // Aplica regra automática: Aprovada + À Vista mantém condição "Autorizado à Vista" (ou Faturamento Liberado se manual)
     let effectiveAuthStatus = authorizationStatus
     const autoRes = resolveAutomaticAuthorization(
       commercialStatus,
       paymentTerm,
       authorizationStatus,
     )
-    if (autoRes.isAuto && effectiveAuthStatus !== 'Faturamento Liberado') {
-      effectiveAuthStatus = 'Faturamento Liberado'
-      setAuthorizationStatus('Faturamento Liberado')
+    if (autoRes.isAuto) {
+      effectiveAuthStatus = autoRes.targetAuth
+      if (authorizationStatus !== autoRes.targetAuth) {
+        setAuthorizationStatus(autoRes.targetAuth)
+      }
       autoReleasedRef.current = true
     }
 
-    const isApprovedStatus = isApprovedCommercialStatus(commercialStatus)
     let currentRefOrder = refOrderNumber.trim()
 
     // 1 & 2. Intercepta fluxo de faturamento se for pagamento FATURADO e cliente sem compras há > 6 meses
@@ -2601,9 +2607,11 @@ export default function PropostaForm() {
       }
 
       // Regra de negócio: Liberação de faturamento/crédito só por financeiro ou administrador.
-      // Sem liberação ("Faturamento Liberado"), não pode gerar Ordem de Serviço com aviso amigável.
+      // Sem liberação ("Faturamento Liberado" ou regra automática Aprovada + À Vista), não pode gerar Ordem de Serviço com aviso amigável.
       if (isApprovedStatus && !currentRefOrder) {
-        const isBillingAuthorized = effectiveAuthStatus === 'Faturamento Liberado'
+        const isBillingAuthorized =
+          effectiveAuthStatus === 'Faturamento Liberado' ||
+          (isApprovedStatus && isPaymentTermCash(paymentTerm))
 
         if (!isBillingAuthorized) {
           toast({
@@ -4356,12 +4364,14 @@ export default function PropostaForm() {
                                   <span className="uppercase">{labelText}</span>
                                 </span>
 
-                                {autoReleasedRef.current &&
-                                  authorizationStatus === 'Faturamento Liberado' && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 uppercase">
-                                      LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA
-                                    </span>
-                                  )}
+                                {((autoReleasedRef.current &&
+                                  authorizationStatus === 'Faturamento Liberado') ||
+                                  (isApprovedCommercialStatus(commercialStatus) &&
+                                    isPaymentTermCash(paymentTerm))) && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 uppercase">
+                                    OS LIBERADA AUTOMATICAMENTE — APROVADA + À VISTA
+                                  </span>
+                                )}
 
                                 {/* Badges de Status da Solicitação de Aumento de Limite de Crédito */}
                                 {limitIncreaseSuccessStatus === 'pending' && (
@@ -5143,9 +5153,7 @@ export default function PropostaForm() {
                     <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
                       3. ITENS DA PROPOSTA
                     </h2>
-                    <p className="text-xs text-[#6E7A68]">
-                      DETALHAMENTO DE PRODUTOS, CORTE, CHAPAS, FURAÇÕES, DOBRAS E USINAGEM
-                    </p>
+                    <p className="text-xs text-[#6E7A68]">DETALHAMENTO DO PRODUTO</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
@@ -6143,7 +6151,7 @@ export default function PropostaForm() {
                                 <th className="py-2.5 px-4 font-semibold uppercase">PARCELA</th>
                                 <th className="py-2.5 px-4 font-semibold uppercase">VENCIMENTO</th>
                                 <th className="py-2.5 px-4 font-semibold text-right uppercase">
-                                  VALOR (R$) EDITÁVEL
+                                  VALOR R$
                                 </th>
                                 <th className="py-2.5 px-4 font-semibold text-center uppercase">
                                   STATUS
