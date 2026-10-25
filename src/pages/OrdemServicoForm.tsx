@@ -427,8 +427,15 @@ export function OrdemServicoForm() {
   const [hideServicesList, setHideServicesList] = useState<boolean>(true)
   // Controle de impressão dos valores dos serviços na impressão da OS
   const [printServiceValues, setPrintServiceValues] = useState<boolean>(false)
-  // Controle individual de expansão por item (item 0 expandido, demais recolhidos)
+  // Controle individual de expansão por item (item 0 expandido, demais recolhidos por padrão)
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({ 0: true })
+
+  const isItemExpandedAt = (idx: number) => {
+    if (expandedItems[idx] !== undefined) {
+      return Boolean(expandedItems[idx])
+    }
+    return idx === 0 || !hideServicesList
+  }
 
   const toggleItemExpansion = (idx: number) => {
     setExpandedItems((prev) => {
@@ -2917,7 +2924,7 @@ export function OrdemServicoForm() {
 
               <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[900px] text-left text-xs">
                     <thead>
                       <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                         <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
@@ -2926,12 +2933,14 @@ export function OrdemServicoForm() {
                           title="VINCULAR ITEM"
                           aria-label="VINCULAR ITEM"
                         ></th>
-                        <th className="py-3.5 px-4 w-[36%]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
+                        <th className="py-3.5 px-4 w-[34%]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
                         <th className="py-3.5 px-3 w-36 text-center">CÓDIGO</th>
-                        <th className="py-3.5 px-3 w-[13%] text-center">QUANTIDADE</th>
+                        <th className="py-3.5 px-3 w-[12%] text-center">QUANTIDADE</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
-                        <th className="py-3.5 px-2 min-w-[76px] text-center uppercase">AÇÕES</th>
+                        <th className="py-3.5 px-2 w-28 min-w-[100px] text-center uppercase">
+                          AÇÕES
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F0F5EE]">
@@ -2988,10 +2997,7 @@ export function OrdemServicoForm() {
                             Math.round((itemUnitPrice - itemSvcTotal) * 100) / 100,
                           )
                           const itemTotalCalculated = itemSvcTotal
-                          const isItemExpanded =
-                            expandedItems[index] !== undefined
-                              ? Boolean(expandedItems[index])
-                              : index === 0 || !hideServicesList
+                          const isItemExpanded = isItemExpandedAt(index)
 
                           const ITEM_BADGE_PALETTES = [
                             {
@@ -3259,22 +3265,26 @@ export function OrdemServicoForm() {
                                     : '---'}
                                 </td>
 
-                                <td className="py-3 px-2 text-center align-top">
-                                  <div className="grid grid-cols-2 gap-1.5 items-center justify-center mx-auto w-fit">
-                                    {/* Botão de alternar expansão (minimizar/maximizar) sempre visível na linha principal */}
+                                <td className="py-3 px-2 text-center align-middle w-28 min-w-[100px]">
+                                  <div className="flex items-center justify-center gap-1.5 mx-auto w-full flex-wrap sm:flex-nowrap">
+                                    {/* Botão de alternar expansão (minimizar/maximizar) SEMPRE VISÍVEL na linha principal em ambos os ramos (edição e criação) */}
                                     <button
                                       type="button"
                                       onClick={() => toggleItemExpansion(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
+                                      className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+                                        isItemExpanded
+                                          ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                          : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                      }`}
                                       title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                       aria-label={
                                         isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                       }
                                     >
                                       {isItemExpanded ? (
-                                        <ChevronUp className="h-3.5 w-3.5" />
+                                        <ChevronUp className="h-4 w-4 text-[#2E7D32]" />
                                       ) : (
-                                        <ChevronDown className="h-3.5 w-3.5" />
+                                        <ChevronDown className="h-4 w-4 text-[#3F6B37]" />
                                       )}
                                     </button>
 
@@ -3282,7 +3292,7 @@ export function OrdemServicoForm() {
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveItem(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-transparent hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer"
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-[#F6C6C0] hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer shadow-2xs"
                                       title="REMOVER LINHA"
                                       aria-label="REMOVER LINHA"
                                     >
@@ -3300,7 +3310,7 @@ export function OrdemServicoForm() {
                                       <Copy className="h-3.5 w-3.5" />
                                     </button>
 
-                                    {/* Popover de Tipo de Serviço: apenas ícone no canto abaixo de duplicar */}
+                                    {/* Popover de Tipo de Serviço: apenas ícone no canto */}
                                     <Popover>
                                       <PopoverTrigger asChild>
                                         <button
@@ -3871,16 +3881,6 @@ export function OrdemServicoForm() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={handleInsertInstallment}
-                    className="h-8 px-3 text-[11px] font-bold border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] rounded-lg uppercase shadow-2xs flex items-center gap-1.5"
-                    title="INSERIR NOVA PARCELA MANUALMENTE"
-                  >
-                    <Plus className="h-3.5 w-3.5 text-[#5B8C51] stroke-[2.5]" />+ INSERIR PARCELA
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
                     onClick={handleResetInstallmentsToDefault}
                     className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg uppercase"
                     title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
@@ -3986,7 +3986,20 @@ export function OrdemServicoForm() {
                           <th className="py-2.5 px-4 text-center font-semibold uppercase">
                             Status
                           </th>
-                          <th className="py-2.5 px-3 text-center font-semibold uppercase">Ações</th>
+                          <th className="py-2.5 px-3 text-center font-semibold uppercase w-24 min-w-[90px]">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <span>AÇÕES</span>
+                              <button
+                                type="button"
+                                onClick={handleInsertInstallment}
+                                className="h-6 w-6 rounded-md bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0"
+                                title="INSERIR PARCELA"
+                                aria-label="INSERIR PARCELA"
+                              >
+                                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                              </button>
+                            </div>
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EDF4E9]">
@@ -4077,16 +4090,30 @@ export function OrdemServicoForm() {
                                   REGISTRADO
                                 </span>
                               </td>
-                              <td className="py-2 px-3 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveInstallment(i)}
-                                  className="p-1 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors inline-flex items-center justify-center"
-                                  title={`Remover parcela ${i + 1}`}
-                                  aria-label={`Remover parcela ${i + 1}`}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
+                              <td className="py-2 px-3 text-center w-24 min-w-[90px]">
+                                <div className="flex items-center justify-center gap-1.5 mx-auto">
+                                  {/* Botão + para inserir parcela na coluna de AÇÕES */}
+                                  <button
+                                    type="button"
+                                    onClick={handleInsertInstallment}
+                                    className="h-7 w-7 rounded-lg border border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                                    title="INSERIR PARCELA"
+                                    aria-label="INSERIR PARCELA"
+                                  >
+                                    <Plus className="h-4 w-4 text-[#5B8C51] stroke-[2.5]" />
+                                  </button>
+
+                                  {/* Botão de excluir parcela */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveInstallment(i)}
+                                    className="h-7 w-7 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] border border-transparent hover:border-[#F6C6C0] transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
+                                    title={`REMOVER PARCELA ${i + 1}`}
+                                    aria-label={`REMOVER PARCELA ${i + 1}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           )
@@ -4124,18 +4151,42 @@ export function OrdemServicoForm() {
                               {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
                             </span>
                           </td>
-                          <td className="py-3 px-3"></td>
+                          <td className="py-3 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={handleInsertInstallment}
+                              className="h-7 w-7 mx-auto rounded-lg border border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                              title="INSERIR PARCELA"
+                              aria-label="INSERIR PARCELA"
+                            >
+                              <Plus className="h-4 w-4 text-[#5B8C51] stroke-[2.5]" />
+                            </button>
+                          </td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs uppercase text-[#6E7A68]">
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs uppercase text-[#6E7A68] space-y-3">
                   <p>
                     Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
                     desmembramento automático das parcelas e cálculo de recibos.
                   </p>
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleInsertInstallment}
+                      className="h-8 px-3 text-[11px] font-bold border-[#8FB887] text-[#2D5A27] bg-white hover:bg-[#EDF4E9] rounded-lg uppercase shadow-2xs inline-flex items-center gap-1.5"
+                      title="INSERIR PARCELA"
+                      aria-label="INSERIR PARCELA"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-[#5B8C51] stroke-[2.5]" />
+                      <span>INSERIR PARCELA</span>
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
