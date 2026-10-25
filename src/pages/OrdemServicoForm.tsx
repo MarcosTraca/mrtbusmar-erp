@@ -92,7 +92,7 @@ import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
 import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
 import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
-import { formatCurrencyBRL } from '@/lib/formatters'
+import { formatCurrencyBRL, parseCurrencyInput, formatCurrencyValue } from '@/lib/formatters'
 import { createNotification } from '@/services/notifications'
 import {
   getManagersAndAdminsList,
@@ -225,6 +225,7 @@ export function OrdemServicoForm() {
   const [dataPedidoColeta, setDataPedidoColeta] = useState<string>('')
   const [nomeAtendente, setNomeAtendente] = useState<string>('')
   const [valorTransporte, setValorTransporte] = useState<number>(0)
+  const [freteInclusoMercadoria, setFreteInclusoMercadoria] = useState<boolean>(false)
   const [quantVolumes, setQuantVolumes] = useState<number>(0)
   const [totalVolume, setTotalVolume] = useState<number>(0)
   const [totalPeso, setTotalPeso] = useState<number>(0)
@@ -243,8 +244,15 @@ export function OrdemServicoForm() {
       unit: 'UND',
       unit_price: 0,
       total_price: 0,
+      unitPriceBase: 0,
+      originalUnitPrice: 0,
+      freteRateadoUnitario: 0,
     },
   ])
+
+  // Controle de digitação manual de preço unitário nos itens da OS
+  const [focusedUnitPriceIndex, setFocusedUnitPriceIndex] = useState<number | null>(null)
+  const [rawUnitPriceInputs, setRawUnitPriceInputs] = useState<Record<number, string>>({})
 
   // Desmembramento de parcelas
   const [installments, setInstallments] = useState<
@@ -345,6 +353,8 @@ export function OrdemServicoForm() {
         setDataPedidoColeta(ord.data_pedido_coleta ? ord.data_pedido_coleta.split('T')[0] : '')
         setNomeAtendente(ord.nome_atendente || '')
         setValorTransporte(Number(ord.valor_transporte) || 0)
+        const orderFreteIncluso = Boolean(ord.frete_incluso_mercadoria)
+        setFreteInclusoMercadoria(orderFreteIncluso)
         setQuantVolumes(Number(ord.quant_volumes) || 0)
         setTotalVolume(Number(ord.total_volume) || 0)
         setTotalPeso(Number(ord.total_peso) || 0)
@@ -365,22 +375,45 @@ export function OrdemServicoForm() {
         // Itens
         if (Array.isArray(ord.items) && ord.items.length > 0) {
           setItems(
-            ord.items.map((it: any, idx: number) => ({
-              id: it.id || `item-${idx + 1}`,
-              description: it.description || it.name || '',
-              quantity: Number(it.quantity) || 1,
-              unit: it.unit || 'UND',
-              unit_price: Number(it.unit_price) || 0,
-              total_price:
-                Number(it.total_price) || (Number(it.quantity) || 1) * (Number(it.unit_price) || 0),
-              item_id: it.item_id,
-              production_type: it.production_type,
-              material: it.material,
-              thickness: it.thickness,
-              cutting_length: it.cutting_length,
-              folds_count: it.folds_count,
-              paint_type: it.paint_type,
-            })),
+            ord.items.map((it: any, idx: number) => {
+              const currentUnitPrice =
+                it.unit_price !== undefined && it.unit_price !== null
+                  ? Number(it.unit_price) || 0
+                  : Number(it.unitPrice) || 0
+              const basePrice =
+                it.unitPriceBase !== undefined && it.unitPriceBase !== null
+                  ? Number(it.unitPriceBase)
+                  : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
+                    ? Number(it.originalUnitPrice)
+                    : currentUnitPrice
+              return {
+                id: it.id || `item-${idx + 1}`,
+                description: it.description || it.name || '',
+                name: it.name || it.description || '',
+                quantity: Number(it.quantity) || 1,
+                unit: it.unit || 'UND',
+                unit_price: currentUnitPrice,
+                unitPrice: currentUnitPrice,
+                total_price:
+                  Number(it.total_price) ||
+                  Number(it.subtotal) ||
+                  (Number(it.quantity) || 1) * currentUnitPrice,
+                subtotal:
+                  Number(it.subtotal) ||
+                  Number(it.total_price) ||
+                  (Number(it.quantity) || 1) * currentUnitPrice,
+                unitPriceBase: basePrice,
+                originalUnitPrice: basePrice,
+                freteRateadoUnitario: orderFreteIncluso ? Number(it.freteRateadoUnitario) || 0 : 0,
+                item_id: it.item_id || it.itemId,
+                production_type: it.production_type,
+                material: it.material,
+                thickness: it.thickness,
+                cutting_length: it.cutting_length,
+                folds_count: it.folds_count,
+                paint_type: it.paint_type,
+              }
+            }),
           )
         }
 
@@ -423,6 +456,7 @@ export function OrdemServicoForm() {
           transporte_nome: ord.transporte_nome || '',
           numero_coleta: ord.numero_coleta || '',
           valor_transporte: Number(ord.valor_transporte) || 0,
+          frete_incluso_mercadoria: Boolean(ord.frete_incluso_mercadoria),
           total: Number(ord.total) || 0,
           items_count: Array.isArray(ord.items) ? ord.items.length : 0,
           notes: ord.notes || '',
@@ -499,6 +533,64 @@ export function OrdemServicoForm() {
     )
   }, [paymentTerm, totalAmount, issueDate, paymentMethodsList])
 
+  // Recálculo idempotente do rateio de frete nos itens da Ordem de Serviço
+  // Regra: Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0 e total de peças > 0:
+  // adicional = valorTransporte / totalDePecas
+  // unit_price = Math.round((unitPriceBase + adicional) * 100) / 100
+  // Quando a condição deixar de valer, unit_price = unitPriceBase e freteRateadoUnitario = 0
+  useEffect(() => {
+    const isRateioActive =
+      (frete === 'CIF' || frete === 'TERCEIRIZADO') && freteInclusoMercadoria && valorTransporte > 0
+
+    const totalPecas = items.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+    const adicionalUnitario =
+      isRateioActive && totalPecas > 0 ? Math.round((valorTransporte / totalPecas) * 100) / 100 : 0
+
+    setItems((prev) => {
+      let changed = false
+      const nextItems = prev.map((it) => {
+        const base =
+          it.unitPriceBase !== undefined && it.unitPriceBase !== null
+            ? Number(it.unitPriceBase)
+            : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
+              ? Number(it.originalUnitPrice)
+              : Number(it.unit_price ?? it.unitPrice) || 0
+
+        const targetRateado = isRateioActive && totalPecas > 0 ? adicionalUnitario : 0
+        const targetUnitPrice =
+          isRateioActive && totalPecas > 0
+            ? Math.round((base + adicionalUnitario) * 100) / 100
+            : base
+        const targetSubtotal = Math.round((Number(it.quantity) || 0) * targetUnitPrice * 100) / 100
+
+        const currentPrice = Number(it.unit_price ?? it.unitPrice) || 0
+        const currentTotal = Number(it.total_price ?? it.subtotal) || 0
+
+        if (
+          it.unitPriceBase !== base ||
+          it.originalUnitPrice !== base ||
+          Math.abs((it.freteRateadoUnitario || 0) - targetRateado) >= 0.001 ||
+          Math.abs(currentPrice - targetUnitPrice) >= 0.001 ||
+          Math.abs(currentTotal - targetSubtotal) >= 0.001
+        ) {
+          changed = true
+          return {
+            ...it,
+            unitPriceBase: base,
+            originalUnitPrice: base,
+            freteRateadoUnitario: targetRateado,
+            unit_price: targetUnitPrice,
+            unitPrice: targetUnitPrice,
+            total_price: targetSubtotal,
+            subtotal: targetSubtotal,
+          }
+        }
+        return it
+      })
+      return changed ? nextItems : prev
+    })
+  }, [frete, freteInclusoMercadoria, valorTransporte, items])
+
   // Manipulação de Itens
   const handleAddItem = () => {
     setItems((prev) => [
@@ -510,6 +602,9 @@ export function OrdemServicoForm() {
         unit: 'UND',
         unit_price: 0,
         total_price: 0,
+        unitPriceBase: 0,
+        originalUnitPrice: 0,
+        freteRateadoUnitario: 0,
       },
     ])
   }
@@ -530,12 +625,34 @@ export function OrdemServicoForm() {
   const handleItemChange = (idx: number, field: keyof ServiceOrderItem, value: any) => {
     setItems((prev) => {
       const next = [...prev]
-      const current = { ...next[idx], [field]: value }
-      if (field === 'quantity' || field === 'unit_price') {
-        const q = field === 'quantity' ? Number(value) || 0 : Number(current.quantity) || 0
-        const p = field === 'unit_price' ? Number(value) || 0 : Number(current.unit_price) || 0
-        current.total_price = Number((q * p).toFixed(2))
+      const current = { ...next[idx] }
+
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(current.freteRateadoUnitario) || 0 : 0
+
+      if (field === 'unit_price') {
+        const p =
+          typeof value === 'string' ? parseFloat(value.replace(',', '.')) || 0 : Number(value) || 0
+        current.unitPriceBase = p
+        current.originalUnitPrice = p
+        current.unit_price = Math.round((p + rateio) * 100) / 100
+        current.unitPrice = current.unit_price
+        current.total_price =
+          Math.round((Number(current.quantity) || 0) * current.unit_price * 100) / 100
+        current.subtotal = current.total_price
+      } else if (field === 'quantity') {
+        const q = typeof value === 'string' ? parseFloat(value) || 0 : Number(value) || 0
+        current.quantity = q
+        const unitP = Number(current.unit_price ?? current.unitPrice) || 0
+        current.total_price = Math.round(q * unitP * 100) / 100
+        current.subtotal = current.total_price
+      } else {
+        ;(current as any)[field] = value
       }
+
       next[idx] = current
       return next
     })
@@ -546,13 +663,27 @@ export function OrdemServicoForm() {
     if (!it) return
     setItems((prev) => {
       const next = [...prev]
-      const current = {
+      const catPrice = Number(it.price) || 0
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(next[idx].freteRateadoUnitario) || 0 : 0
+      const effectiveUnitPrice = Math.round((catPrice + rateio) * 100) / 100
+      const q = Number(next[idx].quantity) || 1
+
+      const current: ServiceOrderItem = {
         ...next[idx],
         item_id: it.id,
         description: it.name,
+        name: it.name,
         unit: it.unit || 'UND',
-        unit_price: it.price || 0,
-        total_price: Number(((Number(next[idx].quantity) || 1) * (it.price || 0)).toFixed(2)),
+        unitPriceBase: catPrice,
+        originalUnitPrice: catPrice,
+        unit_price: effectiveUnitPrice,
+        unitPrice: effectiveUnitPrice,
+        total_price: Math.round(q * effectiveUnitPrice * 100) / 100,
+        subtotal: Math.round(q * effectiveUnitPrice * 100) / 100,
       }
       next[idx] = current
       return next
@@ -832,6 +963,18 @@ export function OrdemServicoForm() {
       if (initialOrderState.frete !== frete) {
         diffChanges.push(`Modalidade de frete alterada: "${initialOrderState.frete}" → "${frete}"`)
       }
+      const prevFreteIncluso = Boolean(initialOrderState.frete_incluso_mercadoria)
+      if (prevFreteIncluso !== freteInclusoMercadoria) {
+        diffChanges.push(
+          `TRANSPORTE INCLUSO NA MERCADORIA: ${prevFreteIncluso ? 'SIM' : 'NÃO'} → ${freteInclusoMercadoria ? 'SIM' : 'NÃO'}`,
+        )
+      }
+      const prevValorTransp = Number(initialOrderState.valor_transporte) || 0
+      if (Math.abs(prevValorTransp - valorTransporte) >= 0.01) {
+        diffChanges.push(
+          `VALOR TRANSPORTE: ${formatCurrencyBRL(prevValorTransp)} → ${formatCurrencyBRL(valorTransporte)}`,
+        )
+      }
       if (initialOrderState.transporte_nome !== transporteNome.trim()) {
         diffChanges.push(
           `Transportadora alterada: "${initialOrderState.transporte_nome || 'vazio'}" → "${transporteNome.trim() || 'vazio'}"`,
@@ -882,6 +1025,7 @@ export function OrdemServicoForm() {
         frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        frete_incluso_mercadoria: freteInclusoMercadoria,
 
         // Transporte / Frete
         transporte_id: transporteId || undefined,
@@ -904,6 +1048,13 @@ export function OrdemServicoForm() {
         items: items.map((it) => ({
           ...it,
           name: it.description,
+          unit_price: it.unit_price,
+          unitPrice: it.unit_price,
+          unitPriceBase: it.unitPriceBase,
+          originalUnitPrice: it.originalUnitPrice,
+          freteRateadoUnitario: it.freteRateadoUnitario,
+          total_price: it.total_price,
+          subtotal: it.total_price,
         })),
         total: totalAmount,
         installments_data: installments,
@@ -947,6 +1098,8 @@ export function OrdemServicoForm() {
         try {
           syncedPropInfo = await syncOrderToLinkedProposal(id, {
             ...payload,
+            frete_incluso_mercadoria: freteInclusoMercadoria,
+            valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
             ref_proposal_number: refProposalNumber.trim() || orderRecord?.ref_proposal_number || '',
           })
         } catch (syncErr) {
@@ -1002,6 +1155,7 @@ export function OrdemServicoForm() {
               frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
               frete_terceirizado_telefone:
                 frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+              frete_incluso_mercadoria: freteInclusoMercadoria,
               transporte_id: transporteId || undefined,
               transporte_nome: transporteNome.trim().toUpperCase() || undefined,
               numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
@@ -1147,6 +1301,8 @@ export function OrdemServicoForm() {
             frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca : '',
             frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf : '',
             frete_terceirizado_telefone: frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone : '',
+            frete_incluso_mercadoria: freteInclusoMercadoria,
+            valor_transporte: valorTransporte,
             notes,
             items,
             installments_data: installments,
@@ -1806,17 +1962,72 @@ export function OrdemServicoForm() {
                       {/* Preço Unitário (com permissão) */}
                       {canViewValues && (
                         <div className="lg:col-span-4 space-y-1">
-                          <Label className="text-[11px] font-semibold text-[#22301E]">
-                            Preço Unitário (R$)
+                          <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
+                            PREÇO UNITÁRIO (R$)
                           </Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={item.unit_price}
-                            onChange={(e) => handleItemChange(idx, 'unit_price', e.target.value)}
-                            className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                          />
+                          <div className="space-y-0.5">
+                            <Input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="0,00"
+                              value={
+                                focusedUnitPriceIndex === idx
+                                  ? (rawUnitPriceInputs[idx] ??
+                                    (item.unitPriceBase !== undefined && item.unitPriceBase !== null
+                                      ? String(item.unitPriceBase)
+                                      : item.unit_price
+                                        ? String(item.unit_price)
+                                        : ''))
+                                  : item.unit_price
+                                    ? formatCurrencyValue(item.unit_price)
+                                    : ''
+                              }
+                              onFocus={() => {
+                                setFocusedUnitPriceIndex(idx)
+                                const currentBase =
+                                  item.unitPriceBase !== undefined && item.unitPriceBase !== null
+                                    ? item.unitPriceBase
+                                    : item.unit_price
+                                setRawUnitPriceInputs((prev) => ({
+                                  ...prev,
+                                  [idx]:
+                                    currentBase !== undefined && currentBase !== null
+                                      ? String(currentBase).replace('.', ',')
+                                      : '',
+                                }))
+                              }}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setRawUnitPriceInputs((prev) => ({
+                                  ...prev,
+                                  [idx]: val,
+                                }))
+                                const parsed = parseCurrencyInput(val)
+                                handleItemChange(idx, 'unit_price', parsed)
+                              }}
+                              onBlur={(e) => {
+                                setFocusedUnitPriceIndex(null)
+                                const parsed = parseCurrencyInput(e.target.value)
+                                handleItemChange(idx, 'unit_price', parsed)
+                                setRawUnitPriceInputs((prev) => {
+                                  const copy = { ...prev }
+                                  delete copy[idx]
+                                  return copy
+                                })
+                              }}
+                              className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono text-right"
+                            />
+                            {Boolean(
+                              item.freteRateadoUnitario && item.freteRateadoUnitario > 0,
+                            ) && (
+                              <div
+                                className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
+                                title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
+                              >
+                                + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
 
@@ -1961,6 +2172,9 @@ export function OrdemServicoForm() {
                 onVolumeItemsChange={setVolumeItems}
                 transportadoras={transportadorasList}
                 onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
+                frete={frete}
+                freteInclusoMercadoria={freteInclusoMercadoria}
+                onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
               />
             </div>
 
