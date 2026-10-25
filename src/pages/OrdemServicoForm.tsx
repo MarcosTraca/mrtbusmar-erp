@@ -32,6 +32,7 @@ import {
   Search,
   ExternalLink,
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -133,6 +134,55 @@ const SERVICE_ORDER_STATUSES = [
   { value: 'entregue', label: 'Entregue' },
   { value: 'cancelada', label: 'Cancelada' },
 ]
+
+function getProductionStatusStyle(status?: string): {
+  badgeClass: string
+  label: string
+} {
+  const s = (status || '').trim().toLowerCase()
+  switch (s) {
+    case 'aberta':
+      return {
+        badgeClass: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+        label: 'ABERTA',
+      }
+    case 'em_producao':
+      return {
+        badgeClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+        label: 'EM PRODUÇÃO',
+      }
+    case 'aguardando_material':
+      return {
+        badgeClass: 'bg-[#FFF7ED] text-[#C2410C] border-[#FFEDD5]',
+        label: 'AGUARDANDO MATERIAL',
+      }
+    case 'pausada':
+      return {
+        badgeClass: 'bg-[#F3F4F6] text-[#4B5563] border-[#E5E7EB]',
+        label: 'PAUSADA',
+      }
+    case 'pronta':
+      return {
+        badgeClass: 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]',
+        label: 'PRONTA',
+      }
+    case 'entregue':
+      return {
+        badgeClass: 'bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]',
+        label: 'ENTREGUE',
+      }
+    case 'cancelada':
+      return {
+        badgeClass: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+        label: 'CANCELADA',
+      }
+    default:
+      return {
+        badgeClass: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
+        label: s ? s.toUpperCase() : 'NÃO DEFINIDO',
+      }
+  }
+}
 
 export function OrdemServicoForm() {
   const { id } = useParams<{ id: string }>()
@@ -2262,19 +2312,34 @@ export function OrdemServicoForm() {
 
                 {/* Status de Produção da OS */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="order_status" className="text-xs font-semibold text-[#22301E]">
-                    Status de Produção
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="order_status" className="text-xs font-semibold text-[#22301E]">
+                      STATUS DE PRODUÇÃO
+                    </Label>
+                    {(() => {
+                      const prodStyle = getProductionStatusStyle(status)
+                      const foundObj = SERVICE_ORDER_STATUSES.find((s) => s.value === status)
+                      const displayLabel = foundObj ? foundObj.label.toUpperCase() : prodStyle.label
+                      return (
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase border ${prodStyle.badgeClass}`}
+                        >
+                          {displayLabel}
+                        </Badge>
+                      )
+                    })()}
+                  </div>
                   <Select value={status} onValueChange={setStatus}>
                     <SelectTrigger
                       id="order_status"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase"
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {SERVICE_ORDER_STATUSES.map((st) => (
-                        <SelectItem key={st.value} value={st.value} className="text-xs">
+                        <SelectItem key={st.value} value={st.value} className="text-xs uppercase">
                           {st.label}
                         </SelectItem>
                       ))}
@@ -2284,28 +2349,43 @@ export function OrdemServicoForm() {
 
                 {/* Status Comercial */}
                 <div className="space-y-1.5">
-                  <Label
-                    htmlFor="commercial_status"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    Status Comercial
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="commercial_status"
+                      className="text-xs font-semibold text-[#22301E]"
+                    >
+                      STATUS COMERCIAL
+                    </Label>
+                    {(() => {
+                      const commStyle = commercialStatus
+                        ? getCommercialStatusStyle(commercialStatus)
+                        : { badgeClass: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]' }
+                      return (
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase border ${commStyle.badgeClass}`}
+                        >
+                          {commercialStatus ? commercialStatus.toUpperCase() : 'NÃO DEFINIDO'}
+                        </Badge>
+                      )
+                    })()}
+                  </div>
                   <Select value={commercialStatus} onValueChange={setCommercialStatus}>
                     <SelectTrigger
                       id="commercial_status"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase"
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {commercialStatusesList.length > 0
                         ? commercialStatusesList.map((cs) => (
-                            <SelectItem key={cs.id} value={cs.name} className="text-xs">
+                            <SelectItem key={cs.id} value={cs.name} className="text-xs uppercase">
                               {cs.name}
                             </SelectItem>
                           ))
                         : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
-                            <SelectItem key={cs} value={cs} className="text-xs">
+                            <SelectItem key={cs} value={cs} className="text-xs uppercase">
                               {cs}
                             </SelectItem>
                           ))}
@@ -2550,16 +2630,17 @@ export function OrdemServicoForm() {
                         </tr>
                       ) : (
                         items.map((item, index) => {
-                          const itemServices = (item.description || '')
-                            .split(';')
-                            .map((s) => s.trim())
-                            .filter(Boolean)
-
                           const comp = itemsCostComposition[index] || {
                             materialValue: 0,
                             serviceValues: {},
                             serviceQuantities: {},
                           }
+                          const itemServices = Object.keys(comp.serviceValues || {}).filter(
+                            (sName) =>
+                              Number(comp.serviceValues?.[sName]) > 0 ||
+                              (comp.serviceQuantities?.[sName] ?? 0) > 0,
+                          )
+
                           const svcVals = comp.serviceValues || {}
                           const svcQtys = comp.serviceQuantities || {}
                           const itemSvcTotal = itemServices.reduce((acc, sName) => {
