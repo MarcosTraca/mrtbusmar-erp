@@ -2352,217 +2352,743 @@ export function OrdemServicoForm() {
             </div>
 
             {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
               <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                 <div>
                   <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                    2. Itens da Ordem de Serviço
+                    2. ITENS DA ORDEM DE SERVIÇO
                   </h2>
                   <p className="text-xs text-[#6E7A68]">
-                    Detalhamento das peças, especificações, quantidades e valores
+                    DETALHAMENTO DE PRODUTOS, CORTE, CHAPAS, FURAÇÕES, DOBRAS E USINAGEM
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddItem}
-                  className="rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Adicionar Item
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={toggleHideServicesList}
+                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                    title="Recolhe ou expande os blocos de composição de valores de todos os itens"
+                  >
+                    {hideServicesList ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                        <span>EXIBIR VALORES</span>
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5 text-[#6E7A68]" />
+                        <span>OCULTAR VALORES</span>
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPrintServiceValues((prev) => !prev)}
+                    className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs ${
+                      printServiceValues
+                        ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#6E7A68]'
+                    }`}
+                    title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na impressão da OS"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>
+                      {printServiceValues ? 'IMPRIMIR VALORES: SIM' : 'IMPRIMIR VALORES: NÃO'}
+                    </span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />+ INSERIR ITEM
+                  </Button>
+                </div>
               </div>
 
-              <div className="space-y-4">
-                {items.map((item, idx) => (
-                  <div
-                    key={item.id || idx}
-                    className="p-4 sm:p-5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-[#3F6B37]">
-                        Item #{idx + 1}
-                      </span>
-                      {items.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveItem(idx)}
-                          className="h-7 px-2 text-[#C76A5A] hover:bg-[#FDF2F0] hover:text-[#C76A5A] rounded-lg text-xs"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Remover
-                        </Button>
+              <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
+                        <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
+                        <th className="py-3.5 px-4 w-[36%]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
+                        <th className="py-3.5 px-3 w-36 text-center">CÓDIGO</th>
+                        <th className="py-3.5 px-3 w-[13%] text-center">QUANTIDADE</th>
+                        <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
+                        <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
+                        <th className="py-3.5 px-3 w-12 text-center"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F0F5EE]">
+                      {items.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-8 text-center text-[#6E7A68]">
+                            NENHUM ITEM INSERIDO. CLIQUE EM "+ INSERIR ITEM" PARA ADICIONAR PEÇAS OU
+                            SERVIÇOS.
+                          </td>
+                        </tr>
+                      ) : (
+                        items.map((item, index) => {
+                          const itemServices = (item.description || '')
+                            .split(';')
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+
+                          const comp = itemsCostComposition[index] || {
+                            materialValue: 0,
+                            serviceValues: {},
+                            serviceQuantities: {},
+                          }
+                          const svcVals = comp.serviceValues || {}
+                          const svcQtys = comp.serviceQuantities || {}
+                          const itemSvcTotal = itemServices.reduce((acc, sName) => {
+                            const unitVal = Number(svcVals[sName]) || 0
+                            const qty = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+                            return acc + unitVal * qty
+                          }, 0)
+                          const itemUnitPrice = Number(item.unit_price ?? item.unitPrice) || 0
+                          const derivedItemMat = Math.max(
+                            0,
+                            Math.round((itemUnitPrice - itemSvcTotal) * 100) / 100,
+                          )
+                          const itemTotalCalculated = itemSvcTotal
+                          const isItemExpanded =
+                            expandedItems[index] !== undefined
+                              ? Boolean(expandedItems[index])
+                              : index === 0 || !hideServicesList
+
+                          const ITEM_BADGE_PALETTES = [
+                            {
+                              bg: 'bg-[#E8F5E9] hover:bg-[#D6EED8]',
+                              text: 'text-[#2E7D32]',
+                              border: 'border-[#A5D6A7]',
+                            },
+                            {
+                              bg: 'bg-[#EFF5FC] hover:bg-[#DCE9F9]',
+                              text: 'text-[#1D4ED8]',
+                              border: 'border-[#BFDBFE]',
+                            },
+                            {
+                              bg: 'bg-[#FFFBEB] hover:bg-[#FEF3C7]',
+                              text: 'text-[#B45309]',
+                              border: 'border-[#FDE68A]',
+                            },
+                            {
+                              bg: 'bg-[#FAF5FF] hover:bg-[#F3E8FF]',
+                              text: 'text-[#7E22CE]',
+                              border: 'border-[#E9D5FF]',
+                            },
+                            {
+                              bg: 'bg-[#F0FDFA] hover:bg-[#CCFBF1]',
+                              text: 'text-[#0F766E]',
+                              border: 'border-[#99F6E4]',
+                            },
+                            {
+                              bg: 'bg-[#FFF1F2] hover:bg-[#FFE4E6]',
+                              text: 'text-[#BE123C]',
+                              border: 'border-[#FECDD3]',
+                            },
+                            {
+                              bg: 'bg-[#F0FDF4] hover:bg-[#DCFCE7]',
+                              text: 'text-[#15803D]',
+                              border: 'border-[#BBF7D0]',
+                            },
+                            {
+                              bg: 'bg-[#ECFEFF] hover:bg-[#CFFAFE]',
+                              text: 'text-[#0E7490]',
+                              border: 'border-[#A5F3FC]',
+                            },
+                          ]
+                          const badgeStyle = ITEM_BADGE_PALETTES[index % ITEM_BADGE_PALETTES.length]
+
+                          return (
+                            <React.Fragment key={index}>
+                              <tr className="hover:bg-[#FAFCF9] transition-colors align-top">
+                                <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#556350]">
+                                  {formatZeroPad(index + 1, 2)}
+                                </td>
+
+                                <td className="py-3 px-4">
+                                  <div className="space-y-2">
+                                    <Input
+                                      type="text"
+                                      placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
+                                      value={item.name || item.description || ''}
+                                      onChange={(e) =>
+                                        handleUpdateItem(index, 'name', e.target.value)
+                                      }
+                                      className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase"
+                                    />
+
+                                    {/* Resumo/tags dos tipos de serviço vinculados ao item */}
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                      <span className="text-[10px] font-semibold text-[#556350] uppercase">
+                                        SERVIÇOS:
+                                      </span>
+                                      {itemServices.length === 0 ? (
+                                        <span className="text-[11px] text-gray-400 italic uppercase">
+                                          NENHUM TIPO SELECIONADO (CLIQUE NO ÍCONE DE TAG NA COLUNA
+                                          À DIREITA)
+                                        </span>
+                                      ) : (
+                                        itemServices.map((svcName) => (
+                                          <span
+                                            key={svcName}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium uppercase"
+                                          >
+                                            <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
+                                            {svcName}
+                                          </span>
+                                        ))
+                                      )}
+                                    </div>
+
+                                    {availableItems.length > 0 && (
+                                      <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68] uppercase">
+                                        <span>OU VINCULAR ITEM DO ESTOQUE:</span>
+                                        <select
+                                          value={item.item_id || item.itemId || ''}
+                                          onChange={(e) =>
+                                            handleSelectItemFromCatalog(index, e.target.value)
+                                          }
+                                          className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none uppercase"
+                                        >
+                                          <option value="">SELECIONE...</option>
+                                          {availableItems.map((ci) => (
+                                            <option key={ci.id} value={ci.id}>
+                                              {ci.name} ({ci.unit}) -{' '}
+                                              {formatCurrencyBRL(Number(ci.price) || 0)}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+
+                                {/* Campo Código */}
+                                <td className="py-3 px-2.5">
+                                  <Input
+                                    type="text"
+                                    maxLength={15}
+                                    placeholder="EX: COD-01"
+                                    value={item.code || ''}
+                                    onChange={(e) =>
+                                      handleUpdateItem(index, 'code', e.target.value)
+                                    }
+                                    className="h-10 min-w-[130px] w-full max-w-[170px] mx-auto rounded-xl border-[#DCE8D6] text-xs bg-white font-mono text-center uppercase"
+                                    title="Código do produto ou serviço (máx. 15 caracteres)"
+                                  />
+                                </td>
+
+                                <td className="py-3 px-3">
+                                  <Input
+                                    type="number"
+                                    step="any"
+                                    min="0"
+                                    placeholder="0"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      handleUpdateItem(index, 'quantity', e.target.value)
+                                    }
+                                    className="h-10 rounded-xl border-[#DCE8D6] text-xs text-center bg-white font-mono uppercase"
+                                  />
+                                </td>
+
+                                <td className="py-3 px-3 text-right">
+                                  {canViewValues ? (
+                                    <div className="space-y-0.5">
+                                      <Input
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0,00"
+                                        value={
+                                          focusedUnitPriceIndex === index
+                                            ? (rawUnitPriceInputs[index] ??
+                                              (item.unitPriceBase !== undefined &&
+                                              item.unitPriceBase !== null
+                                                ? String(item.unitPriceBase)
+                                                : item.unit_price
+                                                  ? String(item.unit_price)
+                                                  : ''))
+                                            : item.unit_price
+                                              ? formatCurrencyValue(item.unit_price)
+                                              : ''
+                                        }
+                                        onFocus={() => {
+                                          setFocusedUnitPriceIndex(index)
+                                          const currentBase =
+                                            item.unitPriceBase !== undefined &&
+                                            item.unitPriceBase !== null
+                                              ? item.unitPriceBase
+                                              : item.unit_price
+                                          setRawUnitPriceInputs((prev) => ({
+                                            ...prev,
+                                            [index]:
+                                              currentBase !== undefined && currentBase !== null
+                                                ? String(currentBase).replace('.', ',')
+                                                : '',
+                                          }))
+                                        }}
+                                        onChange={(e) => {
+                                          const val = e.target.value
+                                          setRawUnitPriceInputs((prev) => ({
+                                            ...prev,
+                                            [index]: val,
+                                          }))
+                                          const parsed = parseCurrencyInput(val)
+                                          handleUpdateItem(index, 'unitPrice', parsed)
+                                        }}
+                                        onBlur={(e) => {
+                                          setFocusedUnitPriceIndex(null)
+                                          const parsed = parseCurrencyInput(e.target.value)
+                                          handleUpdateItem(index, 'unitPrice', parsed)
+                                          setRawUnitPriceInputs((prev) => {
+                                            const copy = { ...prev }
+                                            delete copy[index]
+                                            return copy
+                                          })
+                                        }}
+                                        className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono uppercase"
+                                      />
+                                      {Boolean(
+                                        item.freteRateadoUnitario && item.freteRateadoUnitario > 0,
+                                      ) && (
+                                        <div
+                                          className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
+                                          title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
+                                        >
+                                          + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-[#6E7A68] italic font-mono uppercase">
+                                      OCULTO
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase">
+                                  {canViewValues
+                                    ? formatCurrencyBRL(
+                                        Number(item.total_price ?? item.subtotal) || 0,
+                                      )
+                                    : '---'}
+                                </td>
+
+                                <td className="py-3 px-3 text-center">
+                                  <div className="flex flex-col items-center justify-between gap-1.5 h-full pt-1">
+                                    {/* Botão de excluir item */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveItem(index)}
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors"
+                                      title="Remover linha"
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </button>
+
+                                    {/* Botão com ícone Copy para duplicar o item */}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDuplicateItem(index)}
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
+                                      title="Duplicar este item (cópia logo abaixo)"
+                                    >
+                                      <Copy className="h-3.5 w-3.5" />
+                                    </button>
+
+                                    {/* Popover de Tipo de Serviço: apenas ícone no canto abaixo de duplicar */}
+                                    <Popover>
+                                      <PopoverTrigger asChild>
+                                        <button
+                                          type="button"
+                                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs ${
+                                            itemServices.length > 0
+                                              ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                              : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                                          }`}
+                                          title={`Tipo de Serviço (${itemServices.length} selecionado${itemServices.length === 1 ? '' : 's'})`}
+                                        >
+                                          <Tag className="h-3.5 w-3.5" />
+                                        </button>
+                                      </PopoverTrigger>
+                                      <PopoverContent
+                                        className="w-[min(96vw,780px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl max-h-96 overflow-y-auto overflow-x-auto z-50 bg-white"
+                                        align="end"
+                                      >
+                                        <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
+                                          <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                            <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                            TIPOS DE SERVIÇO (ATÉ 4 POR LINHA)
+                                          </span>
+                                          <Link
+                                            to="/tipos-producao"
+                                            target="_blank"
+                                            className="text-[10px] text-[#3F6B37] hover:underline uppercase"
+                                          >
+                                            GERENCIAR
+                                          </Link>
+                                        </div>
+
+                                        {/* Campo de pesquisa dentro do card com ícone de lupa */}
+                                        <div className="mb-2.5 px-0.5">
+                                          <div className="relative">
+                                            <Search className="h-3.5 w-3.5 text-[#6E7A68] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <Input
+                                              type="text"
+                                              placeholder="BUSCAR TIPO DE SERVIÇO..."
+                                              value={serviceTypeSearchTerms[index] || ''}
+                                              onChange={(e) =>
+                                                setServiceTypeSearchTerms((prev) => ({
+                                                  ...prev,
+                                                  [index]: e.target.value,
+                                                }))
+                                              }
+                                              className="h-8 pl-8 pr-7 text-xs rounded-lg border-[#DCE8D6] bg-[#FCFDFC] focus:bg-white uppercase"
+                                            />
+                                            {serviceTypeSearchTerms[index] && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setServiceTypeSearchTerms((prev) => ({
+                                                    ...prev,
+                                                    [index]: '',
+                                                  }))
+                                                }
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                                              >
+                                                <X className="h-3 w-3" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        {(() => {
+                                          const term = (serviceTypeSearchTerms[index] || '')
+                                            .trim()
+                                            .toLowerCase()
+                                          const filteredTypes = availableServiceTypeNames.filter(
+                                            (s) => !term || s.toLowerCase().includes(term),
+                                          )
+
+                                          if (filteredTypes.length === 0) {
+                                            return (
+                                              <div className="py-6 px-3 text-center text-xs text-[#6E7A68] bg-[#F8FAF7] rounded-xl border border-dashed border-[#DCE8D6] uppercase">
+                                                NENHUM SERVIÇO ENCONTRADO PARA "
+                                                {serviceTypeSearchTerms[index]}".
+                                              </div>
+                                            )
+                                          }
+
+                                          return (
+                                            <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
+                                              {filteredTypes.map((svcName) => {
+                                                const descTypes = (item.description || '')
+                                                  .split(';')
+                                                  .map((s) => s.trim().toLowerCase())
+                                                  .filter(Boolean)
+                                                const isChecked = descTypes.includes(
+                                                  svcName.trim().toLowerCase(),
+                                                )
+                                                return (
+                                                  <label
+                                                    key={svcName}
+                                                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
+                                                      isChecked
+                                                        ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
+                                                        : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
+                                                    }`}
+                                                  >
+                                                    <Checkbox
+                                                      checked={isChecked}
+                                                      onCheckedChange={() =>
+                                                        handleToggleItemServiceType(index, svcName)
+                                                      }
+                                                      className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
+                                                    />
+                                                    <span
+                                                      className="truncate text-[11px] whitespace-nowrap uppercase"
+                                                      title={svcName}
+                                                    >
+                                                      {svcName}
+                                                    </span>
+                                                  </label>
+                                                )
+                                              })}
+                                            </div>
+                                          )
+                                        })()}
+                                      </PopoverContent>
+                                    </Popover>
+                                  </div>
+                                </td>
+                              </tr>
+
+                              {/* LINHA DE COMPOSIÇÃO DE VALORES (2.1) LOGO ABAIXO DA DESCRIÇÃO/SERVIÇOS DESTE ITEM */}
+                              <tr className="bg-[#FAFDF9]/70">
+                                <td colSpan={7} className="p-2 sm:p-3 border-b border-[#DCE8D6]">
+                                  <div className="rounded-xl border border-[#DCE8D6] bg-white p-3 space-y-2 transition-colors hover:border-[#8FB887] shadow-2xs">
+                                    {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
+                                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleItemExpansion(index)}
+                                          className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase`}
+                                          title={
+                                            isItemExpanded
+                                              ? 'Recolher composição'
+                                              : 'Expandir composição'
+                                          }
+                                        >
+                                          <span>ITEM {formatZeroPad(index + 1, 2)}</span>
+                                          <span className="text-[9px]">
+                                            {isItemExpanded ? '▲' : '▼'}
+                                          </span>
+                                        </button>{' '}
+                                        <span
+                                          className="font-bold text-xs text-[#1E293B] truncate uppercase"
+                                          title={item.name || item.description || 'Sem nome'}
+                                        >
+                                          {item.name || item.description || (
+                                            <span className="italic text-gray-400 font-normal uppercase">
+                                              ITEM SEM NOME DEFINIDO
+                                            </span>
+                                          )}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-2 text-xs shrink-0 font-mono">
+                                        {/* Total geral da composição deste item na linha do cabeçalho (visível quando expandido) */}
+                                        {isItemExpanded && canViewValues && (
+                                          <div className="inline-flex items-center gap-1 text-[11px] bg-[#F4F8F2] px-2.5 py-1 rounded-lg border border-[#DCE8D6] text-[#22301E] uppercase">
+                                            <span>SERVIÇOS</span>
+                                            <strong className="font-bold text-[#1E293B]">
+                                              {formatCurrencyBRL(itemSvcTotal)}
+                                            </strong>
+                                            <span className="text-[#64748B]">
+                                              (MATERIAL AUTOMÁTICO{' '}
+                                              {formatCurrencyBRL(derivedItemMat)})
+                                            </span>
+                                            <span className="text-[#64748B]">=</span>
+                                            <span className="font-semibold text-[#22301E]">
+                                              TOTAL UNIT.
+                                            </span>
+                                            <strong className="font-extrabold text-[#2E7D32]">
+                                              {formatCurrencyBRL(itemSvcTotal + derivedItemMat)}
+                                            </strong>
+                                          </div>
+                                        )}
+
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleItemExpansion(index)}
+                                          className="text-[11px] font-semibold text-[#3F6B37] hover:underline cursor-pointer uppercase"
+                                        >
+                                          {isItemExpanded ? 'OCULTAR VALORES' : 'EXIBIR VALORES'}
+                                        </button>
+                                        {canViewValues && (
+                                          <>
+                                            <span className="text-[10px] text-[#64748B] uppercase">
+                                              VALOR UNITÁRIO:
+                                            </span>
+                                            <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
+                                              {formatCurrencyBRL(itemUnitPrice)}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Bloco MATERIAL do Item (derivado automático: unitPrice - Σ(serviço * quantidade), somente leitura) */}
+                                    {isItemExpanded && (
+                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6]">
+                                        <div className="flex items-center gap-2">
+                                          <span className="w-2 h-2 rounded-full bg-[#64748B] shrink-0" />
+                                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#334155]">
+                                            MATERIAL
+                                          </span>
+                                          <span className="text-[10px] text-[#64748B] uppercase">
+                                            (MATÉRIA-PRIMA AUTOMÁTICA: VALOR UNITÁRIO − SERVIÇOS;
+                                            0,00 SE SERVIÇOS ≥ UNITÁRIO)
+                                          </span>
+                                        </div>
+                                        {canViewValues && (
+                                          <div className="flex items-center gap-2 sm:w-56 justify-end">
+                                            <span className="text-xs font-semibold text-[#64748B]">
+                                              R$
+                                            </span>
+                                            <div
+                                              className="h-8 px-3 rounded-lg border border-[#DCE8D6] text-xs font-mono font-bold text-right bg-[#EDF4E9]/50 text-[#1E293B] flex items-center justify-end min-w-[130px] cursor-not-allowed select-none"
+                                              title="Campo de cálculo automático: valor unitário menos a soma de todos os serviços"
+                                            >
+                                              {derivedItemMat.toLocaleString('pt-BR', {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2,
+                                              })}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* Lista de Serviços do Item com Quantidade e Valor Unitário */}
+                                    {isItemExpanded && (
+                                      <div className="space-y-1.5 pl-1 sm:pl-2">
+                                        {itemServices.length === 0 ? (
+                                          <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B] uppercase">
+                                            NENHUM TIPO DE SERVIÇO ASSOCIADO A ESTE ITEM. CLIQUE NO
+                                            ÍCONE DE TAG NA LINHA ACIMA PARA VINCULAR SERVIÇOS.
+                                          </div>
+                                        ) : (
+                                          itemServices.map((svcName) => {
+                                            const curVal =
+                                              Number(comp.serviceValues?.[svcName]) || 0
+                                            const curQty =
+                                              Number(comp.serviceQuantities?.[svcName]) > 0
+                                                ? Number(comp.serviceQuantities?.[svcName])
+                                                : 1
+
+                                            return (
+                                              <div
+                                                key={svcName}
+                                                className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors"
+                                              >
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                  <span className="w-1.5 h-1.5 rounded-full bg-[#64748B] shrink-0" />
+                                                  <span
+                                                    className="font-semibold text-xs text-[#334155] truncate uppercase"
+                                                    title={svcName}
+                                                  >
+                                                    {svcName}
+                                                  </span>
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                  {/* Quantidade do serviço (padrão 1, editável) */}
+                                                  <div className="flex items-center gap-1">
+                                                    <span className="text-[10px] font-semibold text-[#64748B] uppercase">
+                                                      QTD:
+                                                    </span>
+                                                    <Input
+                                                      type="number"
+                                                      min="1"
+                                                      step="1"
+                                                      value={curQty}
+                                                      onChange={(e) => {
+                                                        const q = parseInt(e.target.value, 10)
+                                                        handleUpdateItemServiceQuantity(
+                                                          index,
+                                                          svcName,
+                                                          isNaN(q) ? 1 : Math.max(1, q),
+                                                        )
+                                                      }}
+                                                      className="h-8 w-16 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-center bg-white focus:bg-white text-[#1E293B] uppercase"
+                                                      title="Quantidade de repetições deste serviço no item (padrão 1)"
+                                                    />
+                                                  </div>
+
+                                                  {/* Valor unitário do serviço */}
+                                                  {canViewValues && (
+                                                    <div className="flex items-center gap-1">
+                                                      <span className="text-[10px] font-semibold text-[#64748B] uppercase">
+                                                        VALOR:
+                                                      </span>
+                                                      <div className="flex items-center gap-1 sm:w-36">
+                                                        <span className="text-xs font-semibold text-[#64748B]">
+                                                          R$
+                                                        </span>
+                                                        <Input
+                                                          type="text"
+                                                          inputMode="decimal"
+                                                          placeholder="0,00"
+                                                          defaultValue={formatCurrencyValue(curVal)}
+                                                          key={`svc-${index}-${svcName}`}
+                                                          onBlur={(e) => {
+                                                            const val = parseCurrencyInput(
+                                                              e.target.value,
+                                                            )
+                                                            handleUpdateItemService(
+                                                              index,
+                                                              svcName,
+                                                              val,
+                                                            )
+                                                            e.target.value =
+                                                              formatCurrencyValue(val)
+                                                          }}
+                                                          className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B] uppercase"
+                                                        />
+                                                      </div>
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              </div>
+                                            )
+                                          })
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* Bloco TOTAL DO SERVIÇO (exibindo somatório dos serviços e material automático) */}
+                                    {isItemExpanded && canViewValues && (
+                                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
+                                        <div className="flex items-center gap-2 text-[11px] text-[#475569] uppercase">
+                                          <span>
+                                            ITEM {formatZeroPad(index + 1, 2)} — SERVIÇOS:{' '}
+                                            <strong className="text-[#1E293B]">
+                                              {formatCurrencyBRL(itemSvcTotal)}
+                                            </strong>
+                                            {derivedItemMat > 0 && (
+                                              <span className="text-[#64748B]">
+                                                {' '}
+                                                (MATERIAL AUTOMÁTICO:{' '}
+                                                <strong className="text-[#475569]">
+                                                  {formatCurrencyBRL(derivedItemMat)}
+                                                </strong>
+                                                )
+                                              </span>
+                                            )}
+                                          </span>
+                                        </div>
+                                        <div className="font-mono font-extrabold text-xs text-[#0F172A] uppercase">
+                                          TOTAL DO SERVIÇO:{' '}
+                                          <span className="font-black text-[#0F172A] text-sm">
+                                            {formatCurrencyBRL(itemTotalCalculated)}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            </React.Fragment>
+                          )
+                        })
                       )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-                      {/* Seleção rápida do catálogo */}
-                      {availableItems.length > 0 && (
-                        <div className="sm:col-span-2 lg:col-span-4 space-y-1">
-                          <Label className="text-[11px] font-semibold text-[#6E7A68]">
-                            Item do Catálogo (Opcional)
-                          </Label>
-                          <Select
-                            value={item.item_id || ''}
-                            onValueChange={(val) => handleSelectItemFromCatalog(idx, val)}
-                          >
-                            <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                              <SelectValue placeholder="Preencher com item pré-cadastrado..." />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl border-[#DCE8D6]">
-                              {availableItems.map((i) => (
-                                <SelectItem key={i.id} value={i.id} className="text-xs">
-                                  {i.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-
-                      {/* Descrição detalhada do item */}
-                      <div
-                        className={`${
-                          availableItems.length > 0
-                            ? 'sm:col-span-2 lg:col-span-8'
-                            : 'sm:col-span-2 lg:col-span-12'
-                        } space-y-1`}
-                      >
-                        <Label className="text-[11px] font-semibold text-[#22301E]">
-                          Descrição / Especificação da Peça{' '}
-                          <span className="text-[#C76A5A]">*</span>
-                        </Label>
-                        <Input
-                          placeholder="Ex: Chapa dobrada 2.0mm em U 50x30x1500mm com furação..."
-                          value={item.description}
-                          onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
-                          className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                        />
-                      </div>
-
-                      {/* Quantidade */}
-                      <div className="lg:col-span-2 space-y-1">
-                        <Label className="text-[11px] font-semibold text-[#22301E]">
-                          Quantidade
-                        </Label>
-                        <Input
-                          type="number"
-                          min="0.01"
-                          step="any"
-                          value={item.quantity}
-                          onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
-                          className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                        />
-                      </div>
-
-                      {/* Unidade */}
-                      <div className="lg:col-span-2 space-y-1">
-                        <Label className="text-[11px] font-semibold text-[#22301E]">Unidade</Label>
-                        <Input
-                          placeholder="UND, KG, M..."
-                          value={item.unit}
-                          onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
-                          className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
-                        />
-                      </div>
-
-                      {/* Preço Unitário (com permissão) */}
-                      {canViewValues && (
-                        <div className="lg:col-span-4 space-y-1">
-                          <Label className="text-[11px] font-semibold text-[#22301E] uppercase">
-                            PREÇO UNITÁRIO (R$)
-                          </Label>
-                          <div className="space-y-0.5">
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              placeholder="0,00"
-                              value={
-                                focusedUnitPriceIndex === idx
-                                  ? (rawUnitPriceInputs[idx] ??
-                                    (item.unitPriceBase !== undefined && item.unitPriceBase !== null
-                                      ? String(item.unitPriceBase)
-                                      : item.unit_price
-                                        ? String(item.unit_price)
-                                        : ''))
-                                  : item.unit_price
-                                    ? formatCurrencyValue(item.unit_price)
-                                    : ''
-                              }
-                              onFocus={() => {
-                                setFocusedUnitPriceIndex(idx)
-                                const currentBase =
-                                  item.unitPriceBase !== undefined && item.unitPriceBase !== null
-                                    ? item.unitPriceBase
-                                    : item.unit_price
-                                setRawUnitPriceInputs((prev) => ({
-                                  ...prev,
-                                  [idx]:
-                                    currentBase !== undefined && currentBase !== null
-                                      ? String(currentBase).replace('.', ',')
-                                      : '',
-                                }))
-                              }}
-                              onChange={(e) => {
-                                const val = e.target.value
-                                setRawUnitPriceInputs((prev) => ({
-                                  ...prev,
-                                  [idx]: val,
-                                }))
-                                const parsed = parseCurrencyInput(val)
-                                handleItemChange(idx, 'unit_price', parsed)
-                              }}
-                              onBlur={(e) => {
-                                setFocusedUnitPriceIndex(null)
-                                const parsed = parseCurrencyInput(e.target.value)
-                                handleItemChange(idx, 'unit_price', parsed)
-                                setRawUnitPriceInputs((prev) => {
-                                  const copy = { ...prev }
-                                  delete copy[idx]
-                                  return copy
-                                })
-                              }}
-                              className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono text-right"
-                            />
-                            {Boolean(
-                              item.freteRateadoUnitario && item.freteRateadoUnitario > 0,
-                            ) && (
-                              <div
-                                className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
-                                title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
-                              >
-                                + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Preço Total do Item (com permissão) */}
-                      {canViewValues && (
-                        <div className="lg:col-span-4 space-y-1">
-                          <Label className="text-[11px] font-semibold text-[#22301E]">
-                            Total do Item (R$)
-                          </Label>
-                          <div className="h-9 px-3 rounded-xl border border-[#DCE8D6] bg-[#EDF4E9]/60 flex items-center font-mono text-xs font-bold text-[#3F6B37]">
-                            {formatCurrencyBRL(item.total_price)}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Resumo de totais da OS (com permissão) */}
               {canViewValues && (
                 <div className="pt-4 border-t border-[#EDF4E9] flex flex-col sm:flex-row items-end sm:items-center justify-between gap-3">
-                  <span className="text-xs text-[#6E7A68]">
-                    {items.length} {items.length === 1 ? 'item cadastrado' : 'itens cadastrados'}
+                  <span className="text-xs text-[#6E7A68] uppercase">
+                    {items.length} {items.length === 1 ? 'ITEM CADASTRADO' : 'ITENS CADASTRADOS'}
                   </span>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-semibold text-[#22301E]">Valor Total da OS:</span>
+                    <span className="text-xs font-semibold text-[#22301E] uppercase">
+                      VALOR TOTAL DA OS:
+                    </span>
                     <span className="font-serif italic font-bold text-2xl text-[#2E7D32]">
                       {formatCurrencyBRL(totalAmount)}
                     </span>
