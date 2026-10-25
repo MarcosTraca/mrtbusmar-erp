@@ -248,9 +248,8 @@ export function OrdemServicoForm() {
 
   const [paymentTerm, setPaymentTerm] = useState<string>('À Vista')
   const [notes, setNotes] = useState<string>('')
-  const [itemsCostComposition, setItemsCostComposition] = useState<any[]>([])
 
-  // Itens da OS
+  // 3. Itens discriminados da OS
   const [items, setItems] = useState<ServiceOrderItem[]>([
     {
       id: 'item-1',
@@ -268,6 +267,263 @@ export function OrdemServicoForm() {
   // Controle de digitação manual de preço unitário nos itens da OS
   const [focusedUnitPriceIndex, setFocusedUnitPriceIndex] = useState<number | null>(null)
   const [rawUnitPriceInputs, setRawUnitPriceInputs] = useState<Record<number, string>>({})
+
+  // Tipos de serviço disponíveis consolidados (padrão solicitado + os cadastrados pelo usuário) em ordem alfabética
+  const availableServiceTypeNames = useMemo(() => {
+    const defaults = [
+      'Calandra',
+      'Calhas e Rufos',
+      'Corte a Laser',
+      'Dobra de Chapa',
+      'Dobra de Tubo',
+      'Guilhotina',
+      'Hidrojato',
+      'Plasma',
+      'Solda Laser',
+      'Solda MAG',
+      'Solda TIG',
+    ]
+    const custom = productionTypesList.map((pt) => pt.name).filter(Boolean)
+    const combined = Array.from(new Set([...defaults, ...custom]))
+    return combined.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
+  }, [productionTypesList])
+
+  // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)
+  const [serviceTypeSearchTerms, setServiceTypeSearchTerms] = useState<Record<number, string>>({})
+
+  // Helper para alternar tipo de serviço em um item específico da OS
+  const handleToggleItemServiceType = (itemIndex: number, serviceName: string) => {
+    setItems((prev) => {
+      const copy = [...prev]
+      const cur = { ...copy[itemIndex] }
+      const currentDesc = cur.description || ''
+
+      const currentTypes = currentDesc
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+
+      const exists = currentTypes.some((t) => t.toLowerCase() === serviceName.trim().toLowerCase())
+
+      let updatedTypes: string[]
+      if (exists) {
+        updatedTypes = currentTypes.filter(
+          (t) => t.toLowerCase() !== serviceName.trim().toLowerCase(),
+        )
+      } else {
+        updatedTypes = [...currentTypes, serviceName.trim()]
+      }
+
+      cur.description = updatedTypes.join('; ')
+      copy[itemIndex] = cur
+      return copy
+    })
+  }
+
+  // Lista agregada de todos os serviços presentes nas descrições dos itens (separados por ;)
+  const selectedDistinctServices = useMemo(() => {
+    const list: string[] = []
+    items.forEach((it) => {
+      const desc = it.description || ''
+      if (!desc.trim()) return
+      const parts = desc
+        .split(';')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      parts.forEach((p) => {
+        if (!list.some((existing) => existing.toLowerCase() === p.toLowerCase())) {
+          list.push(p)
+        }
+      })
+    })
+    return list
+  }, [items])
+
+  // 3.1 Composição de Valores (Material e Serviços)
+  // Estado para armazenar composição por item:
+  // cada item possui { materialValue: number, serviceValues: { [serviceName: string]: number }, serviceQuantities?: { [serviceName: string]: number } }
+  const [itemsCostComposition, setItemsCostComposition] = useState<
+    Array<{
+      materialValue?: number
+      serviceValues?: { [serviceName: string]: number }
+      serviceQuantities?: { [serviceName: string]: number }
+    }>
+  >([])
+
+  // Estado geral / fallback de material e serviços (compatibilidade e totais manuais)
+  const [materialCost, setMaterialCost] = useState<number>(0)
+  const [serviceCosts, setServiceCosts] = useState<{ [serviceName: string]: number }>({})
+
+  // Controle de ocultar/expandir lista de serviços da composição (Item 3.1)
+  const [hideServicesList, setHideServicesList] = useState<boolean>(true)
+  // Controle de impressão dos valores dos serviços na impressão da OS
+  const [printServiceValues, setPrintServiceValues] = useState<boolean>(false)
+  // Controle individual de expansão por item (cada bloco inicia recolhido)
+  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({})
+
+  const toggleItemExpansion = (idx: number) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [idx]: !prev[idx],
+    }))
+  }
+
+  const toggleHideServicesList = () => {
+    setHideServicesList((prev) => {
+      const next = !prev
+      setExpandedItems((curr) => {
+        const updated: Record<number, boolean> = {}
+        items.forEach((_, idx) => {
+          updated[idx] = !next
+        })
+        return updated
+      })
+      return next
+    })
+  }
+
+  // Sincroniza itemsCostComposition com a quantidade de items
+  useEffect(() => {
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      if (copy.length < items.length) {
+        for (let i = copy.length; i < items.length; i++) {
+          copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+        }
+      } else if (copy.length > items.length) {
+        copy.splice(items.length)
+      }
+      return copy
+    })
+  }, [items.length])
+
+  // Helper para atualizar custo de material de um item específico
+  const handleUpdateItemMaterial = (itemIdx: number, val: number) => {
+    if (val > 0) {
+      setExpandedItems((prev) => ({ ...prev, [itemIdx]: true }))
+      setHideServicesList(false)
+    }
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      while (copy.length <= itemIdx) {
+        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+      }
+      copy[itemIdx] = {
+        ...copy[itemIdx],
+        materialValue: val,
+      }
+      return copy
+    })
+  }
+
+  // Helper para atualizar custo de serviço de um item específico
+  const handleUpdateItemService = (itemIdx: number, serviceName: string, val: number) => {
+    if (val > 0) {
+      setExpandedItems((prev) => ({ ...prev, [itemIdx]: true }))
+      setHideServicesList(false)
+    }
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      while (copy.length <= itemIdx) {
+        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+      }
+      const curItem = copy[itemIdx] || {
+        materialValue: 0,
+        serviceValues: {},
+        serviceQuantities: {},
+      }
+      copy[itemIdx] = {
+        ...curItem,
+        serviceValues: {
+          ...(curItem.serviceValues || {}),
+          [serviceName]: val,
+        },
+      }
+      return copy
+    })
+  }
+
+  // Helper para atualizar quantidade do serviço de um item específico
+  const handleUpdateItemServiceQuantity = (itemIdx: number, serviceName: string, qty: number) => {
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      while (copy.length <= itemIdx) {
+        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+      }
+      const curItem = copy[itemIdx] || {
+        materialValue: 0,
+        serviceValues: {},
+        serviceQuantities: {},
+      }
+      copy[itemIdx] = {
+        ...curItem,
+        serviceQuantities: {
+          ...(curItem.serviceQuantities || {}),
+          [serviceName]: Math.max(1, qty || 1),
+        },
+      }
+      return copy
+    })
+  }
+
+  // Subtotais por item e totais gerais consolidados da composição de valores
+  const itemCompositionTotals = useMemo(() => {
+    return items.map((it, idx) => {
+      const comp = itemsCostComposition[idx] || {}
+      const descTypes = (it.description || '')
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+
+      const svcVals = comp.serviceValues || {}
+      const svcQtys = comp.serviceQuantities || {}
+      const itSvcTotal = descTypes.reduce((acc, sName) => {
+        const unitVal = Number(svcVals[sName]) || 0
+        const qty = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+        return acc + unitVal * qty
+      }, 0)
+
+      // Material automático: material = max(0, item.unitPrice - soma dos serviços com quantidade)
+      const itemUnitPrice = Number(it.unit_price ?? it.unitPrice) || 0
+      const derivedMaterial = Math.max(0, Math.round((itemUnitPrice - itSvcTotal) * 100) / 100)
+      const itTotal = Math.round((derivedMaterial + itSvcTotal) * 100) / 100
+
+      return {
+        itemIndex: idx,
+        itemName: it.name || it.description || `Item ${formatZeroPad(idx + 1, 2)}`,
+        services: descTypes,
+        materialValue: derivedMaterial,
+        serviceValues: svcVals,
+        serviceQuantities: svcQtys,
+        servicesTotal: itSvcTotal,
+        total: itTotal,
+      }
+    })
+  }, [items, itemsCostComposition])
+
+  // Somatório geral de materiais e de serviços somando todos os itens
+  const totalMaterialSum = useMemo(() => {
+    const fromItems = itemCompositionTotals.reduce((acc, curr) => acc + curr.materialValue, 0)
+    return fromItems > 0 || itemCompositionTotals.length > 0 ? fromItems : materialCost
+  }, [itemCompositionTotals, materialCost])
+
+  const totalServicesSum = useMemo(() => {
+    const fromItems = itemCompositionTotals.reduce((acc, curr) => acc + curr.servicesTotal, 0)
+    if (fromItems > 0 || itemCompositionTotals.length > 0) return fromItems
+    return selectedDistinctServices.reduce((acc, sName) => {
+      return acc + (Number(serviceCosts[sName]) || 0)
+    }, 0)
+  }, [itemCompositionTotals, selectedDistinctServices, serviceCosts])
+
+  // Total geral da composição (Serviços + Material)
+  const totalCompositionSum = useMemo(() => {
+    return Math.round((totalMaterialSum + totalServicesSum) * 100) / 100
+  }, [totalMaterialSum, totalServicesSum])
+  void totalCompositionSum
+
+  // Subtotal dos serviços da composição de valores (legado/fallback)
+  const totalServicesCost = totalServicesSum
+  void totalServicesCost
 
   // Desmembramento de parcelas
   const [installments, setInstallments] = useState<
@@ -692,20 +948,168 @@ export function OrdemServicoForm() {
 
   // Manipulação de Itens
   const handleAddItem = () => {
+    const newIndex = items.length
     setItems((prev) => [
       ...prev,
       {
         id: `item-${Date.now()}`,
+        name: '',
+        code: '',
         description: '',
         quantity: 1,
         unit: 'UND',
         unit_price: 0,
+        unitPrice: 0,
         total_price: 0,
+        subtotal: 0,
         unitPriceBase: 0,
         originalUnitPrice: 0,
         freteRateadoUnitario: 0,
       },
     ])
+    setExpandedItems((prev) => ({
+      ...prev,
+      [newIndex]: false,
+    }))
+  }
+
+  // Duplicar item individual (código, descrição, valores e fatia de composição) logo abaixo
+  const handleDuplicateItem = (itemIndex: number) => {
+    const sourceItem = items[itemIndex]
+    if (!sourceItem) return
+
+    const currentBasePrice =
+      sourceItem.unitPriceBase !== undefined && sourceItem.unitPriceBase !== null
+        ? sourceItem.unitPriceBase
+        : sourceItem.originalUnitPrice !== undefined && sourceItem.originalUnitPrice !== null
+          ? sourceItem.originalUnitPrice
+          : Number(sourceItem.unit_price ?? sourceItem.unitPrice) || 0
+
+    const currentEffPrice = Number(sourceItem.unit_price ?? sourceItem.unitPrice) || 0
+    const currentSubtotal =
+      Number(sourceItem.total_price ?? sourceItem.subtotal) ||
+      Math.round((Number(sourceItem.quantity) || 1) * currentEffPrice * 100) / 100
+
+    const duplicatedItem: ServiceOrderItem = {
+      ...sourceItem,
+      id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: sourceItem.name ? `${sourceItem.name}` : '',
+      code: sourceItem.code || '',
+      description: sourceItem.description || '',
+      quantity: Number(sourceItem.quantity) || 1,
+      unit: sourceItem.unit || 'UND',
+      unit_price: currentEffPrice,
+      unitPrice: currentEffPrice,
+      total_price: currentSubtotal,
+      subtotal: currentSubtotal,
+      unitPriceBase: currentBasePrice,
+      originalUnitPrice: currentBasePrice,
+      freteRateadoUnitario: sourceItem.freteRateadoUnitario || 0,
+      itemId: sourceItem.itemId || sourceItem.item_id,
+      item_id: sourceItem.item_id || sourceItem.itemId,
+    }
+
+    const targetIdx = itemIndex + 1
+
+    setItems((prev) => {
+      const copy = [...prev]
+      copy.splice(targetIdx, 0, duplicatedItem)
+      return copy
+    })
+
+    setItemsCostComposition((prev) => {
+      const copy = [...prev]
+      const sourceComp = copy[itemIndex] || { materialValue: 0, serviceValues: {} }
+      const duplicatedComp = {
+        materialValue: Number(sourceComp.materialValue) || 0,
+        serviceValues: { ...(sourceComp.serviceValues || {}) },
+        serviceQuantities: { ...(sourceComp.serviceQuantities || {}) },
+      }
+      copy.splice(targetIdx, 0, duplicatedComp)
+      return copy
+    })
+
+    // Ajusta expandedItems para os índices deslocados e marca o item duplicado como minimizado (false)
+    setExpandedItems((prev) => {
+      const updated: Record<number, boolean> = {}
+      Object.entries(prev).forEach(([key, val]) => {
+        const idx = Number(key)
+        if (idx < targetIdx) {
+          updated[idx] = val
+        } else {
+          updated[idx + 1] = val
+        }
+      })
+      updated[targetIdx] = false
+      return updated
+    })
+  }
+
+  // Helper completo de atualização de item compatível com PropostaForm
+  const handleUpdateItem = (
+    index: number,
+    field: keyof ServiceOrderItem,
+    value: string | number,
+  ) => {
+    setItems((prev) => {
+      const copy = [...prev]
+      const cur = { ...copy[index] }
+
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+
+      if (field === 'name') {
+        cur.name = String(value)
+      } else if (field === 'code') {
+        cur.code = String(value)
+      } else if (field === 'description') {
+        cur.description = String(value)
+      } else if (field === 'unit') {
+        cur.unit = String(value).toUpperCase()
+      } else if (field === 'quantity') {
+        const q = typeof value === 'string' ? parseFloat(value) || 0 : Number(value)
+        cur.quantity = q
+        const unitP = Number(cur.unit_price ?? cur.unitPrice) || 0
+        cur.total_price = Math.round(q * unitP * 100) / 100
+        cur.subtotal = cur.total_price
+      } else if (field === 'unit_price' || field === 'unitPrice') {
+        const p =
+          typeof value === 'string' ? parseFloat(value.replace(',', '.')) || 0 : Number(value)
+        cur.unitPriceBase = p
+        cur.originalUnitPrice = p
+        cur.unit_price = Math.round((p + rateio) * 100) / 100
+        cur.unitPrice = cur.unit_price
+        cur.total_price = Math.round((Number(cur.quantity) || 0) * cur.unit_price * 100) / 100
+        cur.subtotal = cur.total_price
+      } else if (field === 'itemId' || field === 'item_id') {
+        const strVal = String(value)
+        cur.itemId = strVal
+        cur.item_id = strVal
+        const cat = availableItems.find((ci) => ci.id === value)
+        if (cat) {
+          cur.name = cat.name
+          cur.description = cur.description || cat.name
+          cur.unit = cat.unit || 'UND'
+          if (cat.price) {
+            const catPrice = Number(cat.price) || 0
+            cur.unitPriceBase = catPrice
+            cur.originalUnitPrice = catPrice
+            cur.unit_price = Math.round((catPrice + rateio) * 100) / 100
+            cur.unitPrice = cur.unit_price
+            cur.total_price = Math.round((Number(cur.quantity) || 1) * cur.unit_price * 100) / 100
+            cur.subtotal = cur.total_price
+          }
+        }
+      } else {
+        ;(cur as any)[field] = value
+      }
+
+      copy[index] = cur
+      return copy
+    })
   }
 
   const handleRemoveItem = (idx: number) => {
@@ -729,42 +1133,11 @@ export function OrdemServicoForm() {
       }
       return prev.filter((_, i) => i !== idx)
     })
+    setItemsCostComposition((prev) => prev.filter((_, i) => i !== idx))
   }
 
   const handleItemChange = (idx: number, field: keyof ServiceOrderItem, value: any) => {
-    setItems((prev) => {
-      const next = [...prev]
-      const current = { ...next[idx] }
-
-      const isRateioActive =
-        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
-        freteInclusoMercadoria &&
-        valorTransporte > 0
-      const rateio = isRateioActive ? Number(current.freteRateadoUnitario) || 0 : 0
-
-      if (field === 'unit_price') {
-        const p =
-          typeof value === 'string' ? parseFloat(value.replace(',', '.')) || 0 : Number(value) || 0
-        current.unitPriceBase = p
-        current.originalUnitPrice = p
-        current.unit_price = Math.round((p + rateio) * 100) / 100
-        current.unitPrice = current.unit_price
-        current.total_price =
-          Math.round((Number(current.quantity) || 0) * current.unit_price * 100) / 100
-        current.subtotal = current.total_price
-      } else if (field === 'quantity') {
-        const q = typeof value === 'string' ? parseFloat(value) || 0 : Number(value) || 0
-        current.quantity = q
-        const unitP = Number(current.unit_price ?? current.unitPrice) || 0
-        current.total_price = Math.round(q * unitP * 100) / 100
-        current.subtotal = current.total_price
-      } else {
-        ;(current as any)[field] = value
-      }
-
-      next[idx] = current
-      return next
-    })
+    handleUpdateItem(idx, field, value)
   }
 
   const handleSelectItemFromCatalog = (idx: number, itemId: string) => {
@@ -1169,7 +1542,20 @@ export function OrdemServicoForm() {
         installments_data: installments,
         attachments_data: allAttachments,
         value_composition: {
-          itemsComposition: itemsCostComposition,
+          materialValue: totalMaterialSum,
+          serviceValues: serviceCosts,
+          itemsComposition: items.map((it, idx) => ({
+            itemId: it.itemId || it.item_id || `item-${idx}`,
+            itemIndex: idx,
+            itemName: it.name || it.description || `Item ${formatZeroPad(idx + 1, 2)}`,
+            materialValue:
+              itemCompositionTotals[idx]?.materialValue ??
+              (Number(itemsCostComposition[idx]?.materialValue) || 0),
+            serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+            serviceQuantities: itemsCostComposition[idx]?.serviceQuantities || {},
+          })),
+          hiddenServices: hideServicesList,
+          printServiceValues,
         } as any,
       }
 
@@ -1253,7 +1639,20 @@ export function OrdemServicoForm() {
               items,
               total: totalAmount,
               value_composition: {
-                itemsComposition: itemsCostComposition,
+                materialValue: totalMaterialSum,
+                serviceValues: serviceCosts,
+                itemsComposition: items.map((it, idx) => ({
+                  itemId: it.itemId || it.item_id || `item-${idx}`,
+                  itemIndex: idx,
+                  itemName: it.name || it.description || `Item ${formatZeroPad(idx + 1, 2)}`,
+                  materialValue:
+                    itemCompositionTotals[idx]?.materialValue ??
+                    (Number(itemsCostComposition[idx]?.materialValue) || 0),
+                  serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+                  serviceQuantities: itemsCostComposition[idx]?.serviceQuantities || {},
+                })),
+                hiddenServices: hideServicesList,
+                printServiceValues,
               },
               execution_deadline: executionDeadline.trim(),
               frete,
