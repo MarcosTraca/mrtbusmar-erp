@@ -46,6 +46,7 @@ import Grupos from '@/pages/Grupos'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
+import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
 import Transportadoras from '@/pages/Transportadoras'
@@ -127,6 +128,7 @@ function AppRoutes() {
             <Route path="/permissoes" element={<Permissoes />} />
             <Route path="/dizeres" element={<Dizeres />} />
             <Route path="/grupos" element={<Grupos />} />{' '}
+            <Route path="/credenciais-colaboradores" element={<CredenciaisColaboradores />} />
             <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
             <Route path="/sugestoes-ideias" element={<SugestoesIdeias />} />
             <Route path="/linhas-whatsapp" element={<LinhasWhatsApp />} />

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Users,
   Plus,
@@ -188,6 +189,7 @@ function getContractStatus(
 }
 
 export default function Vendedores() {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
   const isAdmin = isUserAdmin(user)
@@ -2233,10 +2235,10 @@ export default function Vendedores() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        openEditModal(collab, 'credenciais')
+                        navigate('/credenciais-colaboradores')
                       }}
-                      className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100"
-                      title="CREDENCIAIS E SENHA DE ACESSO"
+                      className="p-1.5 rounded-lg text-[#3F6B37] hover:text-[#22301E] hover:bg-[#EDF4E9]"
+                      title="GESTÃO DE CREDENCIAIS (SISTEMA)"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                     </button>
@@ -2440,7 +2442,7 @@ export default function Vendedores() {
           {/* Abas Clicáveis dentro da Ficha do Colaborador com suporte a scroll horizontal e sem truncamento */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-3 min-w-0">
             <div className="overflow-x-auto pb-1.5 scrollbar-thin max-w-full print:hidden">
-              <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-7 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
+              <TabsList className="inline-flex min-w-max lg:min-w-full lg:grid lg:grid-cols-6 h-auto p-1 bg-[#F2F6F0] rounded-2xl gap-1">
                 <TabsTrigger
                   value="dados"
                   className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
@@ -2468,22 +2470,16 @@ export default function Vendedores() {
                   4. DOCUMENTOS
                 </TabsTrigger>
                 <TabsTrigger
-                  value="credenciais"
-                  className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
-                >
-                  5. CREDENCIAIS
-                </TabsTrigger>
-                <TabsTrigger
                   value="horarios"
                   className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
-                  6. HORÁRIOS
+                  5. HORÁRIOS
                 </TabsTrigger>
                 <TabsTrigger
                   value="ponto"
                   className="rounded-xl text-xs py-2 data-[state=active]:bg-white data-[state=active]:text-[#22301E] data-[state=active]:shadow-xs font-bold uppercase whitespace-nowrap px-3 shrink-0"
                 >
-                  7. PONTO
+                  6. PONTO
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -4638,292 +4634,7 @@ export default function Vendedores() {
               </div>
             </TabsContent>
             {/* =================================================================== */}
-            {/* ABA: CREDENCIAIS E SENHA DO SISTEMA                                 */}
-            {/* =================================================================== */}
-            <TabsContent value="credenciais" className="space-y-4 py-3">
-              <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-3.5">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="h-4 w-4 text-[#5B8C51]" />
-                    <span className="text-xs font-bold text-[#22301E] uppercase">
-                      CREDENCIAIS DE ACESSO INDIVIDUAL
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {isAdmin ? (
-                      <span className="text-[10px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-2 py-0.5 rounded-full border border-[#DCE8D6]">
-                        ADMINISTRADOR — CONTROLE TOTAL
-                      </span>
-                    ) : canReleaseSystem ? (
-                      <span className="text-[10px] uppercase font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                        AUTORIZADO PARA LIBERAÇÃO DO SISTEMA
-                      </span>
-                    ) : (
-                      <span className="text-[10px] uppercase font-bold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-300">
-                        MODO SOMENTE LEITURA
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Banner de Aviso de Permissão */}
-                {!isAdmin && (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-amber-900">
-                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="text-[11px] leading-relaxed uppercase">
-                      <span className="font-bold">ACESSO RESTRITO A CREDENCIAIS:</span> VINCULAÇÃO E
-                      EDIÇÃO DE E-MAIL E SENHA DESTE COLABORADOR SÃO EXCLUSIVAS DO{' '}
-                      <strong>ADMINISTRADOR</strong>.
-                      {canReleaseSystem && (
-                        <span> VOCÊ POSSUI PERMISSÃO PARA FAZER LIBERAÇÕES DO SISTEMA.</span>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* VINCULAÇÃO DE E-MAIL */}
-                <div className="space-y-1">
-                  <Label
-                    htmlFor="abaEmail"
-                    className="text-xs font-semibold text-[#22301E] uppercase"
-                  >
-                    E-MAIL DE LOGIN {!editingCollaborator && '*'}
-                  </Label>
-                  <Input
-                    id="abaEmail"
-                    type="email"
-                    autoComplete="email"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    data-allow-lowercase="true"
-                    placeholder="colaborador@mrtbusmar.com.br"
-                    value={email}
-                    disabled={!isAdmin}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs normal-case disabled:bg-gray-100 disabled:text-gray-700 disabled:cursor-not-allowed"
-                  />
-                  <p className="text-[10.5px] text-[#6E7A68] uppercase">
-                    ESTE ENDEREÇO É O IDENTIFICADOR ÚNICO PARA ENTRADA NO MRT BUSMAR.
-                    {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE VINCULAR OU ALTERAR O E-MAIL)'}
-                  </p>
-                </div>
-
-                {/* AÇÕES DE LIBERAÇÃO DO SISTEMA (PARA ADMINISTRADOR E QUEM TIVER LIBERAÇÃO) */}
-                {editingCollaborator && (
-                  <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div>
-                        <span className="text-xs font-bold text-[#22301E] uppercase block">
-                          LIBERAÇÃO DO SISTEMA / BLOQUEIO
-                        </span>
-                        <span className="text-[10.5px] text-[#6E7A68] uppercase">
-                          STATUS DE ACESSO ATUAL:{' '}
-                          <strong
-                            className={
-                              editingCollaborator.is_blocked
-                                ? 'text-red-600 font-bold'
-                                : 'text-emerald-700 font-bold'
-                            }
-                          >
-                            {editingCollaborator.is_blocked
-                              ? 'BLOQUEADO'
-                              : 'LIBERADO (ACESSO ATIVO)'}
-                          </strong>
-                        </span>
-                      </div>
-                      {(isAdmin || canReleaseSystem) && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => {
-                            setSheetOpen(false)
-                            openBlockModal(
-                              editingCollaborator,
-                              editingCollaborator.is_blocked ? 'unblock' : 'block',
-                            )
-                          }}
-                          className={`h-8 px-3 rounded-xl text-xs font-bold uppercase shadow-xs ${
-                            editingCollaborator.is_blocked
-                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                              : 'bg-red-600 hover:bg-red-700 text-white'
-                          }`}
-                        >
-                          {editingCollaborator.is_blocked ? (
-                            <>
-                              <UserCheck2 className="h-3.5 w-3.5 mr-1" />
-                              <span>FAZER LIBERAÇÃO DO SISTEMA</span>
-                            </>
-                          ) : (
-                            <>
-                              <UserX className="h-3.5 w-3.5 mr-1" />
-                              <span>BLOQUEAR ACESSO</span>
-                            </>
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* CRIAÇÃO OU EDIÇÃO DE SENHA (RESTRITO AO ADMINISTRADOR) */}
-                {!editingCollaborator ? (
-                  isAdmin ? (
-                    <div className="space-y-1 pt-1">
-                      <div className="flex items-center justify-between">
-                        <Label
-                          htmlFor="abaInitPwd"
-                          className="text-xs font-semibold text-[#22301E] uppercase"
-                        >
-                          SENHA INICIAL *
-                        </Label>
-                        <button
-                          type="button"
-                          onClick={() => setInitialPassword(generateRandomPassword(8))}
-                          className="text-[11px] font-semibold text-[#5B8C51] hover:underline flex items-center gap-1 uppercase"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          GERAR SENHA
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <Input
-                          id="abaInitPwd"
-                          type={showInitialPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          autoCapitalize="none"
-                          spellCheck={false}
-                          data-allow-lowercase="true"
-                          value={initialPassword}
-                          onChange={(e) => setInitialPassword(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs normal-case"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowInitialPassword(!showInitialPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                        >
-                          {showInitialPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 uppercase">
-                      CRIAÇÃO DE SENHAS INICIAIS DISPONÍVEL APENAS PARA ADMINISTRADORES.
-                    </div>
-                  )
-                ) : isAdmin ? (
-                  <div className="pt-2 border-t border-[#DCE8D6] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#22301E] uppercase">
-                        DEFINIR / REDEFINIR SENHA DO COLABORADOR
-                      </span>
-                      <div className="flex items-center gap-1 bg-[#F0F5EE] p-0.5 rounded-lg border border-[#DCE8D6]">
-                        <button
-                          type="button"
-                          onClick={() => setCredPasswordMode('manual')}
-                          className={`px-2 py-1 text-[10.5px] rounded font-semibold uppercase ${
-                            credPasswordMode === 'manual' ? 'bg-white shadow-xs' : 'text-gray-600'
-                          }`}
-                        >
-                          MANUAL
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCredPasswordMode('auto')
-                            setCredNewPassword(generateRandomPassword(8))
-                          }}
-                          className={`px-2 py-1 text-[10.5px] rounded font-semibold uppercase ${
-                            credPasswordMode === 'auto' ? 'bg-white shadow-xs' : 'text-gray-600'
-                          }`}
-                        >
-                          AUTOMÁTICA
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="relative">
-                      <Input
-                        id="abaCredPwd"
-                        type={showCredPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        data-allow-lowercase="true"
-                        placeholder="DIGITE A NOVA SENHA (MÍNIMO 6 CARACTERES)"
-                        value={credNewPassword}
-                        onChange={(e) => setCredNewPassword(e.target.value)}
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16 normal-case"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCredPassword(!showCredPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                      >
-                        {showCredPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                      <Button
-                        type="button"
-                        disabled={
-                          savingCredPassword || !credNewPassword || credNewPassword.length < 6
-                        }
-                        onClick={handleSaveCredPassword}
-                        className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold uppercase"
-                      >
-                        {savingCredPassword ? 'GRAVANDO SENHA...' : 'SALVAR NOVA SENHA'}
-                      </Button>
-
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={sendingResetEmail}
-                          onClick={handleSendResetEmailAba}
-                          className="h-9 px-3 rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] uppercase"
-                          title="ENVIAR LINK DE REDEFINIÇÃO POR E-MAIL"
-                        >
-                          <Mail className="h-3.5 w-3.5 mr-1" />
-                          <span>POR E-MAIL</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleSendResetWhatsAppAba}
-                          className="h-9 px-3 rounded-xl border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 uppercase"
-                          title="ENVIAR LINK POR WHATSAPP"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-                          <span>WHATSAPP</span>
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="pt-2 border-t border-[#DCE8D6] space-y-2">
-                    <span className="text-xs font-semibold text-[#22301E] uppercase block">
-                      DEFINIÇÃO / REDEFINIÇÃO DE SENHA
-                    </span>
-                    <p className="text-[11px] text-[#6E7A68] uppercase bg-white p-3 rounded-xl border border-[#DCE8D6]">
-                      A REDEFINIÇÃO DE SENHA DIRETA E O ENVIO DE NOVAS CREDENCIAIS SÃO PERMITIDOS
-                      EXCLUSIVAMENTE AO PERFIL <strong>ADMINISTRADOR</strong>.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-            {/* =================================================================== */}
-            {/* ABA 4: CONTROLE DE ACESSO E HORÁRIO (Com Grade Semanal Completa)    */}
+            {/* ABA 5: CONTROLE DE ACESSO E HORÁRIO (Com Grade Semanal Completa)    */}
             {/* =================================================================== */}
             <TabsContent value="horarios" className="space-y-4 py-3">
               <div className="p-4 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] space-y-4">

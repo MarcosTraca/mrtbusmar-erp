@@ -48,6 +48,7 @@ import {
   Truck,
   Printer,
   Timer,
+  KeyRound,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -161,8 +162,11 @@ export default function Layout() {
       name: 'Financeiro',
       path: '/financeiro',
       icon: DollarSign,
-      // Se tiver permissão em financeiro OU analise_credito, o menu pai Financeiro deve ser considerado
-      visible: isMenuVisible('financeiro') || isMenuVisible('analise_credito'),
+      // Se tiver permissão em financeiro, analise_credito ou colaboradores, o menu pai Financeiro deve ser considerado
+      visible:
+        isMenuVisible('financeiro') ||
+        isMenuVisible('analise_credito') ||
+        isMenuVisible('colaboradores'),
     },
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
@@ -185,7 +189,12 @@ export default function Layout() {
   const sistemaNavItems = [
     { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
-    { key: 'colaboradores', name: 'Colaboradores', path: '/colaboradores', icon: UserCheck },
+    {
+      key: 'credenciais_colaboradores',
+      name: 'Credenciais de Colaboradores',
+      path: '/credenciais-colaboradores',
+      icon: KeyRound,
+    },
     { key: 'departamentos', name: 'Departamentos', path: '/departamentos', icon: FolderTree },
     { key: 'grupos', name: 'Grupos', path: '/grupos', icon: Users2 },
     {
@@ -244,6 +253,7 @@ export default function Layout() {
     if (path.startsWith('/propostas')) return 'Proposta de serviço'
     if (path.startsWith('/tipos-producao')) return 'Tipos de Serviço'
     if (path.startsWith('/status-comercial')) return 'Status Comercial'
+    if (path.startsWith('/credenciais-colaboradores')) return 'CREDENCIAIS DE COLABORADORES'
     if (path.startsWith('/colaboradores') || path.startsWith('/vendedores'))
       return 'GESTÃO DE COLABORADORES & RH'
     if (path.startsWith('/departamentos')) return 'Cadastro de Departamentos'
@@ -629,6 +639,23 @@ export default function Layout() {
                             >
                               <CreditCard className="h-3.5 w-3.5 shrink-0" />
                               <span>Análise de Crédito</span>
+                            </NavLink>
+                          )}
+
+                          {isMenuVisible('colaboradores') && (
+                            <NavLink
+                              to="/colaboradores"
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={({ isActive }) =>
+                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                  isActive
+                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                }`
+                              }
+                            >
+                              <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                              <span>Colaboradores & RH</span>
                             </NavLink>
                           )}
                         </div>

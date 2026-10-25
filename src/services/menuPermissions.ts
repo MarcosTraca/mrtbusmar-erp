@@ -140,10 +140,17 @@ export const MODULE_MENUS: ModuleDefinition[] = [
   },
   {
     key: 'colaboradores',
-    name: 'Colaboradores',
+    name: 'Colaboradores (Financeiro & RH)',
     path: '/colaboradores',
     description:
-      'Permite gerenciar o cadastro da equipe de vendedores, operadores, cargos e departamentos.',
+      'Permite gerenciar o cadastro da equipe de vendedores, operadores, cargos, departamentos e ficha financeira/RH.',
+  },
+  {
+    key: 'credenciais_colaboradores',
+    name: 'Credenciais de Colaboradores',
+    path: '/credenciais-colaboradores',
+    description:
+      'Permite gerenciar contas de acesso, e-mail de login, redefinição de senhas e bloqueios/liberações no sistema.',
   },
   {
     key: 'transportadoras',
@@ -183,7 +190,12 @@ export const APP_MENUS = [
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'transportadoras', name: 'Transportadoras (Sistema)', path: '/transportadoras' },
-  { key: 'colaboradores', name: 'Colaboradores (Sistema)', path: '/colaboradores' },
+  { key: 'colaboradores', name: 'Colaboradores (Financeiro & RH)', path: '/colaboradores' },
+  {
+    key: 'credenciais_colaboradores',
+    name: 'Credenciais de Colaboradores (Sistema)',
+    path: '/credenciais-colaboradores',
+  },
   { key: 'departamentos', name: 'Departamentos (Sistema)', path: '/departamentos' },
   { key: 'grupos', name: 'Grupos de Colaboradores (Sistema)', path: '/grupos' },
   {
