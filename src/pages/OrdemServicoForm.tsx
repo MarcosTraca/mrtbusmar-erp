@@ -427,14 +427,17 @@ export function OrdemServicoForm() {
   const [hideServicesList, setHideServicesList] = useState<boolean>(true)
   // Controle de impressão dos valores dos serviços na impressão da OS
   const [printServiceValues, setPrintServiceValues] = useState<boolean>(false)
-  // Controle individual de expansão por item (cada bloco inicia recolhido)
-  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({})
+  // Controle individual de expansão por item (item 0 expandido, demais recolhidos)
+  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({ 0: true })
 
   const toggleItemExpansion = (idx: number) => {
-    setExpandedItems((prev) => ({
-      ...prev,
-      [idx]: !prev[idx],
-    }))
+    setExpandedItems((prev) => {
+      const current = prev[idx] !== undefined ? Boolean(prev[idx]) : idx === 0 || !hideServicesList
+      return {
+        ...prev,
+        [idx]: !current,
+      }
+    })
   }
 
   const toggleHideServicesList = () => {
@@ -881,47 +884,48 @@ export function OrdemServicoForm() {
 
         // Itens
         if (Array.isArray(ord.items) && ord.items.length > 0) {
-          setItems(
-            ord.items.map((it: any, idx: number) => {
-              const currentUnitPrice =
-                it.unit_price !== undefined && it.unit_price !== null
-                  ? Number(it.unit_price) || 0
-                  : Number(it.unitPrice) || 0
-              const basePrice =
-                it.unitPriceBase !== undefined && it.unitPriceBase !== null
-                  ? Number(it.unitPriceBase)
-                  : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
-                    ? Number(it.originalUnitPrice)
-                    : currentUnitPrice
-              return {
-                id: it.id || `item-${idx + 1}`,
-                description: it.description || it.name || '',
-                name: it.name || it.description || '',
-                quantity: Number(it.quantity) || 1,
-                unit: it.unit || 'UND',
-                unit_price: currentUnitPrice,
-                unitPrice: currentUnitPrice,
-                total_price:
-                  Number(it.total_price) ||
-                  Number(it.subtotal) ||
-                  (Number(it.quantity) || 1) * currentUnitPrice,
-                subtotal:
-                  Number(it.subtotal) ||
-                  Number(it.total_price) ||
-                  (Number(it.quantity) || 1) * currentUnitPrice,
-                unitPriceBase: basePrice,
-                originalUnitPrice: basePrice,
-                freteRateadoUnitario: orderFreteIncluso ? Number(it.freteRateadoUnitario) || 0 : 0,
-                item_id: it.item_id || it.itemId,
-                production_type: it.production_type,
-                material: it.material,
-                thickness: it.thickness,
-                cutting_length: it.cutting_length,
-                folds_count: it.folds_count,
-                paint_type: it.paint_type,
-              }
-            }),
-          )
+          const loadedOrderItems = ord.items.map((it: any, idx: number) => {
+            const currentUnitPrice =
+              it.unit_price !== undefined && it.unit_price !== null
+                ? Number(it.unit_price) || 0
+                : Number(it.unitPrice) || 0
+            const basePrice =
+              it.unitPriceBase !== undefined && it.unitPriceBase !== null
+                ? Number(it.unitPriceBase)
+                : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
+                  ? Number(it.originalUnitPrice)
+                  : currentUnitPrice
+            return {
+              id: it.id || `item-${idx + 1}`,
+              description: it.description || it.name || '',
+              name: it.name || it.description || '',
+              quantity: Number(it.quantity) || 1,
+              unit: it.unit || 'UND',
+              unit_price: currentUnitPrice,
+              unitPrice: currentUnitPrice,
+              total_price:
+                Number(it.total_price) ||
+                Number(it.subtotal) ||
+                (Number(it.quantity) || 1) * currentUnitPrice,
+              subtotal:
+                Number(it.subtotal) ||
+                Number(it.total_price) ||
+                (Number(it.quantity) || 1) * currentUnitPrice,
+              unitPriceBase: basePrice,
+              originalUnitPrice: basePrice,
+              freteRateadoUnitario: orderFreteIncluso ? Number(it.freteRateadoUnitario) || 0 : 0,
+              item_id: it.item_id || it.itemId,
+              production_type: it.production_type,
+              material: it.material,
+              thickness: it.thickness,
+              cutting_length: it.cutting_length,
+              folds_count: it.folds_count,
+              paint_type: it.paint_type,
+            }
+          })
+          setItems(loadedOrderItems)
+          // Na edição de OS existente: item 0 expandido e demais recolhidos por padrão
+          setExpandedItems(Object.fromEntries(loadedOrderItems.map((_, idx) => [idx, idx === 0])))
         }
 
         // Parcelas
@@ -2927,7 +2931,7 @@ export function OrdemServicoForm() {
                         <th className="py-3.5 px-3 w-[13%] text-center">QUANTIDADE</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
-                        <th className="py-3.5 px-3 w-12 text-center"></th>
+                        <th className="py-3.5 px-2 min-w-[76px] text-center uppercase">AÇÕES</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F0F5EE]">
@@ -3255,13 +3259,13 @@ export function OrdemServicoForm() {
                                     : '---'}
                                 </td>
 
-                                <td className="py-3 px-3 text-center">
-                                  <div className="flex flex-col items-center justify-between gap-1.5 h-full pt-1">
+                                <td className="py-3 px-2 text-center align-top">
+                                  <div className="grid grid-cols-2 gap-1.5 items-center justify-center mx-auto w-fit">
                                     {/* Botão de alternar expansão (minimizar/maximizar) sempre visível na linha principal */}
                                     <button
                                       type="button"
                                       onClick={() => toggleItemExpansion(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
                                       title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                       aria-label={
                                         isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
@@ -3278,8 +3282,8 @@ export function OrdemServicoForm() {
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveItem(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors"
-                                      title="Remover linha"
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-transparent hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer"
+                                      title="REMOVER LINHA"
                                       aria-label="REMOVER LINHA"
                                     >
                                       <X className="h-4 w-4" />
@@ -3289,8 +3293,8 @@ export function OrdemServicoForm() {
                                     <button
                                       type="button"
                                       onClick={() => handleDuplicateItem(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
-                                      title="Duplicar este item (cópia logo abaixo)"
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
+                                      title="DUPLICAR ITEM"
                                       aria-label="DUPLICAR ITEM"
                                     >
                                       <Copy className="h-3.5 w-3.5" />
@@ -3301,12 +3305,12 @@ export function OrdemServicoForm() {
                                       <PopoverTrigger asChild>
                                         <button
                                           type="button"
-                                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs ${
+                                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
                                             itemServices.length > 0
                                               ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
                                               : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
                                           }`}
-                                          title={`Tipo de Serviço (${itemServices.length} selecionado${itemServices.length === 1 ? '' : 's'})`}
+                                          title={`TIPO DE SERVIÇO (${itemServices.length} SELECIONADO${itemServices.length === 1 ? '' : 'S'})`}
                                           aria-label="VINCULAR TIPO DE SERVIÇO"
                                         >
                                           <Tag className="h-3.5 w-3.5" />
@@ -3437,8 +3441,13 @@ export function OrdemServicoForm() {
                                           className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase`}
                                           title={
                                             isItemExpanded
-                                              ? 'Recolher composição'
-                                              : 'Expandir composição'
+                                              ? 'RECOLHER COMPOSIÇÃO'
+                                              : 'EXPANDIR COMPOSIÇÃO'
+                                          }
+                                          aria-label={
+                                            isItemExpanded
+                                              ? 'RECOLHER COMPOSIÇÃO'
+                                              : 'EXPANDIR COMPOSIÇÃO'
                                           }
                                         >
                                           <span>ITEM {formatZeroPad(index + 1, 2)}</span>
@@ -3502,16 +3511,12 @@ export function OrdemServicoForm() {
                                         <button
                                           type="button"
                                           onClick={() => toggleItemExpansion(index)}
-                                          className="h-7 w-7 p-0 rounded-lg border border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] inline-flex items-center justify-center cursor-pointer transition-colors shadow-2xs"
+                                          className="h-7 w-7 p-0 rounded-lg border border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] inline-flex items-center justify-center cursor-pointer transition-colors shadow-2xs shrink-0"
                                           title={
-                                            isItemExpanded
-                                              ? 'Minimizar card do item'
-                                              : 'Maximizar card do item'
+                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                           }
                                           aria-label={
-                                            isItemExpanded
-                                              ? 'Minimizar card do item'
-                                              : 'Maximizar card do item'
+                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                           }
                                         >
                                           {isItemExpanded ? (
