@@ -1358,9 +1358,6 @@ export default function Vendedores() {
     if (!name.trim()) {
       errs.name = 'Nome do colaborador é obrigatório.'
     }
-    if (!role.trim()) {
-      errs.role = 'Cargo / Função é obrigatório.'
-    }
     if (!cpf.trim()) {
       errs.cpf = 'CPF é obrigatório.'
     }
@@ -1389,8 +1386,8 @@ export default function Vendedores() {
     if (!validateForm()) {
       setActiveTab('dados')
       toast({
-        title: 'Campos obrigatórios pendentes',
-        description: 'Por favor preencha Nome, Cargo/Função e CPF na aba Dados do Colaborador.',
+        title: 'CAMPOS OBRIGATÓRIOS PENDENTES',
+        description: 'POR FAVOR PREENCHA NOME E CPF NA ABA DADOS DO COLABORADOR.',
         variant: 'destructive',
       })
       return
@@ -2484,7 +2481,7 @@ export default function Vendedores() {
               </TabsList>
             </div>
             {/* =================================================================== */}
-            {/* ABA 1: DADOS DO COLABORADOR (Nome, Cargo, CPF obrigatórios e outros) */}
+            {/* ABA 1: DADOS DO COLABORADOR (Nome e CPF obrigatórios, Cargo/Função opcional e outros) */}
             {/* =================================================================== */}
             <TabsContent value="dados" className="space-y-4 py-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2515,21 +2512,16 @@ export default function Vendedores() {
                     htmlFor="abaCollabRole"
                     className="text-xs font-bold text-[#22301E] uppercase"
                   >
-                    CARGO / FUNÇÃO *
+                    CARGO / FUNÇÃO
                   </Label>
                   <Input
                     id="abaCollabRole"
                     type="text"
-                    placeholder="EX.: OPERADOR DE DOBRADEIRA CNC / VENDEDOR INDUSTRIAL"
+                    placeholder="EX.: OPERADOR DE DOBRADEIRA CNC / VENDEDOR INDUSTRIAL (OPCIONAL)"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className={`h-10 rounded-xl border-[#DCE8D6] uppercase ${
-                      formErrors.role ? 'border-red-500' : ''
-                    }`}
+                    className="h-10 rounded-xl border-[#DCE8D6] uppercase"
                   />
-                  {formErrors.role && (
-                    <p className="text-[11px] text-red-600 uppercase">{formErrors.role}</p>
-                  )}
                 </div>
               </div>
 
@@ -4254,7 +4246,7 @@ export default function Vendedores() {
                       SALVE A FICHA ANTES DE ANEXAR DOCUMENTOS
                     </p>
                     <p className="text-[11px] text-[#6E7A68] uppercase">
-                      CADASTRE NOME, CARGO E CPF NA PRIMEIRA ABA E CLIQUE EM SALVAR PARA HABILITAR O
+                      CADASTRE NOME E CPF NA PRIMEIRA ABA E CLIQUE EM SALVAR PARA HABILITAR O
                       ARQUIVO DIGITAL.
                     </p>
                   </div>
