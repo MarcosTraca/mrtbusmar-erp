@@ -92,104 +92,130 @@ export const COMMERCIAL_STATUS_PALETTE: Record<
     border: string
     text: string
     hex: string
+    solidBg: string
+    solidText: string
     badgeClass: string
     selectClass: string
   }
 > = {
   'em digitação': {
     bg: '#F1F5F9',
-    border: '#CBD5E1',
+    border: '#475569',
     text: '#475569',
     hex: '#64748B',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300 font-bold',
+    solidBg: '#64748B',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
     selectClass: 'bg-slate-50 border-slate-300 text-slate-800',
   },
   'em elaboração': {
     bg: '#F1F5F9',
-    border: '#CBD5E1',
+    border: '#475569',
     text: '#475569',
     hex: '#64748B',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300 font-bold',
+    solidBg: '#64748B',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
     selectClass: 'bg-slate-50 border-slate-300 text-slate-800',
   },
   enviada: {
     bg: '#EFF6FF',
-    border: '#BFDBFE',
+    border: '#1D4ED8',
     text: '#1D4ED8',
     hex: '#2563EB',
-    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-bold',
+    solidBg: '#2563EB',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#2563EB] text-white border-[#1D4ED8] font-bold',
     selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
   'enviada aguardando aprovação': {
     bg: '#EFF6FF',
-    border: '#BFDBFE',
+    border: '#1D4ED8',
     text: '#1D4ED8',
     hex: '#2563EB',
-    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300 font-bold',
+    solidBg: '#2563EB',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#2563EB] text-white border-[#1D4ED8] font-bold',
     selectClass: 'bg-blue-50 border-blue-300 text-blue-900',
   },
   lida: {
     bg: '#EEF2FF',
-    border: '#C7D2FE',
+    border: '#4338CA',
     text: '#4338CA',
     hex: '#6366F1',
-    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-300 font-bold',
+    solidBg: '#6366F1',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#6366F1] text-white border-[#4338CA] font-bold',
     selectClass: 'bg-indigo-50 border-indigo-300 text-indigo-900',
   },
   aprovada: {
     bg: '#ECFDF5',
-    border: '#86EFAC',
+    border: '#15803D',
     text: '#15803D',
     hex: '#16A34A',
-    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+    solidBg: '#16A34A',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#16A34A] text-white border-[#15803D] font-bold',
     selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
   },
   aprovado: {
     bg: '#ECFDF5',
-    border: '#86EFAC',
+    border: '#15803D',
     text: '#15803D',
     hex: '#16A34A',
-    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+    solidBg: '#16A34A',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#16A34A] text-white border-[#15803D] font-bold',
     selectClass: 'bg-emerald-50 border-emerald-300 text-emerald-900',
   },
   'não aprovada': {
     bg: '#FEF2F2',
-    border: '#FCA5A5',
+    border: '#B91C1C',
     text: '#B91C1C',
     hex: '#DC2626',
-    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    solidBg: '#DC2626',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#DC2626] text-white border-[#B91C1C] font-bold',
     selectClass: 'bg-red-50 border-red-300 text-red-900',
   },
   'não aprovado': {
     bg: '#FEF2F2',
-    border: '#FCA5A5',
+    border: '#B91C1C',
     text: '#B91C1C',
     hex: '#DC2626',
-    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    solidBg: '#DC2626',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#DC2626] text-white border-[#B91C1C] font-bold',
     selectClass: 'bg-red-50 border-red-300 text-red-900',
   },
   recusada: {
     bg: '#FEF2F2',
-    border: '#FCA5A5',
+    border: '#B91C1C',
     text: '#B91C1C',
     hex: '#DC2626',
-    badgeClass: 'bg-red-100 text-red-800 border-red-300 font-bold',
+    solidBg: '#DC2626',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#DC2626] text-white border-[#B91C1C] font-bold',
     selectClass: 'bg-red-50 border-red-300 text-red-900',
   },
   vencida: {
     bg: '#FFFBEB',
-    border: '#FCD34D',
+    border: '#B45309',
     text: '#B45309',
     hex: '#D97706',
-    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold animate-pulse-subtle',
+    solidBg: '#D97706',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#D97706] text-white border-[#B45309] font-bold animate-pulse-subtle',
     selectClass: 'bg-amber-50 border-amber-300 text-amber-900',
   },
   cancelada: {
     bg: '#F4F4F5',
-    border: '#D4D4D8',
+    border: '#3F3F46',
     text: '#52525B',
     hex: '#52525B',
-    badgeClass: 'bg-zinc-100 text-zinc-600 border-zinc-300 line-through font-bold',
+    solidBg: '#52525B',
+    solidText: '#FFFFFF',
+    badgeClass: 'bg-[#52525B] text-white border-[#3F3F46] line-through font-bold',
     selectClass: 'bg-zinc-100 border-zinc-400 text-zinc-900',
   },
 }
@@ -328,6 +354,8 @@ export function getCommercialStatusStyle(statusName?: string): {
   border: string
   text: string
   hex: string
+  solidBg: string
+  solidText: string
   badgeClass: string
   selectClass: string
 } {
