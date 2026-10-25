@@ -2381,22 +2381,22 @@ export function OrdemServicoForm() {
               <ArrowLeft className="h-4 w-4 text-[#3F6B37]" />
             </Button>
 
-            {/* Salvar */}
+            {/* Salvar (Apenas ícone no cabeçalho) */}
             {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
+                size="icon"
                 disabled={saving}
                 onClick={handleSaveOrder}
-                className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)] text-xs font-semibold flex items-center gap-1.5"
-                title="Salvar Ordem de Serviço"
-                aria-label="Salvar Ordem de Serviço"
+                className="h-9 w-9 p-0 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)]"
+                title="SALVAR OS"
+                aria-label="SALVAR OS"
               >
                 {saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                <span className="hidden sm:inline">SALVAR OS</span>
               </Button>
             )}
 
