@@ -654,10 +654,14 @@ export default function Login() {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              data-allow-lowercase="true"
               placeholder="colaborador@mrtbusmar.com.br"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 rounded-xl border-[#DCE8D6] focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+              className="h-11 rounded-xl border-[#DCE8D6] normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
             />
             {errors.email && (
               <p className="text-[11px] text-[#C76A5A] font-medium">{errors.email}</p>
@@ -682,11 +686,15 @@ export default function Login() {
               <Input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoCapitalize="none"
+                spellCheck={false}
+                data-allow-lowercase="true"
                 placeholder="••••••••"
                 value={password}
                 disabled={attemptsState.isLocked && mode === 'login'}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`h-11 rounded-xl border-[#DCE8D6] pr-10 focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51] ${
+                className={`h-11 rounded-xl border-[#DCE8D6] pr-10 normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51] ${
                   attemptsState.isLocked && mode === 'login'
                     ? 'bg-neutral-100 opacity-60 cursor-not-allowed'
                     : ''

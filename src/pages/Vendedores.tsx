@@ -4692,11 +4692,15 @@ export default function Vendedores() {
                   <Input
                     id="abaEmail"
                     type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    data-allow-lowercase="true"
                     placeholder="colaborador@mrtbusmar.com.br"
                     value={email}
                     disabled={!isAdmin}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs uppercase disabled:bg-gray-100 disabled:text-gray-700 disabled:cursor-not-allowed"
+                    className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs normal-case disabled:bg-gray-100 disabled:text-gray-700 disabled:cursor-not-allowed"
                   />
                   <p className="text-[10.5px] text-[#6E7A68] uppercase">
                     ESTE ENDEREÇO É O IDENTIFICADOR ÚNICO PARA ENTRADA NO MRT BUSMAR.
@@ -4785,9 +4789,13 @@ export default function Vendedores() {
                         <Input
                           id="abaInitPwd"
                           type={showInitialPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          data-allow-lowercase="true"
                           value={initialPassword}
                           onChange={(e) => setInitialPassword(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs"
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono pr-10 text-xs normal-case"
                         />
                         <button
                           type="button"
@@ -4840,11 +4848,16 @@ export default function Vendedores() {
 
                     <div className="relative">
                       <Input
+                        id="abaCredPwd"
                         type={showCredPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        data-allow-lowercase="true"
                         placeholder="DIGITE A NOVA SENHA (MÍNIMO 6 CARACTERES)"
                         value={credNewPassword}
                         onChange={(e) => setCredNewPassword(e.target.value)}
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16"
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16 normal-case"
                       />
                       <button
                         type="button"

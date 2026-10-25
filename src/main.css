@@ -724,9 +724,18 @@ input[type='number'] {
    ========================================================================== */
 input:not([type='email']):not([type='password']):not([type='file']):not([type='date']):not(
     [type='time']
-  ):not([type='month']):not([type='datetime-local']):not([type='number']),
-textarea {
+  ):not([type='month']):not([type='datetime-local']):not([type='number']):not(.normal-case):not(
+    .lowercase
+  ),
+textarea:not(.normal-case):not(.lowercase) {
   text-transform: uppercase;
+}
+
+input[type='email'],
+input[type='password'],
+input.normal-case,
+textarea.normal-case {
+  text-transform: none !important;
 }
 
 label,

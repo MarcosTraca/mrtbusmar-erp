@@ -160,13 +160,17 @@ export default function ForgotPassword() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                data-allow-lowercase="true"
                 placeholder="seu.email@mrtbusmar.com.br"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)
                   if (error) setError(null)
                 }}
-                className="h-11 rounded-xl border-[#DCE8D6] focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+                className="h-11 rounded-xl border-[#DCE8D6] normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
               />
               {collabName && (
                 <p className="text-[11px] text-[#5B8C51] font-medium">
