@@ -1,30 +1,31 @@
-import { useState, useEffect } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   FileCheck2,
   Plus,
   Search,
   CheckCircle2,
   Clock,
-  AlertTriangle,
+  Trash2,
+  Eye,
   Calendar,
   Building,
-  Wrench,
   Loader2,
-  Package,
-  UserPlus,
-  Eye,
-  RotateCw,
   MessageCircle,
+  XCircle,
+  Printer,
   Mail,
+  AlertTriangle,
+  RotateCw,
+  Wrench,
+  Ban,
+  X,
+  Paperclip,
+  Upload,
   RotateCcw,
-  Trash2,
 } from 'lucide-react'
-import { QuickClientModal } from '@/components/QuickClientModal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -48,18 +49,27 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   getServiceOrders,
-  createServiceOrder,
-  updateServiceOrder,
   deleteServiceOrder,
   cancelServiceOrder,
-  parseOrderItems,
   formatOrderOfficialNumber,
   buildOrderFinishedWhatsAppUrl,
   buildOrderFinishedMailtoUrl,
+  uploadOrderAttachment,
+  recordOrderSentOrPrinted,
   type ServiceOrderModel,
   type ServiceOrderStatus,
-  type ServiceOrderItem,
 } from '@/services/serviceOrders'
+import {
+  getServiceProposals,
+  formatProposalOfficialNumber,
+  type ServiceProposalModel,
+  type ProposalAttachmentItem,
+} from '@/services/serviceProposals'
+import {
+  getManagersAndAdminsList,
+  verifyManagerOrAdminPassword,
+  type ManagerOrAdminOption,
+} from '@/services/proposalCancellation'
 import {
   EmailClientChoiceModal,
   getPreferredEmailClient,
@@ -67,14 +77,12 @@ import {
   openEmailComposer,
   type EmailClientOption,
 } from '@/components/EmailClientChoiceModal'
-import {
-  getManagersAndAdminsList,
-  verifyManagerOrAdminPassword,
-  type ManagerOrAdminOption,
-} from '@/services/proposalCancellation'
-import { Ban, X } from 'lucide-react'
+import { Textarea } from '@/components/ui/textarea'
+import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
-import { getItems, type ItemModel } from '@/services/items'
+import { getCommercialSellers, type SellerModel } from '@/services/sellers'
+import { getDocumentTextByKey } from '@/services/documentTexts'
+import { OrderPrintView } from '@/components/OrderPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -84,37 +92,34 @@ export default function OrdensServico() {
   const { user } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const { canAdd, canUpdate, canDelete, canCancel, canViewValues } =
-    useModulePermission('ordens_servico')
+  const {
+    canAdd,
+    canUpdate,
+    canDelete,
+    canCancel,
+    canViewValues,
+    canPrintWithValue,
+    canPrintWithoutValue,
+    canViewPaymentTerms,
+  } = useModulePermission('ordens_servico')
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [clients, setClients] = useState<ClientModel[]>([])
-  const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
+  const [sellers, setSellers] = useState<SellerModel[]>([])
+  const [proposalsList, setProposalsList] = useState<ServiceProposalModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filtros
   const [statusFilter, setStatusFilter] = useState<ServiceOrderStatus | 'all'>('all')
-  const [clientFilter, setClientFilter] = useState<string>('all')
-  const [search, setSearch] = useState(() => searchParams.get('q') || '')
+  const [sellerFilter, setSellerFilter] = useState<string>('all')
+  const [startDateFilter, setStartDateFilter] = useState<string>('')
+  const [endDateFilter, setEndDateFilter] = useState<string>('')
+  const [search, setSearch] = useState('')
 
-  // Modal Criar / Editar
-  const [modalOpen, setModalOpen] = useState(false)
-  const [editingOrder, setEditingOrder] = useState<ServiceOrderModel | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  // Form
-  const [formClientId, setFormClientId] = useState('')
-  const [formDescription, setFormDescription] = useState('')
-  const [formStatus, setFormStatus] = useState<ServiceOrderStatus>('aberta')
-  const [formDueDate, setFormDueDate] = useState('')
-  const [formResponsible, setFormResponsible] = useState('')
-  const [formNotes, setFormNotes] = useState('')
-
-  // Itens da OS
-  const [orderItems, setOrderItems] = useState<ServiceOrderItem[]>([])
-  const [selectedItemId, setSelectedItemId] = useState('')
-  const [itemQuantity, setItemQuantity] = useState('1')
+  // Impressão rápida pela listagem
+  const [printingOrder, setPrintingOrder] = useState<ServiceOrderModel | null>(null)
+  const [printHidePrices, setPrintHidePrices] = useState(false)
+  const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -125,30 +130,54 @@ export default function OrdensServico() {
   const [cancelModalOpen, setCancelModalOpen] = useState(false)
   const [orderToCancel, setOrderToCancel] = useState<ServiceOrderModel | null>(null)
   const [cancelReason, setCancelReason] = useState('')
+  const [cancelResponsibleName, setCancelResponsibleName] = useState('')
   const [managersAndAdminsList, setManagersAndAdminsList] = useState<ManagerOrAdminOption[]>([])
   const [selectedManagerOrAdminEmail, setSelectedManagerOrAdminEmail] = useState('')
   const [managerPassword, setManagerPassword] = useState('')
   const [cancelling, setCancelling] = useState(false)
-  const [quickClientModalOpen, setQuickClientModalOpen] = useState(false)
 
-  // Diálogo e envio de e-mail / whatsapp na listagem
+  // Modal Confirmação de Reenvio de OS Cancelada
+  const [resendCancelledModalOpen, setResendCancelledModalOpen] = useState(false)
+  const [pendingResendAction, setPendingResendAction] = useState<{
+    order: ServiceOrderModel
+    channel: 'whatsapp' | 'email'
+  } | null>(null)
+
+  // Diálogo para perguntar e anexar arquivos antes do reenvio
+  const [resendAttachDialogOpen, setResendAttachDialogOpen] = useState(false)
+  const [pendingResendTarget, setPendingResendTarget] = useState<{
+    order: ServiceOrderModel
+    channel: 'whatsapp' | 'email'
+  } | null>(null)
+  const [resendSelectedFiles, setResendSelectedFiles] = useState<File[]>([])
+  const [uploadingResendFiles, setUploadingResendFiles] = useState(false)
+  const resendFilesInputRef = useRef<HTMLInputElement>(null)
+
+  // Modal e estado para cliente de e-mail na listagem
   const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
   const [pendingEmailOrder, setPendingEmailOrder] = useState<ServiceOrderModel | null>(null)
+  const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
+    [],
+  )
 
   const loadData = async () => {
     try {
-      const [ordersData, clientsData, itemsData] = await Promise.all([
+      const [ordersData, clientsData, sellersData, proposalsData] = await Promise.all([
         getServiceOrders({
           status: statusFilter,
-          clientId: clientFilter !== 'all' ? clientFilter : undefined,
+          sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
+          startDate: startDateFilter || undefined,
+          endDate: endDateFilter || undefined,
           search,
         }),
         getClients(),
-        getItems(),
+        getCommercialSellers(),
+        getServiceProposals().catch(() => [] as ServiceProposalModel[]),
       ])
       setOrders(ordersData)
       setClients(clientsData)
-      setCatalogItems(itemsData)
+      setSellers(sellersData)
+      setProposalsList(proposalsData)
     } catch (err) {
       console.error('Erro ao carregar Ordens de Serviço:', err)
       toast({
@@ -169,7 +198,7 @@ export default function OrdensServico() {
         setSelectedManagerOrAdminEmail(list[0].email)
       }
     })
-  }, [statusFilter, clientFilter])
+  }, [statusFilter, sellerFilter, startDateFilter, endDateFilter])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -179,211 +208,112 @@ export default function OrdensServico() {
   }, [search])
 
   useRealtime('service_orders', () => loadData())
+  useRealtime('service_proposals', () => loadData())
 
-  const openNewOrderModal = () => {
-    navigate('/ordens-servico/novo')
-  }
+  const executeSendWhatsApp = async (
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    let customTemplate: string | undefined
+    try {
+      const docText = await getDocumentTextByKey('conclusao_os')
+      if (docText?.content) customTemplate = docText.content
+    } catch {
+      /* intentionally ignored */
+    }
 
-  const openEditTechnicalPage = (order: ServiceOrderModel) => {
-    navigate(`/ordens-servico/${order.id}`)
-  }
-
-  const handleSendWhatsApp = (order: ServiceOrderModel) => {
-    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
     const waUrl = buildOrderFinishedWhatsAppUrl(
       order,
-      orderClient,
-      user?.name || 'Comercial MRT Busmar',
+      client,
+      collaboratorName,
+      customTemplate,
+      attachedFiles,
     )
     if (!waUrl) {
       toast({
-        title: 'WhatsApp não encontrado',
+        title: 'Telefone não cadastrado',
         description: 'O cliente não possui WhatsApp ou telefone informado na ficha cadastral.',
         variant: 'destructive',
       })
       return
     }
-    window.open(waUrl, '_blank')
-    toast({
-      title: 'WhatsApp aberto',
-      description: `Notificação da OS ${order.number || ''} preparada no WhatsApp.`,
-    })
+    window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
-  const handleSendEmail = (order: ServiceOrderModel) => {
-    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
-    const mailtoUrl = buildOrderFinishedMailtoUrl(
-      order,
-      orderClient,
-      user?.name || 'Comercial MRT Busmar',
-    )
-    if (!mailtoUrl) {
-      toast({
-        title: 'E-mail não encontrado',
-        description: 'O cliente não possui e-mail cadastrado na ficha.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    const preferred = getPreferredEmailClient()
-    if (!preferred) {
-      setPendingEmailOrder(order)
-      setEmailChoiceModalOpen(true)
-      return
-    }
-
-    dispatchOrderEmailWithClient(order, preferred)
+  const promptResendWithAttachments = (order: ServiceOrderModel, channel: 'whatsapp' | 'email') => {
+    setPendingResendTarget({ order, channel })
+    setResendSelectedFiles([])
+    setResendAttachDialogOpen(true)
   }
 
-  const dispatchOrderEmailWithClient = (
-    order: ServiceOrderModel,
-    clientChoice: EmailClientOption,
-  ) => {
-    const orderClient = clients.find((c) => c.id === order.client) || order.expand?.client
-    const mailtoUrl = buildOrderFinishedMailtoUrl(
-      order,
-      orderClient,
-      user?.name || 'Comercial MRT Busmar',
-    )
-    if (!mailtoUrl) return
+  const handleProceedResend = async (withFiles: boolean) => {
+    if (!pendingResendTarget) return
 
-    // Extrair targetEmail, subject e body do mailtoUrl
-    const urlObj = new URL(mailtoUrl)
-    const targetEmail = urlObj.pathname
-    const subject = urlObj.searchParams.get('subject') || ''
-    const body = urlObj.searchParams.get('body') || ''
+    const { order, channel } = pendingResendTarget
+    let finalAttachments: ProposalAttachmentItem[] = []
 
-    openEmailComposer(clientChoice, targetEmail, subject, body)
-    toast({
-      title: 'E-mail preparado',
-      description: `Compositor aberto via ${clientChoice === 'desktop' ? 'aplicativo padrão' : clientChoice}.`,
-    })
-  }
-
-  const handleAddItemToOrder = () => {
-    if (!selectedItemId) return
-    const catItem = catalogItems.find((i) => i.id === selectedItemId)
-    if (!catItem) return
-
-    const qty = parseFloat(itemQuantity) || 1
-    const price = catItem.price || 0
-    const newItem: ServiceOrderItem = {
-      itemId: catItem.id,
-      name: catItem.name,
-      unit: catItem.unit,
-      quantity: qty,
-      unitPrice: price,
-      subtotal: qty * price,
-    }
-
-    setOrderItems((prev) => [...prev, newItem])
-    setSelectedItemId('')
-    setItemQuantity('1')
-  }
-
-  const handleRemoveItem = (index: number) => {
-    setOrderItems((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const calculateTotal = () => {
-    return orderItems.reduce((acc, curr) => acc + (curr.subtotal || 0), 0)
-  }
-
-  const selectedClient = clients.find((c) => c.id === formClientId)
-
-  const handleSaveOrder = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!formClientId) {
-      toast({
-        title: 'Cliente obrigatório',
-        description: 'Selecione o cliente para gerar a ordem de serviço.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    // REGRA 4: Cliente deve estar liberado para faturamento
-    if (!editingOrder && selectedClient && !selectedClient.billing_released) {
-      toast({
-        title: 'Faturamento não liberado',
-        description: 'Cliente somente à vista — liberação de faturamento pendente pelo Financeiro.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    if (!formDescription.trim()) {
-      toast({
-        title: 'Descrição obrigatória',
-        description: 'Informe os serviços e peças solicitadas na ordem de serviço.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setSaving(true)
-    try {
-      const payload: Partial<ServiceOrderModel> = {
-        client: formClientId,
-        description: formDescription.trim(),
-        status: formStatus,
-        due_date: formDueDate ? new Date(formDueDate).toISOString() : undefined,
-        responsible: formResponsible.trim(),
-        notes: formNotes.trim(),
-        items: orderItems,
-        total: calculateTotal(),
-      }
-
-      if (editingOrder) {
-        await updateServiceOrder(editingOrder.id, payload)
+    if (withFiles && resendSelectedFiles.length > 0 && order.id) {
+      setUploadingResendFiles(true)
+      try {
+        const uploaded = await uploadOrderAttachment(order.id, resendSelectedFiles, 'client_docs')
+        finalAttachments = uploaded
         toast({
-          title: 'Ordem de Serviço atualizada',
-          description: `OS ${editingOrder.number} salva com sucesso.`,
+          title: 'Arquivos anexados',
+          description: `${uploaded.length} arquivo(s) anexado(s) e incluído(s) no reenvio.`,
         })
-      } else {
-        const created = await createServiceOrder(payload)
-
-        // Geração automática de Contas a Receber no Financeiro
-        try {
-          const { generateReceivablesFromServiceOrder } = await import('@/services/finance')
-          await generateReceivablesFromServiceOrder({
-            orderId: created.id,
-            orderNumber: created.number || 'OS',
-            client: formClientId,
-            total: calculateTotal(),
-            paymentTerm: 'À vista',
-            issueDate: new Date().toISOString(),
-            responsibleName: formResponsible.trim() || user?.name || user?.email || 'Comercial',
-          })
-        } catch (finErr) {
-          console.warn('Erro ao gerar Contas a Receber da OS rápida:', finErr)
-        }
-
+      } catch (err: any) {
+        console.warn('Erro ao anexar arquivos no reenvio:', err)
         toast({
-          title: 'Ordem de Serviço criada',
-          description: `${created.number} gerada com sucesso e títulos de contas a receber integrados ao Financeiro.`,
+          title: 'Aviso de anexo',
+          description:
+            'Houve falha ao fazer upload dos arquivos, reenviando ordem de serviço sem os novos anexos.',
+          variant: 'destructive',
         })
+      } finally {
+        setUploadingResendFiles(false)
       }
-
-      setModalOpen(false)
-      loadData()
-    } catch (err: any) {
-      toast({
-        title: 'Bloqueio de Faturamento',
-        description: err?.message || 'Falha ao salvar ordem de serviço.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSaving(false)
     }
+
+    setResendAttachDialogOpen(false)
+    setPendingResendTarget(null)
+    setResendSelectedFiles([])
+
+    // Registra envio ou impressão da OS para atualizar timestamp e notas
+    if (order.id) {
+      recordOrderSentOrPrinted(order.id, channel, {
+        currentStatus: order.status,
+        currentCommercialStatus: order.commercial_status,
+        currentNotes: order.notes,
+      })
+        .then(() => {
+          loadData()
+        })
+        .catch(() => null)
+    }
+
+    if (channel === 'whatsapp') {
+      await executeSendWhatsApp(order, finalAttachments)
+    } else {
+      await executeSendEmail(order, finalAttachments)
+    }
+  }
+
+  const handleSendWhatsApp = async (order: ServiceOrderModel) => {
+    if (order.status === 'cancelada') {
+      setPendingResendAction({ order, channel: 'whatsapp' })
+      setResendCancelledModalOpen(true)
+      return
+    }
+    promptResendWithAttachments(order, 'whatsapp')
   }
 
   const confirmCancel = (order: ServiceOrderModel) => {
     setOrderToCancel(order)
     setCancelReason('')
     setManagerPassword('')
+    setCancelResponsibleName(user?.name || user?.email || '')
     if (managersAndAdminsList.length > 0 && !selectedManagerOrAdminEmail) {
       setSelectedManagerOrAdminEmail(managersAndAdminsList[0].email)
     }
@@ -405,7 +335,7 @@ export default function OrdensServico() {
     if (!selectedManagerOrAdminEmail) {
       toast({
         title: 'Autorizador obrigatório',
-        description: 'Selecione o gerente ou administrador autorizador.',
+        description: 'Selecione o gerente ou administrador responsável pela autorização.',
         variant: 'destructive',
       })
       return
@@ -438,10 +368,25 @@ export default function OrdensServico() {
         return
       }
 
-      await cancelServiceOrder(orderToCancel.id, trimmed)
+      const authorizedByName =
+        passResult.authorizedBy ||
+        managersAndAdminsList.find((m) => m.email === selectedManagerOrAdminEmail)?.name ||
+        selectedManagerOrAdminEmail
+
+      const respName = cancelResponsibleName.trim() || user?.name || user?.email || 'Usuário'
+
+      await cancelServiceOrder(
+        orderToCancel.id,
+        `${trimmed} (Cancelado por: ${respName} - Autorizado por: ${authorizedByName})`,
+      )
+
       toast({
         title: 'Ordem de serviço cancelada',
-        description: `A ordem ${orderToCancel.number} foi cancelada com autorização de ${passResult.authorizedBy || selectedManagerOrAdminEmail}.`,
+        description: `A ordem ${formatOrderOfficialNumber(
+          orderToCancel.number,
+          orderToCancel.order_seq,
+          orderToCancel.order_year,
+        )} foi cancelada com autorização de ${authorizedByName}.`,
       })
       setCancelModalOpen(false)
       setOrderToCancel(null)
@@ -478,8 +423,8 @@ export default function OrdensServico() {
       loadData()
     } catch (err: any) {
       toast({
-        title: 'Erro ao excluir',
-        description: err?.message || 'Falha ao excluir a ordem.',
+        title: 'Exclusão bloqueada',
+        description: err?.message || 'Falha ao excluir a ordem de serviço.',
         variant: 'destructive',
       })
     } finally {
@@ -488,62 +433,170 @@ export default function OrdensServico() {
   }
 
   const getStatusBadge = (status: ServiceOrderStatus) => {
-    switch (status) {
+    const s = String(status || '')
+      .trim()
+      .toLowerCase()
+    switch (s) {
       case 'aberta':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
             <Clock className="h-3 w-3" /> Aberta
           </span>
         )
       case 'em producao':
+      case 'em_producao':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
             <Wrench className="h-3 w-3" /> Em Produção
+          </span>
+        )
+      case 'aguardando_material':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
+            <Clock className="h-3 w-3" /> Aguardando Material
+          </span>
+        )
+      case 'pausada':
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+            <Clock className="h-3 w-3" /> Pausada
           </span>
         )
       case 'pronta':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/50">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] border border-[#8FB887]/50">
             <CheckCircle2 className="h-3 w-3" /> Pronta
           </span>
         )
       case 'entregue':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
             <CheckCircle2 className="h-3 w-3" /> Entregue
           </span>
         )
       case 'cancelada':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FDF0EE] text-[#C76A5A] border border-[#F6C6C0]">
-            <X className="h-3 w-3 stroke-[2.5]" /> Cancelado
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-zinc-200 text-zinc-900 border border-zinc-400">
+            <X className="h-3 w-3 stroke-[2.5]" /> Cancelada
+          </span>
+        )
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300 uppercase">
+            {s || 'Aberta'}
           </span>
         )
     }
   }
 
-  const formatBRL = (val?: number) =>
-    (val || 0).toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
+  const handlePrintOrderFromList = (order: ServiceOrderModel, hidePrices: boolean) => {
+    setPrintingOrder(order)
+    setPrintHidePrices(hidePrices)
+    setPostPrintDialogOpen(false)
 
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return '-'
+    const originalTitle = document.title
+    const officialNum = formatOrderOfficialNumber(order.number, order.order_seq, order.order_year)
+    document.title = `Ordem de Serviço ${officialNum}`
+
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        setTimeout(() => {
+          document.title = originalTitle
+        }, 1000)
+      }
+      if (!hidePrices) {
+        setTimeout(() => {
+          setPostPrintDialogOpen(true)
+        }, 300)
+      }
+    }, 250)
+  }
+
+  const dispatchEmailWithClient = (
+    clientOption: EmailClientOption,
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
+    let customTemplate: string | undefined
     try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      return d.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
+      const docText = (window as any).__mrt_list_os_doc_template
+      if (docText) customTemplate = docText
     } catch {
-      return dateStr
+      /* intentionally ignored */
+    }
+
+    const mailtoUrl = buildOrderFinishedMailtoUrl(
+      order,
+      client,
+      collaboratorName,
+      customTemplate,
+      attachedFiles,
+    )
+
+    if (!mailtoUrl) return
+    const urlObj = new URL(mailtoUrl)
+    const targetEmail = urlObj.pathname
+    const subject = urlObj.searchParams.get('subject') || ''
+    const body = (urlObj.searchParams.get('body') || '').replace(/\*/g, '')
+
+    openEmailComposer(clientOption, targetEmail, subject, body)
+  }
+
+  const executeSendEmail = async (
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    const targetEmail =
+      client?.purchase_email ||
+      client?.finance_email ||
+      client?.invoice_email ||
+      client?.email ||
+      ''
+
+    if (!targetEmail) {
+      toast({
+        title: 'E-mail não cadastrado',
+        description: 'O cliente não possui e-mail informado na ficha cadastral.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      const docText = await getDocumentTextByKey('conclusao_os')
+      if (docText?.content) {
+        ;(window as any).__mrt_list_os_doc_template = docText.content
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+
+    const preferred = getPreferredEmailClient()
+    if (preferred) {
+      dispatchEmailWithClient(preferred, order, attachedFiles)
+    } else {
+      setPendingEmailOrder(order)
+      setPendingEmailAttachments(attachedFiles || [])
+      setEmailChoiceModalOpen(true)
     }
   }
+
+  const handleSendEmail = async (order: ServiceOrderModel) => {
+    if (order.status === 'cancelada') {
+      setPendingResendAction({ order, channel: 'email' })
+      setResendCancelledModalOpen(true)
+      return
+    }
+    promptResendWithAttachments(order, 'email')
+  }
+
+  const formatBRL = (val?: number) => formatCurrencyBRL(val)
+  const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -557,76 +610,174 @@ export default function OrdensServico() {
             <span className="text-xs text-[#6E7A68]">Corte a Laser, Plasma e Dobra CNC</span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Ordens de Serviço (OS)
+            Ordem de serviço
           </h1>
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Acompanhamento de pedidos para produção. Regra: a emissão de OS exige liberação prévia
-            de faturamento pelo Financeiro ou Administrador.
+            Acompanhe a produção de peças e serviços, consulte status operacionais e notifique a
+            conclusão diretamente ao WhatsApp do cliente.
           </p>
         </div>
+
         {canAdd && (
           <Button
-            onClick={openNewOrderModal}
+            onClick={() => navigate('/ordens-servico/novo')}
             className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
           >
             <Plus className="h-4 w-4" />
-            Gerar Nova Ordem de Serviço
+            Nova Ordem de Serviço
           </Button>
-        )}{' '}
+        )}
       </div>
 
-      {/* Barra de Filtros */}
-      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6]">
-          <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
-          <Input
-            type="text"
-            placeholder="Buscar por número (ex: OS-0000), descrição ou cliente..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent"
-          />
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              className="text-xs text-[#6E7A68] hover:text-[#22301E]"
-            >
-              Limpar
-            </button>
-          )}
-        </div>
-
-        <div className="w-full md:w-48">
-          <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs">
-              <SelectValue placeholder="Status da OS" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6]">
-              <SelectItem value="all">Todos os status</SelectItem>
-              <SelectItem value="aberta">Aberta</SelectItem>
-              <SelectItem value="em producao">Em Produção</SelectItem>
-              <SelectItem value="pronta">Pronta</SelectItem>
-              <SelectItem value="entregue">Entregue</SelectItem>
-              <SelectItem value="cancelada">Cancelada</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="w-full md:w-56">
-          <Select value={clientFilter} onValueChange={setClientFilter}>
-            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs truncate">
-              <SelectValue placeholder="Filtrar por cliente" />
-            </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
-              <SelectItem value="all">Todos os clientes</SelectItem>
-              {clients.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
+      {/* Barra de Filtros: STATUS DA OS, VENDEDOR/RESPONSÁVEL, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
+      <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          {/* 1. STATUS DA OS */}
+          <div className="w-full lg:w-56 shrink-0">
+            <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase">
+                <SelectValue placeholder="STATUS DA OS" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6]">
+                <SelectItem value="all" className="text-xs font-semibold uppercase">
+                  TODOS OS STATUS DA OS
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                <SelectItem value="aberta" className="text-xs font-semibold uppercase">
+                  ABERTA
+                </SelectItem>
+                <SelectItem value="em producao" className="text-xs font-semibold uppercase">
+                  EM PRODUÇÃO
+                </SelectItem>
+                <SelectItem value="pronta" className="text-xs font-semibold uppercase">
+                  PRONTA
+                </SelectItem>
+                <SelectItem value="entregue" className="text-xs font-semibold uppercase">
+                  ENTREGUE
+                </SelectItem>
+                <SelectItem value="cancelada" className="text-xs font-semibold uppercase">
+                  CANCELADA
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 2. VENDEDOR / RESPONSÁVEL DO COMERCIAL */}
+          <div className="w-full lg:w-56 shrink-0">
+            <Select value={sellerFilter} onValueChange={setSellerFilter}>
+              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-semibold uppercase truncate">
+                <SelectValue placeholder="PESQUISAR POR VENDEDOR" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-[#DCE8D6] max-h-60">
+                <SelectItem value="all" className="text-xs font-semibold uppercase">
+                  TODOS OS VENDEDORES
+                </SelectItem>
+                {sellers.map((s) => (
+                  <SelectItem key={s.id} value={s.name} className="text-xs font-semibold uppercase">
+                    {s.name.toUpperCase()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 3. FILTRO POR DATA E PERÍODO */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-[#F8FAF7] p-1.5 rounded-xl border border-[#DCE8D6]">
+            <div className="flex items-center gap-1 px-1.5 text-[#3F6B37] shrink-0">
+              <Calendar className="h-4 w-4" />
+              <span className="text-[11px] font-bold uppercase tracking-wider hidden xl:inline">
+                PERÍODO:
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">DE</span>
+              <Input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => setStartDateFilter(e.target.value)}
+                title="DATA INICIAL DO PERÍODO"
+                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-1 min-w-[130px]">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">ATÉ</span>
+              <Input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => setEndDateFilter(e.target.value)}
+                title="DATA FINAL DO PERÍODO"
+                className="h-8 px-2 rounded-lg border-[#DCE8D6] text-xs bg-white uppercase font-mono"
+              />
+            </div>
+
+            {(startDateFilter || endDateFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDateFilter('')
+                  setEndDateFilter('')
+                }}
+                className="h-8 px-2.5 rounded-lg text-[10px] font-bold text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors uppercase flex items-center gap-1 shrink-0"
+                title="LIMPAR PERÍODO DE DATAS"
+              >
+                <X className="h-3 w-3" />
+                LIMPAR
+              </button>
+            )}
+          </div>
+
+          {/* 4. BUSCA COMPLETA E MULTI-TERMO (Lado direito) */}
+          <div className="flex-1 flex items-center gap-2 bg-[#F8FAF7] px-3 py-2 rounded-xl border border-[#DCE8D6] min-w-[240px]">
+            <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
+            <Input
+              type="text"
+              placeholder="BUSCA COMPLETA: CLIENTE, PRODUTO, TEL, VALOR, SOLICITANTE, OC, NF..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent uppercase"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-xs font-bold text-[#6E7A68] hover:text-[#22301E] uppercase"
+              >
+                LIMPAR
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Indicador de Filtro de Período Ativo */}
+        {(startDateFilter || endDateFilter) && (
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[#EDF4E9] rounded-xl border border-[#8FB887]/40 text-[11px] text-[#3F6B37]">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                FILTRO POR DATA ATIVO:{' '}
+                <strong>
+                  {startDateFilter && endDateFilter
+                    ? `${formatDate2Digits(startDateFilter)} ATÉ ${formatDate2Digits(endDateFilter)}`
+                    : startDateFilter
+                      ? `A PARTIR DE ${formatDate2Digits(startDateFilter)}`
+                      : `ATÉ ${formatDate2Digits(endDateFilter)}`}
+                </strong>
+                {orders.length > 0 && ` (${orders.length} ORDEM(NS) ENCONTRADA(S))`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setStartDateFilter('')
+                setEndDateFilter('')
+              }}
+              className="text-[10px] font-bold text-[#3F6B37] hover:underline uppercase"
+            >
+              REMOVER FILTRO DE DATA
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Lista / Tabela */}
@@ -643,86 +794,207 @@ export default function OrdensServico() {
               Nenhuma ordem de serviço encontrada
             </h3>
             <p className="text-xs text-[#6E7A68] max-w-sm mx-auto mt-1 mb-4">
-              Crie uma ordem de serviço para iniciar o corte, plasma ou dobra de peças para seus
-              clientes industriais liberados.
+              Crie ordens de serviço para iniciar a produção de corte a laser, plasma e dobra de
+              chapas industriais.
             </p>
-            <Button
-              onClick={openNewOrderModal}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
-            >
-              + Gerar Nova OS
-            </Button>
+            {canAdd && (
+              <Button
+                onClick={() => navigate('/ordens-servico/novo')}
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+              >
+                + Gerar Primeira Ordem de Serviço
+              </Button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-4 px-6 font-semibold">Número</th>
-                  <th className="py-4 px-4 font-semibold">Cliente</th>
-                  <th className="py-4 px-4 font-semibold">Prazo de Entrega</th>
-                  <th className="py-4 px-4 font-semibold">Status</th>
-                  <th className="py-4 px-4 font-semibold text-right">Total</th>
-                  <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                  <th className="py-4 px-6 font-semibold uppercase">N.º DA OS</th>
+                  <th className="py-4 px-4 font-semibold uppercase">N.º DA PROPOSTA</th>
+                  <th className="py-4 px-4 font-semibold uppercase">CLIENTE</th>
+                  <th className="py-4 px-4 font-semibold uppercase">DATA</th>
+                  <th
+                    className="py-4 px-4 font-semibold uppercase"
+                    title="STATUS OPERACIONAL E CONDIÇÃO DE FATURAMENTO"
+                  >
+                    STATUS / FATURAMENTO
+                  </th>
+                  {canViewValues && (
+                    <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
+                  )}
+                  <th className="py-4 px-6 font-semibold text-right uppercase">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
                 {orders.map((ord) => (
                   <tr
                     key={ord.id}
-                    onClick={() => openEditTechnicalPage(ord)}
-                    className="hover:bg-[#F2F7EF] transition-colors cursor-pointer group"
-                    title={`Clique para abrir a edição técnica da ${ord.number}`}
+                    onClick={() => navigate(`/ordens-servico/${ord.id}`)}
+                    className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
                   >
-                    <td className="py-4 px-6 font-mono font-bold text-[#3F6B37] group-hover:underline">
-                      {ord.number}
-                    </td>
-
-                    <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
-                      {ord.expand?.client ? (
-                        <Link
-                          to={`/clientes/${ord.expand.client.id}`}
-                          className="font-semibold text-[#22301E] hover:text-[#3F6B37] underline decoration-[#8FB887] underline-offset-2 flex items-center gap-1.5"
-                        >
-                          <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
-                          <span className="truncate max-w-[200px]">{ord.expand.client.name}</span>
-                        </Link>
-                      ) : (
-                        <span className="text-[#6E7A68]">-</span>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-4 text-[#6E7A68] whitespace-nowrap font-mono text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
-                        <span>{formatDate(ord.due_date)}</span>
+                    {/* 1. Nº da OS */}
+                    <td className="py-4 px-6">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                            {formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 pt-0.5">
+                          {ord.service_type && (
+                            <span className="text-[10px] text-[#6E7A68] uppercase">
+                              • {ord.service_type.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 whitespace-nowrap">{getStatusBadge(ord.status)}</td>
+                    {/* 1.1 Coluna N.º DA PROPOSTA de origem (referência cruzada) */}
+                    <td
+                      className="py-4 px-4 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {(() => {
+                        const offOrdNum = formatOrderOfficialNumber(
+                          ord.number,
+                          ord.order_seq,
+                          ord.order_year,
+                        )
+                        const rawOrdNum = (ord.number || '').trim()
+                        const refProp = (ord.ref_proposal_number || '').trim()
 
-                    <td className="py-4 px-4 text-right font-semibold text-[#22301E] whitespace-nowrap">
-                      {canViewValues ? formatBRL(ord.total) : '—'}
+                        // Localiza a proposta correspondente
+                        const matchedProp = proposalsList.find((p) => {
+                          const offPNum = formatProposalOfficialNumber(
+                            p.number,
+                            p.proposal_seq,
+                            p.proposal_year,
+                          )
+                          const rawPNum = (p.number || '').trim()
+                          const refO = (p.ref_order_number || '').trim()
+
+                          if (refProp && (refProp === offPNum || refProp === rawPNum)) {
+                            return true
+                          }
+                          if (
+                            refO &&
+                            (refO === offOrdNum || refO === rawOrdNum || refO === ord.id)
+                          ) {
+                            return true
+                          }
+                          return false
+                        })
+
+                        if (matchedProp) {
+                          return (
+                            <Link
+                              to={`/propostas/${matchedProp.id}`}
+                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
+                              title={`Abrir Proposta Comercial ${formatProposalOfficialNumber(matchedProp.number, matchedProp.proposal_seq, matchedProp.proposal_year)}`}
+                            >
+                              <span>
+                                {formatProposalOfficialNumber(
+                                  matchedProp.number,
+                                  matchedProp.proposal_seq,
+                                  matchedProp.proposal_year,
+                                ).toUpperCase()}
+                              </span>
+                            </Link>
+                          )
+                        }
+
+                        // Se a OS apenas guarda a string ref_proposal_number
+                        if (refProp) {
+                          return (
+                            <span
+                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
+                              title="Número da Proposta vinculada"
+                            >
+                              {refProp.toUpperCase()}
+                            </span>
+                          )
+                        }
+
+                        return <span className="text-[#6E7A68] font-mono text-xs">—</span>
+                      })()}
                     </td>
 
+                    {/* 2. Cliente */}
+                    <td className="py-4 px-4">
+                      {ord.expand?.client ? (
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            to={`/clientes/${ord.expand.client.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                            title={`ABRIR FICHA DO CLIENTE ${ord.expand.client.name.toUpperCase()}`}
+                            aria-label={`Abrir ficha do cliente ${ord.expand.client.name}`}
+                          >
+                            <Building className="h-3.5 w-3.5" />
+                          </Link>
+                          <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
+                            {ord.expand.client.name.toUpperCase()}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="font-medium text-xs text-[#6E7A68] uppercase">
+                          CLIENTE NÃO INFORMADO
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 3. Data (issue_date ou created, pt-BR) */}
+                    <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
+                        <span>{formatDate(ord.issue_date || (ord as any).created)}</span>
+                      </div>
+                    </td>
+
+                    {/* 4. Status Operacional / Faturamento */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1 items-start">
+                        {getStatusBadge(ord.status)}
+                        {ord.authorization_status && (
+                          <span
+                            className="text-[10px] text-[#6E7A68] font-medium uppercase"
+                            title={`CONDIÇÃO DE FATURAMENTO: ${ord.authorization_status.toUpperCase()}`}
+                          >
+                            {ord.authorization_status.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* 4.1. Valor Total da OS (R$ alinhado à direita) */}
+                    {canViewValues && (
+                      <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
+                        {formatBRL(ord.total ?? 0)}
+                      </td>
+                    )}
+
+                    {/* 5. Ações (apenas Ver e Reenviar) */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* A8: Botão Ver / Edição Técnica */}
+                        {/* Botão Ver */}
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => openEditTechnicalPage(ord)}
+                          onClick={() => navigate(`/ordens-servico/${ord.id}?view=1`)}
                           className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                          title="Abrir página de edição técnica da OS"
+                          title="Ver ordem de serviço (modo somente-leitura)"
                         >
                           <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
                           Ver
                         </Button>
 
-                        {/* A8: Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
+                        {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
                         <div className="inline-flex items-center gap-0.5">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -785,281 +1057,61 @@ export default function OrdensServico() {
         )}
       </div>
 
-      {/* Modal Nova / Editar OS */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl rounded-3xl border-[#DCE8D6] max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-          <form onSubmit={handleSaveOrder} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E]">
-                {editingOrder
-                  ? `Editar Ordem de Serviço ${editingOrder.number}`
-                  : 'Gerar Nova Ordem de Serviço'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Ordens de serviço registram peças, cortes, dobras e cronograma de produção.
-              </DialogDescription>
-            </DialogHeader>
+      {/* Visualização de Impressão (oculta em tela, ativada no window.print) */}
+      <div className="hidden print:block">
+        {printingOrder && (
+          <OrderPrintView
+            order={printingOrder}
+            hidePrices={printHidePrices || !canViewValues}
+            hidePaymentTerms={!canViewPaymentTerms}
+          />
+        )}
+      </div>
 
-            <div className="space-y-4 text-xs">
-              {/* Cliente & Validação de Liberação */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="font-semibold text-[#22301E]">Cliente *</Label>
-                  {!editingOrder && (
-                    <button
-                      type="button"
-                      onClick={() => setQuickClientModalOpen(true)}
-                      className="text-xs font-semibold text-[#3F6B37] hover:text-[#2E5028] flex items-center gap-1 hover:underline"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />+ Novo Cliente
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Select
-                    value={formClientId}
-                    onValueChange={setFormClientId}
-                    disabled={Boolean(editingOrder)}
-                  >
-                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] flex-1">
-                      <SelectValue placeholder="Selecione o cliente..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                      {clients.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name} {c.billing_released ? '✓ (Liberado)' : '• (Somente à vista)'}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {!editingOrder && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setQuickClientModalOpen(true)}
-                      className="h-10 w-10 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] shrink-0"
-                      title="Cadastrar Novo Cliente"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-
-                {/* Banner de Validação da Regra 4 */}
-                {selectedClient && !selectedClient.billing_released && (
-                  <div className="p-3 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#B85D19] flex items-start gap-2 animate-fade-in">
-                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#C76A5A]" />
-                    <div>
-                      <p className="font-bold text-[11px]">
-                        Cliente somente à vista — liberação de faturamento pendente pelo Financeiro
-                      </p>
-                      <p className="text-[10px] text-[#8C6514] mt-0.5">
-                        Não é permitido gerar ordem de serviço faturada para este cliente antes da
-                        liberação formal pelo colaborador do Financeiro ou Administrador.
-                      </p>
-                      <Link
-                        to={`/clientes/${selectedClient.id}`}
-                        className="inline-block mt-1 font-semibold text-[10px] underline text-[#B85D19] hover:text-[#9A3412]"
-                      >
-                        Abrir ficha do cliente para verificar liberação →
-                      </Link>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Descrição do Serviço */}
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">
-                  Serviço / Projeto Solicitado *
-                </Label>
-                <Input
-                  type="text"
-                  placeholder="Ex.: Corte a laser de 24 peças em chapa inox 304 2mm e dobra CNC conforme CAD"
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  className="h-10 rounded-xl border-[#DCE8D6]"
-                />
-              </div>
-
-              {/* Status, Prazo e Responsável */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Status da OS</Label>
-                  <Select value={formStatus} onValueChange={(v: any) => setFormStatus(v)}>
-                    <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      <SelectItem value="aberta">Aberta</SelectItem>
-                      <SelectItem value="em producao">Em Produção</SelectItem>
-                      <SelectItem value="pronta">Pronta</SelectItem>
-                      <SelectItem value="entregue">Entregue</SelectItem>
-                      <SelectItem value="cancelada">Cancelada</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Prazo de Entrega</Label>
-                  <Input
-                    type="date"
-                    value={formDueDate}
-                    onChange={(e) => setFormDueDate(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E]">Responsável Técnico</Label>
-                  <Input
-                    type="text"
-                    value={formResponsible}
-                    onChange={(e) => setFormResponsible(e.target.value)}
-                    placeholder="Nome do operador"
-                    className="h-10 rounded-xl border-[#DCE8D6]"
-                  />
-                </div>
-              </div>
-
-              {/* Seção Itens do Catálogo */}
-              <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
-                <Label className="font-semibold text-[#22301E] flex items-center gap-1.5">
-                  <Package className="h-4 w-4 text-[#5B8C51]" />
-                  Itens e Matérias-Primas do Catálogo (Opcional)
-                </Label>
-
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex-1">
-                    <Select value={selectedItemId} onValueChange={setSelectedItemId}>
-                      <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6]">
-                        <SelectValue placeholder="Selecione um item do estoque..." />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                        {catalogItems.map((item) => (
-                          <SelectItem key={item.id} value={item.id}>
-                            {item.name} ({item.unit}) — {formatBRL(item.price)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="w-24">
-                    <Input
-                      type="number"
-                      step="1"
-                      min="1"
-                      placeholder="0"
-                      value={itemQuantity}
-                      onChange={(e) => setItemQuantity(e.target.value)}
-                      className="h-9 rounded-xl border-[#DCE8D6]"
-                    />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleAddItemToOrder}
-                    disabled={!selectedItemId}
-                    className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] font-semibold shrink-0"
-                  >
-                    Adicionar Item
-                  </Button>
-                </div>
-
-                {orderItems.length > 0 && (
-                  <div className="space-y-1.5 mt-2 bg-[#F8FAF7] p-2.5 rounded-2xl border border-[#DCE8D6]">
-                    {orderItems.map((it, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between text-xs p-1.5 rounded-lg bg-white border border-[#DCE8D6]"
-                      >
-                        <div className="truncate">
-                          <span className="font-semibold text-[#22301E]">{it.name}</span>
-                          <span className="text-[#6E7A68] ml-2">
-                            {it.quantity} {it.unit} × {formatBRL(it.unitPrice)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-bold text-[#3F6B37]">{formatBRL(it.subtotal)}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="text-[#C76A5A] hover:text-[#9A3412] p-1"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    <div className="text-right pt-1 pr-1 font-bold text-xs text-[#22301E]">
-                      Total Calculado: {formatBRL(calculateTotal())}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Observações */}
-              <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E]">
-                  Observações e Instruções de Fábrica
-                </Label>
-                <Textarea
-                  rows={2}
-                  placeholder="Instruções de tolerância, embalagem, matriz de dobra ou dados de entrega..."
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs resize-none"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
+      {/* DIÁLOGO PÓS-IMPRESSÃO: "Deseja imprimir sem valor em seguida?" */}
+      <Dialog open={postPrintDialogOpen} onOpenChange={setPostPrintDialogOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] flex items-center gap-2">
+              <Printer className="h-5 w-5 text-[#5B8C51]" />
+              Impressão da Ordem de Serviço
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Você acabou de imprimir a ordem de serviço com valor. Deseja realizar a impressão da
+              versão técnica <strong>sem valor</strong> em seguida para a equipe de fábrica?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPostPrintDialogOpen(false)}
+              className="rounded-xl border-[#DCE8D6]"
+            >
+              Não, apenas com valor
+            </Button>
+            {canPrintWithoutValue && (
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6]"
+                onClick={() => {
+                  const targetOrder = printingOrder
+                  setPostPrintDialogOpen(false)
+                  if (targetOrder) {
+                    setTimeout(() => {
+                      handlePrintOrderFromList(targetOrder, true)
+                    }, 150)
+                  }
+                }}
+                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
               >
-                Cancelar
+                Sim, Imprimir Sem Valor
               </Button>
-              <Button
-                type="submit"
-                disabled={
-                  saving || (!editingOrder && selectedClient && !selectedClient.billing_released)
-                }
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                    Salvando...
-                  </>
-                ) : editingOrder ? (
-                  'Salvar Alterações'
-                ) : (
-                  'Gerar Ordem de Serviço'
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal Cadastro Rápido de Cliente */}
-      <QuickClientModal
-        open={quickClientModalOpen}
-        onOpenChange={setQuickClientModalOpen}
-        defaultBillingReleased={true}
-        sourceLabel="ordem de serviço"
-        onClientCreated={(newClient) => {
-          setClients((prev) => [newClient, ...prev])
-          setFormClientId(newClient.id)
-        }}
-      />
-
-      {/* Modal Cancelamento da OS com validação de senha de gerente/administrador */}
+      {/* Modal Cancelamento da OS com Senha de Gerente/Admin */}
       <Dialog open={cancelModalOpen} onOpenChange={setCancelModalOpen}>
         <DialogContent className="w-[95vw] sm:max-w-lg rounded-3xl border-[#DCE8D6] p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -1069,20 +1121,29 @@ export default function OrdensServico() {
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68]">
               Tem certeza que deseja cancelar a ordem de serviço{' '}
-              <strong className="text-[#22301E]">{orderToCancel?.number}</strong>? O cancelamento
-              exige autorização de um gerente ou administrador com validação de senha.
+              <strong className="text-[#22301E]">
+                {orderToCancel
+                  ? formatOrderOfficialNumber(
+                      orderToCancel.number,
+                      orderToCancel.order_seq,
+                      orderToCancel.order_year,
+                    )
+                  : ''}
+              </strong>
+              ? O cancelamento exige autorização de um gerente ou administrador com validação de
+              senha.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 py-2">
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[#22301E]">
+              <label className="text-xs font-semibold text-[#22301E]">
                 Motivo do Cancelamento <span className="text-[#C76A5A]">* (obrigatório)</span>
-              </Label>
+              </label>
               <Textarea
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Descreva o motivo pelo qual a OS está sendo cancelada..."
+                placeholder="Descreva o motivo pelo qual a ordem de serviço está sendo cancelada..."
                 className="rounded-xl border-[#DCE8D6] min-h-[75px] text-xs resize-none"
               />
               {!cancelReason.trim() && (
@@ -1093,9 +1154,9 @@ export default function OrdensServico() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[#22301E]">
+              <label className="text-xs font-semibold text-[#22301E]">
                 Gerente ou Administrador autorizador <span className="text-[#C76A5A]">*</span>
-              </Label>
+              </label>
               <Select
                 value={selectedManagerOrAdminEmail}
                 onValueChange={setSelectedManagerOrAdminEmail}
@@ -1120,9 +1181,9 @@ export default function OrdensServico() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-semibold text-[#22301E]">
+              <label className="text-xs font-semibold text-[#22301E]">
                 Senha do Gerente ou Administrador <span className="text-[#C76A5A]">*</span>
-              </Label>
+              </label>
               <Input
                 type="password"
                 value={managerPassword}
@@ -1173,21 +1234,216 @@ export default function OrdensServico() {
         </DialogContent>
       </Dialog>
 
+      {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO REENVIO (WhatsApp / E-mail) */}
+      <Dialog open={resendAttachDialogOpen} onOpenChange={setResendAttachDialogOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6 bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="space-y-2 text-left">
+            <div className="flex items-center gap-2.5 text-[#3F6B37]">
+              <div className="p-2.5 rounded-2xl bg-[#EBF3E8] border border-[#C5DDC0] shrink-0">
+                <Paperclip className="h-5 w-5 text-[#3F6B37]" />
+              </div>
+              <div>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E]">
+                  Anexar arquivos ao reenvio?
+                </DialogTitle>
+                <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
+                  {pendingResendTarget?.channel === 'whatsapp'
+                    ? 'Reenvio via WhatsApp'
+                    : 'Reenvio via E-mail'}
+                  {pendingResendTarget?.order
+                    ? ` · ${formatOrderOfficialNumber(
+                        pendingResendTarget.order.number,
+                        pendingResendTarget.order.order_seq,
+                        pendingResendTarget.order.order_year,
+                      )}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
+              Deseja anexar arquivos (PDF, desenhos DWG/DXF, fotos ou comprovantes) para serem
+              enviados junto abaixo da ordem de serviço?
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <input
+              ref={resendFilesInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.zip,.rar,.doc,.docx,.xls,.xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files
+                if (files && files.length > 0) {
+                  const arr = Array.from(files)
+                  setResendSelectedFiles((prev) => [...prev, ...arr])
+                }
+                if (resendFilesInputRef.current) resendFilesInputRef.current.value = ''
+              }}
+            />
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => resendFilesInputRef.current?.click()}
+              className="w-full h-11 rounded-xl border-dashed border-2 border-[#8FB887] hover:bg-[#F4F9F2] text-xs font-semibold text-[#3F6B37] flex items-center justify-center gap-2"
+            >
+              <Upload className="h-4 w-4" />
+              <span>Escolher Arquivos para Anexar</span>
+            </Button>
+
+            {resendSelectedFiles.length > 0 && (
+              <div className="rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                <p className="text-[11px] font-bold text-[#22301E] flex items-center justify-between">
+                  <span>Arquivos selecionados ({resendSelectedFiles.length}):</span>
+                  <button
+                    type="button"
+                    onClick={() => setResendSelectedFiles([])}
+                    className="text-[10px] text-[#C76A5A] hover:underline"
+                  >
+                    Limpar
+                  </button>
+                </p>
+                {resendSelectedFiles.map((file, idx) => (
+                  <div
+                    key={`${file.name}_${idx}`}
+                    className="flex items-center justify-between text-[11px] bg-white p-1.5 rounded-lg border border-[#E3ECE0]"
+                  >
+                    <span className="truncate max-w-[260px] font-mono text-[#3F6B37]">
+                      {file.name}
+                    </span>
+                    <span className="text-[10px] text-[#6E7A68]">
+                      {(file.size / 1024).toFixed(0)} KB
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={uploadingResendFiles}
+              onClick={() => handleProceedResend(false)}
+              className="rounded-xl border-[#DCE8D6] text-xs h-10 px-4 text-[#6E7A68] hover:text-[#22301E]"
+            >
+              Não, Enviar sem Anexos
+            </Button>
+            <Button
+              type="button"
+              disabled={uploadingResendFiles || resendSelectedFiles.length === 0}
+              onClick={() => handleProceedResend(true)}
+              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4"
+            >
+              {uploadingResendFiles ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  Enviando...
+                </>
+              ) : (
+                `Sim, Enviar com ${resendSelectedFiles.length} Anexo(s)`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Confirmação de Reenvio para OS Cancelada */}
+      <Dialog open={resendCancelledModalOpen} onOpenChange={setResendCancelledModalOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+              Ordem de Serviço Cancelada
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68]">
+              Esta ordem de serviço está marcada como <strong>Cancelada</strong>. Deseja realmente
+              reenviá-la ao cliente via{' '}
+              {pendingResendAction?.channel === 'whatsapp' ? 'WhatsApp' : 'E-mail'}?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2 gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setResendCancelledModalOpen(false)
+                setPendingResendAction(null)
+              }}
+              className="h-9 rounded-xl border-[#DCE8D6]"
+            >
+              Não Reenviar
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                const action = pendingResendAction
+                setResendCancelledModalOpen(false)
+                setPendingResendAction(null)
+                if (action) {
+                  promptResendWithAttachments(action.order, action.channel)
+                }
+              }}
+              className="h-9 px-4 rounded-xl font-semibold bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
+            >
+              Sim, Reenviar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Escolha de Cliente de E-mail */}
+      <EmailClientChoiceModal
+        open={emailChoiceModalOpen}
+        onOpenChange={setEmailChoiceModalOpen}
+        currentPreference={getPreferredEmailClient()}
+        onSelect={(clientOption, remember) => {
+          if (remember) {
+            setPreferredEmailClient(clientOption)
+          }
+          if (pendingEmailOrder) {
+            dispatchEmailWithClient(clientOption, pendingEmailOrder, pendingEmailAttachments)
+          }
+          setPendingEmailOrder(null)
+          setPendingEmailAttachments([])
+        }}
+      />
+
       {/* Modal Excluir */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
-          <DialogHeader>
+          <DialogHeader className="space-y-2">
             <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
               <Trash2 className="h-5 w-5" />
               Excluir Ordem de Serviço
             </DialogTitle>
             <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja excluir a ordem{' '}
-              <strong className="text-[#22301E]">{orderToDelete?.number}</strong>?
+              Tem certeza que deseja excluir esta ordem de serviço?
             </DialogDescription>
+            {orderToDelete && (
+              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
+                {formatOrderOfficialNumber(
+                  orderToDelete.number,
+                  orderToDelete.order_seq,
+                  orderToDelete.order_year,
+                )}
+              </div>
+            )}
+            {orderToDelete?.ref_proposal_number && (
+              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                <span>
+                  Ordem de serviço vinculada à Proposta Comercial{' '}
+                  <strong>{orderToDelete.ref_proposal_number}</strong>.
+                </span>
+              </div>
+            )}
           </DialogHeader>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
@@ -1203,27 +1459,11 @@ export default function OrdensServico() {
               onClick={handleDelete}
               className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+              {deleting ? 'Excluindo...' : 'Confirmar'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Modal de Escolha do Cliente de E-mail */}
-      <EmailClientChoiceModal
-        open={emailChoiceModalOpen}
-        onOpenChange={setEmailChoiceModalOpen}
-        currentPreference={getPreferredEmailClient()}
-        onSelect={(clientOption, remember) => {
-          if (remember) {
-            setPreferredEmailClient(clientOption)
-          }
-          if (pendingEmailOrder) {
-            dispatchOrderEmailWithClient(pendingEmailOrder, clientOption)
-          }
-          setPendingEmailOrder(null)
-        }}
-      />
     </div>
   )
 }

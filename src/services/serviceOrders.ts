@@ -121,6 +121,9 @@ export function isOrderAuthorized(order: ServiceOrderModel): boolean {
 
 export interface ServiceOrderFilterOptions {
   status?: ServiceOrderStatus | 'all'
+  commercialStatus?: string
+  sellerId?: string
+  sellerName?: string
   clientId?: string
   startDate?: string
   endDate?: string
@@ -331,6 +334,10 @@ export async function getServiceOrders(
     parts.push(`status = '${filters.status}'`)
   }
 
+  if (filters?.commercialStatus && filters.commercialStatus !== 'all') {
+    parts.push(`commercial_status = '${filters.commercialStatus}'`)
+  }
+
   if (filters?.clientId) {
     parts.push(`client = '${filters.clientId}'`)
   }
@@ -358,6 +365,15 @@ export async function getServiceOrders(
     installments_data: parseOrderInstallments(r.installments_data),
     attachments_data: parseOrderAttachments(r.attachments_data),
   }))
+
+  // Filtro por Vendedor / Responsável
+  if (filters?.sellerName && filters.sellerName !== 'all') {
+    const sName = filters.sellerName.toLowerCase().trim()
+    result = result.filter((ord) => {
+      const resp = (ord.order_responsible || ord.responsible || '').toLowerCase().trim()
+      return resp.includes(sName)
+    })
+  }
 
   // Filtro por Data e Período (data de emissão / criação)
   if (filters?.startDate || filters?.endDate) {
@@ -596,6 +612,101 @@ export async function updateServiceOrder(
   }
 }
 
+export async function uploadOrderAttachment(
+  orderId: string,
+  files: File[],
+  category: string = 'client_docs',
+): Promise<ProposalAttachmentItem[]> {
+  if (!orderId || files.length === 0) return []
+
+  const current = await pb.collection('service_orders').getOne<any>(orderId)
+  const existingAttachments = parseOrderAttachments(current.attachments_data)
+  const newItems: ProposalAttachmentItem[] = []
+
+  try {
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file)
+    }
+
+    const updatedRecord = await pb.collection('service_orders').update<any>(orderId, formData)
+    const storedFiles: string[] = Array.isArray(updatedRecord.files)
+      ? updatedRecord.files
+      : updatedRecord.files
+        ? [updatedRecord.files]
+        : []
+
+    const filesCount = files.length
+    const latestUploadedFilenames = storedFiles.slice(-filesCount)
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      const serverFilename = latestUploadedFilenames[i] || file.name
+      let publicUrl = ''
+
+      if (latestUploadedFilenames[i]) {
+        try {
+          publicUrl = pb.files.getUrl(updatedRecord, serverFilename)
+        } catch {
+          publicUrl = ''
+        }
+      }
+
+      const item: ProposalAttachmentItem = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${i}`,
+        name: file.name,
+        size: file.size,
+        category: category as any,
+        uploadedAt: new Date().toISOString().slice(0, 10),
+        file_data: publicUrl || '',
+      }
+      newItems.push(item)
+    }
+
+    const merged = [...existingAttachments, ...newItems]
+    await pb.collection('service_orders').update(orderId, {
+      attachments_data: JSON.stringify(merged),
+    })
+
+    return newItems
+  } catch (uploadErr) {
+    console.warn(
+      'Falha no upload para o campo files do PocketBase, usando fallback em attachments_data:',
+      uploadErr,
+    )
+    for (const file of files) {
+      let dataUrl = ''
+      try {
+        dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result as string)
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+      } catch {
+        dataUrl = ''
+      }
+
+      const item: ProposalAttachmentItem = {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        size: file.size,
+        category: category as any,
+        uploadedAt: new Date().toISOString().slice(0, 10),
+        file_data: dataUrl,
+      }
+      newItems.push(item)
+    }
+
+    const merged = [...existingAttachments, ...newItems]
+    await pb.collection('service_orders').update(orderId, {
+      attachments_data: JSON.stringify(merged),
+    })
+
+    return newItems
+  }
+}
+
 export async function deleteServiceOrder(id: string): Promise<boolean> {
   return await pb.collection('service_orders').delete(id)
 }
@@ -604,6 +715,45 @@ export async function deleteServiceOrder(id: string): Promise<boolean> {
  * Cancela uma Ordem de Serviço, alterando seu status para 'cancelada'
  * e registrando o motivo opcional nas observações da OS.
  */
+export async function recordOrderSentOrPrinted(
+  orderId: string,
+  method: 'whatsapp' | 'email' | 'print',
+  options?: {
+    currentStatus?: string
+    currentCommercialStatus?: string
+    currentNotes?: string
+  },
+): Promise<ServiceOrderModel | null> {
+  if (!orderId) return null
+
+  try {
+    const existing = await getServiceOrderById(orderId)
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const nowDisplay = now.toLocaleString('pt-BR')
+    const methodLabel =
+      method === 'whatsapp' ? 'WhatsApp' : method === 'email' ? 'E-mail' : 'Impressão'
+
+    let updatedNotes = existing.notes || options?.currentNotes || ''
+    const sendTag = `[Último Envio: ${nowIso} via ${methodLabel} em ${nowDisplay}]`
+
+    if (updatedNotes.includes('[Último Envio:')) {
+      updatedNotes = updatedNotes.replace(/\[Último Envio:[^\]]+\]/, sendTag)
+    } else {
+      updatedNotes = updatedNotes ? `${updatedNotes}\n${sendTag}` : sendTag
+    }
+
+    const payload: Partial<ServiceOrderModel> = {
+      notes: updatedNotes,
+    }
+
+    return await updateServiceOrder(orderId, payload)
+  } catch (err) {
+    console.warn(`Falha ao registrar envio/impressão da OS ${orderId}:`, err)
+    return null
+  }
+}
+
 export async function cancelServiceOrder(id: string, reason?: string): Promise<ServiceOrderModel> {
   const current = await pb.collection('service_orders').getOne<ServiceOrderModel>(id)
   const cancelNote = reason?.trim()
@@ -633,6 +783,7 @@ export function buildOrderFinishedMessageBody(
   client?: ClientModel,
   collaboratorName: string = 'Equipe MRT Busmar',
   customTemplate?: string,
+  attachedFiles?: ProposalAttachmentItem[],
 ): { subject: string; body: string } {
   const c = client || order.expand?.client
   const clientName = c?.trade_name || c?.name || 'Cliente'
@@ -734,6 +885,21 @@ export function buildOrderFinishedMessageBody(
       `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nLinha Vendas/Comercial: (21) 97993-0116`
   }
 
+  if (attachedFiles && attachedFiles.length > 0) {
+    body += `\n\n📎 *Arquivos e Desenhos Anexados (${attachedFiles.length}):*`
+    attachedFiles.forEach((att, idx) => {
+      const num = String(idx + 1).padStart(2, '0')
+      if (
+        att.file_data &&
+        (att.file_data.startsWith('http://') || att.file_data.startsWith('https://'))
+      ) {
+        body += `\n  ${num}. *${att.name}*\n     🔗 ${att.file_data}`
+      } else {
+        body += `\n  ${num}. *${att.name}* (Anexo enviado junto)`
+      }
+    })
+  }
+
   return { subject, body }
 }
 
@@ -746,6 +912,7 @@ export function buildOrderFinishedWhatsAppUrl(
   client?: ClientModel,
   collaboratorName?: string,
   customTemplate?: string,
+  attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || order.expand?.client
   if (!c) return null
@@ -757,7 +924,13 @@ export function buildOrderFinishedWhatsAppUrl(
   if (!cleanNumber) return null
 
   const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
-  const { body } = buildOrderFinishedMessageBody(order, c, collaboratorName, customTemplate)
+  const { body } = buildOrderFinishedMessageBody(
+    order,
+    c,
+    collaboratorName,
+    customTemplate,
+    attachedFiles,
+  )
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
 }
@@ -770,6 +943,7 @@ export function buildOrderFinishedMailtoUrl(
   client?: ClientModel,
   collaboratorName?: string,
   customTemplate?: string,
+  attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || order.expand?.client
   const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
@@ -780,6 +954,7 @@ export function buildOrderFinishedMailtoUrl(
     c,
     collaboratorName,
     customTemplate,
+    attachedFiles,
   )
   const emailBody = body.replace(/\*/g, '')
 

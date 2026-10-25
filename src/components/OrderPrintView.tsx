@@ -22,8 +22,8 @@ import {
 
 interface OrderPrintViewProps {
   order: Partial<ServiceOrderModel> & {
-    items?: ProposalItem[] | string
-    installments_data?: ProposalInstallment[] | string
+    items?: any
+    installments_data?: any
     expand?: {
       client?: any
     }
