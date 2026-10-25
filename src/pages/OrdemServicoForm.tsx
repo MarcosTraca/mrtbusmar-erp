@@ -3045,11 +3045,41 @@ export function OrdemServicoForm() {
 
                           return (
                             <React.Fragment key={index}>
-                              <tr className="hover:bg-[#FAFCF9] transition-colors align-top">
+                              <tr
+                                onClick={(e) => {
+                                  // Se clicar em um input, button, select, popover trigger ou label, não alterna expansão pela linha
+                                  const target = e.target as HTMLElement | null
+                                  if (
+                                    target &&
+                                    (target.closest('button') ||
+                                      target.closest('input') ||
+                                      target.closest('select') ||
+                                      target.closest('textarea') ||
+                                      target.closest('[role="dialog"]') ||
+                                      target.closest('[data-radix-popper-content-wrapper]'))
+                                  ) {
+                                    return
+                                  }
+                                  toggleItemExpansion(index)
+                                }}
+                                className={`transition-colors align-top ${
+                                  !isItemExpanded
+                                    ? 'hover:bg-[#EDF4E9]/60 cursor-pointer bg-[#FCFDFC]'
+                                    : 'hover:bg-[#FAFCF9]'
+                                }`}
+                                title={
+                                  !isItemExpanded
+                                    ? 'CLIQUE NA LINHA PARA MAXIMIZAR O ITEM'
+                                    : undefined
+                                }
+                              >
                                 <td className="py-3 px-2 text-center">
                                   <button
                                     type="button"
-                                    onClick={() => toggleItemExpansion(index)}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      toggleItemExpansion(index)
+                                    }}
                                     className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
                                     title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                     aria-label={
@@ -3532,7 +3562,11 @@ export function OrdemServicoForm() {
                                         <button
                                           type="button"
                                           onClick={() => toggleItemExpansion(index)}
-                                          className="h-7 w-7 p-0 rounded-lg border border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] inline-flex items-center justify-center cursor-pointer transition-colors shadow-2xs shrink-0"
+                                          className={`h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs shrink-0 font-bold text-[11px] uppercase ${
+                                            isItemExpanded
+                                              ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8] hover:border-[#8FB887]'
+                                              : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                          }`}
                                           title={
                                             isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                           }
@@ -3540,10 +3574,13 @@ export function OrdemServicoForm() {
                                             isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                           }
                                         >
+                                          <span>
+                                            {isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                          </span>
                                           {isItemExpanded ? (
-                                            <ChevronUp className="h-4 w-4" />
+                                            <ChevronDown className="h-4 w-4 text-[#2E7D32]" />
                                           ) : (
-                                            <ChevronDown className="h-4 w-4" />
+                                            <ChevronUp className="h-4 w-4 text-[#3F6B37]" />
                                           )}
                                         </button>
                                       </div>
