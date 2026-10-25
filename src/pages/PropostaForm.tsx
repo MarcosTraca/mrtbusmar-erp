@@ -5435,27 +5435,6 @@ export default function PropostaForm() {
                                             ))
                                           )}
                                         </div>
-
-                                        {catalogItems.length > 0 && (
-                                          <div className="flex items-center gap-1.5 text-[10px] text-[#6E7A68]">
-                                            <span>ou vincular item do estoque:</span>
-                                            <select
-                                              value={item.itemId || ''}
-                                              onChange={(e) =>
-                                                handleUpdateItem(index, 'itemId', e.target.value)
-                                              }
-                                              className="text-[10px] bg-transparent border-0 underline text-[#3F6B37] cursor-pointer focus:outline-none"
-                                            >
-                                              <option value="">Selecione...</option>
-                                              {catalogItems.map((ci) => (
-                                                <option key={ci.id} value={ci.id}>
-                                                  {ci.name} ({ci.unit}) -{' '}
-                                                  {formatCurrencyBRL(ci.price)}
-                                                </option>
-                                              ))}
-                                            </select>
-                                          </div>
-                                        )}
                                       </div>
                                     </td>
 
