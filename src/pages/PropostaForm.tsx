@@ -42,7 +42,6 @@ import {
   Upload,
   KeyRound,
   AlertCircle,
-  Check,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
