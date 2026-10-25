@@ -302,6 +302,8 @@ export function Bancos() {
       if (!val.startsWith('+')) {
         formatted = formatPhone(val)
       }
+    } else if (pixKeyType === 'E-mail') {
+      formatted = val // mantém letras minúsculas e formato de e-mail original
     }
     setPixKey(formatted)
   }
@@ -674,7 +676,9 @@ export function Bancos() {
                         </span>
                       </div>
                       <p className="text-xs font-mono font-bold text-[#22301E] dark:text-white break-all select-all">
-                        {bank.pix_key}
+                        <span className={bank.pix_key_type === 'E-mail' ? 'normal-case' : ''}>
+                          {bank.pix_key}
+                        </span>
                       </p>
                     </div>
                   )}
@@ -965,12 +969,12 @@ export function Bancos() {
                     </Label>
                     <Input
                       id="pix_key"
-                      type="text"
+                      type={pixKeyType === 'E-mail' ? 'email' : 'text'}
                       placeholder={getPixPlaceholder()}
                       value={pixKey}
                       onChange={(e) => handlePixKeyChange(e.target.value)}
                       onBlur={() => setPixTouched(true)}
-                      className={`h-10 rounded-xl bg-white dark:bg-[#20271E] font-mono text-xs transition-colors ${
+                      className={`h-10 rounded-xl bg-white dark:bg-[#20271E] font-mono text-xs transition-colors ${pixKeyType === 'E-mail' ? 'normal-case' : ''} ${
                         pixTouched && pixError
                           ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]'
                           : 'border-[#DCE8D6] dark:border-[#2C3629]'

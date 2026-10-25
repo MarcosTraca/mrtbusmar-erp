@@ -226,7 +226,7 @@ export default function Transportadoras() {
           ...prev,
           nome: (res.razao_social || res.nome_fantasia || prev.nome || '').toUpperCase(),
           telefone: res.telefone ? formatPhone(res.telefone) : prev.telefone,
-          email: (res.email || prev.email || '').toUpperCase(),
+          email: res.email || prev.email || '',
           cep: res.cep ? formatCep(res.cep) : prev.cep,
           logradouro: (res.logradouro || prev.logradouro || '').toUpperCase(),
           numero: (res.numero || prev.numero || '').toUpperCase(),
@@ -307,7 +307,7 @@ export default function Transportadoras() {
         cidade: (formData.cidade || '').trim().toUpperCase(),
         estado: (formData.estado || '').trim().toUpperCase(),
         telefone: formData.telefone ? formatPhone(formData.telefone) : '',
-        email: (formData.email || '').trim().toUpperCase(),
+        email: (formData.email || '').trim(),
         observacoes: (formData.observacoes || '').trim().toUpperCase(),
         ativo: formData.ativo !== false,
       }
@@ -493,7 +493,9 @@ export default function Transportadoras() {
                         {item.email && (
                           <div className="flex items-center gap-1.5 text-[11px]">
                             <Mail className="h-3 w-3 text-[#245D9E]" />
-                            <span className="truncate max-w-[160px]">{item.email}</span>
+                            <span className="truncate max-w-[160px] normal-case lowercase">
+                              {item.email}
+                            </span>
                           </div>
                         )}
                         {!item.telefone && !item.email && (
@@ -739,12 +741,10 @@ export default function Transportadoras() {
                   <Input
                     id="transp-email"
                     type="email"
-                    placeholder="CONTATO@TRANSPORTADORA.COM"
+                    placeholder="contato@transportadora.com"
                     value={formData.email || ''}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value.toUpperCase() })
-                    }
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs normal-case"
                   />
                 </div>
               </div>
