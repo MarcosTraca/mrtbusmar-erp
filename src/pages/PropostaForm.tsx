@@ -41,6 +41,8 @@ import {
   Search,
   Upload,
   KeyRound,
+  AlertCircle,
+  Check,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -103,6 +105,7 @@ import {
   downloadProposalAttachment,
   syncProposalToLinkedOrder,
   uploadProposalAttachment,
+  parseProposalInstallments,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
@@ -659,6 +662,8 @@ export default function PropostaForm() {
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
   const [installments, setInstallments] = useState<ProposalInstallment[]>([])
+  const [rawInstallmentInputs, setRawInstallmentInputs] = useState<Record<number, string>>({})
+  const [focusedInstallmentIndex, setFocusedInstallmentIndex] = useState<number | null>(null)
 
   // 5. Quatro grupos de anexos solicitados
   const [drawingsAttachments, setDrawingsAttachments] = useState<ProposalAttachmentItem[]>([])
@@ -975,6 +980,13 @@ export default function PropostaForm() {
                   (a.category as any) === 'client',
               ),
             )
+
+            // Parcelas salvas no registro
+            const parsedInsts = parseProposalInstallments(prop.installments_data)
+            if (parsedInsts && parsedInsts.length > 0) {
+              setInstallments(parsedInsts)
+              isInstallmentsManuallyEditedRef.current = true
+            }
           })
           .catch((err) => {
             console.error('Erro ao buscar proposta:', err)
@@ -1463,6 +1475,24 @@ export default function PropostaForm() {
     return true
   }, [paymentDaysInfo.isCash, paymentTerm])
 
+  // Validação da soma das parcelas vs valor total da proposta
+  const installmentsSum = useMemo(() => {
+    if (!installments || installments.length === 0) return 0
+    const sum = installments.reduce((acc, inst) => acc + (Number(inst.amount) || 0), 0)
+    return Math.round(sum * 100) / 100
+  }, [installments])
+
+  const installmentsDifference = useMemo(() => {
+    const diff = Math.round((installmentsSum - totalAmount) * 100) / 100
+    return diff
+  }, [installmentsSum, totalAmount])
+
+  const isInstallmentsSumValid = useMemo(() => {
+    if (!paymentTerm || !paymentTerm.trim()) return true
+    if (installments.length === 0) return totalAmount <= 0
+    return Math.abs(installmentsSum - totalAmount) < 0.01
+  }, [paymentTerm, installments.length, installmentsSum, totalAmount])
+
   // Helper para verificar se cliente está sem compra há mais de 6 meses
   const checkClientWithoutPurchase = (
     lastPurchaseDate?: string,
@@ -1494,11 +1524,41 @@ export default function PropostaForm() {
     }
   }
 
-  // Recalcular as parcelas automaticamente somente quando há condição de pagamento preenchida
+  // Ref para indicar se as parcelas foram editadas manualmente pelo usuário
+  const isInstallmentsManuallyEditedRef = useRef<boolean>(false)
+  const lastPaymentTermRef = useRef<string>('')
+  const lastTotalAmountRef = useRef<number>(totalAmount)
+
+  // Recalcular as parcelas automaticamente quando há condição de pagamento preenchida
+  // Regra reversível: Mudar a condição de pagamento reseta a flag de edição manual e regera as parcelas default
   useEffect(() => {
     if (!paymentTerm || !paymentTerm.trim()) {
       setInstallments([])
+      isInstallmentsManuallyEditedRef.current = false
+      lastPaymentTermRef.current = ''
+      lastTotalAmountRef.current = totalAmount
       return
+    }
+
+    const termChanged =
+      lastPaymentTermRef.current !== '' && lastPaymentTermRef.current !== paymentTerm
+    if (termChanged) {
+      isInstallmentsManuallyEditedRef.current = false
+    }
+    lastPaymentTermRef.current = paymentTerm
+
+    // Se o usuário editou manualmente os valores e apenas a data mudou ou o total não mudou (ou ele está ajustando),
+    // respeita a edição manual a menos que o total da proposta tenha mudado
+    const totalChanged = Math.abs(lastTotalAmountRef.current - totalAmount) >= 0.01
+    lastTotalAmountRef.current = totalAmount
+
+    if (isInstallmentsManuallyEditedRef.current && !termChanged && !totalChanged) {
+      return
+    }
+
+    // Se o total mudou e havia edição manual, resetamos para redistribuir default conforme solicitado
+    if (totalChanged && isInstallmentsManuallyEditedRef.current) {
+      isInstallmentsManuallyEditedRef.current = false
     }
 
     const baseDate = issueDate ? new Date(issueDate) : new Date()
@@ -1821,6 +1881,79 @@ export default function PropostaForm() {
       copy[index] = { ...cur, status: nextStatus }
       return copy
     })
+  }
+
+  // Manipulador de edição manual do valor de uma parcela individual
+  const handleUpdateInstallmentAmount = (index: number, newAmount: number) => {
+    isInstallmentsManuallyEditedRef.current = true
+    const rounded = Math.round(Math.max(0, newAmount) * 100) / 100
+    setInstallments((prev) => {
+      const copy = [...prev]
+      if (!copy[index]) return prev
+      copy[index] = {
+        ...copy[index],
+        amount: rounded,
+        receipt_amount: rounded,
+      }
+      return copy
+    })
+  }
+
+  // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total
+  const handleResetInstallmentsToDefault = () => {
+    isInstallmentsManuallyEditedRef.current = false
+    setRawInstallmentInputs({})
+    setFocusedInstallmentIndex(null)
+
+    if (!paymentTerm || !paymentTerm.trim()) {
+      setInstallments([])
+      return
+    }
+
+    const baseDate = issueDate ? new Date(issueDate) : new Date()
+    const { isCash, days, count } = paymentDaysInfo
+
+    if (isCash || count <= 1) {
+      const d = new Date(baseDate)
+      const dayOffset = days[0] || 0
+      d.setDate(d.getDate() + dayOffset)
+      setInstallments([
+        {
+          number: 1,
+          label: 'Parcela única',
+          discount: 0,
+          amount: totalAmount,
+          dueDate: d.toISOString().slice(0, 10),
+          status: 'Pendente',
+          receipt_type: 'total',
+          receipt_amount: totalAmount,
+        },
+      ])
+      return
+    }
+
+    const partAmount = Math.round((totalAmount / count) * 100) / 100
+    const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
+      const d = new Date(baseDate)
+      d.setDate(d.getDate() + dayNum)
+      const currentAmount =
+        idx === days.length - 1
+          ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
+          : partAmount
+
+      return {
+        number: idx + 1,
+        label: formatInstallmentLabel(idx, count),
+        discount: 0,
+        amount: currentAmount,
+        dueDate: d.toISOString().slice(0, 10),
+        status: 'Pendente',
+        receipt_type: 'parcelado',
+        receipt_amount: currentAmount,
+      }
+    })
+
+    setInstallments(newInstallments)
   }
 
   // Manipulação de Anexos nos 4 grupos (drawings, fiscal_orders, payment_receipts, client_docs)
@@ -2286,11 +2419,24 @@ export default function PropostaForm() {
 
     if (!clientId) {
       toast({
-        title: 'Cliente obrigatório',
-        description: 'Selecione ou adicione um cliente para a proposta de serviço.',
+        title: 'CLIENTE OBRIGATÓRIO',
+        description: 'SELECIONE OU ADICIONE UM CLIENTE PARA A PROPOSTA DE SERVIÇO.',
         variant: 'destructive',
       })
       return
+    }
+
+    // Validação estrita: A soma das parcelas deve coincidir exatamente com o valor total da proposta
+    if (paymentTerm && paymentTerm.trim() && installments.length > 0) {
+      if (!isInstallmentsSumValid) {
+        const diffAbs = Math.abs(installmentsDifference)
+        toast({
+          title: 'SOMA DAS PARCELAS NÃO CONFERE',
+          description: `SOMA DAS PARCELAS (${formatCurrencyBRL(installmentsSum)}) NÃO CORRESPONDE AO TOTAL DA PROPOSTA (${formatCurrencyBRL(totalAmount)}) — DIFERENÇA DE ${formatCurrencyBRL(diffAbs)}. AJUSTE OS VALORES DAS PARCELAS ANTES DE SALVAR.`,
+          variant: 'destructive',
+        })
+        return
+      }
     }
 
     // Aplica regra automática: Aprovada + À Vista = Faturamento Liberado
@@ -5747,72 +5893,219 @@ export default function PropostaForm() {
 
                     {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
                     {paymentTerm && paymentTerm.trim() ? (
-                      <div className="pt-2">
-                        <div className="flex items-center justify-between mb-2">
-                          <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                            Desmembramento das Parcelas
-                          </h3>
-                          <span className="text-[11px] text-[#6E7A68]">
-                            {(() => {
-                              const matched = paymentMethodsList.find(
-                                (p) =>
-                                  p.name.trim().toLowerCase() ===
-                                    (paymentTerm || '').trim().toLowerCase() ||
-                                  p.id === paymentTerm,
-                              )
-                              if (matched?.permite_dividir) {
-                                return 'À vista com sinal + restante (2 vencimentos)'
-                              }
-                              return paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
-                                ? 'Pagamento integral / à vista'
-                                : `Parcelado em ${paymentDaysInfo.count}x`
-                            })()}
-                          </span>
-                        </div>{' '}
-                        <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
+                      <div className="pt-2 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                              DESMEMBRAMENTO DAS PARCELAS (VALORES EDITÁVEIS)
+                            </h3>
+                            <span className="text-[10px] font-semibold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded-md font-mono">
+                              {installments.length} PARCELA(S)
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={handleResetInstallmentsToDefault}
+                              className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg"
+                              title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
+                            >
+                              RESTAURAR VALORES PADRÃO
+                            </Button>
+                            <span className="text-[11px] text-[#6E7A68] uppercase">
+                              {(() => {
+                                const matched = paymentMethodsList.find(
+                                  (p) =>
+                                    p.name.trim().toLowerCase() ===
+                                      (paymentTerm || '').trim().toLowerCase() ||
+                                    p.id === paymentTerm,
+                                )
+                                if (matched?.permite_dividir) {
+                                  return 'À VISTA COM SINAL + RESTANTE (2 VENCIMENTOS)'
+                                }
+                                return paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
+                                  ? 'PAGAMENTO INTEGRAL / À VISTA'
+                                  : `PARCELADO EM ${paymentDaysInfo.count}X`
+                              })()}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Banner de validação de soma das parcelas vs valor total da proposta */}
+                        {isInstallmentsSumValid ? (
+                          <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 font-bold text-[#2E7D32]">
+                              <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
+                              <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA PROPOSTA</span>
+                            </div>
+                            <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
+                              <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
+                              <span>=</span>
+                              <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 font-extrabold text-[#C62828]">
+                              <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
+                              <span>
+                                SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO
+                                CORRESPONDE AO TOTAL DA PROPOSTA ({formatCurrencyBRL(totalAmount)})
+                                — DIFERENÇA DE {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
+                                {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
+                              SALVAMENTO BLOQUEADO ATÉ CONFERIR
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
                           <table className="w-full text-left text-xs">
                             <thead>
                               <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                                <th className="py-2.5 px-4 font-semibold">Parcela</th>
-                                <th className="py-2.5 px-4 font-semibold">Vencimento</th>
-                                <th className="py-2.5 px-4 font-semibold text-right">Valor</th>
-                                <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                                <th className="py-2.5 px-4 font-semibold uppercase">Parcela</th>
+                                <th className="py-2.5 px-4 font-semibold uppercase">Vencimento</th>
+                                <th className="py-2.5 px-4 font-semibold text-right uppercase">
+                                  Valor (R$) Editável
+                                </th>
+                                <th className="py-2.5 px-4 font-semibold text-center uppercase">
+                                  Status
+                                </th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[#F0F5EE]">
-                              {installments.map((inst, idx) => (
-                                <tr key={idx} className="hover:bg-[#FAFCF9]">
-                                  <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
-                                    {inst.label}
-                                  </td>
-                                  <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
-                                    {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'}
-                                  </td>
-                                  <td className="py-2.5 px-4 text-right font-mono font-bold text-[#22301E]">
-                                    {formatCurrencyBRL(inst.amount)}
-                                  </td>
-                                  <td className="py-2.5 px-4 text-center">
+                              {installments.map((inst, idx) => {
+                                const isFocused = focusedInstallmentIndex === idx
+                                const rawValue = rawInstallmentInputs[idx]
+                                const displayValue = isFocused
+                                  ? rawValue !== undefined
+                                    ? rawValue
+                                    : inst.amount !== undefined && inst.amount !== null
+                                      ? String(inst.amount).replace('.', ',')
+                                      : ''
+                                  : inst.amount !== undefined && inst.amount !== null
+                                    ? formatCurrencyValue(inst.amount)
+                                    : '0,00'
+
+                                return (
+                                  <tr key={idx} className="hover:bg-[#FAFCF9] transition-colors">
+                                    <td className="py-2.5 px-4 font-semibold text-[#22301E] font-mono">
+                                      {inst.label}
+                                    </td>
+                                    <td className="py-2.5 px-4 font-mono text-[#6E7A68]">
+                                      {inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À VISTA'}
+                                    </td>
+                                    <td className="py-2 px-4 text-right">
+                                      <div className="inline-flex items-center gap-1.5 justify-end">
+                                        <span className="text-xs font-semibold text-[#6E7A68]">
+                                          R$
+                                        </span>
+                                        <Input
+                                          type="text"
+                                          inputMode="decimal"
+                                          value={displayValue}
+                                          onFocus={() => {
+                                            setFocusedInstallmentIndex(idx)
+                                            setRawInstallmentInputs((prev) => ({
+                                              ...prev,
+                                              [idx]:
+                                                inst.amount !== undefined && inst.amount !== null
+                                                  ? String(inst.amount).replace('.', ',')
+                                                  : '',
+                                            }))
+                                          }}
+                                          onChange={(e) => {
+                                            const val = e.target.value
+                                            setRawInstallmentInputs((prev) => ({
+                                              ...prev,
+                                              [idx]: val,
+                                            }))
+                                            const parsed = parseCurrencyInput(val)
+                                            handleUpdateInstallmentAmount(idx, parsed)
+                                          }}
+                                          onBlur={(e) => {
+                                            setFocusedInstallmentIndex(null)
+                                            const parsed = parseCurrencyInput(e.target.value)
+                                            handleUpdateInstallmentAmount(idx, parsed)
+                                            setRawInstallmentInputs((prev) => {
+                                              const copy = { ...prev }
+                                              delete copy[idx]
+                                              return copy
+                                            })
+                                          }}
+                                          className="h-9 w-36 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono font-bold text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                          placeholder="0,00"
+                                        />
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 px-4 text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleInstallmentStatus(idx)}
+                                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-colors ${
+                                          inst.status === 'Baixado'
+                                            ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7] hover:bg-[#D4EDDA]'
+                                            : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D] hover:bg-[#FEEFC3]'
+                                        }`}
+                                        title="Clique para alternar status entre Pendente e Baixado"
+                                      >
+                                        {(inst.status || 'Pendente').toUpperCase()}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                            <tfoot>
+                              <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
+                                <td
+                                  colSpan={2}
+                                  className="py-3 px-4 font-bold text-[#22301E] uppercase"
+                                >
+                                  SOMA DAS PARCELAS
+                                </td>
+                                <td className="py-3 px-4 text-right">
+                                  <div className="inline-flex flex-col items-end">
                                     <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                        inst.status === 'Baixado'
-                                          ? 'bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]'
-                                          : 'bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]'
+                                      className={`font-bold text-sm ${
+                                        isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
                                       }`}
                                     >
-                                      {inst.status}
+                                      {formatCurrencyBRL(installmentsSum)}
                                     </span>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
+                                    {!isInstallmentsSumValid && (
+                                      <span className="text-[10px] text-[#C62828] font-sans font-semibold">
+                                        DIFERENÇA:{' '}
+                                        {formatCurrencyBRL(Math.abs(installmentsDifference))}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 text-center">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                      isInstallmentsSumValid
+                                        ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                                        : 'bg-[#FFEBEE] text-[#C62828]'
+                                    }`}
+                                  >
+                                    {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
+                                  </span>
+                                </td>
+                              </tr>
+                            </tfoot>
                           </table>
                         </div>
                       </div>
                     ) : (
                       <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
-                        <p className="text-xs text-[#6E7A68]">
-                          Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
-                          desmembramento automático das parcelas e cálculo de recibos.
+                        <p className="text-xs text-[#6E7A68] uppercase">
+                          SELECIONE A <strong>CONDIÇÃO DE PAGAMENTO</strong> ACIMA PARA GERAR O
+                          DESMEMBRAMENTO AUTOMÁTICO DAS PARCELAS E CÁLCULO DE RECIBOS.
                         </p>
                       </div>
                     )}
