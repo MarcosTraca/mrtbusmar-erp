@@ -2405,18 +2405,18 @@ export function OrdemServicoForm() {
               <Button
                 type="button"
                 variant="outline"
+                size="icon"
                 disabled={duplicating || saving}
                 onClick={handleDuplicateOrder}
-                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase shadow-2xs flex items-center gap-1.5"
-                title="Duplicar esta Ordem de Serviço gerando nova numeração"
-                aria-label="Duplicar Ordem de Serviço"
+                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
+                title="DUPLICAR OS"
+                aria-label="DUPLICAR OS"
               >
                 {duplicating ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
                 ) : (
                   <Copy className="h-4 w-4 text-[#5B8C51]" />
                 )}
-                <span className="hidden sm:inline">DUPLICAR OS</span>
               </Button>
             )}
 
@@ -3160,15 +3160,37 @@ export function OrdemServicoForm() {
 
                                 <td className="py-3 px-4">
                                   <div className="space-y-2">
-                                    <Input
-                                      type="text"
-                                      placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
-                                      value={item.name || item.description || ''}
-                                      onChange={(e) =>
-                                        handleUpdateItem(index, 'name', e.target.value)
-                                      }
-                                      className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase"
-                                    />
+                                    <div className="flex items-center gap-1.5">
+                                      <Input
+                                        type="text"
+                                        placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
+                                        value={item.name || item.description || ''}
+                                        onChange={(e) =>
+                                          handleUpdateItem(index, 'name', e.target.value)
+                                        }
+                                        className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase flex-1"
+                                      />
+                                      {/* Botão de alternar expansão (minimizar/maximizar) na célula de DESCRIÇÃO (sempre visível, impossível não ver) */}
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleItemExpansion(index)}
+                                        className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+                                          isItemExpanded
+                                            ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                            : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                        }`}
+                                        title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                        aria-label={
+                                          isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                        }
+                                      >
+                                        {isItemExpanded ? (
+                                          <ChevronUp className="h-5 w-5 text-[#2E7D32]" />
+                                        ) : (
+                                          <ChevronDown className="h-5 w-5 text-[#3F6B37]" />
+                                        )}
+                                      </button>
+                                    </div>
 
                                     {/* Resumo/tags dos tipos de serviço vinculados ao item */}
                                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -4665,17 +4687,18 @@ export function OrdemServicoForm() {
                   <Button
                     type="button"
                     variant="outline"
+                    size="icon"
                     disabled={duplicating || saving}
                     onClick={handleDuplicateOrder}
-                    className="rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
-                    title="Duplicar esta Ordem de Serviço gerando nova numeração"
+                    className="h-10 w-10 p-0 rounded-2xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
+                    title="DUPLICAR OS"
+                    aria-label="DUPLICAR OS"
                   >
                     {duplicating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
                     ) : (
-                      <Copy className="h-3.5 w-3.5 text-[#5B8C51]" />
+                      <Copy className="h-4 w-4 text-[#5B8C51]" />
                     )}
-                    DUPLICAR OS
                   </Button>
                 )}
 
