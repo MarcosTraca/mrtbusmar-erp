@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import {
   Save,
@@ -23,11 +23,19 @@ import {
   ArrowRightLeft,
   RefreshCw,
   Layers,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Search,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -78,6 +86,7 @@ import {
   calculateInstallmentDayOffsets,
   calculateDueDatePreviews,
 } from '@/services/paymentMethods'
+import { getProductionTypes, ProductionTypeModel } from '@/services/productionTypes'
 import { getSellers, SellerModel } from '@/services/sellers'
 import {
   INVOICE_TYPES,
@@ -92,7 +101,12 @@ import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
 import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
 import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
-import { formatCurrencyBRL, parseCurrencyInput, formatCurrencyValue } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  parseCurrencyInput,
+  formatCurrencyValue,
+  formatZeroPad,
+} from '@/lib/formatters'
 import { createNotification } from '@/services/notifications'
 import {
   getManagersAndAdminsList,
@@ -187,6 +201,7 @@ export function OrdemServicoForm() {
   const [availableItems, setAvailableItems] = useState<ItemModel[]>([])
   const [commercialStatusesList, setCommercialStatusesList] = useState<CommercialStatusModel[]>([])
   const [paymentMethodsList, setPaymentMethodsList] = useState<PaymentMethodModel[]>([])
+  const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
   const [sellersList, setSellersList] = useState<SellerModel[]>([])
   const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
 
@@ -288,11 +303,12 @@ export function OrdemServicoForm() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [cls, its, sts, pms, sls, admins, transps] = await Promise.all([
+        const [cls, its, sts, pms, pts, sls, admins, transps] = await Promise.all([
           getClients(),
           getItems(),
           getCommercialStatuses(),
           getPaymentMethods(),
+          getProductionTypes(),
           getSellers(),
           getManagersAndAdminsList(),
           getTransportadoras(),
@@ -301,6 +317,7 @@ export function OrdemServicoForm() {
         setAvailableItems(its)
         setCommercialStatusesList(sts)
         setPaymentMethodsList(pms)
+        setProductionTypesList(pts)
         setSellersList(sls)
         setManagersAndAdminsList(admins)
         setTransportadorasList(transps)
