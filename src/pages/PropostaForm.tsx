@@ -2609,9 +2609,19 @@ export default function PropostaForm() {
       // Regra de negócio: Liberação de faturamento/crédito só por financeiro ou administrador.
       // Sem liberação ("Faturamento Liberado" ou regra automática Aprovada + À Vista), não pode gerar Ordem de Serviço com aviso amigável.
       if (isApprovedStatus && !currentRefOrder) {
-        const isBillingAuthorized =
+        const clientData = selectedClient || clients.find((c) => c.id === clientId)
+
+        const isCreditLimitAuthorized =
+          authorizationStatus === 'Liberado por Limite de Crédito' ||
+          authorizationStatus === 'Crédito Aprovado' ||
+          effectiveAuthStatus === 'Liberado por Limite de Crédito' ||
           effectiveAuthStatus === 'Faturamento Liberado' ||
-          (isApprovedStatus && isPaymentTermCash(paymentTerm))
+          (((clientData?.credit_status as string) === 'approved' ||
+            clientData?.credit_status === 'liberado_limite') &&
+            !clientData?.has_overdue_debts)
+
+        const isBillingAuthorized =
+          isCreditLimitAuthorized || (isApprovedStatus && isPaymentTermCash(paymentTerm))
 
         if (!isBillingAuthorized) {
           toast({
@@ -2685,6 +2695,14 @@ export default function PropostaForm() {
           currentRefOrder = osCreated.number || formattedOsNum
           setRefOrderNumber(currentRefOrder)
           generatedOrderInfo = currentRefOrder
+
+          // Toast específico se gerou por limite de crédito
+          if (isCreditLimitAuthorized && !isPaymentTermCash(paymentTerm)) {
+            toast({
+              title: 'ORDEM DE SERVIÇO GERADA AUTOMATICAMENTE',
+              description: `Proposta aprovada com crédito liberado. OS nº ${formattedOsNum} criada e vinculada com sucesso.`,
+            })
+          }
 
           // Geração automática de Contas a Receber no Financeiro
           try {

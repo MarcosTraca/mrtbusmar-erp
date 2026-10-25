@@ -2635,10 +2635,30 @@ export function OrdemServicoForm() {
                             serviceValues: {},
                             serviceQuantities: {},
                           }
-                          const itemServices = Object.keys(comp.serviceValues || {}).filter(
-                            (sName) =>
-                              Number(comp.serviceValues?.[sName]) > 0 ||
-                              (comp.serviceQuantities?.[sName] ?? 0) > 0,
+                          const resolveServiceName = (keyOrId: string): string => {
+                            const found = productionTypesList.find(
+                              (pt) =>
+                                pt.id === keyOrId ||
+                                pt.name?.toUpperCase() === keyOrId.toUpperCase(),
+                            )
+                            return (found?.name || keyOrId).toUpperCase().trim()
+                          }
+
+                          const descServices = (item.description || '')
+                            .split(';')
+                            .map((s) => s.trim().toUpperCase())
+                            .filter(Boolean)
+
+                          const compServices = Object.keys(comp.serviceValues || {})
+                            .filter(
+                              (sKey) =>
+                                Number(comp.serviceValues?.[sKey]) > 0 ||
+                                Number(comp.serviceQuantities?.[sKey]) > 0,
+                            )
+                            .map((sKey) => resolveServiceName(sKey))
+
+                          const itemServices = Array.from(
+                            new Set([...descServices, ...compServices]),
                           )
 
                           const svcVals = comp.serviceValues || {}
