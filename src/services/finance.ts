@@ -798,19 +798,27 @@ export interface GenerateReceivablesFromOrderOptions {
   responsibleName?: string
 }
 
+export interface OrderReceivablesSummary {
+  orderId?: string
+  orderNumber?: string
+  totalInstallments: number
+  totalAmount: number
+  paidCount: number
+  paidTotal: number
+  openCount: number
+  openTotal: number
+  overdueCount: number
+  overdueTotal: number
+  status: 'liquidado' | 'parcial' | 'aberto' | 'vencido' | 'sem_contas'
+  entries: FinanceEntryModel[]
+}
+
 /**
- * Gera automaticamente e com idempotência os títulos de Contas a Receber
- * no Financeiro a partir de uma Ordem de Serviço (ou Proposta convertida em OS).
- *
- * - Respeita a Condição de Pagamento: à vista = 1 título; parcelado = N títulos.
- * - Idempotente: se já existirem títulos para a mesma service_order (ou mesmo order_number),
- *   não duplica ao re-salvar.
- * - Vincula client, type: 'receivable', order_number, service_order, payment_method,
- *   installment_number e total_installments.
+ * Auxiliar interno: calcula as entradas ideais esperadas para a OS
  */
-export async function generateReceivablesFromServiceOrder(
+async function buildExpectedReceivablesForOrder(
   options: GenerateReceivablesFromOrderOptions,
-): Promise<{ createdCount: number; existingCount: number; entries: FinanceEntryModel[] }> {
+): Promise<{ expectedEntries: Partial<FinanceEntryModel>[]; matchedPaymentMethodId?: string }> {
   const {
     orderId,
     orderNumber,
@@ -823,42 +831,6 @@ export async function generateReceivablesFromServiceOrder(
     responsibleName,
   } = options
 
-  if (!orderNumber || !clientId || !total || total <= 0) {
-    return { createdCount: 0, existingCount: 0, entries: [] }
-  }
-
-  // 1. Verificação de idempotência: busca títulos já existentes vinculados a esta OS
-  const cleanNum = orderNumber.replace(/'/g, "''").trim()
-  const filterParts = [`type = 'receivable'`, `client = '${clientId}'`]
-
-  if (orderId) {
-    filterParts.push(`(service_order = '${orderId}' || order_number = '${cleanNum}')`)
-  } else {
-    filterParts.push(`order_number = '${cleanNum}'`)
-  }
-
-  const existing = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
-    filter: filterParts.join(' && '),
-    sort: 'installment_number,due_date',
-  })
-
-  if (existing.length > 0) {
-    // Se a OS tiver um ID agora mas os registros antigos estavam só com order_number, vincula o service_order
-    if (orderId) {
-      for (const ent of existing) {
-        if (!ent.service_order) {
-          try {
-            await pb.collection('finance_entries').update(ent.id, { service_order: orderId })
-          } catch {
-            /* ignore */
-          }
-        }
-      }
-    }
-    return { createdCount: 0, existingCount: existing.length, entries: existing }
-  }
-
-  // 2. Localiza método de pagamento cadastrado para vincular relation se houver
   let matchedPaymentMethodId: string | undefined = undefined
   let paymentMethodsList: PaymentMethodModel[] = []
   try {
@@ -879,7 +851,6 @@ export async function generateReceivablesFromServiceOrder(
     console.warn('Erro ao carregar métodos de pagamento para título financeiro:', err)
   }
 
-  // 3. Normaliza parcelas
   let parsedInstallments: any[] = []
   if (Array.isArray(installmentsData)) {
     parsedInstallments = installmentsData
@@ -898,7 +869,6 @@ export async function generateReceivablesFromServiceOrder(
   const entriesToCreate: Partial<FinanceEntryModel>[] = []
 
   if (parsedInstallments.length > 1) {
-    // Caso parcelado com dados já calculados de parcelas
     const totalInst = parsedInstallments.length
     parsedInstallments.forEach((inst, index) => {
       const instNum = index + 1
@@ -926,7 +896,6 @@ export async function generateReceivablesFromServiceOrder(
       })
     })
   } else if (parsedInstallments.length === 1) {
-    // Parcela única explícita
     const inst = parsedInstallments[0]
     const rawDue = inst.dueDate || inst.vencimento
     const dueDateIso = rawDue ? new Date(rawDue).toISOString() : baseDateIso
@@ -948,7 +917,6 @@ export async function generateReceivablesFromServiceOrder(
       created_by_name: responsibleName || 'Sistema / Comercial',
     })
   } else {
-    // Sem parcelas gravadas explicitamente: verifica a condição de pagamento
     let isSinglePayment = true
     let installmentsCount = 1
     let dayOffsets = [0]
@@ -962,7 +930,6 @@ export async function generateReceivablesFromServiceOrder(
       }
     }
 
-    // Verifica se a condição à vista possui a flag "permite_dividir" ativa (sinal + restante na retirada)
     const matchedMethodObj = matchedPaymentMethodId
       ? paymentMethodsList.find((p) => p.id === matchedPaymentMethodId)
       : undefined
@@ -975,7 +942,6 @@ export async function generateReceivablesFromServiceOrder(
         matchedMethodObj,
       )
 
-      // 1. Título do Sinal (no ato / data da emissão)
       entriesToCreate.push({
         type: 'receivable',
         client: clientId,
@@ -992,7 +958,6 @@ export async function generateReceivablesFromServiceOrder(
         created_by_name: responsibleName || 'Sistema / Comercial',
       })
 
-      // 2. Título do Restante (na retirada/entrega do serviço)
       entriesToCreate.push({
         type: 'receivable',
         client: clientId,
@@ -1054,20 +1019,331 @@ export async function generateReceivablesFromServiceOrder(
     }
   }
 
-  // 4. Criação dos títulos via createFinanceEntry
-  const createdList: FinanceEntryModel[] = []
-  for (const entryPayload of entriesToCreate) {
-    try {
-      const created = await createFinanceEntry(entryPayload)
-      createdList.push(created)
-    } catch (createErr) {
-      console.error('Erro ao gerar parcela de Contas a Receber para OS:', createErr)
+  return { expectedEntries: entriesToCreate, matchedPaymentMethodId }
+}
+
+/**
+ * Busca títulos vinculados a uma OS por ID e/ou Número
+ */
+export async function getReceivablesByServiceOrder(
+  orderId?: string,
+  orderNumber?: string,
+): Promise<FinanceEntryModel[]> {
+  const filterParts: string[] = [`type = 'receivable'`]
+  const orClauses: string[] = []
+
+  if (orderId && orderId.trim()) {
+    orClauses.push(`service_order = '${orderId.replace(/'/g, "''").trim()}'`)
+  }
+  if (orderNumber && orderNumber.trim()) {
+    orClauses.push(`order_number = '${orderNumber.replace(/'/g, "''").trim()}'`)
+  }
+
+  if (orClauses.length === 0) return []
+  filterParts.push(`(${orClauses.join(' || ')})`)
+
+  try {
+    const list = await pb.collection('finance_entries').getFullList<FinanceEntryModel>({
+      filter: filterParts.join(' && '),
+      sort: 'installment_number,due_date',
+      expand: 'client,payment_method',
+    })
+    return list.map((r) => ({
+      ...r,
+      status: deriveFinanceStatus(r),
+      attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
+    }))
+  } catch (err) {
+    console.error('Erro ao buscar títulos da OS:', err)
+    return []
+  }
+}
+
+/**
+ * Retorna o resumo financeiro consolidado de uma OS (quantas parcelas, total, pago/aberto/vencido)
+ */
+export async function getOrderReceivablesSummary(
+  orderId?: string,
+  orderNumber?: string,
+): Promise<OrderReceivablesSummary> {
+  const entries = await getReceivablesByServiceOrder(orderId, orderNumber)
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  let totalAmount = 0
+  let paidTotal = 0
+  let paidCount = 0
+  let openTotal = 0
+  let openCount = 0
+  let overdueTotal = 0
+  let overdueCount = 0
+
+  for (const ent of entries) {
+    const amt = Number(ent.amount) || 0
+    totalAmount += amt
+    const isPaid = Boolean(ent.paid_at)
+    const due = ent.due_date ? new Date(ent.due_date) : null
+    if (due) due.setHours(0, 0, 0, 0)
+    const isOverdue = !isPaid && due ? due.getTime() < today.getTime() : false
+
+    if (isPaid) {
+      paidTotal += amt
+      paidCount += 1
+    } else if (isOverdue) {
+      overdueTotal += amt
+      overdueCount += 1
+      openTotal += amt
+      openCount += 1
+    } else {
+      openTotal += amt
+      openCount += 1
+    }
+  }
+
+  let status: OrderReceivablesSummary['status'] = 'sem_contas'
+  if (entries.length > 0) {
+    if (paidCount === entries.length && entries.length > 0) {
+      status = 'liquidado'
+    } else if (paidCount > 0) {
+      status = 'parcial'
+    } else if (overdueCount > 0) {
+      status = 'vencido'
+    } else {
+      status = 'aberto'
     }
   }
 
   return {
-    createdCount: createdList.length,
-    existingCount: 0,
-    entries: createdList,
+    orderId,
+    orderNumber,
+    totalInstallments: entries.length,
+    totalAmount,
+    paidCount,
+    paidTotal,
+    openCount,
+    openTotal,
+    overdueCount,
+    overdueTotal,
+    status,
+    entries,
+  }
+}
+
+/**
+ * Sincroniza e garante idempotência completa dos títulos de Contas a Receber da OS.
+ * - Se não existirem títulos, cria todos.
+ * - Se existirem títulos:
+ *    * Atualiza service_order caso esteja ausente.
+ *    * Preserva parcelas já quitadas (não sobrescreve paid_at/status).
+ *    * Atualiza valor e vencimento das parcelas em aberto se a parcela mudou.
+ *    * Se a contagem de parcelas mudou, remove parcelas em aberto excedentes e cria novas se faltarem.
+ * - Recalcula débitos do cliente associado.
+ */
+export async function syncReceivablesFromServiceOrder(
+  options: GenerateReceivablesFromOrderOptions,
+): Promise<{
+  createdCount: number
+  updatedCount: number
+  deletedCount: number
+  existingCount: number
+  entries: FinanceEntryModel[]
+}> {
+  const { orderId, orderNumber, client: clientId, total } = options
+
+  if (!orderNumber || !clientId || !total || total <= 0) {
+    return { createdCount: 0, updatedCount: 0, deletedCount: 0, existingCount: 0, entries: [] }
+  }
+
+  // 1. Busca títulos existentes
+  const existing = await getReceivablesByServiceOrder(orderId, orderNumber)
+
+  // 2. Calcula as parcelas ideais esperadas
+  const { expectedEntries } = await buildExpectedReceivablesForOrder(options)
+
+  if (existing.length === 0) {
+    // Cria tudo
+    const createdList: FinanceEntryModel[] = []
+    for (const exp of expectedEntries) {
+      try {
+        const created = await createFinanceEntry(exp)
+        createdList.push(created)
+      } catch (err) {
+        console.error('Erro ao criar título da OS:', err)
+      }
+    }
+    return {
+      createdCount: createdList.length,
+      updatedCount: 0,
+      deletedCount: 0,
+      existingCount: 0,
+      entries: createdList,
+    }
+  }
+
+  // 3. Sincronização inteligente com idempotência
+  let updatedCount = 0
+  let createdCount = 0
+  let deletedCount = 0
+
+  const maxCount = Math.max(existing.length, expectedEntries.length)
+  const remainingEntries: FinanceEntryModel[] = []
+
+  for (let i = 0; i < maxCount; i++) {
+    const currExisting = existing[i]
+    const currExpected = expectedEntries[i]
+
+    if (currExisting && currExpected) {
+      // Já existe uma parcela correspondente no mesmo índice
+      const isPaid = Boolean(currExisting.paid_at)
+      const patchPayload: Partial<FinanceEntryModel> = {}
+
+      if (orderId && !currExisting.service_order) {
+        patchPayload.service_order = orderId
+      }
+      if (currExisting.order_number !== orderNumber) {
+        patchPayload.order_number = orderNumber
+      }
+      if (currExisting.client !== clientId) {
+        patchPayload.client = clientId
+      }
+      if (
+        currExpected.payment_method &&
+        currExisting.payment_method !== currExpected.payment_method
+      ) {
+        patchPayload.payment_method = currExpected.payment_method
+      }
+      if (currExisting.total_installments !== expectedEntries.length) {
+        patchPayload.total_installments = expectedEntries.length
+      }
+
+      // Se NÃO estiver pago, sincroniza valor e vencimento caso divergentes
+      if (!isPaid) {
+        const expectedAmt = Number(currExpected.amount) || 0
+        const currentAmt = Number(currExisting.amount) || 0
+        if (Math.abs(expectedAmt - currentAmt) > 0.009) {
+          patchPayload.amount = expectedAmt
+        }
+
+        if (currExpected.due_date) {
+          const expDue = new Date(currExpected.due_date).toISOString().slice(0, 10)
+          const curDue = currExisting.due_date
+            ? new Date(currExisting.due_date).toISOString().slice(0, 10)
+            : ''
+          if (expDue !== curDue) {
+            patchPayload.due_date = currExpected.due_date
+          }
+        }
+
+        if (currExpected.description && currExisting.description !== currExpected.description) {
+          patchPayload.description = currExpected.description
+        }
+      }
+
+      if (Object.keys(patchPayload).length > 0) {
+        try {
+          const updated = await updateFinanceEntry(currExisting.id, patchPayload)
+          remainingEntries.push(updated)
+          updatedCount++
+        } catch {
+          remainingEntries.push(currExisting)
+        }
+      } else {
+        remainingEntries.push(currExisting)
+      }
+    } else if (!currExisting && currExpected) {
+      // Nova parcela adicionada (ex.: prazo mudou de 2x para 3x)
+      try {
+        const created = await createFinanceEntry(currExpected)
+        remainingEntries.push(created)
+        createdCount++
+      } catch (err) {
+        console.error('Erro ao adicionar parcela faltante da OS:', err)
+      }
+    } else if (currExisting && !currExpected) {
+      // Parcela excedente (ex.: reduziu de 3x para 2x). Se não estiver paga, remove para manter coerência
+      const isPaid = Boolean(currExisting.paid_at)
+      if (!isPaid) {
+        try {
+          await pb.collection('finance_entries').delete(currExisting.id)
+          deletedCount++
+        } catch {
+          remainingEntries.push(currExisting)
+        }
+      } else {
+        remainingEntries.push(currExisting)
+      }
+    }
+  }
+
+  if (clientId) {
+    await syncClientOverdueDebts(clientId)
+  }
+
+  return {
+    createdCount,
+    updatedCount,
+    deletedCount,
+    existingCount: existing.length,
+    entries: remainingEntries,
+  }
+}
+
+/**
+ * Remove/cancela as contas a receber vinculadas a uma OS cancelada ou excluída.
+ * Se houver parcelas já quitadas, mantém para histórico de caixa e remove apenas as em aberto.
+ */
+export async function cancelReceivablesFromServiceOrder(
+  orderId?: string,
+  orderNumber?: string,
+): Promise<{ deletedCount: number; keptPaidCount: number }> {
+  const existing = await getReceivablesByServiceOrder(orderId, orderNumber)
+  let deletedCount = 0
+  let keptPaidCount = 0
+  let clientId: string | undefined = undefined
+
+  for (const ent of existing) {
+    clientId = ent.client || clientId
+    if (ent.paid_at) {
+      keptPaidCount++
+      // Marca na nota que a OS de origem foi cancelada
+      try {
+        const currentNotes = ent.notes || ''
+        if (!currentNotes.includes('(OS CANCELADA)')) {
+          await pb.collection('finance_entries').update(ent.id, {
+            notes: `${currentNotes} · [OS CANCELADA]`.trim(),
+          })
+        }
+      } catch {
+        /* ignore */
+      }
+    } else {
+      try {
+        await pb.collection('finance_entries').delete(ent.id)
+        deletedCount++
+      } catch (err) {
+        console.error('Erro ao remover conta em aberto da OS cancelada:', err)
+      }
+    }
+  }
+
+  if (clientId) {
+    await syncClientOverdueDebts(clientId)
+  }
+
+  return { deletedCount, keptPaidCount }
+}
+
+/**
+ * Wrapper de compatibilidade com a função anterior
+ */
+export async function generateReceivablesFromServiceOrder(
+  options: GenerateReceivablesFromOrderOptions,
+): Promise<{ createdCount: number; existingCount: number; entries: FinanceEntryModel[] }> {
+  const res = await syncReceivablesFromServiceOrder(options)
+  return {
+    createdCount: res.createdCount,
+    existingCount: res.existingCount,
+    entries: res.entries,
   }
 }

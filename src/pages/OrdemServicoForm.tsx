@@ -71,7 +71,12 @@ import {
   formatOrderOfficialNumber,
   downloadOrderAttachment,
 } from '@/services/serviceOrders'
-import { generateReceivablesFromServiceOrder } from '@/services/finance'
+import {
+  syncReceivablesFromServiceOrder,
+  cancelReceivablesFromServiceOrder,
+  getOrderReceivablesSummary,
+  OrderReceivablesSummary,
+} from '@/services/finance'
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
 import {
@@ -207,6 +212,10 @@ export function OrdemServicoForm() {
 
   // Registro carregado da OS
   const [orderRecord, setOrderRecord] = useState<ServiceOrderModel | null>(null)
+
+  // Resumo financeiro vinculado (Contas a Receber da OS)
+  const [receivablesSummary, setReceivablesSummary] = useState<OrderReceivablesSummary | null>(null)
+  const [loadingReceivablesSummary, setLoadingReceivablesSummary] = useState(false)
 
   // Campos do formulário
   const [officialNumber, setOfficialNumber] = useState<string>('OS-NOVA')
@@ -737,6 +746,12 @@ export function OrdemServicoForm() {
 
         // Carrega histórico da OS
         loadHistory(id!)
+
+        // Carrega resumo financeiro da OS
+        loadReceivablesSummary(
+          id!,
+          formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year),
+        )
       } catch (err: any) {
         console.error('Erro ao buscar OS:', err)
         toast({
@@ -752,6 +767,20 @@ export function OrdemServicoForm() {
 
     loadOrder()
   }, [id, isEditing, navigate])
+
+  // Função auxiliar para carregar resumo de contas a receber da OS
+  const loadReceivablesSummary = async (orderId?: string, orderNum?: string) => {
+    if (!orderId && !orderNum) return
+    setLoadingReceivablesSummary(true)
+    try {
+      const summary = await getOrderReceivablesSummary(orderId, orderNum)
+      setReceivablesSummary(summary)
+    } catch (err) {
+      console.warn('Erro ao carregar resumo de contas da OS:', err)
+    } finally {
+      setLoadingReceivablesSummary(false)
+    }
+  }
 
   // Função auxiliar para carregar histórico da OS
   const loadHistory = async (orderId: string) => {
@@ -1269,6 +1298,19 @@ export function OrdemServicoForm() {
         setStatus('cancelada')
         setCommercialStatus('Cancelada')
 
+        // Cancelamento / remoção das parcelas em aberto no Contas a Receber
+        try {
+          const cancelRes = await cancelReceivablesFromServiceOrder(id, officialNumber)
+          if (cancelRes.deletedCount > 0) {
+            console.log(
+              `Canceladas ${cancelRes.deletedCount} parcela(s) em aberto da OS no Financeiro.`,
+            )
+          }
+          loadReceivablesSummary(id, officialNumber)
+        } catch (cFinErr) {
+          console.warn('Erro ao cancelar contas a receber da OS cancelada:', cFinErr)
+        }
+
         // Registra histórico de cancelamento
         try {
           await recordOrderHistory({
@@ -1606,9 +1648,36 @@ export function OrdemServicoForm() {
           })
         }
 
+        // Sincronização idempotente de Contas a Receber no Financeiro para a OS atualizada
+        const officialNum = formatOrderOfficialNumber(
+          saved.number,
+          saved.order_seq,
+          saved.order_year,
+        )
+        try {
+          if (status === 'cancelada' || commercialStatus === 'Cancelada') {
+            await cancelReceivablesFromServiceOrder(saved.id, officialNum)
+          } else {
+            await syncReceivablesFromServiceOrder({
+              orderId: saved.id,
+              orderNumber: officialNum,
+              client: clientId,
+              total: totalAmount,
+              paymentTerm: paymentTerm.trim(),
+              installmentsData: installments,
+              refProposalNumber: refProposalNumber.trim() || undefined,
+              issueDate: issueDate || new Date().toISOString(),
+              responsibleName: user?.name || user?.email || 'Comercial',
+            })
+          }
+          loadReceivablesSummary(saved.id, officialNum)
+        } catch (finSyncErr) {
+          console.warn('Erro ao sincronizar Contas a Receber da OS:', finSyncErr)
+        }
+
         const successDesc = syncedPropInfo
           ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
-          : `${formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year)} salva com sucesso.`
+          : `${officialNum} salva com sucesso.`
 
         toast({
           title: 'Ordem de Serviço atualizada',
@@ -1699,19 +1768,26 @@ export function OrdemServicoForm() {
           }
         }
 
-        // Geração automática de Contas a Receber no Financeiro para a nova OS
+        // Sincronização idempotente de Contas a Receber no Financeiro para a nova OS
+        const newOfficialNum = formatOrderOfficialNumber(
+          saved.number,
+          saved.order_seq,
+          saved.order_year,
+        )
         try {
-          await generateReceivablesFromServiceOrder({
-            orderId: saved.id,
-            orderNumber: formatOrderOfficialNumber(saved.number, saved.order_seq, saved.order_year),
-            client: clientId,
-            total: totalAmount,
-            paymentTerm: paymentTerm.trim(),
-            installmentsData: installments,
-            refProposalNumber: refProposalNumber.trim() || undefined,
-            issueDate: issueDate || new Date().toISOString(),
-            responsibleName: user?.name || user?.email || 'Comercial',
-          })
+          if (status !== 'cancelada' && commercialStatus !== 'Cancelada') {
+            await syncReceivablesFromServiceOrder({
+              orderId: saved.id,
+              orderNumber: newOfficialNum,
+              client: clientId,
+              total: totalAmount,
+              paymentTerm: paymentTerm.trim(),
+              installmentsData: installments,
+              refProposalNumber: refProposalNumber.trim() || undefined,
+              issueDate: issueDate || new Date().toISOString(),
+              responsibleName: user?.name || user?.email || 'Comercial',
+            })
+          }
         } catch (finErr) {
           console.warn('Erro ao gerar Contas a Receber da nova OS:', finErr)
         }
@@ -1741,6 +1817,13 @@ export function OrdemServicoForm() {
     if (!id) return
     setDeleting(true)
     try {
+      // Remove contas a receber pendentes vinculadas a esta OS antes de deletar
+      try {
+        await cancelReceivablesFromServiceOrder(id, officialNumber)
+      } catch (finDelErr) {
+        console.warn('Erro ao remover contas a receber da OS excluída:', finDelErr)
+      }
+
       await deleteServiceOrder(id)
       toast({
         title: 'Ordem de Serviço excluída',
