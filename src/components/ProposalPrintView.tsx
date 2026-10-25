@@ -413,11 +413,13 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             )}
             <div className="text-[10px] text-gray-700 leading-tight">
               <strong className="text-gray-900">Transporte / Frete:</strong>{' '}
-              {proposal.frete === 'CIF'
-                ? 'CIF — Por conta da contratada'
-                : proposal.frete === 'TERCEIRIZADO'
-                  ? 'TERCEIRIZADO'
-                  : 'FOB — Por conta do contratante (cliente)'}
+              {proposal.frete === 'SEM FRETE'
+                ? 'SEM FRETE — RETIRA NO BALCÃO'
+                : proposal.frete === 'CIF'
+                  ? 'CIF — POR CONTA DA CONTRATADA'
+                  : proposal.frete === 'TERCEIRIZADO'
+                    ? 'TERCEIRIZADO — VIA PARCEIRO'
+                    : 'FOB — POR CONTA DO CONTRATANTE (CLIENTE)'}
               {proposal.frete === 'TERCEIRIZADO' && (
                 <div className="text-[9.5px] text-gray-600 mt-0.5 space-y-0.5">
                   {proposal.frete_tipo_terceirizado && (

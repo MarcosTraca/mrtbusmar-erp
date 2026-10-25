@@ -350,7 +350,7 @@ export default function PropostaForm() {
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [invoiceType, setInvoiceType] = useState('')
   const [invoiceNotes, setInvoiceNotes] = useState('')
-  const [frete, setFrete] = useState<'FOB' | 'CIF' | 'TERCEIRIZADO' | string>('FOB')
+  const [frete, setFrete] = useState<'FOB' | 'CIF' | 'TERCEIRIZADO' | 'SEM FRETE' | string>('FOB')
   const [freteTipoTerceirizado, setFreteTipoTerceirizado] = useState<
     'Lalamove' | 'Uber carro' | 'Uber moto' | 'Outros' | string
   >('Lalamove')
@@ -4463,12 +4463,12 @@ export default function PropostaForm() {
                       </div>
                     </div>
 
-                    {/* Campo Transporte / Frete (FOB, CIF, TERCEIRIZADO) */}
+                    {/* Campo Transporte / Frete (FOB, CIF, TERCEIRIZADO, SEM FRETE) */}
                     <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
                       <Label className="text-xs font-semibold text-[#22301E] block">
                         Transporte / Frete *
                       </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <label
                           className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                             frete === 'FOB'
@@ -4539,6 +4539,32 @@ export default function PropostaForm() {
                             <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
                             <p className="text-xs text-[#556350]">
                               Transporte via parceiro / aplicativo terceirizado
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'SEM FRETE'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="SEM FRETE"
+                            checked={frete === 'SEM FRETE'}
+                            onChange={() => {
+                              setFrete('SEM FRETE')
+                              setValorTransporte(0)
+                            }}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E]">SEM FRETE</span>
+                            <p className="text-xs text-[#556350]">
+                              Retira no balcão / sem custo de frete
                             </p>
                           </div>
                         </label>

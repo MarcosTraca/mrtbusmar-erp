@@ -2079,7 +2079,7 @@ export function OrdemServicoForm() {
                 <Label className="text-xs font-semibold text-[#22301E] block">
                   Transporte / Frete *
                 </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <label
                     className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
                       frete === 'SEM FRETE'
@@ -2144,6 +2144,29 @@ export function OrdemServicoForm() {
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-[#22301E]">CIF</span>
                       <p className="text-xs text-[#556350]">Transporte por conta da contratada</p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                      frete === 'TERCEIRIZADO'
+                        ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                        : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="frete"
+                      value="TERCEIRIZADO"
+                      checked={frete === 'TERCEIRIZADO'}
+                      onChange={() => setFrete('TERCEIRIZADO')}
+                      className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
+                      <p className="text-xs text-[#556350]">
+                        Transporte via parceiro / aplicativo terceirizado
+                      </p>
                     </div>
                   </label>
                 </div>
