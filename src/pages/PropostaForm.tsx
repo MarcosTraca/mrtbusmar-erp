@@ -4715,285 +4715,9 @@ export default function PropostaForm() {
                       </div>
                     </div>
 
-                    {/* Campo Transporte / Frete (FOB, CIF, TERCEIRIZADO, SEM FRETE) */}
+                    {/* SEÇÃO DADOS DO TRANSPORTE / FRETE (PEDIDO DE COLETA, TRANSPORTADORA, VOLUMES E MODALIDADE DE FRETE) */}
                     <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
-                      <Label className="text-xs font-semibold text-[#22301E] block">
-                        Transporte / Frete *
-                      </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'FOB'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="FOB"
-                            checked={frete === 'FOB'}
-                            onChange={() => setFrete('FOB')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                              FOB
-                              <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
-                                Padrão
-                              </span>
-                            </span>
-                            <p className="text-xs text-[#556350]">
-                              Transporte por conta do contratante (cliente)
-                            </p>
-                          </div>
-                        </label>
-
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'CIF'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="CIF"
-                            checked={frete === 'CIF'}
-                            onChange={() => setFrete('CIF')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E]">CIF</span>
-                            <p className="text-xs text-[#556350]">
-                              Transporte por conta da contratada
-                            </p>
-                          </div>
-                        </label>
-
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'TERCEIRIZADO'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="TERCEIRIZADO"
-                            checked={frete === 'TERCEIRIZADO'}
-                            onChange={() => setFrete('TERCEIRIZADO')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
-                            <p className="text-xs text-[#556350]">
-                              Transporte via parceiro / aplicativo terceirizado
-                            </p>
-                          </div>
-                        </label>
-
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'SEM FRETE'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="SEM FRETE"
-                            checked={frete === 'SEM FRETE'}
-                            onChange={() => {
-                              setFrete('SEM FRETE')
-                              setValorTransporte(0)
-                            }}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E]">SEM FRETE</span>
-                            <p className="text-xs text-[#556350]">
-                              Retira no balcão / sem custo de frete
-                            </p>
-                          </div>
-                        </label>
-                      </div>
-
-                      {/* Detalhes do Frete Terceirizado quando selecionado */}
-                      {frete === 'TERCEIRIZADO' && (
-                        <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3 animate-fade-in">
-                          <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
-                            <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                              Dados do Transporte Terceirizado
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setQuickTransportadoraModalOpen(true)}
-                                className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1"
-                                title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
-                              >
-                                <Plus className="h-3 w-3" />
-                                Cadastro Rápido
-                              </Button>
-                              <span className="text-[10px] text-[#6E7A68]">
-                                Campos preenchidos sairão na impressão
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
-                          {transportadorasList.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-white/70 p-2 rounded-xl border border-[#E3EDE0]">
-                              <span className="font-semibold text-[#22301E]">
-                                Preencher com transportadora cadastrada:
-                              </span>
-                              <select
-                                className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51]"
-                                defaultValue=""
-                                onChange={(e) => {
-                                  const chosen = transportadorasList.find(
-                                    (t) => t.id === e.target.value,
-                                  )
-                                  if (chosen) {
-                                    setFreteTerceirizadoNome(chosen.nome)
-                                    setFreteTerceirizadoPlaca(chosen.placa)
-                                    setFreteTerceirizadoCpf(chosen.cpf)
-                                    if (chosen.telefone) {
-                                      setFreteTerceirizadoTelefone(chosen.telefone)
-                                    }
-                                    if (
-                                      freteTipoTerceirizado !== 'Transportadora' &&
-                                      freteTipoTerceirizado !== 'O Próprio'
-                                    ) {
-                                      setFreteTipoTerceirizado('Transportadora')
-                                    }
-                                    toast({
-                                      title: 'Transportadora aplicada',
-                                      description: `Dados de ${chosen.nome} preenchidos.`,
-                                    })
-                                  }
-                                  e.target.value = ''
-                                }}
-                              >
-                                <option value="">
-                                  Selecione uma transportadora para preencher...
-                                </option>
-                                {transportadorasList.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.nome} — Placa {t.placa} — CPF {t.cpf}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )}
-
-                          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                            <div className="space-y-1 sm:col-span-1">
-                              <Label className="text-xs font-semibold text-[#22301E]">
-                                Modalidade
-                              </Label>
-                              <Select
-                                value={freteTipoTerceirizado}
-                                onValueChange={setFreteTipoTerceirizado}
-                              >
-                                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                                  <SelectValue placeholder="Selecione..." />
-                                </SelectTrigger>
-                                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                  <SelectItem
-                                    value="Transportadora"
-                                    className="text-xs font-medium"
-                                  >
-                                    Transportadora
-                                  </SelectItem>
-                                  <SelectItem value="O Próprio" className="text-xs font-medium">
-                                    O Próprio
-                                  </SelectItem>
-                                  <SelectItem value="Lalamove" className="text-xs">
-                                    Lalamove
-                                  </SelectItem>
-                                  <SelectItem value="Uber carro" className="text-xs">
-                                    Uber carro
-                                  </SelectItem>
-                                  <SelectItem value="Uber moto" className="text-xs">
-                                    Uber moto
-                                  </SelectItem>
-                                  <SelectItem value="Outros" className="text-xs">
-                                    Outros
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-
-                            <div className="space-y-1 sm:col-span-1">
-                              <Label className="text-xs font-semibold text-[#22301E]">
-                                Transporte
-                              </Label>
-                              <Input
-                                type="text"
-                                placeholder="Nome"
-                                value={freteTerceirizadoNome}
-                                onChange={(e) => setFreteTerceirizadoNome(e.target.value)}
-                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                              />
-                            </div>
-
-                            <div className="space-y-1 sm:col-span-1">
-                              <Label className="text-xs font-semibold text-[#22301E]">
-                                Placa do Veículo
-                              </Label>
-                              <Input
-                                type="text"
-                                placeholder="ABC-1234 / ABC1D23"
-                                value={freteTerceirizadoPlaca}
-                                onChange={(e) =>
-                                  setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
-                                }
-                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
-                                maxLength={8}
-                              />
-                            </div>
-
-                            <div className="space-y-1 sm:col-span-1">
-                              <Label className="text-xs font-semibold text-[#22301E]">
-                                CPF do Motorista
-                              </Label>
-                              <Input
-                                type="text"
-                                placeholder="000.000.000-00"
-                                value={freteTerceirizadoCpf}
-                                onChange={(e) => setFreteTerceirizadoCpf(formatCpf(e.target.value))}
-                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                                maxLength={14}
-                              />
-                            </div>
-
-                            <div className="space-y-1 sm:col-span-1">
-                              <Label className="text-xs font-semibold text-[#22301E]">
-                                Telefone
-                              </Label>
-                              <Input
-                                type="text"
-                                placeholder="(00) 00000-0000"
-                                value={freteTerceirizadoTelefone}
-                                onChange={(e) =>
-                                  setFreteTerceirizadoTelefone(formatPhone(e.target.value))
-                                }
-                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                                maxLength={15}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* SEÇÃO TRANSPORTE / FRETE & PEDIDO DE COLETA & ITENS DE VOLUME */}
+                      {/* DADOS DO TRANSPORTE / PEDIDO DE COLETA & ITENS DE VOLUME */}
                       <TransporteVolumeSection
                         numeroColeta={numeroColeta}
                         onNumeroColetaChange={setNumeroColeta}
@@ -5028,6 +4752,287 @@ export default function PropostaForm() {
                         readOnly={effectiveReadOnly}
                         onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
                       />
+
+                      {/* TRANSPORTE / FRETE (INTEGRADO DENTRO DOS DADOS DO TRANSPORTE) */}
+                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+                        <Label className="text-xs font-bold text-[#22301E] block uppercase tracking-wider">
+                          Transporte / Frete *
+                        </Label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <label
+                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'FOB'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="frete"
+                              value="FOB"
+                              checked={frete === 'FOB'}
+                              onChange={() => setFrete('FOB')}
+                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                                FOB
+                                <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
+                                  Padrão
+                                </span>
+                              </span>
+                              <p className="text-xs text-[#556350]">
+                                Transporte por conta do contratante (cliente)
+                              </p>
+                            </div>
+                          </label>
+
+                          <label
+                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'CIF'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="frete"
+                              value="CIF"
+                              checked={frete === 'CIF'}
+                              onChange={() => setFrete('CIF')}
+                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-[#22301E]">CIF</span>
+                              <p className="text-xs text-[#556350]">
+                                Transporte por conta da contratada
+                              </p>
+                            </div>
+                          </label>
+
+                          <label
+                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'TERCEIRIZADO'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="frete"
+                              value="TERCEIRIZADO"
+                              checked={frete === 'TERCEIRIZADO'}
+                              onChange={() => setFrete('TERCEIRIZADO')}
+                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
+                              <p className="text-xs text-[#556350]">
+                                Transporte via parceiro / aplicativo terceirizado
+                              </p>
+                            </div>
+                          </label>
+
+                          <label
+                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'SEM FRETE'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="frete"
+                              value="SEM FRETE"
+                              checked={frete === 'SEM FRETE'}
+                              onChange={() => {
+                                setFrete('SEM FRETE')
+                                setValorTransporte(0)
+                              }}
+                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                            />
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-[#22301E]">SEM FRETE</span>
+                              <p className="text-xs text-[#556350]">
+                                Retira no balcão / sem custo de frete
+                              </p>
+                            </div>
+                          </label>
+                        </div>
+
+                        {/* Detalhes do Frete Terceirizado quando selecionado */}
+                        {frete === 'TERCEIRIZADO' && (
+                          <div className="p-3.5 rounded-2xl bg-white border border-[#DCE8D6] space-y-3 animate-fade-in">
+                            <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
+                              <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                                Dados do Transporte Terceirizado
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setQuickTransportadoraModalOpen(true)}
+                                  className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1"
+                                  title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                  Cadastro Rápido
+                                </Button>
+                                <span className="text-[10px] text-[#6E7A68]">
+                                  Campos preenchidos sairão na impressão
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
+                            {transportadorasList.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-[#F8FAF7] p-2 rounded-xl border border-[#E3EDE0]">
+                                <span className="font-semibold text-[#22301E]">
+                                  Preencher com transportadora cadastrada:
+                                </span>
+                                <select
+                                  className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51]"
+                                  defaultValue=""
+                                  onChange={(e) => {
+                                    const chosen = transportadorasList.find(
+                                      (t) => t.id === e.target.value,
+                                    )
+                                    if (chosen) {
+                                      setFreteTerceirizadoNome(chosen.nome)
+                                      setFreteTerceirizadoPlaca(chosen.placa)
+                                      setFreteTerceirizadoCpf(chosen.cpf)
+                                      if (chosen.telefone) {
+                                        setFreteTerceirizadoTelefone(chosen.telefone)
+                                      }
+                                      if (
+                                        freteTipoTerceirizado !== 'Transportadora' &&
+                                        freteTipoTerceirizado !== 'O Próprio'
+                                      ) {
+                                        setFreteTipoTerceirizado('Transportadora')
+                                      }
+                                      toast({
+                                        title: 'Transportadora aplicada',
+                                        description: `Dados de ${chosen.nome} preenchidos.`,
+                                      })
+                                    }
+                                    e.target.value = ''
+                                  }}
+                                >
+                                  <option value="">
+                                    Selecione uma transportadora para preencher...
+                                  </option>
+                                  {transportadorasList.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                      {t.nome} — Placa {t.placa} — CPF {t.cpf}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                              <div className="space-y-1 sm:col-span-1">
+                                <Label className="text-xs font-semibold text-[#22301E]">
+                                  Modalidade
+                                </Label>
+                                <Select
+                                  value={freteTipoTerceirizado}
+                                  onValueChange={setFreteTipoTerceirizado}
+                                >
+                                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
+                                    <SelectValue placeholder="Selecione..." />
+                                  </SelectTrigger>
+                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectItem
+                                      value="Transportadora"
+                                      className="text-xs font-medium"
+                                    >
+                                      Transportadora
+                                    </SelectItem>
+                                    <SelectItem value="O Próprio" className="text-xs font-medium">
+                                      O Próprio
+                                    </SelectItem>
+                                    <SelectItem value="Lalamove" className="text-xs">
+                                      Lalamove
+                                    </SelectItem>
+                                    <SelectItem value="Uber carro" className="text-xs">
+                                      Uber carro
+                                    </SelectItem>
+                                    <SelectItem value="Uber moto" className="text-xs">
+                                      Uber moto
+                                    </SelectItem>
+                                    <SelectItem value="Outros" className="text-xs">
+                                      Outros
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="space-y-1 sm:col-span-1">
+                                <Label className="text-xs font-semibold text-[#22301E]">
+                                  Transporte
+                                </Label>
+                                <Input
+                                  type="text"
+                                  placeholder="Nome"
+                                  value={freteTerceirizadoNome}
+                                  onChange={(e) => setFreteTerceirizadoNome(e.target.value)}
+                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                                />
+                              </div>
+
+                              <div className="space-y-1 sm:col-span-1">
+                                <Label className="text-xs font-semibold text-[#22301E]">
+                                  Placa do Veículo
+                                </Label>
+                                <Input
+                                  type="text"
+                                  placeholder="ABC-1234 / ABC1D23"
+                                  value={freteTerceirizadoPlaca}
+                                  onChange={(e) =>
+                                    setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
+                                  }
+                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                                  maxLength={8}
+                                />
+                              </div>
+
+                              <div className="space-y-1 sm:col-span-1">
+                                <Label className="text-xs font-semibold text-[#22301E]">
+                                  CPF do Motorista
+                                </Label>
+                                <Input
+                                  type="text"
+                                  placeholder="000.000.000-00"
+                                  value={freteTerceirizadoCpf}
+                                  onChange={(e) =>
+                                    setFreteTerceirizadoCpf(formatCpf(e.target.value))
+                                  }
+                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                                  maxLength={14}
+                                />
+                              </div>
+
+                              <div className="space-y-1 sm:col-span-1">
+                                <Label className="text-xs font-semibold text-[#22301E]">
+                                  Telefone
+                                </Label>
+                                <Input
+                                  type="text"
+                                  placeholder="(00) 00000-0000"
+                                  value={freteTerceirizadoTelefone}
+                                  onChange={(e) =>
+                                    setFreteTerceirizadoTelefone(formatPhone(e.target.value))
+                                  }
+                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+                                  maxLength={15}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}
