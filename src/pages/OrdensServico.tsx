@@ -836,19 +836,10 @@ export default function OrdensServico() {
                   >
                     {/* 1. Nº da OS */}
                     <td className="py-4 px-6">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                            {formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          {ord.service_type && (
-                            <span className="text-[10px] text-[#6E7A68] uppercase">
-                              • {ord.service_type.toUpperCase()}
-                            </span>
-                          )}
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                          {formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)}
+                        </span>
                       </div>
                     </td>
 
