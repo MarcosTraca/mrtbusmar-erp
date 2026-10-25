@@ -4531,44 +4531,29 @@ export default function PropostaForm() {
 
                         {/* Alerta contextual se o cliente estiver bloqueado por débito no Financeiro */}
                         {clientDebtSummary.hasDebts && (
-                          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                            <div className="flex items-start gap-2.5">
-                              <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-                              <div className="space-y-0.5">
-                                <p className="font-bold flex items-center gap-2">
-                                  <span>Cliente com débitos vencidos em aberto no Financeiro</span>
-                                  {authorizationStatus === 'Faturamento Liberado' && (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                      Liberado por senha nesta proposta
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="text-[11px] text-red-700 leading-tight">
-                                  Constam {clientDebtSummary.overdueCount} recebimento(s) vencido(s)
-                                  somando{' '}
-                                  <strong className="underline">
-                                    {formatCurrencyBRL(clientDebtSummary.overdueTotal)}
-                                  </strong>
-                                  .{' '}
-                                  {authorizationStatus === 'Faturamento Liberado'
-                                    ? 'Faturamento autorizado com credenciais de gerência/financeiro.'
-                                    : 'Não é permitido gerar OS antes da regularização ou liberação por senha.'}
-                                </p>
-                              </div>
+                          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5">
+                            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5">
+                              <p className="font-bold flex items-center gap-2">
+                                <span>Cliente com débitos vencidos em aberto no Financeiro</span>
+                                {authorizationStatus === 'Faturamento Liberado' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                    Liberado por senha nesta proposta
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[11px] text-red-700 leading-tight">
+                                Constam {clientDebtSummary.overdueCount} recebimento(s) vencido(s)
+                                somando{' '}
+                                <strong className="underline">
+                                  {formatCurrencyBRL(clientDebtSummary.overdueTotal)}
+                                </strong>
+                                .{' '}
+                                {authorizationStatus === 'Faturamento Liberado'
+                                  ? 'Faturamento autorizado com credenciais de gerência/financeiro.'
+                                  : 'Não é permitido gerar OS antes da regularização ou liberação por senha.'}
+                              </p>
                             </div>
-
-                            {/* Botão de liberação por senha também embutido diretamente no banner de alerta se ainda bloqueado */}
-                            {authorizationStatus !== 'Faturamento Liberado' && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={handleOpenPasswordReleaseModal}
-                                className="h-8 px-3 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-xs"
-                              >
-                                <KeyRound className="h-3.5 w-3.5" />
-                                <span>Liberar com senha</span>
-                              </Button>
-                            )}
                           </div>
                         )}
                       </div>
