@@ -139,62 +139,54 @@ const SERVICE_ORDER_STATUSES = [
   { value: 'cancelada', label: 'Cancelada' },
 ]
 
-function getProductionStatusStyle(status?: string): {
-  badgeClass: string
-  label: string
-  bg: string
-} {
+// Estilos dos seletores de status na Seção 1 (cores sólidas diretamente no SelectTrigger)
+function getProductionStatusSelectTriggerClass(status?: string): string {
   const s = (status || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
   switch (s) {
     case 'aberta':
-      return {
-        badgeClass: 'bg-[#2563EB] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#2563EB',
-        label: 'ABERTA',
-      }
+      return `${base} bg-[#1D4ED8] hover:bg-[#1E40AF]`
     case 'em_producao':
-      return {
-        badgeClass: 'bg-[#D97706] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#D97706',
-        label: 'EM PRODUÇÃO',
-      }
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
     case 'aguardando_material':
-      return {
-        badgeClass: 'bg-[#EA580C] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#EA580C',
-        label: 'AGUARDANDO MATERIAL',
-      }
+      return `${base} bg-[#EA580C] hover:bg-[#C2410C]`
     case 'pausada':
-      return {
-        badgeClass: 'bg-[#64748B] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#64748B',
-        label: 'PAUSADA',
-      }
+      return `${base} bg-[#475569] hover:bg-[#334155]`
     case 'pronta':
-      return {
-        badgeClass: 'bg-[#16A34A] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#16A34A',
-        label: 'PRONTA',
-      }
+      return `${base} bg-[#15803D] hover:bg-[#166534]`
     case 'entregue':
-      return {
-        badgeClass: 'bg-[#4F46E5] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#4F46E5',
-        label: 'ENTREGUE',
-      }
+      return `${base} bg-[#4338CA] hover:bg-[#3730A3]`
     case 'cancelada':
-      return {
-        badgeClass:
-          'bg-[#52525B] text-white border-transparent border-0 font-bold uppercase line-through',
-        bg: '#52525B',
-        label: 'CANCELADA',
-      }
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
     default:
-      return {
-        badgeClass: 'bg-[#64748B] text-white border-transparent border-0 font-bold uppercase',
-        bg: '#64748B',
-        label: s ? s.toUpperCase() : 'NÃO DEFINIDO',
-      }
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
+  }
+}
+
+function getCommercialStatusSelectTriggerClass(commercialStatus?: string): string {
+  const s = (commercialStatus || '').trim().toLowerCase()
+  const base =
+    'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
+  switch (s) {
+    case 'em digitação':
+    case 'em digitacao':
+      return `${base} bg-[#64748B] hover:bg-[#475569]`
+    case 'enviada':
+      return `${base} bg-[#2563EB] hover:bg-[#1D4ED8]`
+    case 'lida':
+      return `${base} bg-[#4F46E5] hover:bg-[#4338CA]`
+    case 'aprovada':
+      return `${base} bg-[#16A34A] hover:bg-[#15803D]`
+    case 'não aprovada':
+    case 'nao aprovada':
+      return `${base} bg-[#DC2626] hover:bg-[#B91C1C]`
+    case 'vencida':
+      return `${base} bg-[#D97706] hover:bg-[#B45309]`
+    case 'cancelada':
+      return `${base} bg-[#334155] hover:bg-[#1E293B]`
+    default:
+      return 'h-10 rounded-xl text-xs uppercase shadow-sm bg-[#F8FAF7] text-[#22301E] border border-[#DCE8D6] font-medium'
   }
 }
 
@@ -2660,28 +2652,13 @@ export function OrdemServicoForm() {
 
                 {/* Status de Produção da OS */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="order_status" className="text-xs font-semibold text-[#22301E]">
-                      STATUS DE PRODUÇÃO
-                    </Label>
-                    {(() => {
-                      const prodStyle = getProductionStatusStyle(status)
-                      const foundObj = SERVICE_ORDER_STATUSES.find((s) => s.value === status)
-                      const displayLabel = foundObj ? foundObj.label.toUpperCase() : prodStyle.label
-                      return (
-                        <span
-                          style={{ backgroundColor: prodStyle.bg, color: '#FFFFFF' }}
-                          className="inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border-0 border-transparent text-white shadow-2xs"
-                        >
-                          {displayLabel}
-                        </span>
-                      )
-                    })()}
-                  </div>
+                  <Label htmlFor="order_status" className="text-xs font-semibold text-[#22301E]">
+                    STATUS DE PRODUÇÃO
+                  </Label>
                   <Select value={status} onValueChange={setStatus}>
                     <SelectTrigger
                       id="order_status"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase"
+                      className={getProductionStatusSelectTriggerClass(status)}
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -2697,37 +2674,16 @@ export function OrdemServicoForm() {
 
                 {/* Status Comercial */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label
-                      htmlFor="commercial_status"
-                      className="text-xs font-semibold text-[#22301E]"
-                    >
-                      STATUS COMERCIAL
-                    </Label>
-                    {(() => {
-                      const commStyle = commercialStatus
-                        ? getCommercialStatusStyle(commercialStatus)
-                        : {
-                            bg: '#64748B',
-                            border: '#64748B',
-                            text: '#FFFFFF',
-                            badgeClass: 'bg-[#64748B] text-white font-bold',
-                          }
-                      const solidBg = commStyle.bg || '#64748B'
-                      return (
-                        <span
-                          style={{ backgroundColor: solidBg, color: '#FFFFFF' }}
-                          className="inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border-0 border-transparent text-white shadow-2xs"
-                        >
-                          {commercialStatus ? commercialStatus.toUpperCase() : 'NÃO DEFINIDO'}
-                        </span>
-                      )
-                    })()}
-                  </div>
+                  <Label
+                    htmlFor="commercial_status"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    STATUS COMERCIAL
+                  </Label>
                   <Select value={commercialStatus} onValueChange={setCommercialStatus}>
                     <SelectTrigger
                       id="commercial_status"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase"
+                      className={getCommercialStatusSelectTriggerClass(commercialStatus)}
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -3301,12 +3257,30 @@ export function OrdemServicoForm() {
 
                                 <td className="py-3 px-3 text-center">
                                   <div className="flex flex-col items-center justify-between gap-1.5 h-full pt-1">
+                                    {/* Botão de alternar expansão (minimizar/maximizar) sempre visível na linha principal */}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleItemExpansion(index)}
+                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
+                                      title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                      aria-label={
+                                        isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                      }
+                                    >
+                                      {isItemExpanded ? (
+                                        <ChevronUp className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <ChevronDown className="h-3.5 w-3.5" />
+                                      )}
+                                    </button>
+
                                     {/* Botão de excluir item */}
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveItem(index)}
                                       className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors"
                                       title="Remover linha"
+                                      aria-label="REMOVER LINHA"
                                     >
                                       <X className="h-4 w-4" />
                                     </button>
@@ -3317,6 +3291,7 @@ export function OrdemServicoForm() {
                                       onClick={() => handleDuplicateItem(index)}
                                       className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
                                       title="Duplicar este item (cópia logo abaixo)"
+                                      aria-label="DUPLICAR ITEM"
                                     >
                                       <Copy className="h-3.5 w-3.5" />
                                     </button>
@@ -3332,6 +3307,7 @@ export function OrdemServicoForm() {
                                               : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
                                           }`}
                                           title={`Tipo de Serviço (${itemServices.length} selecionado${itemServices.length === 1 ? '' : 's'})`}
+                                          aria-label="VINCULAR TIPO DE SERVIÇO"
                                         >
                                           <Tag className="h-3.5 w-3.5" />
                                         </button>
