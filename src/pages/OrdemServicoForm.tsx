@@ -74,6 +74,7 @@ import {
   deleteServiceOrder,
   formatOrderOfficialNumber,
   downloadOrderAttachment,
+  getNextServiceOrderNumber,
 } from '@/services/serviceOrders'
 import {
   syncReceivablesFromServiceOrder,
@@ -141,47 +142,57 @@ const SERVICE_ORDER_STATUSES = [
 function getProductionStatusStyle(status?: string): {
   badgeClass: string
   label: string
+  bg: string
 } {
   const s = (status || '').trim().toLowerCase()
   switch (s) {
     case 'aberta':
       return {
-        badgeClass: 'bg-[#2563EB] text-white border-[#1D4ED8] font-bold',
+        badgeClass: 'bg-[#2563EB] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#2563EB',
         label: 'ABERTA',
       }
     case 'em_producao':
       return {
-        badgeClass: 'bg-[#D97706] text-white border-[#B45309] font-bold',
+        badgeClass: 'bg-[#D97706] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#D97706',
         label: 'EM PRODUÇÃO',
       }
     case 'aguardando_material':
       return {
-        badgeClass: 'bg-[#EA580C] text-white border-[#C2410C] font-bold',
+        badgeClass: 'bg-[#EA580C] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#EA580C',
         label: 'AGUARDANDO MATERIAL',
       }
     case 'pausada':
       return {
-        badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
+        badgeClass: 'bg-[#64748B] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#64748B',
         label: 'PAUSADA',
       }
     case 'pronta':
       return {
-        badgeClass: 'bg-[#16A34A] text-white border-[#15803D] font-bold',
+        badgeClass: 'bg-[#16A34A] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#16A34A',
         label: 'PRONTA',
       }
     case 'entregue':
       return {
-        badgeClass: 'bg-[#4F46E5] text-white border-[#4338CA] font-bold',
+        badgeClass: 'bg-[#4F46E5] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#4F46E5',
         label: 'ENTREGUE',
       }
     case 'cancelada':
       return {
-        badgeClass: 'bg-[#52525B] text-white border-[#3F3F46] font-bold line-through',
+        badgeClass:
+          'bg-[#52525B] text-white border-transparent border-0 font-bold uppercase line-through',
+        bg: '#52525B',
         label: 'CANCELADA',
       }
     default:
       return {
-        badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold',
+        badgeClass: 'bg-[#64748B] text-white border-transparent border-0 font-bold uppercase',
+        bg: '#64748B',
         label: s ? s.toUpperCase() : 'NÃO DEFINIDO',
       }
   }
@@ -220,6 +231,7 @@ export function OrdemServicoForm() {
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [clientChoiceDialogOpen, setClientChoiceDialogOpen] = useState(false)
@@ -670,6 +682,61 @@ export function OrdemServicoForm() {
         ...copy[index],
         vencimento: newDueDate,
       }
+      return copy
+    })
+  }
+
+  // Inserção manual de nova parcela na Seção 4
+  const handleInsertInstallment = () => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      let nextDueDateStr = ''
+      if (prev.length > 0) {
+        const lastDueDate = prev[prev.length - 1].vencimento
+        if (lastDueDate) {
+          const d = new Date(lastDueDate)
+          if (!isNaN(d.getTime())) {
+            d.setDate(d.getDate() + 30)
+            nextDueDateStr = d.toISOString().split('T')[0]
+          }
+        }
+      }
+      if (!nextDueDateStr) {
+        const base = issueDate ? new Date(issueDate) : new Date()
+        base.setDate(base.getDate() + 30)
+        nextDueDateStr = base.toISOString().split('T')[0]
+      }
+
+      const currentSum = prev.reduce((acc, inst) => acc + (Number(inst.valor) || 0), 0)
+      const remainingAmount = Math.max(0, Math.round((totalAmount - currentSum) * 100) / 100)
+
+      return [
+        ...prev,
+        {
+          parcela: prev.length + 1,
+          vencimento: nextDueDateStr,
+          valor: remainingAmount,
+          forma_pagamento: 'Boleto Bancário',
+          documento_numero: '',
+          observacao: `${prev.length + 1}ª Parcela`,
+        },
+      ]
+    })
+  }
+
+  // Remoção de parcela manual com reordenação sequencial
+  const handleRemoveInstallment = (index: number) => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      const filtered = prev.filter((_, i) => i !== index)
+      return filtered.map((inst, idx) => ({
+        ...inst,
+        parcela: idx + 1,
+      }))
+    })
+    setRawInstallmentInputs((prev) => {
+      const copy = { ...prev }
+      delete copy[index]
       return copy
     })
   }
@@ -2015,6 +2082,140 @@ export function OrdemServicoForm() {
     }
   }
 
+  // Duplicar Ordem de Serviço
+  const handleDuplicateOrder = async () => {
+    if (duplicating || saving) return
+    setDuplicating(true)
+    try {
+      const nextNumInfo = await getNextServiceOrderNumber()
+      const newOfficialNum = formatOrderOfficialNumber(
+        nextNumInfo.number,
+        nextNumInfo.seq,
+        nextNumInfo.year,
+      )
+
+      const duplicatedPayload: Partial<ServiceOrderModel> = {
+        number: nextNumInfo.number,
+        order_seq: nextNumInfo.seq,
+        order_year: nextNumInfo.year,
+        client: clientId,
+        status: 'aberta',
+        commercial_status: 'Aprovada',
+        authorization_status: 'AUTORIZADO',
+        issue_date: new Date().toISOString().split('T')[0],
+        execution_deadline: executionDeadline.trim(),
+        service_type: serviceType.trim() || 'Corte e Dobra',
+        ref_proposal_number: refProposalNumber.trim(),
+        purchase_order_number: purchaseOrderNumber.trim(),
+        order_responsible: user?.name || user?.email || orderResponsible || '',
+        invoice_number: '',
+        invoice_type: invoiceType || 'NFS-e',
+        frete,
+        frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+        frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome.trim() : '',
+        frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca.trim() : '',
+        frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf.trim() : '',
+        frete_terceirizado_telefone:
+          frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
+        frete_incluso_mercadoria: freteInclusoMercadoria,
+        transporte_id: transporteId || undefined,
+        transporte_nome: transporteNome.trim().toUpperCase() || undefined,
+        numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
+        data_pedido_coleta: dataPedidoColeta || undefined,
+        nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
+        valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
+        quant_volumes: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_volume: volumeItems.reduce((acc, row) => acc + (Number(row.quantidade) || 0), 0),
+        total_peso: volumeItems.reduce((acc, row) => {
+          const q = Number(row.quantidade) || 0
+          const p = Number(row.peso) || 0
+          return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
+        }, 0),
+        volume_items: volumeItems,
+        payment_term: paymentTerm.trim(),
+        notes: notes.trim(),
+        items: items.map((it, idx) => ({
+          ...it,
+          id: `item-${idx + 1}`,
+          name: it.description || it.name,
+          unit_price: it.unit_price,
+          unitPrice: it.unit_price,
+          unitPriceBase: it.unitPriceBase,
+          originalUnitPrice: it.originalUnitPrice,
+          freteRateadoUnitario: it.freteRateadoUnitario,
+          total_price: it.total_price,
+          subtotal: it.total_price,
+        })),
+        total: totalAmount,
+        installments_data: installments.map((inst, idx) => ({
+          ...inst,
+          parcela: idx + 1,
+        })),
+        value_composition: {
+          materialValue: totalMaterialSum,
+          serviceValues: serviceCosts,
+          itemsComposition: items.map((it, idx) => ({
+            itemId: it.itemId || it.item_id || `item-${idx}`,
+            itemIndex: idx,
+            itemName: it.name || it.description || `Item ${formatZeroPad(idx + 1, 2)}`,
+            materialValue:
+              itemCompositionTotals[idx]?.materialValue ??
+              (Number(itemsCostComposition[idx]?.materialValue) || 0),
+            serviceValues: itemsCostComposition[idx]?.serviceValues || {},
+            serviceQuantities: itemsCostComposition[idx]?.serviceQuantities || {},
+          })),
+          hiddenServices: hideServicesList,
+          printServiceValues,
+        } as any,
+      }
+
+      const created = await createServiceOrder(duplicatedPayload)
+
+      try {
+        await recordOrderHistory({
+          order_id: created.id,
+          usuario: user?.name || user?.email || 'Comercial',
+          acao: 'DUPLICAÇÃO',
+          detalhe: `ORDEM DE SERVIÇO DUPLICADA A PARTIR DE ${officialNumber || 'OS ANTERIOR'}`,
+        })
+      } catch (histErr) {
+        console.warn('Erro ao registrar histórico de duplicação da OS:', histErr)
+      }
+
+      try {
+        await syncReceivablesFromServiceOrder({
+          orderId: created.id,
+          orderNumber: newOfficialNum,
+          client: clientId,
+          total: totalAmount,
+          paymentTerm: paymentTerm.trim(),
+          installmentsData: installments,
+          refProposalNumber: refProposalNumber.trim() || undefined,
+          issueDate: new Date().toISOString(),
+          responsibleName: user?.name || user?.email || 'Comercial',
+        })
+      } catch (finErr) {
+        console.warn('Erro ao gerar Contas a Receber da OS duplicada:', finErr)
+      }
+
+      toast({
+        title: 'Ordem de Serviço Duplicada',
+        description: `Nova OS ${newOfficialNum} criada com sucesso a partir de ${officialNumber}!`,
+      })
+
+      navigate(`/ordens-servico/${created.id}`)
+    } catch (dupErr: any) {
+      console.error('Erro ao duplicar OS:', dupErr)
+      toast({
+        title: 'Erro ao duplicar OS',
+        description: dupErr?.message || 'Não foi possível duplicar a Ordem de Serviço.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
   // Excluir OS
   const handleDeleteOrder = async () => {
     if (!id) return
@@ -2181,10 +2382,9 @@ export function OrdemServicoForm() {
             {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
-                size="icon"
                 disabled={saving}
                 onClick={handleSaveOrder}
-                className="h-9 w-9 p-0 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)]"
+                className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)] text-xs font-semibold flex items-center gap-1.5"
                 title="Salvar Ordem de Serviço"
                 aria-label="Salvar Ordem de Serviço"
               >
@@ -2193,6 +2393,27 @@ export function OrdemServicoForm() {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
+                <span className="hidden sm:inline">SALVAR OS</span>
+              </Button>
+            )}
+
+            {/* Duplicar OS (Topo) */}
+            {isEditing && canAdd && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={duplicating || saving}
+                onClick={handleDuplicateOrder}
+                className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase shadow-2xs flex items-center gap-1.5"
+                title="Duplicar esta Ordem de Serviço gerando nova numeração"
+                aria-label="Duplicar Ordem de Serviço"
+              >
+                {duplicating ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                ) : (
+                  <Copy className="h-4 w-4 text-[#5B8C51]" />
+                )}
+                <span className="hidden sm:inline">DUPLICAR OS</span>
               </Button>
             )}
 
@@ -2449,7 +2670,8 @@ export function OrdemServicoForm() {
                       const displayLabel = foundObj ? foundObj.label.toUpperCase() : prodStyle.label
                       return (
                         <span
-                          className={`inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border shadow-2xs ${prodStyle.badgeClass}`}
+                          style={{ backgroundColor: prodStyle.bg, color: '#FFFFFF' }}
+                          className="inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border-0 border-transparent text-white shadow-2xs"
                         >
                           {displayLabel}
                         </span>
@@ -2485,10 +2707,17 @@ export function OrdemServicoForm() {
                     {(() => {
                       const commStyle = commercialStatus
                         ? getCommercialStatusStyle(commercialStatus)
-                        : { badgeClass: 'bg-[#64748B] text-white border-[#475569] font-bold' }
+                        : {
+                            bg: '#64748B',
+                            border: '#64748B',
+                            text: '#FFFFFF',
+                            badgeClass: 'bg-[#64748B] text-white font-bold',
+                          }
+                      const solidBg = commStyle.bg || '#64748B'
                       return (
                         <span
-                          className={`inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border shadow-2xs ${commStyle.badgeClass}`}
+                          style={{ backgroundColor: solidBg, color: '#FFFFFF' }}
+                          className="inline-flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border-0 border-transparent text-white shadow-2xs"
                         >
                           {commercialStatus ? commercialStatus.toUpperCase() : 'NÃO DEFINIDO'}
                         </span>
@@ -3292,6 +3521,29 @@ export function OrdemServicoForm() {
                                             </span>
                                           </>
                                         )}
+
+                                        {/* Botão minimizar/maximizar no topo superior direito do card */}
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleItemExpansion(index)}
+                                          className="h-7 w-7 p-0 rounded-lg border border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] inline-flex items-center justify-center cursor-pointer transition-colors shadow-2xs"
+                                          title={
+                                            isItemExpanded
+                                              ? 'Minimizar card do item'
+                                              : 'Maximizar card do item'
+                                          }
+                                          aria-label={
+                                            isItemExpanded
+                                              ? 'Minimizar card do item'
+                                              : 'Maximizar card do item'
+                                          }
+                                        >
+                                          {isItemExpanded ? (
+                                            <ChevronUp className="h-4 w-4" />
+                                          ) : (
+                                            <ChevronDown className="h-4 w-4" />
+                                          )}
+                                        </button>
                                       </div>
                                     </div>
 
@@ -3633,7 +3885,17 @@ export function OrdemServicoForm() {
                     financeiro
                   </p>
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleInsertInstallment}
+                    className="h-8 px-3 text-[11px] font-bold border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] rounded-lg uppercase shadow-2xs flex items-center gap-1.5"
+                    title="INSERIR NOVA PARCELA MANUALMENTE"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#5B8C51] stroke-[2.5]" />+ INSERIR PARCELA
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -3743,6 +4005,7 @@ export function OrdemServicoForm() {
                           <th className="py-2.5 px-4 text-center font-semibold uppercase">
                             Status
                           </th>
+                          <th className="py-2.5 px-3 text-center font-semibold uppercase">Ações</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EDF4E9]">
@@ -3833,6 +4096,17 @@ export function OrdemServicoForm() {
                                   REGISTRADO
                                 </span>
                               </td>
+                              <td className="py-2 px-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveInstallment(i)}
+                                  className="p-1 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] transition-colors inline-flex items-center justify-center"
+                                  title={`Remover parcela ${i + 1}`}
+                                  aria-label={`Remover parcela ${i + 1}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </td>
                             </tr>
                           )
                         })}
@@ -3869,6 +4143,7 @@ export function OrdemServicoForm() {
                               {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
                             </span>
                           </td>
+                          <td className="py-3 px-3"></td>
                         </tr>
                       </tfoot>
                     </table>
@@ -4305,6 +4580,25 @@ export function OrdemServicoForm() {
               </div>
 
               <div className="flex items-center gap-2">
+                {/* Duplicar OS (Rodapé) */}
+                {isEditing && canAdd && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={duplicating || saving}
+                    onClick={handleDuplicateOrder}
+                    className="rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
+                    title="Duplicar esta Ordem de Serviço gerando nova numeração"
+                  >
+                    {duplicating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    )}
+                    DUPLICAR OS
+                  </Button>
+                )}
+
                 <Button
                   type="button"
                   variant="outline"
