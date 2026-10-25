@@ -1442,6 +1442,13 @@ export async function syncProposalToLinkedOrder(
       updatePayload.payment_term = sourceProposal.payment_term
     }
 
+    if (
+      sourceProposal.authorization_status !== undefined &&
+      sourceProposal.authorization_status !== (orderRec as any).authorization_status
+    ) {
+      updatePayload.authorization_status = sourceProposal.authorization_status
+    }
+
     if (sourceProposal.installments_data !== undefined) {
       const srcInstJson =
         typeof sourceProposal.installments_data === 'string'

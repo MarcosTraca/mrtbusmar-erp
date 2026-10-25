@@ -813,11 +813,23 @@ export default function PropostaForm() {
             setValidUntil(prop.valid_until ? prop.valid_until.slice(0, 10) : in10Days)
             setServiceType(prop.service_type || 'Corte a Laser')
             setStatus(prop.status || 'rascunho')
-            setCommercialStatus(
-              normalizeCommercialStatusName(prop.commercial_status) || 'Em Digitação',
-            )
-            setPaymentTerm(prop.payment_term || (deps?.pms[0]?.name ?? 'À vista'))
-            setAuthorizationStatus(prop.authorization_status || 'Autorizado à Vista')
+            const loadedCommercial =
+              normalizeCommercialStatusName(prop.commercial_status) || 'Em Digitação'
+            const loadedPayment = prop.payment_term || (deps?.pms[0]?.name ?? 'À vista')
+            setCommercialStatus(loadedCommercial)
+            setPaymentTerm(loadedPayment)
+
+            // Se ao carregar já for Aprovada + À Vista, garante autoReleasedRef marcado se já vier liberado
+            const initialAuth = prop.authorization_status || 'Autorizado à Vista'
+            const isApprovedLoaded = loadedCommercial.trim().toUpperCase() === 'APROVADA'
+            const isCashLoaded =
+              loadedPayment.trim().toUpperCase() === 'À VISTA' ||
+              loadedPayment.trim().toUpperCase() === 'A VISTA' ||
+              loadedPayment.trim().toUpperCase().includes('VISTA')
+            if (isApprovedLoaded && isCashLoaded && initialAuth === 'Faturamento Liberado') {
+              autoReleasedRef.current = true
+            }
+            setAuthorizationStatus(initialAuth)
 
             // Novos campos
             setOrderResponsible(prop.order_responsible || '')
@@ -1588,6 +1600,77 @@ export default function PropostaForm() {
     })
   }, [frete, freteInclusoMercadoria, valorTransporte, items])
 
+  // Ref para indicar se a liberação atual ("Faturamento Liberado") foi concedida pela regra automática
+  const autoReleasedRef = useRef<boolean>(false)
+
+  // Função utilitária para detectar condição à vista
+  const isPaymentTermCash = (term: string | undefined | null): boolean => {
+    if (!term) return false
+    const normalized = term.trim().toUpperCase()
+    return normalized === 'À VISTA' || normalized === 'A VISTA' || normalized.includes('VISTA')
+  }
+
+  // Resolução da regra de liberação automática: Aprovada + À Vista = Faturamento Liberado
+  const resolveAutomaticAuthorization = (
+    cStatus: string | undefined | null,
+    pTerm: string | undefined | null,
+    currentAuth: string,
+  ): { targetAuth: string; isAuto: boolean; reverted: boolean } => {
+    const isApproved = (cStatus || '').trim().toUpperCase() === 'APROVADA'
+    const isCash = isPaymentTermCash(pTerm)
+
+    if (isApproved && isCash) {
+      return { targetAuth: 'Faturamento Liberado', isAuto: true, reverted: false }
+    }
+
+    // Se não preenche os dois requisitos e estava liberado pela regra automática, reverte
+    if (autoReleasedRef.current && currentAuth === 'Faturamento Liberado') {
+      const defaultState = isCash ? 'Autorizado à Vista' : 'Aguardando Financeiro'
+      return { targetAuth: defaultState, isAuto: false, reverted: true }
+    }
+
+    // Não mexe na liberação manual do financeiro/admin
+    return { targetAuth: currentAuth, isAuto: false, reverted: false }
+  }
+
+  // Manipulador de mudança no Status Comercial
+  const handleCommercialStatusChange = (newStatus: string) => {
+    setCommercialStatus(newStatus)
+    const res = resolveAutomaticAuthorization(newStatus, paymentTerm, authorizationStatus)
+    if (res.targetAuth !== authorizationStatus) {
+      setAuthorizationStatus(res.targetAuth)
+      if (res.isAuto) {
+        autoReleasedRef.current = true
+        toast({
+          title: 'LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA',
+          description:
+            'A CONDIÇÃO DE FATURAMENTO FOI LIBERADA AUTOMATICAMENTE SEM NECESSIDADE DE ANÁLISE DE CRÉDITO.',
+        })
+      } else if (res.reverted) {
+        autoReleasedRef.current = false
+      }
+    }
+  }
+
+  // Manipulador de mudança na Condição de Pagamento
+  const handlePaymentTermChange = (newTerm: string) => {
+    setPaymentTerm(newTerm)
+    const res = resolveAutomaticAuthorization(commercialStatus, newTerm, authorizationStatus)
+    if (res.targetAuth !== authorizationStatus) {
+      setAuthorizationStatus(res.targetAuth)
+      if (res.isAuto) {
+        autoReleasedRef.current = true
+        toast({
+          title: 'LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA',
+          description:
+            'A CONDIÇÃO DE FATURAMENTO FOI LIBERADA AUTOMATICAMENTE SEM NECESSIDADE DE ANÁLISE DE CRÉDITO.',
+        })
+      } else if (res.reverted) {
+        autoReleasedRef.current = false
+      }
+    }
+  }
+
   // Manipuladores de itens
   const handleAddItem = () => {
     const newIndex = items.length
@@ -2210,6 +2293,19 @@ export default function PropostaForm() {
       return
     }
 
+    // Aplica regra automática: Aprovada + À Vista = Faturamento Liberado
+    let effectiveAuthStatus = authorizationStatus
+    const autoRes = resolveAutomaticAuthorization(
+      commercialStatus,
+      paymentTerm,
+      authorizationStatus,
+    )
+    if (autoRes.isAuto && effectiveAuthStatus !== 'Faturamento Liberado') {
+      effectiveAuthStatus = 'Faturamento Liberado'
+      setAuthorizationStatus('Faturamento Liberado')
+      autoReleasedRef.current = true
+    }
+
     const isApprovedStatus = isApprovedCommercialStatus(commercialStatus)
     let currentRefOrder = refOrderNumber.trim()
 
@@ -2251,7 +2347,7 @@ export default function PropostaForm() {
       // Regra de negócio: Liberação de faturamento/crédito só por financeiro ou administrador.
       // Sem liberação ("Faturamento Liberado"), não pode gerar Ordem de Serviço com aviso amigável.
       if (isApprovedStatus && !currentRefOrder) {
-        const isBillingAuthorized = authorizationStatus === 'Faturamento Liberado'
+        const isBillingAuthorized = effectiveAuthStatus === 'Faturamento Liberado'
 
         if (!isBillingAuthorized) {
           toast({
@@ -2365,7 +2461,7 @@ export default function PropostaForm() {
         issue_date: issueDate ? new Date(issueDate).toISOString() : undefined,
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
         payment_term: paymentTerm.trim(),
-        authorization_status: authorizationStatus,
+        authorization_status: effectiveAuthStatus,
         show_installments_on_print: true,
         showInstallmentsOnPrint: true,
         order_responsible: orderResponsible.trim(),
@@ -2551,6 +2647,7 @@ export default function PropostaForm() {
             frete,
             frete_incluso_mercadoria: freteInclusoMercadoria,
             payment_term: paymentTerm.trim(),
+            authorization_status: effectiveAuthStatus,
             installments_data: installments,
           })
         } catch (syncErr) {
@@ -3882,7 +3979,10 @@ export default function PropostaForm() {
                           const manuallyEditable = new Set<string>(['Aprovada', 'Não Aprovada'])
 
                           return (
-                            <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                            <Select
+                              value={commercialStatus}
+                              onValueChange={handleCommercialStatusChange}
+                            >
                               <SelectTrigger
                                 className={`h-11 rounded-xl text-xs font-semibold border transition-all ${selStyle.selectClass}`}
                                 style={{
@@ -3995,8 +4095,15 @@ export default function PropostaForm() {
                                   <span
                                     className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
                                   />
-                                  <span>{labelText}</span>
+                                  <span className="uppercase">{labelText}</span>
                                 </span>
+
+                                {autoReleasedRef.current &&
+                                  authorizationStatus === 'Faturamento Liberado' && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 uppercase">
+                                      LIBERADO AUTOMATICAMENTE — APROVADA + À VISTA
+                                    </span>
+                                  )}
 
                                 {/* Badges de Status da Solicitação de Aumento de Limite de Crédito */}
                                 {limitIncreaseSuccessStatus === 'pending' && (
@@ -5563,7 +5670,7 @@ export default function PropostaForm() {
                         <Label className="text-xs font-semibold text-[#22301E]">
                           Condição de Pagamento * (cadastrada no menu lateral)
                         </Label>
-                        <Select value={paymentTerm} onValueChange={setPaymentTerm}>
+                        <Select value={paymentTerm} onValueChange={handlePaymentTermChange}>
                           <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E]">
                             <SelectValue placeholder="Selecione a forma de pagamento..." />
                           </SelectTrigger>
