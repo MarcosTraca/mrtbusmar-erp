@@ -519,13 +519,13 @@ export default function ProducaoDistribuicao() {
   }, [orders, statusFilter, searchTerm])
 
   return (
-    <div className="space-y-4 p-3 sm:p-5 max-w-7xl mx-auto">
+    <div className="space-y-3 p-2.5 sm:p-4 max-w-7xl mx-auto">
       {/* Cabeçalho da página */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#DCE8D6] pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-[#DCE8D6] pb-2.5">
         <div>
           <div className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-[#5B8C51]" />
-            <h1 className="text-lg sm:text-xl font-serif italic font-bold text-[#22301E] uppercase">
+            <h1 className="text-base sm:text-lg font-serif italic font-bold text-[#22301E] uppercase">
               PRODUÇÃO — DISTRIBUIÇÃO DE SERVIÇOS
             </h1>
           </div>
@@ -539,7 +539,7 @@ export default function ProducaoDistribuicao() {
             <Button
               type="button"
               variant="outline"
-              className="h-8 px-3 rounded-xl border-[#8FB887] text-[#2D5A27] text-xs font-semibold uppercase flex items-center gap-1.5 shadow-2xs"
+              className="h-8 px-3 rounded-lg border-[#8FB887] text-[#2D5A27] text-xs font-semibold uppercase flex items-center gap-1.5 shadow-2xs"
             >
               <Factory className="h-3.5 w-3.5 text-[#5B8C51]" />
               UNIDADES OPERACIONAIS
@@ -549,34 +549,34 @@ export default function ProducaoDistribuicao() {
       </div>
 
       {/* Painel Resumo no Topo — Compacto */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] shadow-2xs space-y-0.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="p-2.5 rounded-xl bg-white border border-[#DCE8D6] shadow-2xs space-y-0.5">
           <p className="text-[10px] font-bold text-[#6E7A68] uppercase">TOTAL DE ORDENS</p>
-          <p className="text-xl font-serif italic font-bold text-[#22301E]">{stats.total}</p>
+          <p className="text-lg font-serif italic font-bold text-[#22301E]">{stats.total}</p>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] shadow-2xs space-y-0.5">
+        <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] shadow-2xs space-y-0.5">
           <p className="text-[10px] font-bold text-[#B45309] uppercase">
             PENDENTES / ENV. PRODUÇÃO
           </p>
-          <p className="text-xl font-serif italic font-bold text-[#92400E]">{stats.pendentes}</p>
+          <p className="text-lg font-serif italic font-bold text-[#92400E]">{stats.pendentes}</p>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#E0F2FE] border border-[#BAE6FD] shadow-2xs space-y-0.5">
+        <div className="p-2.5 rounded-xl bg-[#E0F2FE] border border-[#BAE6FD] shadow-2xs space-y-0.5">
           <p className="text-[10px] font-bold text-[#0369A1] uppercase">EM PRODUÇÃO</p>
-          <p className="text-xl font-serif italic font-bold text-[#0284C7]">{stats.emProducao}</p>
+          <p className="text-lg font-serif italic font-bold text-[#0284C7]">{stats.emProducao}</p>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] shadow-2xs space-y-0.5">
+        <div className="p-2.5 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] shadow-2xs space-y-0.5">
           <p className="text-[10px] font-bold text-[#15803D] uppercase">PRONTAS / ENTREGUES</p>
-          <p className="text-xl font-serif italic font-bold text-[#16A34A]">
+          <p className="text-lg font-serif italic font-bold text-[#16A34A]">
             {stats.prontas + stats.entregues}
           </p>
         </div>
       </div>
 
       {/* Barra de Filtros e Busca */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8FB887]" />
           <Input
@@ -584,13 +584,13 @@ export default function ProducaoDistribuicao() {
             placeholder="BUSCAR POR N.º DA OS, CLIENTE OU TIPO DE SERVIÇO..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="h-9 pl-8 pr-3 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+            className="h-8 pl-8 pr-3 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase"
           />
         </div>
 
         <div className="flex items-center gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase min-w-[160px]">
+            <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-semibold uppercase min-w-[160px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -615,13 +615,13 @@ export default function ProducaoDistribuicao() {
       </div>
 
       {/* Listagem de Ordens de Serviço */}
-      <div className="bg-white rounded-2xl border border-[#DCE8D6] overflow-hidden shadow-2xs">
+      <div className="bg-white rounded-xl border border-[#DCE8D6] overflow-hidden shadow-2xs">
         {loading ? (
-          <div className="p-10 text-center text-xs font-mono text-[#6E7A68] uppercase">
+          <div className="p-8 text-center text-xs font-mono text-[#6E7A68] uppercase">
             CARREGANDO ORDENS DE SERVIÇO...
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#6E7A68] uppercase">
+          <div className="p-8 text-center text-xs text-[#6E7A68] uppercase">
             NENHUMA ORDEM DE SERVIÇO ENCONTRADA.
           </div>
         ) : (
@@ -629,12 +629,14 @@ export default function ProducaoDistribuicao() {
             <table className="w-full min-w-[860px] text-left text-xs">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                  <th className="py-3 px-5 font-semibold uppercase min-w-[140px]">N.º DA OS</th>
-                  <th className="py-3 px-4 font-semibold uppercase min-w-[260px]">CLIENTE</th>
-                  <th className="py-3 px-3 font-semibold uppercase min-w-[100px]">DATA</th>
-                  <th className="py-3 px-3 font-semibold uppercase min-w-[120px]">STATUS OS</th>
-                  <th className="py-3 px-3 font-semibold uppercase min-w-[130px]">PRAZO ENTREGA</th>
-                  <th className="py-3 px-5 font-semibold text-right uppercase min-w-[120px]">
+                  <th className="py-2.5 px-4 font-semibold uppercase min-w-[130px]">N.º DA OS</th>
+                  <th className="py-2.5 px-4 font-semibold uppercase min-w-[240px]">CLIENTE</th>
+                  <th className="py-2.5 px-3 font-semibold uppercase min-w-[90px]">DATA</th>
+                  <th className="py-2.5 px-3 font-semibold uppercase min-w-[110px]">STATUS OS</th>
+                  <th className="py-2.5 px-3 font-semibold uppercase min-w-[120px]">
+                    PRAZO ENTREGA
+                  </th>
+                  <th className="py-2.5 px-4 font-semibold text-right uppercase min-w-[110px]">
                     AÇÃO
                   </th>
                 </tr>
@@ -652,34 +654,34 @@ export default function ProducaoDistribuicao() {
                       onClick={() => handleOpenDistribution(ord)}
                       className="hover:bg-[#F9FCF8] transition-colors cursor-pointer group"
                     >
-                      <td className="py-3 px-5 whitespace-nowrap">
-                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2.5 py-1 rounded-md border border-[#DCE8D6] uppercase">
+                      <td className="py-2 px-4 whitespace-nowrap">
+                        <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6] uppercase">
                           {offNum}
                         </span>
                       </td>
 
-                      <td className="py-3 px-4">
+                      <td className="py-2 px-4">
                         <span className="font-bold text-[#22301E] uppercase break-words block max-w-md">
                           {ord.expand?.client?.name || 'CLIENTE NÃO INFORMADO'}
                         </span>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-[#556350]">
+                      <td className="py-2 px-3 whitespace-nowrap font-mono text-[11px] text-[#556350]">
                         {formatDate2Digits(ord.issue_date || (ord as any).created)}
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-2 px-3 whitespace-nowrap">
                         <Badge className="font-bold text-[10px] uppercase bg-[#EDF4E9] text-[#2D5A27] border-[#8FB887] border px-2 py-0.5">
                           {ord.status?.toUpperCase() || 'ABERTA'}
                         </Badge>
                       </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap text-[#556350] uppercase text-[11px]">
+                      <td className="py-2 px-3 whitespace-nowrap text-[#556350] uppercase text-[11px]">
                         {ord.execution_deadline || 'A COMBINAR'}
                       </td>
 
                       <td
-                        className="py-3 px-5 text-right whitespace-nowrap"
+                        className="py-2 px-4 text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Button
@@ -702,13 +704,13 @@ export default function ProducaoDistribuicao() {
         )}
       </div>
 
-      {/* MODAL DE DISTRIBUIÇÃO — TABELA LARGA EXPANDIDA (ESTRUTURA 0.0.336 COM TAGS DE SERVIÇO) */}
+      {/* MODAL DE DISTRIBUIÇÃO — TABELA LARGA EXPANDIDA (ESTRUTURA COMPACTA COM TAGS DE SERVIÇO EM BLOCO) */}
       <Dialog open={distributionModalOpen} onOpenChange={setDistributionModalOpen}>
         <DialogContent className="w-[98vw] max-w-6xl lg:max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none">
           {selectedOrder && (
             <div className="flex flex-col h-full overflow-hidden">
-              {/* Cabeçalho Compacto do Modal */}
-              <div className="px-4 py-2.5 sm:px-5 sm:py-3 border-b border-[#DCE8D6] bg-white shrink-0">
+              {/* Cabeçalho Compacto do Modal com padding à direita para não sobrepor o botão X nativo */}
+              <div className="px-4 py-2.5 sm:px-5 sm:py-2.5 pr-14 border-b border-[#DCE8D6] bg-white shrink-0">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <Layers className="h-5 w-5 text-[#5B8C51] shrink-0" />
@@ -742,7 +744,7 @@ export default function ProducaoDistribuicao() {
                 </div>
 
                 {/* Subtítulo / Instrução */}
-                <DialogDescription className="text-xs text-[#2D5A27] bg-[#EDF4E9] border border-[#C5DEC0] rounded-xl px-3.5 py-2 mt-2 flex items-center justify-between gap-2 uppercase">
+                <DialogDescription className="text-xs text-[#2D5A27] bg-[#EDF4E9] border border-[#C5DEC0] rounded-lg px-3 py-1.5 mt-2 flex items-center justify-between gap-2 uppercase">
                   <span>
                     DEFINA O DESTINO (MATRIZ / FILIAL / AMBOS) DE CADA SERVIÇO E ITEM DA OS. CADA
                     LINHA PODE SER SALVA INDIVIDUALMENTE OU EM LOTE.
@@ -754,34 +756,42 @@ export default function ProducaoDistribuicao() {
               </div>
 
               {/* Corpo com Tabela Larga Expandida e Rolagem Vertical Interna */}
-              <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto p-4 sm:p-6 bg-[#F6FAF4]/40">
+              <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto p-3 sm:p-4 bg-[#F6FAF4]/40">
                 {loadingAllocations ? (
-                  <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase bg-white rounded-2xl border border-[#DCE8D6]">
+                  <div className="p-8 text-center text-xs font-mono text-[#6E7A68] uppercase bg-white rounded-xl border border-[#DCE8D6]">
                     CARREGANDO ITENS DA ORDEM...
                   </div>
                 ) : itemsAllocation.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-[#6E7A68] uppercase bg-white rounded-2xl border border-[#DCE8D6]">
+                  <div className="p-8 text-center text-xs text-[#6E7A68] uppercase bg-white rounded-xl border border-[#DCE8D6]">
                     NENHUM ITEM ENCONTRADO NESTA ORDEM DE SERVIÇO.
                   </div>
                 ) : (
-                  <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
+                  <div className="border border-[#DCE8D6] rounded-xl overflow-hidden shadow-2xs bg-white">
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[1200px] text-left text-xs">
+                      <table className="w-full min-w-[1240px] text-left text-xs">
                         <thead>
                           <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
-                            <th className="py-3 px-3 text-center w-14">#</th>
-                            <th className="py-3 px-3 text-center w-24">QUANTIDADE</th>
-                            <th className="py-3 px-4 min-w-[320px]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
-                            <th className="py-3 px-3 min-w-[260px]">DESTINO POR SERVIÇO (TAGS)</th>
-                            <th className="py-3 px-3 text-center min-w-[140px]">ESCOPO EXECUÇÃO</th>
-                            <th className="py-3 px-3 text-center min-w-[150px]">
+                            <th className="py-2.5 px-2.5 text-center w-12">#</th>
+                            <th className="py-2.5 px-2.5 text-center w-24">QUANTIDADE</th>
+                            <th className="py-2.5 px-3 min-w-[300px]">
+                              DESCRIÇÃO DO ITEM / SERVIÇO
+                            </th>
+                            <th className="py-2.5 px-3 min-w-[300px]">
+                              DESTINO POR SERVIÇO (TAGS)
+                            </th>
+                            <th className="py-2.5 px-2.5 text-center min-w-[130px]">
+                              ESCOPO EXECUÇÃO
+                            </th>
+                            <th className="py-2.5 px-2.5 text-center min-w-[145px]">
                               UNIDADE EXECUTANTE
                             </th>
-                            <th className="py-3 px-3 text-center min-w-[150px]">
+                            <th className="py-2.5 px-2.5 text-center min-w-[145px]">
                               UNIDADE DE ENTREGA
                             </th>
-                            <th className="py-3 px-3 text-center min-w-[130px]">STATUS PRODUÇÃO</th>
-                            <th className="py-3 px-4 text-center min-w-[110px]">AÇÕES</th>
+                            <th className="py-2.5 px-2.5 text-center min-w-[125px]">
+                              STATUS PRODUÇÃO
+                            </th>
+                            <th className="py-2.5 px-3 text-center min-w-[100px]">AÇÕES</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#EDF4E9]">
@@ -792,23 +802,23 @@ export default function ProducaoDistribuicao() {
                                 className="hover:bg-[#FAFDF9] transition-colors align-top"
                               >
                                 {/* Número do Item */}
-                                <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#3F6B37]">
+                                <td className="py-2 px-2.5 text-center font-mono font-bold text-xs text-[#3F6B37]">
                                   <span className="inline-flex items-center justify-center h-7 px-2 rounded-md bg-[#EDF4E9] border border-[#C5DEC0]">
                                     {String(idx + 1).padStart(2, '0')}
                                   </span>
                                 </td>
 
                                 {/* Quantidade */}
-                                <td className="py-3 px-3 text-center font-mono font-bold text-xs text-[#22301E]">
-                                  <span className="inline-flex items-center justify-center h-7 px-2.5 rounded-md bg-[#F0F5EE] border border-[#DCE8D6]">
+                                <td className="py-2 px-2.5 text-center font-mono font-bold text-xs text-[#22301E]">
+                                  <span className="inline-flex items-center justify-center h-7 px-2 rounded-md bg-[#F0F5EE] border border-[#DCE8D6]">
                                     {item.quantity} {item.unit || 'UN'}
                                   </span>
                                 </td>
 
                                 {/* Descrição do Item / Serviço (Completa, break-words, sem truncate) */}
-                                <td className="py-3 px-4 min-w-[320px]">
-                                  <div className="space-y-1.5">
-                                    <div className="flex items-center gap-2 flex-wrap">
+                                <td className="py-2 px-3 min-w-[300px]">
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="font-bold text-xs text-[#22301E] uppercase break-words">
                                         {item.itemName}
                                       </span>
@@ -820,15 +830,15 @@ export default function ProducaoDistribuicao() {
                                     </div>
 
                                     {item.descriptionDetails && (
-                                      <p className="text-[11px] text-[#556350] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAF7] p-2 rounded-lg border border-[#E6EFE3]">
+                                      <p className="text-[11px] text-[#556350] uppercase break-words whitespace-normal leading-relaxed bg-[#F8FAF7] p-1.5 rounded-md border border-[#E6EFE3]">
                                         {item.descriptionDetails}
                                       </p>
                                     )}
 
-                                    {/* Campos secundários: Observações e Responsável */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                    {/* Campos secundários compactos: Observações e Responsável */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
                                       <div>
-                                        <label className="text-[9.5px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
                                           OBSERVAÇÕES:
                                         </label>
                                         <Input
@@ -842,11 +852,11 @@ export default function ProducaoDistribuicao() {
                                               e.target.value,
                                             )
                                           }
-                                          className="h-7 text-[11px] uppercase rounded-lg border-[#DCE8D6] bg-white px-2"
+                                          className="h-7 text-[11px] uppercase rounded-md border-[#DCE8D6] bg-white px-2"
                                         />
                                       </div>
                                       <div>
-                                        <label className="text-[9.5px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
                                           RESPONSÁVEL TÉCNICO:
                                         </label>
                                         <Input
@@ -860,16 +870,16 @@ export default function ProducaoDistribuicao() {
                                               e.target.value,
                                             )
                                           }
-                                          className="h-7 text-[11px] uppercase rounded-lg border-[#DCE8D6] bg-white px-2"
+                                          className="h-7 text-[11px] uppercase rounded-md border-[#DCE8D6] bg-white px-2"
                                         />
                                       </div>
                                     </div>
                                   </div>
                                 </td>
 
-                                {/* Destino Individual por Tag de Serviço */}
-                                <td className="py-3 px-3 min-w-[260px]">
-                                  <div className="space-y-1.5">
+                                {/* Destino Individual por Tag de Serviço — Bloco individual bem espaçado e sem sobreposição */}
+                                <td className="py-2 px-3 min-w-[300px]">
+                                  <div className="flex flex-col gap-2">
                                     {item.serviceTags.map((tag) => {
                                       const tagScope =
                                         item.tag_scopes[tag] || item.exec_scope || 'MATRIZ'
@@ -880,64 +890,70 @@ export default function ProducaoDistribuicao() {
                                       return (
                                         <div
                                           key={tag}
-                                          className={`flex items-center justify-between gap-1.5 p-1.5 rounded-lg border text-xs transition-colors ${
+                                          className={`flex flex-col gap-1.5 p-2 rounded-lg border text-xs shadow-2xs transition-colors ${
                                             isMatriz
-                                              ? 'bg-[#EDF4E9] border-[#8FB887] text-[#2D5A27]'
+                                              ? 'bg-[#F4F9F2] border-[#8FB887]'
                                               : isFilial
-                                                ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
-                                                : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
+                                                ? 'bg-[#FFFDF5] border-[#FDE68A]'
+                                                : 'bg-[#F4F8FF] border-[#BFDBFE]'
                                           }`}
                                         >
-                                          <div className="flex items-center gap-1 min-w-0 flex-1">
-                                            <Tag className="h-3 w-3 shrink-0" />
+                                          {/* Nome da Tag com ícone e quebra segura de texto */}
+                                          <div className="flex items-start gap-1.5 min-w-0">
+                                            <Tag className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#5B8C51]" />
                                             <span
-                                              className="font-bold text-[10.5px] uppercase break-words"
+                                              className="font-bold text-[11px] uppercase break-words leading-tight text-[#22301E]"
                                               title={tag}
                                             >
                                               {tag}
                                             </span>
                                           </div>
 
-                                          {/* Seletor Individual MATRIZ / FILIAL / AMBOS */}
-                                          <Select
-                                            value={tagScope}
-                                            onValueChange={(val: ProductionExecScope) =>
-                                              handleUpdateTagScope(idx, tag, val)
-                                            }
-                                          >
-                                            <SelectTrigger
-                                              aria-label={`DESTINO DA TAG ${tag}`}
-                                              className={`h-6 text-[10px] font-extrabold uppercase rounded-md px-2 py-0 border min-w-[80px] shrink-0 shadow-none ${
-                                                isMatriz
-                                                  ? 'bg-[#2D5A27] text-white border-[#2D5A27]'
-                                                  : isFilial
-                                                    ? 'bg-[#B45309] text-white border-[#B45309]'
-                                                    : 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                                              }`}
+                                          {/* Seletor de Destino da Tag */}
+                                          <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-black/5">
+                                            <span className="text-[9px] font-bold uppercase text-[#6E7A68]">
+                                              DESTINO DO SERVIÇO:
+                                            </span>
+                                            <Select
+                                              value={tagScope}
+                                              onValueChange={(val: ProductionExecScope) =>
+                                                handleUpdateTagScope(idx, tag, val)
+                                              }
                                             >
-                                              <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[140px]">
-                                              <SelectItem
-                                                value="MATRIZ"
-                                                className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                              <SelectTrigger
+                                                aria-label={`DESTINO DA TAG ${tag}`}
+                                                className={`h-7 text-[10px] font-extrabold uppercase rounded-md px-2.5 py-0 border min-w-[95px] shrink-0 shadow-2xs ${
+                                                  isMatriz
+                                                    ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                                    : isFilial
+                                                      ? 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
+                                                      : 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1e40af]'
+                                                }`}
                                               >
-                                                ● MATRIZ
-                                              </SelectItem>
-                                              <SelectItem
-                                                value="FILIAL"
-                                                className="text-xs uppercase font-bold text-[#B45309] py-1.5"
-                                              >
-                                                ● FILIAL
-                                              </SelectItem>
-                                              <SelectItem
-                                                value="AMBOS"
-                                                className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
-                                              >
-                                                ● AMBOS
-                                              </SelectItem>
-                                            </SelectContent>
-                                          </Select>
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[140px] z-50">
+                                                <SelectItem
+                                                  value="MATRIZ"
+                                                  className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                                >
+                                                  ● MATRIZ
+                                                </SelectItem>
+                                                <SelectItem
+                                                  value="FILIAL"
+                                                  className="text-xs uppercase font-bold text-[#B45309] py-1.5"
+                                                >
+                                                  ● FILIAL
+                                                </SelectItem>
+                                                <SelectItem
+                                                  value="AMBOS"
+                                                  className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
+                                                >
+                                                  ● AMBOS
+                                                </SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
                                         </div>
                                       )
                                     })}
@@ -945,17 +961,17 @@ export default function ProducaoDistribuicao() {
                                 </td>
 
                                 {/* Escopo de Execução Geral */}
-                                <td className="py-3 px-3 text-center">
+                                <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.exec_scope}
                                     onValueChange={(val: ProductionExecScope) =>
                                       handleUpdateItemAllocation(idx, 'exec_scope', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[125px] mx-auto">
+                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[125px] mx-auto shadow-2xs">
                                       <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
                                       <SelectItem
                                         value="MATRIZ"
                                         className="text-xs uppercase font-bold text-[#2D5A27]"
@@ -979,17 +995,17 @@ export default function ProducaoDistribuicao() {
                                 </td>
 
                                 {/* Unidade Executante */}
-                                <td className="py-3 px-3 text-center">
+                                <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.exec_unit || ''}
                                     onValueChange={(val) =>
                                       handleUpdateItemAllocation(idx, 'exec_unit', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto">
+                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
                                       <SelectValue placeholder="SELECIONE..." />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
                                       {units.map((u) => (
                                         <SelectItem
                                           key={u.id}
@@ -1004,17 +1020,17 @@ export default function ProducaoDistribuicao() {
                                 </td>
 
                                 {/* Unidade de Entrega */}
-                                <td className="py-3 px-3 text-center">
+                                <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.delivery_unit || ''}
                                     onValueChange={(val) =>
                                       handleUpdateItemAllocation(idx, 'delivery_unit', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto">
+                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
                                       <SelectValue placeholder="SELECIONE..." />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
                                       {units.map((u) => (
                                         <SelectItem
                                           key={u.id}
@@ -1029,17 +1045,17 @@ export default function ProducaoDistribuicao() {
                                 </td>
 
                                 {/* Status Produção */}
-                                <td className="py-3 px-3 text-center">
+                                <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.status}
                                     onValueChange={(val: ProductionAllocationStatus) =>
                                       handleUpdateItemAllocation(idx, 'status', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[125px] mx-auto">
+                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[125px] mx-auto shadow-2xs">
                                       <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
                                       <SelectItem
                                         value="PENDENTE"
                                         className="text-xs uppercase py-1 text-[#92400E] font-bold"
@@ -1068,8 +1084,8 @@ export default function ProducaoDistribuicao() {
                                   </Select>
                                 </td>
 
-                                {/* Ações / Salvar Linha */}
-                                <td className="py-3 px-4 text-center">
+                                {/* Ações / Salvar Linha Individual */}
+                                <td className="py-2 px-3 text-center">
                                   <Button
                                     type="button"
                                     variant="outline"
@@ -1077,7 +1093,7 @@ export default function ProducaoDistribuicao() {
                                     onClick={() => handleSaveSingleItem(idx)}
                                     disabled={savingAllocations}
                                     title="SALVAR ESTE ITEM"
-                                    className="h-8 px-3 rounded-xl border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9] text-xs font-bold uppercase shadow-2xs inline-flex items-center gap-1.5"
+                                    className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9] text-xs font-bold uppercase shadow-2xs inline-flex items-center gap-1"
                                   >
                                     <Save className="h-3.5 w-3.5 text-[#5B8C51]" />
                                     SALVAR
@@ -1092,8 +1108,9 @@ export default function ProducaoDistribuicao() {
                   </div>
                 )}
               </div>
+
               {/* Rodapé Fixo do Modal — Compacto */}
-              <div className="px-4 py-2.5 sm:px-5 sm:py-3 border-t border-[#DCE8D6] bg-white flex items-center justify-between gap-3 shrink-0">
+              <div className="px-4 py-2 sm:px-5 sm:py-2.5 border-t border-[#DCE8D6] bg-white flex items-center justify-between gap-3 shrink-0">
                 <div className="text-[11px] text-[#6E7A68] uppercase flex items-center gap-1.5 truncate">
                   <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
                   <span className="truncate">
@@ -1106,7 +1123,7 @@ export default function ProducaoDistribuicao() {
                     type="button"
                     variant="outline"
                     onClick={() => setDistributionModalOpen(false)}
-                    className="h-8 rounded-xl border-[#DCE8D6] uppercase text-xs px-4 font-semibold"
+                    className="h-8 rounded-lg border-[#DCE8D6] uppercase text-xs px-3.5 font-semibold"
                   >
                     FECHAR
                   </Button>
@@ -1114,7 +1131,7 @@ export default function ProducaoDistribuicao() {
                     type="button"
                     onClick={handleSaveBatch}
                     disabled={savingAllocations}
-                    className="h-8 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5 px-5 shadow-2xs"
+                    className="h-8 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5 px-4 shadow-2xs"
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingAllocations ? 'SALVANDO...' : 'SALVAR TODOS (LOTE)'}
