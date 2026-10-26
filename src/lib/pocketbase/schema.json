@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T01:49:03.191Z",
+  "generatedAt": "2026-10-26T01:57:57.373Z",
   "collections": [
     {
       "name": "users",
@@ -5668,6 +5668,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "tag_scopes",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

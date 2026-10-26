@@ -988,6 +988,11 @@ export function OrdemServicoForm() {
                   a.service_type.toUpperCase() === (it.description || it.name || '').toUpperCase()),
             )
             const scope: ProductionExecScope = found ? found.exec_scope : 'MATRIZ'
+            const parsedTags =
+              found?.tag_scopes && typeof found.tag_scopes === 'string'
+                ? JSON.parse(found.tag_scopes)
+                : found?.tag_scopes || {}
+
             return {
               id: found?.id,
               service_order_item_id: key,
@@ -997,6 +1002,7 @@ export function OrdemServicoForm() {
               delivery_unit: found?.delivery_unit || matrizU?.id,
               status: found?.status || 'PENDENTE',
               observacoes: found?.observacoes || '',
+              tag_scopes: parsedTags,
             }
           })
           setOrderAllocations(allocsMapped)
@@ -2082,7 +2088,7 @@ export function OrdemServicoForm() {
           if (orderAllocations.length > 0) {
             await saveAllocationsForOrder(
               saved.id,
-              orderAllocations.map((a) => ({
+              orderAllocations.map((a: any) => ({
                 id: a.id,
                 service_order_item_id: a.service_order_item_id,
                 service_type: a.service_type,
@@ -2091,6 +2097,7 @@ export function OrdemServicoForm() {
                 delivery_unit: a.delivery_unit,
                 status: a.status,
                 observacoes: a.observacoes,
+                tag_scopes: a.tag_scopes,
               })),
             )
           }
@@ -2115,7 +2122,7 @@ export function OrdemServicoForm() {
           if (orderAllocations.length > 0) {
             await saveAllocationsForOrder(
               saved.id,
-              orderAllocations.map((a) => ({
+              orderAllocations.map((a: any) => ({
                 service_order_item_id: a.service_order_item_id,
                 service_type: a.service_type,
                 exec_scope: a.exec_scope,
@@ -2123,6 +2130,7 @@ export function OrdemServicoForm() {
                 delivery_unit: a.delivery_unit,
                 status: a.status,
                 observacoes: a.observacoes,
+                tag_scopes: a.tag_scopes,
               })),
             )
           }
