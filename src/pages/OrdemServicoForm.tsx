@@ -3074,21 +3074,49 @@ export function OrdemServicoForm() {
                                 }
                               >
                                 <td className="py-3 px-2 text-center">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      toggleItemExpansion(index)
-                                    }}
-                                    className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
-                                    title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
-                                    aria-label={
-                                      isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                    }
-                                  >
-                                    <span>{formatZeroPad(index + 1, 2)}</span>
-                                    <span className="text-[9px]">{isItemExpanded ? '▲' : '▼'}</span>
-                                  </button>
+                                  <div className="flex flex-col items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        toggleItemExpansion(index)
+                                      }}
+                                      className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2 py-1 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase mx-auto`}
+                                      title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                      aria-label={
+                                        isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                      }
+                                    >
+                                      <span>{formatZeroPad(index + 1, 2)}</span>
+                                      <span className="text-[9px]">
+                                        {isItemExpanded ? '▲' : '▼'}
+                                      </span>
+                                    </button>
+
+                                    {/* Botão dedicado de recolher/expandir sempre visível na 1ª coluna */}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        toggleItemExpansion(index)
+                                      }}
+                                      className={`h-9 w-9 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer mx-auto ${
+                                        isItemExpanded
+                                          ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                          : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                      }`}
+                                      title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                      aria-label={
+                                        isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                      }
+                                    >
+                                      {isItemExpanded ? (
+                                        <ChevronUp className="h-5 w-5 text-[#2E7D32]" />
+                                      ) : (
+                                        <ChevronDown className="h-5 w-5 text-[#3F6B37]" />
+                                      )}
+                                    </button>
+                                  </div>
                                 </td>
 
                                 <td className="py-3 px-1 text-center">
