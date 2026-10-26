@@ -437,10 +437,13 @@ export default function OrdensServico() {
       .trim()
       .toLowerCase()
     switch (s) {
+      case 'enviado a produção':
+      case 'enviado a producao':
+      case 'enviado_a_producao':
       case 'aberta':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
-            <Clock className="h-3 w-3" /> Aberta
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5] uppercase">
+            <Clock className="h-3 w-3" /> ENVIADO A PRODUÇÃO
           </span>
         )
       case 'em producao':
@@ -483,7 +486,7 @@ export default function OrdensServico() {
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300 uppercase">
-            {s || 'Aberta'}
+            {s || 'ENVIADO A PRODUÇÃO'}
           </span>
         )
     }
@@ -642,8 +645,8 @@ export default function OrdensServico() {
                 <SelectItem value="all" className="text-xs font-semibold uppercase">
                   TODOS OS STATUS DA OS
                 </SelectItem>
-                <SelectItem value="aberta" className="text-xs font-semibold uppercase">
-                  ABERTA
+                <SelectItem value="Enviado a Produção" className="text-xs font-semibold uppercase">
+                  ENVIADO A PRODUÇÃO
                 </SelectItem>
                 <SelectItem value="em producao" className="text-xs font-semibold uppercase">
                   EM PRODUÇÃO

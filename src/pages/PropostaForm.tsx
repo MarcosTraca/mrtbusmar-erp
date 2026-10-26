@@ -2707,7 +2707,7 @@ export default function PropostaForm() {
             order_seq: nextOs.seq,
             order_year: nextOs.year,
             client: clientId,
-            status: 'aberta',
+            status: 'Enviado a Produção',
             commercial_status: 'Aprovada',
             service_type: serviceType,
             description: `MRT BUSMAR - Prop. Serv nº ${officialNumber}`,

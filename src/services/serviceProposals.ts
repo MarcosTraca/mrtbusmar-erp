@@ -892,7 +892,7 @@ export async function approveProposalByClient(
         order_seq: nextOs.seq,
         order_year: nextOs.year,
         client: proposal.client,
-        status: 'aberta',
+        status: 'Enviado a Produção',
         commercial_status: 'Aprovada',
         service_type: proposal.service_type || 'Corte e Dobra',
         description: `MRT BUSMAR - Prop. Serv nº ${officialProposalNumber} (Aprovada pelo cliente)`,

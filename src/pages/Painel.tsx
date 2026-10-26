@@ -101,9 +101,17 @@ export default function Painel() {
       setMovements(allMovements)
       setFinanceMetrics(finMetrics)
 
-      const openOrders = orders.filter(
-        (o) => o.status === 'aberta' || o.status === 'em producao',
-      ).length
+      const openOrders = orders.filter((o) => {
+        const s = (o.status || '').trim().toLowerCase()
+        return (
+          s === 'enviado a produção' ||
+          s === 'enviado a producao' ||
+          s === 'enviado_a_producao' ||
+          s === 'aberta' ||
+          s === 'em producao' ||
+          s === 'em_producao'
+        )
+      }).length
       setOpenServiceOrdersCount(openOrders)
 
       // (a) Relação das últimas Propostas de Serviço com status comercial "Não Aprovada"
@@ -606,10 +614,10 @@ export default function Painel() {
           </Link>
         </DraggableWidget>
 
-        {/* Ordens de Serviço: Produção Aberta */}
+        {/* Ordens de Serviço: Enviadas a Produção / Produção Ativa */}
         <DraggableWidget
           id="widget_ordens_abertas"
-          title="Ordens de Serviço em Aberto"
+          title="Ordens de Serviço Enviadas a Produção"
           disabled={isMobile}
           position={positions['widget_ordens_abertas']}
           onPositionChange={updatePosition}
@@ -622,8 +630,8 @@ export default function Painel() {
             className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
-                Ordens de Serviço
+              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                ORDENS DE SERVIÇO
               </span>
               <div className="h-9 w-9 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E293B] text-[#245D9E] dark:text-[#60A5FA] flex items-center justify-center group-hover:bg-[#245D9E] group-hover:text-white transition-all">
                 <TrendingUp className="h-4.5 w-4.5" />
@@ -633,12 +641,12 @@ export default function Painel() {
               <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
                 {loading ? '-' : openServiceOrdersCount}
               </span>
-              <span className="text-xs text-[#245D9E] dark:text-[#60A5FA] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                Fábrica <ChevronRight className="h-3 w-3" />
+              <span className="text-xs text-[#245D9E] dark:text-[#60A5FA] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                FÁBRICA <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
-              Ordens em aberto ou na linha de produção CNC
+            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1 uppercase">
+              ENVIADO A PRODUÇÃO OU NA LINHA CNC
             </p>
           </Link>
         </DraggableWidget>

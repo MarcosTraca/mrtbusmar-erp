@@ -267,7 +267,7 @@ export default function LinhasWhatsApp() {
                     </span>
                     <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-relaxed">
                       {isVendas
-                        ? 'Envio de Propostas de Serviço (PDF/Link), Notificação de OS aberta e finalizada para o cliente, reenvio comercial.'
+                        ? 'Envio de Propostas de Serviço (PDF/Link), Notificação de OS enviada a produção e finalizada para o cliente, reenvio comercial.'
                         : 'Envio de comprovantes de despesa, boletos, faturas, notas de cobrança, extrato e anexos do módulo Financeiro.'}
                     </p>
                   </div>

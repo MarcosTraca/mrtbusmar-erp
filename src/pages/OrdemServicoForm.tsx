@@ -285,7 +285,7 @@ export function OrdemServicoForm() {
   const [orderSeq, setOrderSeq] = useState<number>(0)
   const [orderYear, setOrderYear] = useState<number>(new Date().getFullYear())
   const [clientId, setClientId] = useState<string>('')
-  const [status, setStatus] = useState<string>('aberta')
+  const [status, setStatus] = useState<string>('Enviado a Produção')
   const [commercialStatus, setCommercialStatus] = useState<string>('Aprovada')
   const [authorizationStatus, setAuthorizationStatus] = useState<string>('')
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split('T')[0])
@@ -827,7 +827,7 @@ export function OrdemServicoForm() {
         setOrderSeq(ord.order_seq || 0)
         setOrderYear(ord.order_year || new Date().getFullYear())
         setClientId(ord.client || '')
-        setStatus(ord.status || 'aberta')
+        setStatus(ord.status || 'Enviado a Produção')
         setCommercialStatus(ord.commercial_status || 'Aprovada')
         setAuthorizationStatus(ord.authorization_status || '')
         setIssueDate(ord.issue_date ? ord.issue_date.split('T')[0] : '')
@@ -962,7 +962,7 @@ export function OrdemServicoForm() {
         // Armazena cópia fiel do estado inicial para diff de alterações no histórico
         setInitialOrderState({
           client: ord.client || '',
-          status: ord.status || 'aberta',
+          status: ord.status || 'Enviado a Produção',
           commercial_status: ord.commercial_status || 'Aprovada',
           service_type: ord.service_type || 'Corte e Dobra',
           execution_deadline: ord.execution_deadline || '',
@@ -2105,7 +2105,7 @@ export function OrdemServicoForm() {
         order_seq: nextNumInfo.seq,
         order_year: nextNumInfo.year,
         client: clientId,
-        status: 'aberta',
+        status: 'Enviado a Produção',
         commercial_status: 'Aprovada',
         authorization_status: 'AUTORIZADO',
         issue_date: new Date().toISOString().split('T')[0],
