@@ -60,6 +60,7 @@ import {
   deleteFinanceEntry,
   markFinanceEntryAsPaid,
   revertFinanceEntryQuotation,
+  updateFinanceInstallments,
   getFinanceMetrics,
   getClientFinanceOverview,
   getFinanceAttachmentUrl,
@@ -189,6 +190,17 @@ export default function Financeiro() {
     [],
   )
   const [loadingRelatedInstallments, setLoadingRelatedInstallments] = useState(false)
+  // Estado local para edição das parcelas filhas na grade
+  const [editableInstallments, setEditableInstallments] = useState<
+    Array<{
+      id: string
+      installment_number?: number
+      total_installments?: number
+      due_date: string
+      amount: string
+      paid_at?: string
+    }>
+  >([])
 
   // Histórico de alterações do lançamento em edição
   const [entryHistoryList, setEntryHistoryList] = useState<FinanceHistoryModel[]>([])
@@ -385,13 +397,6 @@ export default function Financeiro() {
     if (entry.service_order || entry.order_number) {
       setLoadingRelatedInstallments(true)
       try {
-        let filterParts: string[] = []
-        if (entry.service_order) {
-          filterParts.push(`service_order = '${entry.service_order}'`)
-        } else if (entry.order_number) {
-          filterParts.push(`order_number = '${entry.order_number}'`)
-        }
-        const filterStr = filterParts.join(' || ')
         const list = await getFinanceEntries({
           type: entry.type,
           search: '',
@@ -404,6 +409,16 @@ export default function Financeiro() {
         if (filtered.length > 0) {
           filtered.sort((a, b) => (a.installment_number || 1) - (b.installment_number || 1))
           setRelatedInstallmentEntries(filtered)
+          setEditableInstallments(
+            filtered.map((item) => ({
+              id: item.id,
+              installment_number: item.installment_number,
+              total_installments: item.total_installments,
+              due_date: item.due_date ? item.due_date.slice(0, 10) : '',
+              amount: String(item.amount ?? ''),
+              paid_at: item.paid_at,
+            })),
+          )
           return
         }
       } catch (err) {
@@ -413,6 +428,16 @@ export default function Financeiro() {
       }
     }
     setRelatedInstallmentEntries([])
+    setEditableInstallments([
+      {
+        id: entry.id,
+        installment_number: entry.installment_number || 1,
+        total_installments: entry.total_installments || 1,
+        due_date: entry.due_date ? entry.due_date.slice(0, 10) : '',
+        amount: String(entry.amount ?? ''),
+        paid_at: entry.paid_at,
+      },
+    ])
   }
 
   const openNewEntryModal = (initialType: FinanceType = 'payable') => {
@@ -585,8 +610,8 @@ export default function Financeiro() {
     const num = parseFloat(formAmount.replace(/\./g, '').replace(',', '.'))
     if (isNaN(num) || num <= 0) {
       toast({
-        title: 'Valor inválido',
-        description: 'Informe um valor positivo para o lançamento.',
+        title: 'VALOR INVÁLIDO',
+        description: 'INFORME UM VALOR POSITIVO PARA O LANÇAMENTO.',
         variant: 'destructive',
       })
       return
@@ -594,11 +619,53 @@ export default function Financeiro() {
 
     if (!formDueDate) {
       toast({
-        title: 'Data de vencimento obrigatória',
-        description: 'Informe a data de vencimento.',
+        title: 'DATA DE VENCIMENTO OBRIGATÓRIA',
+        description: 'INFORME A DATA DE VENCIMENTO.',
         variant: 'destructive',
       })
       return
+    }
+
+    // Se estiver editando e houver parcelas na grade, valida se a soma bate com o total
+    if (editingEntry && editableInstallments.length > 1) {
+      // Checa se todas as parcelas têm valor e data válidos
+      for (let i = 0; i < editableInstallments.length; i++) {
+        const item = editableInstallments[i]
+        const itemVal = parseFloat(String(item.amount).replace(/\./g, '').replace(',', '.'))
+        if (isNaN(itemVal) || itemVal <= 0) {
+          toast({
+            title: 'VALOR DE PARCELA INVÁLIDO',
+            description: `A PARCELA ${i + 1} DEVE TER UM VALOR POSITIVO.`,
+            variant: 'destructive',
+          })
+          return
+        }
+        if (!item.due_date) {
+          toast({
+            title: 'DATA DE VENCIMENTO OBRIGATÓRIA',
+            description: `A PARCELA ${i + 1} DEVE TER UMA DATA DE VENCIMENTO INFORMADA.`,
+            variant: 'destructive',
+          })
+          return
+        }
+      }
+
+      const sumCents = editableInstallments.reduce((acc, curr) => {
+        const v = parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+        return acc + Math.round(v * 100)
+      }, 0)
+      const totalCents = Math.round(num * 100)
+
+      if (Math.abs(sumCents - totalCents) > 1) {
+        const sumFormatted = formatCurrencyBRL(sumCents / 100)
+        const totalFormatted = formatCurrencyBRL(num)
+        toast({
+          title: 'DIVERGÊNCIA NA SOMA DAS PARCELAS',
+          description: `A SOMA DAS PARCELAS (${sumFormatted}) DIVERGE DO TOTAL DO LANÇAMENTO (${totalFormatted}). AJUSTE OS VALORES ATÉ FECHAR O TOTAL.`,
+          variant: 'destructive',
+        })
+        return
+      }
     }
 
     setSaving(true)
@@ -612,6 +679,24 @@ export default function Financeiro() {
       }))
       const finalMeta = [...existingAttachmentsMeta, ...newMeta]
 
+      // Se a entrada atual foi editada na grade de parcelas, sincroniza amount e due_date
+      let currentAmount = num
+      let currentDueDate = formDueDate
+      if (editingEntry && editableInstallments.length > 0) {
+        const currentInGrid = editableInstallments.find((it) => it.id === editingEntry.id)
+        if (currentInGrid) {
+          const gridVal = parseFloat(
+            String(currentInGrid.amount).replace(/\./g, '').replace(',', '.'),
+          )
+          if (!isNaN(gridVal) && gridVal > 0) {
+            currentAmount = gridVal
+          }
+          if (currentInGrid.due_date) {
+            currentDueDate = currentInGrid.due_date
+          }
+        }
+      }
+
       const payload: Partial<FinanceEntryModel> = {
         type: formType,
         category: formType === 'payable' ? formCategory : 'Recebimento Comercial',
@@ -620,8 +705,8 @@ export default function Financeiro() {
         invoice_number: formInvoiceNumber.trim() || undefined,
         client: formClientId || undefined,
         description: formDescription.trim(),
-        amount: num,
-        due_date: new Date(formDueDate).toISOString(),
+        amount: currentAmount,
+        due_date: new Date(currentDueDate).toISOString(),
         paid_at: formPaidAt ? new Date(formPaidAt).toISOString() : undefined,
         payment_method: formPaymentMethodId || undefined,
         notes: formNotes.trim() || undefined,
@@ -639,16 +724,31 @@ export default function Financeiro() {
           filesToUpload.length > 0 ? filesToUpload : undefined,
           existingAttachments,
         )
+
+        // Se houver múltiplas parcelas editadas na grade, persiste as irmãs também
+        if (editableInstallments.length > 1) {
+          const siblingUpdates = editableInstallments
+            .filter((item) => item.id !== editingEntry.id)
+            .map((item) => ({
+              id: item.id,
+              due_date: item.due_date,
+              amount: parseFloat(String(item.amount).replace(/\./g, '').replace(',', '.')),
+            }))
+          if (siblingUpdates.length > 0) {
+            await updateFinanceInstallments(siblingUpdates)
+          }
+        }
+
         toast({
           title: 'LANÇAMENTO ATUALIZADO',
-          description: 'REGISTRO FINANCEIRO SALVO COM SUCESSO.',
+          description: 'REGISTRO FINANCEIRO E PARCELAS SALVAS COM SUCESSO.',
         })
         await loadEntryHistory(editingEntry.id)
       } else {
         await createFinanceEntry(payload, filesToUpload.length > 0 ? filesToUpload : undefined)
         toast({
-          title: 'Lançamento registrado',
-          description: 'Nova entrada financeira criada com sucesso.',
+          title: 'LANÇAMENTO REGISTRADO',
+          description: 'NOVA ENTRADA FINANCEIRA CRIADA COM SUCESSO.',
         })
       }
 
@@ -1659,27 +1759,27 @@ export default function Financeiro() {
         <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C221A] p-4 sm:p-6">
           <form onSubmit={handleSaveEntry} className="space-y-4">
             <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white">
+              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white uppercase">
                 {editingEntry
                   ? formType === 'payable'
-                    ? 'Editar Conta a Pagar'
-                    : 'Editar Conta a Receber'
+                    ? 'EDITAR CONTA A PAGAR'
+                    : 'EDITAR CONTA A RECEBER'
                   : formType === 'payable'
-                    ? 'Nova Conta a Pagar'
-                    : 'Nova Conta a Receber'}
+                    ? 'NOVA CONTA A PAGAR'
+                    : 'NOVA CONTA A RECEBER'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
                 {formType === 'payable'
-                  ? 'Cadastre despesas operacionais, fornecedores, terceirizados ou folha de pagamento.'
-                  : 'Cadastre recebimentos de clientes ou importe dados de uma Ordem de Serviço autorizada.'}
+                  ? 'CADASTRE DESPESAS OPERACIONAIS, FORNECEDORES, TERCEIRIZADOS OU FOLHA DE PAGAMENTO.'
+                  : 'CADASTRE RECEBIMENTOS DE CLIENTES OU IMPORTE DADOS DE UMA ORDEM DE SERVIÇO AUTORIZADA.'}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 text-xs">
               {/* Tipo de Lançamento (Receber vs Pagar) */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E] dark:text-white">
-                  Tipo de Lançamento
+                <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                  TIPO DE LANÇAMENTO
                 </Label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1687,28 +1787,28 @@ export default function Financeiro() {
                     onClick={() => {
                       setFormType('receivable')
                     }}
-                    className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all ${
+                    className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all uppercase ${
                       formType === 'receivable'
                         ? 'bg-[#5B8C51] text-white border-[#5B8C51] shadow-xs'
                         : 'bg-white dark:bg-[#161B14] text-[#6E7A68] dark:text-[#9AAB96] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
                     }`}
                   >
                     <ArrowUpRight className="h-4 w-4" />
-                    Conta a Receber (Cliente / OS)
+                    CONTA A RECEBER (CLIENTE / OS)
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setFormType('payable')
                     }}
-                    className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all ${
+                    className={`h-10 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition-all uppercase ${
                       formType === 'payable'
                         ? 'bg-[#C76A5A] text-white border-[#C76A5A] shadow-xs'
                         : 'bg-white dark:bg-[#161B14] text-[#6E7A68] dark:text-[#9AAB96] border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7]'
                     }`}
                   >
                     <ArrowDownRight className="h-4 w-4" />
-                    Conta a Pagar (Despesa)
+                    CONTA A PAGAR (DESPESA)
                   </button>
                 </div>
               </div>
@@ -1717,16 +1817,16 @@ export default function Financeiro() {
               {formType === 'payable' && (
                 <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
                   <div className="space-y-1.5">
-                    <Label className="font-semibold text-[#22301E] dark:text-white">
-                      Tipo / Categoria de Custo *
+                    <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                      TIPO / CATEGORIA DE CUSTO *
                     </Label>
                     <Select value={formCategory} onValueChange={(val: any) => setFormCategory(val)}>
-                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
-                        <SelectValue placeholder="Selecione a categoria..." />
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase">
+                        <SelectValue placeholder="SELECIONE A CATEGORIA..." />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                         {PAYABLE_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat} value={cat}>
+                          <SelectItem key={cat} value={cat} className="uppercase">
                             {cat}
                           </SelectItem>
                         ))}
@@ -1738,16 +1838,16 @@ export default function Financeiro() {
                   {isSpecialCategorySelected && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#DCE8D6]/70 dark:border-[#2C3629] animate-fade-in">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1">
+                        <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1 uppercase">
                           <User className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          Nome do Prestador / Colaborador *
+                          NOME DO PRESTADOR / COLABORADOR *
                         </Label>
                         <Input
                           type="text"
-                          placeholder="Nome do prestador de serviço, funcionário ou empresa..."
+                          placeholder="NOME DO PRESTADOR DE SERVIÇO, FUNCIONÁRIO OU EMPRESA..."
                           value={formProviderName}
-                          onChange={(e) => setFormProviderName(e.target.value)}
-                          className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                          onChange={(e) => setFormProviderName(e.target.value.toUpperCase())}
+                          className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase"
                           required
                         />
                       </div>
@@ -1758,8 +1858,8 @@ export default function Financeiro() {
                   {!isSpecialCategorySelected && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <Label className="font-semibold text-[#22301E] dark:text-white">
-                          Fornecedor / Favorecido
+                        <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                          FORNECEDOR / FAVORECIDO
                         </Label>
                         {formSupplierId && (
                           <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-bold uppercase flex items-center gap-1">
@@ -1787,73 +1887,90 @@ export default function Financeiro() {
                                   bankInfo.push(
                                     `PIX (${supObj.pix_key_type || 'CHAVE'}): ${supObj.pix_key}`,
                                   )
-                                return bankInfo.join(' | ')
+                                return bankInfo.join(' | ').toUpperCase()
                               })
                             }
                           }
                         }}
                         onProviderNameChange={(name) => {
-                          setFormProviderName(name)
+                          setFormProviderName(name.toUpperCase())
                         }}
                         placeholder="BUSCAR OU DIGITAR FORNECEDOR..."
                       />
-                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                        Comece a digitar para selecionar um fornecedor cadastrado ou digite um texto
-                        livre.
+                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                        COMECE A DIGITAR PARA SELECIONAR UM FORNECEDOR CADASTRADO OU DIGITE UM TEXTO
+                        LIVRE.
                       </p>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* BLOCO 3 ESPECÍFICO: CONTAS A RECEBER COM VÍNCULO DE ORDEM DE SERVIÇO AUTORIZADA */}
-              {formType === 'receivable' && (
+              {/* BLOCO ESPECÍFICO: CRIAÇÃO OU EXIBIÇÃO SIMPLES DE VÍNCULO DE ORDEM DE SERVIÇO */}
+              {!editingEntry && formType === 'receivable' && (
                 <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
+                      <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5 uppercase">
                         <FileText className="h-4 w-4 text-[#5B8C51]" />
-                        Vincular a uma Ordem de Serviço (OS Autorizada)
+                        VINCULAR A UMA ORDEM DE SERVIÇO (OS AUTORIZADA)
                       </Label>
-                      <span className="text-[10px] text-[#3F6B37] dark:text-[#8FC982] font-semibold">
-                        Pré-preenche dados & parcelas
+                      <span className="text-[10px] text-[#3F6B37] dark:text-[#8FC982] font-semibold uppercase">
+                        PRÉ-PREENCHE DADOS & PARCELAS
                       </span>
                     </div>
                     <Select value={formServiceOrderId} onValueChange={handleSelectServiceOrder}>
-                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
-                        <SelectValue placeholder="Selecione uma OS autorizada para puxar os dados..." />
+                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase">
+                        <SelectValue placeholder="SELECIONE UMA OS AUTORIZADA PARA PUXAR OS DADOS..." />
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-56">
-                        <SelectItem value="">Nenhuma OS vinculada (Lançamento avulso)</SelectItem>
+                        <SelectItem value="" className="uppercase">
+                          NENHUMA OS VINCULADA (LANÇAMENTO AVULSO)
+                        </SelectItem>
                         {authorizedOrders.map((so) => (
-                          <SelectItem key={so.id} value={so.id}>
+                          <SelectItem key={so.id} value={so.id} className="uppercase">
                             <span className="font-bold">{so.number}</span> ·{' '}
-                            {so.expand?.client?.name || 'Cliente'} · {formatCurrencyBRL(so.total)}
+                            {so.expand?.client?.name || 'CLIENTE'} · {formatCurrencyBRL(so.total)}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                      Ao escolher uma OS autorizada, os dados do cliente, itens/valor total e
-                      condição/forma de pagamento são trazidos automaticamente.
+                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      AO ESCOLHER UMA OS AUTORIZADA, OS DADOS DO CLIENTE, ITENS/VALOR TOTAL E
+                      CONDIÇÃO/FORMA DE PAGAMENTO SÃO TRAZIDOS AUTOMATICAMENTE.
                     </p>
                   </div>
                 </div>
               )}
 
+              {/* No modal de edição: exibe apenas texto informativo do vínculo de OS (sem caixa/seletor) */}
+              {editingEntry && (formOrderNumber || formServiceOrderId) && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#EDF4E9]/60 dark:bg-[#1C241A] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between text-xs">
+                  <span className="text-[#4A5745] dark:text-[#9AAB96] flex items-center gap-1.5 font-bold uppercase text-[11px]">
+                    <FileText className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    ORDEM DE SERVIÇO VINCULADA:
+                  </span>
+                  <span className="font-mono font-bold text-[#22301E] dark:text-white uppercase bg-white dark:bg-[#242E21] px-2 py-0.5 rounded border border-[#DCE8D6] dark:border-[#2C3629]">
+                    {formOrderNumber || 'OS VINCULADA'}
+                  </span>
+                </div>
+              )}
+
               {/* Cliente Vinculado */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E] dark:text-white">
-                  Cliente Vinculado {formType === 'receivable' ? '*' : '(Opcional)'}
+                <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                  CLIENTE VINCULADO {formType === 'receivable' ? '*' : '(OPCIONAL)'}
                 </Label>
                 <Select value={formClientId} onValueChange={setFormClientId}>
-                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
-                    <SelectValue placeholder="Selecione o cliente..." />
+                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase">
+                    <SelectValue placeholder="SELECIONE O CLIENTE..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] max-h-56">
-                    <SelectItem value="">Nenhum cliente selecionado</SelectItem>
+                    <SelectItem value="" className="uppercase">
+                      NENHUM CLIENTE SELECIONADO
+                    </SelectItem>
                     {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
+                      <SelectItem key={c.id} value={c.id} className="uppercase">
                         {c.name} {c.cnpj ? `(${c.cnpj})` : ''}
                       </SelectItem>
                     ))}
@@ -1864,29 +1981,29 @@ export default function Financeiro() {
               {/* Descrição & Número da NF */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Descrição *
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    DESCRIÇÃO *
                   </Label>
                   <Input
                     type="text"
-                    placeholder="Ex.: Corte a laser de calhas / Manutenção preventiva..."
+                    placeholder="EX.: CORTE A LASER DE CALHAS / MANUTENÇÃO PREVENTIVA..."
                     value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                    onChange={(e) => setFormDescription(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] uppercase"
                     required
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Número da NF
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    NÚMERO DA NF
                   </Label>
                   <Input
                     type="text"
                     placeholder="0000"
                     value={formInvoiceNumber}
-                    onChange={(e) => setFormInvoiceNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-mono bg-white dark:bg-[#20271E]"
+                    onChange={(e) => setFormInvoiceNumber(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-mono bg-white dark:bg-[#20271E] uppercase"
                   />
                 </div>
               </div>
@@ -1894,8 +2011,8 @@ export default function Financeiro() {
               {/* Valor e Data de Vencimento */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Valor (R$) *
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    VALOR (R$) *
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#6E7A68] dark:text-[#9AAB96] font-bold">
@@ -1907,7 +2024,16 @@ export default function Financeiro() {
                       min="0.01"
                       placeholder="0,00"
                       value={formAmount}
-                      onChange={(e) => setFormAmount(e.target.value)}
+                      onChange={(e) => {
+                        const newAmt = e.target.value
+                        setFormAmount(newAmt)
+                        // Se só houver 1 parcela, sincroniza com editableInstallments
+                        if (editableInstallments.length <= 1) {
+                          setEditableInstallments((prev) =>
+                            prev.map((it) => ({ ...it, amount: newAmt })),
+                          )
+                        }
+                      }}
                       className="h-10 pl-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] font-semibold bg-white dark:bg-[#20271E]"
                       required
                     />
@@ -1915,13 +2041,22 @@ export default function Financeiro() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Data de Vencimento *
+                  <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                    DATA DE VENCIMENTO *
                   </Label>
                   <Input
                     type="date"
                     value={formDueDate}
-                    onChange={(e) => setFormDueDate(e.target.value)}
+                    onChange={(e) => {
+                      const newDue = e.target.value
+                      setFormDueDate(newDue)
+                      // Se só houver 1 parcela, sincroniza com editableInstallments
+                      if (editableInstallments.length <= 1) {
+                        setEditableInstallments((prev) =>
+                          prev.map((it) => ({ ...it, due_date: newDue })),
+                        )
+                      }
+                    }}
                     className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
                     required
                   />
@@ -1982,15 +2117,50 @@ export default function Financeiro() {
                 </div>
               </div>
 
+              {/* CONDIÇÃO DE PAGAMENTO (ITEM 2 DO PEDIDO) */}
+              <div className="space-y-1.5">
+                <Label className="font-semibold text-[#22301E] dark:text-white">
+                  CONDIÇÃO DE PAGAMENTO
+                </Label>
+                <div className="h-10 px-3 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629] bg-[#F8FAF7] dark:bg-[#1A2117] flex items-center justify-between text-xs font-mono font-bold text-[#22301E] dark:text-white uppercase">
+                  <span>
+                    {(() => {
+                      // 1. Tenta pegar do método de pagamento selecionado se houver
+                      const selectedPm = paymentMethods.find((p) => p.id === formPaymentMethodId)
+                      if (selectedPm) {
+                        return formatPaymentMethodLabel(selectedPm).toUpperCase()
+                      }
+                      // 2. Tenta inferir da quantidade de parcelas da grade
+                      const count =
+                        editableInstallments.length > 0
+                          ? editableInstallments.length
+                          : relatedInstallmentEntries.length
+                      if (count > 1) {
+                        return `PARCELADO — ${count}X`
+                      }
+                      if (editingEntry?.total_installments && editingEntry.total_installments > 1) {
+                        return `PARCELADO — ${editingEntry.total_installments}X`
+                      }
+                      return 'À VISTA (1X)'
+                    })()}
+                  </span>
+                  <span className="text-[10px] font-sans font-semibold text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#232F21] px-2 py-0.5 rounded">
+                    CONDIÇÃO DO LANÇAMENTO
+                  </span>
+                </div>
+              </div>
+
               {/* Observações */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E] dark:text-white">Observações</Label>
+                <Label className="font-semibold text-[#22301E] dark:text-white uppercase">
+                  OBSERVAÇÕES
+                </Label>
                 <Textarea
                   rows={2}
-                  placeholder="Informações adicionais, banco, chave Pix, número do boleto ou instruções..."
+                  placeholder="INFORMAÇÕES ADICIONAIS, BANCO, CHAVE PIX, NÚMERO DO BOLETO OU INSTRUÇÕES..."
                   value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs resize-none bg-white dark:bg-[#20271E]"
+                  onChange={(e) => setFormNotes(e.target.value.toUpperCase())}
+                  className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs resize-none bg-white dark:bg-[#20271E] uppercase"
                 />
               </div>
 
@@ -1998,12 +2168,12 @@ export default function Financeiro() {
               {canViewFiles && (
                 <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5">
+                    <Label className="font-semibold text-[#22301E] dark:text-white flex items-center gap-1.5 uppercase">
                       <Paperclip className="h-4 w-4 text-[#5B8C51]" />
-                      Anexos por Tipo (Nota Fiscal, XML, Boleto, Outros)
+                      ANEXOS POR TIPO (NOTA FISCAL, XML, BOLETO, OUTROS)
                     </Label>
-                    <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                      Formatos aceitos: PDF, XML, Imagens
+                    <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      FORMATOS ACEITOS: PDF, XML, IMAGENS
                     </span>
                   </div>
 
@@ -2013,12 +2183,12 @@ export default function Financeiro() {
                         value={selectedFileCategory}
                         onValueChange={(val: any) => setSelectedFileCategory(val)}
                       >
-                        <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
+                        <SelectTrigger className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs uppercase">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
                           {ATTACHMENT_CATEGORIES.map((c) => (
-                            <SelectItem key={c} value={c}>
+                            <SelectItem key={c} value={c} className="uppercase">
                               {c}
                             </SelectItem>
                           ))}
@@ -2038,10 +2208,10 @@ export default function Financeiro() {
                       type="button"
                       variant="outline"
                       onClick={() => fileInputRef.current?.click()}
-                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1.5"
+                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] text-xs font-semibold flex items-center gap-1.5 uppercase"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      Anexar como {selectedFileCategory}
+                      ANEXAR COMO {selectedFileCategory.toUpperCase()}
                     </Button>
                   </div>
 
@@ -2107,7 +2277,7 @@ export default function Financeiro() {
                 </div>
               )}
 
-              {/* ITEM 1 DO USUÁRIO: GRADE COM A DIVISÃO DAS PARCELAS NO EDITAR */}
+              {/* ITENS 1 & 3 DO USUÁRIO: GRADE COM A DIVISÃO DAS PARCELAS EDITÁVEIS (VENCIMENTO + VALOR COM SOMA TOTAL) */}
               {editingEntry && (
                 <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
@@ -2118,8 +2288,8 @@ export default function Financeiro() {
                       </Label>
                     </div>
                     <span className="text-[10px] font-mono text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-                      {relatedInstallmentEntries.length > 1
-                        ? `${relatedInstallmentEntries.length} PARCELAS VINCULADAS`
+                      {editableInstallments.length > 1
+                        ? `${editableInstallments.length} PARCELAS VINCULADAS`
                         : editingEntry.total_installments && editingEntry.total_installments > 1
                           ? `PARCELA ${editingEntry.installment_number || 1} DE ${editingEntry.total_installments}`
                           : 'PARCELA ÚNICA (1/1)'}
@@ -2133,33 +2303,48 @@ export default function Financeiro() {
                     </div>
                   ) : (
                     (() => {
-                      // Se encontrou as parcelas irmãs vinculadas à OS/título, exibe a grade completa
                       const rows =
-                        relatedInstallmentEntries.length > 0
-                          ? relatedInstallmentEntries
-                          : [editingEntry]
+                        editableInstallments.length > 0
+                          ? editableInstallments
+                          : [
+                              {
+                                id: editingEntry.id,
+                                installment_number: editingEntry.installment_number || 1,
+                                total_installments: editingEntry.total_installments || 1,
+                                due_date: formDueDate,
+                                amount: formAmount,
+                                paid_at: editingEntry.paid_at,
+                              },
+                            ]
 
-                      const totalSum = rows.reduce(
-                        (acc, curr) => acc + (Number(curr.amount) || 0),
-                        0,
-                      )
+                      const totalSum = rows.reduce((acc, curr) => {
+                        const v =
+                          parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+                        return acc + v
+                      }, 0)
+
+                      const entryTotal =
+                        parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0
+                      const sumCents = Math.round(totalSum * 100)
+                      const totalCents = Math.round(entryTotal * 100)
+                      const isDivergent = rows.length > 1 && Math.abs(sumCents - totalCents) > 1
 
                       return (
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                           <div className="border border-[#DCE8D6] dark:border-[#2C3629] rounded-xl overflow-hidden bg-white dark:bg-[#1E251B] shadow-2xs">
                             <table className="w-full text-left text-xs">
                               <thead>
                                 <tr className="bg-[#EDF4E9]/70 dark:bg-[#20291D] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#4A5745] dark:text-[#9AAB96]">
-                                  <th className="py-2 px-3 font-bold uppercase text-[11px]">
+                                  <th className="py-2.5 px-3 font-bold uppercase text-[11px]">
                                     PARCELA
                                   </th>
-                                  <th className="py-2 px-3 font-bold uppercase text-[11px]">
+                                  <th className="py-2.5 px-3 font-bold uppercase text-[11px] w-40">
                                     VENCIMENTO
                                   </th>
-                                  <th className="py-2 px-3 font-bold uppercase text-[11px] text-right">
+                                  <th className="py-2.5 px-3 font-bold uppercase text-[11px] text-right w-40">
                                     VALOR R$
                                   </th>
-                                  <th className="py-2 px-3 font-bold uppercase text-[11px] text-center">
+                                  <th className="py-2.5 px-3 font-bold uppercase text-[11px] text-center w-28">
                                     STATUS
                                   </th>
                                 </tr>
@@ -2186,7 +2371,7 @@ export default function Financeiro() {
                                       key={rowItem.id || idx}
                                       className={`transition-colors ${
                                         isCurrentRow
-                                          ? 'bg-[#F2F8EE] dark:bg-[#253322] font-semibold'
+                                          ? 'bg-[#F2F8EE] dark:bg-[#253322]'
                                           : 'hover:bg-[#FAFCF9] dark:hover:bg-[#20291D]'
                                       }`}
                                     >
@@ -2202,11 +2387,52 @@ export default function Financeiro() {
                                           )}
                                         </div>
                                       </td>
-                                      <td className="py-2 px-3 font-mono text-[11px] text-[#3B4736] dark:text-[#C5D5C1]">
-                                        {formatDate2Digits(rowItem.due_date)}
+                                      <td className="py-2 px-3">
+                                        <Input
+                                          type="date"
+                                          value={rowItem.due_date}
+                                          onChange={(e) => {
+                                            const newDueDate = e.target.value
+                                            setEditableInstallments((prev) =>
+                                              prev.map((it) =>
+                                                it.id === rowItem.id
+                                                  ? { ...it, due_date: newDueDate }
+                                                  : it,
+                                              ),
+                                            )
+                                            if (isCurrentRow) {
+                                              setFormDueDate(newDueDate)
+                                            }
+                                          }}
+                                          className="h-8 text-xs font-mono rounded-lg border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                                        />
                                       </td>
-                                      <td className="py-2 px-3 text-right font-mono text-[11px] font-bold text-[#22301E] dark:text-white">
-                                        {formatCurrencyBRL(rowItem.amount || 0)}
+                                      <td className="py-2 px-3 text-right">
+                                        <div className="relative">
+                                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#6E7A68] dark:text-[#9AAB96] font-bold">
+                                            R$
+                                          </span>
+                                          <Input
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            value={rowItem.amount}
+                                            onChange={(e) => {
+                                              const newAmount = e.target.value
+                                              setEditableInstallments((prev) =>
+                                                prev.map((it) =>
+                                                  it.id === rowItem.id
+                                                    ? { ...it, amount: newAmount }
+                                                    : it,
+                                                ),
+                                              )
+                                              if (isCurrentRow && rows.length === 1) {
+                                                setFormAmount(newAmount)
+                                              }
+                                            }}
+                                            className="h-8 pl-7 text-xs font-mono font-bold text-right rounded-lg border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                                          />
+                                        </div>
                                       </td>
                                       <td className="py-2 px-3 text-center">
                                         {isRowPaid ? (
@@ -2235,16 +2461,45 @@ export default function Financeiro() {
                                   >
                                     TOTAL DO DESMEMBRAMENTO
                                   </td>
-                                  <td className="py-2.5 px-3 text-right font-bold text-[#2E7D32] dark:text-[#81C784]">
+                                  <td
+                                    className={`py-2.5 px-3 text-right font-bold ${
+                                      isDivergent
+                                        ? 'text-[#C62828] dark:text-[#EF9A9A]'
+                                        : 'text-[#2E7D32] dark:text-[#81C784]'
+                                    }`}
+                                  >
                                     {formatCurrencyBRL(totalSum)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-center text-[10px] font-bold text-[#5B8C51]">
-                                    CONFERIDO
+                                  <td className="py-2.5 px-3 text-center text-[10px] font-bold">
+                                    {isDivergent ? (
+                                      <span className="text-[#C62828] dark:text-[#EF9A9A]">
+                                        DIVERGE
+                                      </span>
+                                    ) : (
+                                      <span className="text-[#5B8C51]">CONFERIDO</span>
+                                    )}
                                   </td>
                                 </tr>
                               </tfoot>
                             </table>
                           </div>
+
+                          {/* AVISO CLARO SE A SOMA DIVERGIR DO TOTAL */}
+                          {isDivergent && (
+                            <div className="p-3 rounded-xl bg-[#FFEBEE] dark:bg-[#341B1B] border border-[#FFCDD2] dark:border-[#632323] text-[#C62828] dark:text-[#EF9A9A] flex items-start gap-2 text-xs">
+                              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                              <div className="space-y-0.5 font-bold uppercase text-[11px]">
+                                <p>
+                                  A SOMA DAS PARCELAS ({formatCurrencyBRL(totalSum)}) DIVERGE DO
+                                  TOTAL DO LANÇAMENTO ({formatCurrencyBRL(entryTotal)}).
+                                </p>
+                                <p className="font-normal text-[10px] normal-case">
+                                  Ajuste o valor das parcelas para que a soma feche exatamente com o
+                                  total antes de salvar.
+                                </p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )
                     })()
@@ -2327,18 +2582,34 @@ export default function Financeiro() {
               </Button>
               <Button
                 type="submit"
-                disabled={saving}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+                disabled={
+                  saving ||
+                  Boolean(
+                    editingEntry &&
+                    editableInstallments.length > 1 &&
+                    Math.abs(
+                      editableInstallments.reduce((acc, curr) => {
+                        const v =
+                          parseFloat(String(curr.amount).replace(/\./g, '').replace(',', '.')) || 0
+                        return acc + Math.round(v * 100)
+                      }, 0) -
+                        Math.round(
+                          (parseFloat(formAmount.replace(/\./g, '').replace(',', '.')) || 0) * 100,
+                        ),
+                    ) > 1,
+                  )
+                }
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {saving ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                    Salvando...
+                    SALVANDO...
                   </>
                 ) : editingEntry ? (
-                  'Salvar Alterações'
+                  'SALVAR ALTERAÇÕES'
                 ) : (
-                  'Criar Lançamento'
+                  'CRIAR LANÇAMENTO'
                 )}
               </Button>
             </DialogFooter>

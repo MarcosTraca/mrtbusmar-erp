@@ -501,6 +501,32 @@ export async function revertFinanceEntryQuotation(id: string): Promise<FinanceEn
   })
 }
 
+export interface UpdateFinanceInstallmentItem {
+  id: string
+  due_date?: string
+  amount?: number
+}
+
+/**
+ * Atualiza valores e/ou vencimentos de uma lista de parcelas do lançamento financeiro.
+ */
+export async function updateFinanceInstallments(
+  installments: UpdateFinanceInstallmentItem[],
+): Promise<void> {
+  for (const item of installments) {
+    const payload: Partial<FinanceEntryModel> = {}
+    if (item.due_date) {
+      payload.due_date = new Date(item.due_date).toISOString()
+    }
+    if (typeof item.amount === 'number' && !isNaN(item.amount)) {
+      payload.amount = item.amount
+    }
+    if (Object.keys(payload).length > 0) {
+      await updateFinanceEntry(item.id, payload)
+    }
+  }
+}
+
 /**
  * Regra de exclusão solicitada:
  * "a exclusão só pode ser dada pelo administrador ou seja dada a permissão"
