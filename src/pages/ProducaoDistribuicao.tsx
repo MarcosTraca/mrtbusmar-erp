@@ -1,9 +1,21 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { matchesSearch } from '@/lib/formatters'
 import { Link } from 'react-router-dom'
-import { Factory, Search, CheckCircle2, Save, Layers, Tag } from 'lucide-react'
+import {
+  Factory,
+  Search,
+  CheckCircle2,
+  Save,
+  Layers,
+  Tag,
+  Paperclip,
+  Download,
+  ExternalLink,
+  FileText,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -21,7 +33,10 @@ import {
   type ServiceOrderItem,
   formatOrderOfficialNumber,
   parseOrderItems,
+  parseOrderAttachments,
+  downloadOrderAttachment,
 } from '@/services/serviceOrders'
+import type { ProposalAttachmentItem } from '@/services/serviceProposals'
 import {
   getProductionUnits,
   getAllocationsByOrder,
@@ -68,6 +83,12 @@ export default function ProducaoDistribuicao() {
   const [itemsAllocation, setItemsAllocation] = useState<EditableAllocationItem[]>([])
   const [loadingAllocations, setLoadingAllocations] = useState(false)
   const [savingAllocations, setSavingAllocations] = useState(false)
+
+  // Vendedor e anexos da OS selecionada
+  const [orderSeller, setOrderSeller] = useState<string>('')
+  const [orderDrawingsAttachments, setOrderDrawingsAttachments] = useState<
+    ProposalAttachmentItem[]
+  >([])
 
   // Resumo de contadores de status de produção
   const [stats, setStats] = useState({
@@ -207,6 +228,26 @@ export default function ProducaoDistribuicao() {
     setDistributionModalOpen(true)
     setLoadingAllocations(true)
 
+    // Identificar Vendedor criador/responsável da OS
+    const resolvedSeller = (
+      order.order_responsible ||
+      order.responsible ||
+      order.expand?.responsible_user?.name ||
+      order.expand?.responsible_user?.email ||
+      'NÃO INFORMADO'
+    )
+      .trim()
+      .toUpperCase()
+    setOrderSeller(resolvedSeller)
+
+    // Filtrar somente anexos DWG, DXF e PDF da Ordem de Serviço
+    const allAttachments = parseOrderAttachments(order.attachments_data)
+    const drawingsAndDocs = allAttachments.filter((att) => {
+      const name = (att.name || '').trim().toLowerCase()
+      return name.endsWith('.dwg') || name.endsWith('.dxf') || name.endsWith('.pdf')
+    })
+    setOrderDrawingsAttachments(drawingsAndDocs)
+
     try {
       const parsedItems = parseOrderItems(order.items)
       const existingAllocations = await getAllocationsByOrder(order.id)
@@ -284,7 +325,7 @@ export default function ProducaoDistribuicao() {
           delivery_unit: defaultDeliveryUnit,
           status: existing ? existing.status : 'PENDENTE',
           observacoes: existing?.observacoes || '',
-          responsavel: existing?.responsavel || '',
+          responsavel: resolvedSeller,
           serviceTags,
           tag_scopes: parsedTagScopes,
         }
@@ -309,7 +350,7 @@ export default function ProducaoDistribuicao() {
           delivery_unit: matrizUnit?.id,
           status: 'PENDENTE',
           observacoes: '',
-          responsavel: '',
+          responsavel: resolvedSeller,
           serviceTags: [defaultTag],
           tag_scopes: { [defaultTag]: 'MATRIZ' },
         })
@@ -773,16 +814,13 @@ export default function ProducaoDistribuicao() {
                           <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
                             <th className="py-2.5 px-2.5 text-center w-12">#</th>
                             <th className="py-2.5 px-2.5 text-center w-24">QUANTIDADE</th>
-                            <th className="py-2.5 px-3 min-w-[300px]">
+                            <th className="py-2.5 px-3 min-w-[340px]">
                               DESCRIÇÃO DO ITEM / SERVIÇO
                             </th>
                             <th className="py-2.5 px-3 min-w-[300px]">
                               DESTINO POR SERVIÇO (TAGS)
                             </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[130px]">
-                              ESCOPO EXECUÇÃO
-                            </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[145px]">
+                            <th className="py-2.5 px-2.5 text-center min-w-[150px]">
                               UNIDADE EXECUTANTE
                             </th>
                             <th className="py-2.5 px-2.5 text-center min-w-[145px]">
@@ -835,44 +873,34 @@ export default function ProducaoDistribuicao() {
                                       </p>
                                     )}
 
-                                    {/* Campos secundários compactos: Observações e Responsável */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                                      <div>
-                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
-                                          OBSERVAÇÕES:
-                                        </label>
-                                        <Input
-                                          type="text"
-                                          placeholder="OBSERVAÇÕES DO ITEM..."
-                                          value={item.observacoes}
-                                          onChange={(e) =>
-                                            handleUpdateItemAllocation(
-                                              idx,
-                                              'observacoes',
-                                              e.target.value,
-                                            )
-                                          }
-                                          className="h-7 text-[11px] uppercase rounded-md border-[#DCE8D6] bg-white px-2"
-                                        />
+                                    {/* Vendedor criador da OS (Substitui Responsável Técnico) */}
+                                    <div className="pt-0.5">
+                                      <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                        VENDEDOR:
+                                      </label>
+                                      <div className="h-7 px-2.5 rounded-md bg-[#EDF4E9]/60 border border-[#C5DEC0] text-[#22301E] font-bold text-[11px] uppercase flex items-center select-none shadow-2xs">
+                                        {orderSeller || item.responsavel || 'NÃO INFORMADO'}
                                       </div>
-                                      <div>
-                                        <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
-                                          RESPONSÁVEL TÉCNICO:
-                                        </label>
-                                        <Input
-                                          type="text"
-                                          placeholder="RESPONSÁVEL..."
-                                          value={item.responsavel}
-                                          onChange={(e) =>
-                                            handleUpdateItemAllocation(
-                                              idx,
-                                              'responsavel',
-                                              e.target.value,
-                                            )
-                                          }
-                                          className="h-7 text-[11px] uppercase rounded-md border-[#DCE8D6] bg-white px-2"
-                                        />
-                                      </div>
+                                    </div>
+
+                                    {/* Campo OBSERVAÇÕES na parte inferior com área aumentada */}
+                                    <div className="pt-1">
+                                      <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
+                                        OBSERVAÇÕES:
+                                      </label>
+                                      <Textarea
+                                        rows={3}
+                                        placeholder="OBSERVAÇÕES DO ITEM..."
+                                        value={item.observacoes}
+                                        onChange={(e) =>
+                                          handleUpdateItemAllocation(
+                                            idx,
+                                            'observacoes',
+                                            e.target.value,
+                                          )
+                                        }
+                                        className="w-full min-h-[72px] text-xs uppercase rounded-lg border-[#DCE8D6] bg-white p-2 leading-relaxed focus-visible:ring-1 focus-visible:ring-[#5B8C51]"
+                                      />
                                     </div>
                                   </div>
                                 </td>
@@ -922,7 +950,7 @@ export default function ProducaoDistribuicao() {
                                             >
                                               <SelectTrigger
                                                 aria-label={`DESTINO DA TAG ${tag}`}
-                                                className={`h-7 text-[10px] font-extrabold uppercase rounded-md px-2.5 py-0 border min-w-[95px] shrink-0 shadow-2xs ${
+                                                className={`h-6 text-[10px] font-bold uppercase rounded px-2 py-0 border min-w-[80px] max-w-full shrink-0 shadow-2xs ${
                                                   isMatriz
                                                     ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
                                                     : isFilial
@@ -960,7 +988,7 @@ export default function ProducaoDistribuicao() {
                                   </div>
                                 </td>
 
-                                {/* Escopo de Execução Geral */}
+                                {/* UNIDADE EXECUTANTE (Renomeada da antiga ESCOPO EXECUÇÃO, com seletor compacto sem estourar a coluna) */}
                                 <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.exec_scope}
@@ -968,53 +996,37 @@ export default function ProducaoDistribuicao() {
                                       handleUpdateItemAllocation(idx, 'exec_scope', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[125px] mx-auto shadow-2xs">
+                                    <SelectTrigger
+                                      aria-label="UNIDADE EXECUTANTE"
+                                      className={`h-7 text-[10px] font-bold uppercase rounded-md px-2 py-0 border w-full max-w-[130px] mx-auto shrink-0 shadow-2xs truncate ${
+                                        item.exec_scope === 'MATRIZ'
+                                          ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                          : item.exec_scope === 'FILIAL'
+                                            ? 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
+                                            : 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1e40af]'
+                                      }`}
+                                    >
                                       <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[135px] z-50">
                                       <SelectItem
                                         value="MATRIZ"
-                                        className="text-xs uppercase font-bold text-[#2D5A27]"
+                                        className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
                                       >
-                                        MATRIZ
+                                        ● MATRIZ
                                       </SelectItem>
                                       <SelectItem
                                         value="FILIAL"
-                                        className="text-xs uppercase font-bold text-[#92400E]"
+                                        className="text-xs uppercase font-bold text-[#B45309] py-1.5"
                                       >
-                                        FILIAL
+                                        ● FILIAL
                                       </SelectItem>
                                       <SelectItem
                                         value="AMBOS"
-                                        className="text-xs uppercase font-bold text-[#1D4ED8]"
+                                        className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
                                       >
-                                        NOS DOIS LUGARES (AMBOS)
+                                        ● AMBOS
                                       </SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </td>
-
-                                {/* Unidade Executante */}
-                                <td className="py-2 px-2.5 text-center">
-                                  <Select
-                                    value={item.exec_unit || ''}
-                                    onValueChange={(val) =>
-                                      handleUpdateItemAllocation(idx, 'exec_unit', val)
-                                    }
-                                  >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
-                                      <SelectValue placeholder="SELECIONE..." />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
-                                      {units.map((u) => (
-                                        <SelectItem
-                                          key={u.id}
-                                          value={u.id}
-                                          className="text-xs uppercase font-medium"
-                                        >
-                                          {u.nome} ({u.tipo})
-                                        </SelectItem>
-                                      ))}
                                     </SelectContent>
                                   </Select>
                                 </td>
@@ -1107,6 +1119,91 @@ export default function ProducaoDistribuicao() {
                     </div>
                   </div>
                 )}
+
+                {/* Bloco dedicado: ANEXOS DA ORDEM DE SERVIÇO (DWG / DXF / PDF) */}
+                <div className="mt-3.5 bg-white border border-[#DCE8D6] rounded-xl p-3 sm:p-4 shadow-2xs">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                    <div className="flex items-center gap-2">
+                      <Paperclip className="h-4 w-4 text-[#5B8C51]" />
+                      <h3 className="font-bold text-xs text-[#22301E] uppercase">
+                        ANEXOS DA OS (DESENHOS E DOCUMENTOS — DWG, DXF, PDF)
+                      </h3>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="border-[#8FB887] text-[#2D5A27] font-mono text-[10px] px-2 py-0.5 uppercase"
+                    >
+                      {orderDrawingsAttachments.length}{' '}
+                      {orderDrawingsAttachments.length === 1 ? 'ARQUIVO' : 'ARQUIVOS'}
+                    </Badge>
+                  </div>
+
+                  <div className="pt-2.5">
+                    {orderDrawingsAttachments.length === 0 ? (
+                      <p className="text-[11px] text-[#6E7A68] italic uppercase py-1">
+                        NENHUM DESENHO OU DOCUMENTO NOS FORMATOS DWG, DXF OU PDF ANEXADO NESTA ORDEM
+                        DE SERVIÇO.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {orderDrawingsAttachments.map((att, attIdx) => {
+                          const fileExt = (att.name.split('.').pop() || '').toUpperCase()
+                          const hasDirectUrl = Boolean(
+                            att.file_data &&
+                            (att.file_data.startsWith('http://') ||
+                              att.file_data.startsWith('https://') ||
+                              att.file_data.startsWith('blob:') ||
+                              att.file_data.startsWith('data:')),
+                          )
+
+                          return (
+                            <div
+                              key={att.id || `att-${attIdx}`}
+                              className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs hover:border-[#8FB887] transition-colors"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <FileText className="h-4 w-4 text-[#5B8C51] shrink-0" />
+                                <div className="min-w-0">
+                                  <p
+                                    className="font-mono text-[11px] font-bold text-[#22301E] uppercase truncate"
+                                    title={att.name}
+                                  >
+                                    {att.name}
+                                  </p>
+                                  <span className="text-[9px] font-mono text-[#6E7A68] uppercase">
+                                    FORMATO: {fileExt || 'DESCONHECIDO'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {hasDirectUrl && (
+                                  <a
+                                    href={att.file_data}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors inline-flex items-center justify-center"
+                                    title="ABRIR EM NOVA ABA"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => downloadOrderAttachment(att)}
+                                  className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors inline-flex items-center justify-center"
+                                  title="BAIXAR ARQUIVO"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Rodapé Fixo do Modal — Compacto */}
