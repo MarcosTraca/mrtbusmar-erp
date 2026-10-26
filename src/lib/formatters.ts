@@ -6,8 +6,13 @@
  * - Datas formatadas SEMPRE com dia e mês de 2 dígitos (ex.: 05/02/2026)
  */
 
-export function formatCurrencyBRL(value?: number | null): string {
-  const num = typeof value === 'number' && !isNaN(value) ? value : 0
+export function formatCurrencyBRL(value?: number | string | null): string {
+  let num = 0
+  if (typeof value === 'number') {
+    num = isNaN(value) ? 0 : value
+  } else if (typeof value === 'string') {
+    num = parseCurrencyInput(value)
+  }
   return num.toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
@@ -116,11 +121,17 @@ export function parseCurrencyInput(value: string | number | undefined | null): n
  * Formata um valor numérico para exibição em campo editável em padrão pt-BR (ex: "1.250,00").
  * Se o valor for 0 ou indefinido, retorna string vazia ou placeholder.
  */
-export function formatCurrencyValue(value?: number | null): string {
-  if (value === undefined || value === null || value === 0 || isNaN(value)) {
+export function formatCurrencyValue(value?: number | string | null): string {
+  let num = 0
+  if (typeof value === 'number') {
+    num = isNaN(value) ? 0 : value
+  } else if (typeof value === 'string') {
+    num = parseCurrencyInput(value)
+  }
+  if (!num) {
     return ''
   }
-  return value.toLocaleString('pt-BR', {
+  return num.toLocaleString('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
