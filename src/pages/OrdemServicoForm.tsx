@@ -992,6 +992,14 @@ export function OrdemServicoForm() {
               found?.tag_scopes && typeof found.tag_scopes === 'string'
                 ? JSON.parse(found.tag_scopes)
                 : found?.tag_scopes || {}
+            const parsedStatuses =
+              found?.tag_statuses && typeof found.tag_statuses === 'string'
+                ? JSON.parse(found.tag_statuses)
+                : found?.tag_statuses || {}
+            const parsedDeliveries =
+              found?.tag_deliveries && typeof found.tag_deliveries === 'string'
+                ? JSON.parse(found.tag_deliveries)
+                : found?.tag_deliveries || {}
 
             return {
               id: found?.id,
@@ -1003,6 +1011,8 @@ export function OrdemServicoForm() {
               status: found?.status || 'PENDENTE',
               observacoes: found?.observacoes || '',
               tag_scopes: parsedTags,
+              tag_statuses: parsedStatuses,
+              tag_deliveries: parsedDeliveries,
             }
           })
           setOrderAllocations(allocsMapped)
@@ -2098,6 +2108,8 @@ export function OrdemServicoForm() {
                 status: a.status,
                 observacoes: a.observacoes,
                 tag_scopes: a.tag_scopes,
+                tag_statuses: a.tag_statuses,
+                tag_deliveries: a.tag_deliveries,
               })),
             )
           }
@@ -2131,6 +2143,8 @@ export function OrdemServicoForm() {
                 status: a.status,
                 observacoes: a.observacoes,
                 tag_scopes: a.tag_scopes,
+                tag_statuses: a.tag_statuses,
+                tag_deliveries: a.tag_deliveries,
               })),
             )
           }

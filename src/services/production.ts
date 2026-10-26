@@ -25,6 +25,8 @@ export type ProductionExecScope = 'MATRIZ' | 'FILIAL' | 'AMBOS'
 export type ProductionAllocationStatus = 'PENDENTE' | 'EM PRODUÇÃO' | 'PRONTA' | 'ENTREGUE'
 
 export type TagScopeMap = Record<string, ProductionExecScope>
+export type TagStatusMap = Record<string, ProductionAllocationStatus>
+export type TagDeliveryMap = Record<string, string> // tag -> delivery_unit ID ou nome ('MATRIZ' | 'FILIAL' ou id da unidade)
 
 export interface ProductionAllocationModel {
   id: string
@@ -42,6 +44,8 @@ export interface ProductionAllocationModel {
   observacoes?: string
   responsavel?: string
   tag_scopes?: TagScopeMap | string
+  tag_statuses?: TagStatusMap | string
+  tag_deliveries?: TagDeliveryMap | string
   expand?: {
     service_order?: ServiceOrderModel
     exec_unit?: ProductionUnitModel
@@ -251,6 +255,8 @@ export async function saveAllocationsForOrder(
     observacoes?: string
     responsavel?: string
     tag_scopes?: TagScopeMap
+    tag_statuses?: TagStatusMap
+    tag_deliveries?: TagDeliveryMap
   }>,
 ): Promise<ProductionAllocationModel[]> {
   const savedList: ProductionAllocationModel[] = []
@@ -270,6 +276,12 @@ export async function saveAllocationsForOrder(
 
     if (item.tag_scopes !== undefined) {
       payload.tag_scopes = item.tag_scopes
+    }
+    if (item.tag_statuses !== undefined) {
+      payload.tag_statuses = item.tag_statuses
+    }
+    if (item.tag_deliveries !== undefined) {
+      payload.tag_deliveries = item.tag_deliveries
     }
 
     if (item.id) {

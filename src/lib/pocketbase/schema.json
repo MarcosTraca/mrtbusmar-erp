@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T02:21:56.210Z",
+  "generatedAt": "2026-10-26T02:30:34.645Z",
   "collections": [
     {
       "name": "users",
@@ -5671,6 +5671,18 @@
         },
         {
           "name": "tag_scopes",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tag_statuses",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tag_deliveries",
           "type": "json",
           "required": false,
           "system": false

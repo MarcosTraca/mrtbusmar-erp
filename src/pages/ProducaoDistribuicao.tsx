@@ -45,6 +45,8 @@ import {
   type ProductionExecScope,
   type ProductionAllocationStatus,
   type TagScopeMap,
+  type TagStatusMap,
+  type TagDeliveryMap,
 } from '@/services/production'
 import { formatDate2Digits } from '@/lib/formatters'
 
@@ -66,6 +68,8 @@ interface EditableAllocationItem {
   responsavel: string
   serviceTags: string[]
   tag_scopes: TagScopeMap
+  tag_statuses: TagStatusMap
+  tag_deliveries: TagDeliveryMap
 }
 
 export default function ProducaoDistribuicao() {
@@ -303,10 +307,48 @@ export default function ProducaoDistribuicao() {
           }
         }
 
-        // Garante que cada tag do item possua um destino definido (padrão é o escopo do item)
+        // Parse seguro de tag_statuses existente
+        let parsedTagStatuses: TagStatusMap = {}
+        if (existing?.tag_statuses) {
+          if (typeof existing.tag_statuses === 'object') {
+            parsedTagStatuses = { ...existing.tag_statuses }
+          } else if (typeof existing.tag_statuses === 'string') {
+            try {
+              parsedTagStatuses = JSON.parse(existing.tag_statuses)
+            } catch {
+              parsedTagStatuses = {}
+            }
+          }
+        }
+
+        // Parse seguro de tag_deliveries existente
+        let parsedTagDeliveries: TagDeliveryMap = {}
+        if (existing?.tag_deliveries) {
+          if (typeof existing.tag_deliveries === 'object') {
+            parsedTagDeliveries = { ...existing.tag_deliveries }
+          } else if (typeof existing.tag_deliveries === 'string') {
+            try {
+              parsedTagDeliveries = JSON.parse(existing.tag_deliveries)
+            } catch {
+              parsedTagDeliveries = {}
+            }
+          }
+        }
+
+        const defaultItemStatus: ProductionAllocationStatus = existing
+          ? existing.status
+          : 'PENDENTE'
+
+        // Garante que cada tag do item possua destino, status e entrega definidos
         serviceTags.forEach((tag) => {
           if (!parsedTagScopes[tag]) {
             parsedTagScopes[tag] = defaultScope
+          }
+          if (!parsedTagStatuses[tag]) {
+            parsedTagStatuses[tag] = defaultItemStatus
+          }
+          if (!parsedTagDeliveries[tag]) {
+            parsedTagDeliveries[tag] = defaultDeliveryUnit || matrizUnit?.id || ''
           }
         })
 
@@ -323,11 +365,13 @@ export default function ProducaoDistribuicao() {
           exec_scope: defaultScope,
           exec_unit: defaultExecUnit,
           delivery_unit: defaultDeliveryUnit,
-          status: existing ? existing.status : 'PENDENTE',
+          status: defaultItemStatus,
           observacoes: existing?.observacoes || '',
           responsavel: resolvedSeller,
           serviceTags,
           tag_scopes: parsedTagScopes,
+          tag_statuses: parsedTagStatuses,
+          tag_deliveries: parsedTagDeliveries,
         }
       })
 
@@ -335,6 +379,7 @@ export default function ProducaoDistribuicao() {
       if (mapped.length === 0) {
         const fallbackTitle = order.service_type || order.description || 'SERVIÇO DA ORDEM'
         const defaultTag = fallbackTitle.toUpperCase().trim()
+        const defaultDelivery = matrizUnit?.id || ''
         mapped.push({
           itemIndex: 0,
           service_order_item_id: 'item-0',
@@ -347,12 +392,14 @@ export default function ProducaoDistribuicao() {
           quantity: 1,
           exec_scope: 'MATRIZ',
           exec_unit: matrizUnit?.id,
-          delivery_unit: matrizUnit?.id,
+          delivery_unit: defaultDelivery,
           status: 'PENDENTE',
           observacoes: '',
           responsavel: resolvedSeller,
           serviceTags: [defaultTag],
           tag_scopes: { [defaultTag]: 'MATRIZ' },
+          tag_statuses: { [defaultTag]: 'PENDENTE' },
+          tag_deliveries: { [defaultTag]: defaultDelivery },
         })
       }
 
@@ -377,7 +424,7 @@ export default function ProducaoDistribuicao() {
       const next = [...prev]
       const current = { ...next[index], [field]: value }
 
-      // Se alterou o escopo padrão do item, sincroniza as tags que ainda não foram customizadas
+      // Se alterou o escopo executante do item, propaga para as tags do item como atalho
       if (field === 'exec_scope') {
         const matrizUnit = units.find((u) => u.tipo === 'MATRIZ')
         const filialUnit = units.find((u) => u.tipo === 'FILIAL')
@@ -387,12 +434,29 @@ export default function ProducaoDistribuicao() {
           current.exec_unit = filialUnit.id
         }
 
-        // Atualiza todas as tags do item para o novo escopo padrão
         const updatedTags: TagScopeMap = { ...current.tag_scopes }
         current.serviceTags.forEach((t) => {
           updatedTags[t] = value
         })
         current.tag_scopes = updatedTags
+      }
+
+      // Se alterou a unidade de entrega do item (atalho), propaga para todas as tags do item
+      if (field === 'delivery_unit') {
+        const updatedDeliveries: TagDeliveryMap = { ...current.tag_deliveries }
+        current.serviceTags.forEach((t) => {
+          updatedDeliveries[t] = value
+        })
+        current.tag_deliveries = updatedDeliveries
+      }
+
+      // Se alterou o status do item (atalho), propaga para todas as tags do item
+      if (field === 'status') {
+        const updatedStatuses: TagStatusMap = { ...current.tag_statuses }
+        current.serviceTags.forEach((t) => {
+          updatedStatuses[t] = value
+        })
+        current.tag_statuses = updatedStatuses
       }
 
       next[index] = current
@@ -415,8 +479,8 @@ export default function ProducaoDistribuicao() {
       // se todas forem MATRIZ -> escopo geral vira MATRIZ;
       // se forem mistas -> escopo geral vira AMBOS
       const scopes = Object.values(updatedMap)
-      const allFilial = scopes.every((s) => s === 'FILIAL')
-      const allMatriz = scopes.every((s) => s === 'MATRIZ')
+      const allFilial = scopes.length > 0 && scopes.every((s) => s === 'FILIAL')
+      const allMatriz = scopes.length > 0 && scopes.every((s) => s === 'MATRIZ')
       if (allFilial) {
         current.exec_scope = 'FILIAL'
         const fU = units.find((u) => u.tipo === 'FILIAL')
@@ -427,6 +491,64 @@ export default function ProducaoDistribuicao() {
         if (mU) current.exec_unit = mU.id
       } else {
         current.exec_scope = 'AMBOS'
+      }
+
+      next[itemIndex] = current
+      return next
+    })
+  }
+
+  // Atualização individual do status de produção de uma tag específica
+  const handleUpdateTagStatus = (
+    itemIndex: number,
+    tag: string,
+    status: ProductionAllocationStatus,
+  ) => {
+    setItemsAllocation((prev) => {
+      const next = [...prev]
+      const current = { ...next[itemIndex] }
+      const updatedMap: TagStatusMap = {
+        ...current.tag_statuses,
+        [tag]: status,
+      }
+      current.tag_statuses = updatedMap
+
+      // Calcula status global consolidado do item com base nas tags:
+      // se todas ENTREGUE -> ENTREGUE
+      // senão se todas PRONTA ou ENTREGUE -> PRONTA
+      // senão se alguma EM PRODUÇÃO ou PRONTA -> EM PRODUÇÃO
+      // senão PENDENTE
+      const statuses = Object.values(updatedMap)
+      if (statuses.length > 0 && statuses.every((s) => s === 'ENTREGUE')) {
+        current.status = 'ENTREGUE'
+      } else if (statuses.length > 0 && statuses.every((s) => s === 'PRONTA' || s === 'ENTREGUE')) {
+        current.status = 'PRONTA'
+      } else if (statuses.some((s) => s === 'EM PRODUÇÃO' || s === 'PRONTA' || s === 'ENTREGUE')) {
+        current.status = 'EM PRODUÇÃO'
+      } else {
+        current.status = 'PENDENTE'
+      }
+
+      next[itemIndex] = current
+      return next
+    })
+  }
+
+  // Atualização individual da unidade de entrega de uma tag específica
+  const handleUpdateTagDelivery = (itemIndex: number, tag: string, deliveryUnitId: string) => {
+    setItemsAllocation((prev) => {
+      const next = [...prev]
+      const current = { ...next[itemIndex] }
+      const updatedMap: TagDeliveryMap = {
+        ...current.tag_deliveries,
+        [tag]: deliveryUnitId,
+      }
+      current.tag_deliveries = updatedMap
+
+      // Se todas as tags apontam para a mesma unidade, alinha o delivery_unit do item
+      const deliveryValues = Object.values(updatedMap)
+      if (deliveryValues.length > 0 && deliveryValues.every((d) => d === deliveryUnitId)) {
+        current.delivery_unit = deliveryUnitId
       }
 
       next[itemIndex] = current
@@ -452,6 +574,8 @@ export default function ProducaoDistribuicao() {
           observacoes: it.observacoes,
           responsavel: it.responsavel,
           tag_scopes: it.tag_scopes,
+          tag_statuses: it.tag_statuses,
+          tag_deliveries: it.tag_deliveries,
         })),
       )
 
@@ -503,6 +627,8 @@ export default function ProducaoDistribuicao() {
           observacoes: it.observacoes,
           responsavel: it.responsavel,
           tag_scopes: it.tag_scopes,
+          tag_statuses: it.tag_statuses,
+          tag_deliveries: it.tag_deliveries,
         },
       ])
 
@@ -516,7 +642,7 @@ export default function ProducaoDistribuicao() {
 
       toast({
         title: 'ITEM SALVO COM SUCESSO',
-        description: `DESTINOS DAS TAGS DO ITEM ${String(idx + 1).padStart(2, '0')} GRAVADOS COM SUCESSO.`,
+        description: `DESTINOS, STATUS E UNIDADES DE ENTREGA DAS TAGS DO ITEM ${String(idx + 1).padStart(2, '0')} GRAVADOS COM SUCESSO.`,
       })
       loadData()
     } catch (err: any) {
@@ -817,17 +943,17 @@ export default function ProducaoDistribuicao() {
                             <th className="py-2.5 px-3 min-w-[340px]">
                               DESCRIÇÃO DO ITEM / SERVIÇO
                             </th>
-                            <th className="py-2.5 px-3 min-w-[300px]">
+                            <th className="py-2.5 px-3 min-w-[360px]">
                               DESTINO POR SERVIÇO (TAGS)
                             </th>
                             <th className="py-2.5 px-2.5 text-center min-w-[150px]">
                               UNIDADE EXECUTANTE
                             </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[145px]">
-                              UNIDADE DE ENTREGA
+                            <th className="py-2.5 px-2.5 text-center min-w-[140px]">
+                              STATUS DA PRODUÇÃO
                             </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[125px]">
-                              STATUS PRODUÇÃO
+                            <th className="py-2.5 px-2.5 text-center min-w-[155px]">
+                              UNIDADE DE ENTREGA
                             </th>
                             <th className="py-2.5 px-3 text-center min-w-[100px]">AÇÕES</th>
                           </tr>
@@ -905,15 +1031,24 @@ export default function ProducaoDistribuicao() {
                                   </div>
                                 </td>
 
-                                {/* Destino Individual por Tag de Serviço — Bloco individual bem espaçado e sem sobreposição */}
-                                <td className="py-2 px-3 min-w-[300px]">
+                                {/* Destino Individual por Tag de Serviço — Bloco individual com Destino, Status e Unidade de Entrega por Tag */}
+                                <td className="py-2 px-3 min-w-[360px]">
                                   <div className="flex flex-col gap-2">
                                     {item.serviceTags.map((tag) => {
                                       const tagScope =
                                         item.tag_scopes[tag] || item.exec_scope || 'MATRIZ'
+                                      const tagStatus: ProductionAllocationStatus =
+                                        item.tag_statuses?.[tag] || item.status || 'PENDENTE'
+                                      const tagDelivery =
+                                        item.tag_deliveries?.[tag] || item.delivery_unit || ''
+
                                       const isMatriz = tagScope === 'MATRIZ'
                                       const isFilial = tagScope === 'FILIAL'
-                                      const isAmbos = tagScope === 'AMBOS'
+
+                                      const isStatusPendente = tagStatus === 'PENDENTE'
+                                      const isStatusEmProducao = tagStatus === 'EM PRODUÇÃO'
+                                      const isStatusPronta = tagStatus === 'PRONTA'
+                                      const isStatusEntregue = tagStatus === 'ENTREGUE'
 
                                       return (
                                         <div
@@ -926,61 +1061,151 @@ export default function ProducaoDistribuicao() {
                                                 : 'bg-[#F4F8FF] border-[#BFDBFE]'
                                           }`}
                                         >
-                                          {/* Nome da Tag com ícone e quebra segura de texto */}
-                                          <div className="flex items-start gap-1.5 min-w-0">
-                                            <Tag className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#5B8C51]" />
+                                          {/* Nome da Tag com ícone, tipografia reduzida e quebra segura de texto para caber inteiro no balão */}
+                                          <div className="flex items-start gap-1.5 min-w-0 w-full">
+                                            <Tag className="h-3 w-3 shrink-0 mt-0.5 text-[#5B8C51]" />
                                             <span
-                                              className="font-bold text-[11px] uppercase break-words leading-tight text-[#22301E]"
+                                              className="font-bold text-[10px] uppercase break-words leading-tight text-[#22301E] flex-1 min-w-0"
                                               title={tag}
                                             >
                                               {tag}
                                             </span>
                                           </div>
 
-                                          {/* Seletor de Destino da Tag */}
-                                          <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-black/5">
-                                            <span className="text-[9px] font-bold uppercase text-[#6E7A68]">
-                                              DESTINO DO SERVIÇO:
-                                            </span>
-                                            <Select
-                                              value={tagScope}
-                                              onValueChange={(val: ProductionExecScope) =>
-                                                handleUpdateTagScope(idx, tag, val)
-                                              }
-                                            >
-                                              <SelectTrigger
-                                                aria-label={`DESTINO DA TAG ${tag}`}
-                                                className={`h-6 text-[10px] font-bold uppercase rounded px-2 py-0 border min-w-[80px] max-w-full shrink-0 shadow-2xs ${
-                                                  isMatriz
-                                                    ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
-                                                    : isFilial
-                                                      ? 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
-                                                      : 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1e40af]'
-                                                }`}
+                                          {/* Controles individuais da Tag: DESTINO, STATUS e ENTREGA */}
+                                          <div className="space-y-1 pt-1 border-t border-black/5">
+                                            {/* 1. Destino do Serviço */}
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                                DESTINO:
+                                              </span>
+                                              <Select
+                                                value={tagScope}
+                                                onValueChange={(val: ProductionExecScope) =>
+                                                  handleUpdateTagScope(idx, tag, val)
+                                                }
                                               >
-                                                <SelectValue />
-                                              </SelectTrigger>
-                                              <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[140px] z-50">
-                                                <SelectItem
-                                                  value="MATRIZ"
-                                                  className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                                <SelectTrigger
+                                                  aria-label={`DESTINO DA TAG ${tag}`}
+                                                  className={`h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[85px] max-w-[150px] shrink-0 shadow-2xs ${
+                                                    isMatriz
+                                                      ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                                      : isFilial
+                                                        ? 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
+                                                        : 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1e40af]'
+                                                  }`}
                                                 >
-                                                  ● MATRIZ
-                                                </SelectItem>
-                                                <SelectItem
-                                                  value="FILIAL"
-                                                  className="text-xs uppercase font-bold text-[#B45309] py-1.5"
+                                                  <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[140px] z-50">
+                                                  <SelectItem
+                                                    value="MATRIZ"
+                                                    className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                                  >
+                                                    ● MATRIZ
+                                                  </SelectItem>
+                                                  <SelectItem
+                                                    value="FILIAL"
+                                                    className="text-xs uppercase font-bold text-[#B45309] py-1.5"
+                                                  >
+                                                    ● FILIAL
+                                                  </SelectItem>
+                                                  <SelectItem
+                                                    value="AMBOS"
+                                                    className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
+                                                  >
+                                                    ● AMBOS
+                                                  </SelectItem>
+                                                </SelectContent>
+                                              </Select>
+                                            </div>
+
+                                            {/* 2. Status de Produção da Tag */}
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                                STATUS PRODUÇÃO:
+                                              </span>
+                                              <Select
+                                                value={tagStatus}
+                                                onValueChange={(val: ProductionAllocationStatus) =>
+                                                  handleUpdateTagStatus(idx, tag, val)
+                                                }
+                                              >
+                                                <SelectTrigger
+                                                  aria-label={`STATUS DA TAG ${tag}`}
+                                                  className={`h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[105px] max-w-[160px] shrink-0 shadow-2xs ${
+                                                    isStatusPendente
+                                                      ? 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A] hover:bg-[#FDE68A]'
+                                                      : isStatusEmProducao
+                                                        ? 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD] hover:bg-[#BAE6FD]'
+                                                        : isStatusPronta
+                                                          ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] hover:bg-[#86EFAC]'
+                                                          : isStatusEntregue
+                                                            ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                                            : 'bg-white text-[#22301E] border-[#DCE8D6]'
+                                                  }`}
                                                 >
-                                                  ● FILIAL
-                                                </SelectItem>
-                                                <SelectItem
-                                                  value="AMBOS"
-                                                  className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
+                                                  <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[145px] z-50">
+                                                  <SelectItem
+                                                    value="PENDENTE"
+                                                    className="text-xs uppercase font-bold text-[#92400E] py-1.5"
+                                                  >
+                                                    ● PENDENTE
+                                                  </SelectItem>
+                                                  <SelectItem
+                                                    value="EM PRODUÇÃO"
+                                                    className="text-xs uppercase font-bold text-[#0369A1] py-1.5"
+                                                  >
+                                                    ● EM PRODUÇÃO
+                                                  </SelectItem>
+                                                  <SelectItem
+                                                    value="PRONTA"
+                                                    className="text-xs uppercase font-bold text-[#15803D] py-1.5"
+                                                  >
+                                                    ● PRONTA
+                                                  </SelectItem>
+                                                  <SelectItem
+                                                    value="ENTREGUE"
+                                                    className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                                  >
+                                                    ● ENTREGUE
+                                                  </SelectItem>
+                                                </SelectContent>
+                                              </Select>
+                                            </div>
+
+                                            {/* 3. Unidade de Entrega da Tag */}
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                                ENTREGA:
+                                              </span>
+                                              <Select
+                                                value={tagDelivery}
+                                                onValueChange={(val: string) =>
+                                                  handleUpdateTagDelivery(idx, tag, val)
+                                                }
+                                              >
+                                                <SelectTrigger
+                                                  aria-label={`UNIDADE DE ENTREGA DA TAG ${tag}`}
+                                                  className="h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[105px] max-w-[160px] bg-white text-[#22301E] border-[#DCE8D6] shrink-0 shadow-2xs truncate"
                                                 >
-                                                  ● AMBOS
-                                                </SelectItem>
-                                              </SelectContent>
-                                            </Select>
+                                                  <SelectValue placeholder="SELECIONE..." />
+                                                </SelectTrigger>
+                                                <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[150px] z-50">
+                                                  {units.map((u) => (
+                                                    <SelectItem
+                                                      key={u.id}
+                                                      value={u.id}
+                                                      className="text-xs uppercase font-medium py-1"
+                                                    >
+                                                      {u.nome} ({u.tipo})
+                                                    </SelectItem>
+                                                  ))}
+                                                </SelectContent>
+                                              </Select>
+                                            </div>
                                           </div>
                                         </div>
                                       )
@@ -988,7 +1213,7 @@ export default function ProducaoDistribuicao() {
                                   </div>
                                 </td>
 
-                                {/* UNIDADE EXECUTANTE (Renomeada da antiga ESCOPO EXECUÇÃO, com seletor compacto sem estourar a coluna) */}
+                                {/* UNIDADE EXECUTANTE (com seletor compacto sem estourar a coluna) */}
                                 <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.exec_scope}
@@ -1031,32 +1256,7 @@ export default function ProducaoDistribuicao() {
                                   </Select>
                                 </td>
 
-                                {/* Unidade de Entrega */}
-                                <td className="py-2 px-2.5 text-center">
-                                  <Select
-                                    value={item.delivery_unit || ''}
-                                    onValueChange={(val) =>
-                                      handleUpdateItemAllocation(idx, 'delivery_unit', val)
-                                    }
-                                  >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
-                                      <SelectValue placeholder="SELECIONE..." />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
-                                      {units.map((u) => (
-                                        <SelectItem
-                                          key={u.id}
-                                          value={u.id}
-                                          className="text-xs uppercase font-medium"
-                                        >
-                                          {u.nome} ({u.tipo})
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </td>
-
-                                {/* Status Produção */}
+                                {/* STATUS DA PRODUÇÃO (Posicionado ANTES da Unidade de Entrega conforme item 3) */}
                                 <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.status}
@@ -1092,6 +1292,31 @@ export default function ProducaoDistribuicao() {
                                       >
                                         ENTREGUE
                                       </SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </td>
+
+                                {/* UNIDADE DE ENTREGA (Posicionada DEPOIS de Status da Produção conforme item 3) */}
+                                <td className="py-2 px-2.5 text-center">
+                                  <Select
+                                    value={item.delivery_unit || ''}
+                                    onValueChange={(val) =>
+                                      handleUpdateItemAllocation(idx, 'delivery_unit', val)
+                                    }
+                                  >
+                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
+                                      <SelectValue placeholder="SELECIONE..." />
+                                    </SelectTrigger>
+                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
+                                      {units.map((u) => (
+                                        <SelectItem
+                                          key={u.id}
+                                          value={u.id}
+                                          className="text-xs uppercase font-medium"
+                                        >
+                                          {u.nome} ({u.tipo})
+                                        </SelectItem>
+                                      ))}
                                     </SelectContent>
                                   </Select>
                                 </td>
