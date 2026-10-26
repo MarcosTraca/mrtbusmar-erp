@@ -327,8 +327,10 @@ export default function Painel() {
   const allocPronta = productionAllocations.filter(
     (a) => (a.status || '').toUpperCase() === 'PRONTA',
   ).length
-  const allocEntregue = productionAllocations.filter(
-    (a) => (a.status || '').toUpperCase() === 'ENTREGUE',
+  const allocRetirado = productionAllocations.filter(
+    (a) =>
+      (a.status || '').toUpperCase() === 'RETIRADO' ||
+      (a.status || '').toUpperCase() === 'ENTREGUE',
   ).length
   const allocMatriz = productionAllocations.filter((a) => a.exec_scope === 'MATRIZ').length
   const allocFilial = productionAllocations.filter((a) => a.exec_scope === 'FILIAL').length
@@ -642,7 +644,7 @@ export default function Painel() {
                   PRONTA: {allocPronta}
                 </span>
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-                  ENTREGUE: {allocEntregue}
+                  RETIRADO: {allocRetirado}
                 </span>
                 {allocAmbos > 0 && (
                   <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700">

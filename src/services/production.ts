@@ -63,19 +63,18 @@ export const PRODUCTION_ALLOCATION_STATUSES: ProductionAllocationStatus[] = [
   'PENDENTE',
   'EM PRODUÇÃO',
   'PRONTA',
-  'ENTREGUE',
   'RETIRADO',
 ]
 
-// Opções canônicas de status para a MATRIZ
+// Opções canônicas de status para a MATRIZ (generalizado para RETIRADO a pedido do usuário)
 export const PRODUCTION_ALLOCATION_STATUSES_MATRIZ: ProductionAllocationStatus[] = [
   'PENDENTE',
   'EM PRODUÇÃO',
   'PRONTA',
-  'ENTREGUE',
+  'RETIRADO',
 ]
 
-// Opções canônicas de status para a FILIAL (sai ENTREGUE, entra RETIRADO)
+// Opções canônicas de status para a FILIAL
 export const PRODUCTION_ALLOCATION_STATUSES_FILIAL: ProductionAllocationStatus[] = [
   'PENDENTE',
   'EM PRODUÇÃO',
@@ -84,7 +83,7 @@ export const PRODUCTION_ALLOCATION_STATUSES_FILIAL: ProductionAllocationStatus[]
 ]
 
 // Paleta de badges com tema orgânico e contraste nítido
-export function getAllocationStatusBadgeStyle(status: ProductionAllocationStatus): {
+export function getAllocationStatusBadgeStyle(status: ProductionAllocationStatus | string): {
   bg: string
   text: string
   border: string
@@ -96,10 +95,9 @@ export function getAllocationStatusBadgeStyle(status: ProductionAllocationStatus
       return { bg: 'bg-[#E0F2FE]', text: 'text-[#0369A1]', border: 'border-[#BAE6FD]' }
     case 'PRONTA':
       return { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', border: 'border-[#86EFAC]' }
+    case 'RETIRADO':
     case 'ENTREGUE':
       return { bg: 'bg-[#EBF3E8]', text: 'text-[#2D5A27]', border: 'border-[#B8D7B0]' }
-    case 'RETIRADO':
-      return { bg: 'bg-[#FEF3C7]', text: 'text-[#B45309]', border: 'border-[#FDE68A]' }
     default:
       return { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300' }
   }

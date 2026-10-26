@@ -4289,8 +4289,8 @@ export function OrdemServicoForm() {
                                   <SelectItem value="PRONTA" className="text-xs uppercase">
                                     PRONTA
                                   </SelectItem>
-                                  <SelectItem value="ENTREGUE" className="text-xs uppercase">
-                                    ENTREGUE
+                                  <SelectItem value="RETIRADO" className="text-xs uppercase">
+                                    RETIRADO
                                   </SelectItem>
                                 </SelectContent>
                               </Select>

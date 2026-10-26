@@ -151,7 +151,9 @@ export default function ProducaoDistribuicao() {
       ).length
       const ep = visibleOrdersForStats.filter((o) => o.status === 'em_producao').length
       const pr = visibleOrdersForStats.filter((o) => o.status === 'pronta').length
-      const ent = visibleOrdersForStats.filter((o) => o.status === 'entregue').length
+      const ent = visibleOrdersForStats.filter(
+        (o) => o.status === 'entregue' || (o.status as any) === 'retirado',
+      ).length
 
       setStats({
         total: visibleOrdersForStats.length,
@@ -587,15 +589,15 @@ export default function ProducaoDistribuicao() {
       current.tag_statuses = updatedMap
 
       // Calcula status global consolidado do item com base nas tags:
-      // se todas ENTREGUE ou RETIRADO -> se filial e alguma RETIRADO (ou todas finalizadas) -> se usuário filial RETIRADO senão ENTREGUE
-      // senão se todas PRONTA, ENTREGUE ou RETIRADO -> PRONTA
-      // senão se alguma EM PRODUÇÃO, PRONTA, ENTREGUE ou RETIRADO -> EM PRODUÇÃO
+      // se todas RETIRADO ou legadas ENTREGUE -> RETIRADO
+      // senão se todas PRONTA, RETIRADO ou ENTREGUE -> PRONTA
+      // senão se alguma EM PRODUÇÃO, PRONTA, RETIRADO ou ENTREGUE -> EM PRODUÇÃO
       // senão PENDENTE
       const statuses = Object.values(updatedMap)
       const allDone =
         statuses.length > 0 && statuses.every((s) => s === 'ENTREGUE' || s === 'RETIRADO')
       if (allDone) {
-        current.status = isUserFilial ? 'RETIRADO' : 'ENTREGUE'
+        current.status = 'RETIRADO'
       } else if (
         statuses.length > 0 &&
         statuses.every((s) => s === 'PRONTA' || s === 'ENTREGUE' || s === 'RETIRADO')
@@ -636,10 +638,10 @@ export default function ProducaoDistribuicao() {
       }
       current.tag_deliveries = updatedMap
 
-      // Se todas as tags apontam para a mesma unidade, alinha o delivery_unit do item
-      const deliveryValues = Object.values(updatedMap)
-      if (deliveryValues.length > 0 && deliveryValues.every((d) => d === deliveryUnitId)) {
-        current.delivery_unit = deliveryUnitId
+      // Alinha o delivery_unit do item derivado das tags (primeira entrega definida ou unificada)
+      const deliveryValues = Object.values(updatedMap).filter(Boolean)
+      if (deliveryValues.length > 0) {
+        current.delivery_unit = deliveryValues[0]
       }
 
       next[itemIndex] = current
@@ -648,6 +650,32 @@ export default function ProducaoDistribuicao() {
   }
 
   const buildPayloadForItem = (it: EditableAllocationItem) => {
+    // Deriva/consolida status do item a partir das tags para manter consistência sem perda de dados
+    const tagStatusesList = Object.values(it.tag_statuses || {})
+    let derivedStatus: ProductionAllocationStatus = it.status || 'PENDENTE'
+    if (tagStatusesList.length > 0) {
+      if (tagStatusesList.every((s) => s === 'RETIRADO' || s === 'ENTREGUE')) {
+        derivedStatus = 'RETIRADO'
+      } else if (
+        tagStatusesList.every((s) => s === 'PRONTA' || s === 'RETIRADO' || s === 'ENTREGUE')
+      ) {
+        derivedStatus = 'PRONTA'
+      } else if (
+        tagStatusesList.some(
+          (s) => s === 'EM PRODUÇÃO' || s === 'PRONTA' || s === 'RETIRADO' || s === 'ENTREGUE',
+        )
+      ) {
+        derivedStatus = 'EM PRODUÇÃO'
+      } else {
+        derivedStatus = 'PENDENTE'
+      }
+    }
+
+    // Deriva unidade de entrega do item a partir das tags
+    const tagDeliveriesList = Object.values(it.tag_deliveries || {}).filter(Boolean)
+    const derivedDeliveryUnit =
+      tagDeliveriesList.length > 0 ? tagDeliveriesList[0] : it.delivery_unit
+
     // Se o usuário for MATRIZ, tem permissão plena para gravar tudo
     if (isUserMatriz) {
       return {
@@ -656,8 +684,8 @@ export default function ProducaoDistribuicao() {
         service_type: it.service_type,
         exec_scope: it.exec_scope,
         exec_unit: it.exec_unit,
-        delivery_unit: it.delivery_unit,
-        status: it.status,
+        delivery_unit: derivedDeliveryUnit,
+        status: derivedStatus,
         observacoes: it.observacoes,
         responsavel: it.responsavel,
         tag_scopes: it.tag_scopes,
@@ -675,9 +703,10 @@ export default function ProducaoDistribuicao() {
         (a.service_type && a.service_type.toUpperCase() === it.service_type.toUpperCase()),
     )
 
-    // Preserva escopo, exec_unit, delivery_unit e tag_scopes/tag_deliveries originais definidos pela Matriz
+    // Preserva escopo e exec_unit definidos pela Matriz
     const preservedScope = original ? original.exec_scope : it.exec_scope
     const preservedExecUnit = original ? original.exec_unit : it.exec_unit
+    // Preserva delivery_unit original ou derivado das tags
     const preservedDeliveryUnit = original ? original.delivery_unit : it.delivery_unit
 
     let preservedTagScopes: TagScopeMap = it.tag_scopes
@@ -736,7 +765,7 @@ export default function ProducaoDistribuicao() {
       exec_scope: preservedScope,
       exec_unit: preservedExecUnit,
       delivery_unit: preservedDeliveryUnit,
-      status: it.status,
+      status: derivedStatus,
       observacoes: it.observacoes,
       responsavel: it.responsavel,
       tag_scopes: preservedTagScopes,
@@ -863,7 +892,12 @@ export default function ProducaoDistribuicao() {
           return false
         if (statusFilter === 'EM PRODUÇÃO' && o.status !== 'em_producao') return false
         if (statusFilter === 'PRONTAS' && o.status !== 'pronta') return false
-        if (statusFilter === 'ENTREGUES' && o.status !== 'entregue') return false
+        if (
+          statusFilter === 'RETIRADAS' &&
+          o.status !== 'entregue' &&
+          (o.status as any) !== 'retirado'
+        )
+          return false
       }
 
       if (searchTerm.trim()) {
@@ -981,7 +1015,7 @@ export default function ProducaoDistribuicao() {
         </div>
 
         <div className="p-2.5 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] shadow-2xs space-y-0.5">
-          <p className="text-[10px] font-bold text-[#15803D] uppercase">PRONTAS / ENTREGUES</p>
+          <p className="text-[10px] font-bold text-[#15803D] uppercase">PRONTAS / RETIRADAS</p>
           <p className="text-lg font-serif italic font-bold text-[#16A34A]">
             {stats.prontas + stats.entregues}
           </p>
@@ -1019,8 +1053,8 @@ export default function ProducaoDistribuicao() {
               <SelectItem value="PRONTAS" className="text-xs uppercase">
                 PRONTAS
               </SelectItem>
-              <SelectItem value="ENTREGUES" className="text-xs uppercase">
-                ENTREGUES
+              <SelectItem value="RETIRADAS" className="text-xs uppercase">
+                RETIRADAS
               </SelectItem>
             </SelectContent>
           </Select>
@@ -1191,7 +1225,7 @@ export default function ProducaoDistribuicao() {
                 ) : (
                   <div className="border border-[#DCE8D6] rounded-xl overflow-hidden shadow-2xs bg-white">
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[1100px] text-left text-xs">
+                      <table className="w-full min-w-[900px] text-left text-xs">
                         <thead>
                           <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
                             <th className="py-2.5 px-2.5 text-center w-12">#</th>
@@ -1199,16 +1233,10 @@ export default function ProducaoDistribuicao() {
                             <th className="py-2.5 px-3 min-w-[360px]">
                               DESCRIÇÃO DO ITEM / SERVIÇO
                             </th>
-                            <th className="py-2.5 px-3 min-w-[380px]">
+                            <th className="py-2.5 px-3 min-w-[420px]">
                               DESTINO POR SERVIÇO (TAGS)
                             </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[150px]">
-                              STATUS DA PRODUÇÃO
-                            </th>
-                            <th className="py-2.5 px-2.5 text-center min-w-[160px]">
-                              UNIDADE DE ENTREGA
-                            </th>
-                            <th className="py-2.5 px-3 text-center min-w-[100px]">AÇÕES</th>
+                            <th className="py-2.5 px-3 text-center w-28">SALVAR</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#EDF4E9]">
@@ -1290,7 +1318,7 @@ export default function ProducaoDistribuicao() {
                                 </td>
 
                                 {/* Destino Individual por Tag de Serviço — Bloco individual com Destino, Status e Unidade de Entrega por Tag */}
-                                <td className="py-2 px-3 min-w-[360px]">
+                                <td className="py-2 px-3 min-w-[380px]">
                                   <div className="flex flex-col gap-2">
                                     {item.serviceTags.map((tag) => {
                                       // Fallback seguro: se vier "AMBOS", exibe MATRIZ
@@ -1310,8 +1338,8 @@ export default function ProducaoDistribuicao() {
                                       const isStatusPendente = tagStatus === 'PENDENTE'
                                       const isStatusEmProducao = tagStatus === 'EM PRODUÇÃO'
                                       const isStatusPronta = tagStatus === 'PRONTA'
-                                      const isStatusEntregue = tagStatus === 'ENTREGUE'
-                                      const isStatusRetirado = tagStatus === 'RETIRADO'
+                                      const isStatusRetirado =
+                                        tagStatus === 'RETIRADO' || tagStatus === 'ENTREGUE'
 
                                       const tagIsFilialTarget = isTagFilialTarget(item, tag)
 
@@ -1403,7 +1431,9 @@ export default function ProducaoDistribuicao() {
                                                 STATUS PRODUÇÃO:
                                               </span>
                                               <Select
-                                                value={tagStatus}
+                                                value={
+                                                  tagStatus === 'ENTREGUE' ? 'RETIRADO' : tagStatus
+                                                }
                                                 disabled={isUserFilial && !tagIsFilialTarget}
                                                 onValueChange={(val: ProductionAllocationStatus) =>
                                                   handleUpdateTagStatus(idx, tag, val)
@@ -1423,25 +1453,14 @@ export default function ProducaoDistribuicao() {
                                                         ? 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD] hover:bg-[#BAE6FD]'
                                                         : isStatusPronta
                                                           ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC] hover:bg-[#86EFAC]'
-                                                          : isStatusEntregue
-                                                            ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
-                                                            : isStatusRetirado
-                                                              ? 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A] hover:bg-[#FDE68A]'
-                                                              : 'bg-white text-[#22301E] border-[#DCE8D6]'
+                                                          : isStatusRetirado
+                                                            ? 'bg-[#EBF3E8] text-[#2D5A27] border-[#B8D7B0] hover:bg-[#B8D7B0]'
+                                                            : 'bg-white text-[#22301E] border-[#DCE8D6]'
                                                   }`}
                                                 >
                                                   <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[145px] z-50">
-                                                  {/* Se o registro tem status gravado "ENTREGUE" na filial ou outro legado, renderiza opção correspondente para não quebrar exibição */}
-                                                  {isUserFilial && tagStatus === 'ENTREGUE' && (
-                                                    <SelectItem
-                                                      value="ENTREGUE"
-                                                      className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
-                                                    >
-                                                      ● ENTREGUE
-                                                    </SelectItem>
-                                                  )}
                                                   {availableStatuses.map((st) => (
                                                     <SelectItem
                                                       key={st}
@@ -1453,9 +1472,7 @@ export default function ProducaoDistribuicao() {
                                                             ? 'text-[#0369A1]'
                                                             : st === 'PRONTA'
                                                               ? 'text-[#15803D]'
-                                                              : st === 'ENTREGUE'
-                                                                ? 'text-[#2D5A27]'
-                                                                : 'text-[#B45309]'
+                                                              : 'text-[#2D5A27]'
                                                       }`}
                                                     >
                                                       ● {st}
@@ -1506,83 +1523,6 @@ export default function ProducaoDistribuicao() {
                                       )
                                     })}
                                   </div>
-                                </td>
-
-                                {/* STATUS DA PRODUÇÃO DO ITEM */}
-                                <td className="py-2 px-2.5 text-center">
-                                  <Select
-                                    value={item.status}
-                                    onValueChange={(val: ProductionAllocationStatus) =>
-                                      handleUpdateItemAllocation(idx, 'status', val)
-                                    }
-                                  >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs font-bold uppercase min-w-[130px] mx-auto shadow-2xs">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
-                                      {/* Se o registro tem status gravado "ENTREGUE" na filial ou outro legado, renderiza opção correspondente para não quebrar exibição */}
-                                      {isUserFilial && item.status === 'ENTREGUE' && (
-                                        <SelectItem
-                                          value="ENTREGUE"
-                                          className="text-xs uppercase py-1 text-[#2D5A27] font-bold"
-                                        >
-                                          ENTREGUE
-                                        </SelectItem>
-                                      )}
-                                      {availableStatuses.map((st) => (
-                                        <SelectItem
-                                          key={st}
-                                          value={st}
-                                          className={`text-xs uppercase py-1 font-bold ${
-                                            st === 'PENDENTE'
-                                              ? 'text-[#92400E]'
-                                              : st === 'EM PRODUÇÃO'
-                                                ? 'text-[#0369A1]'
-                                                : st === 'PRONTA'
-                                                  ? 'text-[#15803D]'
-                                                  : st === 'ENTREGUE'
-                                                    ? 'text-[#2D5A27]'
-                                                    : 'text-[#B45309]'
-                                          }`}
-                                        >
-                                          {st}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </td>
-
-                                {/* UNIDADE DE ENTREGA (DESABILITADO PARA USUÁRIO DA FILIAL) */}
-                                <td className="py-2 px-2.5 text-center">
-                                  <Select
-                                    value={item.delivery_unit || ''}
-                                    disabled={isUserFilial}
-                                    onValueChange={(val) =>
-                                      handleUpdateItemAllocation(idx, 'delivery_unit', val)
-                                    }
-                                  >
-                                    <SelectTrigger
-                                      disabled={isUserFilial}
-                                      className={`h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs ${
-                                        isUserFilial
-                                          ? 'opacity-80 cursor-not-allowed bg-gray-50'
-                                          : ''
-                                      }`}
-                                    >
-                                      <SelectValue placeholder="SELECIONE..." />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
-                                      {units.map((u) => (
-                                        <SelectItem
-                                          key={u.id}
-                                          value={u.id}
-                                          className="text-xs uppercase font-medium"
-                                        >
-                                          {u.nome} ({u.tipo})
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
                                 </td>
 
                                 {/* Ações / Salvar Linha Individual */}
