@@ -82,6 +82,11 @@ import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import { getDocumentTextByKey } from '@/services/documentTexts'
+import {
+  getAllocations,
+  type ProductionAllocationModel,
+  getExecScopeBadgeStyle,
+} from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -107,6 +112,7 @@ export default function OrdensServico() {
   const [clients, setClients] = useState<ClientModel[]>([])
   const [sellers, setSellers] = useState<SellerModel[]>([])
   const [proposalsList, setProposalsList] = useState<ServiceProposalModel[]>([])
+  const [allocations, setAllocations] = useState<ProductionAllocationModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Filtros
@@ -162,7 +168,7 @@ export default function OrdensServico() {
 
   const loadData = async () => {
     try {
-      const [ordersData, clientsData, sellersData, proposalsData] = await Promise.all([
+      const [ordersData, clientsData, sellersData, proposalsData, allocsData] = await Promise.all([
         getServiceOrders({
           status: statusFilter,
           sellerName: sellerFilter !== 'all' ? sellerFilter : undefined,
@@ -173,11 +179,13 @@ export default function OrdensServico() {
         getClients(),
         getCommercialSellers(),
         getServiceProposals().catch(() => [] as ServiceProposalModel[]),
+        getAllocations().catch(() => [] as ProductionAllocationModel[]),
       ])
       setOrders(ordersData)
       setClients(clientsData)
       setSellers(sellersData)
       setProposalsList(proposalsData)
+      setAllocations(allocsData)
     } catch (err) {
       console.error('Erro ao carregar Ordens de Serviço:', err)
       toast({
@@ -209,6 +217,7 @@ export default function OrdensServico() {
 
   useRealtime('service_orders', () => loadData())
   useRealtime('service_proposals', () => loadData())
+  useRealtime('production_allocations', () => loadData())
 
   const executeSendWhatsApp = async (
     order: ServiceOrderModel,
@@ -824,6 +833,7 @@ export default function OrdensServico() {
                   >
                     STATUS / FATURAMENTO
                   </th>
+                  <th className="py-4 px-4 font-semibold uppercase">UNIDADE DE EXECUÇÃO</th>
                   {canViewValues && (
                     <th className="py-4 px-4 font-semibold text-right uppercase">VALOR</th>
                   )}
@@ -961,6 +971,41 @@ export default function OrdensServico() {
                           </span>
                         )}
                       </div>
+                    </td>
+
+                    {/* 4.1. Unidade de Execução (Produção) */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      {(() => {
+                        const orderAllocs = allocations.filter((a) => a.service_order === ord.id)
+                        if (orderAllocs.length === 0) {
+                          return <span className="text-[#A7B6A4] font-mono text-xs">—</span>
+                        }
+                        const firstAlloc = orderAllocs[0]
+                        const scopeStyle = getExecScopeBadgeStyle(firstAlloc.exec_scope)
+                        const countOthers = orderAllocs.length - 1
+                        return (
+                          <div className="flex items-center gap-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-bold text-[10px] border uppercase ${scopeStyle.bg} ${scopeStyle.text} ${scopeStyle.border}`}
+                              title={`ESCOPO: ${firstAlloc.exec_scope}${
+                                firstAlloc.expand?.exec_unit
+                                  ? ` (${firstAlloc.expand.exec_unit.nome})`
+                                  : ''
+                              }`}
+                            >
+                              {firstAlloc.exec_scope === 'AMBOS' ? 'AMBOS' : firstAlloc.exec_scope}
+                            </span>
+                            {countOthers > 0 && (
+                              <span
+                                className="text-[10px] font-mono text-[#6E7A68] bg-[#F0F5EE] px-1.5 py-0.5 rounded border border-[#DCE8D6]"
+                                title={`MAIS ${countOthers} ITENS COM ALOCAÇÃO`}
+                              >
+                                +{countOthers}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
                     </td>
 
                     {/* 4.1. Valor Total da OS (R$ alinhado à direita) */}

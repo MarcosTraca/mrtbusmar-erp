@@ -180,10 +180,19 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Gestão de Leads comerciais, atividades, histórico de interações e conversão em clientes.',
   },
+  {
+    key: 'producao',
+    name: 'Módulo Produção',
+    path: '/producao/distribuicao',
+    description:
+      'Gestão de unidades de produção (matriz e filiais) e distribuição centralizada de serviços.',
+  },
 ]
 
 export const APP_MENUS = [
   { key: 'painel', name: 'Painel Geral', path: '/' },
+  { key: 'crm', name: 'Módulo CRM (Leads e Atividades)', path: '/crm/leads' },
+  { key: 'producao', name: 'Módulo Produção (Matriz e Filial)', path: '/producao/distribuicao' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },
@@ -194,7 +203,6 @@ export const APP_MENUS = [
   { key: 'etiquetas', name: 'Etiquetas (Impressão Térmica)', path: '/etiquetas' },
   { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
-  { key: 'crm', name: 'Módulo CRM (Leads e Atividades)', path: '/crm/leads' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'transportadoras', name: 'Transportadoras (Sistema)', path: '/transportadoras' },

@@ -52,6 +52,8 @@ import {
   UserCheck2,
   CalendarCheck2,
   Target,
+  Factory,
+  Layers,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -76,6 +78,7 @@ import { getUserPreference, setUserPreference } from '@/services/userPreferences
 interface SidebarOrderPreference {
   main?: string[]
   crm?: string[]
+  producao?: string[]
   financeiro?: string[]
   sistema?: string[]
 }
@@ -89,6 +92,7 @@ export default function Layout() {
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [crmFolderOpen, setCrmFolderOpen] = useState(false)
+  const [producaoFolderOpen, setProducaoFolderOpen] = useState(false)
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
@@ -187,6 +191,24 @@ export default function Layout() {
     },
   ].filter((item) => item.visible)
 
+  // Subitens da pasta Produção (Unidades e Distribuição)
+  const rawProducaoSubItems = [
+    {
+      key: 'producao_unidades',
+      name: 'UNIDADES',
+      path: '/producao/unidades',
+      icon: Factory,
+      visible: isMenuVisible('producao'),
+    },
+    {
+      key: 'producao_distribuicao',
+      name: 'DISTRIBUIÇÃO',
+      path: '/producao/distribuicao',
+      icon: Layers,
+      visible: isMenuVisible('producao'),
+    },
+  ].filter((item) => item.visible)
+
   // Subitens da pasta Financeiro base
   const rawFinanceiroSubItems = [
     {
@@ -222,6 +244,13 @@ export default function Layout() {
       path: '/crm/leads',
       icon: Target,
       visible: isMenuVisible('crm'),
+    },
+    {
+      key: 'producao',
+      name: 'PRODUÇÃO',
+      path: '/producao/distribuicao',
+      icon: Factory,
+      visible: isMenuVisible('producao'),
     },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
@@ -337,6 +366,7 @@ export default function Layout() {
 
   const mainNavItems = applyCustomOrder(rawMainNavItems, sidebarOrder.main)
   const crmSubItems = applyCustomOrder(rawCrmSubItems, sidebarOrder.crm)
+  const producaoSubItems = applyCustomOrder(rawProducaoSubItems, sidebarOrder.producao)
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
 
@@ -359,6 +389,18 @@ export default function Layout() {
     onReorder: (_newItems, newOrderIds) => {
       setSidebarOrder((prev) => {
         const next = { ...prev, crm: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getProducaoItemProps } = useDragReorder({
+    getId: (item: (typeof rawProducaoSubItems)[number]) => item.key,
+    items: producaoSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, producao: newOrderIds }
         setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
         return next
       })
@@ -398,6 +440,10 @@ export default function Layout() {
     if (path.startsWith('/crm/leads')) return 'LEADS COMERCIAIS — CRM'
     if (path.startsWith('/crm/atividades')) return 'ATIVIDADES & INTERAÇÕES — CRM'
     if (path.startsWith('/crm')) return 'MÓDULO CRM'
+    if (path.startsWith('/producao/unidades')) return 'UNIDADES DE PRODUÇÃO — MATRIZ & FILIAL'
+    if (path.startsWith('/producao/distribuicao'))
+      return 'DISTRIBUIÇÃO DE PRODUÇÃO — DEFINIDA PELA MATRIZ'
+    if (path.startsWith('/producao')) return 'MÓDULO PRODUÇÃO'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
@@ -814,6 +860,123 @@ export default function Layout() {
                                   onClick={() => {
                                     setMobileMenuOpen(false)
                                     setCrmFolderOpen(false)
+                                  }}
+                                  className={({ isActive }) =>
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                      isActive
+                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                    }`
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 truncate">
+                                    <DragGripHandle
+                                      className="opacity-0 group-hover/sub:opacity-80"
+                                      title="ARRASTAR PARA REORDENAR"
+                                    />
+                                    <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{subItem.name}</span>
+                                  </div>
+                                </NavLink>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                // Se o item for Produção, renderizamos como pasta expansível contendo UNIDADES e DISTRIBUIÇÃO
+                if (item.key === 'producao') {
+                  const isProducaoActive = location.pathname.startsWith('/producao')
+                  return (
+                    <div
+                      key="producao-group"
+                      {...dndProps}
+                      className={`space-y-1 group transition-all ${dropIndicatorClass} ${
+                        isItemDragging ? 'opacity-40' : ''
+                      }`}
+                    >
+                      {renderWithTooltip(
+                        'MÓDULO PRODUÇÃO',
+                        <div
+                          className={`flex items-center ${
+                            !isVisuallyExpanded
+                              ? 'justify-center p-2.5'
+                              : 'justify-between px-3.5 py-2'
+                          } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                            isProducaoActive
+                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                          }`}
+                          onClick={() => {
+                            if (!isVisuallyExpanded) {
+                              navigate('/producao/distribuicao')
+                              setMobileMenuOpen(false)
+                            } else {
+                              setProducaoFolderOpen(!producaoFolderOpen)
+                            }
+                          }}
+                        >
+                          <div
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
+                          >
+                            {isVisuallyExpanded && (
+                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                            )}
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>PRODUÇÃO</span>
+                          </div>
+                          {isVisuallyExpanded && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setProducaoFolderOpen(!producaoFolderOpen)
+                                }}
+                                className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                              >
+                                {producaoFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>,
+                      )}
+
+                      {/* Subitens / Pasta Produção com reordenação arrastável interna */}
+                      {isVisuallyExpanded && producaoFolderOpen && (
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                          {producaoSubItems.map((subItem) => {
+                            const SubIcon = subItem.icon
+                            const subDndProps = getProducaoItemProps(subItem.key)
+                            const isSubOver = subDndProps['data-drag-over'] === 'true'
+                            const subDropPos = subDndProps['data-drop-position']
+                            const isSubDragging = subDndProps['data-dragging'] === 'true'
+                            const subDropClass = isSubOver
+                              ? subDropPos === 'before'
+                                ? 'border-t-2 border-[#5B8C51]'
+                                : 'border-b-2 border-[#5B8C51]'
+                              : ''
+
+                            return (
+                              <div
+                                key={subItem.key}
+                                {...subDndProps}
+                                className={`group/sub transition-all ${subDropClass} ${
+                                  isSubDragging ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <NavLink
+                                  to={subItem.path}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false)
+                                    setProducaoFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${

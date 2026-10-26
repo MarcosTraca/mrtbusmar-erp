@@ -32,6 +32,7 @@ import {
   EyeOff,
   Search,
   ExternalLink,
+  Factory,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -127,6 +128,15 @@ import {
   ManagerOrAdminOption,
 } from '@/services/proposalCancellation'
 import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/services/orderHistory'
+import {
+  getProductionUnits,
+  getAllocationsByOrder,
+  saveAllocationsForOrder,
+  type ProductionUnitModel,
+  type ProductionAllocationModel,
+  type ProductionExecScope,
+  type ProductionAllocationStatus,
+} from '@/services/production'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -272,6 +282,21 @@ export function OrdemServicoForm() {
   const [productionTypesList, setProductionTypesList] = useState<ProductionTypeModel[]>([])
   const [sellersList, setSellersList] = useState<SellerModel[]>([])
   const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
+  const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
+
+  // Alocações de Produção por item da OS
+  const [orderAllocations, setOrderAllocations] = useState<
+    Array<{
+      id?: string
+      service_order_item_id: string
+      service_type: string
+      exec_scope: ProductionExecScope
+      exec_unit?: string
+      delivery_unit?: string
+      status: ProductionAllocationStatus
+      observacoes?: string
+    }>
+  >([])
 
   // Registro carregado da OS
   const [orderRecord, setOrderRecord] = useState<ServiceOrderModel | null>(null)
@@ -938,6 +963,44 @@ export function OrdemServicoForm() {
           setExpandedItems(Object.fromEntries(loadedOrderItems.map((_, idx) => [idx, idx === 0])))
         }
 
+        // Unidades de Produção e Alocações existentes
+        try {
+          const [loadedUnits, loadedAllocs] = await Promise.all([
+            getProductionUnits({ somenteAtivos: false }),
+            getAllocationsByOrder(id!),
+          ])
+          setProductionUnitsList(loadedUnits)
+
+          const matrizU = loadedUnits.find((u) => u.tipo === 'MATRIZ') || loadedUnits[0]
+          const filialU = loadedUnits.find((u) => u.tipo === 'FILIAL') || loadedUnits[1] || matrizU
+
+          // Mapeia para cada item da OS
+          const itemsList = Array.isArray(ord.items) ? ord.items : []
+          const allocsMapped = itemsList.map((it: any, idx: number) => {
+            const key = it.id || `item-${idx}`
+            const found = loadedAllocs.find(
+              (a) =>
+                a.service_order_item_id === key ||
+                (a.service_type &&
+                  a.service_type.toUpperCase() === (it.description || it.name || '').toUpperCase()),
+            )
+            const scope: ProductionExecScope = found ? found.exec_scope : 'MATRIZ'
+            return {
+              id: found?.id,
+              service_order_item_id: key,
+              service_type: it.description || it.name || `ITEM ${idx + 1}`,
+              exec_scope: scope,
+              exec_unit: found?.exec_unit || (scope === 'FILIAL' ? filialU?.id : matrizU?.id),
+              delivery_unit: found?.delivery_unit || matrizU?.id,
+              status: found?.status || 'PENDENTE',
+              observacoes: found?.observacoes || '',
+            }
+          })
+          setOrderAllocations(allocsMapped)
+        } catch (prodErr) {
+          console.warn('Erro ao carregar unidades de produção:', prodErr)
+        }
+
         // Parcelas
         if (Array.isArray(ord.installments_data) && ord.installments_data.length > 0) {
           setInstallments(
@@ -1041,6 +1104,47 @@ export function OrdemServicoForm() {
       loadHistory(id)
     }
   }, [activeFormTab, id])
+
+  // Carrega unidades operacionais quando criando nova OS
+  useEffect(() => {
+    if (!isEditing) {
+      getProductionUnits({ somenteAtivos: false })
+        .then((units) => {
+          setProductionUnitsList(units)
+        })
+        .catch(() => null)
+    }
+  }, [isEditing])
+
+  // Mantém orderAllocations alinhado aos items da OS
+  useEffect(() => {
+    if (productionUnitsList.length === 0) return
+    const matrizU = productionUnitsList.find((u) => u.tipo === 'MATRIZ') || productionUnitsList[0]
+    const filialU =
+      productionUnitsList.find((u) => u.tipo === 'FILIAL') || productionUnitsList[1] || matrizU
+
+    setOrderAllocations((prev) => {
+      return items.map((it, idx) => {
+        const key = it.id || `item-${idx}`
+        const existing = prev.find((a) => a.service_order_item_id === key)
+        if (existing) {
+          return {
+            ...existing,
+            service_type: it.description || it.name || `ITEM ${idx + 1}`,
+          }
+        }
+        return {
+          service_order_item_id: key,
+          service_type: it.description || it.name || `ITEM ${idx + 1}`,
+          exec_scope: 'MATRIZ' as ProductionExecScope,
+          exec_unit: matrizU?.id,
+          delivery_unit: matrizU?.id,
+          status: 'PENDENTE' as ProductionAllocationStatus,
+          observacoes: '',
+        }
+      })
+    })
+  }, [items, productionUnitsList])
 
   // Recalcula parcelas quando valor ou condição de pagamento mudam, respeitando edições manuais
   useEffect(() => {
@@ -1949,6 +2053,27 @@ export function OrdemServicoForm() {
           console.warn('Erro ao sincronizar Contas a Receber da OS:', finSyncErr)
         }
 
+        // Salva alocações de produção associadas aos itens desta OS
+        try {
+          if (orderAllocations.length > 0) {
+            await saveAllocationsForOrder(
+              saved.id,
+              orderAllocations.map((a) => ({
+                id: a.id,
+                service_order_item_id: a.service_order_item_id,
+                service_type: a.service_type,
+                exec_scope: a.exec_scope,
+                exec_unit: a.exec_unit,
+                delivery_unit: a.delivery_unit,
+                status: a.status,
+                observacoes: a.observacoes,
+              })),
+            )
+          }
+        } catch (allocErr) {
+          console.warn('Erro ao salvar alocações da OS:', allocErr)
+        }
+
         const successDesc = syncedPropInfo
           ? `OS salva — Proposta nº ${syncedPropInfo.proposalNumber} atualizada automaticamente.`
           : `${officialNum} salva com sucesso.`
@@ -1960,6 +2085,26 @@ export function OrdemServicoForm() {
         setPostSaveSendModalOpen(true)
       } else {
         saved = await createServiceOrder(payload)
+
+        // Salva alocações de produção da nova OS
+        try {
+          if (orderAllocations.length > 0) {
+            await saveAllocationsForOrder(
+              saved.id,
+              orderAllocations.map((a) => ({
+                service_order_item_id: a.service_order_item_id,
+                service_type: a.service_type,
+                exec_scope: a.exec_scope,
+                exec_unit: a.exec_unit,
+                delivery_unit: a.delivery_unit,
+                status: a.status,
+                observacoes: a.observacoes,
+              })),
+            )
+          }
+        } catch (allocErr) {
+          console.warn('Erro ao salvar alocações da nova OS:', allocErr)
+        }
 
         // Log automático de criação no histórico da OS (try/catch silencioso)
         try {
@@ -3970,6 +4115,152 @@ export function OrdemServicoForm() {
                 freteInclusoMercadoria={freteInclusoMercadoria}
                 onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
               />
+            </div>
+
+            {/* SEÇÃO PRODUÇÃO — DISTRIBUIÇÃO (MATRIZ / FILIAL / AMBOS) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+              <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] flex items-center gap-2">
+                    <Factory className="h-5 w-5 text-[#5B8C51]" />
+                    PRODUÇÃO — DISTRIBUIÇÃO OPERACIONAL
+                  </h2>
+                  <p className="text-xs uppercase text-[#6E7A68]">
+                    DEFINIÇÃO PELA MATRIZ: ESCOPO DE EXECUÇÃO E LOCAL DE ENTREGA POR ITEM DA OS
+                  </p>
+                </div>
+                <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-3 py-1 rounded-full border border-[#C5DEC0] uppercase self-start sm:self-auto">
+                  DISTRIBUIÇÃO DEFINIDA PELA MATRIZ
+                </span>
+              </div>
+
+              <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
+                        <th className="py-2.5 px-3 w-12 text-center">#</th>
+                        <th className="py-2.5 px-3 text-left">ITEM / SERVIÇO</th>
+                        <th className="py-2.5 px-3 text-center">ESCOPO DE EXECUÇÃO</th>
+                        <th className="py-2.5 px-3 text-center">UNIDADE DE ENTREGA</th>
+                        <th className="py-2.5 px-3 text-center">STATUS ITEM</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EDF4E9]">
+                      {items.map((it, idx) => {
+                        const alloc = orderAllocations[idx] || {
+                          service_order_item_id: it.id || `item-${idx}`,
+                          service_type: it.description || it.name || `ITEM ${idx + 1}`,
+                          exec_scope: 'MATRIZ' as ProductionExecScope,
+                          exec_unit: productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id,
+                          delivery_unit: productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id,
+                          status: 'PENDENTE' as ProductionAllocationStatus,
+                          observacoes: '',
+                        }
+
+                        const updateCurrentAlloc = (field: string, val: any) => {
+                          setOrderAllocations((prev) => {
+                            const next = [...prev]
+                            const cur = next[idx] ? { ...next[idx] } : { ...alloc }
+                            ;(cur as any)[field] = val
+
+                            if (field === 'exec_scope') {
+                              const mU = productionUnitsList.find((u) => u.tipo === 'MATRIZ')
+                              const fU = productionUnitsList.find((u) => u.tipo === 'FILIAL')
+                              if (val === 'MATRIZ' && mU) cur.exec_unit = mU.id
+                              else if (val === 'FILIAL' && fU) cur.exec_unit = fU.id
+                            }
+
+                            next[idx] = cur
+                            return next
+                          })
+                        }
+
+                        return (
+                          <tr key={idx} className="hover:bg-[#FAFDF9]">
+                            <td className="py-2.5 px-3 text-center font-mono font-bold text-[#3F6B37]">
+                              {String(idx + 1).padStart(2, '0')}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="font-bold text-[#22301E] uppercase">
+                                {it.description || it.name || `ITEM ${idx + 1}`}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <Select
+                                value={alloc.exec_scope}
+                                onValueChange={(val: any) => updateCurrentAlloc('exec_scope', val)}
+                              >
+                                <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs font-bold uppercase min-w-[130px] mx-auto bg-white">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                  <SelectItem value="MATRIZ" className="text-xs uppercase">
+                                    MATRIZ
+                                  </SelectItem>
+                                  <SelectItem value="FILIAL" className="text-xs uppercase">
+                                    FILIAL
+                                  </SelectItem>
+                                  <SelectItem value="AMBOS" className="text-xs uppercase">
+                                    NOS DOIS LUGARES (AMBOS)
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <Select
+                                value={alloc.delivery_unit || ''}
+                                onValueChange={(val: any) =>
+                                  updateCurrentAlloc('delivery_unit', val)
+                                }
+                              >
+                                <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs uppercase min-w-[130px] mx-auto bg-white">
+                                  <SelectValue placeholder="SELECIONE..." />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                  {productionUnitsList.map((u) => (
+                                    <SelectItem
+                                      key={u.id}
+                                      value={u.id}
+                                      className="text-xs uppercase"
+                                    >
+                                      {u.nome} ({u.tipo})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <Select
+                                value={alloc.status}
+                                onValueChange={(val: any) => updateCurrentAlloc('status', val)}
+                              >
+                                <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs font-bold uppercase min-w-[130px] mx-auto bg-white">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                  <SelectItem value="PENDENTE" className="text-xs uppercase">
+                                    PENDENTE
+                                  </SelectItem>
+                                  <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
+                                    EM PRODUÇÃO
+                                  </SelectItem>
+                                  <SelectItem value="PRONTA" className="text-xs uppercase">
+                                    PRONTA
+                                  </SelectItem>
+                                  <SelectItem value="ENTREGUE" className="text-xs uppercase">
+                                    ENTREGUE
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
 
             {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}

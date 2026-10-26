@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T00:45:48.800Z",
+  "generatedAt": "2026-10-26T01:00:32.215Z",
   "collections": [
     {
       "name": "users",
@@ -5490,6 +5490,191 @@
         "CREATE INDEX idx_crm_ativ_data ON crm_atividades (data)",
         "CREATE INDEX idx_crm_ativ_tipo ON crm_atividades (tipo)",
         "CREATE INDEX idx_crm_ativ_concluida ON crm_atividades (concluida)"
+      ]
+    },
+    {
+      "name": "production_units",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
+        },
+        {
+          "name": "cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "endereco",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cidade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "uf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ativo",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_prod_units_nome ON production_units (nome)",
+        "CREATE INDEX idx_prod_units_tipo ON production_units (tipo)",
+        "CREATE INDEX idx_prod_units_ativo ON production_units (ativo)"
+      ]
+    },
+    {
+      "name": "production_allocations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "service_order",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "service_orders"
+        },
+        {
+          "name": "service_order_item_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "service_type",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "exec_unit",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "production_units"
+        },
+        {
+          "name": "exec_scope",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL", "AMBOS"]
+        },
+        {
+          "name": "delivery_unit",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "production_units"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["PENDENTE", "EM PRODUÇÃO", "PRONTA", "ENTREGUE"]
+        },
+        {
+          "name": "observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_prod_alloc_order ON production_allocations (service_order)",
+        "CREATE INDEX idx_prod_alloc_item ON production_allocations (service_order_item_id)",
+        "CREATE INDEX idx_prod_alloc_scope ON production_allocations (exec_scope)",
+        "CREATE INDEX idx_prod_alloc_status ON production_allocations (status)"
       ]
     }
   ]

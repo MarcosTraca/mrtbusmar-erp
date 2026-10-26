@@ -49,6 +49,8 @@ import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import CrmLeads from '@/pages/CrmLeads'
 import CrmLeadsForm from '@/pages/CrmLeadsForm'
 import CrmAtividades from '@/pages/CrmAtividades'
+import ProducaoUnidades from '@/pages/ProducaoUnidades'
+import ProducaoDistribuicao from '@/pages/ProducaoDistribuicao'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
@@ -114,6 +116,10 @@ function AppRoutes() {
             <Route path="/crm/leads/novo" element={<CrmLeadsForm />} />
             <Route path="/crm/leads/:id" element={<CrmLeadsForm />} />
             <Route path="/crm/atividades" element={<CrmAtividades />} />
+            {/* Módulo Produção (Matriz & Filial) */}
+            <Route path="/producao" element={<Navigate to="/producao/distribuicao" replace />} />
+            <Route path="/producao/unidades" element={<ProducaoUnidades />} />
+            <Route path="/producao/distribuicao" element={<ProducaoDistribuicao />} />
             <Route path="/clientes" element={<Clientes />} />
             <Route path="/clientes/novo" element={<ClienteForm />} />
             <Route path="/clientes/:id" element={<ClienteForm />} />{' '}
