@@ -333,6 +333,28 @@ export function parseProposalInternalComments(data: any): ProposalInternalCommen
 }
 
 /**
+ * Faz parse seguro do campo value_composition (tanto de propostas quanto de OS),
+ * suportando objeto já deserializado ou string JSON.
+ */
+export function parseValueComposition(data: any): ValueCompositionData | null {
+  if (!data) return null
+  if (typeof data === 'object' && !Array.isArray(data)) {
+    return data as ValueCompositionData
+  }
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as ValueCompositionData)
+        : null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+/**
  * Formata o número da proposta no padrão "PS nº X/YY" (ex: "PS nº 2/26")
  */
 export function formatProposalOfficialNumber(
