@@ -49,6 +49,7 @@ import SugestoesIdeias from '@/pages/SugestoesIdeias'
 import CrmLeads from '@/pages/CrmLeads'
 import CrmLeadsForm from '@/pages/CrmLeadsForm'
 import CrmAtividades from '@/pages/CrmAtividades'
+import CrmPosVenda from '@/pages/CrmPosVenda'
 import ProducaoUnidades from '@/pages/ProducaoUnidades'
 import ProducaoDistribuicao from '@/pages/ProducaoDistribuicao'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
@@ -110,12 +111,13 @@ function AppRoutes() {
             }
           >
             <Route path="/painel" element={<Painel />} />
-            {/* CRM - Leads & Atividades */}
+            {/* CRM - Leads, Atividades & Pós-Venda */}
             <Route path="/crm" element={<Navigate to="/crm/leads" replace />} />
             <Route path="/crm/leads" element={<CrmLeads />} />
             <Route path="/crm/leads/novo" element={<CrmLeadsForm />} />
             <Route path="/crm/leads/:id" element={<CrmLeadsForm />} />
             <Route path="/crm/atividades" element={<CrmAtividades />} />
+            <Route path="/crm/pos-venda" element={<CrmPosVenda />} />
             {/* Módulo Produção (Matriz & Filial) */}
             <Route path="/producao" element={<Navigate to="/producao/distribuicao" replace />} />
             <Route path="/producao/unidades" element={<ProducaoUnidades />} />

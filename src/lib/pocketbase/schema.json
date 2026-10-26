@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T01:29:45.401Z",
+  "generatedAt": "2026-10-26T01:34:54.367Z",
   "collections": [
     {
       "name": "users",
@@ -5675,6 +5675,142 @@
         "CREATE INDEX idx_prod_alloc_item ON production_allocations (service_order_item_id)",
         "CREATE INDEX idx_prod_alloc_scope ON production_allocations (exec_scope)",
         "CREATE INDEX idx_prod_alloc_status ON production_allocations (status)"
+      ]
+    },
+    {
+      "name": "crm_pos_venda",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "service_order",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "service_orders"
+        },
+        {
+          "name": "client",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "clients"
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "CONTATO PÓS-ENTREGA",
+            "VERIFICAÇÃO DE SATISFAÇÃO",
+            "ACOMPANHAMENTO DO SERVIÇO",
+            "OCORRÊNCIA / RETRABALHO",
+            "OUTRO"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["PENDENTE", "EM ANDAMENTO", "CONCLUÍDO", "CANCELADO"]
+        },
+        {
+          "name": "satisfacao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "MUITO SATISFEITO",
+            "SATISFEITO",
+            "NEUTRO",
+            "INSATISFEITO",
+            "MUITO INSATISFEITO"
+          ]
+        },
+        {
+          "name": "assunto",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_contato",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_conclusao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "responsavel",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "responsavel_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contato_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "contato_telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_pv_order ON crm_pos_venda (service_order)",
+        "CREATE INDEX idx_crm_pv_client ON crm_pos_venda (client)",
+        "CREATE INDEX idx_crm_pv_status ON crm_pos_venda (status)",
+        "CREATE INDEX idx_crm_pv_tipo ON crm_pos_venda (tipo)",
+        "CREATE INDEX idx_crm_pv_data ON crm_pos_venda (data_contato)"
       ]
     }
   ]

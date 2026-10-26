@@ -138,6 +138,14 @@ import {
   type ProductionExecScope,
   type ProductionAllocationStatus,
 } from '@/services/production'
+import {
+  getCrmPosVendaList,
+  CRM_POS_VENDA_STATUSES,
+  CRM_POS_VENDA_TIPOS,
+  getPosVendaStatusBadgeStyle,
+  type CrmPosVendaModel,
+} from '@/services/crm'
+import { HeartHandshake } from 'lucide-react'
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
@@ -250,6 +258,10 @@ export function OrdemServicoForm() {
   const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
   const [orderHistoryList, setOrderHistoryList] = useState<OrderHistoryModel[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
+
+  // Registros de Pós-Venda vinculados a esta Ordem de Serviço
+  const [orderPosVendaList, setOrderPosVendaList] = useState<CrmPosVendaModel[]>([])
+  const [loadingPosVenda, setLoadingPosVenda] = useState(false)
 
   // Estado da OS original para diff de campos no histórico
   const [initialOrderState, setInitialOrderState] = useState<any>(null)
@@ -1088,6 +1100,27 @@ export function OrdemServicoForm() {
       setLoadingHistory(false)
     }
   }
+
+  // Função auxiliar para carregar registros de Pós-Venda vinculados
+  const loadPosVenda = async (orderId: string) => {
+    if (!orderId || orderId === 'nova' || orderId === 'novo') return
+    setLoadingPosVenda(true)
+    try {
+      const records = await getCrmPosVendaList({ orderId })
+      setOrderPosVendaList(records)
+    } catch (err) {
+      console.warn('Erro ao carregar registros de pós-venda da OS:', err)
+    } finally {
+      setLoadingPosVenda(false)
+    }
+  }
+
+  // Carrega pós-venda ao abrir a OS
+  useEffect(() => {
+    if (id && id !== 'nova' && id !== 'novo') {
+      loadPosVenda(id)
+    }
+  }, [id])
 
   // Carrega histórico quando o usuário troca para a aba HISTÓRICO
   useEffect(() => {
@@ -4957,6 +4990,135 @@ export function OrdemServicoForm() {
                   className="rounded-xl border-[#DCE8D6] text-xs"
                 />
               </div>
+            </div>
+
+            {/* CARD 7: GESTÃO DE PÓS-VENDA & SATISFAÇÃO (CRM) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+              <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                    <HeartHandshake className="h-5 w-5 text-[#5B8C51]" />
+                    7. PÓS-VENDA & ACOMPANHAMENTO (CRM)
+                  </h2>
+                  <p className="text-xs text-[#6E7A68]">
+                    HISTÓRICO DE CONTATOS PÓS-ENTREGA, SATISFAÇÃO DO CLIENTE E REGISTRO DE
+                    OCORRÊNCIAS
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    to={isEditing ? `/crm/pos-venda?orderId=${id}` : '/crm/pos-venda'}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold shadow-2xs transition-colors"
+                    title="ABRIR MÓDULO CRM PÓS-VENDA"
+                  >
+                    <span>VER TODOS NO CRM</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+
+                  {isEditing && (
+                    <Link
+                      to={`/crm/pos-venda?orderId=${id}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-2xs transition-colors"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>NOVO PÓS-VENDA</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              {!isEditing ? (
+                <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
+                  <p className="text-xs font-bold uppercase">
+                    SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
+                  </p>
+                </div>
+              ) : loadingPosVenda ? (
+                <div className="py-6 text-center text-xs font-mono text-[#6E7A68]">
+                  CARREGANDO REGISTROS DE PÓS-VENDA...
+                </div>
+              ) : orderPosVendaList.length === 0 ? (
+                <div className="py-8 text-center space-y-2 bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
+                  <HeartHandshake className="h-8 w-8 text-[#8FB887] mx-auto opacity-70" />
+                  <p className="text-xs font-bold text-[#22301E] uppercase">
+                    NENHUM PÓS-VENDA REGISTRADO PARA ESTA ORDEM DE SERVIÇO AINDA.
+                  </p>
+                  <p className="text-[11px] text-[#6E7A68] uppercase max-w-md mx-auto">
+                    ACOMPANHE A ENTREGA, AVALIE A SATISFAÇÃO DO CLIENTE OU REGISTRE OBSERVAÇÕES
+                    TÉCNICAS DIRETAMENTE NO CRM.
+                  </p>
+                  <Link
+                    to={`/crm/pos-venda?orderId=${id}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8C51] hover:underline uppercase pt-1"
+                  >
+                    + REGISTRAR PÓS-VENDA PARA ESTA OS NO CRM
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                    <table className="w-full text-left text-xs uppercase">
+                      <thead>
+                        <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-bold">
+                          <th className="py-2.5 px-3">TIPO</th>
+                          <th className="py-2.5 px-3">ASSUNTO</th>
+                          <th className="py-2.5 px-3 text-center">STATUS</th>
+                          <th className="py-2.5 px-3 text-center">SATISFAÇÃO</th>
+                          <th className="py-2.5 px-3">DATA</th>
+                          <th className="py-2.5 px-3">CONTATO</th>
+                          <th className="py-2.5 px-3 text-right">AÇÃO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F0F5EE]">
+                        {orderPosVendaList.map((pv) => {
+                          const badge = getPosVendaStatusBadgeStyle(pv.status)
+                          return (
+                            <tr key={pv.id} className="hover:bg-[#FAFDF9]">
+                              <td className="py-2.5 px-3 font-semibold text-[#5B8C51] whitespace-nowrap">
+                                {pv.tipo}
+                              </td>
+                              <td className="py-2.5 px-3 font-bold text-[#22301E]">
+                                <div>{pv.assunto}</div>
+                                {pv.descricao && (
+                                  <div className="text-[10px] text-[#6E7A68] font-normal line-clamp-1">
+                                    {pv.descricao}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                <span
+                                  className={`font-bold text-[10px] px-2 py-0.5 rounded uppercase ${badge.bg} ${badge.text}`}
+                                >
+                                  {pv.status}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-center whitespace-nowrap font-bold text-[10px]">
+                                {pv.satisfacao || '—'}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-[11px] text-[#6E7A68] whitespace-nowrap">
+                                {formatDate2Digits(pv.data_contato || pv.created)}
+                              </td>
+                              <td className="py-2.5 px-3 text-[#22301E] whitespace-nowrap">
+                                {pv.contato_nome || 'NÃO INFORMADO'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                <Link
+                                  to={`/crm/pos-venda?orderId=${id}`}
+                                  className="inline-flex items-center gap-1 font-bold text-[#5B8C51] hover:underline text-[11px]"
+                                >
+                                  <span>ABRIR NO CRM</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </Link>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
             {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
             <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">

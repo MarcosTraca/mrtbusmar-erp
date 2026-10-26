@@ -191,7 +191,7 @@ export const MODULE_MENUS: ModuleDefinition[] = [
 
 export const APP_MENUS = [
   { key: 'painel', name: 'Painel Geral', path: '/' },
-  { key: 'crm', name: 'Módulo CRM (Leads e Atividades)', path: '/crm/leads' },
+  { key: 'crm', name: 'Módulo CRM (Leads, Atividades e Pós-Venda)', path: '/crm/leads' },
   { key: 'producao', name: 'Módulo Produção (Matriz e Filial)', path: '/producao/distribuicao' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },

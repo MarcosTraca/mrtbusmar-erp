@@ -59,7 +59,7 @@ import {
   type ProductionExecScope,
   type ProductionAllocationStatus,
 } from '@/services/production'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { formatDate2Digits } from '@/lib/formatters'
 
 interface EditableAllocationItem {
   id?: string
@@ -572,8 +572,9 @@ export default function ProducaoDistribuicao() {
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold uppercase">
-                            <th className="py-3 px-3 w-12 text-center">#</th>
-                            <th className="py-3 px-3">ITEM / SERVIÇO</th>
+                            <th className="py-3 px-3 w-12 text-center">ITEM</th>
+                            <th className="py-3 px-3 w-28 text-center">QUANTIDADE</th>
+                            <th className="py-3 px-3">DESCRIÇÃO</th>
                             <th className="py-3 px-3 text-center">ESCOPO EXECUÇÃO</th>
                             <th className="py-3 px-3 text-center">UNIDADE EXECUTANTE</th>
                             <th className="py-3 px-3 text-center">UNIDADE DE ENTREGA</th>
@@ -592,14 +593,18 @@ export default function ProducaoDistribuicao() {
                                     {String(idx + 1).padStart(2, '0')}
                                   </td>
 
+                                  {/* Coluna QUANTIDADE posicionada entre ITEM e DESCRIÇÃO */}
+                                  <td className="py-3 px-3 text-center font-mono font-bold text-[#22301E]">
+                                    <span className="inline-block px-2.5 py-1 rounded-md bg-[#EDF4E9] text-[#2D5A27] border border-[#C5DEC0]">
+                                      {item.quantity}
+                                    </span>
+                                  </td>
+
+                                  {/* Coluna DESCRIÇÃO (sem nenhum valor monetário / R$) */}
                                   <td className="py-3 px-3">
                                     <div className="space-y-0.5">
                                       <p className="font-bold text-[#22301E] uppercase">
                                         {item.itemName}
-                                      </p>
-                                      <p className="text-[10px] text-[#6E7A68] uppercase font-mono">
-                                        QTD: {item.quantity} | UNIT:{' '}
-                                        {formatCurrencyBRL(item.unitPrice)}
                                       </p>
                                     </div>
                                   </td>
@@ -713,7 +718,7 @@ export default function ProducaoDistribuicao() {
 
                                 {/* Linha de Observações / Responsável da alocação */}
                                 <tr className="bg-[#FAFDF9]/50 border-b border-[#EDF4E9]">
-                                  <td colSpan={6} className="py-2 px-3">
+                                  <td colSpan={7} className="py-2 px-3">
                                     <div className="flex flex-col sm:flex-row items-center gap-2">
                                       <Input
                                         type="text"

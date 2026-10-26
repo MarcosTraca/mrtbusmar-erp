@@ -54,6 +54,7 @@ import {
   Target,
   Factory,
   Layers,
+  HeartHandshake,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -187,6 +188,13 @@ export default function Layout() {
       name: 'ATIVIDADES',
       path: '/crm/atividades',
       icon: CalendarCheck2,
+      visible: isMenuVisible('crm'),
+    },
+    {
+      key: 'crm_pos_venda',
+      name: 'PÓS-VENDA',
+      path: '/crm/pos-venda',
+      icon: HeartHandshake,
       visible: isMenuVisible('crm'),
     },
   ].filter((item) => item.visible)
@@ -439,6 +447,7 @@ export default function Layout() {
     if (path.startsWith('/crm/leads/')) return 'FICHA DO LEAD — CRM'
     if (path.startsWith('/crm/leads')) return 'LEADS COMERCIAIS — CRM'
     if (path.startsWith('/crm/atividades')) return 'ATIVIDADES & INTERAÇÕES — CRM'
+    if (path.startsWith('/crm/pos-venda')) return 'PÓS-VENDA & SATISFAÇÃO — CRM'
     if (path.startsWith('/crm')) return 'MÓDULO CRM'
     if (path.startsWith('/producao/unidades')) return 'UNIDADES DE PRODUÇÃO — MATRIZ & FILIAL'
     if (path.startsWith('/producao/distribuicao'))
