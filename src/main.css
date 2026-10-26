@@ -731,6 +731,12 @@ textarea:not(.normal-case):not(.lowercase) {
   text-transform: uppercase;
 }
 
+/* Placeholders em caixa alta (exceto e-mails e campos específicos em lowercase/normal-case) */
+input:not([type='email']):not([type='password']):not(.normal-case):not(.lowercase)::placeholder,
+textarea:not(.normal-case):not(.lowercase)::placeholder {
+  text-transform: uppercase;
+}
+
 input[type='email'],
 input[type='password'],
 input.normal-case,
@@ -742,9 +748,11 @@ label,
 select,
 th,
 td:not(.normal-case),
+button:not(.normal-case):not(.lowercase),
 .badge,
 [role='tab'],
 [role='option'],
+[role='columnheader'],
 [data-radix-collection-item] {
   text-transform: uppercase;
 }

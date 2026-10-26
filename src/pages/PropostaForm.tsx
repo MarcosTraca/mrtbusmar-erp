@@ -863,13 +863,10 @@ export default function PropostaForm() {
             setNotes(prop.notes || '')
             setInternalComments(parseProposalInternalComments(prop.internal_comments))
 
-            // 3.1 Composição de Valores
+            // 3.1 Composição de Valores (padronizado com parseValueComposition)
             try {
-              let compData: any = prop.value_composition
-              if (typeof compData === 'string') {
-                compData = JSON.parse(compData)
-              }
-              if (compData && typeof compData === 'object') {
+              const compData = parseValueComposition(prop.value_composition)
+              if (compData) {
                 const legacyMat = Number(compData.materialValue) || 0
                 const legacyServices =
                   compData.serviceValues && typeof compData.serviceValues === 'object'

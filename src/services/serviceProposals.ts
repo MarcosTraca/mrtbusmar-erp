@@ -7,6 +7,7 @@ import {
   formatDate2Digits,
   formatZeroPad,
   formatInstallmentLabel,
+  matchesSearch,
 } from '@/lib/formatters'
 
 export type ServiceProposalStatus =
@@ -577,21 +578,15 @@ export async function getServiceProposals(
     })
   }
 
-  // Busca ampliada e multi-termo:
-  // DESCRIÇÃO, TELEFONE, VALOR, SOLICITANTE DO PEDIDO, OC (ordem de compra), NF (nota fiscal),
-  // E-MAIL, CÓDIGO, PRODUTO, CNPJ, Inscrições e outros campos relevantes.
-  // Vários termos na mesma busca: cada termo separado por espaço deve ser encontrado (lógica AND).
+  // Busca ampliada e multi-termo tolerante a acentos e maiúsculas:
+  // DESCRIÇÃO, TELEFONE, VALOR, SOLICITANTE DO PEDIDO, OC, NF, E-MAIL, CÓDIGO, PRODUTO, CNPJ etc.
   if (filters?.search && filters.search.trim()) {
-    const terms = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-
     result = result.filter((prop) => {
       const client = prop.expand?.client
       const items = (prop.items as ProposalItem[]) || []
 
-      // Coleta textual consolidada de todos os campos pesquisáveis da proposta
       const searchableParts: string[] = []
 
-      // 1. Número da proposta (formatos puro e oficial)
       if (prop.number) searchableParts.push(prop.number)
       const offNum = formatProposalOfficialNumber(
         prop.number,
@@ -600,7 +595,6 @@ export async function getServiceProposals(
       )
       searchableParts.push(offNum)
 
-      // 2. Cliente (Nome, Razão Social, Nome Fantasia, CNPJ/CPF, Inscrições)
       if (client?.name) searchableParts.push(client.name)
       if (client?.trade_name) searchableParts.push(client.trade_name)
       if (client?.cnpj) {
@@ -621,7 +615,6 @@ export async function getServiceProposals(
       }
       if (client?.contact_person) searchableParts.push(client.contact_person)
 
-      // 3. Telefone / WhatsApp (cliente, solicitante, terceirizado)
       if (client?.phone) {
         searchableParts.push(client.phone)
         searchableParts.push(client.phone.replace(/\D/g, ''))
@@ -639,28 +632,23 @@ export async function getServiceProposals(
         searchableParts.push(prop.frete_terceirizado_telefone.replace(/\D/g, ''))
       }
 
-      // 4. E-mail (cliente, solicitante)
       if (client?.email) searchableParts.push(client.email)
       if (client?.purchase_email) searchableParts.push(client.purchase_email)
       if (client?.finance_email) searchableParts.push(client.finance_email)
       if (client?.invoice_email) searchableParts.push(client.invoice_email)
       if (prop.requester_email) searchableParts.push(prop.requester_email)
 
-      // 5. Solicitante do Pedido / Responsável / Vendedor
       if (prop.requester_name) searchableParts.push(prop.requester_name)
       if (prop.requester_contact) searchableParts.push(prop.requester_contact)
       if (prop.order_responsible) searchableParts.push(prop.order_responsible)
       if (prop.responsible) searchableParts.push(prop.responsible)
 
-      // 6. OC (Ordem de Compra nº / Pedido do Cliente)
       if (prop.purchase_order_number) searchableParts.push(prop.purchase_order_number)
 
-      // 7. NF (Nota Fiscal nº, tipo, observações)
       if (prop.invoice_number) searchableParts.push(prop.invoice_number)
       if (prop.invoice_type) searchableParts.push(prop.invoice_type)
       if (prop.invoice_notes) searchableParts.push(prop.invoice_notes)
 
-      // 8. Valor (total, subtotais e valores unitários formatados e numéricos)
       if (typeof prop.total === 'number') {
         searchableParts.push(String(prop.total))
         searchableParts.push(formatCurrencyBRL(prop.total))
@@ -668,7 +656,6 @@ export async function getServiceProposals(
         searchableParts.push(prop.total.toFixed(2).replace('.', ','))
       }
 
-      // 9. Produtos e Serviços (Nome, Descrição, Código, Quantidade, Valor Unitário, Subtotal)
       if (Array.isArray(items)) {
         for (const it of items) {
           if (it.name) searchableParts.push(it.name)
@@ -685,7 +672,6 @@ export async function getServiceProposals(
         }
       }
 
-      // 10. Outros campos relevantes (Notas gerais, Ref OS, Frete, Status, etc)
       if (prop.notes) searchableParts.push(prop.notes)
       if (prop.ref_order_number) searchableParts.push(prop.ref_order_number)
       if (prop.frete) searchableParts.push(prop.frete)
@@ -695,10 +681,8 @@ export async function getServiceProposals(
       if (prop.service_type) searchableParts.push(prop.service_type)
       if (prop.payment_term) searchableParts.push(prop.payment_term)
 
-      const fullHaystack = searchableParts.join(' ').toLowerCase()
-
-      // Todos os termos digitados devem estar presentes na haystack (lógica AND)
-      return terms.every((t) => fullHaystack.includes(t))
+      const fullHaystack = searchableParts.join(' ')
+      return matchesSearch(fullHaystack, filters.search)
     })
   }
 

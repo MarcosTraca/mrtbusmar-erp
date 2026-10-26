@@ -10,6 +10,7 @@ import {
   calculateDueDatePreviews,
   calculateDividedCashAmounts,
 } from './paymentMethods'
+import { matchesSearch } from '@/lib/formatters'
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
@@ -152,20 +153,6 @@ export async function getFinanceEntries(
     parts.push(`category = '${filters.category}'`)
   }
 
-  if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().replace(/'/g, "''")
-    if (filters?.clientId && filters.clientId !== 'all') {
-      // Quando há cliente restrito, a busca textual busca estritamente na descrição ou notas deste cliente
-      parts.push(
-        `(description ~ '${q}' || notes ~ '${q}' || provider_name ~ '${q}' || invoice_number ~ '${q}' || order_number ~ '${q}')`,
-      )
-    } else {
-      parts.push(
-        `(description ~ '${q}' || notes ~ '${q}' || provider_name ~ '${q}' || invoice_number ~ '${q}' || order_number ~ '${q}' || client.name ~ '${q}')`,
-      )
-    }
-  }
-
   const options: { sort: string; filter?: string; expand: string } = {
     sort: '-due_date',
     expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
@@ -178,7 +165,7 @@ export async function getFinanceEntries(
   const records = await pb.collection('finance_entries').getFullList<FinanceEntryModel>(options)
 
   // Atualiza em memória o status derivado e parseia meta de anexos
-  const resolved = records.map((r) => {
+  let resolved = records.map((r) => {
     const derived = deriveFinanceStatus(r)
     return {
       ...r,
@@ -186,6 +173,18 @@ export async function getFinanceEntries(
       attachments_meta: parseFinanceAttachmentsMeta(r.attachments_meta),
     }
   })
+
+  // Busca textual tolerante a acentos e maiúsculas
+  if (filters?.search && filters.search.trim()) {
+    const term = filters.search
+    resolved = resolved.filter((e) => {
+      const clientName = e.expand?.client?.name || e.expand?.client?.trade_name || ''
+      const pmName = e.expand?.payment_method?.name || ''
+      const soNum = e.expand?.service_order?.number || e.order_number || ''
+      const hay = `${e.description || ''} ${e.notes || ''} ${e.provider_name || ''} ${e.invoice_number || ''} ${soNum} ${clientName} ${pmName} ${e.category || ''} ${e.amount || ''}`
+      return matchesSearch(hay, term)
+    })
+  }
 
   if (filters?.status && filters.status !== 'all') {
     if (filters.status === 'pendentes') {

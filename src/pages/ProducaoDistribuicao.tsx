@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
+import { matchesSearch } from '@/lib/formatters'
 import { Link } from 'react-router-dom'
 import {
   Factory,
@@ -311,15 +312,11 @@ export default function ProducaoDistribuicao() {
       }
 
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase()
-        const official = formatOrderOfficialNumber(
-          o.number,
-          o.order_seq,
-          o.order_year,
-        ).toLowerCase()
-        const clientName = (o.expand?.client?.name || '').toLowerCase()
-        const svc = (o.service_type || '').toLowerCase()
-        if (!official.includes(q) && !clientName.includes(q) && !svc.includes(q)) {
+        const official = formatOrderOfficialNumber(o.number, o.order_seq, o.order_year)
+        const clientName = o.expand?.client?.name || ''
+        const svc = o.service_type || ''
+        const hay = `${o.number || ''} ${official} ${clientName} ${svc} ${o.description || ''} ${o.notes || ''}`
+        if (!matchesSearch(hay, searchTerm)) {
           return false
         }
       }

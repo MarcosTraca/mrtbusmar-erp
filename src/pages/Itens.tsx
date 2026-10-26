@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { getItems, type ItemModel, type ItemCategory } from '@/services/items'
-import { formatCurrencyBRL } from '@/lib/formatters'
+import { formatCurrencyBRL, matchesSearch } from '@/lib/formatters'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 
@@ -21,8 +21,17 @@ export default function Itens() {
 
   const fetchItems = async () => {
     try {
-      const data = await getItems(categoryFilter, search)
-      setItems(data)
+      // Busca sem query no backend e aplica filtro com tolerância a acentos e maiúsculas
+      const data = await getItems(categoryFilter)
+      if (search && search.trim()) {
+        const filtered = data.filter((it) => {
+          const hay = `${it.name || ''} ${it.category || ''} ${it.notes || ''} ${it.unit || ''}`
+          return matchesSearch(hay, search)
+        })
+        setItems(filtered)
+      } else {
+        setItems(data)
+      }
     } catch (err) {
       console.error('Erro ao buscar itens:', err)
     } finally {

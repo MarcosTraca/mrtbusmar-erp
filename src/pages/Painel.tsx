@@ -16,6 +16,10 @@ import {
   Truck,
   XCircle,
   Cake,
+  UserCheck,
+  Factory,
+  Layers,
+  Sparkles,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -31,6 +35,18 @@ import { getMovements, type MovementModel } from '@/services/movements'
 import { getFinanceMetrics, type FinanceSummaryMetrics } from '@/services/finance'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
+import {
+  getCrmLeads,
+  getCrmAtividades,
+  type CrmLeadModel,
+  type CrmAtividadeModel,
+} from '@/services/crm'
+import {
+  getProductionAllocations,
+  getProductionUnits,
+  type ProductionAllocationModel,
+  type ProductionUnitModel,
+} from '@/services/production'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
@@ -64,6 +80,13 @@ export default function Painel() {
   const [openServiceOrdersCount, setOpenServiceOrdersCount] = useState<number>(0)
   const [rejectedProposals, setRejectedProposals] = useState<ServiceProposalModel[]>([])
   const [readyServiceOrders, setReadyServiceOrders] = useState<ServiceOrderModel[]>([])
+  // Dados consolidados dos módulos CRM e Produção
+  const [crmLeads, setCrmLeads] = useState<CrmLeadModel[]>([])
+  const [crmPendingAtividadesCount, setCrmPendingAtividadesCount] = useState<number>(0)
+  const [productionAllocations, setProductionAllocations] = useState<ProductionAllocationModel[]>(
+    [],
+  )
+  const [productionUnits, setProductionUnits] = useState<ProductionUnitModel[]>([])
   const [loading, setLoading] = useState(true)
 
   // Permissão para visualizar valores nas propostas e ordens
@@ -77,29 +100,48 @@ export default function Painel() {
 
   const loadData = async () => {
     try {
-      const [allClients, allCollabs, allItems, allMovements, finMetrics, orders, proposals] =
-        await Promise.all([
-          getClients(),
-          getCollaborators().catch(() => []),
-          getItems(),
-          getMovements({ limit: 8 }),
-          getFinanceMetrics().catch(() => ({
-            totalReceivableOpen: 0,
-            totalReceivableOverdue: 0,
-            totalReceivablePaidThisMonth: 0,
-            totalPayableOpen: 0,
-            totalReceivableOpenCount: 0,
-            totalReceivableOverdueCount: 0,
-          })),
-          getServiceOrders().catch(() => []),
-          getServiceProposals().catch(() => []),
-        ])
+      const [
+        allClients,
+        allCollabs,
+        allItems,
+        allMovements,
+        finMetrics,
+        orders,
+        proposals,
+        leadsData,
+        atividadesData,
+        allocsData,
+        unitsData,
+      ] = await Promise.all([
+        getClients(),
+        getCollaborators().catch(() => []),
+        getItems(),
+        getMovements({ limit: 8 }),
+        getFinanceMetrics().catch(() => ({
+          totalReceivableOpen: 0,
+          totalReceivableOverdue: 0,
+          totalReceivablePaidThisMonth: 0,
+          totalPayableOpen: 0,
+          totalReceivableOpenCount: 0,
+          totalReceivableOverdueCount: 0,
+        })),
+        getServiceOrders().catch(() => []),
+        getServiceProposals().catch(() => []),
+        getCrmLeads().catch(() => []),
+        getCrmAtividades({ somentePendentes: true }).catch(() => []),
+        getProductionAllocations().catch(() => []),
+        getProductionUnits({ somenteAtivos: false }).catch(() => []),
+      ])
 
       setClients(allClients)
       setCollaborators(allCollabs)
       setItems(allItems)
       setMovements(allMovements)
       setFinanceMetrics(finMetrics)
+      setCrmLeads(leadsData)
+      setCrmPendingAtividadesCount(atividadesData.filter((a) => !a.concluida).length)
+      setProductionAllocations(allocsData)
+      setProductionUnits(unitsData)
 
       const openOrders = orders.filter((o) => {
         const s = (o.status || '').trim().toLowerCase()
@@ -153,6 +195,10 @@ export default function Painel() {
   useRealtime('finance_entries', () => loadData())
   useRealtime('service_orders', () => loadData())
   useRealtime('service_proposals', () => loadData())
+  useRealtime('crm_leads', () => loadData())
+  useRealtime('crm_atividades', () => loadData())
+  useRealtime('production_allocations', () => loadData())
+  useRealtime('production_units', () => loadData())
 
   // Aniversariantes do dia (dia + mês = hoje)
   const today = new Date()
@@ -253,6 +299,42 @@ export default function Painel() {
     if (!m.date) return false
     return m.date.slice(0, 10) === todayStr
   }).length
+
+  // Métricas de CRM consolidadas
+  const totalLeads = crmLeads.length
+  const leadsNovos = crmLeads.filter((l) => (l.status || '').toUpperCase() === 'NOVO').length
+  const leadsEmContato = crmLeads.filter(
+    (l) => (l.status || '').toUpperCase() === 'EM CONTATO',
+  ).length
+  const leadsPropostaEnviada = crmLeads.filter(
+    (l) => (l.status || '').toUpperCase() === 'PROPOSTA ENVIADA',
+  ).length
+  const leadsGanhos = crmLeads.filter(
+    (l) => (l.status || '').toUpperCase() === 'CLIENTE GANHO',
+  ).length
+  const leadsPerdidos = crmLeads.filter(
+    (l) => (l.status || '').toUpperCase() === 'CLIENTE PERDIDO',
+  ).length
+
+  // Métricas de Produção consolidadas
+  const totalAllocations = productionAllocations.length
+  const allocPendente = productionAllocations.filter(
+    (a) => (a.status || '').toUpperCase() === 'PENDENTE',
+  ).length
+  const allocEmProducao = productionAllocations.filter(
+    (a) => (a.status || '').toUpperCase() === 'EM PRODUÇÃO',
+  ).length
+  const allocPronta = productionAllocations.filter(
+    (a) => (a.status || '').toUpperCase() === 'PRONTA',
+  ).length
+  const allocEntregue = productionAllocations.filter(
+    (a) => (a.status || '').toUpperCase() === 'ENTREGUE',
+  ).length
+  const allocMatriz = productionAllocations.filter((a) => a.exec_scope === 'MATRIZ').length
+  const allocFilial = productionAllocations.filter((a) => a.exec_scope === 'FILIAL').length
+  const allocAmbos = productionAllocations.filter((a) => a.exec_scope === 'AMBOS').length
+  const matrizCount = productionUnits.filter((u) => u.tipo === 'MATRIZ').length
+  const filialCount = productionUnits.filter((u) => u.tipo === 'FILIAL').length
 
   // Badges coloridas por tipo de movimentação
   const getMovementBadge = (type: string) => {
@@ -385,6 +467,205 @@ export default function Painel() {
           </div>
         </div>
       </DraggableWidget>
+
+      {/* BLOCO NOVO: CRM & PRODUÇÃO CONSOLIDADOS (ETAPA 4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        {/* Card Consolidado: CRM Comercial (Leads, Status, Conversão & Atividades) */}
+        <DraggableWidget
+          id="widget_crm_resumo"
+          title="CRM · LEADS E ATIVIDADES"
+          disabled={isMobile}
+          position={positions['widget_crm_resumo']}
+          onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={300}
+          minHeight={180}
+        >
+          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+            <div>
+              <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center">
+                    <UserCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                      CRM · FUNIL DE LEADS
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      PROSPECÇÃO E ATIVIDADES COMERCIAIS
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/crm/leads"
+                  className="text-xs font-bold text-[#3F6B37] dark:text-[#9AD88F] hover:underline flex items-center gap-0.5 uppercase"
+                >
+                  VER LEADS <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              {/* Totalizadores de Leads */}
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]">
+                  <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                    TOTAL DE LEADS
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
+                    {loading ? '-' : totalLeads}
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E2E42] border border-[#BFD9F5] dark:border-[#1E40AF]">
+                  <span className="text-[10px] font-bold text-[#245D9E] dark:text-[#64B5F6] uppercase block">
+                    NOVO / EM CONTATO
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#245D9E] dark:text-[#64B5F6]">
+                    {loading ? '-' : leadsNovos + leadsEmContato}
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#FFF8E6] dark:bg-[#322A16] border border-[#FCE19D] dark:border-[#524422] col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-bold text-[#A66C06] dark:text-[#E8B955] uppercase block">
+                    ATIVIDADES PENDENTES
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#A66C06] dark:text-[#E8B955]">
+                    {loading ? '-' : crmPendingAtividadesCount}
+                  </span>
+                </div>
+              </div>
+
+              {/* Badges de Status do Funil de Leads (com destaque para GANHO e PERDIDO) */}
+              <div className="mt-3.5 flex flex-wrap gap-1.5 items-center">
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                  NOVO: {leadsNovos}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  EM CONTATO: {leadsEmContato}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                  PROPOSTA ENVIADA: {leadsPropostaEnviada}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-2 border-emerald-500 shadow-2xs">
+                  ★ CLIENTE GANHO: {leadsGanhos}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-rose-100 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border-2 border-rose-400">
+                  CLIENTE PERDIDO: {leadsPerdidos}
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-3 mt-4 border-t border-[#EDF4E9] dark:border-[#263123] flex items-center justify-between text-[11px]">
+              <span className="text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                CONVERSÃO DIRETA EM PROPOSTA OU CLIENTE
+              </span>
+              <Link
+                to="/crm/atividades"
+                className="font-bold text-[#3F6B37] dark:text-[#9AD88F] hover:underline uppercase"
+              >
+                AGENDA DE ATIVIDADES →
+              </Link>
+            </div>
+          </div>
+        </DraggableWidget>
+
+        {/* Card Consolidado: Produção Industrial (Alocações por Status e Escopo Matriz/Filial) */}
+        <DraggableWidget
+          id="widget_producao_resumo"
+          title="PRODUÇÃO · UNIDADES E ALOCAÇÃO"
+          disabled={isMobile}
+          position={positions['widget_producao_resumo']}
+          onPositionChange={updatePosition}
+          onResetModule={resetModule}
+          minWidth={300}
+          minHeight={180}
+        >
+          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+            <div>
+              <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-10 w-10 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E293B] text-[#245D9E] dark:text-[#60A5FA] flex items-center justify-center">
+                    <Factory className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                      PRODUÇÃO · DISTRIBUIÇÃO OPERACIONAL
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      ESCOPO MATRIZ / FILIAL E STATUS DAS ALOCAÇÕES
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/producao/distribuicao"
+                  className="text-xs font-bold text-[#245D9E] dark:text-[#60A5FA] hover:underline flex items-center gap-0.5 uppercase"
+                >
+                  DISTRIBUIÇÃO <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              {/* Totalizadores de Escopo da Fábrica */}
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]">
+                  <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                    TOTAL ALOCAÇÕES
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
+                    {loading ? '-' : totalAllocations}
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#EDF4E9] dark:bg-[#213520] border border-[#8FB887]/40 dark:border-[#388E3C]">
+                  <span className="text-[10px] font-bold text-[#2E7D32] dark:text-[#81C784] uppercase block">
+                    MATRIZ ({matrizCount} UN)
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#2E7D32] dark:text-[#81C784]">
+                    {loading ? '-' : allocMatriz}
+                  </span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E2E42] border border-[#BFD9F5] dark:border-[#1E40AF] col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-bold text-[#245D9E] dark:text-[#64B5F6] uppercase block">
+                    FILIAL ({filialCount} UN)
+                  </span>
+                  <span className="font-serif italic font-bold text-2xl text-[#245D9E] dark:text-[#64B5F6]">
+                    {loading ? '-' : allocFilial}
+                  </span>
+                </div>
+              </div>
+
+              {/* Badges por Status de Alocação */}
+              <div className="mt-3.5 flex flex-wrap gap-1.5 items-center">
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  PENDENTE: {allocPendente}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                  EM PRODUÇÃO: {allocEmProducao}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                  PRONTA: {allocPronta}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                  ENTREGUE: {allocEntregue}
+                </span>
+                {allocAmbos > 0 && (
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
+                    AMBOS: {allocAmbos}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 mt-4 border-t border-[#EDF4E9] dark:border-[#263123] flex items-center justify-between text-[11px]">
+              <span className="text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                DISTRIBUIÇÃO CENTRALIZADA PELA MATRIZ
+              </span>
+              <Link
+                to="/producao/unidades"
+                className="font-bold text-[#245D9E] dark:text-[#60A5FA] hover:underline uppercase"
+              >
+                UNIDADES DE PRODUÇÃO →
+              </Link>
+            </div>
+          </div>
+        </DraggableWidget>
+      </div>
 
       {/* Cards de Resumo (4 colunas desktop, 1 coluna mobile) — Módulos Flutuantes */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">

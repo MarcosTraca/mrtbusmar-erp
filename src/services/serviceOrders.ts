@@ -2,6 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
+import { matchesSearch } from '@/lib/formatters'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -343,13 +344,6 @@ export async function getServiceOrders(
     parts.push(`client = '${filters.clientId}'`)
   }
 
-  if (filters?.search && filters.search.trim()) {
-    const q = filters.search.trim().replace(/'/g, "''")
-    parts.push(
-      `(number ~ '${q}' || description ~ '${q}' || client.name ~ '${q}' || purchase_order_number ~ '${q}' || invoice_number ~ '${q}' || ref_proposal_number ~ '${q}')`,
-    )
-  }
-
   const options: { sort: string; filter?: string; expand: string } = {
     sort: '-created',
     expand: 'client,responsible_user',
@@ -420,10 +414,8 @@ export async function getServiceOrders(
     })
   }
 
-  // Busca ampliada e multi-termo (ignorando pontuação e buscando em múltiplos campos)
+  // Busca ampliada e multi-termo tolerante a acentos e maiúsculas
   if (filters?.search && filters.search.trim()) {
-    const terms = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean)
-
     result = result.filter((ord) => {
       const client = ord.expand?.client
       const items = (ord.items as ServiceOrderItem[]) || []
@@ -485,8 +477,8 @@ export async function getServiceOrders(
         }
       }
 
-      const fullHaystack = searchableParts.join(' ').toLowerCase()
-      return terms.every((t) => fullHaystack.includes(t))
+      const fullHaystack = searchableParts.join(' ')
+      return matchesSearch(fullHaystack, filters.search)
     })
   }
 

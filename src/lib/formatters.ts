@@ -125,3 +125,28 @@ export function formatCurrencyValue(value?: number | null): string {
     maximumFractionDigits: 2,
   })
 }
+
+/**
+ * Normaliza um texto para busca tolerante (remover acentos + diacríticos + lowercase + trim).
+ * Exemplo: "AÇÃO" -> "acao", "Indústria" -> "industria", "À VISTA" -> "a vista".
+ */
+export function normalizeSearch(text?: string | number | null): string {
+  if (text === undefined || text === null) return ''
+  return String(text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+/**
+ * Retorna true se o termo pesquisado bate com o texto alvo de forma tolerante a acentos e maiúsculas.
+ * Suporta múltiplos termos separados por espaço (lógica AND).
+ */
+export function matchesSearch(target?: string | number | null, query?: string | null): boolean {
+  if (!query || !query.trim()) return true
+  const normalizedTarget = normalizeSearch(target)
+  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean)
+  if (terms.length === 0) return true
+  return terms.every((t) => normalizedTarget.includes(t))
+}

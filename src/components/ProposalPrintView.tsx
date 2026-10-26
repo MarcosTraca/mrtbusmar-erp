@@ -3,6 +3,7 @@ import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
+  parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
 import {
@@ -92,18 +93,8 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       })
     }
 
-    // Composição de valores salva na proposta
-    const valueCompositionData = (() => {
-      try {
-        let vc: any = proposal.value_composition
-        if (typeof vc === 'string') {
-          vc = JSON.parse(vc)
-        }
-        return vc && typeof vc === 'object' ? vc : null
-      } catch {
-        return null
-      }
-    })()
+    // Composição de valores salva na proposta (padronizado com parseValueComposition)
+    const valueCompositionData = parseValueComposition(proposal.value_composition)
 
     const shouldPrintServiceValues = Boolean(valueCompositionData?.printServiceValues)
 

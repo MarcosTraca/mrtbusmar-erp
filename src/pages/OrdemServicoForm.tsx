@@ -891,24 +891,14 @@ export function OrdemServicoForm() {
         setPaymentTerm(ord.payment_term || 'À Vista')
         setNotes(ord.notes || '')
 
-        // Composição de custos
-        let parsedComposition: any = ord.value_composition
-        if (typeof parsedComposition === 'string') {
-          try {
-            parsedComposition = JSON.parse(parsedComposition)
-          } catch (e) {
-            parsedComposition = null
-          }
-        }
+        // Composição de custos (padronizado com parseValueComposition)
+        const parsedComposition = parseValueComposition(ord.value_composition)
         if (parsedComposition && Array.isArray(parsedComposition.itemsComposition)) {
           setItemsCostComposition(parsedComposition.itemsComposition)
         } else if (ord.ref_proposal_id) {
           try {
             const linkedProp = await getServiceProposalById(ord.ref_proposal_id)
-            let propComp: any = linkedProp.value_composition
-            if (typeof propComp === 'string') {
-              propComp = JSON.parse(propComp)
-            }
+            const propComp = parseValueComposition(linkedProp.value_composition)
             if (propComp && Array.isArray(propComp.itemsComposition)) {
               setItemsCostComposition(propComp.itemsComposition)
             }

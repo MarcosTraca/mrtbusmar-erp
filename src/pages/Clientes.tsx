@@ -38,6 +38,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2 } from 'lucide-react'
+import { matchesSearch } from '@/lib/formatters'
 
 export default function Clientes() {
   const [clients, setClients] = useState<ClientModel[]>([])
@@ -60,8 +61,9 @@ export default function Clientes() {
 
   const fetchClients = async () => {
     try {
+      // Busca clientes (com tolerância local a acentos e maiúsculas além do filtro da API)
       const [data, financeData, sellers] = await Promise.all([
-        getClients(search),
+        getClients(),
         getFinanceEntries({ type: 'receivable', status: 'vencido' }).catch(() => []),
         getSellers().catch(() => []),
       ])
@@ -72,7 +74,17 @@ export default function Clientes() {
         if (fe.client) map[fe.client] = true
       })
       setOverdueClientsMap(map)
-      setClients(data)
+
+      if (search && search.trim()) {
+        const filtered = data.filter((c) => {
+          const sellerName = c.expand?.seller?.name || c.responsible_name || ''
+          const hay = `${c.name || ''} ${c.trade_name || ''} ${c.cnpj || ''} ${c.cpf || ''} ${c.email || ''} ${c.purchase_email || ''} ${c.finance_email || ''} ${c.phone || ''} ${c.whatsapp || ''} ${c.purchase_whatsapp || ''} ${c.city || ''} ${c.state || ''} ${sellerName}`
+          return matchesSearch(hay, search)
+        })
+        setClients(filtered)
+      } else {
+        setClients(data)
+      }
     } catch (err) {
       console.error('Erro ao buscar clientes:', err)
     } finally {

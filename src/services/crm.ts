@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { ClientModel } from './clients'
 import type { ServiceProposalModel } from './serviceProposals'
+import { matchesSearch } from '@/lib/formatters'
 
 export type CrmLeadOrigem =
   | 'WHATSAPP'
@@ -159,12 +160,6 @@ export async function getCrmLeads(options?: {
 }): Promise<CrmLeadModel[]> {
   const filters: string[] = []
 
-  if (options?.search && options.search.trim()) {
-    const q = options.search.trim().replace(/'/g, "''")
-    filters.push(
-      `(nome ~ '${q}' || empresa ~ '${q}' || cnpj ~ '${q}' || telefone ~ '${q}' || whatsapp ~ '${q}' || email ~ '${q}')`,
-    )
-  }
   if (options?.status) {
     filters.push(`status = '${options.status}'`)
   }
@@ -172,11 +167,20 @@ export async function getCrmLeads(options?: {
     filters.push(`origem = '${options.origem}'`)
   }
 
-  return await pb.collection('crm_leads').getFullList<CrmLeadModel>({
+  const list = await pb.collection('crm_leads').getFullList<CrmLeadModel>({
     filter: filters.length > 0 ? filters.join(' && ') : undefined,
     sort: '-created',
     expand: 'responsavel,cliente_convertido',
   })
+
+  if (options?.search && options.search.trim()) {
+    return list.filter((lead) => {
+      const hay = `${lead.nome || ''} ${lead.empresa || ''} ${lead.cnpj || ''} ${lead.telefone || ''} ${lead.whatsapp || ''} ${lead.email || ''} ${lead.cidade || ''} ${lead.uf || ''} ${lead.interesse || ''} ${lead.observacoes || ''} ${lead.responsavel_nome || ''}`
+      return matchesSearch(hay, options.search)
+    })
+  }
+
+  return list
 }
 
 export async function getCrmLeadById(id: string): Promise<CrmLeadModel> {
@@ -250,16 +254,23 @@ export async function getCrmAtividades(options?: {
   if (typeof options?.concluida === 'boolean') {
     filters.push(`concluida = ${options.concluida}`)
   }
-  if (options?.search && options.search.trim()) {
-    const q = options.search.trim().replace(/'/g, "''")
-    filters.push(`(assunto ~ '${q}' || descricao ~ '${q}')`)
-  }
 
-  return await pb.collection('crm_atividades').getFullList<CrmAtividadeModel>({
+  const list = await pb.collection('crm_atividades').getFullList<CrmAtividadeModel>({
     filter: filters.length > 0 ? filters.join(' && ') : undefined,
     sort: '-data,-created',
     expand: 'lead,cliente,responsavel',
   })
+
+  if (options?.search && options.search.trim()) {
+    return list.filter((a) => {
+      const leadName = a.expand?.lead?.nome || a.expand?.lead?.empresa || ''
+      const clienteName = a.expand?.cliente?.name || a.expand?.cliente?.trade_name || ''
+      const hay = `${a.assunto || ''} ${a.descricao || ''} ${a.tipo || ''} ${leadName} ${clienteName} ${a.responsavel_nome || ''}`
+      return matchesSearch(hay, options.search)
+    })
+  }
+
+  return list
 }
 
 export async function createCrmAtividade(

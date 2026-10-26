@@ -10,6 +10,7 @@ import {
 import {
   parseProposalItems,
   parseProposalInstallments,
+  parseValueComposition,
   type ProposalItem,
   type ProposalInstallment,
   type ValueCompositionData,
@@ -67,18 +68,10 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
 
-    // Composição de valores salva na OS
-    const valueCompositionData: ValueCompositionData | null = (() => {
-      try {
-        let vc: any = order.value_composition
-        if (typeof vc === 'string') {
-          vc = JSON.parse(vc)
-        }
-        return vc && typeof vc === 'object' ? vc : null
-      } catch {
-        return null
-      }
-    })()
+    // Composição de valores salva na OS (padronizado com parseValueComposition)
+    const valueCompositionData: ValueCompositionData | null = parseValueComposition(
+      order.value_composition,
+    )
 
     useEffect(() => {
       getCompanyProfile()

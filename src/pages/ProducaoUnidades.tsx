@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
+import { matchesSearch } from '@/lib/formatters'
 import {
   Factory,
   Building2,
@@ -225,13 +226,8 @@ export default function ProducaoUnidades() {
       if (filterAtivo === 'ATIVOS' && !u.ativo) return false
       if (filterAtivo === 'INATIVOS' && u.ativo) return false
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase()
-        const match =
-          u.nome?.toLowerCase().includes(q) ||
-          u.cnpj?.toLowerCase().includes(q) ||
-          u.cidade?.toLowerCase().includes(q) ||
-          u.responsavel?.toLowerCase().includes(q)
-        if (!match) return false
+        const hay = `${u.nome || ''} ${u.cnpj || ''} ${u.cidade || ''} ${u.uf || ''} ${u.responsavel || ''} ${u.endereco || ''} ${u.telefone || ''} ${u.email || ''}`
+        if (!matchesSearch(hay, searchTerm)) return false
       }
       return true
     })
