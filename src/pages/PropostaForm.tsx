@@ -118,6 +118,7 @@ import {
   type ClientContactPerson,
 } from '@/services/clients'
 import { formatCpf, formatPhone } from '@/services/externalLookup'
+import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
@@ -4137,20 +4138,14 @@ export default function PropostaForm() {
                         </div>
 
                         <div>
-                          <Select value={clientId} onValueChange={setClientId}>
-                            <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold text-[#22301E] focus:ring-[#5B8C51] w-full">
-                              <SelectValue placeholder="Selecione o cliente..." />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl border-[#DCE8D6] max-h-72">
-                              {clients.map((c) => (
-                                <SelectItem key={c.id} value={c.id} className="text-xs font-medium">
-                                  <span className="font-bold text-[#22301E]">{c.name}</span>
-                                  {c.cnpj ? ` · CNPJ ${c.cnpj}` : ''}{' '}
-                                  {c.billing_released ? '✓ (Liberado)' : '• (À vista)'}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <ClienteAutocomplete
+                            clients={clients}
+                            value={clientId}
+                            onChange={setClientId}
+                            placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
+                            disabled={effectiveReadOnly}
+                            showBadges={true}
+                          />
                         </div>
 
                         {selectedClient && (

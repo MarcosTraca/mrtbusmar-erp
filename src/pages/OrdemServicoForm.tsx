@@ -108,6 +108,7 @@ import {
   parseValueComposition,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
@@ -2826,33 +2827,29 @@ export function OrdemServicoForm() {
                 {/* Seleção do Cliente com botão de cadastro rápido (+) */}
                 <div className="space-y-1.5 lg:col-span-2">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="client_id" className="text-xs font-semibold text-[#22301E]">
-                      Cliente <span className="text-[#C76A5A]">*</span>
+                    <Label
+                      htmlFor="client_id"
+                      className="text-xs font-semibold text-[#22301E] uppercase"
+                    >
+                      CLIENTE <span className="text-[#C76A5A]">*</span>
                     </Label>
                     <button
                       type="button"
                       onClick={() => setClientChoiceDialogOpen(true)}
-                      className="text-xs font-bold text-[#5B8C51] hover:text-[#3F6B37] inline-flex items-center gap-1 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-[#5B8C51] hover:text-[#3F6B37] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
                     >
-                      <Plus className="h-3 w-3 stroke-[3]" /> Novo Cliente
+                      <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
                     </button>
                   </div>
 
-                  <Select value={clientId} onValueChange={setClientId}>
-                    <SelectTrigger
-                      id="client_id"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                    >
-                      <SelectValue placeholder="Selecione um cliente..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      {clients.map((c) => (
-                        <SelectItem key={c.id} value={c.id} className="text-xs">
-                          {c.name} {c.cpf_cnpj ? `· ${c.cpf_cnpj}` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <ClienteAutocomplete
+                    id="client_id"
+                    clients={clients}
+                    value={clientId}
+                    onChange={setClientId}
+                    placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
+                    showBadges={true}
+                  />
                 </div>
 
                 {/* Status de Produção da OS */}
@@ -2908,24 +2905,13 @@ export function OrdemServicoForm() {
                   </Select>
                 </div>
 
-                {/* Tipo de Serviço */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="service_type" className="text-xs font-semibold text-[#22301E]">
-                    Tipo de Serviço
-                  </Label>
-                  <Input
-                    id="service_type"
-                    placeholder="Ex: Corte e Dobra, Calandragem..."
-                    value={serviceType}
-                    onChange={(e) => setServiceType(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs"
-                  />
-                </div>
-
                 {/* Data de Emissão */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="issue_date" className="text-xs font-semibold text-[#22301E]">
-                    Data de Emissão
+                  <Label
+                    htmlFor="issue_date"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    DATA DE EMISSÃO
                   </Label>
                   <Input
                     id="issue_date"
@@ -2940,16 +2926,16 @@ export function OrdemServicoForm() {
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="execution_deadline"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    Prazo de Execução
+                    PRAZO DE EXECUÇÃO
                   </Label>
                   <Input
                     id="execution_deadline"
-                    placeholder="Ex: 5 dias úteis, 15/10/2025..."
+                    placeholder="EX: 5 DIAS ÚTEIS, 15/10/2025..."
                     value={executionDeadline}
-                    onChange={(e) => setExecutionDeadline(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs"
+                    onChange={(e) => setExecutionDeadline(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
                   />
                 </div>
 
@@ -2957,16 +2943,16 @@ export function OrdemServicoForm() {
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="ref_proposal_number"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    Proposta Vinculada (Nº)
+                    PROPOSTA VINCULADA (Nº)
                   </Label>
                   <Input
                     id="ref_proposal_number"
-                    placeholder="Ex: PROP-0042/25"
+                    placeholder="EX: PROP-0042/25"
                     value={refProposalNumber}
-                    onChange={(e) => setRefProposalNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                    onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
                   />
                 </div>
 
@@ -2974,16 +2960,16 @@ export function OrdemServicoForm() {
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="purchase_order_number"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    Pedido de Compra (OC)
+                    PEDIDO DE COMPRA (OC)
                   </Label>
                   <Input
                     id="purchase_order_number"
-                    placeholder="Nº do pedido enviado pelo cliente"
+                    placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
                     value={purchaseOrderNumber}
-                    onChange={(e) => setPurchaseOrderNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                    onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
                   />
                 </div>
 
@@ -2991,25 +2977,28 @@ export function OrdemServicoForm() {
                 <div className="space-y-1.5">
                   <Label
                     htmlFor="order_responsible"
-                    className="text-xs font-semibold text-[#22301E]"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    Vendedor / Responsável
+                    VENDEDOR / RESPONSÁVEL
                   </Label>
                   <Select value={orderResponsible} onValueChange={setOrderResponsible}>
                     <SelectTrigger
                       id="order_responsible"
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                      className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
                     >
-                      <SelectValue placeholder="Selecione o vendedor..." />
+                      <SelectValue placeholder="SELECIONE O VENDEDOR..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {sellersList.map((s) => (
-                        <SelectItem key={s.id} value={s.name} className="text-xs">
+                        <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
                           {s.name}
                         </SelectItem>
                       ))}
                       {sellersList.length === 0 && (
-                        <SelectItem value={user?.name || 'Administrador'} className="text-xs">
+                        <SelectItem
+                          value={user?.name || 'Administrador'}
+                          className="text-xs uppercase"
+                        >
                           {user?.name || 'Administrador'}
                         </SelectItem>
                       )}
@@ -3019,22 +3008,28 @@ export function OrdemServicoForm() {
 
                 {/* Número da Nota Fiscal */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="invoice_number" className="text-xs font-semibold text-[#22301E]">
-                    Nota Fiscal (Nº)
+                  <Label
+                    htmlFor="invoice_number"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    NOTA FISCAL (Nº)
                   </Label>
                   <Input
                     id="invoice_number"
-                    placeholder="Ex: 12345"
+                    placeholder="EX: 12345"
                     value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                    onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                    className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
                   />
                 </div>
 
                 {/* Tipo de Nota Fiscal */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="invoice_type" className="text-xs font-semibold text-[#22301E]">
-                    Tipo de Nota
+                  <Label
+                    htmlFor="invoice_type"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    TIPO DE NOTA
                   </Label>
                   <Select value={invoiceType} onValueChange={setInvoiceType}>
                     <SelectTrigger
