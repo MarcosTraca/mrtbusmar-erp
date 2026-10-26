@@ -67,8 +67,10 @@ interface EditableAllocationItem {
   service_order_item_id: string
   service_type: string
   itemName: string
+  descriptionDetails: string
+  code?: string
+  unit?: string
   quantity: number | string
-  unitPrice: number
   exec_scope: ProductionExecScope
   exec_unit?: string
   delivery_unit?: string
@@ -160,14 +162,26 @@ export default function ProducaoDistribuicao() {
       const matrizUnit = units.find((u) => u.tipo === 'MATRIZ') || units[0]
       const filialUnit = units.find((u) => u.tipo === 'FILIAL') || units[1] || matrizUnit
 
-      // Mapeia cada item da OS para uma linha de alocação editável
+      // Mapeia cada item da OS individualmente pela sua descrição/serviço
       const mapped: EditableAllocationItem[] = parsedItems.map((item, idx) => {
-        const itemKey = `item-${idx}`
+        const itemKey = item.id || `item-${idx}`
+        const primaryName = (item.name || '').trim()
+        const descDetails = (item.description || '').trim()
+
+        // Título consolidado para identificar claramente o item
+        const fullDisplayTitle = primaryName
+          ? primaryName
+          : descDetails
+            ? descDetails
+            : `ITEM ${idx + 1}`
+
         const existing = existingAllocations.find(
           (a) =>
             a.service_order_item_id === itemKey ||
+            a.service_order_item_id === `item-${idx}` ||
             (a.service_type &&
-              a.service_type.toUpperCase() === (item.description || item.name || '').toUpperCase()),
+              (a.service_type.toUpperCase() === fullDisplayTitle.toUpperCase() ||
+                (descDetails && a.service_type.toUpperCase() === descDetails.toUpperCase()))),
         )
 
         const defaultScope: ProductionExecScope = existing ? existing.exec_scope : 'MATRIZ'
@@ -186,10 +200,12 @@ export default function ProducaoDistribuicao() {
           id: existing?.id,
           itemIndex: idx,
           service_order_item_id: itemKey,
-          service_type: item.description || item.name || `ITEM ${idx + 1}`,
-          itemName: item.description || item.name || `ITEM ${idx + 1}`,
+          service_type: fullDisplayTitle,
+          itemName: fullDisplayTitle,
+          descriptionDetails: descDetails !== primaryName ? descDetails : '',
+          code: item.code || '',
+          unit: item.unit || 'UN',
           quantity: item.quantity || 1,
-          unitPrice: Number(item.unit_price ?? (item as any).unitPrice) || 0,
           exec_scope: defaultScope,
           exec_unit: defaultExecUnit,
           delivery_unit: defaultDeliveryUnit,
@@ -199,15 +215,19 @@ export default function ProducaoDistribuicao() {
         }
       })
 
-      // Se a OS não tinha itens discriminados, adiciona pelo menos um genérico
+      // Se a OS não tinha itens discriminados no array, cria pelo serviço geral da OS
       if (mapped.length === 0) {
+        const fallbackTitle = order.service_type || order.description || 'SERVIÇO DA ORDEM'
         mapped.push({
           itemIndex: 0,
           service_order_item_id: 'item-0',
-          service_type: order.service_type || 'SERVIÇO GERAL',
-          itemName: order.service_type || 'SERVIÇO DA ORDEM',
+          service_type: fallbackTitle,
+          itemName: fallbackTitle,
+          descriptionDetails:
+            order.description && order.description !== fallbackTitle ? order.description : '',
+          code: '',
+          unit: 'UN',
           quantity: 1,
-          unitPrice: Number(order.total) || 0,
           exec_scope: 'MATRIZ',
           exec_unit: matrizUnit?.id,
           delivery_unit: matrizUnit?.id,
@@ -259,7 +279,7 @@ export default function ProducaoDistribuicao() {
 
     try {
       setSavingAllocations(true)
-      await saveAllocationsForOrder(
+      const saved = await saveAllocationsForOrder(
         selectedOrder.id,
         itemsAllocation.map((it) => ({
           id: it.id,
@@ -271,6 +291,14 @@ export default function ProducaoDistribuicao() {
           status: it.status,
           observacoes: it.observacoes,
           responsavel: it.responsavel,
+        })),
+      )
+
+      // Atualiza os IDs salvos localmente
+      setItemsAllocation((prev) =>
+        prev.map((it, idx) => ({
+          ...it,
+          id: saved[idx]?.id || it.id,
         })),
       )
 
@@ -289,6 +317,52 @@ export default function ProducaoDistribuicao() {
       toast({
         title: 'ERRO AO GRAVAR DISTRIBUIÇÃO',
         description: err?.message || 'FALHA AO SALVAR ALOCAÇÕES.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingAllocations(false)
+    }
+  }
+
+  // Grava uma única linha individualmente com feedback específico para aquele item
+  const handleSaveSingleItem = async (idx: number) => {
+    if (!selectedOrder) return
+    const it = itemsAllocation[idx]
+    if (!it) return
+
+    try {
+      setSavingAllocations(true)
+      const saved = await saveAllocationsForOrder(selectedOrder.id, [
+        {
+          id: it.id,
+          service_order_item_id: it.service_order_item_id,
+          service_type: it.service_type,
+          exec_scope: it.exec_scope,
+          exec_unit: it.exec_unit,
+          delivery_unit: it.delivery_unit,
+          status: it.status,
+          observacoes: it.observacoes,
+          responsavel: it.responsavel,
+        },
+      ])
+
+      if (saved && saved[0]) {
+        setItemsAllocation((prev) => {
+          const next = [...prev]
+          next[idx] = { ...next[idx], id: saved[0].id }
+          return next
+        })
+      }
+
+      toast({
+        title: 'ITEM SALVO COM SUCESSO',
+        description: `DISTRIBUIÇÃO DO ITEM ${String(idx + 1).padStart(2, '0')} ATUALIZADA (${it.exec_scope}).`,
+      })
+      loadData()
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO SALVAR ITEM',
+        description: err?.message || 'FALHA AO SALVAR ALOCAÇÃO DO ITEM.',
         variant: 'destructive',
       })
     } finally {
@@ -522,13 +596,14 @@ export default function ProducaoDistribuicao() {
 
       {/* Modal de Distribuição dos Itens da OS Selecionada */}
       <Dialog open={distributionModalOpen} onOpenChange={setDistributionModalOpen}>
-        <DialogContent className="w-[98vw] max-w-6xl sm:max-w-6xl md:max-w-6xl lg:max-w-7xl rounded-3xl border-[#DCE8D6] p-5 sm:p-7 max-h-[94vh] overflow-y-auto">
+        <DialogContent className="w-[98vw] max-w-[98vw] 2xl:max-w-7xl h-[94vh] max-h-[94vh] rounded-3xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none">
           {selectedOrder && (
-            <div className="space-y-5">
-              <DialogHeader>
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EDF4E9] pb-3.5">
-                  <div className="space-y-1">
-                    <DialogTitle className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] uppercase flex items-center gap-2">
+            <div className="flex flex-col h-full overflow-hidden">
+              {/* Cabeçalho Fixo do Modal — Nunca corta e nunca rola fora */}
+              <div className="p-4 sm:p-6 pb-4 border-b border-[#DCE8D6] bg-white shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-1 pr-8 sm:pr-0">
+                    <DialogTitle className="font-serif italic font-bold text-lg sm:text-xl text-[#22301E] uppercase flex items-center gap-2 flex-wrap">
                       <Layers className="h-5 w-5 text-[#5B8C51] shrink-0" />
                       <span>
                         DISTRIBUIÇÃO DA OS{' '}
@@ -544,126 +619,178 @@ export default function ProducaoDistribuicao() {
                       <strong className="text-[#22301E]">
                         {selectedOrder.expand?.client?.name || 'NÃO INFORMADO'}
                       </strong>{' '}
-                      — DISTRIBUIÇÃO CENTRALIZADA DEFINIDA PELA MATRIZ
+                      — DEFINIÇÃO INDIVIDUAL POR ITEM (MATRIZ / FILIAL / AMBOS)
                     </DialogDescription>
                   </div>
 
-                  <Badge className="bg-[#2D5A27] text-white font-bold uppercase text-xs px-3.5 py-1.5 self-start sm:self-auto shrink-0 shadow-2xs">
-                    DEFINIÇÃO PELA MATRIZ
-                  </Badge>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge className="bg-[#2D5A27] text-white font-bold uppercase text-[11px] px-3 py-1 shadow-2xs">
+                      DEFINIÇÃO PELA MATRIZ
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="border-[#8FB887] text-[#2D5A27] font-mono text-[11px] px-2.5 py-1 uppercase"
+                    >
+                      {itemsAllocation.length} {itemsAllocation.length === 1 ? 'ITEM' : 'ITENS'}
+                    </Badge>
+                  </div>
                 </div>
-              </DialogHeader>
 
-              {/* Informação Corporativa */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] text-xs text-[#2D5A27] space-y-1">
-                <p className="font-bold uppercase tracking-wide">
-                  DIRETRIZ MRT BUSMAR: EXECUÇÃO FLEXÍVEL, ENTREGA INTEGRADA
-                </p>
-                <p className="text-[11px] text-[#556350] uppercase leading-relaxed">
-                  ESCOLHA O ESCOPO DE CADA SERVIÇO (MATRIZ, FILIAL OU EM AMBOS). A UNIDADE DE
-                  ENTREGA PODE SER MATRIZ OU FILIAL.
-                </p>
+                {/* Diretriz Operacional */}
+                <div className="mt-3 p-3 rounded-xl bg-[#EDF4E9] border border-[#C5DEC0] text-xs text-[#2D5A27] flex items-center gap-2">
+                  <Info className="h-4 w-4 text-[#3F6B37] shrink-0" />
+                  <p className="font-semibold uppercase text-[11px] leading-snug">
+                    DISTRIBUIÇÃO ITEM A ITEM: SELECIONE PARA CADA ITEM SE A EXECUÇÃO SERÁ NA MATRIZ,
+                    NA FILIAL OU NOS DOIS LUGARES, ALÉM DA UNIDADE DE ENTREGA. CADA ITEM PODE SER
+                    SALVO INDIVIDUALMENTE OU TODOS JUNTOS EM LOTE.
+                  </p>
+                </div>
               </div>
 
-              {loadingAllocations ? (
-                <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
-                  CARREGANDO ITENS DA ORDEM...
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white shadow-2xs">
-                    <div className="overflow-x-auto w-full">
-                      <table className="w-full min-w-[1280px] text-xs">
+              {/* Corpo com Rolagem Livre Vertical e Horizontal — Sem Cortes */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 min-h-0 bg-[#FBFDFB]">
+                {loadingAllocations ? (
+                  <div className="p-16 text-center text-xs font-mono text-[#6E7A68] uppercase bg-white rounded-2xl border border-[#DCE8D6]">
+                    CARREGANDO ITENS DA ORDEM...
+                  </div>
+                ) : itemsAllocation.length === 0 ? (
+                  <div className="p-16 text-center text-xs text-[#6E7A68] uppercase bg-white rounded-2xl border border-[#DCE8D6]">
+                    NENHUM ITEM ENCONTRADO NESTA ORDEM DE SERVIÇO.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Tabela de Itens com Controles Individuais */}
+                    <div className="border border-[#DCE8D6] rounded-2xl bg-white shadow-2xs overflow-x-auto w-full">
+                      <table className="w-full min-w-[1240px] text-xs border-collapse">
                         <thead>
-                          <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold uppercase">
-                            <th className="py-4 px-4 w-16 text-center">ITEM</th>
-                            <th className="py-4 px-4 w-32 text-center">QUANTIDADE</th>
-                            <th className="py-4 px-5 text-left min-w-[300px]">
+                          <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-bold uppercase text-[11px]">
+                            <th className="py-3.5 px-3 w-16 text-center">N.º</th>
+                            <th className="py-3.5 px-3 w-28 text-center">QTD</th>
+                            <th className="py-3.5 px-4 text-left min-w-[320px]">
                               DESCRIÇÃO DO ITEM / SERVIÇO
                             </th>
-                            <th className="py-4 px-4 text-center min-w-[190px]">ESCOPO EXECUÇÃO</th>
-                            <th className="py-4 px-4 text-center min-w-[210px]">
+                            <th className="py-3.5 px-3 text-center min-w-[190px]">
+                              ESCOPO EXECUÇÃO
+                            </th>
+                            <th className="py-3.5 px-3 text-center min-w-[210px]">
                               UNIDADE EXECUTANTE
                             </th>
-                            <th className="py-4 px-4 text-center min-w-[210px]">
+                            <th className="py-3.5 px-3 text-center min-w-[210px]">
                               UNIDADE DE ENTREGA
                             </th>
-                            <th className="py-4 px-4 text-center min-w-[180px]">STATUS PRODUÇÃO</th>
+                            <th className="py-3.5 px-3 text-center min-w-[170px]">
+                              STATUS PRODUÇÃO
+                            </th>
+                            <th className="py-3.5 px-4 text-center w-28">AÇÃO</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#F0F5EE]">
+                        <tbody className="divide-y divide-[#E6EFE3]">
                           {itemsAllocation.map((item, idx) => {
-                            const scopeStyle = getExecScopeBadgeStyle(item.exec_scope)
-                            const statusStyle = getAllocationStatusBadgeStyle(item.status)
+                            const isMatriz = item.exec_scope === 'MATRIZ'
+                            const isFilial = item.exec_scope === 'FILIAL'
+                            const isAmbos = item.exec_scope === 'AMBOS'
 
                             return (
-                              <React.Fragment key={idx}>
-                                <tr className="hover:bg-[#FAFDF9] transition-colors">
-                                  <td className="py-4 px-4 text-center font-mono font-bold text-[#3F6B37] align-middle">
-                                    <span className="inline-block px-2 py-1 rounded bg-[#F0F5EE]">
+                              <React.Fragment key={item.service_order_item_id || idx}>
+                                <tr className="hover:bg-[#F8FAF6] transition-colors align-top">
+                                  {/* Número do Item */}
+                                  <td className="py-4 px-3 text-center">
+                                    <span className="inline-flex items-center justify-center h-8 w-8 rounded-xl bg-[#EDF4E9] text-[#2D5A27] border border-[#C5DEC0] font-mono font-bold text-xs">
                                       {String(idx + 1).padStart(2, '0')}
                                     </span>
                                   </td>
 
-                                  {/* Coluna QUANTIDADE posicionada entre ITEM e DESCRIÇÃO */}
-                                  <td className="py-4 px-4 text-center font-mono font-bold text-[#22301E] align-middle">
-                                    <span className="inline-block px-3 py-1.5 rounded-lg bg-[#EDF4E9] text-[#2D5A27] border border-[#C5DEC0] min-w-[60px] text-center">
-                                      {item.quantity}
-                                    </span>
+                                  {/* Quantidade */}
+                                  <td className="py-4 px-3 text-center">
+                                    <div className="inline-flex flex-col items-center">
+                                      <span className="inline-block px-3 py-1.5 rounded-xl bg-[#F0F5EE] text-[#22301E] border border-[#DCE8D6] font-mono font-bold text-xs min-w-[54px] text-center">
+                                        {item.quantity}
+                                      </span>
+                                      {item.unit && (
+                                        <span className="text-[10px] text-[#6E7A68] uppercase font-mono mt-0.5">
+                                          {item.unit}
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
 
-                                  {/* Coluna DESCRIÇÃO (sem nenhum valor monetário / R$, sem cortes nem truncate) */}
-                                  <td className="py-4 px-5 align-middle">
-                                    <div className="py-1">
+                                  {/* Descrição Completa do Item / Serviço — Sem Truncar */}
+                                  <td className="py-4 px-4">
+                                    <div className="space-y-1.5 max-w-xl">
+                                      {item.code && (
+                                        <span className="inline-block px-2 py-0.5 rounded bg-[#EDF4E9] text-[#2D5A27] border border-[#C5DEC0] text-[10px] font-mono font-bold uppercase">
+                                          CÓD: {item.code}
+                                        </span>
+                                      )}
                                       <p className="font-bold text-[#22301E] uppercase break-words leading-relaxed text-xs">
                                         {item.itemName}
+                                      </p>
+                                      {item.descriptionDetails && (
+                                        <p className="text-[11px] text-[#556350] uppercase break-words leading-relaxed whitespace-pre-line bg-[#F8FAF7] p-2 rounded-xl border border-[#E6EFE3]">
+                                          {item.descriptionDetails}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </td>
+
+                                  {/* Escopo de Execução (MATRIZ / FILIAL / AMBOS) */}
+                                  <td className="py-4 px-3 text-center">
+                                    <div className="space-y-1.5">
+                                      <Select
+                                        value={item.exec_scope}
+                                        onValueChange={(val: ProductionExecScope) =>
+                                          handleUpdateItemAllocation(idx, 'exec_scope', val)
+                                        }
+                                      >
+                                        <SelectTrigger
+                                          className={`h-10 rounded-xl text-xs font-bold uppercase w-full min-w-[175px] mx-auto px-3 border ${
+                                            isMatriz
+                                              ? 'border-[#8FB887] bg-[#EDF4E9] text-[#2D5A27]'
+                                              : isFilial
+                                                ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                                                : 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+                                          }`}
+                                        >
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                          <SelectItem
+                                            value="MATRIZ"
+                                            className="text-xs uppercase py-2 font-bold text-[#2D5A27]"
+                                          >
+                                            MATRIZ
+                                          </SelectItem>
+                                          <SelectItem
+                                            value="FILIAL"
+                                            className="text-xs uppercase py-2 font-bold text-[#92400E]"
+                                          >
+                                            FILIAL
+                                          </SelectItem>
+                                          <SelectItem
+                                            value="AMBOS"
+                                            className="text-xs uppercase py-2 font-bold text-[#1D4ED8]"
+                                          >
+                                            NOS DOIS LUGARES (AMBOS)
+                                          </SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                      <p className="text-[10px] text-[#6E7A68] uppercase font-semibold">
+                                        {isMatriz && 'EXECUTA NA MATRIZ'}
+                                        {isFilial && 'EXECUTA NA FILIAL'}
+                                        {isAmbos && 'EXECUTA NAS DUAS'}
                                       </p>
                                     </div>
                                   </td>
 
-                                  {/* Escopo de execução: MATRIZ / FILIAL / AMBOS */}
-                                  <td className="py-4 px-4 text-center align-middle">
-                                    <Select
-                                      value={item.exec_scope}
-                                      onValueChange={(val: ProductionExecScope) =>
-                                        handleUpdateItemAllocation(idx, 'exec_scope', val)
-                                      }
-                                    >
-                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-bold uppercase w-full min-w-[170px] mx-auto px-3">
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                        <SelectItem
-                                          value="MATRIZ"
-                                          className="text-xs uppercase py-2"
-                                        >
-                                          MATRIZ
-                                        </SelectItem>
-                                        <SelectItem
-                                          value="FILIAL"
-                                          className="text-xs uppercase py-2"
-                                        >
-                                          FILIAL
-                                        </SelectItem>
-                                        <SelectItem
-                                          value="AMBOS"
-                                          className="text-xs uppercase py-2"
-                                        >
-                                          NOS DOIS LUGARES (AMBOS)
-                                        </SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  </td>
-
                                   {/* Unidade Executante */}
-                                  <td className="py-4 px-4 text-center align-middle">
+                                  <td className="py-4 px-3 text-center">
                                     <Select
                                       value={item.exec_unit || ''}
                                       onValueChange={(val) =>
                                         handleUpdateItemAllocation(idx, 'exec_unit', val)
                                       }
                                     >
-                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase w-full min-w-[190px] mx-auto px-3">
+                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase w-full min-w-[195px] mx-auto px-3">
                                         <SelectValue placeholder="SELECIONE..." />
                                       </SelectTrigger>
                                       <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -681,14 +808,14 @@ export default function ProducaoDistribuicao() {
                                   </td>
 
                                   {/* Unidade de Entrega */}
-                                  <td className="py-4 px-4 text-center align-middle">
+                                  <td className="py-4 px-3 text-center">
                                     <Select
                                       value={item.delivery_unit || ''}
                                       onValueChange={(val) =>
                                         handleUpdateItemAllocation(idx, 'delivery_unit', val)
                                       }
                                     >
-                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase w-full min-w-[190px] mx-auto px-3">
+                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase w-full min-w-[195px] mx-auto px-3">
                                         <SelectValue placeholder="SELECIONE..." />
                                       </SelectTrigger>
                                       <SelectContent className="rounded-xl border-[#DCE8D6]">
@@ -705,51 +832,70 @@ export default function ProducaoDistribuicao() {
                                     </Select>
                                   </td>
 
-                                  {/* Status de Produção por Item */}
-                                  <td className="py-4 px-4 text-center align-middle">
+                                  {/* Status de Produção do Item */}
+                                  <td className="py-4 px-3 text-center">
                                     <Select
                                       value={item.status}
                                       onValueChange={(val: ProductionAllocationStatus) =>
                                         handleUpdateItemAllocation(idx, 'status', val)
                                       }
                                     >
-                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] text-xs font-bold uppercase w-full min-w-[160px] mx-auto px-3">
+                                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold uppercase w-full min-w-[155px] mx-auto px-3">
                                         <SelectValue />
                                       </SelectTrigger>
                                       <SelectContent className="rounded-xl border-[#DCE8D6]">
                                         <SelectItem
                                           value="PENDENTE"
-                                          className="text-xs uppercase py-2"
+                                          className="text-xs uppercase py-2 text-[#92400E] font-bold"
                                         >
                                           PENDENTE
                                         </SelectItem>
                                         <SelectItem
                                           value="EM PRODUÇÃO"
-                                          className="text-xs uppercase py-2"
+                                          className="text-xs uppercase py-2 text-[#0369A1] font-bold"
                                         >
                                           EM PRODUÇÃO
                                         </SelectItem>
                                         <SelectItem
                                           value="PRONTA"
-                                          className="text-xs uppercase py-2"
+                                          className="text-xs uppercase py-2 text-[#15803D] font-bold"
                                         >
                                           PRONTA
                                         </SelectItem>
                                         <SelectItem
                                           value="ENTREGUE"
-                                          className="text-xs uppercase py-2"
+                                          className="text-xs uppercase py-2 text-[#2D5A27] font-bold"
                                         >
                                           ENTREGUE
                                         </SelectItem>
                                       </SelectContent>
                                     </Select>
                                   </td>
+
+                                  {/* Botão de Salvar Individual deste Item */}
+                                  <td className="py-4 px-3 text-center">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleSaveSingleItem(idx)}
+                                      disabled={savingAllocations}
+                                      title="SALVAR APENAS ESTE ITEM"
+                                      className="h-9 px-3 rounded-xl border-[#8FB887] text-[#2D5A27] hover:bg-[#EDF4E9] text-xs font-bold uppercase shadow-2xs inline-flex items-center gap-1"
+                                    >
+                                      <Save className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                      SALVAR
+                                    </Button>
+                                  </td>
                                 </tr>
 
-                                {/* Linha de Observações / Responsável da alocação com mais respiro vertical */}
-                                <tr className="bg-[#FAFDF9]/60 border-b border-[#EDF4E9]">
-                                  <td colSpan={7} className="py-3 px-4">
-                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                                {/* Linha de Observações / Responsável do Item */}
+                                <tr className="bg-[#FAFDF9]/70 border-b border-[#DCE8D6]">
+                                  <td colSpan={8} className="py-2.5 px-4">
+                                    <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                                      <span className="text-[10px] font-bold text-[#6E7A68] uppercase shrink-0">
+                                        DETALHES DO ITEM {String(idx + 1).padStart(2, '0')}:
+                                      </span>
                                       <Input
                                         type="text"
                                         placeholder="OBSERVAÇÕES OPERACIONAIS / ESPECIFICAÇÕES DESTE ITEM..."
@@ -774,7 +920,7 @@ export default function ProducaoDistribuicao() {
                                             e.target.value,
                                           )
                                         }
-                                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase sm:w-60 px-3"
+                                        className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase md:w-64 px-3"
                                       />
                                     </div>
                                   </td>
@@ -786,28 +932,40 @@ export default function ProducaoDistribuicao() {
                       </table>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
-              <DialogFooter className="pt-4 border-t border-[#EDF4E9] gap-3 sm:gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDistributionModalOpen(false)}
-                  className="h-10 rounded-xl border-[#DCE8D6] uppercase text-xs px-5"
-                >
-                  FECHAR
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleSaveBatch}
-                  disabled={savingAllocations}
-                  className="h-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 px-5 shadow-2xs"
-                >
-                  <Save className="h-4 w-4" />
-                  {savingAllocations ? 'SALVANDO DISTRIBUIÇÃO...' : 'SALVAR DISTRIBUIÇÃO EM LOTE'}
-                </Button>
-              </DialogFooter>
+              {/* Rodapé Fixo do Modal — Sempre visível com ações principais */}
+              <div className="p-4 sm:p-5 border-t border-[#DCE8D6] bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+                <div className="text-xs text-[#6E7A68] uppercase flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-[#5B8C51] shrink-0" />
+                  <span>
+                    ALTERAÇÕES SALVAS FICAM DISPONÍVEIS IMEDIATAMENTE PARA AS UNIDADES OPERACIONAIS.
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDistributionModalOpen(false)}
+                    className="h-10 rounded-xl border-[#DCE8D6] uppercase text-xs px-5 font-semibold"
+                  >
+                    FECHAR
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleSaveBatch}
+                    disabled={savingAllocations}
+                    className="h-10 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-2 px-6 shadow-2xs"
+                  >
+                    <Save className="h-4 w-4" />
+                    {savingAllocations
+                      ? 'SALVANDO DISTRIBUIÇÃO...'
+                      : 'SALVAR TODOS OS ITENS (LOTE)'}
+                  </Button>
+                </div>
+              </div>
             </div>
           )}
         </DialogContent>
