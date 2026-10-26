@@ -1192,7 +1192,8 @@ export default function Financeiro() {
                   return (
                     <tr
                       key={entry.id}
-                      className="hover:bg-[#F9FCF8] dark:hover:bg-[#1E251B] transition-colors"
+                      onClick={() => openEditModal(entry)}
+                      className="cursor-pointer hover:bg-[#F9FCF8] dark:hover:bg-[#1E251B] transition-colors"
                     >
                       {/* Tipo & Categoria */}
                       <td className="py-4 px-6 whitespace-nowrap">
@@ -1230,9 +1231,11 @@ export default function Financeiro() {
                             {entry.expand?.client ? (
                               <Link
                                 to={`/clientes/${entry.expand.client.id}`}
-                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate"
+                                onClick={(e) => e.stopPropagation()}
+                                title="IR PARA O CLIENTE"
+                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group"
                               >
-                                <Building className="h-3.5 w-3.5 text-[#5B8C51] shrink-0" />
+                                <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">{entry.expand.client.name}</span>
                               </Link>
                             ) : (
@@ -1254,9 +1257,17 @@ export default function Financeiro() {
                               {entry.provider_name || 'Despesa Operacional'}
                             </span>
                             {entry.expand?.client && (
-                              <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] block truncate">
-                                Ref. Cliente: {entry.expand.client.name}
-                              </span>
+                              <Link
+                                to={`/clientes/${entry.expand.client.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1 truncate group"
+                                title="IR PARA O CLIENTE"
+                              >
+                                <Building className="h-3 w-3 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
+                                <span className="truncate">
+                                  Ref. Cliente: {entry.expand.client.name}
+                                </span>
+                              </Link>
                             )}
                           </div>
                         )}
@@ -1303,6 +1314,7 @@ export default function Financeiro() {
                                       href={url}
                                       target="_blank"
                                       rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline truncate max-w-[85px]"
                                       title={`Abrir anexo: ${attName} (${cat})`}
                                     >
@@ -1314,7 +1326,8 @@ export default function Financeiro() {
                                     <button
                                       type="button"
                                       disabled={!hasLinkedClient}
-                                      onClick={async () => {
+                                      onClick={async (e) => {
+                                        e.stopPropagation()
                                         setSendAttachmentTarget({
                                           entry,
                                           fileName: attName,
@@ -1436,7 +1449,10 @@ export default function Financeiro() {
                               variant="ghost"
                               size="sm"
                               title="Marcar como Quitado"
-                              onClick={() => handleQuickMarkAsPaid(entry)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleQuickMarkAsPaid(entry)
+                              }}
                               className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
                             >
                               <Check className="h-3.5 w-3.5 mr-1" />
@@ -1449,7 +1465,10 @@ export default function Financeiro() {
                               variant="ghost"
                               size="sm"
                               title="Editar"
-                              onClick={() => openEditModal(entry)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                openEditModal(entry)
+                              }}
                               className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
                             >
                               <Edit2 className="h-3.5 w-3.5" />
@@ -1464,7 +1483,10 @@ export default function Financeiro() {
                                 ? 'Excluir lançamento'
                                 : 'Exclusão permitida apenas para o Administrador ou Financeiro'
                             }
-                            onClick={() => confirmDelete(entry)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              confirmDelete(entry)
+                            }}
                             className={`h-8 w-8 p-0 rounded-lg transition-colors ${
                               canDeleteEntries
                                 ? 'text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C]'
