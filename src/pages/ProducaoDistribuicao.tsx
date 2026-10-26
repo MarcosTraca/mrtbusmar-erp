@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAuth, type UserUnidade } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
@@ -40,8 +41,11 @@ import type { ProposalAttachmentItem } from '@/services/serviceProposals'
 import {
   getProductionUnits,
   getAllocationsByOrder,
+  getAllocations,
   saveAllocationsForOrder,
+  isAllocationDestinedToFilial,
   type ProductionUnitModel,
+  type ProductionAllocationModel,
   type ProductionExecScope,
   type ProductionAllocationStatus,
   type TagScopeMap,
@@ -73,10 +77,17 @@ interface EditableAllocationItem {
 }
 
 export default function ProducaoDistribuicao() {
+  const { user } = useAuth()
   const { toast } = useToast()
+
+  // Unidade do usuário logado: MATRIZ ou FILIAL (default MATRIZ)
+  const userUnidade: UserUnidade = user?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+  const isUserMatriz = userUnidade === 'MATRIZ'
+  const isUserFilial = userUnidade === 'FILIAL'
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
   const [units, setUnits] = useState<ProductionUnitModel[]>([])
+  const [allocations, setAllocations] = useState<ProductionAllocationModel[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
@@ -106,23 +117,41 @@ export default function ProducaoDistribuicao() {
   const loadData = async () => {
     try {
       setLoading(true)
-      const [allOrders, allUnits] = await Promise.all([
+      const [allOrders, allUnits, allAllocations] = await Promise.all([
         getServiceOrders(),
         getProductionUnits({ somenteAtivos: false }),
+        getAllocations(),
       ])
       setOrders(allOrders)
       setUnits(allUnits)
+      setAllocations(allAllocations)
 
-      const p = allOrders.filter(
+      // Identifica IDs das unidades do tipo FILIAL
+      const filialIds = allUnits.filter((u) => u.tipo === 'FILIAL').map((u) => u.id)
+
+      // Identifica ordens que possuem trabalho para a FILIAL
+      const filialOrderIds = new Set<string>()
+      allAllocations.forEach((alloc) => {
+        if (isAllocationDestinedToFilial(alloc, filialIds) && alloc.service_order) {
+          filialOrderIds.add(alloc.service_order)
+        }
+      })
+
+      // Base de ordens visíveis para o cálculo dos contadores
+      const visibleOrdersForStats = isUserFilial
+        ? allOrders.filter((o) => filialOrderIds.has(o.id))
+        : allOrders
+
+      const p = visibleOrdersForStats.filter(
         (o) =>
           o.status === 'Enviado a Produção' || o.status === 'Aberta' || o.status === 'em_aberto',
       ).length
-      const ep = allOrders.filter((o) => o.status === 'em_producao').length
-      const pr = allOrders.filter((o) => o.status === 'pronta').length
-      const ent = allOrders.filter((o) => o.status === 'entregue').length
+      const ep = visibleOrdersForStats.filter((o) => o.status === 'em_producao').length
+      const pr = visibleOrdersForStats.filter((o) => o.status === 'pronta').length
+      const ent = visibleOrdersForStats.filter((o) => o.status === 'entregue').length
 
       setStats({
-        total: allOrders.length,
+        total: visibleOrdersForStats.length,
         pendentes: p,
         emProducao: ep,
         prontas: pr,
@@ -657,7 +686,23 @@ export default function ProducaoDistribuicao() {
   }
 
   const filteredOrders = useMemo(() => {
+    // Lista de IDs das unidades do tipo FILIAL
+    const filialIds = units.filter((u) => u.tipo === 'FILIAL').map((u) => u.id)
+
+    // Mapa de ordens destinadas à FILIAL (pelo menos uma alocação ou tag filial)
+    const filialOrderIds = new Set<string>()
+    allocations.forEach((alloc) => {
+      if (isAllocationDestinedToFilial(alloc, filialIds) && alloc.service_order) {
+        filialOrderIds.add(alloc.service_order)
+      }
+    })
+
     return orders.filter((o) => {
+      // Regra 2: Usuário da FILIAL vê APENAS ordens com trabalho destinado à FILIAL
+      if (isUserFilial && !filialOrderIds.has(o.id)) {
+        return false
+      }
+
       if (statusFilter !== 'TODOS') {
         if (
           statusFilter === 'PENDENTES' &&
@@ -683,7 +728,34 @@ export default function ProducaoDistribuicao() {
 
       return true
     })
-  }, [orders, statusFilter, searchTerm])
+  }, [orders, allocations, units, isUserFilial, statusFilter, searchTerm])
+
+  // IDs das unidades operacionais do tipo FILIAL
+  const filialUnitIds = useMemo(() => {
+    return units.filter((u) => u.tipo === 'FILIAL').map((u) => u.id)
+  }, [units])
+
+  // Helper para verificar se uma tag específica está destinada à FILIAL
+  const isTagFilialTarget = (item: EditableAllocationItem, tag: string): boolean => {
+    const scope = item.tag_scopes?.[tag] || item.exec_scope || 'MATRIZ'
+    if (scope === 'FILIAL' || scope === 'AMBOS') return true
+    const delivery = item.tag_deliveries?.[tag]
+    if (delivery && filialUnitIds.includes(delivery)) return true
+    return false
+  }
+
+  // Helper para verificar se um item inteiro deve ser exibido para o usuário
+  const shouldDisplayItem = (item: EditableAllocationItem): boolean => {
+    if (isUserMatriz) return true
+    // Para usuário FILIAL:
+    if (item.exec_scope === 'FILIAL' || item.exec_scope === 'AMBOS') return true
+    if (item.exec_unit && filialUnitIds.includes(item.exec_unit)) return true
+    if (item.delivery_unit && filialUnitIds.includes(item.delivery_unit)) return true
+    if (item.serviceTags && item.serviceTags.length > 0) {
+      return item.serviceTags.some((tag) => isTagFilialTarget(item, tag))
+    }
+    return false
+  }
 
   return (
     <div className="space-y-3 p-2.5 sm:p-4 max-w-7xl mx-auto">
@@ -702,6 +774,19 @@ export default function ProducaoDistribuicao() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Badge indicando a Unidade do Usuário Logado */}
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase shadow-2xs ${
+              isUserFilial
+                ? 'bg-[#B45309] text-white border border-[#92400E]'
+                : 'bg-[#2D5A27] text-white border border-[#1E3E1A]'
+            }`}
+          >
+            <Factory className="h-3.5 w-3.5" />
+            UNIDADE: {userUnidade}
+            {isUserFilial ? ' (VISÃO FILIAL)' : ' (VISÃO COMPLETA)'}
+          </span>
+
           <Link to="/producao/unidades">
             <Button
               type="button"

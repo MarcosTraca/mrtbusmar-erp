@@ -29,6 +29,7 @@ import {
   setCollaboratorPassword,
   sendCollaboratorPasswordResetEmail,
   generateRandomPassword,
+  updateCollaboratorUserUnidade,
   type CollaboratorAuthInfo,
 } from '@/services/sellerAccounts'
 import {
@@ -73,6 +74,8 @@ export default function CredenciaisColaboradores() {
   const [credPasswordMode, setCredPasswordMode] = useState<'manual' | 'auto'>('manual')
   const [credNewPassword, setCredNewPassword] = useState('')
   const [showCredPassword, setShowCredPassword] = useState(false)
+  const [unidade, setUnidade] = useState<'MATRIZ' | 'FILIAL'>('MATRIZ')
+  const [savingUnidade, setSavingUnidade] = useState(false)
   const [savingEmail, setSavingEmail] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
@@ -126,7 +129,41 @@ export default function CredenciaisColaboradores() {
     setCredPasswordMode('manual')
     setCredNewPassword('')
     setShowCredPassword(false)
+    const existingUnidade = authStatusMap[collab.id]?.unidade || 'MATRIZ'
+    setUnidade(existingUnidade)
     setModalOpen(true)
+  }
+
+  // Atualização de Unidade Operacional
+  const handleSaveUnidade = async () => {
+    if (!selectedCollab) return
+    const targetEmail = (selectedCollab.email || email || '').trim().toLowerCase()
+    if (!targetEmail) {
+      toast({
+        title: 'E-MAIL OBRIGATÓRIO',
+        description: 'VINCULE UM E-MAIL AO COLABORADOR ANTES DE DEFINIR A UNIDADE.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingUnidade(true)
+    try {
+      await updateCollaboratorUserUnidade(targetEmail, unidade)
+      toast({
+        title: 'UNIDADE ATUALIZADA',
+        description: `UNIDADE DE ${selectedCollab.name.toUpperCase()} ALTERADA PARA ${unidade}.`,
+      })
+      loadData(search)
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO ATUALIZAR UNIDADE',
+        description: err?.message || 'FALHA AO DEFINIR UNIDADE DO USUÁRIO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingUnidade(false)
+    }
   }
 
   // Atualização de e-mail de login
@@ -201,6 +238,7 @@ export default function CredenciaisColaboradores() {
         email: targetEmail,
         name: selectedCollab.name,
         newPassword: credNewPassword,
+        unidade,
       })
       toast({
         title: 'SENHA ATUALIZADA COM SUCESSO',
@@ -484,6 +522,17 @@ export default function CredenciaisColaboradores() {
                           SEM CONTA ATIVA
                         </span>
                       )}
+
+                      {/* Badge da Unidade do Usuário */}
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 ${
+                          (authInfo?.unidade || 'MATRIZ') === 'MATRIZ'
+                            ? 'bg-[#2D5A27] text-white'
+                            : 'bg-[#B45309] text-white'
+                        }`}
+                      >
+                        UNIDADE: {authInfo?.unidade || 'MATRIZ'}
+                      </span>
                     </div>
                   </div>
 
@@ -643,6 +692,63 @@ export default function CredenciaisColaboradores() {
                   </div>
                 </div>
               )}
+
+              {/* CAMPO UNIDADE OPERACIONAL (MATRIZ / FILIAL) */}
+              <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="credUnidadeSelect"
+                    className="text-xs font-bold text-[#22301E] uppercase"
+                  >
+                    UNIDADE OPERACIONAL (PRODUÇÃO)
+                  </Label>
+                  {isAdmin && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingUnidade || !email}
+                      onClick={handleSaveUnidade}
+                      className="h-7 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-bold uppercase"
+                    >
+                      {savingUnidade ? 'GRAVANDO...' : 'SALVAR UNIDADE'}
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
+                    <input
+                      type="radio"
+                      name="collabUnidade"
+                      value="MATRIZ"
+                      disabled={!isAdmin}
+                      checked={unidade === 'MATRIZ'}
+                      onChange={() => setUnidade('MATRIZ')}
+                      className="h-4 w-4 text-[#2D5A27] focus:ring-[#2D5A27]"
+                    />
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2D5A27] text-white text-[10.5px]">
+                      MATRIZ (VÊ TUDO)
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
+                    <input
+                      type="radio"
+                      name="collabUnidade"
+                      value="FILIAL"
+                      disabled={!isAdmin}
+                      checked={unidade === 'FILIAL'}
+                      onChange={() => setUnidade('FILIAL')}
+                      className="h-4 w-4 text-[#B45309] focus:ring-[#B45309]"
+                    />
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#B45309] text-white text-[10.5px]">
+                      FILIAL (SOMENTE FILIAL)
+                    </span>
+                  </label>
+                </div>
+                <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                  DEFINE A VISIBILIDADE DO USUÁRIO NO MÓDULO PRODUÇÃO &gt; DISTRIBUIÇÃO.
+                  {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE ALTERAR A UNIDADE)'}
+                </p>
+              </div>
 
               {/* VINCULAÇÃO DE E-MAIL */}
               <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-2.5">

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T02:38:42.210Z",
+  "generatedAt": "2026-10-26T02:53:13.384Z",
   "collections": [
     {
       "name": "users",
@@ -97,6 +97,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "unidade",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
         }
       ],
       "indexes": [

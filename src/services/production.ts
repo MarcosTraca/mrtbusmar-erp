@@ -98,6 +98,55 @@ export function getExecScopeBadgeStyle(scope: ProductionExecScope): {
   }
 }
 
+/**
+ * Determina se uma alocação pertence / tem trabalho destinado à FILIAL.
+ * Considera:
+ * - Se exec_scope for FILIAL ou AMBOS;
+ * - Se exec_unit apontar para unidade do tipo FILIAL;
+ * - Se delivery_unit apontar para unidade do tipo FILIAL;
+ * - Se ao menos uma tag em tag_scopes for FILIAL ou AMBOS;
+ * - Se ao menos uma tag em tag_deliveries for FILIAL.
+ */
+export function isAllocationDestinedToFilial(
+  allocation: ProductionAllocationModel,
+  filialUnitIds: string[] = [],
+): boolean {
+  if (allocation.exec_scope === 'FILIAL' || allocation.exec_scope === 'AMBOS') {
+    return true
+  }
+  if (allocation.exec_unit && filialUnitIds.includes(allocation.exec_unit)) {
+    return true
+  }
+  if (allocation.delivery_unit && filialUnitIds.includes(allocation.delivery_unit)) {
+    return true
+  }
+  if (allocation.expand?.exec_unit?.tipo === 'FILIAL') {
+    return true
+  }
+  if (allocation.expand?.delivery_unit?.tipo === 'FILIAL') {
+    return true
+  }
+
+  // Verifica por tags (tag_scopes e tag_deliveries)
+  if (allocation.tag_scopes && typeof allocation.tag_scopes === 'object') {
+    const scopes = Object.values(allocation.tag_scopes)
+    if (scopes.some((s) => s === 'FILIAL' || s === 'AMBOS')) {
+      return true
+    }
+  }
+
+  if (allocation.tag_deliveries && typeof allocation.tag_deliveries === 'object') {
+    const deliveries = Object.values(allocation.tag_deliveries)
+    if (
+      deliveries.some((d) => d === 'FILIAL' || (typeof d === 'string' && filialUnitIds.includes(d)))
+    ) {
+      return true
+    }
+  }
+
+  return false
+}
+
 // -------------------------------------------------------------
 // UNIDADES DE PRODUÇÃO (MATRIZ E FILIAL)
 // -------------------------------------------------------------

@@ -19,6 +19,7 @@ export interface SetCollaboratorPasswordInput {
   email: string
   name: string
   newPassword: string
+  unidade?: 'MATRIZ' | 'FILIAL'
 }
 
 export interface CollaboratorAuthInfo {
@@ -30,6 +31,7 @@ export interface CollaboratorAuthInfo {
   whatsapp?: string
   phone?: string
   name?: string
+  unidade?: 'MATRIZ' | 'FILIAL'
 }
 
 /**
@@ -66,10 +68,12 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
 
   // 1. Tenta buscar usuário por email
   let userId: string | undefined = undefined
+  let userUnidade: 'MATRIZ' | 'FILIAL' | undefined = undefined
   try {
     const user = await pb.collection('users').getFirstListItem(`email = '${email}'`)
     if (user) {
       userId = user.id
+      userUnidade = (user as any).unidade || 'MATRIZ'
     }
   } catch (_) {
     // Usuário não existe ainda
@@ -100,6 +104,7 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
     whatsapp: seller.whatsapp,
     phone: seller.phone,
     name: seller.name,
+    unidade: userUnidade || 'MATRIZ',
   }
 }
 
@@ -112,7 +117,7 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
 export async function setCollaboratorPassword(
   input: SetCollaboratorPasswordInput,
 ): Promise<{ success: boolean; userId: string; message: string }> {
-  const { sellerId, email, name, newPassword } = input
+  const { sellerId, email, name, newPassword, unidade = 'MATRIZ' } = input
   const cleanEmail = email.trim().toLowerCase()
 
   if (!cleanEmail) {
@@ -136,11 +141,15 @@ export async function setCollaboratorPassword(
   if (userRecord) {
     // Atualiza a senha do usuário existente
     try {
-      await pb.collection('users').update(userRecord.id, {
+      const updateData: any = {
         password: newPassword,
         passwordConfirm: newPassword,
         name: name || userRecord.name || cleanEmail.split('@')[0],
-      })
+      }
+      if (unidade) {
+        updateData.unidade = unidade
+      }
+      await pb.collection('users').update(userRecord.id, updateData)
     } catch (err: any) {
       console.error('Erro ao atualizar senha de usuário:', err)
       throw new Error(err?.message || 'Falha ao atualizar a senha do colaborador.')
@@ -155,6 +164,7 @@ export async function setCollaboratorPassword(
         name: name || cleanEmail.split('@')[0],
         emailVisibility: false,
         verified: true,
+        unidade: unidade || 'MATRIZ',
       })
     } catch (err: any) {
       console.error('Erro ao criar usuário para colaborador:', err)
@@ -214,6 +224,29 @@ export async function setCollaboratorPassword(
 /**
  * Dispara envio de e-mail de recuperação de senha pelo PocketBase (se configurado)
  */
+/**
+ * Atualiza apenas a unidade de um usuário vinculado ao colaborador/e-mail
+ */
+export async function updateCollaboratorUserUnidade(
+  userIdOrEmail: string,
+  unidade: 'MATRIZ' | 'FILIAL',
+): Promise<void> {
+  const clean = userIdOrEmail.trim().toLowerCase()
+  let userRecord: RecordModel | null = null
+  try {
+    userRecord = await pb.collection('users').getOne(userIdOrEmail)
+  } catch {
+    try {
+      userRecord = await pb.collection('users').getFirstListItem(`email = '${clean}'`)
+    } catch {
+      userRecord = null
+    }
+  }
+  if (userRecord) {
+    await pb.collection('users').update(userRecord.id, { unidade })
+  }
+}
+
 export async function sendCollaboratorPasswordResetEmail(
   email: string,
 ): Promise<{ success: boolean; message: string }> {

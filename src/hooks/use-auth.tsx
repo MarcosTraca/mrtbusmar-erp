@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 
+export type UserUnidade = 'MATRIZ' | 'FILIAL'
+
 export interface User extends RecordModel {
   name?: string
   email?: string
@@ -16,6 +18,7 @@ export interface User extends RecordModel {
   block_reason?: string
   bg_color?: string
   layout_style?: string
+  unidade?: UserUnidade
 }
 
 export function formatDisplayName(user: User | null | undefined): string {
@@ -50,7 +53,12 @@ export interface AuthContextType {
   token: string | null
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<{ error: any; user?: User }>
-  signUp: (email: string, password: string, name?: string) => Promise<{ error: any; user?: User }>
+  signUp: (
+    email: string,
+    password: string,
+    name?: string,
+    unidade?: UserUnidade,
+  ) => Promise<{ error: any; user?: User }>
   signOut: () => void
   requestPasswordReset: (email: string) => Promise<{ error: any }>
   confirmPasswordReset: (token: string, password: string) => Promise<{ error: any }>
@@ -143,13 +151,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const signUp = async (email: string, password: string, name?: string) => {
+  const signUp = async (
+    email: string,
+    password: string,
+    name?: string,
+    unidade: UserUnidade = 'MATRIZ',
+  ) => {
     try {
       const created = await pb.collection('users').create({
         email,
         password,
         passwordConfirm: password,
         name: name || '',
+        unidade,
       })
 
       // Envia e-mail de verificação (best-effort)
