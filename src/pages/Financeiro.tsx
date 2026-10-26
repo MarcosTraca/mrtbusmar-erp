@@ -73,6 +73,8 @@ import {
   type FinanceAttachmentMeta,
 } from '@/services/finance'
 import { getClients, type ClientModel } from '@/services/clients'
+import { getSuppliers, type SupplierModel } from '@/services/suppliers'
+import { FornecedorAutocomplete } from '@/components/FornecedorAutocomplete'
 import {
   getPaymentMethods,
   type PaymentMethodModel,
@@ -153,6 +155,7 @@ export default function Financeiro() {
     totalReceivableOverdueCount: 0,
   })
   const [clients, setClients] = useState<ClientModel[]>([])
+  const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodModel[]>([])
   const [serviceOrders, setServiceOrders] = useState<ServiceOrderModel[]>([])
   const [userPermission, setUserPermission] = useState<BillingPermissionResult>({
@@ -180,6 +183,7 @@ export default function Financeiro() {
   const [formType, setFormType] = useState<FinanceType>('payable')
   const [formCategory, setFormCategory] = useState<PayableCategory>('Fornecedor')
   const [formProviderName, setFormProviderName] = useState<string>('')
+  const [formSupplierId, setFormSupplierId] = useState<string>('')
   const [formInvoiceNumber, setFormInvoiceNumber] = useState<string>('')
   const [formClientId, setFormClientId] = useState<string>('')
   const [formDescription, setFormDescription] = useState<string>('')
@@ -292,23 +296,26 @@ export default function Financeiro() {
 
   const loadData = async () => {
     try {
-      const [entriesData, metricsData, clientsData, methodsData, ordersData] = await Promise.all([
-        getFinanceEntries({
-          type: activeTab === 'all' ? 'all' : activeTab,
-          status: statusFilter,
-          category: categoryFilter !== 'all' ? categoryFilter : undefined,
-          clientId: activeClientId || undefined,
-          search,
-        }),
-        getFinanceMetrics(),
-        getClients(),
-        getPaymentMethods().catch(() => []),
-        getServiceOrders().catch(() => []),
-      ])
+      const [entriesData, metricsData, clientsData, suppliersData, methodsData, ordersData] =
+        await Promise.all([
+          getFinanceEntries({
+            type: activeTab === 'all' ? 'all' : activeTab,
+            status: statusFilter,
+            category: categoryFilter !== 'all' ? categoryFilter : undefined,
+            clientId: activeClientId || undefined,
+            search,
+          }),
+          getFinanceMetrics(),
+          getClients(),
+          getSuppliers().catch(() => []),
+          getPaymentMethods().catch(() => []),
+          getServiceOrders().catch(() => []),
+        ])
 
       setEntries(entriesData)
       setMetrics(metricsData)
       setClients(clientsData)
+      setSuppliers(suppliersData)
       setPaymentMethods(methodsData)
       setServiceOrders(ordersData)
     } catch (err) {
@@ -346,6 +353,7 @@ export default function Financeiro() {
     setFormType(initialType)
     setFormCategory('Fornecedor')
     setFormProviderName('')
+    setFormSupplierId('')
     setFormInvoiceNumber('')
     setFormClientId(initialType === 'receivable' && activeClientId ? activeClientId : '')
     setFormDescription('')
@@ -372,6 +380,10 @@ export default function Financeiro() {
       (entry.category as PayableCategory) || (entry.type === 'payable' ? 'Fornecedor' : 'Outros'),
     )
     setFormProviderName(entry.provider_name || '')
+    setFormSupplierId(
+      entry.supplier ||
+        (typeof entry.expand?.supplier?.id === 'string' ? entry.expand.supplier.id : ''),
+    )
     setFormInvoiceNumber(entry.invoice_number || '')
     setFormClientId(entry.client || '')
     setFormDescription(entry.description || '')
@@ -532,6 +544,7 @@ export default function Financeiro() {
       const payload: Partial<FinanceEntryModel> = {
         type: formType,
         category: formType === 'payable' ? formCategory : 'Recebimento Comercial',
+        supplier: formSupplierId || undefined,
         provider_name: formProviderName.trim() || undefined,
         invoice_number: formInvoiceNumber.trim() || undefined,
         client: formClientId || undefined,
@@ -1253,9 +1266,25 @@ export default function Financeiro() {
                           </div>
                         ) : (
                           <div className="space-y-0.5">
-                            <span className="font-semibold block truncate">
-                              {entry.provider_name || 'Despesa Operacional'}
-                            </span>
+                            {entry.supplier || entry.expand?.supplier ? (
+                              <Link
+                                to={`/fornecedores/${entry.supplier || entry.expand?.supplier?.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                title="IR PARA O FORNECEDOR"
+                                className="font-semibold text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group"
+                              >
+                                <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
+                                <span className="truncate">
+                                  {entry.expand?.supplier?.name ||
+                                    entry.provider_name ||
+                                    'Fornecedor Vinculado'}
+                                </span>
+                              </Link>
+                            ) : (
+                              <span className="font-semibold block truncate">
+                                {entry.provider_name || 'Despesa Operacional'}
+                              </span>
+                            )}
                             {entry.expand?.client && (
                               <Link
                                 to={`/clientes/${entry.expand.client.id}`}
@@ -1606,19 +1635,53 @@ export default function Financeiro() {
                     </div>
                   )}
 
-                  {/* Se Fornecedor ou Terceirizado */}
+                  {/* Se Fornecedor ou Terceirizado: Autocomplete com Fornecedores Cadastrados */}
                   {!isSpecialCategorySelected && (
                     <div className="space-y-1.5">
-                      <Label className="font-semibold text-[#22301E] dark:text-white">
-                        Nome do Fornecedor / Favorecido
-                      </Label>
-                      <Input
-                        type="text"
-                        placeholder="Razão social ou nome do fornecedor/terceirizado..."
-                        value={formProviderName}
-                        onChange={(e) => setFormProviderName(e.target.value)}
-                        className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
+                      <div className="flex items-center justify-between">
+                        <Label className="font-semibold text-[#22301E] dark:text-white">
+                          Fornecedor / Favorecido
+                        </Label>
+                        {formSupplierId && (
+                          <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-bold uppercase flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> FORNECEDOR VINCULADO
+                          </span>
+                        )}
+                      </div>
+                      <FornecedorAutocomplete
+                        suppliers={suppliers}
+                        value={formSupplierId}
+                        providerName={formProviderName}
+                        onChange={(supId, supObj) => {
+                          setFormSupplierId(supId)
+                          if (supObj) {
+                            setFormProviderName(supObj.name)
+                            // Se tiver dados bancários do fornecedor, preenche observações se estiverem vazias
+                            if (supObj.pix_key || supObj.bank_name) {
+                              setFormNotes((prev) => {
+                                if (prev) return prev
+                                const bankInfo: string[] = []
+                                if (supObj.bank_name) bankInfo.push(`BANCO: ${supObj.bank_name}`)
+                                if (supObj.bank_agency) bankInfo.push(`AG: ${supObj.bank_agency}`)
+                                if (supObj.bank_account) bankInfo.push(`CC: ${supObj.bank_account}`)
+                                if (supObj.pix_key)
+                                  bankInfo.push(
+                                    `PIX (${supObj.pix_key_type || 'CHAVE'}): ${supObj.pix_key}`,
+                                  )
+                                return bankInfo.join(' | ')
+                              })
+                            }
+                          }
+                        }}
+                        onProviderNameChange={(name) => {
+                          setFormProviderName(name)
+                        }}
+                        placeholder="BUSCAR OU DIGITAR FORNECEDOR..."
                       />
+                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                        Comece a digitar para selecionar um fornecedor cadastrado ou digite um texto
+                        livre.
+                      </p>
                     </div>
                   )}
                 </div>

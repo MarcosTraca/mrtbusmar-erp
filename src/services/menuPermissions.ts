@@ -187,12 +187,20 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Gestão de unidades de produção (matriz e filiais) e distribuição centralizada de serviços.',
   },
+  {
+    key: 'fornecedores',
+    name: 'Fornecedores',
+    path: '/fornecedores',
+    description:
+      'Permite gerenciar cadastro completo de fornecedores, dados de contato e dados bancários para pagamentos.',
+  },
 ]
 
 export const APP_MENUS = [
   { key: 'painel', name: 'Painel Geral', path: '/' },
   { key: 'crm', name: 'Módulo CRM (Leads, Atividades e Pós-Venda)', path: '/crm/leads' },
   { key: 'producao', name: 'Módulo Produção (Matriz e Filial)', path: '/producao/distribuicao' },
+  { key: 'fornecedores', name: 'Fornecedores', path: '/fornecedores' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },

@@ -52,6 +52,8 @@ import CrmAtividades from '@/pages/CrmAtividades'
 import CrmPosVenda from '@/pages/CrmPosVenda'
 import ProducaoUnidades from '@/pages/ProducaoUnidades'
 import ProducaoDistribuicao from '@/pages/ProducaoDistribuicao'
+import Fornecedores from '@/pages/Fornecedores'
+import FornecedorForm from '@/pages/FornecedorForm'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
@@ -122,6 +124,10 @@ function AppRoutes() {
             <Route path="/producao" element={<Navigate to="/producao/distribuicao" replace />} />
             <Route path="/producao/unidades" element={<ProducaoUnidades />} />
             <Route path="/producao/distribuicao" element={<ProducaoDistribuicao />} />
+            {/* Módulo Fornecedores */}
+            <Route path="/fornecedores" element={<Fornecedores />} />
+            <Route path="/fornecedores/novo" element={<FornecedorForm />} />
+            <Route path="/fornecedores/:id" element={<FornecedorForm />} />
             <Route path="/clientes" element={<Clientes />} />
             <Route path="/clientes/novo" element={<ClienteForm />} />
             <Route path="/clientes/:id" element={<ClienteForm />} />{' '}

@@ -1,14 +1,30 @@
 import pb from '@/lib/pocketbase/client'
 
+export type SupplierStatus = 'ATIVO' | 'INATIVO'
+
 export interface SupplierModel {
   id: string
   name: string
   trade_name?: string
   cnpj?: string
+  state_registration?: string
   phone?: string
   whatsapp?: string
   email?: string
   contact_person?: string
+  postal_code?: string
+  address?: string
+  number?: string
+  complement?: string
+  neighborhood?: string
+  city?: string
+  state?: string
+  bank_name?: string
+  bank_agency?: string
+  bank_account?: string
+  pix_key_type?: 'CPF' | 'CNPJ' | 'Telefone' | 'E-mail' | 'Aleatória'
+  pix_key?: string
+  status?: SupplierStatus
   notes?: string
   created?: string
   updated?: string
@@ -18,10 +34,24 @@ export interface SupplierInput {
   name: string
   trade_name?: string
   cnpj?: string
+  state_registration?: string
   phone?: string
   whatsapp?: string
   email?: string
   contact_person?: string
+  postal_code?: string
+  address?: string
+  number?: string
+  complement?: string
+  neighborhood?: string
+  city?: string
+  state?: string
+  bank_name?: string
+  bank_agency?: string
+  bank_account?: string
+  pix_key_type?: 'CPF' | 'CNPJ' | 'Telefone' | 'E-mail' | 'Aleatória'
+  pix_key?: string
+  status?: SupplierStatus
   notes?: string
 }
 
@@ -36,6 +66,26 @@ export async function getSuppliers(): Promise<SupplierModel[]> {
   }
 }
 
+export async function getSupplierById(id: string): Promise<SupplierModel> {
+  return await pb.collection('suppliers').getOne<SupplierModel>(id)
+}
+
 export async function createSupplier(input: SupplierInput): Promise<SupplierModel> {
-  return await pb.collection('suppliers').create<SupplierModel>(input)
+  const payload: Record<string, any> = { ...input }
+  // Garante status padrão ATIVO se não preenchido
+  if (!payload.status) {
+    payload.status = 'ATIVO'
+  }
+  return await pb.collection('suppliers').create<SupplierModel>(payload)
+}
+
+export async function updateSupplier(
+  id: string,
+  input: Partial<SupplierInput>,
+): Promise<SupplierModel> {
+  return await pb.collection('suppliers').update<SupplierModel>(id, input)
+}
+
+export async function deleteSupplier(id: string): Promise<boolean> {
+  return await pb.collection('suppliers').delete(id)
 }

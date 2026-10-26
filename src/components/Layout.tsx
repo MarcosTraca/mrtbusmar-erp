@@ -55,6 +55,8 @@ import {
   Factory,
   Layers,
   HeartHandshake,
+  Store,
+  FileCheck,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -80,6 +82,7 @@ interface SidebarOrderPreference {
   main?: string[]
   crm?: string[]
   producao?: string[]
+  fornecedores?: string[]
   financeiro?: string[]
   sistema?: string[]
 }
@@ -94,6 +97,7 @@ export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [crmFolderOpen, setCrmFolderOpen] = useState(false)
   const [producaoFolderOpen, setProducaoFolderOpen] = useState(false)
+  const [fornecedoresFolderOpen, setFornecedoresFolderOpen] = useState(false)
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
@@ -217,6 +221,17 @@ export default function Layout() {
     },
   ].filter((item) => item.visible)
 
+  // Subitens da pasta Fornecedores (Cadastro)
+  const rawFornecedoresSubItems = [
+    {
+      key: 'fornecedores_cadastro',
+      name: 'CADASTRO',
+      path: '/fornecedores',
+      icon: FileCheck,
+      visible: isMenuVisible('fornecedores'),
+    },
+  ].filter((item) => item.visible)
+
   // Subitens da pasta Financeiro base
   const rawFinanceiroSubItems = [
     {
@@ -259,6 +274,13 @@ export default function Layout() {
       path: '/producao/distribuicao',
       icon: Factory,
       visible: isMenuVisible('producao'),
+    },
+    {
+      key: 'fornecedores',
+      name: 'FORNECEDORES',
+      path: '/fornecedores',
+      icon: Store,
+      visible: isMenuVisible('fornecedores'),
     },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
@@ -375,6 +397,7 @@ export default function Layout() {
   const mainNavItems = applyCustomOrder(rawMainNavItems, sidebarOrder.main)
   const crmSubItems = applyCustomOrder(rawCrmSubItems, sidebarOrder.crm)
   const producaoSubItems = applyCustomOrder(rawProducaoSubItems, sidebarOrder.producao)
+  const fornecedoresSubItems = applyCustomOrder(rawFornecedoresSubItems, sidebarOrder.fornecedores)
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
 
@@ -409,6 +432,18 @@ export default function Layout() {
     onReorder: (_newItems, newOrderIds) => {
       setSidebarOrder((prev) => {
         const next = { ...prev, producao: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getFornecedoresItemProps } = useDragReorder({
+    getId: (item: (typeof rawFornecedoresSubItems)[number]) => item.key,
+    items: fornecedoresSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, fornecedores: newOrderIds }
         setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
         return next
       })
@@ -453,6 +488,9 @@ export default function Layout() {
     if (path.startsWith('/producao/distribuicao'))
       return 'DISTRIBUIÇÃO DE PRODUÇÃO — DEFINIDA PELA MATRIZ'
     if (path.startsWith('/producao')) return 'MÓDULO PRODUÇÃO'
+    if (path.startsWith('/fornecedores/novo')) return 'NOVO FORNECEDOR'
+    if (path.startsWith('/fornecedores/')) return 'FICHA DO FORNECEDOR'
+    if (path.startsWith('/fornecedores')) return 'FORNECEDORES'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
@@ -986,6 +1024,125 @@ export default function Layout() {
                                   onClick={() => {
                                     setMobileMenuOpen(false)
                                     setProducaoFolderOpen(false)
+                                  }}
+                                  className={({ isActive }) =>
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                      isActive
+                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                    }`
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 truncate">
+                                    <DragGripHandle
+                                      className="opacity-0 group-hover/sub:opacity-80"
+                                      title="ARRASTAR PARA REORDENAR"
+                                    />
+                                    <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{subItem.name}</span>
+                                  </div>
+                                </NavLink>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                // Se o item for Fornecedores, renderizamos como pasta expansível (mesmo padrão do CRM e Produção)
+                if (item.key === 'fornecedores') {
+                  const isFornecedoresActive = location.pathname.startsWith('/fornecedores')
+                  return (
+                    <div
+                      key="fornecedores-group"
+                      {...dndProps}
+                      className={`space-y-1 group transition-all ${dropIndicatorClass} ${
+                        isItemDragging ? 'opacity-40' : ''
+                      }`}
+                    >
+                      {renderWithTooltip(
+                        'FORNECEDORES',
+                        <div
+                          className={`flex items-center ${
+                            !isVisuallyExpanded
+                              ? 'justify-center p-2.5'
+                              : 'justify-between px-3.5 py-2'
+                          } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                            isFornecedoresActive
+                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                          }`}
+                          onClick={() => {
+                            if (!isVisuallyExpanded) {
+                              navigate('/fornecedores')
+                              setMobileMenuOpen(false)
+                            } else {
+                              setFornecedoresFolderOpen(!fornecedoresFolderOpen)
+                            }
+                          }}
+                        >
+                          <div
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
+                          >
+                            {isVisuallyExpanded && (
+                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                            )}
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>
+                              FORNECEDORES
+                            </span>
+                          </div>
+                          {isVisuallyExpanded && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setFornecedoresFolderOpen(!fornecedoresFolderOpen)
+                                }}
+                                className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                              >
+                                {fornecedoresFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>,
+                      )}
+
+                      {/* Subitens / Pasta Fornecedores com reordenação arrastável interna */}
+                      {isVisuallyExpanded && fornecedoresFolderOpen && (
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                          {fornecedoresSubItems.map((subItem) => {
+                            const SubIcon = subItem.icon
+                            const subDndProps = getFornecedoresItemProps(subItem.key)
+                            const isSubOver = subDndProps['data-drag-over'] === 'true'
+                            const subDropPos = subDndProps['data-drop-position']
+                            const isSubDragging = subDndProps['data-dragging'] === 'true'
+                            const subDropClass = isSubOver
+                              ? subDropPos === 'before'
+                                ? 'border-t-2 border-[#5B8C51]'
+                                : 'border-b-2 border-[#5B8C51]'
+                              : ''
+
+                            return (
+                              <div
+                                key={subItem.key}
+                                {...subDndProps}
+                                className={`group/sub transition-all ${subDropClass} ${
+                                  isSubDragging ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <NavLink
+                                  to={subItem.path}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false)
+                                    setFornecedoresFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${

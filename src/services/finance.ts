@@ -48,6 +48,7 @@ export interface FinanceEntryModel extends RecordModel {
   // Novos campos Bloco 2 e 3
   category?: string // Fornecedor, Terceirizado, Custos Fixos, Custos Variáveis, Folha de Pagamento
   provider_name?: string // Prestador / Fornecedor / Colaborador
+  supplier?: string // Referência para o fornecedor vinculado
   invoice_number?: string // Número da NF
   attachments?: string[]
   attachments_meta?: FinanceAttachmentMeta[] | string
@@ -68,6 +69,16 @@ export interface FinanceEntryModel extends RecordModel {
     client?: ClientModel
     payment_method?: PaymentMethodModel
     service_order?: any
+    supplier?: {
+      id: string
+      name: string
+      trade_name?: string
+      cnpj?: string
+      phone?: string
+      email?: string
+      city?: string
+      state?: string
+    }
     created_by_user?: {
       id: string
       name: string
@@ -155,7 +166,7 @@ export async function getFinanceEntries(
 
   const options: { sort: string; filter?: string; expand: string } = {
     sort: '-due_date',
-    expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
   }
 
   if (parts.length > 0) {
@@ -198,7 +209,7 @@ export async function getFinanceEntries(
 
 export async function getFinanceEntryById(id: string): Promise<FinanceEntryModel> {
   const r = await pb.collection('finance_entries').getOne<FinanceEntryModel>(id, {
-    expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+    expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
   })
   return {
     ...r,
@@ -254,11 +265,11 @@ export async function createFinanceEntry(
       formData.append('attachments', f)
     }
     created = await pb.collection('finance_entries').create<FinanceEntryModel>(formData, {
-      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
     })
   } else {
     created = await pb.collection('finance_entries').create<FinanceEntryModel>(payload, {
-      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
     })
   }
 
@@ -322,7 +333,7 @@ export async function updateFinanceEntry(
       formData.append('attachments', f)
     }
     updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, formData, {
-      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
     })
   } else if (keepOldAttachments !== undefined) {
     const formData = new FormData()
@@ -335,11 +346,11 @@ export async function updateFinanceEntry(
       formData.append('attachments', att)
     }
     updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, formData, {
-      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
     })
   } else {
     updated = await pb.collection('finance_entries').update<FinanceEntryModel>(id, payload, {
-      expand: 'client,payment_method,service_order,created_by_user,updated_by_user',
+      expand: 'client,payment_method,service_order,created_by_user,updated_by_user,supplier',
     })
   }
 
