@@ -2938,7 +2938,7 @@ export function OrdemServicoForm() {
                         <th className="py-3.5 px-3 w-[12%] text-center">QUANTIDADE</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
                         <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
-                        <th className="py-3.5 px-2 w-28 min-w-[100px] text-center uppercase">
+                        <th className="py-3.5 px-2 w-36 min-w-[140px] text-center uppercase">
                           AÇÕES
                         </th>
                       </tr>
@@ -3160,37 +3160,15 @@ export function OrdemServicoForm() {
 
                                 <td className="py-3 px-4">
                                   <div className="space-y-2">
-                                    <div className="flex items-center gap-1.5">
-                                      <Input
-                                        type="text"
-                                        placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
-                                        value={item.name || item.description || ''}
-                                        onChange={(e) =>
-                                          handleUpdateItem(index, 'name', e.target.value)
-                                        }
-                                        className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase flex-1"
-                                      />
-                                      {/* Botão de alternar expansão (minimizar/maximizar) na célula de DESCRIÇÃO (sempre visível, impossível não ver) */}
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleItemExpansion(index)}
-                                        className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
-                                          isItemExpanded
-                                            ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                            : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
-                                        }`}
-                                        title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
-                                        aria-label={
-                                          isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                        }
-                                      >
-                                        {isItemExpanded ? (
-                                          <ChevronUp className="h-5 w-5 text-[#2E7D32]" />
-                                        ) : (
-                                          <ChevronDown className="h-5 w-5 text-[#3F6B37]" />
-                                        )}
-                                      </button>
-                                    </div>
+                                    <Input
+                                      type="text"
+                                      placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
+                                      value={item.name || item.description || ''}
+                                      onChange={(e) =>
+                                        handleUpdateItem(index, 'name', e.target.value)
+                                      }
+                                      className="h-10 w-full rounded-xl border-[#DCE8D6] text-xs bg-white font-medium uppercase"
+                                    />
 
                                     {/* Resumo/tags dos tipos de serviço vinculados ao item */}
                                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -3328,13 +3306,13 @@ export function OrdemServicoForm() {
                                     : '---'}
                                 </td>
 
-                                <td className="py-3 px-2 text-center align-middle w-28 min-w-[100px]">
-                                  <div className="flex items-center justify-center gap-1.5 mx-auto w-full flex-wrap sm:flex-nowrap">
-                                    {/* Botão de alternar expansão (minimizar/maximizar) SEMPRE VISÍVEL na linha principal em ambos os ramos (edição e criação) */}
+                                <td className="py-3 px-2 text-center align-middle w-36 min-w-[140px]">
+                                  <div className="flex items-center justify-center gap-1.5 mx-auto flex-nowrap whitespace-nowrap">
+                                    {/* Botão de alternar expansão (minimizar/maximizar) que recolhe o item por inteiro */}
                                     <button
                                       type="button"
                                       onClick={() => toggleItemExpansion(index)}
-                                      className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+                                      className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
                                         isItemExpanded
                                           ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
                                           : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
@@ -3355,7 +3333,7 @@ export function OrdemServicoForm() {
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveItem(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-[#F6C6C0] hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer shadow-2xs"
+                                      className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-[#F6C6C0] hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer shadow-2xs"
                                       title="REMOVER LINHA"
                                       aria-label="REMOVER LINHA"
                                     >
@@ -3366,11 +3344,11 @@ export function OrdemServicoForm() {
                                     <button
                                       type="button"
                                       onClick={() => handleDuplicateItem(index)}
-                                      className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
+                                      className="h-8 w-8 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
                                       title="DUPLICAR ITEM"
                                       aria-label="DUPLICAR ITEM"
                                     >
-                                      <Copy className="h-3.5 w-3.5" />
+                                      <Copy className="h-4 w-4" />
                                     </button>
 
                                     {/* Popover de Tipo de Serviço: apenas ícone no canto */}
@@ -3378,7 +3356,7 @@ export function OrdemServicoForm() {
                                       <PopoverTrigger asChild>
                                         <button
                                           type="button"
-                                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+                                          className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
                                             itemServices.length > 0
                                               ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
                                               : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
@@ -3386,7 +3364,7 @@ export function OrdemServicoForm() {
                                           title={`TIPO DE SERVIÇO (${itemServices.length} SELECIONADO${itemServices.length === 1 ? '' : 'S'})`}
                                           aria-label="VINCULAR TIPO DE SERVIÇO"
                                         >
-                                          <Tag className="h-3.5 w-3.5" />
+                                          <Tag className="h-4 w-4" />
                                         </button>
                                       </PopoverTrigger>
                                       <PopoverContent
@@ -3501,274 +3479,278 @@ export function OrdemServicoForm() {
                                 </td>
                               </tr>
 
-                              {/* LINHA DE COMPOSIÇÃO DE VALORES (2.1) LOGO ABAIXO DA DESCRIÇÃO/SERVIÇOS DESTE ITEM */}
-                              <tr className="bg-[#FAFDF9]/70">
-                                <td colSpan={8} className="p-2 sm:p-3 border-b border-[#DCE8D6]">
-                                  <div className="rounded-xl border border-[#DCE8D6] bg-white p-3 space-y-2 transition-colors hover:border-[#8FB887] shadow-2xs">
-                                    {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
-                                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleItemExpansion(index)}
-                                          className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase`}
-                                          title={
-                                            isItemExpanded
-                                              ? 'RECOLHER COMPOSIÇÃO'
-                                              : 'EXPANDIR COMPOSIÇÃO'
-                                          }
-                                          aria-label={
-                                            isItemExpanded
-                                              ? 'RECOLHER COMPOSIÇÃO'
-                                              : 'EXPANDIR COMPOSIÇÃO'
-                                          }
-                                        >
-                                          <span>ITEM {formatZeroPad(index + 1, 2)}</span>
-                                          <span className="text-[9px]">
-                                            {isItemExpanded ? '▲' : '▼'}
-                                          </span>
-                                        </button>{' '}
-                                        <span
-                                          className="font-bold text-xs text-[#1E293B] truncate uppercase"
-                                          title={item.name || item.description || 'Sem nome'}
-                                        >
-                                          {item.name || item.description || (
-                                            <span className="italic text-gray-400 font-normal uppercase">
-                                              ITEM SEM NOME DEFINIDO
+                              {/* LINHA DE COMPOSIÇÃO DE VALORES (2.1) LOGO ABAIXO DA DESCRIÇÃO/SERVIÇOS DESTE ITEM — TOTALMENTE RECOLHIDA QUANDO MINIMIZADO */}
+                              {isItemExpanded && (
+                                <tr className="bg-[#FAFDF9]/70">
+                                  <td colSpan={8} className="p-2 sm:p-3 border-b border-[#DCE8D6]">
+                                    <div className="rounded-xl border border-[#DCE8D6] bg-white p-3 space-y-2 transition-colors hover:border-[#8FB887] shadow-2xs">
+                                      {/* Cabeçalho do agrupamento: 1ª linha sempre visível (item + descrição) */}
+                                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-[#EDF4E9]">
+                                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleItemExpansion(index)}
+                                            className={`font-mono font-bold text-[11px] ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border} border px-2.5 py-0.5 rounded-md shrink-0 shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors uppercase`}
+                                            title={
+                                              isItemExpanded
+                                                ? 'RECOLHER COMPOSIÇÃO'
+                                                : 'EXPANDIR COMPOSIÇÃO'
+                                            }
+                                            aria-label={
+                                              isItemExpanded
+                                                ? 'RECOLHER COMPOSIÇÃO'
+                                                : 'EXPANDIR COMPOSIÇÃO'
+                                            }
+                                          >
+                                            <span>ITEM {formatZeroPad(index + 1, 2)}</span>
+                                            <span className="text-[9px]">
+                                              {isItemExpanded ? '▲' : '▼'}
                                             </span>
-                                          )}
-                                        </span>
-                                      </div>
-
-                                      <div className="flex flex-wrap items-center gap-2 text-xs shrink-0 font-mono">
-                                        {/* Total geral da composição deste item na linha do cabeçalho (visível quando expandido) */}
-                                        {isItemExpanded && canViewValues && (
-                                          <div className="inline-flex items-center gap-1 text-[11px] bg-[#F4F8F2] px-2.5 py-1 rounded-lg border border-[#DCE8D6] text-[#22301E] uppercase">
-                                            <span>SERVIÇOS</span>
-                                            <strong className="font-bold text-[#1E293B]">
-                                              {formatCurrencyBRL(itemSvcTotal)}
-                                            </strong>
-                                            <span className="text-[#64748B]">
-                                              (MATERIAL AUTOMÁTICO{' '}
-                                              {formatCurrencyBRL(derivedItemMat)})
-                                            </span>
-                                            <span className="text-[#64748B]">=</span>
-                                            <span className="font-semibold text-[#22301E]">
-                                              TOTAL UNIT.
-                                            </span>
-                                            <strong className="font-extrabold text-[#2E7D32]">
-                                              {formatCurrencyBRL(itemSvcTotal + derivedItemMat)}
-                                            </strong>
-                                          </div>
-                                        )}
-
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleItemExpansion(index)}
-                                          className="text-[11px] font-semibold text-[#3F6B37] hover:underline cursor-pointer uppercase"
-                                        >
-                                          {isItemExpanded ? 'OCULTAR VALORES' : 'EXIBIR VALORES'}
-                                        </button>
-                                        {canViewValues && (
-                                          <>
-                                            <span className="text-[10px] text-[#64748B] uppercase">
-                                              VALOR UNITÁRIO:
-                                            </span>
-                                            <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
-                                              {formatCurrencyBRL(itemUnitPrice)}
-                                            </span>
-                                          </>
-                                        )}
-
-                                        {/* Botão minimizar/maximizar no topo superior direito do card */}
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleItemExpansion(index)}
-                                          className={`h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs shrink-0 font-bold text-[11px] uppercase ${
-                                            isItemExpanded
-                                              ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8] hover:border-[#8FB887]'
-                                              : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
-                                          }`}
-                                          title={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
-                                          aria-label={
-                                            isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                          }
-                                        >
-                                          <span>
-                                            {isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
-                                          </span>
-                                          {isItemExpanded ? (
-                                            <ChevronDown className="h-4 w-4 text-[#2E7D32]" />
-                                          ) : (
-                                            <ChevronUp className="h-4 w-4 text-[#3F6B37]" />
-                                          )}
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    {/* Bloco MATERIAL do Item (derivado automático: unitPrice - Σ(serviço * quantidade), somente leitura) */}
-                                    {isItemExpanded && (
-                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6]">
-                                        <div className="flex items-center gap-2">
-                                          <span className="w-2 h-2 rounded-full bg-[#64748B] shrink-0" />
-                                          <span className="font-bold text-[11px] uppercase tracking-wide text-[#334155]">
-                                            MATERIAL
-                                          </span>
-                                          <span className="text-[10px] text-[#64748B] uppercase">
-                                            (MATÉRIA-PRIMA AUTOMÁTICA: VALOR UNITÁRIO − SERVIÇOS;
-                                            0,00 SE SERVIÇOS ≥ UNITÁRIO)
-                                          </span>
-                                        </div>
-                                        {canViewValues && (
-                                          <div className="flex items-center gap-2 sm:w-56 justify-end">
-                                            <span className="text-xs font-semibold text-[#64748B]">
-                                              R$
-                                            </span>
-                                            <div
-                                              className="h-8 px-3 rounded-lg border border-[#DCE8D6] text-xs font-mono font-bold text-right bg-[#EDF4E9]/50 text-[#1E293B] flex items-center justify-end min-w-[130px] cursor-not-allowed select-none"
-                                              title="Campo de cálculo automático: valor unitário menos a soma de todos os serviços"
-                                            >
-                                              {derivedItemMat.toLocaleString('pt-BR', {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2,
-                                              })}
-                                            </div>
-                                          </div>
-                                        )}
-                                      </div>
-                                    )}
-
-                                    {/* Lista de Serviços do Item com Quantidade e Valor Unitário */}
-                                    {isItemExpanded && (
-                                      <div className="space-y-1.5 pl-1 sm:pl-2">
-                                        {itemServices.length === 0 ? (
-                                          <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B] uppercase">
-                                            NENHUM TIPO DE SERVIÇO ASSOCIADO A ESTE ITEM. CLIQUE NO
-                                            ÍCONE DE TAG NA LINHA ACIMA PARA VINCULAR SERVIÇOS.
-                                          </div>
-                                        ) : (
-                                          itemServices.map((svcName) => {
-                                            const curVal =
-                                              Number(comp.serviceValues?.[svcName]) || 0
-                                            const curQty =
-                                              Number(comp.serviceQuantities?.[svcName]) > 0
-                                                ? Number(comp.serviceQuantities?.[svcName])
-                                                : 1
-
-                                            return (
-                                              <div
-                                                key={svcName}
-                                                className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors"
-                                              >
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                  <span className="w-1.5 h-1.5 rounded-full bg-[#64748B] shrink-0" />
-                                                  <span
-                                                    className="font-semibold text-xs text-[#334155] truncate uppercase"
-                                                    title={svcName}
-                                                  >
-                                                    {svcName}
-                                                  </span>
-                                                </div>
-
-                                                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                                  {/* Quantidade do serviço (padrão 1, editável) */}
-                                                  <div className="flex items-center gap-1">
-                                                    <span className="text-[10px] font-semibold text-[#64748B] uppercase">
-                                                      QTD:
-                                                    </span>
-                                                    <Input
-                                                      type="number"
-                                                      min="1"
-                                                      step="1"
-                                                      value={curQty}
-                                                      onChange={(e) => {
-                                                        const q = parseInt(e.target.value, 10)
-                                                        handleUpdateItemServiceQuantity(
-                                                          index,
-                                                          svcName,
-                                                          isNaN(q) ? 1 : Math.max(1, q),
-                                                        )
-                                                      }}
-                                                      className="h-8 w-16 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-center bg-white focus:bg-white text-[#1E293B] uppercase"
-                                                      title="Quantidade de repetições deste serviço no item (padrão 1)"
-                                                    />
-                                                  </div>
-
-                                                  {/* Valor unitário do serviço */}
-                                                  {canViewValues && (
-                                                    <div className="flex items-center gap-1">
-                                                      <span className="text-[10px] font-semibold text-[#64748B] uppercase">
-                                                        VALOR:
-                                                      </span>
-                                                      <div className="flex items-center gap-1 sm:w-36">
-                                                        <span className="text-xs font-semibold text-[#64748B]">
-                                                          R$
-                                                        </span>
-                                                        <Input
-                                                          type="text"
-                                                          inputMode="decimal"
-                                                          placeholder="0,00"
-                                                          defaultValue={formatCurrencyValue(curVal)}
-                                                          key={`svc-${index}-${svcName}`}
-                                                          onBlur={(e) => {
-                                                            const val = parseCurrencyInput(
-                                                              e.target.value,
-                                                            )
-                                                            handleUpdateItemService(
-                                                              index,
-                                                              svcName,
-                                                              val,
-                                                            )
-                                                            e.target.value =
-                                                              formatCurrencyValue(val)
-                                                          }}
-                                                          className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B] uppercase"
-                                                        />
-                                                      </div>
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              </div>
-                                            )
-                                          })
-                                        )}
-                                      </div>
-                                    )}
-
-                                    {/* Bloco TOTAL DO SERVIÇO (exibindo somatório dos serviços e material automático) */}
-                                    {isItemExpanded && canViewValues && (
-                                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
-                                        <div className="flex items-center gap-2 text-[11px] text-[#475569] uppercase">
-                                          <span>
-                                            ITEM {formatZeroPad(index + 1, 2)} — SERVIÇOS:{' '}
-                                            <strong className="text-[#1E293B]">
-                                              {formatCurrencyBRL(itemSvcTotal)}
-                                            </strong>
-                                            {derivedItemMat > 0 && (
-                                              <span className="text-[#64748B]">
-                                                {' '}
-                                                (MATERIAL AUTOMÁTICO:{' '}
-                                                <strong className="text-[#475569]">
-                                                  {formatCurrencyBRL(derivedItemMat)}
-                                                </strong>
-                                                )
+                                          </button>{' '}
+                                          <span
+                                            className="font-bold text-xs text-[#1E293B] truncate uppercase"
+                                            title={item.name || item.description || 'Sem nome'}
+                                          >
+                                            {item.name || item.description || (
+                                              <span className="italic text-gray-400 font-normal uppercase">
+                                                ITEM SEM NOME DEFINIDO
                                               </span>
                                             )}
                                           </span>
                                         </div>
-                                        <div className="font-mono font-extrabold text-xs text-[#0F172A] uppercase">
-                                          TOTAL DO SERVIÇO:{' '}
-                                          <span className="font-black text-[#0F172A] text-sm">
-                                            {formatCurrencyBRL(itemTotalCalculated)}
-                                          </span>
+
+                                        <div className="flex flex-wrap items-center gap-2 text-xs shrink-0 font-mono">
+                                          {/* Total geral da composição deste item na linha do cabeçalho (visível quando expandido) */}
+                                          {isItemExpanded && canViewValues && (
+                                            <div className="inline-flex items-center gap-1 text-[11px] bg-[#F4F8F2] px-2.5 py-1 rounded-lg border border-[#DCE8D6] text-[#22301E] uppercase">
+                                              <span>SERVIÇOS</span>
+                                              <strong className="font-bold text-[#1E293B]">
+                                                {formatCurrencyBRL(itemSvcTotal)}
+                                              </strong>
+                                              <span className="text-[#64748B]">
+                                                (MATERIAL AUTOMÁTICO{' '}
+                                                {formatCurrencyBRL(derivedItemMat)})
+                                              </span>
+                                              <span className="text-[#64748B]">=</span>
+                                              <span className="font-semibold text-[#22301E]">
+                                                TOTAL UNIT.
+                                              </span>
+                                              <strong className="font-extrabold text-[#2E7D32]">
+                                                {formatCurrencyBRL(itemSvcTotal + derivedItemMat)}
+                                              </strong>
+                                            </div>
+                                          )}
+
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleItemExpansion(index)}
+                                            className="text-[11px] font-semibold text-[#3F6B37] hover:underline cursor-pointer uppercase"
+                                          >
+                                            {isItemExpanded ? 'OCULTAR VALORES' : 'EXIBIR VALORES'}
+                                          </button>
+                                          {canViewValues && (
+                                            <>
+                                              <span className="text-[10px] text-[#64748B] uppercase">
+                                                VALOR UNITÁRIO:
+                                              </span>
+                                              <span className="font-bold text-[#0F172A] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]">
+                                                {formatCurrencyBRL(itemUnitPrice)}
+                                              </span>
+                                            </>
+                                          )}
+
+                                          {/* Botão minimizar/maximizar no topo superior direito do card */}
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleItemExpansion(index)}
+                                            className={`h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs shrink-0 font-bold text-[11px] uppercase ${
+                                              isItemExpanded
+                                                ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8] hover:border-[#8FB887]'
+                                                : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                            }`}
+                                            title={
+                                              isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                            }
+                                            aria-label={
+                                              isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                            }
+                                          >
+                                            <span>
+                                              {isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                            </span>
+                                            {isItemExpanded ? (
+                                              <ChevronDown className="h-4 w-4 text-[#2E7D32]" />
+                                            ) : (
+                                              <ChevronUp className="h-4 w-4 text-[#3F6B37]" />
+                                            )}
+                                          </button>
                                         </div>
                                       </div>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
+
+                                      {/* Bloco MATERIAL do Item (derivado automático: unitPrice - Σ(serviço * quantidade), somente leitura) */}
+                                      {isItemExpanded && (
+                                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6]">
+                                          <div className="flex items-center gap-2">
+                                            <span className="w-2 h-2 rounded-full bg-[#64748B] shrink-0" />
+                                            <span className="font-bold text-[11px] uppercase tracking-wide text-[#334155]">
+                                              MATERIAL
+                                            </span>
+                                            <span className="text-[10px] text-[#64748B] uppercase">
+                                              (MATÉRIA-PRIMA AUTOMÁTICA: VALOR UNITÁRIO − SERVIÇOS;
+                                              0,00 SE SERVIÇOS ≥ UNITÁRIO)
+                                            </span>
+                                          </div>
+                                          {canViewValues && (
+                                            <div className="flex items-center gap-2 sm:w-56 justify-end">
+                                              <span className="text-xs font-semibold text-[#64748B]">
+                                                R$
+                                              </span>
+                                              <div
+                                                className="h-8 px-3 rounded-lg border border-[#DCE8D6] text-xs font-mono font-bold text-right bg-[#EDF4E9]/50 text-[#1E293B] flex items-center justify-end min-w-[130px] cursor-not-allowed select-none"
+                                                title="Campo de cálculo automático: valor unitário menos a soma de todos os serviços"
+                                              >
+                                                {derivedItemMat.toLocaleString('pt-BR', {
+                                                  minimumFractionDigits: 2,
+                                                  maximumFractionDigits: 2,
+                                                })}
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+
+                                      {/* Lista de Serviços do Item com Quantidade e Valor Unitário */}
+                                      {isItemExpanded && (
+                                        <div className="space-y-1.5 pl-1 sm:pl-2">
+                                          {itemServices.length === 0 ? (
+                                            <div className="py-1.5 px-2.5 rounded-lg bg-white border border-dashed border-[#CBD5E1] text-[11px] text-[#64748B] uppercase">
+                                              NENHUM TIPO DE SERVIÇO ASSOCIADO A ESTE ITEM. CLIQUE
+                                              NO ÍCONE DE TAG NA LINHA ACIMA PARA VINCULAR SERVIÇOS.
+                                            </div>
+                                          ) : (
+                                            itemServices.map((svcName) => {
+                                              const curVal =
+                                                Number(comp.serviceValues?.[svcName]) || 0
+                                              const curQty =
+                                                Number(comp.serviceQuantities?.[svcName]) > 0
+                                                  ? Number(comp.serviceQuantities?.[svcName])
+                                                  : 1
+
+                                              return (
+                                                <div
+                                                  key={svcName}
+                                                  className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors"
+                                                >
+                                                  <div className="flex items-center gap-2 min-w-0">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#64748B] shrink-0" />
+                                                    <span
+                                                      className="font-semibold text-xs text-[#334155] truncate uppercase"
+                                                      title={svcName}
+                                                    >
+                                                      {svcName}
+                                                    </span>
+                                                  </div>
+
+                                                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                                    {/* Quantidade do serviço (padrão 1, editável) */}
+                                                    <div className="flex items-center gap-1">
+                                                      <span className="text-[10px] font-semibold text-[#64748B] uppercase">
+                                                        QTD:
+                                                      </span>
+                                                      <Input
+                                                        type="number"
+                                                        min="1"
+                                                        step="1"
+                                                        value={curQty}
+                                                        onChange={(e) => {
+                                                          const q = parseInt(e.target.value, 10)
+                                                          handleUpdateItemServiceQuantity(
+                                                            index,
+                                                            svcName,
+                                                            isNaN(q) ? 1 : Math.max(1, q),
+                                                          )
+                                                        }}
+                                                        className="h-8 w-16 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-center bg-white focus:bg-white text-[#1E293B] uppercase"
+                                                        title="Quantidade de repetições deste serviço no item (padrão 1)"
+                                                      />
+                                                    </div>
+
+                                                    {/* Valor unitário do serviço */}
+                                                    {canViewValues && (
+                                                      <div className="flex items-center gap-1">
+                                                        <span className="text-[10px] font-semibold text-[#64748B] uppercase">
+                                                          VALOR:
+                                                        </span>
+                                                        <div className="flex items-center gap-1 sm:w-36">
+                                                          <span className="text-xs font-semibold text-[#64748B]">
+                                                            R$
+                                                          </span>
+                                                          <Input
+                                                            type="text"
+                                                            inputMode="decimal"
+                                                            placeholder="0,00"
+                                                            defaultValue={formatCurrencyValue(
+                                                              curVal,
+                                                            )}
+                                                            key={`svc-${index}-${svcName}`}
+                                                            onBlur={(e) => {
+                                                              const val = parseCurrencyInput(
+                                                                e.target.value,
+                                                              )
+                                                              handleUpdateItemService(
+                                                                index,
+                                                                svcName,
+                                                                val,
+                                                              )
+                                                              e.target.value =
+                                                                formatCurrencyValue(val)
+                                                            }}
+                                                            className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B] uppercase"
+                                                          />
+                                                        </div>
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              )
+                                            })
+                                          )}
+                                        </div>
+                                      )}
+
+                                      {/* Bloco TOTAL DO SERVIÇO (exibindo somatório dos serviços e material automático) */}
+                                      {isItemExpanded && canViewValues && (
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
+                                          <div className="flex items-center gap-2 text-[11px] text-[#475569] uppercase">
+                                            <span>
+                                              ITEM {formatZeroPad(index + 1, 2)} — SERVIÇOS:{' '}
+                                              <strong className="text-[#1E293B]">
+                                                {formatCurrencyBRL(itemSvcTotal)}
+                                              </strong>
+                                              {derivedItemMat > 0 && (
+                                                <span className="text-[#64748B]">
+                                                  {' '}
+                                                  (MATERIAL AUTOMÁTICO:{' '}
+                                                  <strong className="text-[#475569]">
+                                                    {formatCurrencyBRL(derivedItemMat)}
+                                                  </strong>
+                                                  )
+                                                </span>
+                                              )}
+                                            </span>
+                                          </div>
+                                          <div className="font-mono font-extrabold text-xs text-[#0F172A] uppercase">
+                                            TOTAL DO SERVIÇO:{' '}
+                                            <span className="font-black text-[#0F172A] text-sm">
+                                              {formatCurrencyBRL(itemTotalCalculated)}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
                             </React.Fragment>
                           )
                         })
