@@ -10,7 +10,8 @@ import {
   calculateDueDatePreviews,
   calculateDividedCashAmounts,
 } from './paymentMethods'
-import { matchesSearch } from '@/lib/formatters'
+import { matchesSearch, formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { recordFinanceHistory, getCurrentAuthUserName } from './financeHistory'
 export type FinanceType = 'receivable' | 'payable'
 export type FinanceStatus = 'aberto' | 'pago' | 'vencido'
 
@@ -277,6 +278,29 @@ export async function createFinanceEntry(
     await syncClientOverdueDebts(created.client)
   }
 
+  // Registra histórico de criação
+  try {
+    const typeLabel = created.type === 'payable' ? 'CONTA A PAGAR' : 'CONTA A RECEBER'
+    const detailParts: string[] = [
+      `TIPO: ${typeLabel}`,
+      `DESCRIÇÃO: ${created.description || ''}`,
+      `VALOR: ${formatCurrencyBRL(created.amount || 0)}`,
+      `VENCIMENTO: ${formatDate2Digits(created.due_date)}`,
+    ]
+    if (created.order_number) detailParts.push(`OS: ${created.order_number}`)
+    if (created.installment_number && created.total_installments) {
+      detailParts.push(`PARCELA: ${created.installment_number}/${created.total_installments}`)
+    }
+    await recordFinanceHistory({
+      entry_id: created.id,
+      usuario: payload.created_by_name || getCurrentAuthUserName(),
+      acao: 'CRIAÇÃO DO LANÇAMENTO',
+      detalhe: detailParts.join(' | '),
+    })
+  } catch (histErr) {
+    console.warn('Erro ao registrar histórico de criação financeira:', histErr)
+  }
+
   return {
     ...created,
     status: deriveFinanceStatus(created),
@@ -314,6 +338,14 @@ export async function updateFinanceEntry(
 
   if (payload.attachments_meta && typeof payload.attachments_meta !== 'string') {
     payload.attachments_meta = JSON.stringify(payload.attachments_meta)
+  }
+
+  // Carrega registro anterior para gerar diff no histórico
+  let oldEntry: FinanceEntryModel | null = null
+  try {
+    oldEntry = await pb.collection('finance_entries').getOne<FinanceEntryModel>(id)
+  } catch {
+    /* intentionally ignored */
   }
 
   let updated: FinanceEntryModel
@@ -358,6 +390,85 @@ export async function updateFinanceEntry(
     await syncClientOverdueDebts(updated.client)
   }
 
+  // Registra histórico de alteração comparando campos de/para
+  try {
+    if (oldEntry) {
+      const changes: string[] = []
+      if (payload.amount !== undefined && Number(oldEntry.amount) !== Number(payload.amount)) {
+        changes.push(
+          `VALOR: DE ${formatCurrencyBRL(oldEntry.amount)} PARA ${formatCurrencyBRL(payload.amount)}`,
+        )
+      }
+      if (
+        payload.description !== undefined &&
+        (oldEntry.description || '') !== (payload.description || '')
+      ) {
+        changes.push(
+          `DESCRIÇÃO: DE "${oldEntry.description || ''}" PARA "${payload.description || ''}"`,
+        )
+      }
+      const oldDue = oldEntry.due_date ? oldEntry.due_date.slice(0, 10) : ''
+      const newDue = payload.due_date ? String(payload.due_date).slice(0, 10) : ''
+      if (newDue && oldDue !== newDue) {
+        changes.push(
+          `VENCIMENTO: DE ${formatDate2Digits(oldDue)} PARA ${formatDate2Digits(newDue)}`,
+        )
+      }
+      const oldPaid = oldEntry.paid_at ? oldEntry.paid_at.slice(0, 10) : ''
+      const newPaid = payload.paid_at ? String(payload.paid_at).slice(0, 10) : ''
+      if (payload.paid_at !== undefined && oldPaid !== newPaid) {
+        if (newPaid) {
+          changes.push(`QUITAÇÃO: MARCADO COMO QUITADO EM ${formatDate2Digits(newPaid)}`)
+        } else {
+          changes.push(`QUITAÇÃO REVERTIDA: DATA DE PAGAMENTO REMOVIDA (STATUS VOLTOU PARA ABERTO)`)
+        }
+      }
+      if (
+        payload.category !== undefined &&
+        (oldEntry.category || '') !== (payload.category || '')
+      ) {
+        changes.push(`CATEGORIA: DE "${oldEntry.category || ''}" PARA "${payload.category || ''}"`)
+      }
+      if (
+        payload.provider_name !== undefined &&
+        (oldEntry.provider_name || '') !== (payload.provider_name || '')
+      ) {
+        changes.push(
+          `PRESTADOR/FORNECEDOR: DE "${oldEntry.provider_name || ''}" PARA "${payload.provider_name || ''}"`,
+        )
+      }
+      if (
+        payload.invoice_number !== undefined &&
+        (oldEntry.invoice_number || '') !== (payload.invoice_number || '')
+      ) {
+        changes.push(
+          `Nº DA NF: DE "${oldEntry.invoice_number || ''}" PARA "${payload.invoice_number || ''}"`,
+        )
+      }
+      if (newFiles && newFiles.length > 0) {
+        changes.push(`ANEXOS: ${newFiles.length} NOVO(S) ARQUIVO(S) ENVIADO(S)`)
+      }
+
+      const actionName =
+        payload.paid_at !== undefined && !payload.paid_at && oldPaid
+          ? 'REVERSÃO DE QUITAÇÃO'
+          : payload.paid_at && !oldPaid
+            ? 'QUITAÇÃO DE TÍTULO'
+            : 'EDIÇÃO DO LANÇAMENTO'
+
+      const detailText = changes.length > 0 ? changes.join(' | ') : 'DADOS ATUALIZADOS'
+
+      await recordFinanceHistory({
+        entry_id: id,
+        usuario: payload.updated_by_name || getCurrentAuthUserName(),
+        acao: actionName,
+        detalhe: detailText,
+      })
+    }
+  } catch (histErr) {
+    console.warn('Erro ao registrar histórico de atualização financeira:', histErr)
+  }
+
   return {
     ...updated,
     status: deriveFinanceStatus(updated),
@@ -366,7 +477,7 @@ export async function updateFinanceEntry(
 }
 
 /**
- * Marca como pago rapidamente.
+ * Marca como pago rapidamente e registra no histórico.
  */
 export async function markFinanceEntryAsPaid(
   id: string,
@@ -376,6 +487,17 @@ export async function markFinanceEntryAsPaid(
   return await updateFinanceEntry(id, {
     paid_at,
     status: 'pago',
+  })
+}
+
+/**
+ * Reverte a quitação de um lançamento (volta para status aberto/pendente, limpando paid_at)
+ * e registra no histórico com autoria do usuário logado.
+ */
+export async function revertFinanceEntryQuotation(id: string): Promise<FinanceEntryModel> {
+  return await updateFinanceEntry(id, {
+    paid_at: '',
+    status: 'aberto',
   })
 }
 

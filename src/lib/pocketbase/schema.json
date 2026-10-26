@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T18:40:47.521Z",
+  "generatedAt": "2026-10-26T21:56:49.437Z",
   "collections": [
     {
       "name": "users",
@@ -5930,6 +5930,59 @@
         "CREATE INDEX idx_crm_pv_tipo ON crm_pos_venda (tipo)",
         "CREATE INDEX idx_crm_pv_data ON crm_pos_venda (data_contato)"
       ]
+    },
+    {
+      "name": "finance_history",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "entry_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "finance_entries"
+        },
+        {
+          "name": "usuario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "acao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "detalhe",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_fin_hist_entry ON finance_history (entry_id, created DESC)"]
     }
   ]
 }

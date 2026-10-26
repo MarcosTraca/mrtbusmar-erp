@@ -31,6 +31,8 @@ import {
   MessageCircle,
   Mail,
   Send,
+  RotateCcw,
+  History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,6 +59,7 @@ import {
   updateFinanceEntry,
   deleteFinanceEntry,
   markFinanceEntryAsPaid,
+  revertFinanceEntryQuotation,
   getFinanceMetrics,
   getClientFinanceOverview,
   getFinanceAttachmentUrl,
@@ -100,6 +103,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 
 const PAYABLE_CATEGORIES: PayableCategory[] = [
   'Fornecedor',
@@ -178,6 +182,17 @@ export default function Financeiro() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<FinanceEntryModel | null>(null)
   const [saving, setSaving] = useState(false)
+  const [revertingQuotation, setRevertingQuotation] = useState(false)
+
+  // Lançamentos irmãos da mesma OS/faturamento (grade de parcelas)
+  const [relatedInstallmentEntries, setRelatedInstallmentEntries] = useState<FinanceEntryModel[]>(
+    [],
+  )
+  const [loadingRelatedInstallments, setLoadingRelatedInstallments] = useState(false)
+
+  // Histórico de alterações do lançamento em edição
+  const [entryHistoryList, setEntryHistoryList] = useState<FinanceHistoryModel[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
 
   // Campos do formulário
   const [formType, setFormType] = useState<FinanceType>('payable')
@@ -348,8 +363,62 @@ export default function Financeiro() {
     return serviceOrders.filter((so) => isOrderAuthorized(so))
   }, [serviceOrders])
 
+  const loadEntryHistory = async (entryId: string) => {
+    if (!entryId) {
+      setEntryHistoryList([])
+      return
+    }
+    setLoadingHistory(true)
+    try {
+      const records = await getFinanceHistory(entryId)
+      setEntryHistoryList(records)
+    } catch (err) {
+      console.warn('Erro ao carregar histórico do lançamento:', err)
+      setEntryHistoryList([])
+    } finally {
+      setLoadingHistory(false)
+    }
+  }
+
+  const loadRelatedInstallments = async (entry: FinanceEntryModel) => {
+    // Se a entrada tiver vínculo com OS ou order_number, busca todas as parcelas dessa OS
+    if (entry.service_order || entry.order_number) {
+      setLoadingRelatedInstallments(true)
+      try {
+        let filterParts: string[] = []
+        if (entry.service_order) {
+          filterParts.push(`service_order = '${entry.service_order}'`)
+        } else if (entry.order_number) {
+          filterParts.push(`order_number = '${entry.order_number}'`)
+        }
+        const filterStr = filterParts.join(' || ')
+        const list = await getFinanceEntries({
+          type: entry.type,
+          search: '',
+        })
+        const filtered = list.filter((e) => {
+          if (entry.service_order && e.service_order === entry.service_order) return true
+          if (entry.order_number && e.order_number === entry.order_number) return true
+          return false
+        })
+        if (filtered.length > 0) {
+          filtered.sort((a, b) => (a.installment_number || 1) - (b.installment_number || 1))
+          setRelatedInstallmentEntries(filtered)
+          return
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar parcelas vinculadas:', err)
+      } finally {
+        setLoadingRelatedInstallments(false)
+      }
+    }
+    setRelatedInstallmentEntries([])
+  }
+
   const openNewEntryModal = (initialType: FinanceType = 'payable') => {
     setEditingEntry(null)
+    setEntryHistoryList([])
+    setRelatedInstallmentEntries([])
     setFormType(initialType)
     setFormCategory('Fornecedor')
     setFormProviderName('')
@@ -397,6 +466,8 @@ export default function Financeiro() {
     setPendingFiles([])
     setExistingAttachments(entry.attachments || [])
     setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
+    loadEntryHistory(entry.id)
+    loadRelatedInstallments(entry)
     setModalOpen(true)
   }
 
@@ -569,9 +640,10 @@ export default function Financeiro() {
           existingAttachments,
         )
         toast({
-          title: 'Lançamento atualizado',
-          description: 'Registro financeiro salvo com sucesso.',
+          title: 'LANÇAMENTO ATUALIZADO',
+          description: 'REGISTRO FINANCEIRO SALVO COM SUCESSO.',
         })
+        await loadEntryHistory(editingEntry.id)
       } else {
         await createFinanceEntry(payload, filesToUpload.length > 0 ? filesToUpload : undefined)
         toast({
@@ -597,16 +669,46 @@ export default function Financeiro() {
     try {
       await markFinanceEntryAsPaid(entry.id)
       toast({
-        title: 'Título liquidado',
-        description: `Lançamento "${entry.description}" marcado como quitado.`,
+        title: 'TÍTULO LIQUIDADO',
+        description: `LANÇAMENTO "${entry.description.toUpperCase()}" MARCADO COMO QUITADO.`,
       })
       loadData()
     } catch (err: any) {
       toast({
-        title: 'Erro ao liquidar',
-        description: err?.message || 'Falha ao marcar título como pago.',
+        title: 'ERRO AO LIQUIDAR',
+        description: err?.message || 'FALHA AO MARCAR TÍTULO COMO PAGO.',
         variant: 'destructive',
       })
+    }
+  }
+
+  const handleRevertQuotation = async (entry: FinanceEntryModel) => {
+    const ok = window.confirm(
+      `DESEJA REALMENTE REVERTER A QUITAÇÃO DO LANÇAMENTO "${(entry.description || '').toUpperCase()}"?\n\nO STATUS VOLTARÁ PARA ABERTO/PENDENTE E A DATA DE PAGAMENTO SERÁ REMOVIDA.`,
+    )
+    if (!ok) return
+
+    setRevertingQuotation(true)
+    try {
+      const updated = await revertFinanceEntryQuotation(entry.id)
+      toast({
+        title: 'QUITAÇÃO REVERTIDA',
+        description: `O LANÇAMENTO "${(entry.description || '').toUpperCase()}" RETORNOU AO STATUS ABERTO.`,
+      })
+      setFormPaidAt('')
+      if (editingEntry && editingEntry.id === entry.id) {
+        setEditingEntry(updated)
+        await loadEntryHistory(entry.id)
+      }
+      loadData()
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO REVERTER QUITAÇÃO',
+        description: err?.message || 'FALHA AO REVERTER A QUITAÇÃO DO LANÇAMENTO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setRevertingQuotation(false)
     }
   }
 
@@ -1477,15 +1579,32 @@ export default function Financeiro() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="Marcar como Quitado"
+                              title="MARCAR COMO QUITADO"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleQuickMarkAsPaid(entry)
                               }}
-                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]"
+                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F] font-bold text-[11px]"
                             >
                               <Check className="h-3.5 w-3.5 mr-1" />
-                              Liquidar
+                              LIQUIDAR
+                            </Button>
+                          )}
+
+                          {isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="REVERTER QUITAÇÃO (VOLTAR PARA ABERTO)"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleRevertQuotation(entry)
+                              }}
+                              disabled={revertingQuotation}
+                              className="h-8 px-2 rounded-lg text-[#A66C06] dark:text-[#FFD54F] hover:bg-[#FFF8E6] dark:hover:bg-[#2C2415] font-bold text-[11px]"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                              REVERTER QUITAÇÃO
                             </Button>
                           )}
 
@@ -1809,12 +1928,28 @@ export default function Financeiro() {
                 </div>
               </div>
 
-              {/* Data de Pagamento & Forma de Pagamento */}
+              {/* Data de Pagamento & Forma de Pagamento + Botão Reverter Quitação */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Data de Pagamento (Quitação)
-                  </Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="font-semibold text-[#22301E] dark:text-white">
+                      DATA DE PAGAMENTO (QUITAÇÃO)
+                    </Label>
+                    {editingEntry && (formPaidAt || editingEntry.paid_at) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={revertingQuotation}
+                        onClick={() => handleRevertQuotation(editingEntry)}
+                        className="h-6 px-2 text-[10px] font-bold rounded-lg border-[#E57373] text-[#C62828] hover:bg-[#FFEBEE] dark:hover:bg-[#341B1B] flex items-center gap-1 shadow-2xs"
+                        title="REVERTER QUITAÇÃO E VOLTAR O STATUS PARA ABERTO"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        REVERTER QUITAÇÃO
+                      </Button>
+                    )}
+                  </div>
                   <Input
                     type="date"
                     value={formPaidAt}
@@ -1822,21 +1957,21 @@ export default function Financeiro() {
                     className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
                   />
                   <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                    Regra automática: com data de pagamento preenchida → Quitado; sem data → a
-                    Vencer / Vencido.
+                    REGRA AUTOMÁTICA: COM DATA DE PAGAMENTO PREENCHIDA → QUITADO; SEM DATA → A
+                    VENCER / VENCIDO.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label className="font-semibold text-[#22301E] dark:text-white">
-                    Forma de Pagamento
+                    FORMA DE PAGAMENTO
                   </Label>
                   <Select value={formPaymentMethodId} onValueChange={setFormPaymentMethodId}>
                     <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]">
-                      <SelectValue placeholder="Selecione..." />
+                      <SelectValue placeholder="SELECIONE..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                      <SelectItem value="">Não informada</SelectItem>
+                      <SelectItem value="">NÃO INFORMADA</SelectItem>
                       {paymentMethods.map((pm) => (
                         <SelectItem key={pm.id} value={pm.id}>
                           {formatPaymentMethodLabel(pm)}
@@ -1965,10 +2100,218 @@ export default function Financeiro() {
 
                     {existingAttachments.length === 0 && pendingFiles.length === 0 && (
                       <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2">
-                        Nenhum anexo inserido neste lançamento.
+                        NENHUM ANEXO INSERIDO NESTE LANÇAMENTO.
                       </p>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* ITEM 1 DO USUÁRIO: GRADE COM A DIVISÃO DAS PARCELAS NO EDITAR */}
+              {editingEntry && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+                    <div className="flex items-center gap-2">
+                      <Layers className="h-4 w-4 text-[#5B8C51]" />
+                      <Label className="font-bold text-xs text-[#22301E] dark:text-white uppercase tracking-wide">
+                        DIVISÃO DAS PARCELAS DO LANÇAMENTO
+                      </Label>
+                    </div>
+                    <span className="text-[10px] font-mono text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      {relatedInstallmentEntries.length > 1
+                        ? `${relatedInstallmentEntries.length} PARCELAS VINCULADAS`
+                        : editingEntry.total_installments && editingEntry.total_installments > 1
+                          ? `PARCELA ${editingEntry.installment_number || 1} DE ${editingEntry.total_installments}`
+                          : 'PARCELA ÚNICA (1/1)'}
+                    </span>
+                  </div>
+
+                  {loadingRelatedInstallments ? (
+                    <div className="flex items-center justify-center py-4 text-xs text-[#6E7A68] dark:text-[#9AAB96] gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      <span>CARREGANDO GRADE DE PARCELAS...</span>
+                    </div>
+                  ) : (
+                    (() => {
+                      // Se encontrou as parcelas irmãs vinculadas à OS/título, exibe a grade completa
+                      const rows =
+                        relatedInstallmentEntries.length > 0
+                          ? relatedInstallmentEntries
+                          : [editingEntry]
+
+                      const totalSum = rows.reduce(
+                        (acc, curr) => acc + (Number(curr.amount) || 0),
+                        0,
+                      )
+
+                      return (
+                        <div className="space-y-2">
+                          <div className="border border-[#DCE8D6] dark:border-[#2C3629] rounded-xl overflow-hidden bg-white dark:bg-[#1E251B] shadow-2xs">
+                            <table className="w-full text-left text-xs">
+                              <thead>
+                                <tr className="bg-[#EDF4E9]/70 dark:bg-[#20291D] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#4A5745] dark:text-[#9AAB96]">
+                                  <th className="py-2 px-3 font-bold uppercase text-[11px]">
+                                    PARCELA
+                                  </th>
+                                  <th className="py-2 px-3 font-bold uppercase text-[11px]">
+                                    VENCIMENTO
+                                  </th>
+                                  <th className="py-2 px-3 font-bold uppercase text-[11px] text-right">
+                                    VALOR R$
+                                  </th>
+                                  <th className="py-2 px-3 font-bold uppercase text-[11px] text-center">
+                                    STATUS
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#263122]">
+                                {rows.map((rowItem, idx) => {
+                                  const isCurrentRow = rowItem.id === editingEntry.id
+                                  const isRowPaid = Boolean(rowItem.paid_at)
+                                  const isRowOverdue =
+                                    !isRowPaid &&
+                                    rowItem.due_date &&
+                                    new Date(rowItem.due_date) <
+                                      new Date(new Date().setHours(0, 0, 0, 0))
+
+                                  const labelText =
+                                    rowItem.installment_number && rowItem.total_installments
+                                      ? `PARCELA ${formatZeroPad(rowItem.installment_number, 2)} / ${formatZeroPad(rowItem.total_installments, 2)}`
+                                      : rows.length > 1
+                                        ? `PARCELA ${formatZeroPad(idx + 1, 2)} / ${formatZeroPad(rows.length, 2)}`
+                                        : 'PARCELA ÚNICA (01/01)'
+
+                                  return (
+                                    <tr
+                                      key={rowItem.id || idx}
+                                      className={`transition-colors ${
+                                        isCurrentRow
+                                          ? 'bg-[#F2F8EE] dark:bg-[#253322] font-semibold'
+                                          : 'hover:bg-[#FAFCF9] dark:hover:bg-[#20291D]'
+                                      }`}
+                                    >
+                                      <td className="py-2 px-3 text-[#22301E] dark:text-[#E2ECE0]">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="font-mono text-[11px] font-bold">
+                                            {labelText}
+                                          </span>
+                                          {isCurrentRow && (
+                                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#5B8C51] text-white">
+                                              ATUAL
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="py-2 px-3 font-mono text-[11px] text-[#3B4736] dark:text-[#C5D5C1]">
+                                        {formatDate2Digits(rowItem.due_date)}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono text-[11px] font-bold text-[#22301E] dark:text-white">
+                                        {formatCurrencyBRL(rowItem.amount || 0)}
+                                      </td>
+                                      <td className="py-2 px-3 text-center">
+                                        {isRowPaid ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7]">
+                                            <Check className="h-2.5 w-2.5" /> QUITADO
+                                          </span>
+                                        ) : isRowOverdue ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2]">
+                                            <AlertTriangle className="h-2.5 w-2.5" /> VENCIDO
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D]">
+                                            <Clock className="h-2.5 w-2.5" /> A VENCER
+                                          </span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  )
+                                })}
+                              </tbody>
+                              <tfoot>
+                                <tr className="bg-[#F8FAF7] dark:bg-[#1E251B] border-t-2 border-[#DCE8D6] dark:border-[#2C3629] font-mono text-xs">
+                                  <td
+                                    colSpan={2}
+                                    className="py-2.5 px-3 font-bold text-[#22301E] dark:text-white uppercase"
+                                  >
+                                    TOTAL DO DESMEMBRAMENTO
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-bold text-[#2E7D32] dark:text-[#81C784]">
+                                    {formatCurrencyBRL(totalSum)}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center text-[10px] font-bold text-[#5B8C51]">
+                                    CONFERIDO
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        </div>
+                      )
+                    })()
+                  )}
+                </div>
+              )}
+
+              {/* ITEM 3 DO USUÁRIO: TÓPICO HISTÓRICO COM AUTORIA DO USUÁRIO LOGADO */}
+              {editingEntry && (
+                <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+                    <div className="flex items-center gap-2">
+                      <History className="h-4 w-4 text-[#5B8C51]" />
+                      <Label className="font-bold text-xs text-[#22301E] dark:text-white uppercase tracking-wide">
+                        HISTÓRICO DE ALTERAÇÕES & AUDITORIA
+                      </Label>
+                    </div>
+                    <span className="text-[10px] font-mono text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      AUTORIA REGISTRADA
+                    </span>
+                  </div>
+
+                  {loadingHistory ? (
+                    <div className="flex items-center justify-center py-4 text-xs text-[#6E7A68] dark:text-[#9AAB96] gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      <span>CARREGANDO HISTÓRICO...</span>
+                    </div>
+                  ) : entryHistoryList.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#1E251B] border border-dashed border-[#DCE8D6] dark:border-[#2C3629] text-center">
+                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase font-semibold">
+                        NENHUMA ALTERAÇÃO REGISTRADA AINDA PARA ESTE LANÇAMENTO.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                      {entryHistoryList.map((hist) => (
+                        <div
+                          key={hist.id}
+                          className="p-2.5 rounded-xl bg-white dark:bg-[#1E251B] border border-[#DCE8D6] dark:border-[#2C3629] text-xs space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-bold text-[11px] text-[#22301E] dark:text-white uppercase flex items-center gap-1.5">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#5B8C51] inline-block" />
+                              {hist.acao}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#6E7A68] dark:text-[#9AAB96]">
+                              {formatDateTime2Digits(hist.created)}
+                            </span>
+                          </div>
+                          {hist.detalhe && (
+                            <p className="text-[11px] text-[#4A5745] dark:text-[#B4C5B0] font-mono leading-relaxed bg-[#F8FAF7] dark:bg-[#161B14] p-1.5 rounded-lg border border-[#E3EDE0] dark:border-[#263122]">
+                              {hist.detalhe}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-between text-[10px] pt-0.5 text-[#6E7A68] dark:text-[#9AAB96]">
+                            <span className="flex items-center gap-1">
+                              <User className="h-3 w-3 text-[#5B8C51]" />
+                              RESPONSÁVEL:{' '}
+                              <strong className="text-[#22301E] dark:text-white">
+                                {hist.usuario}
+                              </strong>
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
