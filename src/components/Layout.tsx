@@ -66,6 +66,17 @@ import {
   resolveUserPermissions,
   type ResolvedPermissions,
 } from '@/services/menuPermissions'
+import { useDragReorder } from '@/hooks/useDragReorder'
+import { DragGripHandle } from '@/components/DragGripHandle'
+import { getUserPreference, setUserPreference } from '@/services/userPreferences'
+
+interface SidebarOrderPreference {
+  main?: string[]
+  financeiro?: string[]
+  sistema?: string[]
+}
+
+const SIDEBAR_ORDER_PREF_KEY = 'sidebar_order'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -153,8 +164,34 @@ export default function Layout() {
     return Boolean(mod.visible_in_sidebar)
   }
 
+  // Subitens da pasta Financeiro base
+  const rawFinanceiroSubItems = [
+    {
+      key: 'financeiro_contas',
+      name: 'Contas & Caixa',
+      path: '/financeiro',
+      icon: DollarSign,
+      end: true,
+      visible: isMenuVisible('financeiro'),
+    },
+    {
+      key: 'financeiro_analise_credito',
+      name: 'Análise de Crédito',
+      path: '/financeiro/analise-credito',
+      icon: CreditCard,
+      visible: isMenuVisible('analise_credito'),
+    },
+    {
+      key: 'financeiro_colaboradores',
+      name: 'Colaboradores & RH',
+      path: '/colaboradores',
+      icon: UserCheck,
+      visible: isMenuVisible('colaboradores'),
+    },
+  ].filter((item) => item.visible)
+
   // Itens principais (fora da pasta Sistema)
-  const mainNavItems = [
+  const rawMainNavItems = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
@@ -186,7 +223,7 @@ export default function Layout() {
 
   // Pasta Sistema (itens administrativos agrupados)
   // "Dizeres" movido para dentro da pasta Sistema, além de Grupos e Alterações do Sistema
-  const sistemaNavItems = [
+  const rawSistemaNavItems = [
     { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     {
@@ -231,6 +268,83 @@ export default function Layout() {
     },
     { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
   ].filter((item) => isMenuVisible(item.key))
+
+  // Ordem personalizada salva pelo usuário no backend
+  const [sidebarOrder, setSidebarOrder] = useState<SidebarOrderPreference>({})
+
+  // Carrega preferências salvas no login/abertura
+  useEffect(() => {
+    let active = true
+    getUserPreference<SidebarOrderPreference>(SIDEBAR_ORDER_PREF_KEY, {}).then((pref) => {
+      if (active && pref && typeof pref === 'object') {
+        setSidebarOrder(pref)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [user?.id])
+
+  // Helper para ordenar array com base na lista de chaves salvas
+  const applyCustomOrder = <T extends { key: string }>(items: T[], orderKeys?: string[]): T[] => {
+    if (!orderKeys || orderKeys.length === 0) return items
+    const map = new Map(items.map((it) => [it.key, it]))
+    const ordered: T[] = []
+    orderKeys.forEach((k) => {
+      const it = map.get(k)
+      if (it) {
+        ordered.push(it)
+        map.delete(k)
+      }
+    })
+    items.forEach((it) => {
+      if (map.has(it.key)) {
+        ordered.push(it)
+      }
+    })
+    return ordered
+  }
+
+  const mainNavItems = applyCustomOrder(rawMainNavItems, sidebarOrder.main)
+  const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
+  const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
+
+  // Hooks de DnD nativo para cada um dos 3 níveis
+  const { getItemProps: getMainItemProps } = useDragReorder({
+    getId: (item: (typeof rawMainNavItems)[number]) => item.key,
+    items: mainNavItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, main: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getFinanceiroItemProps } = useDragReorder({
+    getId: (item: (typeof rawFinanceiroSubItems)[number]) => item.key,
+    items: financeiroSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, financeiro: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getSistemaItemProps } = useDragReorder({
+    getId: (item: (typeof rawSistemaNavItems)[number]) => item.key,
+    items: sistemaNavItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, sistema: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
 
   // Título dinâmico da página atual
   const getPageTitle = () => {
@@ -547,15 +661,32 @@ export default function Layout() {
                 </div>
               )}
 
-              {/* Menus Principais */}
+              {/* Menus Principais com reordenação arrastável */}
               {mainNavItems.map((item) => {
                 const Icon = item.icon
+                const dndProps = getMainItemProps(item.key)
+                const isItemOver = dndProps['data-drag-over'] === 'true'
+                const itemDropPos = dndProps['data-drop-position']
+                const isItemDragging = dndProps['data-dragging'] === 'true'
+
+                // Estilo indicador visual de inserção acima ou abaixo
+                const dropIndicatorClass = isItemOver
+                  ? itemDropPos === 'before'
+                    ? 'border-t-2 border-[#5B8C51]'
+                    : 'border-b-2 border-[#5B8C51]'
+                  : ''
 
                 // Se o item for Financeiro, renderizamos como pasta expansível contendo Geral e Análise de Crédito
                 if (item.key === 'financeiro') {
                   const isFinanceiroActive = location.pathname.startsWith('/financeiro')
                   return (
-                    <div key="financeiro-group" className="space-y-1">
+                    <div
+                      key="financeiro-group"
+                      {...dndProps}
+                      className={`space-y-1 group transition-all ${dropIndicatorClass} ${
+                        isItemDragging ? 'opacity-40' : ''
+                      }`}
+                    >
                       {renderWithTooltip(
                         'Módulo Financeiro',
                         <div
@@ -578,8 +709,11 @@ export default function Layout() {
                           }}
                         >
                           <div
-                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-3'}`}
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                           >
+                            {isVisuallyExpanded && (
+                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                            )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>Financeiro</span>
                           </div>
@@ -604,69 +738,56 @@ export default function Layout() {
                         </div>,
                       )}
 
-                      {/* Subitens / Pasta Financeiro */}
+                      {/* Subitens / Pasta Financeiro com reordenação arrastável interna */}
                       {isVisuallyExpanded && financeiroFolderOpen && (
                         <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
-                          {isMenuVisible('financeiro') && (
-                            <NavLink
-                              to="/financeiro"
-                              end
-                              onClick={() => {
-                                setMobileMenuOpen(false)
-                                setFinanceiroFolderOpen(false)
-                              }}
-                              className={({ isActive }) =>
-                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                  isActive
-                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                                }`
-                              }
-                            >
-                              <DollarSign className="h-3.5 w-3.5 shrink-0" />
-                              <span>Contas & Caixa</span>
-                            </NavLink>
-                          )}
+                          {financeiroSubItems.map((subItem) => {
+                            const SubIcon = subItem.icon
+                            const subDndProps = getFinanceiroItemProps(subItem.key)
+                            const isSubOver = subDndProps['data-drag-over'] === 'true'
+                            const subDropPos = subDndProps['data-drop-position']
+                            const isSubDragging = subDndProps['data-dragging'] === 'true'
+                            const subDropClass = isSubOver
+                              ? subDropPos === 'before'
+                                ? 'border-t-2 border-[#5B8C51]'
+                                : 'border-b-2 border-[#5B8C51]'
+                              : ''
 
-                          {isMenuVisible('analise_credito') && (
-                            <NavLink
-                              to="/financeiro/analise-credito"
-                              onClick={() => {
-                                setMobileMenuOpen(false)
-                                setFinanceiroFolderOpen(false)
-                              }}
-                              className={({ isActive }) =>
-                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                  isActive
-                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                                }`
-                              }
-                            >
-                              <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                              <span>Análise de Crédito</span>
-                            </NavLink>
-                          )}
-
-                          {isMenuVisible('colaboradores') && (
-                            <NavLink
-                              to="/colaboradores"
-                              onClick={() => {
-                                setMobileMenuOpen(false)
-                                setFinanceiroFolderOpen(false)
-                              }}
-                              className={({ isActive }) =>
-                                `flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                  isActive
-                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                                }`
-                              }
-                            >
-                              <UserCheck className="h-3.5 w-3.5 shrink-0" />
-                              <span>Colaboradores & RH</span>
-                            </NavLink>
-                          )}
+                            return (
+                              <div
+                                key={subItem.key}
+                                {...subDndProps}
+                                className={`group/sub transition-all ${subDropClass} ${
+                                  isSubDragging ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <NavLink
+                                  to={subItem.path}
+                                  end={subItem.end}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false)
+                                    setFinanceiroFolderOpen(false)
+                                  }}
+                                  className={({ isActive }) =>
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                      isActive
+                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                    }`
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 truncate">
+                                    <DragGripHandle
+                                      className="opacity-0 group-hover/sub:opacity-80"
+                                      title="ARRASTAR PARA REORDENAR"
+                                    />
+                                    <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{subItem.name}</span>
+                                  </div>
+                                </NavLink>
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                     </div>
@@ -674,40 +795,50 @@ export default function Layout() {
                 }
 
                 const navLink = (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center ${
-                        !isVisuallyExpanded
-                          ? 'justify-center p-2.5 relative'
-                          : 'justify-between px-3.5 py-2'
-                      } rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                        isActive
-                          ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                          : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
-                      }`
-                    }
+                  <div
+                    key={item.key}
+                    {...dndProps}
+                    className={`group transition-all ${dropIndicatorClass} ${
+                      isItemDragging ? 'opacity-40' : ''
+                    }`}
                   >
-                    <div
-                      className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-3'}`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className={!isVisuallyExpanded ? 'hidden' : ''}>{item.name}</span>
-                    </div>
-                    {item.badge !== undefined && (
-                      <span
-                        className={`${
+                    <NavLink
+                      to={item.path}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center ${
                           !isVisuallyExpanded
-                            ? 'absolute -top-1 -right-1 px-1.5 py-0.2 min-w-4 text-[9px]'
-                            : 'px-2 py-0.5 text-[10px]'
-                        } rounded-full font-bold bg-[#C76A5A] text-white flex items-center justify-center`}
+                            ? 'justify-center p-2.5 relative'
+                            : 'justify-between px-3.5 py-2'
+                        } rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                          isActive
+                            ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                            : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                        }`
+                      }
+                    >
+                      <div
+                        className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                       >
-                        {item.badge}
-                      </span>
-                    )}
-                  </NavLink>
+                        {isVisuallyExpanded && (
+                          <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                        )}
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className={!isVisuallyExpanded ? 'hidden' : ''}>{item.name}</span>
+                      </div>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`${
+                            !isVisuallyExpanded
+                              ? 'absolute -top-1 -right-1 px-1.5 py-0.2 min-w-4 text-[9px]'
+                              : 'px-2 py-0.5 text-[10px]'
+                          } rounded-full font-bold bg-[#C76A5A] text-white flex items-center justify-center`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </NavLink>
+                  </div>
                 )
 
                 return renderWithTooltip(item.name, navLink)
@@ -751,25 +882,48 @@ export default function Layout() {
                     <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5">
                       {sistemaNavItems.map((item) => {
                         const Icon = item.icon
+                        const itemDndProps = getSistemaItemProps(item.key)
+                        const isOver = itemDndProps['data-drag-over'] === 'true'
+                        const dropPos = itemDndProps['data-drop-position']
+                        const isDragging = itemDndProps['data-dragging'] === 'true'
+                        const dropIndicator = isOver
+                          ? dropPos === 'before'
+                            ? 'border-t-2 border-[#5B8C51]'
+                            : 'border-b-2 border-[#5B8C51]'
+                          : ''
+
                         return (
-                          <NavLink
-                            key={item.path}
-                            to={item.path}
-                            onClick={() => {
-                              setMobileMenuOpen(false)
-                              setSistemaFolderOpen(false)
-                            }}
-                            className={({ isActive }) =>
-                              `flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                                isActive
-                                  ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                  : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
-                              }`
-                            }
+                          <div
+                            key={item.key}
+                            {...itemDndProps}
+                            className={`group/sis transition-all ${dropIndicator} ${
+                              isDragging ? 'opacity-40' : ''
+                            }`}
                           >
-                            <Icon className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">{item.name}</span>
-                          </NavLink>
+                            <NavLink
+                              to={item.path}
+                              onClick={() => {
+                                setMobileMenuOpen(false)
+                                setSistemaFolderOpen(false)
+                              }}
+                              className={({ isActive }) =>
+                                `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                  isActive
+                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                }`
+                              }
+                            >
+                              <div className="flex items-center gap-2 min-w-0 truncate">
+                                <DragGripHandle
+                                  className="opacity-0 group-hover/sis:opacity-80"
+                                  title="ARRASTAR PARA REORDENAR"
+                                />
+                                <Icon className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">{item.name}</span>
+                              </div>
+                            </NavLink>
+                          </div>
                         )
                       })}
                     </div>

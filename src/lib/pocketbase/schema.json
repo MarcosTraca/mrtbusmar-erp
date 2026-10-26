@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T00:17:24.082Z",
+  "generatedAt": "2026-10-26T00:21:17.727Z",
   "collections": [
     {
       "name": "users",
@@ -5201,6 +5201,53 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_ord_hist_order ON order_history (order_id, created DESC)"]
+    },
+    {
+      "name": "user_preferences",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "value",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_user_prefs_user_key ON user_preferences (user, key)"]
     }
   ]
 }
