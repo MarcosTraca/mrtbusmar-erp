@@ -96,6 +96,7 @@ export default function ProducaoDistribuicao() {
   const [selectedOrder, setSelectedOrder] = useState<ServiceOrderModel | null>(null)
   const [distributionModalOpen, setDistributionModalOpen] = useState(false)
   const [itemsAllocation, setItemsAllocation] = useState<EditableAllocationItem[]>([])
+  const [originalAllocations, setOriginalAllocations] = useState<ProductionAllocationModel[]>([])
   const [loadingAllocations, setLoadingAllocations] = useState(false)
   const [savingAllocations, setSavingAllocations] = useState(false)
 
@@ -284,6 +285,7 @@ export default function ProducaoDistribuicao() {
     try {
       const parsedItems = parseOrderItems(order.items)
       const existingAllocations = await getAllocationsByOrder(order.id)
+      setOriginalAllocations(existingAllocations)
 
       const matrizUnit = units.find((u) => u.tipo === 'MATRIZ') || units[0]
       const filialUnit = units.find((u) => u.tipo === 'FILIAL') || units[1] || matrizUnit
@@ -451,11 +453,23 @@ export default function ProducaoDistribuicao() {
     field: keyof EditableAllocationItem,
     value: any,
   ) => {
+    if (
+      isUserFilial &&
+      (field === 'exec_scope' || field === 'exec_unit' || field === 'delivery_unit')
+    ) {
+      toast({
+        title: 'ALTERAÇÃO RESTRITA À MATRIZ',
+        description: 'USUÁRIOS DA FILIAL NÃO PODEM ALTERAR DESTINOS OU UNIDADES DE ENTREGA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setItemsAllocation((prev) => {
       const next = [...prev]
       const current = { ...next[index], [field]: value }
 
-      // Se alterou o escopo executante do item, propaga para as tags do item como atalho
+      // Se alterou o escopo executante do item, propaga para as tags do item como atalho (somente matriz)
       if (field === 'exec_scope') {
         const matrizUnit = units.find((u) => u.tipo === 'MATRIZ')
         const filialUnit = units.find((u) => u.tipo === 'FILIAL')
@@ -472,7 +486,7 @@ export default function ProducaoDistribuicao() {
         current.tag_scopes = updatedTags
       }
 
-      // Se alterou a unidade de entrega do item (atalho), propaga para todas as tags do item
+      // Se alterou a unidade de entrega do item (atalho), propaga para todas as tags do item (somente matriz)
       if (field === 'delivery_unit') {
         const updatedDeliveries: TagDeliveryMap = { ...current.tag_deliveries }
         current.serviceTags.forEach((t) => {
@@ -481,11 +495,15 @@ export default function ProducaoDistribuicao() {
         current.tag_deliveries = updatedDeliveries
       }
 
-      // Se alterou o status do item (atalho), propaga para todas as tags do item
+      // Se alterou o status do item (atalho):
+      // Para matriz: propaga para todas as tags do item
+      // Para filial: propaga apenas para as tags destinadas à filial
       if (field === 'status') {
         const updatedStatuses: TagStatusMap = { ...current.tag_statuses }
         current.serviceTags.forEach((t) => {
-          updatedStatuses[t] = value
+          if (isUserMatriz || isTagFilialTarget(current, t)) {
+            updatedStatuses[t] = value
+          }
         })
         current.tag_statuses = updatedStatuses
       }
@@ -495,8 +513,17 @@ export default function ProducaoDistribuicao() {
     })
   }
 
-  // Atualização individual do destino de uma tag específica dentro de um item
+  // Atualização individual do destino de uma tag específica dentro de um item (somente MATRIZ)
   const handleUpdateTagScope = (itemIndex: number, tag: string, scope: ProductionExecScope) => {
+    if (isUserFilial) {
+      toast({
+        title: 'ALTERAÇÃO RESTRITA À MATRIZ',
+        description: 'O DESTINO DA TAG DE PRODUÇÃO SÓ PODE SER ALTERADO PELA MATRIZ.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setItemsAllocation((prev) => {
       const next = [...prev]
       const current = { ...next[itemIndex] }
@@ -506,10 +533,7 @@ export default function ProducaoDistribuicao() {
       }
       current.tag_scopes = updatedMap
 
-      // Se todas as tags forem FILIAL -> escopo geral vira FILIAL;
-      // se todas forem MATRIZ -> escopo geral vira MATRIZ;
-      // se forem mistas -> escopo geral vira AMBOS
-      // Se todas as tags forem FILIAL -> escopo geral vira FILIAL; caso contrário (todas MATRIZ ou mistas), permanece MATRIZ (unidade executante é apenas MATRIZ ou FILIAL)
+      // Se todas as tags forem FILIAL -> escopo geral vira FILIAL; caso contrário permanece MATRIZ
       const scopes = Object.values(updatedMap)
       const allFilial = scopes.length > 0 && scopes.every((s) => s === 'FILIAL')
       if (allFilial) {
@@ -533,6 +557,17 @@ export default function ProducaoDistribuicao() {
     tag: string,
     status: ProductionAllocationStatus,
   ) => {
+    // Se o usuário for da filial, ele só pode alterar status de tags destinadas à filial
+    const targetItem = itemsAllocation[itemIndex]
+    if (isUserFilial && targetItem && !isTagFilialTarget(targetItem, tag)) {
+      toast({
+        title: 'TAG PERTENCE À MATRIZ',
+        description: 'VOCÊ SÓ PODE ATUALIZAR O STATUS DE PRODUÇÃO DAS TAGS DESTINADAS À FILIAL.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setItemsAllocation((prev) => {
       const next = [...prev]
       const current = { ...next[itemIndex] }
@@ -563,8 +598,17 @@ export default function ProducaoDistribuicao() {
     })
   }
 
-  // Atualização individual da unidade de entrega de uma tag específica
+  // Atualização individual da unidade de entrega de uma tag específica (somente MATRIZ)
   const handleUpdateTagDelivery = (itemIndex: number, tag: string, deliveryUnitId: string) => {
+    if (isUserFilial) {
+      toast({
+        title: 'ALTERAÇÃO RESTRITA À MATRIZ',
+        description: 'A UNIDADE DE ENTREGA SÓ PODE SER ALTERADA PELA MATRIZ.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setItemsAllocation((prev) => {
       const next = [...prev]
       const current = { ...next[itemIndex] }
@@ -585,43 +629,143 @@ export default function ProducaoDistribuicao() {
     })
   }
 
+  const buildPayloadForItem = (it: EditableAllocationItem) => {
+    // Se o usuário for MATRIZ, tem permissão plena para gravar tudo
+    if (isUserMatriz) {
+      return {
+        id: it.id,
+        service_order_item_id: it.service_order_item_id,
+        service_type: it.service_type,
+        exec_scope: it.exec_scope,
+        exec_unit: it.exec_unit,
+        delivery_unit: it.delivery_unit,
+        status: it.status,
+        observacoes: it.observacoes,
+        responsavel: it.responsavel,
+        tag_scopes: it.tag_scopes,
+        tag_statuses: it.tag_statuses,
+        tag_deliveries: it.tag_deliveries,
+      }
+    }
+
+    // Se o usuário for FILIAL:
+    // NÃO pode alterar destino/unidade executante/unidade de entrega (preserva do banco original)
+    const original = originalAllocations.find(
+      (a) =>
+        (it.id && a.id === it.id) ||
+        (a.service_order_item_id && a.service_order_item_id === it.service_order_item_id) ||
+        (a.service_type && a.service_type.toUpperCase() === it.service_type.toUpperCase()),
+    )
+
+    // Preserva escopo, exec_unit, delivery_unit e tag_scopes/tag_deliveries originais definidos pela Matriz
+    const preservedScope = original ? original.exec_scope : it.exec_scope
+    const preservedExecUnit = original ? original.exec_unit : it.exec_unit
+    const preservedDeliveryUnit = original ? original.delivery_unit : it.delivery_unit
+
+    let preservedTagScopes: TagScopeMap = it.tag_scopes
+    if (original?.tag_scopes) {
+      if (typeof original.tag_scopes === 'object') {
+        preservedTagScopes = { ...original.tag_scopes }
+      } else if (typeof original.tag_scopes === 'string') {
+        try {
+          preservedTagScopes = JSON.parse(original.tag_scopes)
+        } catch {
+          preservedTagScopes = it.tag_scopes
+        }
+      }
+    }
+
+    let preservedTagDeliveries: TagDeliveryMap = it.tag_deliveries
+    if (original?.tag_deliveries) {
+      if (typeof original.tag_deliveries === 'object') {
+        preservedTagDeliveries = { ...original.tag_deliveries }
+      } else if (typeof original.tag_deliveries === 'string') {
+        try {
+          preservedTagDeliveries = JSON.parse(original.tag_deliveries)
+        } catch {
+          preservedTagDeliveries = it.tag_deliveries
+        }
+      }
+    }
+
+    // Para tag_statuses: a filial PODE atualizar o status das tags destinadas a ela
+    // Mas para tags que NÃO pertencem à filial, preserva o status original da matriz
+    let originalTagStatuses: TagStatusMap = {}
+    if (original?.tag_statuses) {
+      if (typeof original.tag_statuses === 'object') {
+        originalTagStatuses = { ...original.tag_statuses }
+      } else if (typeof original.tag_statuses === 'string') {
+        try {
+          originalTagStatuses = JSON.parse(original.tag_statuses)
+        } catch {
+          originalTagStatuses = {}
+        }
+      }
+    }
+
+    const mergedTagStatuses: TagStatusMap = { ...it.tag_statuses }
+    it.serviceTags.forEach((t) => {
+      if (!isTagFilialTarget(it, t) && originalTagStatuses[t]) {
+        // Preserva o status definido pela matriz
+        mergedTagStatuses[t] = originalTagStatuses[t]
+      }
+    })
+
+    return {
+      id: it.id,
+      service_order_item_id: it.service_order_item_id,
+      service_type: it.service_type,
+      exec_scope: preservedScope,
+      exec_unit: preservedExecUnit,
+      delivery_unit: preservedDeliveryUnit,
+      status: it.status,
+      observacoes: it.observacoes,
+      responsavel: it.responsavel,
+      tag_scopes: preservedTagScopes,
+      tag_statuses: mergedTagStatuses,
+      tag_deliveries: preservedTagDeliveries,
+    }
+  }
+
   const handleSaveBatch = async () => {
     if (!selectedOrder) return
 
     try {
       setSavingAllocations(true)
-      const saved = await saveAllocationsForOrder(
-        selectedOrder.id,
-        itemsAllocation.map((it) => ({
-          id: it.id,
-          service_order_item_id: it.service_order_item_id,
-          service_type: it.service_type,
-          exec_scope: it.exec_scope,
-          exec_unit: it.exec_unit,
-          delivery_unit: it.delivery_unit,
-          status: it.status,
-          observacoes: it.observacoes,
-          responsavel: it.responsavel,
-          tag_scopes: it.tag_scopes,
-          tag_statuses: it.tag_statuses,
-          tag_deliveries: it.tag_deliveries,
-        })),
-      )
+      // Se for usuário FILIAL, salva apenas os itens destinados à filial (ou todos com os destinos protegidos)
+      const itemsToSave = isUserFilial
+        ? itemsAllocation.filter((it) => shouldDisplayItem(it))
+        : itemsAllocation
 
+      const payloads = itemsToSave.map(buildPayloadForItem)
+
+      const saved = await saveAllocationsForOrder(selectedOrder.id, payloads)
+
+      // Atualiza IDs no estado local
       setItemsAllocation((prev) =>
-        prev.map((it, idx) => ({
-          ...it,
-          id: saved[idx]?.id || it.id,
-        })),
+        prev.map((it) => {
+          const matchSaved = saved.find(
+            (s) =>
+              (it.id && s.id === it.id) ||
+              (it.service_order_item_id && s.service_order_item_id === it.service_order_item_id),
+          )
+          return matchSaved ? { ...it, id: matchSaved.id } : it
+        }),
       )
 
       toast({
-        title: 'DISTRIBUIÇÃO SALVA PELA MATRIZ',
-        description: `ROTEIRIZAÇÃO DA OS ${formatOrderOfficialNumber(
-          selectedOrder.number,
-          selectedOrder.order_seq,
-          selectedOrder.order_year,
-        )} ATUALIZADA COM SUCESSO.`,
+        title: isUserFilial ? 'STATUS DE PRODUÇÃO ATUALIZADOS' : 'DISTRIBUIÇÃO SALVA PELA MATRIZ',
+        description: isUserFilial
+          ? `STATUS DAS TAGS DA FILIAL NA OS ${formatOrderOfficialNumber(
+              selectedOrder.number,
+              selectedOrder.order_seq,
+              selectedOrder.order_year,
+            )} ATUALIZADOS COM SUCESSO.`
+          : `ROTEIRIZAÇÃO DA OS ${formatOrderOfficialNumber(
+              selectedOrder.number,
+              selectedOrder.order_seq,
+              selectedOrder.order_year,
+            )} ATUALIZADA COM SUCESSO.`,
       })
 
       setDistributionModalOpen(false)
@@ -644,22 +788,8 @@ export default function ProducaoDistribuicao() {
 
     try {
       setSavingAllocations(true)
-      const saved = await saveAllocationsForOrder(selectedOrder.id, [
-        {
-          id: it.id,
-          service_order_item_id: it.service_order_item_id,
-          service_type: it.service_type,
-          exec_scope: it.exec_scope,
-          exec_unit: it.exec_unit,
-          delivery_unit: it.delivery_unit,
-          status: it.status,
-          observacoes: it.observacoes,
-          responsavel: it.responsavel,
-          tag_scopes: it.tag_scopes,
-          tag_statuses: it.tag_statuses,
-          tag_deliveries: it.tag_deliveries,
-        },
-      ])
+      const payload = buildPayloadForItem(it)
+      const saved = await saveAllocationsForOrder(selectedOrder.id, [payload])
 
       if (saved && saved[0]) {
         setItemsAllocation((prev) => {
@@ -671,7 +801,9 @@ export default function ProducaoDistribuicao() {
 
       toast({
         title: 'ITEM SALVO COM SUCESSO',
-        description: `DESTINOS, STATUS E UNIDADES DE ENTREGA DAS TAGS DO ITEM ${String(idx + 1).padStart(2, '0')} GRAVADOS COM SUCESSO.`,
+        description: isUserFilial
+          ? `STATUS DE PRODUÇÃO DAS TAGS DA FILIAL DO ITEM ${String(idx + 1).padStart(2, '0')} ATUALIZADOS COM SUCESSO.`
+          : `DESTINOS, STATUS E UNIDADES DE ENTREGA DAS TAGS DO ITEM ${String(idx + 1).padStart(2, '0')} GRAVADOS COM SUCESSO.`,
       })
       loadData()
     } catch (err: any) {
@@ -983,14 +1115,23 @@ export default function ProducaoDistribuicao() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <Badge className="bg-[#2D5A27] text-white font-bold uppercase text-[10px] px-2.5 py-0.5 shadow-2xs">
-                      DEFINIÇÃO PELA MATRIZ
+                    <Badge
+                      className={`font-bold uppercase text-[10px] px-2.5 py-0.5 shadow-2xs ${
+                        isUserFilial
+                          ? 'bg-[#B45309] text-white border border-[#92400E]'
+                          : 'bg-[#2D5A27] text-white border border-[#1E3E1A]'
+                      }`}
+                    >
+                      {isUserFilial ? 'VISÃO FILIAL — STATUS DE PRODUÇÃO' : 'DEFINIÇÃO PELA MATRIZ'}
                     </Badge>
                     <Badge
                       variant="outline"
                       className="border-[#8FB887] text-[#2D5A27] font-mono text-[10px] px-2 py-0.5 uppercase"
                     >
-                      {itemsAllocation.length} {itemsAllocation.length === 1 ? 'ITEM' : 'ITENS'}
+                      {itemsAllocation.filter((it) => shouldDisplayItem(it)).length}{' '}
+                      {itemsAllocation.filter((it) => shouldDisplayItem(it)).length === 1
+                        ? 'ITEM'
+                        : 'ITENS'}
                     </Badge>
                   </div>
                 </div>
@@ -998,11 +1139,12 @@ export default function ProducaoDistribuicao() {
                 {/* Subtítulo / Instrução */}
                 <DialogDescription className="text-xs text-[#2D5A27] bg-[#EDF4E9] border border-[#C5DEC0] rounded-lg px-3 py-1.5 mt-2 flex items-center justify-between gap-2 uppercase">
                   <span>
-                    DEFINA O DESTINO (MATRIZ / FILIAL / AMBOS) DE CADA SERVIÇO E ITEM DA OS. CADA
-                    LINHA PODE SER SALVA INDIVIDUALMENTE OU EM LOTE.
+                    {isUserFilial
+                      ? 'VISUALIZAÇÃO DE SERVIÇOS DESTINADOS À FILIAL. DESTINOS DEFINIDOS PELA MATRIZ FICAM BLOQUEADOS. ATUALIZE O STATUS DA PRODUÇÃO DAS SUAS TAGS.'
+                      : 'DEFINA O DESTINO (MATRIZ / FILIAL / AMBOS) DE CADA SERVIÇO E ITEM DA OS. CADA LINHA PODE SER SALVA INDIVIDUALMENTE OU EM LOTE.'}
                   </span>
                   <span className="text-[10px] text-[#556350] font-mono shrink-0 hidden md:inline">
-                    DISTRIBUIÇÃO MATRIZ
+                    {isUserFilial ? 'PRODUÇÃO FILIAL' : 'DISTRIBUIÇÃO MATRIZ'}
                   </span>
                 </DialogDescription>
               </div>
@@ -1045,6 +1187,11 @@ export default function ProducaoDistribuicao() {
                         </thead>
                         <tbody className="divide-y divide-[#EDF4E9]">
                           {itemsAllocation.map((item, idx) => {
+                            // Regra 2: Usuário da FILIAL vê apenas itens destinados à filial
+                            if (!shouldDisplayItem(item)) {
+                              return null
+                            }
+
                             return (
                               <tr
                                 key={item.service_order_item_id || idx}
@@ -1097,7 +1244,7 @@ export default function ProducaoDistribuicao() {
                                     {/* Campo OBSERVAÇÕES na parte inferior com área aumentada */}
                                     <div className="pt-1">
                                       <label className="text-[9px] font-bold text-[#6E7A68] uppercase block mb-0.5">
-                                        OBSERVAÇÕES:
+                                        OBSERVAÇÕES DA PRODUÇÃO:
                                       </label>
                                       <Textarea
                                         rows={3}
@@ -1135,44 +1282,68 @@ export default function ProducaoDistribuicao() {
                                       const isStatusPronta = tagStatus === 'PRONTA'
                                       const isStatusEntregue = tagStatus === 'ENTREGUE'
 
+                                      const tagIsFilialTarget = isTagFilialTarget(item, tag)
+
+                                      // Se usuário for FILIAL, destacamos visualmente a tag dele e indicamos as tags da matriz
                                       return (
                                         <div
                                           key={tag}
                                           className={`flex flex-col gap-1.5 p-2 rounded-lg border text-xs shadow-2xs transition-colors ${
-                                            isMatriz
-                                              ? 'bg-[#F4F9F2] border-[#8FB887]'
-                                              : isFilial
-                                                ? 'bg-[#FFFDF5] border-[#FDE68A]'
-                                                : 'bg-[#F4F8FF] border-[#BFDBFE]'
+                                            isUserFilial && tagIsFilialTarget
+                                              ? 'bg-[#FFFDF5] border-[#B45309] ring-1 ring-[#B45309]/30'
+                                              : isMatriz
+                                                ? 'bg-[#F4F9F2] border-[#8FB887]'
+                                                : isFilial
+                                                  ? 'bg-[#FFFDF5] border-[#FDE68A]'
+                                                  : 'bg-[#F4F8FF] border-[#BFDBFE]'
                                           }`}
                                         >
                                           {/* Nome da Tag com ícone, tipografia reduzida e quebra segura de texto para caber inteiro no balão */}
-                                          <div className="flex items-start gap-1.5 min-w-0 w-full">
-                                            <Tag className="h-3 w-3 shrink-0 mt-0.5 text-[#5B8C51]" />
-                                            <span
-                                              className="font-bold text-[10px] uppercase break-words leading-tight text-[#22301E] flex-1 min-w-0"
-                                              title={tag}
-                                            >
-                                              {tag}
-                                            </span>
+                                          <div className="flex items-start justify-between gap-1.5 min-w-0 w-full">
+                                            <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                                              <Tag className="h-3 w-3 shrink-0 mt-0.5 text-[#5B8C51]" />
+                                              <span
+                                                className="font-bold text-[10px] uppercase break-words leading-tight text-[#22301E] flex-1 min-w-0"
+                                                title={tag}
+                                              >
+                                                {tag}
+                                              </span>
+                                            </div>
+                                            {isUserFilial && (
+                                              <Badge
+                                                className={`text-[8px] font-bold uppercase px-1.5 py-0 h-4 shrink-0 ${
+                                                  tagIsFilialTarget
+                                                    ? 'bg-[#B45309] text-white border border-[#92400E]'
+                                                    : 'bg-gray-100 text-gray-600 border border-gray-300'
+                                                }`}
+                                              >
+                                                {tagIsFilialTarget ? 'SUA UNIDADE' : 'MATRIZ'}
+                                              </Badge>
+                                            )}
                                           </div>
 
                                           {/* Controles individuais da Tag: DESTINO, STATUS e ENTREGA padronizados em grade com mesma largura e rótulos alinhados */}
                                           <div className="space-y-1.5 pt-1.5 border-t border-black/5">
-                                            {/* 1. Destino do Serviço (Mantém MATRIZ / FILIAL / AMBOS conforme especificação) */}
+                                            {/* 1. Destino do Serviço (DESABILITADO PARA USUÁRIO DA FILIAL) */}
                                             <div className="grid grid-cols-[105px_1fr] items-center gap-2">
                                               <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 DESTINO:
                                               </span>
                                               <Select
                                                 value={tagScope}
+                                                disabled={isUserFilial}
                                                 onValueChange={(val: ProductionExecScope) =>
                                                   handleUpdateTagScope(idx, tag, val)
                                                 }
                                               >
                                                 <SelectTrigger
                                                   aria-label={`DESTINO DA TAG ${tag}`}
+                                                  disabled={isUserFilial}
                                                   className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border shadow-2xs ${
+                                                    isUserFilial
+                                                      ? 'opacity-80 cursor-not-allowed '
+                                                      : ''
+                                                  }${
                                                     isMatriz
                                                       ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
                                                       : isFilial
@@ -1205,20 +1376,26 @@ export default function ProducaoDistribuicao() {
                                               </Select>
                                             </div>
 
-                                            {/* 2. Status de Produção da Tag */}
+                                            {/* 2. Status de Produção da Tag (EDITÁVEL PARA TAGS DA FILIAL) */}
                                             <div className="grid grid-cols-[105px_1fr] items-center gap-2">
                                               <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 STATUS PRODUÇÃO:
                                               </span>
                                               <Select
                                                 value={tagStatus}
+                                                disabled={isUserFilial && !tagIsFilialTarget}
                                                 onValueChange={(val: ProductionAllocationStatus) =>
                                                   handleUpdateTagStatus(idx, tag, val)
                                                 }
                                               >
                                                 <SelectTrigger
                                                   aria-label={`STATUS DA TAG ${tag}`}
+                                                  disabled={isUserFilial && !tagIsFilialTarget}
                                                   className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border shadow-2xs ${
+                                                    isUserFilial && !tagIsFilialTarget
+                                                      ? 'opacity-80 cursor-not-allowed '
+                                                      : ''
+                                                  }${
                                                     isStatusPendente
                                                       ? 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A] hover:bg-[#FDE68A]'
                                                       : isStatusEmProducao
@@ -1261,20 +1438,26 @@ export default function ProducaoDistribuicao() {
                                               </Select>
                                             </div>
 
-                                            {/* 3. Unidade de Entrega da Tag */}
+                                            {/* 3. Unidade de Entrega da Tag (DESABILITADO PARA USUÁRIO DA FILIAL) */}
                                             <div className="grid grid-cols-[105px_1fr] items-center gap-2">
                                               <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 ENTREGA:
                                               </span>
                                               <Select
                                                 value={tagDelivery}
+                                                disabled={isUserFilial}
                                                 onValueChange={(val: string) =>
                                                   handleUpdateTagDelivery(idx, tag, val)
                                                 }
                                               >
                                                 <SelectTrigger
                                                   aria-label={`UNIDADE DE ENTREGA DA TAG ${tag}`}
-                                                  className="h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate"
+                                                  disabled={isUserFilial}
+                                                  className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate ${
+                                                    isUserFilial
+                                                      ? 'opacity-80 cursor-not-allowed bg-gray-50'
+                                                      : ''
+                                                  }`}
                                                 >
                                                   <SelectValue placeholder="SELECIONE..." />
                                                 </SelectTrigger>
@@ -1298,7 +1481,7 @@ export default function ProducaoDistribuicao() {
                                   </div>
                                 </td>
 
-                                {/* UNIDADE EXECUTANTE (somente MATRIZ ou FILIAL; sem opção AMBOS) */}
+                                {/* UNIDADE EXECUTANTE (DESABILITADO PARA USUÁRIO DA FILIAL) */}
                                 <td className="py-2 px-2.5 text-center">
                                   {(() => {
                                     const safeScope: 'MATRIZ' | 'FILIAL' =
@@ -1306,13 +1489,17 @@ export default function ProducaoDistribuicao() {
                                     return (
                                       <Select
                                         value={safeScope}
+                                        disabled={isUserFilial}
                                         onValueChange={(val: 'MATRIZ' | 'FILIAL') =>
                                           handleUpdateItemAllocation(idx, 'exec_scope', val)
                                         }
                                       >
                                         <SelectTrigger
                                           aria-label="UNIDADE EXECUTANTE"
+                                          disabled={isUserFilial}
                                           className={`h-7 text-[10px] font-bold uppercase rounded-md px-2 py-0 border w-full max-w-[130px] mx-auto shrink-0 shadow-2xs truncate ${
+                                            isUserFilial ? 'opacity-80 cursor-not-allowed ' : ''
+                                          }${
                                             safeScope === 'MATRIZ'
                                               ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
                                               : 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
@@ -1379,15 +1566,23 @@ export default function ProducaoDistribuicao() {
                                   </Select>
                                 </td>
 
-                                {/* UNIDADE DE ENTREGA (Posicionada DEPOIS de Status da Produção conforme item 3) */}
+                                {/* UNIDADE DE ENTREGA (DESABILITADO PARA USUÁRIO DA FILIAL) */}
                                 <td className="py-2 px-2.5 text-center">
                                   <Select
                                     value={item.delivery_unit || ''}
+                                    disabled={isUserFilial}
                                     onValueChange={(val) =>
                                       handleUpdateItemAllocation(idx, 'delivery_unit', val)
                                     }
                                   >
-                                    <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs">
+                                    <SelectTrigger
+                                      disabled={isUserFilial}
+                                      className={`h-8 rounded-lg border-[#DCE8D6] bg-white text-xs uppercase min-w-[135px] mx-auto shadow-2xs ${
+                                        isUserFilial
+                                          ? 'opacity-80 cursor-not-allowed bg-gray-50'
+                                          : ''
+                                      }`}
+                                    >
                                       <SelectValue placeholder="SELECIONE..." />
                                     </SelectTrigger>
                                     <SelectContent className="rounded-xl border-[#DCE8D6] z-50">
@@ -1539,7 +1734,11 @@ export default function ProducaoDistribuicao() {
                     className="h-8 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase flex items-center gap-1.5 px-4 shadow-2xs"
                   >
                     <Save className="h-3.5 w-3.5" />
-                    {savingAllocations ? 'SALVANDO...' : 'SALVAR TODOS (LOTE)'}
+                    {savingAllocations
+                      ? 'SALVANDO...'
+                      : isUserFilial
+                        ? 'SALVAR STATUS (LOTE)'
+                        : 'SALVAR TODOS (LOTE)'}
                   </Button>
                 </div>
               </div>
