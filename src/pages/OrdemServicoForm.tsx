@@ -2594,17 +2594,17 @@ export function OrdemServicoForm() {
               </Button>
             )}
 
-            {/* Duplicar OS (Topo) */}
-            {isEditing && canAdd && (
+            {/* Duplicar OS (Topo: apenas ícone sem texto) */}
+            {canAdd && (
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                disabled={duplicating || saving}
+                disabled={duplicating || saving || !isEditing}
                 onClick={handleDuplicateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
-                title="DUPLICAR OS"
-                aria-label="DUPLICAR OS"
+                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
+                title={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
+                aria-label={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
               >
                 {duplicating ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
@@ -5186,23 +5186,23 @@ export function OrdemServicoForm() {
               </div>
 
               <div className="flex items-center gap-2">
-                {/* Duplicar OS (Rodapé) */}
-                {isEditing && canAdd && (
+                {/* Duplicar OS (Rodapé: botão completo com texto em CAIXA ALTA) */}
+                {canAdd && (
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    disabled={duplicating || saving}
+                    disabled={duplicating || saving || !isEditing}
                     onClick={handleDuplicateOrder}
-                    className="h-10 w-10 p-0 rounded-2xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
-                    title="DUPLICAR OS"
-                    aria-label="DUPLICAR OS"
+                    className="h-10 px-4 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
+                    aria-label={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
                   >
                     {duplicating ? (
                       <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
                     ) : (
                       <Copy className="h-4 w-4 text-[#5B8C51]" />
                     )}
+                    <span>DUPLICAR OS</span>
                   </Button>
                 )}
 
