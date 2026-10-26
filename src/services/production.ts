@@ -303,3 +303,6 @@ export async function updateAllocationStatus(
 export async function deleteAllocation(id: string): Promise<boolean> {
   return await pb.collection('production_allocations').delete(id)
 }
+
+// Alias canônico para listagem geral de alocações (usado no Painel e relatórios)
+export const getProductionAllocations = getAllocations

@@ -238,6 +238,7 @@ export async function getCrmAtividades(options?: {
   clienteId?: string
   tipo?: CrmAtividadeTipo | ''
   concluida?: boolean
+  somentePendentes?: boolean
   search?: string
 }): Promise<CrmAtividadeModel[]> {
   const filters: string[] = []
@@ -251,7 +252,9 @@ export async function getCrmAtividades(options?: {
   if (options?.tipo) {
     filters.push(`tipo = '${options.tipo}'`)
   }
-  if (typeof options?.concluida === 'boolean') {
+  if (options?.somentePendentes) {
+    filters.push('concluida = false')
+  } else if (typeof options?.concluida === 'boolean') {
     filters.push(`concluida = ${options.concluida}`)
   }
 

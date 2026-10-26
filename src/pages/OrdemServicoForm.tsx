@@ -105,6 +105,7 @@ import {
   ProposalAttachmentCategory as OrderAttachmentCategory,
   ProposalAttachmentItem as OrderAttachmentItem,
   getServiceProposalById,
+  parseValueComposition,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
 import { QuickClientModal } from '@/components/QuickClientModal'

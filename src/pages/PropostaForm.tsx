@@ -106,6 +106,7 @@ import {
   syncProposalToLinkedOrder,
   uploadProposalAttachment,
   parseProposalInstallments,
+  parseValueComposition,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
