@@ -3327,11 +3327,36 @@ export function OrdemServicoForm() {
                                 </td>
 
                                 <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase">
-                                  {canViewValues
-                                    ? formatCurrencyBRL(
-                                        Number(item.total_price ?? item.subtotal) || 0,
-                                      )
-                                    : '---'}
+                                  <div className="flex items-center justify-end gap-2">
+                                    <span>
+                                      {canViewValues
+                                        ? formatCurrencyBRL(
+                                            Number(item.total_price ?? item.subtotal) || 0,
+                                          )
+                                        : '---'}
+                                    </span>
+                                    {/* Botão circular de recolhimento idêntico ao modelo da proposta comercial (sempre visível sem rolagem horizontal) */}
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="icon"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        toggleItemExpansion(index)
+                                      }}
+                                      className="h-8 w-8 rounded-full border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
+                                      title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                      aria-label={
+                                        isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                      }
+                                    >
+                                      {isItemExpanded ? (
+                                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                                      ) : (
+                                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                                      )}
+                                    </Button>
+                                  </div>
                                 </td>
 
                                 <td className="py-3 px-2 text-center align-middle w-36 min-w-[140px]">
