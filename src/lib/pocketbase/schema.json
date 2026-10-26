@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T16:35:11.827Z",
+  "generatedAt": "2026-10-26T17:02:38.062Z",
   "collections": [
     {
       "name": "users",
@@ -5648,7 +5648,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["PENDENTE", "EM PRODUÇÃO", "PRONTA", "ENTREGUE"]
+          "selectValues": ["PENDENTE", "EM PRODUÇÃO", "PRONTA", "ENTREGUE", "RETIRADO"]
         },
         {
           "name": "observacoes",

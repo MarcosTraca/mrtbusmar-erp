@@ -22,7 +22,12 @@ export interface ProductionUnitModel {
 }
 
 export type ProductionExecScope = 'MATRIZ' | 'FILIAL' | 'AMBOS'
-export type ProductionAllocationStatus = 'PENDENTE' | 'EM PRODUÇÃO' | 'PRONTA' | 'ENTREGUE'
+export type ProductionAllocationStatus =
+  | 'PENDENTE'
+  | 'EM PRODUÇÃO'
+  | 'PRONTA'
+  | 'ENTREGUE'
+  | 'RETIRADO'
 
 export type TagScopeMap = Record<string, ProductionExecScope>
 export type TagStatusMap = Record<string, ProductionAllocationStatus>
@@ -59,6 +64,23 @@ export const PRODUCTION_ALLOCATION_STATUSES: ProductionAllocationStatus[] = [
   'EM PRODUÇÃO',
   'PRONTA',
   'ENTREGUE',
+  'RETIRADO',
+]
+
+// Opções canônicas de status para a MATRIZ
+export const PRODUCTION_ALLOCATION_STATUSES_MATRIZ: ProductionAllocationStatus[] = [
+  'PENDENTE',
+  'EM PRODUÇÃO',
+  'PRONTA',
+  'ENTREGUE',
+]
+
+// Opções canônicas de status para a FILIAL (sai ENTREGUE, entra RETIRADO)
+export const PRODUCTION_ALLOCATION_STATUSES_FILIAL: ProductionAllocationStatus[] = [
+  'PENDENTE',
+  'EM PRODUÇÃO',
+  'PRONTA',
+  'RETIRADO',
 ]
 
 // Paleta de badges com tema orgânico e contraste nítido
@@ -76,6 +98,8 @@ export function getAllocationStatusBadgeStyle(status: ProductionAllocationStatus
       return { bg: 'bg-[#DCFCE7]', text: 'text-[#15803D]', border: 'border-[#86EFAC]' }
     case 'ENTREGUE':
       return { bg: 'bg-[#EBF3E8]', text: 'text-[#2D5A27]', border: 'border-[#B8D7B0]' }
+    case 'RETIRADO':
+      return { bg: 'bg-[#FEF3C7]', text: 'text-[#B45309]', border: 'border-[#FDE68A]' }
     default:
       return { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300' }
   }
@@ -269,6 +293,7 @@ export async function getAllocationsByOrder(orderId: string): Promise<Production
 export async function getAllocations(options?: {
   search?: string
   status?: ProductionAllocationStatus | ''
+  statusIn?: ProductionAllocationStatus[]
   execScope?: ProductionExecScope | ''
   orderId?: string
 }): Promise<ProductionAllocationModel[]> {
@@ -279,6 +304,10 @@ export async function getAllocations(options?: {
   }
   if (options?.status) {
     filters.push(`status = '${options.status}'`)
+  }
+  if (options?.statusIn && options.statusIn.length > 0) {
+    const statusConditions = options.statusIn.map((s) => `status = '${s}'`).join(' || ')
+    filters.push(`(${statusConditions})`)
   }
   if (options?.execScope) {
     filters.push(`exec_scope = '${options.execScope}'`)
