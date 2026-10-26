@@ -279,7 +279,9 @@ export default function ProducaoDistribuicao() {
                 (descDetails && a.service_type.toUpperCase() === descDetails.toUpperCase()))),
         )
 
-        const defaultScope: ProductionExecScope = existing ? existing.exec_scope : 'MATRIZ'
+        // UNIDADE EXECUTANTE deve ser exclusivamente MATRIZ ou FILIAL; fallback para MATRIZ se vier 'AMBOS' ou indefinido
+        const rawScope = existing ? existing.exec_scope : 'MATRIZ'
+        const defaultScope: ProductionExecScope = rawScope === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
 
         const defaultExecUnit = existing?.exec_unit
           ? existing.exec_unit
@@ -478,19 +480,17 @@ export default function ProducaoDistribuicao() {
       // Se todas as tags forem FILIAL -> escopo geral vira FILIAL;
       // se todas forem MATRIZ -> escopo geral vira MATRIZ;
       // se forem mistas -> escopo geral vira AMBOS
+      // Se todas as tags forem FILIAL -> escopo geral vira FILIAL; caso contrário (todas MATRIZ ou mistas), permanece MATRIZ (unidade executante é apenas MATRIZ ou FILIAL)
       const scopes = Object.values(updatedMap)
       const allFilial = scopes.length > 0 && scopes.every((s) => s === 'FILIAL')
-      const allMatriz = scopes.length > 0 && scopes.every((s) => s === 'MATRIZ')
       if (allFilial) {
         current.exec_scope = 'FILIAL'
         const fU = units.find((u) => u.tipo === 'FILIAL')
         if (fU) current.exec_unit = fU.id
-      } else if (allMatriz) {
+      } else {
         current.exec_scope = 'MATRIZ'
         const mU = units.find((u) => u.tipo === 'MATRIZ')
         if (mU) current.exec_unit = mU.id
-      } else {
-        current.exec_scope = 'AMBOS'
       }
 
       next[itemIndex] = current
@@ -871,11 +871,11 @@ export default function ProducaoDistribuicao() {
         )}
       </div>
 
-      {/* MODAL DE DISTRIBUIÇÃO — TABELA LARGA EXPANDIDA (ESTRUTURA COMPACTA COM TAGS DE SERVIÇO EM BLOCO) */}
+      {/* MODAL DE DISTRIBUIÇÃO — CAIXA AUTO-AJUSTÁVEL AO CONTEÚDO E LARGURA DISPONÍVEL (SEM LARGURA FIXA QUE ESTOURA NEM ESPAÇO MORTO) */}
       <Dialog open={distributionModalOpen} onOpenChange={setDistributionModalOpen}>
-        <DialogContent className="w-[98vw] max-w-6xl lg:max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none">
+        <DialogContent className="w-[98vw] max-w-[96vw] xl:max-w-7xl max-h-[92vh] rounded-2xl border-[#DCE8D6] p-0 flex flex-col bg-[#FBFDFB] shadow-2xl overflow-hidden focus:outline-none my-auto">
           {selectedOrder && (
-            <div className="flex flex-col h-full overflow-hidden">
+            <div className="flex flex-col max-h-[92vh] overflow-hidden">
               {/* Cabeçalho Compacto do Modal com padding à direita para não sobrepor o botão X nativo */}
               <div className="px-4 py-2.5 sm:px-5 sm:py-2.5 pr-14 border-b border-[#DCE8D6] bg-white shrink-0">
                 <div className="flex items-center justify-between gap-3">
@@ -1072,11 +1072,11 @@ export default function ProducaoDistribuicao() {
                                             </span>
                                           </div>
 
-                                          {/* Controles individuais da Tag: DESTINO, STATUS e ENTREGA */}
-                                          <div className="space-y-1 pt-1 border-t border-black/5">
-                                            {/* 1. Destino do Serviço */}
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                          {/* Controles individuais da Tag: DESTINO, STATUS e ENTREGA padronizados em grade com mesma largura e rótulos alinhados */}
+                                          <div className="space-y-1.5 pt-1.5 border-t border-black/5">
+                                            {/* 1. Destino do Serviço (Mantém MATRIZ / FILIAL / AMBOS conforme especificação) */}
+                                            <div className="grid grid-cols-[105px_1fr] items-center gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 DESTINO:
                                               </span>
                                               <Select
@@ -1087,7 +1087,7 @@ export default function ProducaoDistribuicao() {
                                               >
                                                 <SelectTrigger
                                                   aria-label={`DESTINO DA TAG ${tag}`}
-                                                  className={`h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[85px] max-w-[150px] shrink-0 shadow-2xs ${
+                                                  className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border shadow-2xs ${
                                                     isMatriz
                                                       ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
                                                       : isFilial
@@ -1121,8 +1121,8 @@ export default function ProducaoDistribuicao() {
                                             </div>
 
                                             {/* 2. Status de Produção da Tag */}
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                            <div className="grid grid-cols-[105px_1fr] items-center gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 STATUS PRODUÇÃO:
                                               </span>
                                               <Select
@@ -1133,7 +1133,7 @@ export default function ProducaoDistribuicao() {
                                               >
                                                 <SelectTrigger
                                                   aria-label={`STATUS DA TAG ${tag}`}
-                                                  className={`h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[105px] max-w-[160px] shrink-0 shadow-2xs ${
+                                                  className={`h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border shadow-2xs ${
                                                     isStatusPendente
                                                       ? 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A] hover:bg-[#FDE68A]'
                                                       : isStatusEmProducao
@@ -1177,8 +1177,8 @@ export default function ProducaoDistribuicao() {
                                             </div>
 
                                             {/* 3. Unidade de Entrega da Tag */}
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] shrink-0">
+                                            <div className="grid grid-cols-[105px_1fr] items-center gap-2">
+                                              <span className="text-[9px] font-bold uppercase text-[#6E7A68] truncate">
                                                 ENTREGA:
                                               </span>
                                               <Select
@@ -1189,7 +1189,7 @@ export default function ProducaoDistribuicao() {
                                               >
                                                 <SelectTrigger
                                                   aria-label={`UNIDADE DE ENTREGA DA TAG ${tag}`}
-                                                  className="h-6 text-[9px] font-bold uppercase rounded px-2 py-0 border min-w-[105px] max-w-[160px] bg-white text-[#22301E] border-[#DCE8D6] shrink-0 shadow-2xs truncate"
+                                                  className="h-7 w-full text-[9px] font-bold uppercase rounded-md px-2 py-0 border bg-white text-[#22301E] border-[#DCE8D6] shadow-2xs truncate"
                                                 >
                                                   <SelectValue placeholder="SELECIONE..." />
                                                 </SelectTrigger>
@@ -1213,47 +1213,45 @@ export default function ProducaoDistribuicao() {
                                   </div>
                                 </td>
 
-                                {/* UNIDADE EXECUTANTE (com seletor compacto sem estourar a coluna) */}
+                                {/* UNIDADE EXECUTANTE (somente MATRIZ ou FILIAL; sem opção AMBOS) */}
                                 <td className="py-2 px-2.5 text-center">
-                                  <Select
-                                    value={item.exec_scope}
-                                    onValueChange={(val: ProductionExecScope) =>
-                                      handleUpdateItemAllocation(idx, 'exec_scope', val)
-                                    }
-                                  >
-                                    <SelectTrigger
-                                      aria-label="UNIDADE EXECUTANTE"
-                                      className={`h-7 text-[10px] font-bold uppercase rounded-md px-2 py-0 border w-full max-w-[130px] mx-auto shrink-0 shadow-2xs truncate ${
-                                        item.exec_scope === 'MATRIZ'
-                                          ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
-                                          : item.exec_scope === 'FILIAL'
-                                            ? 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
-                                            : 'bg-[#1D4ED8] text-white border-[#1D4ED8] hover:bg-[#1e40af]'
-                                      }`}
-                                    >
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[135px] z-50">
-                                      <SelectItem
-                                        value="MATRIZ"
-                                        className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                  {(() => {
+                                    const safeScope: 'MATRIZ' | 'FILIAL' =
+                                      item.exec_scope === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+                                    return (
+                                      <Select
+                                        value={safeScope}
+                                        onValueChange={(val: 'MATRIZ' | 'FILIAL') =>
+                                          handleUpdateItemAllocation(idx, 'exec_scope', val)
+                                        }
                                       >
-                                        ● MATRIZ
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="FILIAL"
-                                        className="text-xs uppercase font-bold text-[#B45309] py-1.5"
-                                      >
-                                        ● FILIAL
-                                      </SelectItem>
-                                      <SelectItem
-                                        value="AMBOS"
-                                        className="text-xs uppercase font-bold text-[#1D4ED8] py-1.5"
-                                      >
-                                        ● AMBOS
-                                      </SelectItem>
-                                    </SelectContent>
-                                  </Select>
+                                        <SelectTrigger
+                                          aria-label="UNIDADE EXECUTANTE"
+                                          className={`h-7 text-[10px] font-bold uppercase rounded-md px-2 py-0 border w-full max-w-[130px] mx-auto shrink-0 shadow-2xs truncate ${
+                                            safeScope === 'MATRIZ'
+                                              ? 'bg-[#2D5A27] text-white border-[#2D5A27] hover:bg-[#23471f]'
+                                              : 'bg-[#B45309] text-white border-[#B45309] hover:bg-[#92400e]'
+                                          }`}
+                                        >
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent className="rounded-xl border-[#DCE8D6] min-w-[135px] z-50">
+                                          <SelectItem
+                                            value="MATRIZ"
+                                            className="text-xs uppercase font-bold text-[#2D5A27] py-1.5"
+                                          >
+                                            ● MATRIZ
+                                          </SelectItem>
+                                          <SelectItem
+                                            value="FILIAL"
+                                            className="text-xs uppercase font-bold text-[#B45309] py-1.5"
+                                          >
+                                            ● FILIAL
+                                          </SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    )
+                                  })()}
                                 </td>
 
                                 {/* STATUS DA PRODUÇÃO (Posicionado ANTES da Unidade de Entrega conforme item 3) */}
