@@ -130,13 +130,13 @@ import { getOrderHistory, recordOrderHistory, OrderHistoryModel } from '@/servic
 
 // Padrão de status da Ordem de Serviço
 const SERVICE_ORDER_STATUSES = [
-  { value: 'aberta', label: 'Aberta' },
-  { value: 'em_producao', label: 'Em Produção' },
-  { value: 'aguardando_material', label: 'Aguardando Material' },
-  { value: 'pausada', label: 'Pausada' },
-  { value: 'pronta', label: 'Pronta / Finalizada' },
-  { value: 'entregue', label: 'Entregue' },
-  { value: 'cancelada', label: 'Cancelada' },
+  { value: 'Enviado a Produção', label: 'ENVIADO A PRODUÇÃO' },
+  { value: 'em_producao', label: 'EM PRODUÇÃO' },
+  { value: 'aguardando_material', label: 'AGUARDANDO MATERIAL' },
+  { value: 'pausada', label: 'PAUSADA' },
+  { value: 'pronta', label: 'PRONTA / FINALIZADA' },
+  { value: 'entregue', label: 'ENTREGUE' },
+  { value: 'cancelada', label: 'CANCELADA' },
 ]
 
 // Estilos dos seletores de status na Seção 1 (cores sólidas diretamente no SelectTrigger)
@@ -145,6 +145,9 @@ function getProductionStatusSelectTriggerClass(status?: string): string {
   const base =
     'h-10 rounded-xl text-xs font-bold uppercase shadow-sm border-none [&>svg]:text-white text-white'
   switch (s) {
+    case 'enviado a produção':
+    case 'enviado a producao':
+    case 'enviado_a_producao':
     case 'aberta':
       return `${base} bg-[#1D4ED8] hover:bg-[#1E40AF]`
     case 'em_producao':

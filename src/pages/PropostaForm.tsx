@@ -2008,6 +2008,67 @@ export default function PropostaForm() {
     })
   }
 
+  // Inserção manual de nova parcela na Seção 4 (Condição de Pagamento)
+  const handleInsertInstallment = () => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      let nextDueDateStr = ''
+      if (prev.length > 0) {
+        const lastDueDate = prev[prev.length - 1].dueDate || prev[prev.length - 1].vencimento
+        if (lastDueDate) {
+          const d = new Date(lastDueDate)
+          if (!isNaN(d.getTime())) {
+            d.setDate(d.getDate() + 30)
+            nextDueDateStr = d.toISOString().split('T')[0]
+          }
+        }
+      }
+      if (!nextDueDateStr) {
+        const base = issueDate ? new Date(issueDate) : new Date()
+        base.setDate(base.getDate() + 30)
+        nextDueDateStr = base.toISOString().split('T')[0]
+      }
+
+      const currentSum = prev.reduce((acc, inst) => acc + (Number(inst.amount) || 0), 0)
+      const remainingAmount = Math.max(0, Math.round((totalAmount - currentSum) * 100) / 100)
+      const nextNum = prev.length + 1
+
+      return [
+        ...prev,
+        {
+          number: nextNum,
+          label: formatInstallmentLabel(prev.length, nextNum),
+          discount: 0,
+          amount: remainingAmount,
+          dueDate: nextDueDateStr,
+          vencimento: nextDueDateStr,
+          status: 'Pendente',
+          receipt_type: 'parcelado',
+          receipt_amount: remainingAmount,
+        },
+      ]
+    })
+  }
+
+  // Remoção de parcela manual com reordenação sequencial
+  const handleRemoveInstallment = (index: number) => {
+    isInstallmentsManuallyEditedRef.current = true
+    setInstallments((prev) => {
+      const filtered = prev.filter((_, i) => i !== index)
+      const count = filtered.length
+      return filtered.map((inst, idx) => ({
+        ...inst,
+        number: idx + 1,
+        label: count === 1 ? 'Parcela única' : formatInstallmentLabel(idx, count),
+      }))
+    })
+    setRawInstallmentInputs((prev) => {
+      const copy = { ...prev }
+      delete copy[index]
+      return copy
+    })
+  }
+
   // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total
   const handleResetInstallmentsToDefault = () => {
     isInstallmentsManuallyEditedRef.current = false
@@ -6153,6 +6214,22 @@ export default function PropostaForm() {
                                 <th className="py-2.5 px-4 font-semibold text-center uppercase">
                                   STATUS
                                 </th>
+                                <th className="py-2.5 px-4 font-semibold text-center uppercase w-24">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <span>AÇÕES</span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      onClick={handleInsertInstallment}
+                                      className="h-6 w-6 p-0 text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#E3EDE0] rounded-md transition-colors"
+                                      title="INSERIR PARCELA"
+                                      aria-label="INSERIR PARCELA"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[#F0F5EE]">
@@ -6255,6 +6332,24 @@ export default function PropostaForm() {
                                         {(inst.status || 'Pendente').toUpperCase()}
                                       </button>
                                     </td>
+                                    <td className="py-2 px-4 text-center">
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleRemoveInstallment(idx)}
+                                        disabled={installments.length <= 1}
+                                        className="h-7 w-7 p-0 text-[#6E7A68] hover:text-[#C76A5A] hover:bg-[#FDF2F0] rounded-md transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                                        title={
+                                          installments.length <= 1
+                                            ? 'MÍNIMO DE 1 PARCELA'
+                                            : 'EXCLUIR PARCELA'
+                                        }
+                                        aria-label="EXCLUIR PARCELA"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </td>
                                   </tr>
                                 )
                               })}
@@ -6295,6 +6390,7 @@ export default function PropostaForm() {
                                     {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
                                   </span>
                                 </td>
+                                <td className="py-3 px-4"></td>
                               </tr>
                             </tfoot>
                           </table>

@@ -4,6 +4,7 @@ import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 
 export type ServiceOrderStatus =
+  | 'Enviado a Produção'
   | 'aberta'
   | 'em producao'
   | 'em_producao'

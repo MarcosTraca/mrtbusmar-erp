@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-26T00:21:17.727Z",
+  "generatedAt": "2026-10-26T00:35:24.574Z",
   "collections": [
     {
       "name": "users",
@@ -1347,7 +1347,16 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["aberta", "em producao", "pronta", "entregue", "cancelada"]
+          "selectValues": [
+            "aberta",
+            "em producao",
+            "pronta",
+            "entregue",
+            "cancelada",
+            "Enviado a Produção",
+            "enviado_a_producao",
+            "enviado a producao"
+          ]
         },
         {
           "name": "items",
