@@ -46,6 +46,9 @@ import Grupos from '@/pages/Grupos'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
+import CrmLeads from '@/pages/CrmLeads'
+import CrmLeadsForm from '@/pages/CrmLeadsForm'
+import CrmAtividades from '@/pages/CrmAtividades'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
@@ -105,9 +108,15 @@ function AppRoutes() {
             }
           >
             <Route path="/painel" element={<Painel />} />
+            {/* CRM - Leads & Atividades */}
+            <Route path="/crm" element={<Navigate to="/crm/leads" replace />} />
+            <Route path="/crm/leads" element={<CrmLeads />} />
+            <Route path="/crm/leads/novo" element={<CrmLeadsForm />} />
+            <Route path="/crm/leads/:id" element={<CrmLeadsForm />} />
+            <Route path="/crm/atividades" element={<CrmAtividades />} />
             <Route path="/clientes" element={<Clientes />} />
             <Route path="/clientes/novo" element={<ClienteForm />} />
-            <Route path="/clientes/:id" element={<ClienteForm />} />
+            <Route path="/clientes/:id" element={<ClienteForm />} />{' '}
             <Route path="/colaboradores" element={<Vendedores />} />
             <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
             <Route path="/departamentos" element={<Departamentos />} />

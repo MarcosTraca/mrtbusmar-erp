@@ -49,6 +49,9 @@ import {
   Printer,
   Timer,
   KeyRound,
+  UserCheck2,
+  CalendarCheck2,
+  Target,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -72,6 +75,7 @@ import { getUserPreference, setUserPreference } from '@/services/userPreferences
 
 interface SidebarOrderPreference {
   main?: string[]
+  crm?: string[]
   financeiro?: string[]
   sistema?: string[]
 }
@@ -84,6 +88,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [crmFolderOpen, setCrmFolderOpen] = useState(false)
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
@@ -164,6 +169,24 @@ export default function Layout() {
     return Boolean(mod.visible_in_sidebar)
   }
 
+  // Subitens da pasta CRM (Leads e Atividades)
+  const rawCrmSubItems = [
+    {
+      key: 'crm_leads',
+      name: 'LEADS',
+      path: '/crm/leads',
+      icon: UserCheck2,
+      visible: isMenuVisible('crm'),
+    },
+    {
+      key: 'crm_atividades',
+      name: 'ATIVIDADES',
+      path: '/crm/atividades',
+      icon: CalendarCheck2,
+      visible: isMenuVisible('crm'),
+    },
+  ].filter((item) => item.visible)
+
   // Subitens da pasta Financeiro base
   const rawFinanceiroSubItems = [
     {
@@ -193,6 +216,13 @@ export default function Layout() {
   // Itens principais (fora da pasta Sistema)
   const rawMainNavItems = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
+    {
+      key: 'crm',
+      name: 'CRM',
+      path: '/crm/leads',
+      icon: Target,
+      visible: isMenuVisible('crm'),
+    },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
       key: 'financeiro',
@@ -306,16 +336,29 @@ export default function Layout() {
   }
 
   const mainNavItems = applyCustomOrder(rawMainNavItems, sidebarOrder.main)
+  const crmSubItems = applyCustomOrder(rawCrmSubItems, sidebarOrder.crm)
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
 
-  // Hooks de DnD nativo para cada um dos 3 níveis
+  // Hooks de DnD nativo para cada nível de pastas e subitens
   const { getItemProps: getMainItemProps } = useDragReorder({
     getId: (item: (typeof rawMainNavItems)[number]) => item.key,
     items: mainNavItems,
     onReorder: (_newItems, newOrderIds) => {
       setSidebarOrder((prev) => {
         const next = { ...prev, main: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
+  const { getItemProps: getCrmItemProps } = useDragReorder({
+    getId: (item: (typeof rawCrmSubItems)[number]) => item.key,
+    items: crmSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, crm: newOrderIds }
         setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
         return next
       })
@@ -350,6 +393,11 @@ export default function Layout() {
   const getPageTitle = () => {
     const path = location.pathname
     if (path.startsWith('/painel')) return 'Painel Geral'
+    if (path.startsWith('/crm/leads/novo')) return 'NOVO LEAD — CRM'
+    if (path.startsWith('/crm/leads/')) return 'FICHA DO LEAD — CRM'
+    if (path.startsWith('/crm/leads')) return 'LEADS COMERCIAIS — CRM'
+    if (path.startsWith('/crm/atividades')) return 'ATIVIDADES & INTERAÇÕES — CRM'
+    if (path.startsWith('/crm')) return 'MÓDULO CRM'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
@@ -675,6 +723,123 @@ export default function Layout() {
                     ? 'border-t-2 border-[#5B8C51]'
                     : 'border-b-2 border-[#5B8C51]'
                   : ''
+
+                // Se o item for CRM, renderizamos como pasta expansível contendo LEADS e ATIVIDADES
+                if (item.key === 'crm') {
+                  const isCrmActive = location.pathname.startsWith('/crm')
+                  return (
+                    <div
+                      key="crm-group"
+                      {...dndProps}
+                      className={`space-y-1 group transition-all ${dropIndicatorClass} ${
+                        isItemDragging ? 'opacity-40' : ''
+                      }`}
+                    >
+                      {renderWithTooltip(
+                        'MÓDULO CRM',
+                        <div
+                          className={`flex items-center ${
+                            !isVisuallyExpanded
+                              ? 'justify-center p-2.5'
+                              : 'justify-between px-3.5 py-2'
+                          } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                            isCrmActive
+                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
+                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                          }`}
+                          onClick={() => {
+                            if (!isVisuallyExpanded) {
+                              navigate('/crm/leads')
+                              setMobileMenuOpen(false)
+                            } else {
+                              setCrmFolderOpen(!crmFolderOpen)
+                            }
+                          }}
+                        >
+                          <div
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
+                          >
+                            {isVisuallyExpanded && (
+                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                            )}
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>CRM</span>
+                          </div>
+                          {isVisuallyExpanded && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setCrmFolderOpen(!crmFolderOpen)
+                                }}
+                                className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                              >
+                                {crmFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>,
+                      )}
+
+                      {/* Subitens / Pasta CRM com reordenação arrastável interna */}
+                      {isVisuallyExpanded && crmFolderOpen && (
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                          {crmSubItems.map((subItem) => {
+                            const SubIcon = subItem.icon
+                            const subDndProps = getCrmItemProps(subItem.key)
+                            const isSubOver = subDndProps['data-drag-over'] === 'true'
+                            const subDropPos = subDndProps['data-drop-position']
+                            const isSubDragging = subDndProps['data-dragging'] === 'true'
+                            const subDropClass = isSubOver
+                              ? subDropPos === 'before'
+                                ? 'border-t-2 border-[#5B8C51]'
+                                : 'border-b-2 border-[#5B8C51]'
+                              : ''
+
+                            return (
+                              <div
+                                key={subItem.key}
+                                {...subDndProps}
+                                className={`group/sub transition-all ${subDropClass} ${
+                                  isSubDragging ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <NavLink
+                                  to={subItem.path}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false)
+                                    setCrmFolderOpen(false)
+                                  }}
+                                  className={({ isActive }) =>
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                      isActive
+                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
+                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                    }`
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 truncate">
+                                    <DragGripHandle
+                                      className="opacity-0 group-hover/sub:opacity-80"
+                                      title="ARRASTAR PARA REORDENAR"
+                                    />
+                                    <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{subItem.name}</span>
+                                  </div>
+                                </NavLink>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
 
                 // Se o item for Financeiro, renderizamos como pasta expansível contendo Geral e Análise de Crédito
                 if (item.key === 'financeiro') {

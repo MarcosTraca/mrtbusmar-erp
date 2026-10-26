@@ -32,6 +32,7 @@ import {
   ShoppingBag,
   Calendar,
   ExternalLink,
+  Target,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -112,6 +113,12 @@ import { parseClientContactList, type ClientContactPerson } from '@/services/cli
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { getSellers, type SellerModel } from '@/services/sellers'
+import {
+  getCrmLeads,
+  getCrmAtividades,
+  type CrmLeadModel,
+  type CrmAtividadeModel,
+} from '@/services/crm'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -286,6 +293,11 @@ export default function ClienteForm() {
   const [loadingRecentProposals, setLoadingRecentProposals] = useState(false)
   const [pendingReceivables, setPendingReceivables] = useState<FinanceEntryModel[]>([])
   const [loadingPendingReceivables, setLoadingPendingReceivables] = useState(false)
+
+  // Dados do CRM vinculados ao cliente (Leads originários e Atividades comerciais)
+  const [crmLeadsVinculados, setCrmLeadsVinculados] = useState<CrmLeadModel[]>([])
+  const [crmAtividadesVinculadas, setCrmAtividadesVinculadas] = useState<CrmAtividadeModel[]>([])
+  const [loadingCrmData, setLoadingCrmData] = useState(false)
 
   // 6. Fiscal
   const [invoiceEmail, setInvoiceEmail] = useState('')
@@ -568,6 +580,28 @@ export default function ClienteForm() {
         getClientDebtSummary(c.id).then((summary) => {
           setDebtSummary(summary)
         })
+
+        // Busca leads e atividades do CRM vinculados ao cliente
+        setLoadingCrmData(true)
+        Promise.all([
+          getCrmLeads({ search: c.cnpj || c.name }).catch(() => []),
+          getCrmAtividades({ clienteId: c.id }).catch(() => []),
+        ])
+          .then(([leadsFound, ativsFound]) => {
+            // Filtra leads que coincidam por CNPJ, cliente_convertido ou nome
+            const matchedLeads = leadsFound.filter(
+              (l) =>
+                l.cliente_convertido === c.id ||
+                (c.cnpj && l.cnpj && l.cnpj.replace(/\D/g, '') === c.cnpj.replace(/\D/g, '')) ||
+                (l.empresa && l.empresa.toUpperCase() === c.name.toUpperCase()),
+            )
+            setCrmLeadsVinculados(matchedLeads)
+            setCrmAtividadesVinculadas(ativsFound)
+          })
+          .catch((crmErr) => {
+            console.error('Erro ao carregar dados do CRM para o cliente:', crmErr)
+          })
+          .finally(() => setLoadingCrmData(false))
 
         // Carrega 5 últimas propostas (Últimas Compras)
         setLoadingRecentProposals(true)
@@ -2170,6 +2204,100 @@ export default function ClienteForm() {
             </div>
           </div>
         </div>
+
+        {/* SEÇÃO CRM: LEADS E ATIVIDADES COMERCIAIS VINCULADAS */}
+        {isEditing && (crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9]">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                  <Target className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-serif italic font-bold text-base text-[#22301E]">
+                    INTEGRAÇÃO CRM (LEADS & ATIVIDADES COMERCIAIS)
+                  </h3>
+                  <p className="text-[11px] text-[#6E7A68]">
+                    HISTÓRICO DE PROSPECÇÃO, INTERAÇÕES E ORIGEM DO CLIENTE NO CRM
+                  </p>
+                </div>
+              </div>
+
+              <Link to="/crm/atividades">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-3 rounded-lg border-[#DCE8D6] text-xs font-bold text-[#3F6B37] hover:bg-[#F4F8F2]"
+                >
+                  ABRIR CRM <ExternalLink className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Card Leads Vinculados */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                  <Target className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  LEADS VINCULADOS ({crmLeadsVinculados.length})
+                </span>
+                {crmLeadsVinculados.map((l) => (
+                  <div
+                    key={l.id}
+                    onClick={() => navigate(`/crm/leads/${l.id}`)}
+                    className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] hover:border-[#5B8C51] transition-all cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="font-bold text-xs text-[#22301E]">{l.nome}</p>
+                      <p className="text-[10px] text-[#6E7A68]">
+                        ORIGEM: {l.origem} • STATUS: {l.status}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#3F6B37] hover:underline flex items-center gap-0.5">
+                      VER LEAD <ExternalLink className="h-2.5 w-2.5" />
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Card Atividades Vinculadas */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  HISTÓRICO DE ATIVIDADES ({crmAtividadesVinculadas.length})
+                </span>
+                {crmAtividadesVinculadas.length === 0 ? (
+                  <p className="text-xs text-[#6E7A68] py-2">
+                    NENHUMA ATIVIDADE ESPECÍFICA REGISTRADA.
+                  </p>
+                ) : (
+                  crmAtividadesVinculadas.slice(0, 4).map((a) => (
+                    <div
+                      key={a.id}
+                      className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] flex items-center justify-between gap-2"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37]">
+                            {a.tipo}
+                          </span>
+                          <span className="font-bold text-xs text-[#22301E]">{a.assunto}</span>
+                        </div>
+                        {a.descricao && (
+                          <p className="text-[10px] text-[#6E7A68] line-clamp-1">{a.descricao}</p>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#6E7A68] shrink-0">
+                        {formatDate2Digits(a.data || a.created)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* REQUISITO ITEM 3: CONDIÇÕES COMERCIAIS & CRÉDITO APROVADO LOGO ABAIXO DA SEÇÃO RESPONSÁVEL PELO CADASTRO */}
         {personType === 'PJ' && (

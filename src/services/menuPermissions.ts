@@ -173,6 +173,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Central de chamadas e solicitações internas entre colaboradores, departamentos e grupos.',
   },
+  {
+    key: 'crm',
+    name: 'Módulo CRM',
+    path: '/crm/leads',
+    description:
+      'Gestão de Leads comerciais, atividades, histórico de interações e conversão em clientes.',
+  },
 ]
 
 export const APP_MENUS = [
@@ -187,6 +194,7 @@ export const APP_MENUS = [
   { key: 'etiquetas', name: 'Etiquetas (Impressão Térmica)', path: '/etiquetas' },
   { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
+  { key: 'crm', name: 'Módulo CRM (Leads e Atividades)', path: '/crm/leads' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },
   { key: 'status_comercial', name: 'Status Comercial (Sistema)', path: '/status-comercial' },
   { key: 'transportadoras', name: 'Transportadoras (Sistema)', path: '/transportadoras' },
