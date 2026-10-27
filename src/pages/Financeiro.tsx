@@ -2393,132 +2393,153 @@ export default function Financeiro() {
                 </div>
               )}
 
-              {/* VISÃO CONSOLIDADA POR CLIENTE COM DIVISÃO DE PARCELAS EM TELA ÚNICA (ITEM 1 DO PEDIDO) */}
+              {/* VISÃO CONSOLIDADA POR CLIENTE: OUTROS TÍTULOS DO CLIENTE (SEM DUPLICAR O TÍTULO/PARCELAS EM EDIÇÃO) */}
               {editingEntry &&
                 formType === 'receivable' &&
-                (formClientId || editingEntry.client) && (
-                  <div className="p-4 rounded-2xl bg-[#F4F9F2] dark:bg-[#161E14] border-2 border-[#8FB887] dark:border-[#384A34] space-y-3 shadow-xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
-                      <div className="flex items-center gap-2">
-                        <Building className="h-4 w-4 text-[#3F6B37] dark:text-[#8FC982]" />
-                        <div>
-                          <Label className="font-black text-xs text-[#22301E] dark:text-white uppercase tracking-wide block">
-                            TELA ÚNICA DO CLIENTE · LANÇAMENTOS E DIVISÃO DAS PARCELAS
-                          </Label>
-                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase font-medium">
-                            TODOS OS RECEBIMENTOS DO CLIENTE NUMA SÓ TELA COM A DIVISÃO DE PARCELAS
-                            VISÍVEL
-                          </span>
+                (formClientId || editingEntry.client) &&
+                (() => {
+                  const otherClientEntries = clientReceivableEntries.filter(
+                    (e) =>
+                      e.id !== editingEntry.id &&
+                      !(
+                        e.service_order &&
+                        editingEntry.service_order &&
+                        e.service_order === editingEntry.service_order
+                      ) &&
+                      !(
+                        e.order_number &&
+                        editingEntry.order_number &&
+                        e.order_number === editingEntry.order_number
+                      ),
+                  )
+
+                  if (!loadingClientReceivables && otherClientEntries.length === 0) {
+                    return null
+                  }
+
+                  return (
+                    <div className="p-4 rounded-2xl bg-[#F4F9F2] dark:bg-[#161E14] border-2 border-[#8FB887] dark:border-[#384A34] space-y-3 shadow-xs">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+                        <div className="flex items-center gap-2">
+                          <Building className="h-4 w-4 text-[#3F6B37] dark:text-[#8FC982]" />
+                          <div>
+                            <Label className="font-black text-xs text-[#22301E] dark:text-white uppercase tracking-wide block">
+                              TELA ÚNICA DO CLIENTE · OUTROS LANÇAMENTOS E DIVISÃO DAS PARCELAS
+                            </Label>
+                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase font-medium">
+                              OUTROS RECEBIMENTOS DO CLIENTE COM A DIVISÃO DE PARCELAS VISÍVEL
+                            </span>
+                          </div>
                         </div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] uppercase border border-[#8FB887]/50 whitespace-nowrap self-start sm:self-auto">
+                          {otherClientEntries.length} LANÇAMENTO(S) DO CLIENTE
+                        </span>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] uppercase border border-[#8FB887]/50 whitespace-nowrap self-start sm:self-auto">
-                        {clientReceivableEntries.length} LANÇAMENTO(S) DO CLIENTE
-                      </span>
-                    </div>
 
-                    {loadingClientReceivables ? (
-                      <div className="flex items-center justify-center py-4 text-xs text-[#6E7A68] dark:text-[#9AAB96] gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                        <span>CARREGANDO LANÇAMENTOS CONSOLIDADOS DO CLIENTE...</span>
-                      </div>
-                    ) : clientReceivableEntries.length === 0 ? (
-                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2 uppercase">
-                        NENHUM OUTRO LANÇAMENTO ENCONTRADO PARA ESTE CLIENTE.
-                      </p>
-                    ) : (
-                      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                        {clientReceivableEntries.map((cEntry) => {
-                          const isCurrent = cEntry.id === editingEntry.id
-                          const isEntryPaid = Boolean(cEntry.paid_at)
-                          const isEntryOverdue =
-                            !isEntryPaid &&
-                            cEntry.due_date &&
-                            new Date(cEntry.due_date) < new Date(new Date().setHours(0, 0, 0, 0))
-                          const parcelText =
-                            cEntry.installment_number && cEntry.total_installments
-                              ? `PARCELA ${formatZeroPad(cEntry.installment_number, 2)}/${formatZeroPad(cEntry.total_installments, 2)}`
-                              : cEntry.total_installments && cEntry.total_installments > 1
-                                ? `PARCELA 01/${formatZeroPad(cEntry.total_installments, 2)}`
-                                : 'PARCELA ÚNICA'
+                      {loadingClientReceivables ? (
+                        <div className="flex items-center justify-center py-4 text-xs text-[#6E7A68] dark:text-[#9AAB96] gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                          <span>CARREGANDO LANÇAMENTOS CONSOLIDADOS DO CLIENTE...</span>
+                        </div>
+                      ) : otherClientEntries.length === 0 ? (
+                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2 uppercase">
+                          NENHUM OUTRO LANÇAMENTO ENCONTRADO PARA ESTE CLIENTE.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                          {otherClientEntries.map((cEntry) => {
+                            const isCurrent = cEntry.id === editingEntry.id
+                            const isEntryPaid = Boolean(cEntry.paid_at)
+                            const isEntryOverdue =
+                              !isEntryPaid &&
+                              cEntry.due_date &&
+                              new Date(cEntry.due_date) < new Date(new Date().setHours(0, 0, 0, 0))
+                            const parcelText =
+                              cEntry.installment_number && cEntry.total_installments
+                                ? `PARCELA ${formatZeroPad(cEntry.installment_number, 2)}/${formatZeroPad(cEntry.total_installments, 2)}`
+                                : cEntry.total_installments && cEntry.total_installments > 1
+                                  ? `PARCELA 01/${formatZeroPad(cEntry.total_installments, 2)}`
+                                  : 'PARCELA ÚNICA'
 
-                          return (
-                            <div
-                              key={cEntry.id}
-                              className={`p-3 rounded-xl border transition-all text-xs ${
-                                isCurrent
-                                  ? 'bg-white dark:bg-[#1E251B] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
-                                  : 'bg-white/80 dark:bg-[#1C221A] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="font-mono font-bold text-[11px] text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded border border-[#8FB887]/40 uppercase">
-                                    {parcelText}
-                                  </span>
-                                  {cEntry.order_number && (
-                                    <span className="font-mono text-[10px] text-[#22301E] dark:text-[#E2ECE0] font-semibold bg-[#F0F5EE] dark:bg-[#242D21] px-1.5 py-0.5 rounded uppercase">
-                                      OS: {cEntry.order_number}
+                            return (
+                              <div
+                                key={cEntry.id}
+                                className={`p-3 rounded-xl border transition-all text-xs ${
+                                  isCurrent
+                                    ? 'bg-white dark:bg-[#1E251B] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
+                                    : 'bg-white/80 dark:bg-[#1C221A] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-mono font-bold text-[11px] text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded border border-[#8FB887]/40 uppercase">
+                                      {parcelText}
                                     </span>
-                                  )}
-                                  <span className="font-bold text-[#22301E] dark:text-white uppercase truncate max-w-xs">
-                                    {cEntry.description}
-                                  </span>
-                                  {isCurrent && (
-                                    <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-[#5B8C51] text-white uppercase">
-                                      EM EDIÇÃO
+                                    {cEntry.order_number && (
+                                      <span className="font-mono text-[10px] text-[#22301E] dark:text-[#E2ECE0] font-semibold bg-[#F0F5EE] dark:bg-[#242D21] px-1.5 py-0.5 rounded uppercase">
+                                        OS: {cEntry.order_number}
+                                      </span>
+                                    )}
+                                    <span className="font-bold text-[#22301E] dark:text-white uppercase truncate max-w-xs">
+                                      {cEntry.description}
                                     </span>
-                                  )}
+                                    {isCurrent && (
+                                      <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-[#5B8C51] text-white uppercase">
+                                        EM EDIÇÃO
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono font-bold text-xs text-[#22301E] dark:text-white">
+                                      {formatCurrencyBRL(cEntry.amount)}
+                                    </span>
+                                    {isEntryPaid ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] uppercase">
+                                        <Check className="h-2.5 w-2.5" /> QUITADO
+                                      </span>
+                                    ) : isEntryOverdue ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] uppercase">
+                                        <AlertTriangle className="h-2.5 w-2.5" /> VENCIDO
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] uppercase">
+                                        <Clock className="h-2.5 w-2.5" /> A VENCER
+                                      </span>
+                                    )}
+
+                                    {!isCurrent && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(cEntry)}
+                                        className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#DCE8D6] uppercase border border-[#8FB887]/50"
+                                      >
+                                        EDITAR ESTE
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                  <span className="font-mono font-bold text-xs text-[#22301E] dark:text-white">
-                                    {formatCurrencyBRL(cEntry.amount)}
-                                  </span>
-                                  {isEntryPaid ? (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] uppercase">
-                                      <Check className="h-2.5 w-2.5" /> QUITADO
-                                    </span>
-                                  ) : isEntryOverdue ? (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] uppercase">
-                                      <AlertTriangle className="h-2.5 w-2.5" /> VENCIDO
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] uppercase">
-                                      <Clock className="h-2.5 w-2.5" /> A VENCER
-                                    </span>
-                                  )}
-
-                                  {!isCurrent && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditModal(cEntry)}
-                                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#DCE8D6] uppercase border border-[#8FB887]/50"
-                                    >
-                                      EDITAR ESTE
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-between text-[10px] text-[#6E7A68] dark:text-[#9AAB96] pt-1 mt-1 border-t border-[#F0F5EE] dark:border-[#242D21]">
-                                <span className="font-mono uppercase">
-                                  VENCIMENTO: {formatDate2Digits(cEntry.due_date)}
-                                  {cEntry.paid_at &&
-                                    ` · PAGO EM: ${formatDate2Digits(cEntry.paid_at)}`}
-                                </span>
-                                {cEntry.invoice_number && (
+                                <div className="flex flex-wrap items-center justify-between text-[10px] text-[#6E7A68] dark:text-[#9AAB96] pt-1 mt-1 border-t border-[#F0F5EE] dark:border-[#242D21]">
                                   <span className="font-mono uppercase">
-                                    NF: {cEntry.invoice_number}
+                                    VENCIMENTO: {formatDate2Digits(cEntry.due_date)}
+                                    {cEntry.paid_at &&
+                                      ` · PAGO EM: ${formatDate2Digits(cEntry.paid_at)}`}
                                   </span>
-                                )}
+                                  {cEntry.invoice_number && (
+                                    <span className="font-mono uppercase">
+                                      NF: {cEntry.invoice_number}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
 
               {/* ITENS 1 & 3 DO USUÁRIO: GRADE COM A DIVISÃO DAS PARCELAS EDITÁVEIS (VENCIMENTO + VALOR COM SOMA TOTAL) */}
               {editingEntry && (
