@@ -99,6 +99,8 @@ import {
   formatDate2Digits,
   formatDateTime2Digits,
   formatInstallmentLabel,
+  parseCurrencyInput,
+  formatCurrencyValue,
 } from '@/lib/formatters'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -415,7 +417,7 @@ export default function Financeiro() {
               installment_number: item.installment_number,
               total_installments: item.total_installments,
               due_date: item.due_date ? item.due_date.slice(0, 10) : '',
-              amount: String(item.amount ?? ''),
+              amount: formatCurrencyValue(item.amount),
               paid_at: item.paid_at,
             })),
           )
@@ -434,7 +436,7 @@ export default function Financeiro() {
         installment_number: entry.installment_number || 1,
         total_installments: entry.total_installments || 1,
         due_date: entry.due_date ? entry.due_date.slice(0, 10) : '',
-        amount: String(entry.amount ?? ''),
+        amount: formatCurrencyValue(entry.amount),
         paid_at: entry.paid_at,
       },
     ])
@@ -481,7 +483,7 @@ export default function Financeiro() {
     setFormInvoiceNumber(entry.invoice_number || '')
     setFormClientId(entry.client || '')
     setFormDescription(entry.description || '')
-    setFormAmount(String(entry.amount || ''))
+    setFormAmount(formatCurrencyValue(entry.amount))
     setFormDueDate(entry.due_date ? entry.due_date.slice(0, 10) : '')
     setFormPaidAt(entry.paid_at ? entry.paid_at.slice(0, 10) : '')
     setFormPaymentMethodId(entry.payment_method || '')
@@ -516,8 +518,8 @@ export default function Financeiro() {
     }
 
     // Preenche valor total da OS se não digitado
-    if (order.total && (!formAmount || Number(formAmount) === 0)) {
-      setFormAmount(String(order.total))
+    if (order.total && (!formAmount || parseCurrencyInput(formAmount) === 0)) {
+      setFormAmount(formatCurrencyValue(order.total))
     }
 
     // Descrição padrão com os itens e número da OS
@@ -607,7 +609,7 @@ export default function Financeiro() {
       return
     }
 
-    const num = parseFloat(formAmount.replace(/\./g, '').replace(',', '.'))
+    const num = parseCurrencyInput(formAmount)
     if (isNaN(num) || num <= 0) {
       toast({
         title: 'VALOR INVÁLIDO',
@@ -2019,9 +2021,8 @@ export default function Financeiro() {
                       R$
                     </span>
                     <Input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="0,00"
                       value={formAmount}
                       onChange={(e) => {
@@ -2031,6 +2032,16 @@ export default function Financeiro() {
                         if (editableInstallments.length <= 1) {
                           setEditableInstallments((prev) =>
                             prev.map((it) => ({ ...it, amount: newAmt })),
+                          )
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = parseCurrencyInput(formAmount)
+                        const formatted = parsed > 0 ? formatCurrencyValue(parsed) : ''
+                        setFormAmount(formatted)
+                        if (editableInstallments.length <= 1) {
+                          setEditableInstallments((prev) =>
+                            prev.map((it) => ({ ...it, amount: formatted })),
                           )
                         }
                       }}
@@ -2312,7 +2323,7 @@ export default function Financeiro() {
                                 installment_number: editingEntry.installment_number || 1,
                                 total_installments: editingEntry.total_installments || 1,
                                 due_date: formDueDate,
-                                amount: formAmount,
+                                amount: formatCurrencyValue(formAmount),
                                 paid_at: editingEntry.paid_at,
                               },
                             ]
@@ -2413,9 +2424,9 @@ export default function Financeiro() {
                                             R$
                                           </span>
                                           <Input
-                                            type="number"
-                                            step="0.01"
-                                            min="0.01"
+                                            type="text"
+                                            inputMode="decimal"
+                                            placeholder="0,00"
                                             value={rowItem.amount}
                                             onChange={(e) => {
                                               const newAmount = e.target.value
@@ -2428,6 +2439,21 @@ export default function Financeiro() {
                                               )
                                               if (isCurrentRow && rows.length === 1) {
                                                 setFormAmount(newAmount)
+                                              }
+                                            }}
+                                            onBlur={() => {
+                                              const parsed = parseCurrencyInput(rowItem.amount)
+                                              const formatted =
+                                                parsed > 0 ? formatCurrencyValue(parsed) : ''
+                                              setEditableInstallments((prev) =>
+                                                prev.map((it) =>
+                                                  it.id === rowItem.id
+                                                    ? { ...it, amount: formatted }
+                                                    : it,
+                                                ),
+                                              )
+                                              if (isCurrentRow && rows.length === 1) {
+                                                setFormAmount(formatted)
                                               }
                                             }}
                                             className="h-8 pl-7 text-xs font-mono font-bold text-right rounded-lg border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E]"
