@@ -76,6 +76,9 @@ export interface FinanceEntryModel extends RecordModel {
       trade_name?: string
       cnpj?: string
       phone?: string
+      whatsapp?: string
+      address?: string
+      postal_code?: string
       email?: string
       city?: string
       state?: string
@@ -186,14 +189,113 @@ export async function getFinanceEntries(
     }
   })
 
-  // Busca textual tolerante a acentos e maiúsculas
+  // Busca textual tolerante a acentos e maiúsculas cobrindo todos os campos solicitados:
+  // nome, cpf, cnpj, endereço, cep, telefone, whatsapp, valor, data pagamento, nº os, nº proposta, data vencimento
   if (filters?.search && filters.search.trim()) {
     const term = filters.search
     resolved = resolved.filter((e) => {
-      const clientName = e.expand?.client?.name || e.expand?.client?.trade_name || ''
-      const pmName = e.expand?.payment_method?.name || ''
-      const soNum = e.expand?.service_order?.number || e.order_number || ''
-      const hay = `${e.description || ''} ${e.notes || ''} ${e.provider_name || ''} ${e.invoice_number || ''} ${soNum} ${clientName} ${pmName} ${e.category || ''} ${e.amount || ''}`
+      const c = e.expand?.client
+      const s = e.expand?.supplier
+      const so = e.expand?.service_order
+      const pm = e.expand?.payment_method
+
+      const parts: string[] = [
+        e.description || '',
+        e.notes || '',
+        e.provider_name || '',
+        e.invoice_number || '',
+        e.category || '',
+        pm?.name || '',
+      ]
+
+      // Valores monetários (bruto, formatado BRL e com ",00")
+      if (typeof e.amount === 'number') {
+        parts.push(String(e.amount))
+        parts.push(formatCurrencyBRL(e.amount))
+        parts.push(formatDate2Digits ? formatCurrencyBRL(e.amount).replace(/\s/g, '') : '')
+      }
+
+      // Datas: vencimento e pagamento (ISO, YYYY-MM-DD e DD/MM/AAAA)
+      if (e.due_date) {
+        parts.push(e.due_date)
+        parts.push(e.due_date.slice(0, 10))
+        parts.push(formatDate2Digits(e.due_date))
+      }
+      if (e.paid_at) {
+        parts.push(e.paid_at)
+        parts.push(e.paid_at.slice(0, 10))
+        parts.push(formatDate2Digits(e.paid_at))
+      }
+
+      // Números de OS e Proposta
+      const soNum = so?.number || e.order_number || ''
+      if (soNum) parts.push(soNum)
+      const refProp = so?.ref_proposal_number || ''
+      if (refProp) parts.push(refProp)
+
+      // Cliente: nome, fantasia, CPF, CNPJ, endereço, número, complemento, bairro, cidade, CEP, telefone, whatsapp
+      if (c) {
+        if (c.name) parts.push(c.name)
+        if (c.trade_name) parts.push(c.trade_name)
+        if (c.cnpj) {
+          parts.push(c.cnpj)
+          parts.push(c.cnpj.replace(/\D/g, ''))
+        }
+        if (c.cpf) {
+          parts.push(c.cpf)
+          parts.push(c.cpf.replace(/\D/g, ''))
+        }
+        if (c.phone) {
+          parts.push(c.phone)
+          parts.push(c.phone.replace(/\D/g, ''))
+        }
+        if (c.whatsapp) {
+          parts.push(c.whatsapp)
+          parts.push(c.whatsapp.replace(/\D/g, ''))
+        }
+        if (c.finance_phone) parts.push(c.finance_phone.replace(/\D/g, ''), c.finance_phone)
+        if (c.finance_whatsapp)
+          parts.push(c.finance_whatsapp.replace(/\D/g, ''), c.finance_whatsapp)
+        if (c.purchase_phone) parts.push(c.purchase_phone.replace(/\D/g, ''), c.purchase_phone)
+        if (c.purchase_whatsapp)
+          parts.push(c.purchase_whatsapp.replace(/\D/g, ''), c.purchase_whatsapp)
+        if (c.address) parts.push(c.address)
+        if (c.number) parts.push(c.number)
+        if (c.complement) parts.push(c.complement)
+        if (c.neighborhood) parts.push(c.neighborhood)
+        if (c.city) parts.push(c.city)
+        if (c.state) parts.push(c.state)
+        if (c.postal_code) {
+          parts.push(c.postal_code)
+          parts.push(c.postal_code.replace(/\D/g, ''))
+        }
+      }
+
+      // Fornecedor (contas a pagar): nome, fantasia, CNPJ, telefone, whatsapp, endereço, CEP, cidade
+      if (s) {
+        if (s.name) parts.push(s.name)
+        if (s.trade_name) parts.push(s.trade_name)
+        if (s.cnpj) {
+          parts.push(s.cnpj)
+          parts.push(s.cnpj.replace(/\D/g, ''))
+        }
+        if (s.phone) {
+          parts.push(s.phone)
+          parts.push(s.phone.replace(/\D/g, ''))
+        }
+        if (s.whatsapp) {
+          parts.push(s.whatsapp)
+          parts.push(s.whatsapp.replace(/\D/g, ''))
+        }
+        if (s.address) parts.push(s.address)
+        if (s.city) parts.push(s.city)
+        if (s.postal_code) {
+          parts.push(s.postal_code)
+          parts.push(s.postal_code.replace(/\D/g, ''))
+        }
+      }
+
+      const hay = parts.filter(Boolean).join(' ')
       return matchesSearch(hay, term)
     })
   }

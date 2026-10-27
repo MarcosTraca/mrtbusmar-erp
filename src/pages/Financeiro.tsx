@@ -33,6 +33,8 @@ import {
   Send,
   RotateCcw,
   History,
+  ThumbsUp,
+  ThumbsDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -192,6 +194,11 @@ export default function Financeiro() {
     [],
   )
   const [loadingRelatedInstallments, setLoadingRelatedInstallments] = useState(false)
+
+  // Visão consolidada por cliente: lista de todos os lançamentos abertos/pendentes do mesmo cliente
+  const [clientReceivableEntries, setClientReceivableEntries] = useState<FinanceEntryModel[]>([])
+  const [loadingClientReceivables, setLoadingClientReceivables] = useState(false)
+
   // Estado local para edição das parcelas filhas na grade
   const [editableInstallments, setEditableInstallments] = useState<
     Array<{
@@ -319,6 +326,38 @@ export default function Financeiro() {
       nextParams.set('client', val)
     }
     setSearchParams(nextParams, { replace: true })
+  }
+
+  // Alterna entre abas isolando o estado: ao mudar de aba, abre em branco (limpa formulário/edição, busca e filtros herdados)
+  const handleSwitchTab = (newTab: 'receivable' | 'payable' | 'all') => {
+    if (activeTab === newTab) return
+    setActiveTab(newTab)
+    setSearch('')
+    setStatusFilter('all')
+    setCategoryFilter('all')
+    setModalOpen(false)
+    setEditingEntry(null)
+    setRelatedInstallmentEntries([])
+    setEditableInstallments([])
+    setClientReceivableEntries([])
+    setEntryHistoryList([])
+    setPendingFiles([])
+    setExistingAttachments([])
+    setExistingAttachmentsMeta([])
+    // Se a aba destino não for contas a receber, desmarca cliente selecionado por URL para não herdar
+    if (newTab === 'payable') {
+      setClientFilter('all')
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete('client')
+      nextParams.set('tab', 'payable')
+      nextParams.delete('search')
+      setSearchParams(nextParams, { replace: true })
+    } else {
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.set('tab', newTab)
+      nextParams.delete('search')
+      setSearchParams(nextParams, { replace: true })
+    }
   }
 
   const activeClientId = clientFilter !== 'all' ? clientFilter : ''
@@ -469,6 +508,32 @@ export default function Financeiro() {
     setModalOpen(true)
   }
 
+  const loadClientReceivables = async (clientId: string) => {
+    if (!clientId) {
+      setClientReceivableEntries([])
+      return
+    }
+    setLoadingClientReceivables(true)
+    try {
+      const allClientEntries = await getFinanceEntries({
+        type: 'receivable',
+        clientId,
+        status: 'all',
+      })
+      allClientEntries.sort((a, b) => {
+        const da = a.due_date ? new Date(a.due_date).getTime() : 0
+        const db = b.due_date ? new Date(b.due_date).getTime() : 0
+        return da - db
+      })
+      setClientReceivableEntries(allClientEntries)
+    } catch (err) {
+      console.warn('Erro ao carregar lançamentos do cliente:', err)
+      setClientReceivableEntries([])
+    } finally {
+      setLoadingClientReceivables(false)
+    }
+  }
+
   const openEditModal = (entry: FinanceEntryModel) => {
     setEditingEntry(entry)
     setFormType(entry.type)
@@ -495,6 +560,11 @@ export default function Financeiro() {
     setExistingAttachmentsMeta((entry.attachments_meta as FinanceAttachmentMeta[]) || [])
     loadEntryHistory(entry.id)
     loadRelatedInstallments(entry)
+    if (entry.type === 'receivable' && entry.client) {
+      loadClientReceivables(entry.client)
+    } else {
+      setClientReceivableEntries([])
+    }
     setModalOpen(true)
   }
 
@@ -976,7 +1046,7 @@ export default function Financeiro() {
         <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#1A2018] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs">
           <button
             type="button"
-            onClick={() => setActiveTab('receivable')}
+            onClick={() => handleSwitchTab('receivable')}
             className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'receivable'
                 ? 'bg-[#5B8C51] text-white shadow-xs'
@@ -989,7 +1059,7 @@ export default function Financeiro() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('payable')}
+            onClick={() => handleSwitchTab('payable')}
             className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'payable'
                 ? 'bg-[#5B8C51] text-white shadow-xs'
@@ -1002,7 +1072,7 @@ export default function Financeiro() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('all')}
+            onClick={() => handleSwitchTab('all')}
             className={`py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
               activeTab === 'all'
                 ? 'bg-[#22301E] dark:bg-[#2E3B2A] text-white shadow-xs'
@@ -1251,14 +1321,14 @@ export default function Financeiro() {
               type="text"
               placeholder={
                 selectedClient
-                  ? `Buscar nos títulos de ${selectedClient.name} (descrição, NF, notas)...`
+                  ? `BUSCAR NOS TÍTULOS DE ${selectedClient.name.toUpperCase()} (VALOR, VENCIMENTO, NF, OS, TELEFONE)...`
                   : activeTab === 'payable'
-                    ? 'Buscar conta a pagar por prestador, descrição, NF ou fornecedor...'
-                    : 'Buscar por descrição, cliente, OS, prestador ou NF...'
+                    ? 'BUSCAR CONTA A PAGAR (NOME, FORNECEDOR, CNPJ, ENDEREÇO, VALOR, VENCIMENTO, NF)...'
+                    : 'BUSCAR (NOME, CPF, CNPJ, ENDEREÇO, CEP, TEL, WHATSAPP, VALOR, VENCIMENTO, PGTO, OS, PROPOSTA)...'
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-[#22301E] dark:text-white"
+              className="border-0 focus-visible:ring-0 focus-visible:ring-offset-0 p-0 text-xs sm:text-sm bg-transparent min-w-0 text-[#22301E] dark:text-white uppercase placeholder:normal-case"
             />
             {search && (
               <button
@@ -1616,21 +1686,56 @@ export default function Financeiro() {
                         )}
                       </td>
 
-                      {/* Status */}
+                      {/* Status e Botões de Joinha (👍 Verde = Pago / 👎 Vermelho = Não Pago) */}
                       <td className="py-4 px-4 whitespace-nowrap">
-                        {isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538]">
-                            <CheckCircle2 className="h-3 w-3" /> Quitado
-                          </span>
-                        ) : isOverdue ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse">
-                            <AlertTriangle className="h-3 w-3" /> Vencido
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D]">
-                            <Clock className="h-3 w-3" /> A Vencer
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {isPaid ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538]">
+                              <CheckCircle2 className="h-3 w-3" /> Quitado
+                            </span>
+                          ) : isOverdue ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse">
+                              <AlertTriangle className="h-3 w-3" /> Vencido
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D]">
+                              <Clock className="h-3 w-3" /> A Vencer
+                            </span>
+                          )}
+
+                          {/* Botões de Joinha ao lado do Status */}
+                          <div className="inline-flex items-center gap-0.5 ml-1">
+                            {!isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
+                              <button
+                                type="button"
+                                title="MARCAR COMO PAGO"
+                                aria-label="MARCAR COMO PAGO"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleQuickMarkAsPaid(entry)
+                                }}
+                                className="h-7 w-7 rounded-lg flex items-center justify-center bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] hover:bg-[#C8E6C9] hover:scale-105 transition-all border border-[#A5D6A7] dark:border-[#335634] shadow-2xs"
+                              >
+                                <ThumbsUp className="h-3.5 w-3.5 fill-current" />
+                              </button>
+                            )}
+                            {isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
+                              <button
+                                type="button"
+                                title="REVERTER BAIXA"
+                                aria-label="REVERTER BAIXA"
+                                disabled={revertingQuotation}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleRevertQuotation(entry)
+                                }}
+                                className="h-7 w-7 rounded-lg flex items-center justify-center bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] hover:bg-[#FFCDD2] hover:scale-105 transition-all border border-[#FFCDD2] dark:border-[#5C2B2B] shadow-2xs disabled:opacity-50"
+                              >
+                                <ThumbsDown className="h-3.5 w-3.5 fill-current" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </td>
 
                       {/* Valor */}
@@ -2287,6 +2392,133 @@ export default function Financeiro() {
                   </div>
                 </div>
               )}
+
+              {/* VISÃO CONSOLIDADA POR CLIENTE COM DIVISÃO DE PARCELAS EM TELA ÚNICA (ITEM 1 DO PEDIDO) */}
+              {editingEntry &&
+                formType === 'receivable' &&
+                (formClientId || editingEntry.client) && (
+                  <div className="p-4 rounded-2xl bg-[#F4F9F2] dark:bg-[#161E14] border-2 border-[#8FB887] dark:border-[#384A34] space-y-3 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+                      <div className="flex items-center gap-2">
+                        <Building className="h-4 w-4 text-[#3F6B37] dark:text-[#8FC982]" />
+                        <div>
+                          <Label className="font-black text-xs text-[#22301E] dark:text-white uppercase tracking-wide block">
+                            TELA ÚNICA DO CLIENTE · LANÇAMENTOS E DIVISÃO DAS PARCELAS
+                          </Label>
+                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase font-medium">
+                            TODOS OS RECEBIMENTOS DO CLIENTE NUMA SÓ TELA COM A DIVISÃO DE PARCELAS
+                            VISÍVEL
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] uppercase border border-[#8FB887]/50 whitespace-nowrap self-start sm:self-auto">
+                        {clientReceivableEntries.length} LANÇAMENTO(S) DO CLIENTE
+                      </span>
+                    </div>
+
+                    {loadingClientReceivables ? (
+                      <div className="flex items-center justify-center py-4 text-xs text-[#6E7A68] dark:text-[#9AAB96] gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                        <span>CARREGANDO LANÇAMENTOS CONSOLIDADOS DO CLIENTE...</span>
+                      </div>
+                    ) : clientReceivableEntries.length === 0 ? (
+                      <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] italic text-center py-2 uppercase">
+                        NENHUM OUTRO LANÇAMENTO ENCONTRADO PARA ESTE CLIENTE.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                        {clientReceivableEntries.map((cEntry) => {
+                          const isCurrent = cEntry.id === editingEntry.id
+                          const isEntryPaid = Boolean(cEntry.paid_at)
+                          const isEntryOverdue =
+                            !isEntryPaid &&
+                            cEntry.due_date &&
+                            new Date(cEntry.due_date) < new Date(new Date().setHours(0, 0, 0, 0))
+                          const parcelText =
+                            cEntry.installment_number && cEntry.total_installments
+                              ? `PARCELA ${formatZeroPad(cEntry.installment_number, 2)}/${formatZeroPad(cEntry.total_installments, 2)}`
+                              : cEntry.total_installments && cEntry.total_installments > 1
+                                ? `PARCELA 01/${formatZeroPad(cEntry.total_installments, 2)}`
+                                : 'PARCELA ÚNICA'
+
+                          return (
+                            <div
+                              key={cEntry.id}
+                              className={`p-3 rounded-xl border transition-all text-xs ${
+                                isCurrent
+                                  ? 'bg-white dark:bg-[#1E251B] border-[#5B8C51] ring-2 ring-[#5B8C51]/20 shadow-xs'
+                                  : 'bg-white/80 dark:bg-[#1C221A] border-[#DCE8D6] dark:border-[#2C3629] hover:border-[#8FB887]'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-mono font-bold text-[11px] text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded border border-[#8FB887]/40 uppercase">
+                                    {parcelText}
+                                  </span>
+                                  {cEntry.order_number && (
+                                    <span className="font-mono text-[10px] text-[#22301E] dark:text-[#E2ECE0] font-semibold bg-[#F0F5EE] dark:bg-[#242D21] px-1.5 py-0.5 rounded uppercase">
+                                      OS: {cEntry.order_number}
+                                    </span>
+                                  )}
+                                  <span className="font-bold text-[#22301E] dark:text-white uppercase truncate max-w-xs">
+                                    {cEntry.description}
+                                  </span>
+                                  {isCurrent && (
+                                    <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-[#5B8C51] text-white uppercase">
+                                      EM EDIÇÃO
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono font-bold text-xs text-[#22301E] dark:text-white">
+                                    {formatCurrencyBRL(cEntry.amount)}
+                                  </span>
+                                  {isEntryPaid ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] uppercase">
+                                      <Check className="h-2.5 w-2.5" /> QUITADO
+                                    </span>
+                                  ) : isEntryOverdue ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] uppercase">
+                                      <AlertTriangle className="h-2.5 w-2.5" /> VENCIDO
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] uppercase">
+                                      <Clock className="h-2.5 w-2.5" /> A VENCER
+                                    </span>
+                                  )}
+
+                                  {!isCurrent && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditModal(cEntry)}
+                                      className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#DCE8D6] uppercase border border-[#8FB887]/50"
+                                    >
+                                      EDITAR ESTE
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between text-[10px] text-[#6E7A68] dark:text-[#9AAB96] pt-1 mt-1 border-t border-[#F0F5EE] dark:border-[#242D21]">
+                                <span className="font-mono uppercase">
+                                  VENCIMENTO: {formatDate2Digits(cEntry.due_date)}
+                                  {cEntry.paid_at &&
+                                    ` · PAGO EM: ${formatDate2Digits(cEntry.paid_at)}`}
+                                </span>
+                                {cEntry.invoice_number && (
+                                  <span className="font-mono uppercase">
+                                    NF: {cEntry.invoice_number}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {/* ITENS 1 & 3 DO USUÁRIO: GRADE COM A DIVISÃO DAS PARCELAS EDITÁVEIS (VENCIMENTO + VALOR COM SOMA TOTAL) */}
               {editingEntry && (
