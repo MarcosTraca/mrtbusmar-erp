@@ -57,19 +57,20 @@ export function HoleriteVisual({
 
   const resolvedCompanyName = (
     companyName ||
+    profile?.trade_name ||
     profile?.company_name ||
     profile?.legal_name ||
-    'MRT BUSMAR METALÚRGICA LTDA'
+    ''
   ).toUpperCase()
-  const resolvedCompanyCnpj = companyCnpj || profile?.cnpj || '58.822.441/0001-38'
+  const resolvedCompanyCnpj = companyCnpj || profile?.cnpj || ''
   const resolvedCityState = (
-    profile?.address_city
-      ? `${profile.address_city} - ${profile.address_state || 'RJ'}`
-      : 'RIO DE JANEIRO - RJ'
+    profile?.city && profile?.state
+      ? `${profile.city} - ${profile.state}`
+      : profile?.address_city
+        ? `${profile.address_city} - ${profile.address_state || 'RJ'}`
+        : ''
   ).toUpperCase()
-  const resolvedSegment = (
-    profile?.segment || 'USINAGEM, CORTE E DOBRA DE CHAPAS METÁLICAS'
-  ).toUpperCase()
+  const resolvedSegment = (profile?.segment || '').toUpperCase()
 
   const [yearStr, monthStr] = competence.split('-')
   const monthNames = [
@@ -305,12 +306,22 @@ export function HoleriteVisual({
       {/* Topo do Recibo com identificação da empresa e via */}
       <div className="flex items-center justify-between border-b pb-1.5 border-gray-300">
         <div>
-          <span className="font-bold text-xs text-[#22301E] tracking-tight block uppercase">
-            {resolvedCompanyName}
-          </span>
-          <span className="text-[8.5px] text-gray-600 font-mono block uppercase">
-            CNPJ: {resolvedCompanyCnpj} · {resolvedCityState} · {resolvedSegment}
-          </span>
+          {resolvedCompanyName && (
+            <span className="font-bold text-xs text-[#22301E] tracking-tight block uppercase">
+              {resolvedCompanyName}
+            </span>
+          )}
+          {(resolvedCompanyCnpj || resolvedCityState || resolvedSegment) && (
+            <span className="text-[8.5px] text-gray-600 font-mono block uppercase">
+              {[
+                resolvedCompanyCnpj ? `CNPJ: ${resolvedCompanyCnpj}` : '',
+                resolvedCityState,
+                resolvedSegment,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
           <span className="text-[9px] text-gray-500 font-mono block uppercase mt-0.5">
             RECIBO DE PAGAMENTO DE SALÁRIO · CLT 2025
           </span>

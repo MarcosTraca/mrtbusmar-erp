@@ -29,14 +29,15 @@ export function ReportHeaderLogo({
 
   const logoUrl = getCompanyLogoUrl(profile)
   const companyName = (
+    profile?.trade_name ||
     profile?.company_name ||
     profile?.legal_name ||
-    'MRT BUSMAR METALÚRGICA LTDA — RIO DE JANEIRO/RJ'
+    ''
   ).toUpperCase()
-  const tradeName = (profile?.trade_name || 'MRT BUSMAR').toUpperCase()
-  const cnpj = profile?.cnpj || '58.822.441/0001-38'
+  const tradeName = (profile?.trade_name || profile?.legal_name || '').toUpperCase()
+  const cnpj = profile?.cnpj || ''
   const cityState = (
-    profile?.city && profile?.state ? `${profile.city} - ${profile.state}` : 'RIO DE JANEIRO - RJ'
+    profile?.city && profile?.state ? `${profile.city} - ${profile.state}` : ''
   ).toUpperCase()
 
   return (
@@ -62,16 +63,24 @@ export function ReportHeaderLogo({
           <h2 className="font-bold text-sm tracking-wide text-gray-900 uppercase truncate">
             {companyName}
           </h2>
-          <p className="text-[11px] text-gray-600 uppercase">
-            CNPJ: <span className="font-mono">{cnpj}</span> · {tradeName}
-          </p>
+          {(cnpj || tradeName) && (
+            <p className="text-[11px] text-gray-600 uppercase">
+              {cnpj && (
+                <>
+                  CNPJ: <span className="font-mono">{cnpj}</span>
+                </>
+              )}
+              {cnpj && tradeName && ' · '}
+              {tradeName}
+            </p>
+          )}
           <div className="mt-0.5 flex items-center gap-2">
             <span className="font-semibold text-xs text-[#3F6B37] uppercase">{title}</span>
             {subtitle && <span className="text-[11px] text-gray-500 uppercase">· {subtitle}</span>}
           </div>
-          <p className="text-[9px] text-gray-500 font-mono mt-0.5 uppercase">
-            {cityState} · USINAGEM, CORTE &amp; DOBRA DE CHAPAS METÁLICAS
-          </p>
+          {cityState && (
+            <p className="text-[9px] text-gray-500 font-mono mt-0.5 uppercase">{cityState}</p>
+          )}
         </div>
       </div>
 

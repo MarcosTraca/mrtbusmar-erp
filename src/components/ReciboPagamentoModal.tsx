@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { Printer, X, FileText, CheckCircle2, Clock, AlertTriangle } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { Printer, CheckCircle2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,6 +18,11 @@ import {
   numberToWordsBRL,
 } from '@/lib/formatters'
 import type { FinanceEntryModel } from '@/services/finance'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 
 export interface ReciboPagamentoModalProps {
   open: boolean
@@ -34,6 +39,33 @@ export function ReciboPagamentoModal({
   relatedEntries = [],
   paymentMethodName = '',
 }: ReciboPagamentoModalProps) {
+  // Perfil da empresa carregado dinamicamente da coleção company_profile
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [isLoadingProfile, setIsLoadingProfile] = useState<boolean>(true)
+  const [logoFailed, setLogoFailed] = useState<boolean>(false)
+
+  useEffect(() => {
+    let active = true
+    setIsLoadingProfile(true)
+    getCompanyProfile()
+      .then((cp) => {
+        if (active) {
+          setCompanyProfile(cp)
+          setIsLoadingProfile(false)
+        }
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar perfil da empresa para recibo:', err)
+        if (active) {
+          setCompanyProfile(null)
+          setIsLoadingProfile(false)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   // Modalidade de recibo: 'integral' | 'parcela'
   const [modalidade, setModalidade] = useState<'integral' | 'parcela'>('integral')
   // ID do lançamento da parcela selecionada (quando modalidade === 'parcela')
@@ -142,9 +174,60 @@ export function ReciboPagamentoModal({
 
   const numeroReciboFormatado = `REC-${formatZeroPad(entry.id.slice(-6).toUpperCase(), 6)}`
 
+  // Dados formatados do perfil da empresa (apenas valores reais da coleção)
+  const companyTradeName = (companyProfile?.trade_name || '').trim().toUpperCase()
+  const companyLegalName = (companyProfile?.legal_name || '').trim().toUpperCase()
+  const companyHeaderName = (companyTradeName || companyLegalName).toUpperCase()
+  const companyCnpj = (companyProfile?.cnpj || '').trim().toUpperCase()
+  const companyCity = (companyProfile?.city || '').trim().toUpperCase()
+  const companyState = (companyProfile?.state || '').trim().toUpperCase()
+  const companyCityState = [companyCity, companyState].filter(Boolean).join(' - ')
+  const companyPhone = (companyProfile?.phone || '').trim().toUpperCase()
+  const companyWhatsApp = (companyProfile?.whatsapp || '').trim().toUpperCase()
+  const companyEmail = (companyProfile?.email || '').trim().toUpperCase()
+
+  // Montagem do endereço completo da empresa
+  const companyAddressParts: string[] = []
+  if (companyProfile?.address?.trim()) {
+    let street = companyProfile.address.trim()
+    if (companyProfile.number?.trim()) {
+      street += `, ${companyProfile.number.trim()}`
+    }
+    if (companyProfile.complement?.trim()) {
+      street += ` - ${companyProfile.complement.trim()}`
+    }
+    companyAddressParts.push(street)
+  }
+  if (companyProfile?.neighborhood?.trim()) {
+    companyAddressParts.push(companyProfile.neighborhood.trim())
+  }
+  if (companyCityState) {
+    companyAddressParts.push(companyCityState)
+  }
+  if (companyProfile?.postal_code?.trim()) {
+    companyAddressParts.push(`CEP ${companyProfile.postal_code.trim()}`)
+  }
+  const companyFullAddress = companyAddressParts.join(' · ').toUpperCase()
+
+  // Contatos combinados para cabeçalho
+  const companyContacts = [
+    companyPhone ? `TEL: ${companyPhone}` : '',
+    companyWhatsApp ? `WHATSAPP: ${companyWhatsApp}` : '',
+    companyEmail ? `E-MAIL: ${companyEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const companyLogoUrl = getCompanyLogoUrl(companyProfile)
+
+  // Cidade e estado para linha de data (se cadastrado, senão vazio)
+  const localDataRecibo = companyCityState ? `${companyCityState}, ${dataRecibo}` : dataRecibo
+
   const handlePrint = () => {
     const originalTitle = document.title
-    const tituloDoc = `RECIBO MRT BUSMAR - ${partyName} - ${formatCurrencyBRL(valorRecibo)}`
+    const docPrefix = companyTradeName || companyLegalName || 'RECIBO'
+    const tituloDoc =
+      `${docPrefix} - ${partyName} - ${formatCurrencyBRL(valorRecibo)}`.toUpperCase()
     document.title = tituloDoc
 
     setTimeout(() => {
@@ -304,15 +387,43 @@ export function ReciboPagamentoModal({
 
             {/* Cabeçalho do Recibo */}
             <div className="text-center space-y-0.5">
-              <h3 className="font-bold text-sm tracking-wide text-[#22301E] dark:text-white uppercase">
-                MRT BUSMAR METALÚRGICA LTDA
-              </h3>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] font-mono uppercase">
-                CNPJ: 58.822.441/0001-38 · RIO DE JANEIRO - RJ
-              </p>
-              <p className="text-[10px] text-[#5B8C51] font-semibold uppercase">
-                USINAGEM, CORTE A LASER, PLASMA E DOBRA DE CHAPAS INDUSTRIAIS
-              </p>
+              {isLoadingProfile ? (
+                <div className="h-10 flex items-center justify-center">
+                  <span className="text-[10px] text-gray-400 uppercase font-mono">
+                    CARREGANDO DADOS DA EMPRESA...
+                  </span>
+                </div>
+              ) : companyProfile && companyHeaderName ? (
+                <>
+                  <h3 className="font-bold text-sm tracking-wide text-[#22301E] dark:text-white uppercase">
+                    {companyHeaderName}
+                  </h3>
+                  {companyLegalName &&
+                    companyTradeName &&
+                    companyLegalName !== companyTradeName && (
+                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                        {companyLegalName}
+                      </p>
+                    )}
+                  {(companyCnpj || companyCityState) && (
+                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] font-mono uppercase">
+                      {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {companyFullAddress && (
+                    <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                      {companyFullAddress}
+                    </p>
+                  )}
+                  {companyContacts && (
+                    <p className="text-[10px] text-[#5B8C51] font-semibold uppercase">
+                      {companyContacts}
+                    </p>
+                  )}
+                </>
+              ) : null}
             </div>
 
             {/* Badge de Valor em Destaque */}
@@ -396,15 +507,17 @@ export function ReciboPagamentoModal({
             {/* Linha de Data e Assinatura */}
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase">
               <span className="font-mono text-[#6E7A68] dark:text-[#9AAB96]">
-                RIO DE JANEIRO - RJ, {dataRecibo}
+                {localDataRecibo}
               </span>
               <div className="text-center min-w-[200px]">
                 <div className="border-b border-[#22301E] dark:border-white w-48 mx-auto mb-1" />
                 <span className="font-bold text-[10px] text-[#22301E] dark:text-white block">
-                  MRT BUSMAR METALÚRGICA LTDA
+                  {companyHeaderName || 'EMITENTE'}
                 </span>
                 <span className="text-[9px] text-[#6E7A68] dark:text-[#9AAB96] block">
-                  ASSINATURA DO RESPONSÁVEL
+                  {isReceivable
+                    ? 'ASSINATURA DO EMITENTE / BENEFICIÁRIO'
+                    : 'ASSINATURA DO RESPONSÁVEL'}
                 </span>
               </div>
             </div>
@@ -437,19 +550,43 @@ export function ReciboPagamentoModal({
            ========================================================================== */}
         <div className="hidden print:block text-black bg-white p-4 font-sans max-w-[194mm] mx-auto text-xs">
           {/* Cabeçalho Empresa */}
-          <div className="border-b-2 border-black pb-3 mb-4 flex items-center justify-between">
-            <div>
-              <h1 className="font-bold text-base tracking-wide uppercase">
-                MRT BUSMAR METALÚRGICA LTDA
-              </h1>
-              <p className="text-[10px] font-mono uppercase">
-                CNPJ: 58.822.441/0001-38 · RIO DE JANEIRO - RJ
-              </p>
-              <p className="text-[9px] uppercase">
-                USINAGEM, CORTE A LASER, PLASMA E DOBRA DE CHAPAS METÁLICAS
-              </p>
+          <div className="border-b-2 border-black pb-3 mb-4 flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              {companyLogoUrl && !logoFailed ? (
+                <div className="h-14 w-20 max-w-[90px] bg-white rounded flex items-center justify-center shrink-0 overflow-hidden">
+                  <img
+                    src={companyLogoUrl}
+                    alt={companyHeaderName}
+                    onError={() => setLogoFailed(true)}
+                    className="max-h-14 max-w-full w-auto h-auto object-contain"
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-0.5 min-w-0">
+                {companyHeaderName && (
+                  <h1 className="font-bold text-base tracking-wide uppercase leading-tight">
+                    {companyHeaderName}
+                  </h1>
+                )}
+                {companyLegalName && companyTradeName && companyLegalName !== companyTradeName && (
+                  <p className="text-[10px] uppercase text-gray-700">{companyLegalName}</p>
+                )}
+                {(companyCnpj || companyCityState) && (
+                  <p className="text-[10px] font-mono uppercase">
+                    {[companyCnpj ? `CNPJ: ${companyCnpj}` : '', companyCityState]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+                {companyFullAddress && (
+                  <p className="text-[9.5px] uppercase text-gray-700">{companyFullAddress}</p>
+                )}
+                {companyContacts && (
+                  <p className="text-[9px] uppercase text-gray-600">{companyContacts}</p>
+                )}
+              </div>
             </div>
-            <div className="text-right font-mono">
+            <div className="text-right font-mono shrink-0">
               <span className="text-sm font-bold block">{numeroReciboFormatado}</span>
               <span className="text-[10px] block">{dataRecibo}</span>
             </div>
@@ -521,15 +658,17 @@ export function ReciboPagamentoModal({
 
           {/* Linha de Fechamento e Assinatura */}
           <div className="mt-8 pt-4">
-            <p className="text-right font-mono uppercase mb-8">RIO DE JANEIRO - RJ, {dataRecibo}</p>
+            <p className="text-right font-mono uppercase mb-8">{localDataRecibo}</p>
 
             <div className="grid grid-cols-2 gap-8 text-center pt-4">
               <div>
                 <div className="border-b border-black w-48 mx-auto mb-1" />
                 <span className="font-bold text-[10px] uppercase block">
-                  MRT BUSMAR METALÚRGICA LTDA
+                  {companyHeaderName || 'EMITENTE'}
                 </span>
-                <span className="text-[9px] uppercase block">EMITENTE</span>
+                <span className="text-[9px] uppercase block">
+                  {isReceivable ? 'EMITENTE / BENEFICIÁRIO' : 'EMITENTE / PAGADOR'}
+                </span>
               </div>
               <div>
                 <div className="border-b border-black w-48 mx-auto mb-1" />
