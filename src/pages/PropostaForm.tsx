@@ -345,11 +345,14 @@ export default function PropostaForm() {
   const canDelete = effectiveReadOnly ? false : rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
-  const [orderResponsible, setOrderResponsible] = useState('')
+  const [orderResponsible, setOrderResponsible] = useState(
+    () => user?.name || user?.email?.split('@')[0] || '',
+  )
   const [purchaseOrderNumber, setPurchaseOrderNumber] = useState('')
   const [requesterName, setRequesterName] = useState('')
   const [requesterContact, setRequesterContact] = useState('')
   const [requesterPhone, setRequesterPhone] = useState('')
+  const [requesterWhatsapp, setRequesterWhatsapp] = useState('')
   const [requesterEmail, setRequesterEmail] = useState('')
   const [requesterLookupOpen, setRequesterLookupOpen] = useState(false)
   const [invoiceNumber, setInvoiceNumber] = useState('')
@@ -839,11 +842,13 @@ export default function PropostaForm() {
             setAuthorizationStatus(initialAuth)
 
             // Novos campos
-            setOrderResponsible(prop.order_responsible || '')
+            const loggedUserName = user?.name || user?.email?.split('@')[0] || ''
+            setOrderResponsible(prop.order_responsible || loggedUserName)
             setPurchaseOrderNumber(prop.purchase_order_number || '')
             setRequesterName(prop.requester_name || '')
             setRequesterContact(prop.requester_contact || '')
             setRequesterPhone(prop.requester_phone || '')
+            setRequesterWhatsapp(prop.requester_contact || '')
             setRequesterEmail(prop.requester_email || '')
             setInvoiceNumber(prop.invoice_number || '')
             setInvoiceType(prop.invoice_type || '')
@@ -1037,10 +1042,11 @@ export default function PropostaForm() {
             dimensao: '',
           },
         ])
-        setOrderResponsible(user?.name || '')
+        setOrderResponsible(user?.name || user?.email?.split('@')[0] || '')
         setRequesterName('')
         setRequesterContact('')
         setRequesterPhone('')
+        setRequesterWhatsapp('')
         setRequesterEmail('')
         setInternalComments([])
         setMaterialCost(0)
@@ -2236,10 +2242,10 @@ export default function PropostaForm() {
         valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
         payment_term: paymentTerm,
         authorization_status: authorizationStatus,
-        order_responsible: orderResponsible,
+        order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
         purchase_order_number: purchaseOrderNumber,
         requester_name: requesterName,
-        requester_contact: requesterContact,
+        requester_contact: requesterWhatsapp || requesterContact,
         requester_phone: requesterPhone,
         requester_email: requesterEmail,
         invoice_number: '',
@@ -2812,10 +2818,15 @@ export default function PropostaForm() {
         authorization_status: effectiveAuthStatus,
         show_installments_on_print: true,
         showInstallmentsOnPrint: true,
-        order_responsible: orderResponsible.trim(),
+        order_responsible: (
+          orderResponsible ||
+          user?.name ||
+          user?.email?.split('@')[0] ||
+          ''
+        ).trim(),
         purchase_order_number: purchaseOrderNumber.trim(),
         requester_name: requesterName.trim(),
-        requester_contact: requesterContact.trim(),
+        requester_contact: (requesterWhatsapp || requesterContact).trim(),
         requester_phone: requesterPhone.trim(),
         requester_email: requesterEmail.trim(),
         invoice_number: invoiceNumber.trim(),
@@ -3723,9 +3734,9 @@ export default function PropostaForm() {
             service_type: serviceType,
             ref_order_number: refOrderNumber,
             purchase_order_number: purchaseOrderNumber,
-            order_responsible: orderResponsible,
+            order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
             requester_name: requesterName,
-            requester_contact: requesterContact,
+            requester_contact: requesterWhatsapp || requesterContact,
             requester_phone: requesterPhone,
             requester_email: requesterEmail,
             invoice_number: invoiceNumber,
@@ -4653,11 +4664,11 @@ export default function PropostaForm() {
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      2. RESPONSÁVEL & PEDIDO / FATURAMENTO / TRANSPORTE
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      2. SOLICITANTE / PEDIDO / FATURAMENTO
                     </h2>
-                    <p className="text-xs text-[#6E7A68]">
-                      CONTROLE DE ORDEM DE COMPRA, RESPONSÁVEL E NATUREZA DA NOTA FISCAL
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      CONTROLE DO SOLICITANTE, ORDEM DE COMPRA E NATUREZA DA NOTA FISCAL
                     </p>
                   </div>
                   <Button
@@ -4666,8 +4677,8 @@ export default function PropostaForm() {
                     size="icon"
                     onClick={() => toggleSection(2)}
                     className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[2] ? 'Maximizar Seção 2' : 'Minimizar Seção 2'}
-                    aria-label={collapsedSections[2] ? 'Maximizar Seção 2' : 'Minimizar Seção 2'}
+                    title={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
+                    aria-label={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
                   >
                     {collapsedSections[2] ? (
                       <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
@@ -4679,97 +4690,13 @@ export default function PropostaForm() {
 
                 {!collapsedSections[2] && (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                      {/* Responsável pela Proposta */}
-                      <div className="md:col-span-3 space-y-1.5">
-                        <Label
-                          htmlFor="order_resp"
-                          className="text-xs font-semibold text-[#22301E]"
-                        >
-                          Responsável pela Proposta
-                        </Label>
-                        <Input
-                          id="order_resp"
-                          type="text"
-                          placeholder="Ex.: Comprador / Engenheiro"
-                          value={orderResponsible}
-                          onChange={(e) => setOrderResponsible(e.target.value)}
-                          className="h-11 rounded-xl border-[#DCE8D6] text-xs"
-                        />
-                      </div>
-
-                      {/* Ordem de compra nº */}
-                      <div className="md:col-span-3 space-y-1.5">
-                        <Label htmlFor="po_number" className="text-xs font-semibold text-[#22301E]">
-                          Ordem de Compra nº (OC / PC)
-                        </Label>
-                        <Input
-                          id="po_number"
-                          type="text"
-                          placeholder="0000/0000"
-                          value={purchaseOrderNumber}
-                          onChange={(e) => setPurchaseOrderNumber(e.target.value)}
-                          className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                        />
-                      </div>
-
-                      {/* Número NF */}
-                      <div className="md:col-span-3 space-y-1.5">
-                        <Label htmlFor="nf_number" className="text-xs font-semibold text-[#22301E]">
-                          Número NF
-                        </Label>
-                        <Input
-                          id="nf_number"
-                          type="text"
-                          placeholder="0000"
-                          value={invoiceNumber}
-                          onChange={(e) => setInvoiceNumber(e.target.value)}
-                          className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                        />
-                      </div>
-
-                      {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço + opção em branco) */}
-                      <div className="md:col-span-3 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-[#22301E]">Tipo de NF</Label>
-                          {invoiceType && (
-                            <button
-                              type="button"
-                              onClick={() => setInvoiceType('')}
-                              className="text-[10px] text-[#6E7A68] hover:text-[#C76A5A] underline"
-                            >
-                              Limpar
-                            </button>
-                          )}
-                        </div>
-                        <Select
-                          value={invoiceType || '__EMPTY__'}
-                          onValueChange={(val) => setInvoiceType(val === '__EMPTY__' ? '' : val)}
-                        >
-                          <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                            <SelectValue placeholder="Selecione ou deixe em branco..." />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            <SelectItem value="__EMPTY__" className="text-xs text-[#6E7A68] italic">
-                              (Em branco / Não se aplica)
-                            </SelectItem>
-                            {INVOICE_TYPES.map((t) => (
-                              <SelectItem key={t} value={t} className="text-xs">
-                                {t}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    {/* Quadro: Solicitante do Pedido com busca rápida de contatos */}
+                    {/* Quadro: Solicitante do Pedido como PRIMEIRO bloco da seção */}
                     <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
                       <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
                         <div className="flex items-center gap-2">
                           <UserCheck className="h-4 w-4 text-[#5B8C51]" />
                           <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                            Solicitante do Pedido
+                            SOLICITANTE DO PEDIDO
                           </h3>
                           {/* Ícone de pesquisa para buscar contatos do cliente */}
                           <Button
@@ -4779,52 +4706,52 @@ export default function PropostaForm() {
                             onClick={() => {
                               if (!clientId) {
                                 toast({
-                                  title: 'Selecione um cliente primeiro',
+                                  title: 'SELECIONE UM CLIENTE PRIMEIRO',
                                   description:
-                                    'Para buscar contatos, selecione o cliente da proposta no Card 1.',
+                                    'PARA BUSCAR CONTATOS, SELECIONE O CLIENTE DA PROPOSTA NO CARD 1.',
                                   variant: 'destructive',
                                 })
                                 return
                               }
                               setRequesterLookupOpen(true)
                             }}
-                            className="h-7 px-2 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none ml-1"
-                            title="Buscar contatos da empresa e compradores do cliente"
+                            className="h-7 px-2 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none ml-1 uppercase"
+                            title="BUSCAR CONTATOS DA EMPRESA E COMPRADORES DO CLIENTE"
                           >
                             <Search className="h-3.5 w-3.5 text-[#5B8C51]" />
-                            <span>Buscar no Cliente</span>
+                            <span>BUSCAR NO CLIENTE</span>
                           </Button>
                         </div>
-                        <span className="text-[10px] text-[#6E7A68]">
-                          Preencha via busca no cliente ou digite manualmente
+                        <span className="text-[10px] text-[#6E7A68] uppercase">
+                          PREENCHA VIA BUSCA NO CLIENTE OU DIGITE MANUALMENTE
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div className="space-y-1">
                           <Label
                             htmlFor="req_name"
-                            className="text-xs font-semibold text-[#22301E]"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
                           >
-                            Nome do Solicitante
+                            NOME DO SOLICITANTE
                           </Label>
                           <div className="relative">
                             <Input
                               id="req_name"
                               type="text"
-                              placeholder="Nome do solicitante"
+                              placeholder="NOME DO SOLICITANTE..."
                               value={requesterName}
-                              onChange={(e) => setRequesterName(e.target.value)}
-                              className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-8"
+                              onChange={(e) => setRequesterName(e.target.value.toUpperCase())}
+                              className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs pr-8 uppercase"
                             />
                             <button
                               type="button"
                               onClick={() => {
                                 if (!clientId) {
                                   toast({
-                                    title: 'Selecione um cliente',
+                                    title: 'SELECIONE UM CLIENTE',
                                     description:
-                                      'Escolha um cliente para pesquisar seus contatos cadastrados.',
+                                      'ESCOLHA UM CLIENTE PARA PESQUISAR SEUS CONTATOS CADASTRADOS.',
                                     variant: 'destructive',
                                   })
                                   return
@@ -4832,7 +4759,7 @@ export default function PropostaForm() {
                                 setRequesterLookupOpen(true)
                               }}
                               className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5B8C51] hover:text-[#3F6B37] p-1 rounded transition-colors"
-                              title="Pesquisar contatos do cliente"
+                              title="PESQUISAR CONTATOS DO CLIENTE"
                             >
                               <Search className="h-4 w-4" />
                             </button>
@@ -4842,36 +4769,150 @@ export default function PropostaForm() {
                         <div className="space-y-1">
                           <Label
                             htmlFor="req_phone"
-                            className="text-xs font-semibold text-[#22301E]"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
                           >
-                            Telefone / WhatsApp
+                            TELEFONE
                           </Label>
                           <Input
                             id="req_phone"
                             type="text"
-                            placeholder="(00) 00000-0000"
+                            placeholder="(00) 0000-0000"
                             value={requesterPhone}
-                            onChange={(e) => setRequesterPhone(e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                            onChange={(e) => setRequesterPhone(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor="req_whatsapp"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
+                          >
+                            WHATSAPP
+                          </Label>
+                          <Input
+                            id="req_whatsapp"
+                            type="text"
+                            placeholder="(00) 00000-0000"
+                            value={requesterWhatsapp}
+                            onChange={(e) => setRequesterWhatsapp(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
                           />
                         </div>
 
                         <div className="space-y-1">
                           <Label
                             htmlFor="req_email"
-                            className="text-xs font-semibold text-[#22301E]"
+                            className="text-xs font-semibold text-[#22301E] uppercase"
                           >
-                            E-mail do Solicitante
+                            E-MAIL
                           </Label>
                           <Input
                             id="req_email"
                             type="email"
-                            placeholder="solicitante@cliente.com"
+                            placeholder="SOLICITANTE@CLIENTE.COM"
                             value={requesterEmail}
-                            onChange={(e) => setRequesterEmail(e.target.value)}
-                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                            onChange={(e) => setRequesterEmail(e.target.value.toUpperCase())}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
                           />
                         </div>
+                      </div>
+                    </div>
+
+                    {/* ABAIXO DO SOLICITANTE: VENDEDOR, ORDEM DE COMPRA Nº, NÚMERO NF E TIPO DE NF */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                      {/* VENDEDOR (ex-Responsável pela Proposta, preenchido automaticamente com o usuário logado e não editável) */}
+                      <div className="md:col-span-3 space-y-1.5">
+                        <Label
+                          htmlFor="order_resp"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          VENDEDOR
+                        </Label>
+                        <Input
+                          id="order_resp"
+                          type="text"
+                          placeholder="VENDEDOR"
+                          value={orderResponsible || user?.name || user?.email?.split('@')[0] || ''}
+                          readOnly
+                          disabled
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs bg-[#F8FAF7] text-[#22301E] font-semibold cursor-not-allowed uppercase"
+                        />
+                      </div>
+
+                      {/* Ordem de compra nº */}
+                      <div className="md:col-span-3 space-y-1.5">
+                        <Label
+                          htmlFor="po_number"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          ORDEM DE COMPRA Nº (OC / PC)
+                        </Label>
+                        <Input
+                          id="po_number"
+                          type="text"
+                          placeholder="0000/0000"
+                          value={purchaseOrderNumber}
+                          onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                        />
+                      </div>
+
+                      {/* Número NF */}
+                      <div className="md:col-span-3 space-y-1.5">
+                        <Label
+                          htmlFor="nf_number"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          NÚMERO NF
+                        </Label>
+                        <Input
+                          id="nf_number"
+                          type="text"
+                          placeholder="0000"
+                          value={invoiceNumber}
+                          onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                        />
+                      </div>
+
+                      {/* Tipo de NF (menu suspenso com tipos relevantes de industrialização/serviço + opção em branco) */}
+                      <div className="md:col-span-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                            TIPO DE NF
+                          </Label>
+                          {invoiceType && (
+                            <button
+                              type="button"
+                              onClick={() => setInvoiceType('')}
+                              className="text-[10px] text-[#6E7A68] hover:text-[#C76A5A] underline uppercase"
+                            >
+                              LIMPAR
+                            </button>
+                          )}
+                        </div>
+                        <Select
+                          value={invoiceType || '__EMPTY__'}
+                          onValueChange={(val) => setInvoiceType(val === '__EMPTY__' ? '' : val)}
+                        >
+                          <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase">
+                            <SelectValue placeholder="SELECIONE OU DEIXE EM BRANCO..." />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6]">
+                            <SelectItem
+                              value="__EMPTY__"
+                              className="text-xs text-[#6E7A68] italic uppercase"
+                            >
+                              (EM BRANCO / NÃO SE APLICA)
+                            </SelectItem>
+                            {INVOICE_TYPES.map((t) => (
+                              <SelectItem key={t} value={t} className="text-xs uppercase">
+                                {t.toUpperCase()}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
 
@@ -6047,39 +6088,18 @@ export default function PropostaForm() {
                 {!collapsedSections[4] && (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                      {/* Condição de Pagamento vinda do cadastro de Formas de Pagamento */}
+                      {/* Condição de Pagamento livre editável em caixa alta sem regras/select suspenso */}
                       <div className="md:col-span-6 space-y-1.5">
-                        <Label className="text-xs font-semibold text-[#22301E]">
-                          Condição de Pagamento * (cadastrada no menu lateral)
+                        <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                          CONDIÇÃO DE PAGAMENTO *
                         </Label>
-                        <Select value={paymentTerm} onValueChange={handlePaymentTermChange}>
-                          <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E]">
-                            <SelectValue placeholder="Selecione a forma de pagamento..." />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            {paymentMethodsList.map((pm) => {
-                              const cleanName = pm.name
-                                .replace(
-                                  /\s*\((?:verde|amarelo|âmbar|ambar|vermelho|cinza|azul|preto|branco|laranja)\)/gi,
-                                  '',
-                                )
-                                .trim()
-                              return (
-                                <SelectItem key={pm.id} value={cleanName} className="text-xs">
-                                  {cleanName}{' '}
-                                  {pm.installments &&
-                                  pm.installments > 1 &&
-                                  !/\(\d+x\)/i.test(cleanName)
-                                    ? `(${pm.installments}x)`
-                                    : ''}
-                                </SelectItem>
-                              )
-                            })}
-                            {paymentMethodsList.length === 0 && (
-                              <SelectItem value="À vista">À vista (1x)</SelectItem>
-                            )}
-                          </SelectContent>
-                        </Select>
+                        <Input
+                          type="text"
+                          value={paymentTerm}
+                          onChange={(e) => handlePaymentTermChange(e.target.value.toUpperCase())}
+                          placeholder="DIGITE A CONDIÇÃO DE PAGAMENTO..."
+                          className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase"
+                        />
                       </div>
 
                       {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
@@ -7429,13 +7449,16 @@ export default function PropostaForm() {
           })
           setClientId(newClient.id)
           if (newClient.name) {
-            setRequesterName(newClient.name)
+            setRequesterName(newClient.name.toUpperCase())
           }
           if (newClient.phone || newClient.whatsapp) {
-            setRequesterPhone(newClient.phone || newClient.whatsapp || '')
+            setRequesterPhone((newClient.phone || newClient.whatsapp || '').toUpperCase())
+          }
+          if (newClient.whatsapp || newClient.phone) {
+            setRequesterWhatsapp((newClient.whatsapp || newClient.phone || '').toUpperCase())
           }
           if (newClient.email) {
-            setRequesterEmail(newClient.email)
+            setRequesterEmail(newClient.email.toUpperCase())
           }
         }}
       />
@@ -7464,15 +7487,22 @@ export default function PropostaForm() {
             ]
 
             const handleSelectContact = (c: ClientContactPerson) => {
-              if (c.name) setRequesterName(c.name)
-              if (c.role) setOrderResponsible(c.role)
-              const phoneOrWhatsapp = c.whatsapp || c.phone || ''
-              if (phoneOrWhatsapp) setRequesterPhone(phoneOrWhatsapp)
-              if (c.email) setRequesterEmail(c.email)
+              if (c.name) setRequesterName(c.name.toUpperCase())
+              if (c.phone) {
+                setRequesterPhone(c.phone.toUpperCase())
+              } else if (c.whatsapp && !requesterPhone) {
+                setRequesterPhone(c.whatsapp.toUpperCase())
+              }
+              if (c.whatsapp) {
+                setRequesterWhatsapp(c.whatsapp.toUpperCase())
+              } else if (c.phone && !requesterWhatsapp) {
+                setRequesterWhatsapp(c.phone.toUpperCase())
+              }
+              if (c.email) setRequesterEmail(c.email.toUpperCase())
               setRequesterLookupOpen(false)
               toast({
-                title: 'Solicitante preenchido',
-                description: `Dados de ${c.name || 'contato'} carregados com sucesso.`,
+                title: 'SOLICITANTE PREENCHIDO',
+                description: `DADOS DE ${(c.name || 'CONTATO').toUpperCase()} CARREGADOS COM SUCESSO.`,
               })
             }
 
