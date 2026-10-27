@@ -161,3 +161,148 @@ export function matchesSearch(target?: string | number | null, query?: string | 
   if (terms.length === 0) return true
   return terms.every((t) => normalizedTarget.includes(t))
 }
+
+const UNIDADES_PT = [
+  '',
+  'um',
+  'dois',
+  'três',
+  'quatro',
+  'cinco',
+  'seis',
+  'sete',
+  'oito',
+  'nove',
+  'dez',
+  'onze',
+  'doze',
+  'treze',
+  'quatorze',
+  'quinze',
+  'dezesseis',
+  'dezessete',
+  'dezoito',
+  'dezenove',
+]
+
+const DEZENAS_PT = [
+  '',
+  '',
+  'vinte',
+  'trinta',
+  'quarenta',
+  'cinquenta',
+  'sessenta',
+  'setenta',
+  'oitenta',
+  'noventa',
+]
+
+const CENTENAS_PT = [
+  '',
+  'cento',
+  'duzentos',
+  'trezentos',
+  'quatrocentos',
+  'quinhentos',
+  'seiscentos',
+  'setecentos',
+  'oitocentos',
+  'novecentos',
+]
+
+function converterGrupoAte999(n: number): string {
+  if (n === 0) return ''
+  if (n === 100) return 'cem'
+  const partes: string[] = []
+  const c = Math.floor(n / 100)
+  const d = Math.floor((n % 100) / 10)
+  const u = n % 10
+
+  if (c > 0) {
+    partes.push(CENTENAS_PT[c])
+  }
+
+  const resto = n % 100
+  if (resto > 0) {
+    if (resto < 20) {
+      partes.push(UNIDADES_PT[resto])
+    } else {
+      if (d > 0) partes.push(DEZENAS_PT[d])
+      if (u > 0) partes.push(UNIDADES_PT[u])
+    }
+  }
+
+  return partes.join(' e ')
+}
+
+/**
+ * Converte um valor numérico em reais por extenso (BRL) em CAIXA ALTA.
+ * Exemplo: 1250.50 -> "UM MIL, DUZENTOS E CINQUENTA REAIS E CINQUENTA CENTAVOS"
+ * Exemplo: 1.00 -> "UM REAL"
+ * Exemplo: 0.05 -> "CINCO CENTAVOS"
+ */
+export function numberToWordsBRL(value?: number | string | null): string {
+  const num = typeof value === 'number' ? value : parseCurrencyInput(value)
+  if (!num || isNaN(num) || num <= 0) {
+    return 'ZERO REAL'
+  }
+
+  const partes = Math.abs(num).toFixed(2).split('.')
+  let inteira = parseInt(partes[0], 10)
+  const centavos = parseInt(partes[1], 10)
+
+  const escalaNomes = [
+    { singular: '', plural: '' },
+    { singular: 'mil', plural: 'mil' },
+    { singular: 'milhão', plural: 'milhões' },
+    { singular: 'bilhão', plural: 'bilhões' },
+    { singular: 'trilhão', plural: 'trilhões' },
+  ]
+
+  const gruposExtenso: string[] = []
+  let escalaIdx = 0
+
+  while (inteira > 0) {
+    const grupo = inteira % 1000
+    if (grupo > 0) {
+      const grupoTxt = converterGrupoAte999(grupo)
+      if (escalaIdx === 0) {
+        gruposExtenso.unshift(grupoTxt)
+      } else {
+        const sufixo = grupo === 1 ? escalaNomes[escalaIdx].singular : escalaNomes[escalaIdx].plural
+        gruposExtenso.unshift(`${grupoTxt} ${sufixo}`.trim())
+      }
+    }
+    inteira = Math.floor(inteira / 1000)
+    escalaIdx++
+  }
+
+  const parteInteiraValor = parseInt(partes[0], 10)
+  let textoReais = ''
+  if (parteInteiraValor > 0) {
+    const textoBase = gruposExtenso.join(', ')
+    const nomeMoeda = parteInteiraValor === 1 ? 'real' : 'reais'
+    textoReais = `${textoBase} ${nomeMoeda}`
+  }
+
+  let textoCentavos = ''
+  if (centavos > 0) {
+    const centavosTxt = converterGrupoAte999(centavos)
+    const nomeCentavos = centavos === 1 ? 'centavo' : 'centavos'
+    textoCentavos = `${centavosTxt} ${nomeCentavos}`
+  }
+
+  let resultadoFinal = ''
+  if (textoReais && textoCentavos) {
+    resultadoFinal = `${textoReais} e ${textoCentavos}`
+  } else if (textoReais) {
+    resultadoFinal = textoReais
+  } else if (textoCentavos) {
+    resultadoFinal = textoCentavos
+  } else {
+    resultadoFinal = 'zero real'
+  }
+
+  return resultadoFinal.toUpperCase().trim()
+}

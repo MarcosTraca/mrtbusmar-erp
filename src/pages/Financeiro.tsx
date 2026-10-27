@@ -4,7 +4,6 @@ import {
   DollarSign,
   Plus,
   Search,
-  Filter,
   ArrowLeft,
   ArrowUpRight,
   ArrowDownRight,
@@ -15,24 +14,21 @@ import {
   Edit2,
   Calendar,
   Building,
-  CreditCard,
   Check,
   X,
   Loader2,
   ExternalLink,
   FileText,
-  FileSpreadsheet,
   Paperclip,
   Upload,
   User,
-  ShieldAlert,
   Layers,
-  Wrench,
   MessageCircle,
   Mail,
   Send,
   RotateCcw,
   History,
+  Printer,
   ThumbsUp,
   ThumbsDown,
 } from 'lucide-react'
@@ -81,6 +77,7 @@ import {
 import { getClients, type ClientModel } from '@/services/clients'
 import { getSuppliers, type SupplierModel } from '@/services/suppliers'
 import { FornecedorAutocomplete } from '@/components/FornecedorAutocomplete'
+import { ReciboPagamentoModal } from '@/components/ReciboPagamentoModal'
 import {
   getPaymentMethods,
   type PaymentMethodModel,
@@ -146,10 +143,13 @@ export default function Financeiro() {
 
   const urlClientId = searchParams.get('client') || ''
 
-  // Aba ativa: 'all' | 'receivable' | 'payable'
+  // Aba ativa: 'all' | 'receivable' | 'payable' | 'paid'
   const initialTabParam = searchParams.get('tab')
-  const [activeTab, setActiveTab] = useState<'receivable' | 'payable' | 'all'>(
-    initialTabParam === 'receivable' || initialTabParam === 'payable' || initialTabParam === 'all'
+  const [activeTab, setActiveTab] = useState<'receivable' | 'payable' | 'all' | 'paid'>(
+    initialTabParam === 'receivable' ||
+      initialTabParam === 'payable' ||
+      initialTabParam === 'all' ||
+      initialTabParam === 'paid'
       ? initialTabParam
       : 'receivable',
   )
@@ -259,6 +259,11 @@ export default function Financeiro() {
   const [entryToDelete, setEntryToDelete] = useState<FinanceEntryModel | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Modal Impressão de Recibo
+  const [reciboModalOpen, setReciboModalOpen] = useState(false)
+  const [reciboTargetEntry, setReciboTargetEntry] = useState<FinanceEntryModel | null>(null)
+  const [reciboRelatedEntries, setReciboRelatedEntries] = useState<FinanceEntryModel[]>([])
+
   // Permissões de exclusão: respeita matriz de permissões canDelete + admin + regras de faturamento
   const canDeleteEntries =
     isAdmin || canDelete || userPermission.isAdmin || userPermission.isFinanceRole
@@ -271,7 +276,12 @@ export default function Financeiro() {
   // Sincroniza query params (?client=<id>, ?tab=..., ?search=...) com os filtros da tela no carregamento inicial
   useEffect(() => {
     const tabParam = searchParams.get('tab')
-    if (tabParam === 'receivable' || tabParam === 'payable' || tabParam === 'all') {
+    if (
+      tabParam === 'receivable' ||
+      tabParam === 'payable' ||
+      tabParam === 'all' ||
+      tabParam === 'paid'
+    ) {
       setActiveTab(tabParam)
     }
 
@@ -329,7 +339,7 @@ export default function Financeiro() {
   }
 
   // Alterna entre abas isolando o estado: ao mudar de aba, abre em branco (limpa formulário/edição, busca e filtros herdados)
-  const handleSwitchTab = (newTab: 'receivable' | 'payable' | 'all') => {
+  const handleSwitchTab = (newTab: 'receivable' | 'payable' | 'all' | 'paid') => {
     if (activeTab === newTab) return
     setActiveTab(newTab)
     setSearch('')
@@ -344,6 +354,9 @@ export default function Financeiro() {
     setPendingFiles([])
     setExistingAttachments([])
     setExistingAttachmentsMeta([])
+    setReciboModalOpen(false)
+    setReciboTargetEntry(null)
+    setReciboRelatedEntries([])
     // Se a aba destino não for contas a receber, desmarca cliente selecionado por URL para não herdar
     if (newTab === 'payable') {
       setClientFilter('all')
@@ -364,11 +377,15 @@ export default function Financeiro() {
 
   const loadData = async () => {
     try {
+      const isPaidTab = activeTab === 'paid'
+      const computedType = isPaidTab ? 'all' : activeTab === 'all' ? 'all' : activeTab
+      const computedStatus = isPaidTab ? 'pago' : statusFilter
+
       const [entriesData, metricsData, clientsData, suppliersData, methodsData, ordersData] =
         await Promise.all([
           getFinanceEntries({
-            type: activeTab === 'all' ? 'all' : activeTab,
-            status: statusFilter,
+            type: computedType,
+            status: computedStatus,
             category: categoryFilter !== 'all' ? categoryFilter : undefined,
             clientId: activeClientId || undefined,
             search,
@@ -841,17 +858,45 @@ export default function Financeiro() {
     try {
       await markFinanceEntryAsPaid(entry.id)
       toast({
-        title: 'TÍTULO LIQUIDADO',
+        title: 'TÍTULO QUITADO / PAGO',
         description: `LANÇAMENTO "${entry.description.toUpperCase()}" MARCADO COMO QUITADO.`,
       })
       loadData()
     } catch (err: any) {
       toast({
-        title: 'ERRO AO LIQUIDAR',
+        title: 'ERRO AO MARCAR COMO PAGO',
         description: err?.message || 'FALHA AO MARCAR TÍTULO COMO PAGO.',
         variant: 'destructive',
       })
     }
+  }
+
+  const handleOpenReceiptModal = async (entry: FinanceEntryModel) => {
+    setReciboTargetEntry(entry)
+    // Busca parcelas irmãs se houver vínculo com OS ou número de ordem
+    if (entry.service_order || entry.order_number) {
+      try {
+        const list = await getFinanceEntries({
+          type: entry.type,
+          search: '',
+        })
+        const siblings = list.filter((e) => {
+          if (entry.service_order && e.service_order === entry.service_order) return true
+          if (entry.order_number && e.order_number === entry.order_number) return true
+          return false
+        })
+        if (siblings.length > 0) {
+          siblings.sort((a, b) => (a.installment_number || 1) - (b.installment_number || 1))
+          setReciboRelatedEntries(siblings)
+          setReciboModalOpen(true)
+          return
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar parcelas irmãs para o recibo:', err)
+      }
+    }
+    setReciboRelatedEntries([entry])
+    setReciboModalOpen(true)
   }
 
   const handleRevertQuotation = async (entry: FinanceEntryModel) => {
@@ -1001,8 +1046,8 @@ export default function Financeiro() {
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#232E20] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40 dark:border-[#3E4F39]">
               Contas a Pagar & Contas a Receber
             </span>
-            <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-              Versão 0.0.16 · Gestão Financeira
+            <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              GESTÃO FINANCEIRA
             </span>
           </div>
           <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-white mt-1">
@@ -1022,18 +1067,18 @@ export default function Financeiro() {
                 <Button
                   onClick={() => openNewEntryModal('payable')}
                   variant="outline"
-                  className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-semibold flex items-center gap-2"
+                  className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-bold uppercase flex items-center gap-2"
                 >
                   <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
-                  Nova Conta a Pagar
+                  NOVA CONTA A PAGAR
                 </Button>
 
                 <Button
                   onClick={() => openNewEntryModal('receivable')}
-                  className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+                  className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
                 >
                   <Plus className="h-4 w-4" />
-                  Nova Conta a Receber
+                  NOVA CONTA A RECEBER
                 </Button>
               </>
             )}
@@ -1041,46 +1086,60 @@ export default function Financeiro() {
         )}
       </div>
 
-      {/* NAVEGAÇÃO EM ABAS PRINCIPAIS: CONTAS A PAGAR / CONTAS A RECEBER / TODOS */}
+      {/* NAVEGAÇÃO EM ABAS PRINCIPAIS: CONTAS A RECEBER / CONTAS A PAGAR / VISÃO CONSOLIDADA / PAGO */}
       {!selectedClient && (
-        <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#1A2018] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-white dark:bg-[#1A2018] border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs">
           <button
             type="button"
             onClick={() => handleSwitchTab('receivable')}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'receivable'
                 ? 'bg-[#5B8C51] text-white shadow-xs'
                 : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
             }`}
           >
             <ArrowUpRight className="h-4 w-4" />
-            <span>Contas a Receber (OS / Clientes)</span>
+            <span>CONTAS A RECEBER (OS / CLIENTES)</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleSwitchTab('payable')}
-            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 min-w-[160px] py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'payable'
                 ? 'bg-[#5B8C51] text-white shadow-xs'
                 : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
             }`}
           >
             <ArrowDownRight className="h-4 w-4" />
-            <span>Contas a Pagar (Despesas & Fornecedores)</span>
+            <span>CONTAS A PAGAR (DESPESAS & FORNECEDORES)</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleSwitchTab('all')}
-            className={`py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
               activeTab === 'all'
                 ? 'bg-[#22301E] dark:bg-[#2E3B2A] text-white shadow-xs'
                 : 'text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21]'
             }`}
           >
             <Layers className="h-4 w-4" />
-            <span>Visão Consolidada</span>
+            <span>VISÃO CONSOLIDADA</span>
+          </button>
+
+          {/* ABA NOVA: PAGO (LANÇAMENTOS QUITADOS/LIQUIDADOS) */}
+          <button
+            type="button"
+            onClick={() => handleSwitchTab('paid')}
+            className={`py-2.5 px-4 rounded-xl text-xs font-bold uppercase transition-all flex items-center justify-center gap-2 ${
+              activeTab === 'paid'
+                ? 'bg-[#2E7D32] text-white shadow-xs'
+                : 'text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F]'
+            }`}
+          >
+            <ThumbsUp className="h-4 w-4 fill-current" />
+            <span>PAGO</span>
           </button>
         </div>
       )}
@@ -1324,7 +1383,9 @@ export default function Financeiro() {
                   ? `BUSCAR NOS TÍTULOS DE ${selectedClient.name.toUpperCase()} (VALOR, VENCIMENTO, NF, OS, TELEFONE)...`
                   : activeTab === 'payable'
                     ? 'BUSCAR CONTA A PAGAR (NOME, FORNECEDOR, CNPJ, ENDEREÇO, VALOR, VENCIMENTO, NF)...'
-                    : 'BUSCAR (NOME, CPF, CNPJ, ENDEREÇO, CEP, TEL, WHATSAPP, VALOR, VENCIMENTO, PGTO, OS, PROPOSTA)...'
+                    : activeTab === 'paid'
+                      ? 'BUSCAR TÍTULOS QUITADOS / PAGOS (NOME, VALOR, DATA DE PAGAMENTO, OS, NF)...'
+                      : 'BUSCAR (NOME, CPF, CNPJ, ENDEREÇO, CEP, TEL, WHATSAPP, VALOR, VENCIMENTO, PGTO, OS, PROPOSTA)...'
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -1340,17 +1401,19 @@ export default function Financeiro() {
             )}
           </div>
 
-          {/* Filtro por Categoria de Contas a Pagar (se na aba a pagar ou todos) */}
-          {(activeTab === 'payable' || activeTab === 'all') && (
+          {/* Filtro por Categoria de Contas a Pagar (se na aba a pagar, todos ou pagos) */}
+          {(activeTab === 'payable' || activeTab === 'all' || activeTab === 'paid') && (
             <div className="w-full md:w-52">
               <Select value={categoryFilter} onValueChange={(v: any) => setCategoryFilter(v)}>
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
-                  <SelectValue placeholder="Categoria / Despesa" />
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase">
+                  <SelectValue placeholder="CATEGORIA / DESPESA" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                  <SelectItem value="all">Todas as categorias</SelectItem>
+                  <SelectItem value="all" className="uppercase">
+                    TODAS AS CATEGORIAS
+                  </SelectItem>
                   {PAYABLE_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
+                    <SelectItem key={cat} value={cat} className="uppercase">
                       {cat}
                     </SelectItem>
                   ))}
@@ -1359,21 +1422,33 @@ export default function Financeiro() {
             </div>
           )}
 
-          {/* Filtro por Status */}
-          <div className="w-full md:w-48">
-            <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
-              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                <SelectItem value="all">Todos os status</SelectItem>
-                <SelectItem value="pendentes">Pendentes (Vencidos + A Vencer)</SelectItem>
-                <SelectItem value="vencido">Vencidos (Em Atraso)</SelectItem>
-                <SelectItem value="aberto">A Vencer (No Prazo)</SelectItem>
-                <SelectItem value="pago">Quitados / Pagos</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Filtro por Status (oculto na aba PAGO pois já é restrita a quitados) */}
+          {activeTab !== 'paid' && (
+            <div className="w-full md:w-48">
+              <Select value={statusFilter} onValueChange={(v: any) => setStatusFilter(v)}>
+                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase">
+                  <SelectValue placeholder="STATUS" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                  <SelectItem value="all" className="uppercase">
+                    TODOS OS STATUS
+                  </SelectItem>
+                  <SelectItem value="pendentes" className="uppercase">
+                    PENDENTES (VENCIDOS + A VENCER)
+                  </SelectItem>
+                  <SelectItem value="vencido" className="uppercase">
+                    VENCIDOS (EM ATRASO)
+                  </SelectItem>
+                  <SelectItem value="aberto" className="uppercase">
+                    A VENCER (NO PRAZO)
+                  </SelectItem>
+                  <SelectItem value="pago" className="uppercase">
+                    QUITADOS / PAGOS
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Filtro por Cliente */}
           {selectedClient ? (
@@ -1418,7 +1493,6 @@ export default function Financeiro() {
             </span>
           </div>
         )}
-
         {loading ? (
           <div className="py-16 text-center">
             <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#5B8C51] border-t-transparent mx-auto mb-2" />
@@ -1434,21 +1508,25 @@ export default function Financeiro() {
                 ? `Nenhum título de ${selectedClient.name} encontrado`
                 : activeTab === 'payable'
                   ? 'Nenhuma conta a pagar encontrada'
-                  : 'Nenhum lançamento financeiro encontrado'}
+                  : activeTab === 'paid'
+                    ? 'Nenhum lançamento quitado / pago encontrado'
+                    : 'Nenhum lançamento financeiro encontrado'}
             </h3>
-            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-sm mx-auto mt-1 mb-4">
+            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-sm mx-auto mt-1 mb-4 uppercase">
               {activeTab === 'payable'
                 ? 'Cadastre despesas com fornecedores, custos fixos/variáveis ou folha para acompanhar o fluxo de caixa.'
-                : 'Crie uma conta a receber vinculada a uma OS ou uma conta a pagar para manter o controle atualizado.'}
+                : activeTab === 'paid'
+                  ? 'Lançamentos quitados e pagos aparecerão nesta aba automaticamente.'
+                  : 'Crie uma conta a receber vinculada a uma OS ou uma conta a pagar para manter o controle atualizado.'}
             </p>
-            {!selectedClient && (
+            {!selectedClient && activeTab !== 'paid' && (
               <Button
                 onClick={() =>
                   openNewEntryModal(activeTab === 'payable' ? 'payable' : 'receivable')
                 }
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase"
               >
-                + Novo Lançamento
+                + NOVO LANÇAMENTO
               </Button>
             )}
           </div>
@@ -1456,16 +1534,16 @@ export default function Financeiro() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96]">
-                  <th className="py-4 px-6 font-semibold">Tipo & Categoria</th>
-                  <th className="py-4 px-4 font-semibold">Favorecido / Cliente / OS</th>
-                  <th className="py-4 px-4 font-semibold">Descrição / NF</th>
-                  <th className="py-4 px-4 font-semibold">Anexos</th>
-                  <th className="py-4 px-4 font-semibold">Vencimento</th>
-                  <th className="py-4 px-4 font-semibold">Status</th>
-                  <th className="py-4 px-4 font-semibold text-right">Valor</th>
-                  <th className="py-4 px-4 font-semibold text-center">Responsável</th>
-                  <th className="py-4 px-6 font-semibold text-right">Ações</th>
+                <tr className="bg-[#F8FAF7] dark:bg-[#161B14] border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] uppercase text-[11px]">
+                  <th className="py-4 px-6 font-bold">TIPO & CATEGORIA</th>
+                  <th className="py-4 px-4 font-bold">FAVORECIDO / CLIENTE / OS</th>
+                  <th className="py-4 px-4 font-bold">DESCRIÇÃO / NF</th>
+                  <th className="py-4 px-4 font-bold">ANEXOS</th>
+                  <th className="py-4 px-4 font-bold">VENCIMENTO</th>
+                  <th className="py-4 px-4 font-bold text-right">VALOR</th>
+                  <th className="py-4 px-4 font-bold text-center">RESPONSÁVEL</th>
+                  <th className="py-4 px-4 font-bold text-center">STATUS</th>
+                  <th className="py-4 px-6 font-bold text-right">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#232B20]">
@@ -1475,6 +1553,7 @@ export default function Financeiro() {
                   const isOverdue = entry.status === 'vencido'
                   const attachments = entry.attachments || []
                   const attachmentsMeta = (entry.attachments_meta as FinanceAttachmentMeta[]) || []
+                  const canSettle = isReceivable ? canSettleReceivable : canSettlePayable
 
                   return (
                     <tr
@@ -1486,7 +1565,7 @@ export default function Financeiro() {
                       <td className="py-4 px-6 whitespace-nowrap">
                         <div className="flex flex-col gap-1">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border w-fit ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border w-fit uppercase ${
                               isReceivable
                                 ? 'bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border-[#8FB887]/50'
                                 : 'bg-[#FFF7ED] dark:bg-[#341F1C] text-[#B85D19] dark:text-[#FFAB91] border-[#FED7AA]'
@@ -1494,17 +1573,17 @@ export default function Financeiro() {
                           >
                             {isReceivable ? (
                               <>
-                                <ArrowUpRight className="h-3 w-3" /> A Receber
+                                <ArrowUpRight className="h-3 w-3" /> A RECEBER
                               </>
                             ) : (
                               <>
-                                <ArrowDownRight className="h-3 w-3" /> A Pagar
+                                <ArrowDownRight className="h-3 w-3" /> A PAGAR
                               </>
                             )}
                           </span>
 
                           {entry.category && (
-                            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96]">
+                            <span className="text-[11px] font-medium text-[#6E7A68] dark:text-[#9AAB96] uppercase">
                               {entry.category}
                             </span>
                           )}
@@ -1520,19 +1599,19 @@ export default function Financeiro() {
                                 to={`/clientes/${entry.expand.client.id}`}
                                 onClick={(e) => e.stopPropagation()}
                                 title="IR PARA O CLIENTE"
-                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group"
+                                className="font-semibold hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
                               >
                                 <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">{entry.expand.client.name}</span>
                               </Link>
                             ) : (
-                              <span className="text-[#6E7A68] dark:text-[#9AAB96] italic">
-                                Sem cliente vinculado
+                              <span className="text-[#6E7A68] dark:text-[#9AAB96] italic uppercase">
+                                SEM CLIENTE VINCULADO
                               </span>
                             )}
 
                             {entry.order_number && (
-                              <div className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-1.5 py-0.5 rounded">
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-1.5 py-0.5 rounded uppercase">
                                 <FileText className="h-2.5 w-2.5" />
                                 <span>{entry.order_number}</span>
                               </div>
@@ -1545,30 +1624,30 @@ export default function Financeiro() {
                                 to={`/fornecedores/${entry.supplier || entry.expand?.supplier?.id}`}
                                 onClick={(e) => e.stopPropagation()}
                                 title="IR PARA O FORNECEDOR"
-                                className="font-semibold text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group"
+                                className="font-semibold text-[#22301E] dark:text-[#E2ECE0] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1.5 truncate group uppercase"
                               >
                                 <Building className="h-3.5 w-3.5 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">
                                   {entry.expand?.supplier?.name ||
                                     entry.provider_name ||
-                                    'Fornecedor Vinculado'}
+                                    'FORNECEDOR VINCULADO'}
                                 </span>
                               </Link>
                             ) : (
-                              <span className="font-semibold block truncate">
-                                {entry.provider_name || 'Despesa Operacional'}
+                              <span className="font-semibold block truncate uppercase">
+                                {entry.provider_name || 'DESPESA OPERACIONAL'}
                               </span>
                             )}
                             {entry.expand?.client && (
                               <Link
                                 to={`/clientes/${entry.expand.client.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1 truncate group"
+                                className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#3F6B37] dark:hover:text-[#8FC982] underline decoration-[#8FB887] decoration-1 underline-offset-2 flex items-center gap-1 truncate group uppercase"
                                 title="IR PARA O CLIENTE"
                               >
                                 <Building className="h-3 w-3 text-[#5B8C51] group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] shrink-0 transition-colors" />
                                 <span className="truncate">
-                                  Ref. Cliente: {entry.expand.client.name}
+                                  REF. CLIENTE: {entry.expand.client.name}
                                 </span>
                               </Link>
                             )}
@@ -1578,17 +1657,17 @@ export default function Financeiro() {
 
                       {/* Descrição & NF */}
                       <td className="py-4 px-4 max-w-xs">
-                        <p className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate">
+                        <p className="font-medium text-[#22301E] dark:text-[#E2ECE0] truncate uppercase">
                           {entry.description}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           {entry.invoice_number && (
-                            <span className="font-mono text-[10px] bg-[#F0F5EE] dark:bg-[#242D21] text-[#3F6B37] dark:text-[#8FC982] px-1.5 py-0.5 rounded">
+                            <span className="font-mono text-[10px] bg-[#F0F5EE] dark:bg-[#242D21] text-[#3F6B37] dark:text-[#8FC982] px-1.5 py-0.5 rounded uppercase">
                               NF: {entry.invoice_number}
                             </span>
                           )}
                           {entry.notes && (
-                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[140px]">
+                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[140px] uppercase">
                               {entry.notes}
                             </span>
                           )}
@@ -1618,7 +1697,7 @@ export default function Financeiro() {
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline truncate max-w-[85px]"
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F6B37] dark:text-[#8FC982] hover:underline truncate max-w-[85px] uppercase"
                                       title={`Abrir anexo: ${attName} (${cat})`}
                                     >
                                       <Paperclip className="h-2.5 w-2.5 shrink-0" />
@@ -1648,8 +1727,8 @@ export default function Financeiro() {
                                       }}
                                       title={
                                         hasLinkedClient
-                                          ? `Enviar ${cat} para WhatsApp/E-mail do cliente cadastrado`
-                                          : 'Nenhum cliente vinculado a este lançamento'
+                                          ? `ENVIAR ${cat.toUpperCase()} PARA WHATSAPP/E-MAIL DO CLIENTE`
+                                          : 'NENHUM CLIENTE VINCULADO A ESTE LANÇAMENTO'
                                       }
                                       className={`p-1 rounded transition-colors ${
                                         hasLinkedClient
@@ -1680,62 +1759,10 @@ export default function Financeiro() {
                           <span>{formatDate(entry.due_date)}</span>
                         </div>
                         {isPaid && entry.paid_at && (
-                          <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-medium">
-                            Pago em {formatDate(entry.paid_at)}
+                          <span className="text-[10px] text-[#2E7D32] dark:text-[#81C784] font-medium uppercase">
+                            PAGO EM {formatDate(entry.paid_at)}
                           </span>
                         )}
-                      </td>
-
-                      {/* Status e Botões de Joinha (👍 Verde = Pago / 👎 Vermelho = Não Pago) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          {isPaid ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538]">
-                              <CheckCircle2 className="h-3 w-3" /> Quitado
-                            </span>
-                          ) : isOverdue ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse">
-                              <AlertTriangle className="h-3 w-3" /> Vencido
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D]">
-                              <Clock className="h-3 w-3" /> A Vencer
-                            </span>
-                          )}
-
-                          {/* Botões de Joinha ao lado do Status */}
-                          <div className="inline-flex items-center gap-0.5 ml-1">
-                            {!isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
-                              <button
-                                type="button"
-                                title="MARCAR COMO PAGO"
-                                aria-label="MARCAR COMO PAGO"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleQuickMarkAsPaid(entry)
-                                }}
-                                className="h-7 w-7 rounded-lg flex items-center justify-center bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] hover:bg-[#C8E6C9] hover:scale-105 transition-all border border-[#A5D6A7] dark:border-[#335634] shadow-2xs"
-                              >
-                                <ThumbsUp className="h-3.5 w-3.5 fill-current" />
-                              </button>
-                            )}
-                            {isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
-                              <button
-                                type="button"
-                                title="REVERTER BAIXA"
-                                aria-label="REVERTER BAIXA"
-                                disabled={revertingQuotation}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleRevertQuotation(entry)
-                                }}
-                                className="h-7 w-7 rounded-lg flex items-center justify-center bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] hover:bg-[#FFCDD2] hover:scale-105 transition-all border border-[#FFCDD2] dark:border-[#5C2B2B] shadow-2xs disabled:opacity-50"
-                              >
-                                <ThumbsDown className="h-3.5 w-3.5 fill-current" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
                       </td>
 
                       {/* Valor */}
@@ -1757,69 +1784,115 @@ export default function Financeiro() {
                       <td className="py-4 px-4 text-center whitespace-nowrap text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
                         <div className="flex flex-col items-center leading-tight">
                           <span
-                            className="font-medium text-[#22301E] dark:text-[#E2ECE0] max-w-[100px] truncate"
-                            title={`Incluído por: ${entry.created_by_name || 'Financeiro'}`}
+                            className="font-medium text-[#22301E] dark:text-[#E2ECE0] max-w-[100px] truncate uppercase"
+                            title={`INCLUÍDO POR: ${entry.created_by_name || 'FINANCEIRO'}`}
                           >
-                            {entry.created_by_name || 'Financeiro'}
+                            {entry.created_by_name || 'FINANCEIRO'}
                           </span>
                           <span
                             className="text-[9px] text-[#8FB887]"
-                            title={`Criado em: ${formatDateTime(entry.created)}`}
+                            title={`CRIADO EM: ${formatDateTime(entry.created)}`}
                           >
                             {formatDate(entry.created)}
                           </span>
                           {entry.updated_by_name && entry.updated !== entry.created && (
                             <span
-                              className="text-[9px] italic text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[90px]"
-                              title={`Última alteração por ${entry.updated_by_name} em ${formatDateTime(entry.updated)}`}
+                              className="text-[9px] italic text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-[90px] uppercase"
+                              title={`ÚLTIMA ALTERAÇÃO POR ${entry.updated_by_name} EM ${formatDateTime(entry.updated)}`}
                             >
-                              Alt: {entry.updated_by_name}
+                              ALT: {entry.updated_by_name}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      {/* Ações */}
-                      <td className="py-4 px-6 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {!isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              title="MARCAR COMO QUITADO"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleQuickMarkAsPaid(entry)
-                              }}
-                              className="h-8 px-2 rounded-lg text-[#2E7D32] dark:text-[#81C784] hover:bg-[#E8F5E9] dark:hover:bg-[#1E2E1F] font-bold text-[11px]"
-                            >
-                              <Check className="h-3.5 w-3.5 mr-1" />
-                              LIQUIDAR
-                            </Button>
+                      {/* Status (Item 4: MOVIDO PARA DEPOIS DE RESPONSÁVEL) com Joinha de Estado (Item 1) */}
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5">
+                          {isPaid ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#E8F5E9] dark:bg-[#1C2C1D] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#365538] uppercase">
+                              <CheckCircle2 className="h-3 w-3" /> QUITADO
+                            </span>
+                          ) : isOverdue ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] animate-pulse uppercase">
+                              <AlertTriangle className="h-3 w-3" /> VENCIDO
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#FFF8E6] dark:bg-[#2C2415] text-[#A66C06] dark:text-[#FFD54F] border border-[#FCE19D] dark:border-[#52441D] uppercase">
+                              <Clock className="h-3 w-3" /> A VENCER
+                            </span>
                           )}
 
-                          {isPaid && (isReceivable ? canSettleReceivable : canSettlePayable) && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              title="REVERTER QUITAÇÃO (VOLTAR PARA ABERTO)"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleRevertQuotation(entry)
-                              }}
-                              disabled={revertingQuotation}
-                              className="h-8 px-2 rounded-lg text-[#A66C06] dark:text-[#FFD54F] hover:bg-[#FFF8E6] dark:hover:bg-[#2C2415] font-bold text-[11px]"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                              REVERTER QUITAÇÃO
-                            </Button>
-                          )}
+                          {/* Item 1: INDICADOR DE ESTADO COM JOINHA ÚNICO VISÍVEL:
+                              - Lançamento QUITADO/pago → mostra APENAS joinha verde ThumbsUp preenchido. Clicar pergunta confirmação e reverte.
+                              - Lançamento EM ABERTO → mostra APENAS joinha vermelho ThumbsDown preenchido. Clicar marca como pago sem botão extra. */}
+                          <div className="inline-flex items-center ml-0.5">
+                            {isPaid ? (
+                              <button
+                                type="button"
+                                title="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
+                                aria-label="QUITADO — CLIQUE PARA REVERTER BAIXA (VOLTAR PARA EM ABERTO)"
+                                disabled={!canSettle || revertingQuotation}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (!canSettle) return
+                                  handleRevertQuotation(entry)
+                                }}
+                                className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#E8F5E9] dark:bg-[#1E2E1F] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#335634] shadow-2xs transition-all ${
+                                  canSettle
+                                    ? 'hover:bg-[#C8E6C9] hover:scale-105 cursor-pointer'
+                                    : 'opacity-60 cursor-not-allowed'
+                                }`}
+                              >
+                                <ThumbsUp className="h-3.5 w-3.5 fill-current" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                title="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
+                                aria-label="EM ABERTO — CLIQUE PARA MARCAR COMO PAGO / LIQUIDAR"
+                                disabled={!canSettle}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (!canSettle) return
+                                  handleQuickMarkAsPaid(entry)
+                                }}
+                                className={`h-7 w-7 rounded-lg flex items-center justify-center bg-[#FFEBEE] dark:bg-[#341B1B] text-[#C62828] dark:text-[#EF9A9A] border border-[#FFCDD2] dark:border-[#5C2B2B] shadow-2xs transition-all ${
+                                  canSettle
+                                    ? 'hover:bg-[#FFCDD2] hover:scale-105 cursor-pointer'
+                                    : 'opacity-60 cursor-not-allowed'
+                                }`}
+                              >
+                                <ThumbsDown className="h-3.5 w-3.5 fill-current" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Ações (Item 4: BOTÕES LIQUIDAR E REVERTER REMOVIDOS; Item 3: BOTÃO IMPRIMIR RECIBO ADICIONADO) */}
+                      <td className="py-4 px-6 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Item 3: IMPRIMIR RECIBO (INTEGRAL OU DA PARCELA) */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="IMPRIMIR RECIBO DE PAGAMENTO (INTEGRAL OU PARCELA)"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenReceiptModal(entry)
+                            }}
+                            className="h-8 px-2 rounded-lg text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D] font-bold text-[11px] flex items-center gap-1 uppercase"
+                          >
+                            <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            <span>RECIBO</span>
+                          </Button>
 
                           {canUpdate && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="Editar"
+                              title="EDITAR LANÇAMENTO"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 openEditModal(entry)
@@ -1835,8 +1908,8 @@ export default function Financeiro() {
                             size="sm"
                             title={
                               canDeleteEntries
-                                ? 'Excluir lançamento'
-                                : 'Exclusão permitida apenas para o Administrador ou Financeiro'
+                                ? 'EXCLUIR LANÇAMENTO'
+                                : 'EXCLUSÃO PERMITIDA APENAS PARA ADMINISTRADOR OU FINANCEIRO'
                             }
                             onClick={(e) => {
                               e.stopPropagation()
@@ -1858,7 +1931,7 @@ export default function Financeiro() {
               </tbody>
             </table>
           </div>
-        )}
+        )}{' '}
       </div>
 
       {/* Modal Criar / Editar Lançamento */}
@@ -3139,22 +3212,33 @@ export default function Financeiro() {
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
+              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-bold uppercase"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               type="button"
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
+              className="h-9 px-4 rounded-xl font-bold uppercase bg-[#C76A5A] hover:bg-[#A85244] text-xs"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Item 3: Modal de Impressão de Recibo Integral ou Parcela */}
+      <ReciboPagamentoModal
+        open={reciboModalOpen}
+        onOpenChange={setReciboModalOpen}
+        entry={reciboTargetEntry}
+        relatedEntries={reciboRelatedEntries}
+        paymentMethodName={
+          paymentMethods.find((pm) => pm.id === (reciboTargetEntry?.payment_method || ''))?.name
+        }
+      />
     </div>
   )
 }
