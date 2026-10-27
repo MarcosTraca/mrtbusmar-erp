@@ -27,6 +27,7 @@ export interface ProposalItem {
   unitPrice: number
   subtotal: number
   description?: string
+  serviceTypes?: string[]
   unitPriceBase?: number
   originalUnitPrice?: number
   freteRateadoUnitario?: number
@@ -104,6 +105,7 @@ export interface ItemValueComposition {
   materialValue?: number
   serviceValues?: { [serviceName: string]: number }
   serviceQuantities?: { [serviceName: string]: number }
+  serviceTypes?: string[]
 }
 
 export interface ValueCompositionData {
