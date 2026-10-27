@@ -164,6 +164,22 @@ export interface ServiceProposalModel extends RecordModel {
   frete_terceirizado_cpf?: string
   frete_terceirizado_telefone?: string
   frete_incluso_mercadoria?: boolean
+  frete_tipo_veiculo?: string
+  frete_motorista_nome?: string
+  frete_motorista_cpf_cnh?: string
+  frete_motorista_telefone?: string
+  pedido_coleta?: boolean
+  coleta_contato_nome?: string
+  coleta_contato_telefone?: string
+  coleta_cep?: string
+  coleta_endereco?: string
+  coleta_numero?: string
+  coleta_complemento?: string
+  coleta_bairro?: string
+  coleta_cidade?: string
+  coleta_uf?: string
+  coleta_data_hora_desejada?: string
+  coleta_observacoes?: string
   transporte_id?: string
   transporte_nome?: string
   numero_coleta?: string
@@ -1182,9 +1198,27 @@ export async function createMirrorServiceOrder(
     frete_tipo_terceirizado: proposal.frete_tipo_terceirizado,
     frete_terceirizado_nome: proposal.frete_terceirizado_nome,
     frete_terceirizado_placa: proposal.frete_terceirizado_placa,
-    frete_terceirizado_cpf: proposal.frete_terceirizado_cpf,
-    frete_terceirizado_telefone: proposal.frete_terceirizado_telefone,
+    frete_terceirizado_cpf: proposal.frete_terceirizado_cpf || proposal.frete_motorista_cpf_cnh,
+    frete_terceirizado_telefone:
+      proposal.frete_terceirizado_telefone || proposal.frete_motorista_telefone,
     frete_incluso_mercadoria: proposal.frete_incluso_mercadoria,
+    frete_tipo_veiculo: proposal.frete_tipo_veiculo,
+    frete_motorista_nome: proposal.frete_motorista_nome || proposal.frete_terceirizado_nome,
+    frete_motorista_cpf_cnh: proposal.frete_motorista_cpf_cnh || proposal.frete_terceirizado_cpf,
+    frete_motorista_telefone:
+      proposal.frete_motorista_telefone || proposal.frete_terceirizado_telefone,
+    pedido_coleta: proposal.pedido_coleta,
+    coleta_contato_nome: proposal.coleta_contato_nome,
+    coleta_contato_telefone: proposal.coleta_contato_telefone,
+    coleta_cep: proposal.coleta_cep,
+    coleta_endereco: proposal.coleta_endereco,
+    coleta_numero: proposal.coleta_numero,
+    coleta_complemento: proposal.coleta_complemento,
+    coleta_bairro: proposal.coleta_bairro,
+    coleta_cidade: proposal.coleta_cidade,
+    coleta_uf: proposal.coleta_uf,
+    coleta_data_hora_desejada: proposal.coleta_data_hora_desejada,
+    coleta_observacoes: proposal.coleta_observacoes,
     transporte_id: (proposal as any).transporte_id,
     transporte_nome: (proposal as any).transporte_nome,
     numero_coleta: (proposal as any).numero_coleta,
@@ -1285,6 +1319,29 @@ export async function duplicateServiceProposal(
     frete_terceirizado_cpf: sourceProposal.frete_terceirizado_cpf || '',
     frete_terceirizado_telefone: sourceProposal.frete_terceirizado_telefone || '',
     frete_incluso_mercadoria: !!sourceProposal.frete_incluso_mercadoria,
+    frete_tipo_veiculo: sourceProposal.frete_tipo_veiculo || '',
+    frete_motorista_nome: sourceProposal.frete_motorista_nome || '',
+    frete_motorista_cpf_cnh: sourceProposal.frete_motorista_cpf_cnh || '',
+    frete_motorista_telefone: sourceProposal.frete_motorista_telefone || '',
+    pedido_coleta: !!sourceProposal.pedido_coleta,
+    coleta_contato_nome: sourceProposal.coleta_contato_nome || '',
+    coleta_contato_telefone: sourceProposal.coleta_contato_telefone || '',
+    coleta_cep: sourceProposal.coleta_cep || '',
+    coleta_endereco: sourceProposal.coleta_endereco || '',
+    coleta_numero: sourceProposal.coleta_numero || '',
+    coleta_complemento: sourceProposal.coleta_complemento || '',
+    coleta_bairro: sourceProposal.coleta_bairro || '',
+    coleta_cidade: sourceProposal.coleta_cidade || '',
+    coleta_uf: sourceProposal.coleta_uf || '',
+    coleta_data_hora_desejada: sourceProposal.coleta_data_hora_desejada || '',
+    coleta_observacoes: sourceProposal.coleta_observacoes || '',
+    transporte_id: sourceProposal.transporte_id || '',
+    transporte_nome: sourceProposal.transporte_nome || '',
+    numero_coleta: sourceProposal.numero_coleta || '',
+    data_pedido_coleta: sourceProposal.data_pedido_coleta || '',
+    nome_atendente: sourceProposal.nome_atendente || '',
+    valor_transporte: sourceProposal.valor_transporte || 0,
+    volume_items: sourceProposal.volume_items || [],
     items: items.map((it) => ({ ...it })),
     total: sourceProposal.total || 0,
     installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
@@ -1477,6 +1534,104 @@ export async function syncProposalToLinkedOrder(
     }
 
     // Campos de transporte / frete adicionais
+    // Sincronização dos novos campos de transporte/coleta
+    if (
+      sourceProposal.frete_tipo_veiculo !== undefined &&
+      sourceProposal.frete_tipo_veiculo !== (orderRec as any).frete_tipo_veiculo
+    ) {
+      updatePayload.frete_tipo_veiculo = sourceProposal.frete_tipo_veiculo
+    }
+    if (
+      sourceProposal.frete_motorista_nome !== undefined &&
+      sourceProposal.frete_motorista_nome !== (orderRec as any).frete_motorista_nome
+    ) {
+      updatePayload.frete_motorista_nome = sourceProposal.frete_motorista_nome
+    }
+    if (
+      sourceProposal.frete_motorista_cpf_cnh !== undefined &&
+      sourceProposal.frete_motorista_cpf_cnh !== (orderRec as any).frete_motorista_cpf_cnh
+    ) {
+      updatePayload.frete_motorista_cpf_cnh = sourceProposal.frete_motorista_cpf_cnh
+    }
+    if (
+      sourceProposal.frete_motorista_telefone !== undefined &&
+      sourceProposal.frete_motorista_telefone !== (orderRec as any).frete_motorista_telefone
+    ) {
+      updatePayload.frete_motorista_telefone = sourceProposal.frete_motorista_telefone
+    }
+    if (
+      sourceProposal.pedido_coleta !== undefined &&
+      sourceProposal.pedido_coleta !== (orderRec as any).pedido_coleta
+    ) {
+      updatePayload.pedido_coleta = sourceProposal.pedido_coleta
+    }
+    if (
+      sourceProposal.coleta_contato_nome !== undefined &&
+      sourceProposal.coleta_contato_nome !== (orderRec as any).coleta_contato_nome
+    ) {
+      updatePayload.coleta_contato_nome = sourceProposal.coleta_contato_nome
+    }
+    if (
+      sourceProposal.coleta_contato_telefone !== undefined &&
+      sourceProposal.coleta_contato_telefone !== (orderRec as any).coleta_contato_telefone
+    ) {
+      updatePayload.coleta_contato_telefone = sourceProposal.coleta_contato_telefone
+    }
+    if (
+      sourceProposal.coleta_cep !== undefined &&
+      sourceProposal.coleta_cep !== (orderRec as any).coleta_cep
+    ) {
+      updatePayload.coleta_cep = sourceProposal.coleta_cep
+    }
+    if (
+      sourceProposal.coleta_endereco !== undefined &&
+      sourceProposal.coleta_endereco !== (orderRec as any).coleta_endereco
+    ) {
+      updatePayload.coleta_endereco = sourceProposal.coleta_endereco
+    }
+    if (
+      sourceProposal.coleta_numero !== undefined &&
+      sourceProposal.coleta_numero !== (orderRec as any).coleta_numero
+    ) {
+      updatePayload.coleta_numero = sourceProposal.coleta_numero
+    }
+    if (
+      sourceProposal.coleta_complemento !== undefined &&
+      sourceProposal.coleta_complemento !== (orderRec as any).coleta_complemento
+    ) {
+      updatePayload.coleta_complemento = sourceProposal.coleta_complemento
+    }
+    if (
+      sourceProposal.coleta_bairro !== undefined &&
+      sourceProposal.coleta_bairro !== (orderRec as any).coleta_bairro
+    ) {
+      updatePayload.coleta_bairro = sourceProposal.coleta_bairro
+    }
+    if (
+      sourceProposal.coleta_cidade !== undefined &&
+      sourceProposal.coleta_cidade !== (orderRec as any).coleta_cidade
+    ) {
+      updatePayload.coleta_cidade = sourceProposal.coleta_cidade
+    }
+    if (
+      sourceProposal.coleta_uf !== undefined &&
+      sourceProposal.coleta_uf !== (orderRec as any).coleta_uf
+    ) {
+      updatePayload.coleta_uf = sourceProposal.coleta_uf
+    }
+    if (
+      sourceProposal.coleta_data_hora_desejada !== undefined &&
+      sourceProposal.coleta_data_hora_desejada !== (orderRec as any).coleta_data_hora_desejada
+    ) {
+      updatePayload.coleta_data_hora_desejada = sourceProposal.coleta_data_hora_desejada
+    }
+    if (
+      sourceProposal.coleta_observacoes !== undefined &&
+      sourceProposal.coleta_observacoes !== (orderRec as any).coleta_observacoes
+    ) {
+      updatePayload.coleta_observacoes = sourceProposal.coleta_observacoes
+    }
+
     if (
       sourceProposal.transporte_id !== undefined &&
       sourceProposal.transporte_id !== (orderRec as any).transporte_id
@@ -1772,6 +1927,104 @@ export async function syncOrderToLinkedProposal(
     }
 
     // Campos de transporte / frete adicionais
+    // Sincronização dos novos campos de transporte/coleta da OS para Proposta
+    if (
+      (sourceOrder as any).frete_tipo_veiculo !== undefined &&
+      (sourceOrder as any).frete_tipo_veiculo !== (propRec as any).frete_tipo_veiculo
+    ) {
+      updatePayload.frete_tipo_veiculo = (sourceOrder as any).frete_tipo_veiculo
+    }
+    if (
+      (sourceOrder as any).frete_motorista_nome !== undefined &&
+      (sourceOrder as any).frete_motorista_nome !== (propRec as any).frete_motorista_nome
+    ) {
+      updatePayload.frete_motorista_nome = (sourceOrder as any).frete_motorista_nome
+    }
+    if (
+      (sourceOrder as any).frete_motorista_cpf_cnh !== undefined &&
+      (sourceOrder as any).frete_motorista_cpf_cnh !== (propRec as any).frete_motorista_cpf_cnh
+    ) {
+      updatePayload.frete_motorista_cpf_cnh = (sourceOrder as any).frete_motorista_cpf_cnh
+    }
+    if (
+      (sourceOrder as any).frete_motorista_telefone !== undefined &&
+      (sourceOrder as any).frete_motorista_telefone !== (propRec as any).frete_motorista_telefone
+    ) {
+      updatePayload.frete_motorista_telefone = (sourceOrder as any).frete_motorista_telefone
+    }
+    if (
+      (sourceOrder as any).pedido_coleta !== undefined &&
+      (sourceOrder as any).pedido_coleta !== (propRec as any).pedido_coleta
+    ) {
+      updatePayload.pedido_coleta = (sourceOrder as any).pedido_coleta
+    }
+    if (
+      (sourceOrder as any).coleta_contato_nome !== undefined &&
+      (sourceOrder as any).coleta_contato_nome !== (propRec as any).coleta_contato_nome
+    ) {
+      updatePayload.coleta_contato_nome = (sourceOrder as any).coleta_contato_nome
+    }
+    if (
+      (sourceOrder as any).coleta_contato_telefone !== undefined &&
+      (sourceOrder as any).coleta_contato_telefone !== (propRec as any).coleta_contato_telefone
+    ) {
+      updatePayload.coleta_contato_telefone = (sourceOrder as any).coleta_contato_telefone
+    }
+    if (
+      (sourceOrder as any).coleta_cep !== undefined &&
+      (sourceOrder as any).coleta_cep !== (propRec as any).coleta_cep
+    ) {
+      updatePayload.coleta_cep = (sourceOrder as any).coleta_cep
+    }
+    if (
+      (sourceOrder as any).coleta_endereco !== undefined &&
+      (sourceOrder as any).coleta_endereco !== (propRec as any).coleta_endereco
+    ) {
+      updatePayload.coleta_endereco = (sourceOrder as any).coleta_endereco
+    }
+    if (
+      (sourceOrder as any).coleta_numero !== undefined &&
+      (sourceOrder as any).coleta_numero !== (propRec as any).coleta_numero
+    ) {
+      updatePayload.coleta_numero = (sourceOrder as any).coleta_numero
+    }
+    if (
+      (sourceOrder as any).coleta_complemento !== undefined &&
+      (sourceOrder as any).coleta_complemento !== (propRec as any).coleta_complemento
+    ) {
+      updatePayload.coleta_complemento = (sourceOrder as any).coleta_complemento
+    }
+    if (
+      (sourceOrder as any).coleta_bairro !== undefined &&
+      (sourceOrder as any).coleta_bairro !== (propRec as any).coleta_bairro
+    ) {
+      updatePayload.coleta_bairro = (sourceOrder as any).coleta_bairro
+    }
+    if (
+      (sourceOrder as any).coleta_cidade !== undefined &&
+      (sourceOrder as any).coleta_cidade !== (propRec as any).coleta_cidade
+    ) {
+      updatePayload.coleta_cidade = (sourceOrder as any).coleta_cidade
+    }
+    if (
+      (sourceOrder as any).coleta_uf !== undefined &&
+      (sourceOrder as any).coleta_uf !== (propRec as any).coleta_uf
+    ) {
+      updatePayload.coleta_uf = (sourceOrder as any).coleta_uf
+    }
+    if (
+      (sourceOrder as any).coleta_data_hora_desejada !== undefined &&
+      (sourceOrder as any).coleta_data_hora_desejada !== (propRec as any).coleta_data_hora_desejada
+    ) {
+      updatePayload.coleta_data_hora_desejada = (sourceOrder as any).coleta_data_hora_desejada
+    }
+    if (
+      (sourceOrder as any).coleta_observacoes !== undefined &&
+      (sourceOrder as any).coleta_observacoes !== (propRec as any).coleta_observacoes
+    ) {
+      updatePayload.coleta_observacoes = (sourceOrder as any).coleta_observacoes
+    }
+
     if (
       (sourceOrder as any).transporte_id !== undefined &&
       (sourceOrder as any).transporte_id !== propRec.transporte_id

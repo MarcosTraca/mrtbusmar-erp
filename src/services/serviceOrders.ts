@@ -74,6 +74,22 @@ export interface ServiceOrderModel extends RecordModel {
   frete_terceirizado_cpf?: string
   frete_terceirizado_telefone?: string
   frete_incluso_mercadoria?: boolean
+  frete_tipo_veiculo?: string
+  frete_motorista_nome?: string
+  frete_motorista_cpf_cnh?: string
+  frete_motorista_telefone?: string
+  pedido_coleta?: boolean
+  coleta_contato_nome?: string
+  coleta_contato_telefone?: string
+  coleta_cep?: string
+  coleta_endereco?: string
+  coleta_numero?: string
+  coleta_complemento?: string
+  coleta_bairro?: string
+  coleta_cidade?: string
+  coleta_uf?: string
+  coleta_data_hora_desejada?: string
+  coleta_observacoes?: string
   transporte_id?: string
   transporte_nome?: string
   numero_coleta?: string
