@@ -1130,6 +1130,117 @@ export async function deleteProposalInternalComment(
   return filtered
 }
 
+/**
+ * Cria uma Ordem de Serviço espelho (cópia fiel) da Proposta de Serviço.
+ * Reutiliza os padrões de mapeamento de approveProposalByClient, mas sem as regras de aprovação e sem gerar contas a receber.
+ * Vincula ref_order_number na proposta de serviço após a criação.
+ */
+export async function createMirrorServiceOrder(
+  proposal: ServiceProposalModel,
+  responsibleName?: string,
+): Promise<{ orderId: string; orderNumber: string }> {
+  const { createServiceOrder, getNextServiceOrderNumber, formatOrderOfficialNumber } =
+    await import('./serviceOrders')
+
+  const currentYear = new Date().getFullYear()
+  const nextOs = await getNextServiceOrderNumber(currentYear)
+  const formattedOsNum = formatOrderOfficialNumber(nextOs.number, nextOs.seq, nextOs.year)
+
+  const officialProposalNumber = formatProposalOfficialNumber(
+    proposal.number,
+    proposal.proposal_seq,
+    proposal.proposal_year,
+  )
+
+  const rawItems = parseProposalItems(proposal.items)
+  const installments = parseProposalInstallments(proposal.installments_data)
+  const attachments = parseProposalAttachments(proposal.attachments_data)
+  const valueComp = proposal.value_composition
+    ? parseValueComposition(proposal.value_composition)
+    : undefined
+
+  const newOrder = await createServiceOrder({
+    number: formattedOsNum,
+    order_seq: nextOs.seq,
+    order_year: nextOs.year,
+    client: proposal.client,
+    status: 'Enviado a Produção',
+    commercial_status: proposal.commercial_status || 'Em Digitação',
+    service_type: proposal.service_type,
+    description: `MRT BUSMAR - Prop. Serv nº ${officialProposalNumber}`,
+    ref_proposal_number: officialProposalNumber,
+    execution_deadline: proposal.execution_deadline,
+    order_responsible: proposal.order_responsible || proposal.responsible,
+    purchase_order_number: proposal.purchase_order_number,
+    invoice_type: proposal.invoice_type,
+    invoice_number: proposal.invoice_number,
+    requester_name: proposal.requester_name,
+    requester_phone: proposal.requester_phone,
+    requester_whatsapp: (proposal as any).requester_whatsapp,
+    requester_email: proposal.requester_email,
+    frete: proposal.frete,
+    frete_tipo_terceirizado: proposal.frete_tipo_terceirizado,
+    frete_terceirizado_nome: proposal.frete_terceirizado_nome,
+    frete_terceirizado_placa: proposal.frete_terceirizado_placa,
+    frete_terceirizado_cpf: proposal.frete_terceirizado_cpf,
+    frete_terceirizado_telefone: proposal.frete_terceirizado_telefone,
+    frete_incluso_mercadoria: proposal.frete_incluso_mercadoria,
+    transporte_id: (proposal as any).transporte_id,
+    transporte_nome: (proposal as any).transporte_nome,
+    numero_coleta: (proposal as any).numero_coleta,
+    data_pedido_coleta: (proposal as any).data_pedido_coleta,
+    nome_atendente: (proposal as any).nome_atendente,
+    valor_transporte: (proposal as any).valor_transporte,
+    volume_items: (proposal as any).volume_items,
+    quant_volumes: (proposal as any).quant_volumes,
+    total_volume: (proposal as any).total_volume,
+    total_peso: (proposal as any).total_peso,
+    items: rawItems.map((it: any) => ({
+      ...it,
+      itemId: it.itemId,
+      name: it.name,
+      unit: it.unit,
+      quantity: it.quantity,
+      unitPrice: it.unitPrice,
+      subtotal: it.subtotal,
+      description: it.description,
+      serviceTypes:
+        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
+          ? it.serviceTypes
+          : typeof it.description === 'string'
+            ? it.description
+                .split(';')
+                .map((s: string) => s.trim())
+                .filter(Boolean)
+            : [],
+    })),
+    total: proposal.total,
+    installments_data: installments,
+    attachments_data: attachments,
+    value_composition: valueComp,
+    notes: proposal.notes,
+    responsible: responsibleName || proposal.order_responsible || proposal.responsible,
+  })
+
+  const generatedOrderNumber = newOrder.number || formattedOsNum
+
+  // Atualiza ref_order_number na proposta de serviço vinculada
+  if (proposal.id) {
+    try {
+      await updateServiceProposal(proposal.id, {
+        ref_order_number: generatedOrderNumber,
+      })
+    } catch (updErr) {
+      console.warn('Erro ao atualizar ref_order_number na proposta:', updErr)
+    }
+  }
+
+  return {
+    orderId: newOrder.id,
+    orderNumber: generatedOrderNumber,
+  }
+}
+
 export async function duplicateServiceProposal(
   sourceProposal: ServiceProposalModel,
   responsibleName?: string,

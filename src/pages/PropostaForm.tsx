@@ -12,6 +12,7 @@ import {
   Trash2,
   Printer,
   Copy,
+  ClipboardList,
   MessageCircle,
   Mail,
   Star,
@@ -107,6 +108,7 @@ import {
   uploadProposalAttachment,
   parseProposalInstallments,
   parseValueComposition,
+  createMirrorServiceOrder,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
@@ -225,6 +227,7 @@ export default function PropostaForm() {
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
+  const [generatingOrder, setGeneratingOrder] = useState(false)
   const [proposalRecord, setProposalRecord] = useState<ServiceProposalModel | null>(null)
 
   // Permissão para liberação de faturamento (Administrador ou Financeiro)
@@ -3079,14 +3082,105 @@ export default function PropostaForm() {
       setProposalRecord(saved)
       // Item 2: Abrir modal pós-salvamento "Enviar a proposta?" com 4 opções
       setPostSaveModalOpen(true)
+      return saved
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
         description: err?.message || 'Falha ao salvar a proposta de serviço.',
         variant: 'destructive',
       })
+      return null
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Gera Ordem de Serviço espelho (cópia fiel da proposta)
+  const handleGenerateOrder = async () => {
+    if (generatingOrder || saving) return
+
+    if (isCancelled) {
+      toast({
+        title: 'PROPOSTA CANCELADA',
+        description: 'PROPOSTA CANCELADA — NÃO É POSSÍVEL GERAR ORDEM DE SERVIÇO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!clientId) {
+      toast({
+        title: 'CLIENTE OBRIGATÓRIO',
+        description: 'SELECIONE OU ADICIONE UM CLIENTE ANTES DE GERAR A ORDEM DE SERVIÇO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setGeneratingOrder(true)
+    try {
+      let targetProposal: ServiceProposalModel | null = null
+
+      if (!isEditing || !id || id === 'nova' || id === 'novo') {
+        // Proposta nova: salva primeiro
+        const saved = await handleSaveProposal()
+        if (!saved || !saved.id) {
+          return
+        }
+        // Recarrega o registro completo salvo
+        try {
+          targetProposal = await getServiceProposalById(saved.id)
+        } catch {
+          targetProposal = saved
+        }
+        toast({
+          title: 'PROPOSTA SALVA E OS GERADA',
+          description: 'A PROPOSTA FOI SALVA COM SUCESSO E A ORDEM DE SERVIÇO ESTÁ SENDO CRIADA.',
+        })
+      } else {
+        // Proposta em edição: utiliza proposalRecord atualizado ou recarrega do banco
+        if (proposalRecord && proposalRecord.id) {
+          targetProposal = proposalRecord
+        } else {
+          try {
+            targetProposal = await getServiceProposalById(id)
+          } catch {
+            const saved = await handleSaveProposal()
+            if (!saved || !saved.id) return
+            targetProposal = saved
+          }
+        }
+      }
+
+      if (!targetProposal) {
+        throw new Error('NÃO FOI POSSÍVEL CARREGAR OS DADOS DA PROPOSTA.')
+      }
+
+      const responsibleName = (user?.name || user?.email || orderResponsible || 'COMERCIAL')
+        .toUpperCase()
+        .trim()
+      const { orderId, orderNumber } = await createMirrorServiceOrder(
+        targetProposal,
+        responsibleName,
+      )
+
+      setRefOrderNumber(orderNumber)
+
+      toast({
+        title: 'OS GERADA — CÓPIA FIEL DA PROPOSTA',
+        description: `ORDEM DE SERVIÇO ${orderNumber} GERADA COM SUCESSO.`,
+      })
+
+      navigate(`/ordens-servico/${orderId}`)
+    } catch (err: any) {
+      console.error('Erro ao gerar Ordem de Serviço espelho:', err)
+      toast({
+        title: 'ERRO AO GERAR OS',
+        description: err?.message || 'FALHA AO GERAR A ORDEM DE SERVIÇO ESPELHO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingOrder(false)
     }
   }
 
@@ -3962,7 +4056,7 @@ export default function PropostaForm() {
               <Button
                 type="button"
                 variant="outline"
-                disabled={duplicating || saving}
+                disabled={duplicating || saving || generatingOrder}
                 onClick={handleDuplicateProposal}
                 className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
@@ -3972,6 +4066,25 @@ export default function PropostaForm() {
                   <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
                 ) : (
                   <Copy className="h-4 w-4 text-[#3F6B37]" />
+                )}
+              </Button>
+            )}
+
+            {/* Botão Criar OS (apenas ícone no topo) */}
+            {!effectiveReadOnly && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={generatingOrder || saving || duplicating}
+                onClick={handleGenerateOrder}
+                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] inline-flex items-center justify-center shadow-2xs shrink-0"
+                title="CRIAR OS"
+                aria-label="CRIAR OS"
+              >
+                {generatingOrder ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                ) : (
+                  <ClipboardList className="h-4 w-4 text-[#3F6B37]" />
                 )}
               </Button>
             )}
@@ -7428,6 +7541,30 @@ export default function PropostaForm() {
             >
               <Printer className="h-4 w-4 text-[#5B8C51]" />
               <span>Imprimir</span>
+            </Button>
+          )}
+
+          {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar Proposta */}
+          {!effectiveReadOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={generatingOrder || saving || duplicating}
+              onClick={handleGenerateOrder}
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              title="GERAR ORDEM DE SERVIÇO — CÓPIA FIEL DA PROPOSTA"
+            >
+              {generatingOrder ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                  <span>GERANDO OS...</span>
+                </>
+              ) : (
+                <>
+                  <ClipboardList className="h-4 w-4 text-[#3F6B37]" />
+                  <span>GERAR OS</span>
+                </>
+              )}
             </Button>
           )}
 
