@@ -64,12 +64,7 @@ onRecordUpdateRequest((e) => {
           deptName.includes('vendas')
 
         const isAdministrativo =
-          role.includes('admin') ||
-          role.includes('administrativ') ||
-          role.includes('gerente') ||
-          role.includes('diretor') ||
-          deptName.includes('admin') ||
-          deptName.includes('administrativ')
+          role.includes('administrativ') || deptName.includes('administrativ')
 
         if (!isComercial && !isAdministrativo) {
           throw new BadRequestError(

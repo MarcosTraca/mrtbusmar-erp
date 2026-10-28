@@ -77,13 +77,18 @@ import {
   updateCollaborator,
   deleteCollaborator,
   migrateClientSeller,
-  filterMigrationEligibleTargets,
-  checkClientMigrationPermission,
-  MIGRATION_PERMISSION_DENIED_MESSAGE,
   type CollaboratorModel,
   type WeekScheduleByDay,
   type DayScheduleConfig,
 } from '@/services/sellers'
+import {
+  filterMigrationEligibleTargets,
+  checkClientMigrationPermission,
+  getMigrationAuthorizersList,
+  verifyMigrationManagerOrAdminPassword,
+  type MigrationAuthorizerOption,
+  MIGRATION_PERMISSION_DENIED_MESSAGE,
+} from '@/services/clientMigrationPermissions'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getDepartments, type DepartmentModel } from '@/services/departments'
 import {
@@ -372,6 +377,12 @@ export default function Vendedores() {
   const [loadingSellerClients, setLoadingSellerClients] = useState(false)
   const [selectedClientIdsForMigration, setSelectedClientIdsForMigration] = useState<string[]>([])
   const [migratingClients, setMigratingClients] = useState(false)
+
+  // Estado de Confirmação por Senha de Gerência / Administrador (Migração em Lote)
+  const [batchAuthorizersList, setBatchAuthorizersList] = useState<MigrationAuthorizerOption[]>([])
+  const [batchAuthorizerEmail, setBatchAuthorizerEmail] = useState('')
+  const [batchAuthorizerPassword, setBatchAuthorizerPassword] = useState('')
+  const [batchAuthError, setBatchAuthError] = useState<string | null>(null)
 
   // Cálculo de total trabalhado em um dia na grade semanal (saída - entrada - almoço)
   const calculateDayDurationMinutes = (cfg?: DayScheduleConfig): number => {
@@ -732,6 +743,22 @@ export default function Vendedores() {
     setMigrationTargetSellerId('')
     setMigrationReason('')
     setMigrationSelectionMode('all')
+    setBatchAuthorizerPassword('')
+    setBatchAuthError(null)
+
+    // Carrega autorizadores habilitados
+    try {
+      const auths = await getMigrationAuthorizersList()
+      setBatchAuthorizersList(auths)
+      if (auths.length > 0) {
+        const userEmail = (user?.email || '').trim().toLowerCase()
+        const matchUser = auths.find((a) => a.email.toLowerCase() === userEmail)
+        setBatchAuthorizerEmail(matchUser ? matchUser.email : auths[0].email)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar autorizadores:', err)
+    }
+
     setMigrateClientsModalOpen(true)
     setLoadingSellerClients(true)
     try {
@@ -787,7 +814,44 @@ export default function Vendedores() {
       return
     }
 
+    if (!batchAuthorizerEmail) {
+      setBatchAuthError('SELECIONE O RESPONSÁVEL PELA AUTORIZAÇÃO (GERÊNCIA OU ADMINISTRADOR).')
+      return
+    }
+
+    if (!batchAuthorizerPassword.trim()) {
+      setBatchAuthError(
+        'SENHA DE GERÊNCIA OU ADMINISTRADOR É OBRIGATÓRIA PARA AUTORIZAR A MIGRAÇÃO.',
+      )
+      return
+    }
+
+    setBatchAuthError(null)
     setMigratingClients(true)
+
+    // Validação estrita da senha de Gerência ou Administrador
+    const authCheck = await verifyMigrationManagerOrAdminPassword(
+      batchAuthorizerEmail,
+      batchAuthorizerPassword,
+    )
+
+    if (!authCheck.valid) {
+      const errorMsg = (
+        authCheck.error || 'BLOQUEIO: SENHA INVÁLIDA DE GERÊNCIA/ADMINISTRADOR.'
+      ).toUpperCase()
+      setBatchAuthError(errorMsg)
+      toast({
+        title: 'BLOQUEIO DE MIGRAÇÃO',
+        description: errorMsg,
+        variant: 'destructive',
+      })
+      setMigratingClients(false)
+      return
+    }
+
+    const operatorName = user?.name || user?.email || 'ADMINISTRADOR'
+    const authorizedByName = authCheck.authorizedBy || 'GERÊNCIA / ADMINISTRADOR'
+
     let successCount = 0
     let failureCount = 0
 
@@ -799,8 +863,9 @@ export default function Vendedores() {
           clientObj.id,
           targetSeller.id,
           targetSeller.name,
-          user?.name || user?.email || 'SISTEMA',
+          operatorName,
           migrationReason.trim().toUpperCase() || 'MIGRAÇÃO DE CARTEIRA DE VENDEDOR',
+          authorizedByName,
         )
         successCount++
       } catch (err) {
@@ -815,7 +880,7 @@ export default function Vendedores() {
     if (successCount > 0 && failureCount === 0) {
       toast({
         title: 'CLIENTES MIGRADOS COM SUCESSO',
-        description: `${successCount} CLIENTE(S) MIGRADO(S) PARA ${targetSeller.name.toUpperCase()}.`,
+        description: `${successCount} CLIENTE(S) MIGRADO(S) PARA ${targetSeller.name.toUpperCase()} COM AUTORIZAÇÃO DE ${authorizedByName.toUpperCase()}.`,
       })
     } else if (successCount > 0 && failureCount > 0) {
       toast({
@@ -5653,6 +5718,69 @@ export default function Vendedores() {
                 className="rounded-xl border-[#DCE8D6] text-xs uppercase"
                 placeholder="EX.: REORGANIZAÇÃO DE CARTEIRA REGIONAL..."
               />
+            </div>
+
+            {/* BLOCO DE AUTORIZAÇÃO POR SENHA DE GERÊNCIA OU ADMINISTRADOR */}
+            <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#FCD34D] space-y-3">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-[#92400E] uppercase">
+                <UserCheck2 className="h-4 w-4 text-[#D97706]" />
+                <span>AUTORIZAÇÃO OBRIGATÓRIA (GERÊNCIA OU ADMINISTRADOR)</span>
+              </div>
+              <p className="text-[11px] text-[#78350F] uppercase">
+                A EFETIVAÇÃO DESTA MIGRAÇÃO EM LOTE EXIGE AUTORIZAÇÃO E CONFIRMAÇÃO POR SENHA DE UM
+                USUÁRIO COM CARGO DE GERÊNCIA OU ADMINISTRADOR.
+              </p>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold text-[#22301E] uppercase">
+                  USUÁRIO DA GERÊNCIA / ADMINISTRADOR *
+                </Label>
+                <Select
+                  value={batchAuthorizerEmail}
+                  onValueChange={(val) => {
+                    setBatchAuthorizerEmail(val)
+                    setBatchAuthError(null)
+                  }}
+                >
+                  <SelectTrigger className="h-9 rounded-xl border-[#FCD34D] bg-white text-xs font-semibold uppercase">
+                    <SelectValue placeholder="SELECIONE QUEM ESTÁ AUTORIZANDO..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {batchAuthorizersList.map((auth) => (
+                      <SelectItem
+                        key={auth.id}
+                        value={auth.email}
+                        className="text-xs uppercase font-medium"
+                      >
+                        {auth.name.toUpperCase()} — {auth.roleTitle.toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[11px] font-bold text-[#22301E] uppercase">
+                  SENHA DO AUTORIZADOR (GERÊNCIA / ADMINISTRADOR) *
+                </Label>
+                <Input
+                  type="password"
+                  value={batchAuthorizerPassword}
+                  onChange={(e) => {
+                    setBatchAuthorizerPassword(e.target.value)
+                    setBatchAuthError(null)
+                  }}
+                  placeholder="DIGITE A SENHA DE GERÊNCIA OU ADMINISTRADOR..."
+                  className="h-9 rounded-xl border-[#FCD34D] bg-white text-xs uppercase"
+                />
+              </div>
+
+              {batchAuthError && (
+                <div className="p-2 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[11px] font-extrabold text-[#991B1B] uppercase flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                  <span>{batchAuthError}</span>
+                </div>
+              )}
             </div>
 
             {/* Modo de Seleção: Todos ou Selecionados */}

@@ -283,6 +283,7 @@ export async function migrateClientSeller(
   newSellerName: string,
   migratedByName: string,
   reason?: string,
+  authorizedByName?: string,
 ): Promise<ClientModel> {
   const current = await getClientById(clientId)
 
@@ -293,6 +294,7 @@ export async function migrateClientSeller(
     new_seller_id?: string
     new_seller_name?: string
     migrated_by?: string
+    authorized_by?: string
     reason?: string
   }> = []
 
@@ -315,6 +317,9 @@ export async function migrateClientSeller(
 
   const nowIso = new Date().toISOString()
   const cleanReason = (reason || 'MIGRAÇÃO DE CARTEIRA COMERCIAL').trim().toUpperCase()
+  const cleanAuthorizedBy = (authorizedByName || migratedByName || 'GERÊNCIA / ADMINISTRADOR')
+    .trim()
+    .toUpperCase()
 
   history.push({
     date: nowIso,
@@ -323,6 +328,7 @@ export async function migrateClientSeller(
     new_seller_id: newSellerId,
     new_seller_name: newSellerName.toUpperCase(),
     migrated_by: migratedByName.toUpperCase(),
+    authorized_by: cleanAuthorizedBy,
     reason: cleanReason,
   })
 
@@ -346,6 +352,7 @@ export async function migrateClientSeller(
 DE: ${(prevSellerName || 'NÃO ATRIBUÍDO').toUpperCase()}
 PARA: ${newSellerName.toUpperCase()}
 RESPONSÁVEL PELA MIGRAÇÃO: ${migratedByName.toUpperCase()}
+AUTORIZAÇÃO: ${cleanAuthorizedBy}
 MOTIVO: ${cleanReason}`.toUpperCase()
 
     await pb.collection('client_notes').create({

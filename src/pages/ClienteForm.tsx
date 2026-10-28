@@ -134,6 +134,7 @@ import { parseClientContactList, type ClientContactPerson } from '@/services/cli
 import { checkBillingPermission, type BillingPermissionResult } from '@/services/billingPermissions'
 import { getCompanyProfile, type CompanyProfileModel } from '@/services/companyProfile'
 import { getSellers, type SellerModel } from '@/services/sellers'
+import { filterMigrationEligibleTargets } from '@/services/clientMigrationPermissions'
 import {
   getCrmLeads,
   getCrmAtividades,
@@ -2072,9 +2073,9 @@ export default function ClienteForm() {
                           <SelectValue placeholder="VINCULAR..." />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[#DCE8D6]">
-                          {sellersList.map((s) => (
+                          {filterMigrationEligibleTargets(sellersList).map((s) => (
                             <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
-                              {s.name}
+                              {s.name.toUpperCase()} {s.role ? `(${s.role.toUpperCase()})` : ''}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -3874,12 +3875,24 @@ export default function ClienteForm() {
                                 {(m.new_seller_name || 'NOVO VENDEDOR').toUpperCase()}
                               </strong>
                             </span>
-                            <span className="text-[11px] text-[#6E7A68] uppercase">
-                              MIGRADO POR:{' '}
-                              <strong className="text-[#22301E]">
-                                {(m.migrated_by || 'ADMINISTRADOR').toUpperCase()}
-                              </strong>
-                              {m.reason ? ` • MOTIVO: ${m.reason.toUpperCase()}` : ''}
+                            <span className="text-[11px] text-[#6E7A68] uppercase flex flex-wrap gap-x-2">
+                              <span>
+                                RESPONSÁVEL:{' '}
+                                <strong className="text-[#22301E]">
+                                  {(m.migrated_by || 'ADMINISTRADOR').toUpperCase()}
+                                </strong>
+                              </span>
+                              <span>
+                                • AUTORIZAÇÃO:{' '}
+                                <strong className="text-[#3F6B37]">
+                                  {(
+                                    (m as any).authorized_by ||
+                                    m.migrated_by ||
+                                    'GERÊNCIA / ADMINISTRADOR'
+                                  ).toUpperCase()}
+                                </strong>
+                              </span>
+                              {m.reason ? <span>• MOTIVO: {m.reason.toUpperCase()}</span> : null}
                             </span>
                           </div>
                         </div>

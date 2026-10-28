@@ -48,14 +48,16 @@ export function isComercialOrAdministrativoRole(roleOrDept?: string | null): boo
  */
 export function canReceiveClientMigration(collaborator: SellerModel): boolean {
   if (!collaborator) return false
+  if (collaborator.is_blocked) return false
 
   const role = (collaborator.role || '').trim().toLowerCase()
   const dept = (collaborator.expand?.department?.name || collaborator.department || '')
     .trim()
     .toLowerCase()
   const category = (collaborator.category_name || '').trim().toLowerCase()
+  const notes = (collaborator.notes || '').trim().toLowerCase()
 
-  // Bloqueio explícito de setores proibidos caso o cargo não seja estritamente comercial/administrativo
+  // Bloqueio explícito de setores/cargos proibidos: financeiro, faturista, produção, filial, expedição, etc.
   const hasForbiddenDept =
     dept.includes('financ') ||
     dept.includes('produç') ||
@@ -65,23 +67,30 @@ export function canReceiveClientMigration(collaborator: SellerModel): boolean {
     dept.includes('expediç') ||
     dept.includes('expedic') ||
     dept.includes('corte') ||
-    dept.includes('costura')
+    dept.includes('costura') ||
+    dept.includes('metalúrg') ||
+    dept.includes('metalurg')
 
   const hasForbiddenRole =
     role.includes('financ') ||
+    role.includes('receber') ||
+    role.includes('pagar') ||
     role.includes('produç') ||
     role.includes('produc') ||
     role.includes('faturist') ||
     role.includes('faturam') ||
     role.includes('operador') ||
-    role.includes('motorista')
+    role.includes('motorista') ||
+    role.includes('mecânic') ||
+    role.includes('mecanic') ||
+    role.includes('técnic') ||
+    role.includes('tecnic')
 
-  // Se tem cargo claramente proibido, não pode
-  if (hasForbiddenRole) {
+  if (hasForbiddenDept || hasForbiddenRole) {
     return false
   }
 
-  // Verifica se o cargo ou departamento é Comercial ou Administrativo
+  // Setor Comercial e cargos estritamente comerciais
   const isComercial =
     dept.includes('comercial') ||
     dept.includes('vendas') ||
@@ -90,21 +99,21 @@ export function canReceiveClientMigration(collaborator: SellerModel): boolean {
     role.includes('vendas') ||
     role.includes('comercial') ||
     category.includes('comercial') ||
-    category.includes('vendas')
+    category.includes('vendas') ||
+    notes.includes('vendas interna') ||
+    notes.includes('vendedor interno')
 
+  // Setor Administrativo e cargos administrativos
+  // O usuário solicitou: "somente os cadastrados como COMERCIAL e ADMINISTRATIVO"
+  // Não incluir cargos genéricos de produção, operacional ou financeiro
   const isAdministrativo =
-    dept.includes('admin') ||
     dept.includes('administrativ') ||
-    role.includes('admin') ||
     role.includes('administrativ') ||
-    role.includes('gerente') ||
-    role.includes('diretor')
+    role.includes('auxiliar administrativo') ||
+    role.includes('assistente administrativo') ||
+    role.includes('analista administrativo') ||
+    role === 'administrativo'
 
-  if ((isComercial || isAdministrativo) && !hasForbiddenDept) {
-    return true
-  }
-
-  // Se o departamento for geral ou vazio mas o cargo for comercial ou administrativo
   if (isComercial || isAdministrativo) {
     return true
   }
@@ -117,6 +126,215 @@ export function canReceiveClientMigration(collaborator: SellerModel): boolean {
  */
 export function filterMigrationEligibleTargets(collaborators: SellerModel[]): SellerModel[] {
   return collaborators.filter((c) => canReceiveClientMigration(c))
+}
+
+/**
+ * Opção de usuário com cargo de GERÊNCIA ou ADMINISTRADOR para autorização de migração
+ */
+export interface MigrationAuthorizerOption {
+  id: string
+  name: string
+  email: string
+  roleTitle: string
+}
+
+/**
+ * Busca a lista canônica de usuários habilitados para AUTORIZAR migração (GERÊNCIA e ADMINISTRADOR)
+ */
+export async function getMigrationAuthorizersList(): Promise<MigrationAuthorizerOption[]> {
+  const result: MigrationAuthorizerOption[] = []
+  const seenEmails = new Set<string>()
+
+  // 1. Marcos Traça (Administrador)
+  result.push({
+    id: 'admin_marcos_traca',
+    name: 'MARCOS TRAÇA',
+    email: 'marcostraca@icloud.com',
+    roleTitle: 'ADMINISTRADOR',
+  })
+  seenEmails.add('marcostraca@icloud.com')
+
+  // 2. Marcos (Gerência / Administrador)
+  result.push({
+    id: 'gerente_marcos',
+    name: 'MARCOS',
+    email: 'marcos@mrtbusmar.com.br',
+    roleTitle: 'GERÊNCIA / ADMINISTRADOR',
+  })
+  seenEmails.add('marcos@mrtbusmar.com.br')
+
+  // 3. Usuários cadastrados no PocketBase com papel admin ou gerência
+  try {
+    const users = await pb.collection('users').getFullList({
+      sort: 'name,email',
+      requestKey: null,
+    })
+
+    for (const u of users) {
+      const email = (u.email || '').trim().toLowerCase()
+      if (!email || seenEmails.has(email)) continue
+
+      const role = ((u as any).role || '').toLowerCase()
+      const isAdmin =
+        role === 'admin' ||
+        role === 'administrador' ||
+        (u as any).is_admin === true ||
+        email.includes('admin')
+
+      const isGerente =
+        role === 'gerente' ||
+        role === 'manager' ||
+        role.includes('gerenc') ||
+        email.includes('gerente')
+
+      if (isAdmin || isGerente) {
+        const title = isAdmin ? 'ADMINISTRADOR' : 'GERÊNCIA'
+        result.push({
+          id: u.id,
+          name: ((u as any).name || title).toUpperCase(),
+          email,
+          roleTitle: title,
+        })
+        seenEmails.add(email)
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao consultar users para autorizadores:', err)
+  }
+
+  // 4. Colaboradores em sellers cadastrados como Administrador ou Gerência
+  try {
+    const sellers = await pb.collection('sellers').getFullList<SellerModel>({
+      filter:
+        "role ~ 'gerente' || role ~ 'Gerente' || role ~ 'Administrador' || role ~ 'ADMINISTRADOR' || role ~ 'Diretor'",
+      requestKey: null,
+    })
+    for (const s of sellers) {
+      const email = (s.email || '').trim().toLowerCase()
+      if (!email || seenEmails.has(email)) continue
+      result.push({
+        id: s.id,
+        name: s.name.toUpperCase(),
+        email,
+        roleTitle: (s.role || 'GERÊNCIA').toUpperCase(),
+      })
+      seenEmails.add(email)
+    }
+  } catch (err) {
+    console.warn('Erro ao consultar sellers para autorizadores:', err)
+  }
+
+  return result
+}
+
+/**
+ * Valida a senha de GERÊNCIA ou ADMINISTRADOR para efetivar a migração de clientes.
+ * Realiza autenticação segura temporária no PocketBase sem expor a senha e restaurando a sessão original.
+ */
+export async function verifyMigrationManagerOrAdminPassword(
+  email: string,
+  password: string,
+): Promise<{
+  valid: boolean
+  error?: string
+  authorizedBy?: string
+  authorizedEmail?: string
+  roleTitle?: string
+}> {
+  const cleanEmail = (email || '').trim().toLowerCase()
+  const cleanPass = (password || '').trim()
+
+  if (!cleanEmail) {
+    return {
+      valid: false,
+      error: 'SELECIONE O USUÁRIO RESPONSÁVEL PELA AUTORIZAÇÃO (GERÊNCIA OU ADMINISTRADOR).',
+    }
+  }
+
+  if (!cleanPass) {
+    return {
+      valid: false,
+      error: 'SENHA DE GERÊNCIA OU ADMINISTRADOR É OBRIGATÓRIA.',
+    }
+  }
+
+  const originalToken = pb.authStore.token
+  const originalModel = pb.authStore.record
+
+  try {
+    const authData = await pb.collection('users').authWithPassword(cleanEmail, cleanPass)
+    const record = authData.record
+
+    const recEmail = (record.email || '').trim().toLowerCase()
+    const recRole = ((record as any).role || '').toLowerCase()
+    const isAdmin =
+      recEmail === 'marcostraca@icloud.com' ||
+      recEmail === 'marcos@mrtbusmar.com.br' ||
+      recEmail.includes('admin') ||
+      recRole === 'admin' ||
+      recRole === 'administrador' ||
+      (record as any).is_admin === true
+
+    let isGerente =
+      recEmail === 'marcos@mrtbusmar.com.br' ||
+      recRole === 'gerente' ||
+      recRole === 'manager' ||
+      recRole.includes('gerenc')
+
+    if (!isAdmin && !isGerente) {
+      try {
+        const sellerList = await pb.collection('sellers').getFullList<SellerModel>({
+          filter: `email = '${recEmail}'`,
+          limit: 1,
+          requestKey: null,
+        })
+        if (sellerList.length > 0) {
+          const sRole = (sellerList[0].role || '').toLowerCase()
+          if (
+            sRole.includes('gerente') ||
+            sRole.includes('diretor') ||
+            sRole.includes('admin') ||
+            sRole.includes('gerenc')
+          ) {
+            isGerente = true
+          }
+        }
+      } catch (sellerErr) {
+        console.warn('Erro ao checar papel de gerente em sellers:', sellerErr)
+      }
+    }
+
+    if (!isAdmin && !isGerente) {
+      return {
+        valid: false,
+        error: 'BLOQUEIO: USUÁRIO NÃO POSSUI CARGO DE GERÊNCIA OU ADMINISTRADOR.',
+      }
+    }
+
+    const authorizedName =
+      (record as any).name ||
+      (recEmail === 'marcostraca@icloud.com'
+        ? 'MARCOS TRAÇA'
+        : recEmail === 'marcos@mrtbusmar.com.br'
+          ? 'MARCOS'
+          : recEmail.toUpperCase())
+
+    return {
+      valid: true,
+      authorizedBy: authorizedName.toUpperCase(),
+      authorizedEmail: recEmail,
+      roleTitle: isAdmin ? 'ADMINISTRADOR' : 'GERÊNCIA',
+    }
+  } catch (err: any) {
+    return {
+      valid: false,
+      error: 'BLOQUEIO: SENHA INVÁLIDA OU INCORRETA DE GERÊNCIA/ADMINISTRADOR.',
+    }
+  } finally {
+    if (originalToken && originalModel) {
+      pb.authStore.save(originalToken, originalModel)
+    }
+  }
 }
 
 export interface ClientMigrationPermissionResult {

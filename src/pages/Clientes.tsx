@@ -14,13 +14,15 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getClients, type ClientModel, migrateClientSeller } from '@/services/clients'
+import { getSellers, type SellerModel } from '@/services/sellers'
 import {
-  getSellers,
-  type SellerModel,
   filterMigrationEligibleTargets,
   checkClientMigrationPermission,
+  getMigrationAuthorizersList,
+  verifyMigrationManagerOrAdminPassword,
+  type MigrationAuthorizerOption,
   MIGRATION_PERMISSION_DENIED_MESSAGE,
-} from '@/services/sellers'
+} from '@/services/clientMigrationPermissions'
 import { getFinanceEntries } from '@/services/finance'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -59,6 +61,12 @@ export default function Clientes() {
   const [selectedNewSellerId, setSelectedNewSellerId] = useState('')
   const [migrationReason, setMigrationReason] = useState('')
   const [migrating, setMigrating] = useState(false)
+
+  // Estado de Confirmação por Senha de Gerência / Administrador
+  const [authorizersList, setAuthorizersList] = useState<MigrationAuthorizerOption[]>([])
+  const [selectedAuthorizerEmail, setSelectedAuthorizerEmail] = useState('')
+  const [authorizerPassword, setAuthorizerPassword] = useState('')
+  const [authError, setAuthError] = useState<string | null>(null)
 
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -125,7 +133,7 @@ export default function Clientes() {
   useRealtime('clients', () => fetchClients())
   useRealtime('finance_entries', () => fetchClients())
 
-  const handleOpenMigrationModal = (client: ClientModel, e?: React.MouseEvent) => {
+  const handleOpenMigrationModal = async (client: ClientModel, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
     if (!canMigrateClients) {
       toast({
@@ -138,6 +146,23 @@ export default function Clientes() {
     setClientToMigrate(client)
     setSelectedNewSellerId('')
     setMigrationReason('MIGRAÇÃO DE CARTEIRA COMERCIAL')
+    setAuthorizerPassword('')
+    setAuthError(null)
+
+    // Carrega autorizadores habilitados
+    try {
+      const auths = await getMigrationAuthorizersList()
+      setAuthorizersList(auths)
+      if (auths.length > 0) {
+        // Se o usuário logado for admin/gerente, seleciona ele por padrão
+        const userEmail = (user?.email || '').trim().toLowerCase()
+        const matchUser = auths.find((a) => a.email.toLowerCase() === userEmail)
+        setSelectedAuthorizerEmail(matchUser ? matchUser.email : auths[0].email)
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar autorizadores:', err)
+    }
+
     setMigrationModalOpen(true)
   }
 
@@ -151,11 +176,44 @@ export default function Clientes() {
       return
     }
 
+    if (!selectedAuthorizerEmail) {
+      setAuthError('SELECIONE O RESPONSÁVEL PELA AUTORIZAÇÃO (GERÊNCIA OU ADMINISTRADOR).')
+      return
+    }
+
+    if (!authorizerPassword.trim()) {
+      setAuthError('SENHA DE GERÊNCIA OU ADMINISTRADOR É OBRIGATÓRIA PARA AUTORIZAR A MIGRAÇÃO.')
+      return
+    }
+
+    setAuthError(null)
+    setMigrating(true)
+
+    // 1. Validação estrita da senha de Gerência ou Administrador
+    const authCheck = await verifyMigrationManagerOrAdminPassword(
+      selectedAuthorizerEmail,
+      authorizerPassword,
+    )
+
+    if (!authCheck.valid) {
+      const errorMsg = (
+        authCheck.error || 'BLOQUEIO: SENHA INVÁLIDA DE GERÊNCIA/ADMINISTRADOR.'
+      ).toUpperCase()
+      setAuthError(errorMsg)
+      toast({
+        title: 'BLOQUEIO DE MIGRAÇÃO',
+        description: errorMsg,
+        variant: 'destructive',
+      })
+      setMigrating(false)
+      return
+    }
+
     const targetSeller = sellersList.find((s) => s.id === selectedNewSellerId)
     const newSellerName = targetSeller?.name || 'VENDEDOR DESTINO'
     const operatorName = user?.name || user?.email || 'ADMINISTRADOR'
+    const authorizedByName = authCheck.authorizedBy || 'GERÊNCIA / ADMINISTRADOR'
 
-    setMigrating(true)
     try {
       await migrateClientSeller(
         clientToMigrate.id,
@@ -163,20 +221,23 @@ export default function Clientes() {
         newSellerName,
         operatorName,
         migrationReason.trim(),
+        authorizedByName,
       )
 
       toast({
         title: 'CLIENTE MIGRADO COM SUCESSO!',
-        description: `CARTEIRA DE "${clientToMigrate.name.toUpperCase()}" TRANSFERIDA PARA ${newSellerName.toUpperCase()}.`,
+        description: `CARTEIRA DE "${clientToMigrate.name.toUpperCase()}" TRANSFERIDA PARA ${newSellerName.toUpperCase()} COM AUTORIZAÇÃO DE ${authorizedByName.toUpperCase()}.`,
       })
       setMigrationModalOpen(false)
       setClientToMigrate(null)
       fetchClients()
     } catch (err: any) {
       console.error('Erro ao migrar cliente:', err)
+      const errDescription = (err?.message || 'NÃO FOI POSSÍVEL CONCLUIR A MIGRAÇÃO.').toUpperCase()
+      setAuthError(errDescription)
       toast({
         title: 'ERRO AO MIGRAR CLIENTE',
-        description: err?.message || 'NÃO FOI POSSÍVEL CONCLUIR A MIGRAÇÃO.',
+        description: errDescription,
         variant: 'destructive',
       })
     } finally {
@@ -600,6 +661,69 @@ export default function Clientes() {
                   className="rounded-xl border-[#DCE8D6] text-xs uppercase"
                   placeholder="EX.: REORGANIZAÇÃO DE CARTEIRA REGIONAL RJ..."
                 />
+              </div>
+
+              {/* BLOCO DE AUTORIZAÇÃO POR SENHA DE GERÊNCIA OU ADMINISTRADOR */}
+              <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#FCD34D] space-y-3">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#92400E] uppercase">
+                  <UserCheck className="h-4 w-4 text-[#D97706]" />
+                  <span>AUTORIZAÇÃO OBRIGATÓRIA (GERÊNCIA OU ADMINISTRADOR)</span>
+                </div>
+                <p className="text-[11px] text-[#78350F] uppercase">
+                  A EFETIVAÇÃO DESTA MIGRAÇÃO EXIGE AUTORIZAÇÃO E CONFIRMAÇÃO POR SENHA DE UM
+                  USUÁRIO COM CARGO DE GERÊNCIA OU ADMINISTRADOR.
+                </p>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold text-[#22301E] uppercase">
+                    USUÁRIO DA GERÊNCIA / ADMINISTRADOR *
+                  </Label>
+                  <Select
+                    value={selectedAuthorizerEmail}
+                    onValueChange={(val) => {
+                      setSelectedAuthorizerEmail(val)
+                      setAuthError(null)
+                    }}
+                  >
+                    <SelectTrigger className="h-9 rounded-xl border-[#FCD34D] bg-white text-xs font-semibold uppercase">
+                      <SelectValue placeholder="SELECIONE QUEM ESTÁ AUTORIZANDO..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-[#DCE8D6]">
+                      {authorizersList.map((auth) => (
+                        <SelectItem
+                          key={auth.id}
+                          value={auth.email}
+                          className="text-xs uppercase font-medium"
+                        >
+                          {auth.name.toUpperCase()} — {auth.roleTitle.toUpperCase()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold text-[#22301E] uppercase">
+                    SENHA DO AUTORIZADOR (GERÊNCIA / ADMINISTRADOR) *
+                  </Label>
+                  <Input
+                    type="password"
+                    value={authorizerPassword}
+                    onChange={(e) => {
+                      setAuthorizerPassword(e.target.value)
+                      setAuthError(null)
+                    }}
+                    placeholder="DIGITE A SENHA DE GERÊNCIA OU ADMINISTRADOR..."
+                    className="h-9 rounded-xl border-[#FCD34D] bg-white text-xs uppercase"
+                  />
+                </div>
+
+                {authError && (
+                  <div className="p-2 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[11px] font-extrabold text-[#991B1B] uppercase flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
+                    <span>{authError}</span>
+                  </div>
+                )}
               </div>
 
               {/* Histórico anterior caso já exista */}
