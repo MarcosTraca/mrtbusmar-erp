@@ -318,7 +318,7 @@ export default function PropostaForm() {
     setHeaderPortalEl(document.getElementById('mrt-header-extra'))
   }, [])
 
-  // Controle de recolhimento/expansão das 6 seções do formulário
+  // Controle de recolhimento/expansão das 7 seções do formulário
   const [collapsedSections, setCollapsedSections] = useState<Record<number, boolean>>({
     1: false,
     2: false,
@@ -326,6 +326,7 @@ export default function PropostaForm() {
     4: false,
     5: false,
     6: false,
+    7: false,
   })
 
   const toggleSection = (sectionNum: number) => {
@@ -4218,7 +4219,7 @@ export default function PropostaForm() {
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
                       1. DADOS DA PROPOSTA COMERCIAL
                     </h2>
                     <p className="text-xs text-[#6E7A68]">
@@ -5076,326 +5077,6 @@ export default function PropostaForm() {
                         />
                       </div>
                     </div>
-
-                    {/* SEÇÃO DADOS DO TRANSPORTE / FRETE (PEDIDO DE COLETA, TRANSPORTADORA, VOLUMES E MODALIDADE DE FRETE) */}
-                    <div className="pt-2 border-t border-[#EDF4E9] space-y-3">
-                      {/* DADOS DO TRANSPORTE / PEDIDO DE COLETA & ITENS DE VOLUME */}
-                      <TransporteVolumeSection
-                        numeroColeta={numeroColeta}
-                        onNumeroColetaChange={setNumeroColeta}
-                        dataPedidoColeta={dataPedidoColeta}
-                        onDataPedidoColetaChange={setDataPedidoColeta}
-                        nomeAtendente={nomeAtendente}
-                        onNomeAtendenteChange={setNomeAtendente}
-                        transporteId={transporteId}
-                        onTransporteIdChange={(newId, transp) => {
-                          setTransporteId(newId)
-                          if (transp) {
-                            setTransporteNome(transp.nome)
-                            if (frete === 'TERCEIRIZADO') {
-                              setFreteTerceirizadoNome(transp.nome)
-                              setFreteTerceirizadoPlaca(transp.placa || '')
-                              setFreteTerceirizadoCpf(transp.cpf || '')
-                              if (transp.telefone) setFreteTerceirizadoTelefone(transp.telefone)
-                            }
-                          } else {
-                            setTransporteNome('')
-                          }
-                        }}
-                        valorTransporte={valorTransporte}
-                        onValorTransporteChange={setValorTransporte}
-                        frete={frete}
-                        freteInclusoMercadoria={freteInclusoMercadoria}
-                        onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
-                        volumeItems={volumeItems}
-                        onVolumeItemsChange={setVolumeItems}
-                        transportadoras={transportadorasList}
-                        catalogItems={catalogItems}
-                        readOnly={effectiveReadOnly}
-                        onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
-                      />
-
-                      {/* TRANSPORTE / FRETE (INTEGRADO DENTRO DOS DADOS DO TRANSPORTE) */}
-                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
-                        <Label className="text-xs font-bold text-[#22301E] block uppercase tracking-wider">
-                          Transporte / Frete *
-                        </Label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          <label
-                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                              frete === 'FOB'
-                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="frete"
-                              value="FOB"
-                              checked={frete === 'FOB'}
-                              onChange={() => setFrete('FOB')}
-                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                            />
-                            <div className="space-y-0.5">
-                              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                                FOB
-                                <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full">
-                                  Padrão
-                                </span>
-                              </span>
-                              <p className="text-xs text-[#556350]">
-                                Transporte por conta do contratante (cliente)
-                              </p>
-                            </div>
-                          </label>
-
-                          <label
-                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                              frete === 'CIF'
-                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="frete"
-                              value="CIF"
-                              checked={frete === 'CIF'}
-                              onChange={() => setFrete('CIF')}
-                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                            />
-                            <div className="space-y-0.5">
-                              <span className="text-xs font-bold text-[#22301E]">CIF</span>
-                              <p className="text-xs text-[#556350]">
-                                Transporte por conta da contratada
-                              </p>
-                            </div>
-                          </label>
-
-                          <label
-                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                              frete === 'TERCEIRIZADO'
-                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="frete"
-                              value="TERCEIRIZADO"
-                              checked={frete === 'TERCEIRIZADO'}
-                              onChange={() => setFrete('TERCEIRIZADO')}
-                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                            />
-                            <div className="space-y-0.5">
-                              <span className="text-xs font-bold text-[#22301E]">TERCEIRIZADO</span>
-                              <p className="text-xs text-[#556350]">
-                                Transporte via parceiro / aplicativo terceirizado
-                              </p>
-                            </div>
-                          </label>
-
-                          <label
-                            className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                              frete === 'SEM FRETE'
-                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="frete"
-                              value="SEM FRETE"
-                              checked={frete === 'SEM FRETE'}
-                              onChange={() => {
-                                setFrete('SEM FRETE')
-                                setValorTransporte(0)
-                              }}
-                              className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                            />
-                            <div className="space-y-0.5">
-                              <span className="text-xs font-bold text-[#22301E]">SEM FRETE</span>
-                              <p className="text-xs text-[#556350]">
-                                Retira no balcão / sem custo de frete
-                              </p>
-                            </div>
-                          </label>
-                        </div>
-
-                        {/* Detalhes do Frete Terceirizado quando selecionado */}
-                        {frete === 'TERCEIRIZADO' && (
-                          <div className="p-3.5 rounded-2xl bg-white border border-[#DCE8D6] space-y-3 animate-fade-in">
-                            <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
-                              <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                                Dados do Transporte Terceirizado
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setQuickTransportadoraModalOpen(true)}
-                                  className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1"
-                                  title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
-                                >
-                                  <Plus className="h-3 w-3" />
-                                  Cadastro Rápido
-                                </Button>
-                                <span className="text-[10px] text-[#6E7A68]">
-                                  Campos preenchidos sairão na impressão
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
-                            {transportadorasList.length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-[#F8FAF7] p-2 rounded-xl border border-[#E3EDE0]">
-                                <span className="font-semibold text-[#22301E]">
-                                  Preencher com transportadora cadastrada:
-                                </span>
-                                <select
-                                  className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51]"
-                                  defaultValue=""
-                                  onChange={(e) => {
-                                    const chosen = transportadorasList.find(
-                                      (t) => t.id === e.target.value,
-                                    )
-                                    if (chosen) {
-                                      setFreteTerceirizadoNome(chosen.nome)
-                                      setFreteTerceirizadoPlaca(chosen.placa)
-                                      setFreteTerceirizadoCpf(chosen.cpf)
-                                      if (chosen.telefone) {
-                                        setFreteTerceirizadoTelefone(chosen.telefone)
-                                      }
-                                      if (
-                                        freteTipoTerceirizado !== 'Transportadora' &&
-                                        freteTipoTerceirizado !== 'O Próprio'
-                                      ) {
-                                        setFreteTipoTerceirizado('Transportadora')
-                                      }
-                                      toast({
-                                        title: 'Transportadora aplicada',
-                                        description: `Dados de ${chosen.nome} preenchidos.`,
-                                      })
-                                    }
-                                    e.target.value = ''
-                                  }}
-                                >
-                                  <option value="">
-                                    Selecione uma transportadora para preencher...
-                                  </option>
-                                  {transportadorasList.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                      {t.nome} — Placa {t.placa} — CPF {t.cpf}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            )}
-
-                            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                              <div className="space-y-1 sm:col-span-1">
-                                <Label className="text-xs font-semibold text-[#22301E]">
-                                  Modalidade
-                                </Label>
-                                <Select
-                                  value={freteTipoTerceirizado}
-                                  onValueChange={setFreteTipoTerceirizado}
-                                >
-                                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs">
-                                    <SelectValue placeholder="Selecione..." />
-                                  </SelectTrigger>
-                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                    <SelectItem
-                                      value="Transportadora"
-                                      className="text-xs font-medium"
-                                    >
-                                      Transportadora
-                                    </SelectItem>
-                                    <SelectItem value="O Próprio" className="text-xs font-medium">
-                                      O Próprio
-                                    </SelectItem>
-                                    <SelectItem value="Lalamove" className="text-xs">
-                                      Lalamove
-                                    </SelectItem>
-                                    <SelectItem value="Uber carro" className="text-xs">
-                                      Uber carro
-                                    </SelectItem>
-                                    <SelectItem value="Uber moto" className="text-xs">
-                                      Uber moto
-                                    </SelectItem>
-                                    <SelectItem value="Outros" className="text-xs">
-                                      Outros
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-
-                              <div className="space-y-1 sm:col-span-1">
-                                <Label className="text-xs font-semibold text-[#22301E]">
-                                  Transporte
-                                </Label>
-                                <Input
-                                  type="text"
-                                  placeholder="Nome"
-                                  value={freteTerceirizadoNome}
-                                  onChange={(e) => setFreteTerceirizadoNome(e.target.value)}
-                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
-                                />
-                              </div>
-
-                              <div className="space-y-1 sm:col-span-1">
-                                <Label className="text-xs font-semibold text-[#22301E]">
-                                  Placa do Veículo
-                                </Label>
-                                <Input
-                                  type="text"
-                                  placeholder="ABC-1234 / ABC1D23"
-                                  value={freteTerceirizadoPlaca}
-                                  onChange={(e) =>
-                                    setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
-                                  }
-                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
-                                  maxLength={8}
-                                />
-                              </div>
-
-                              <div className="space-y-1 sm:col-span-1">
-                                <Label className="text-xs font-semibold text-[#22301E]">
-                                  CPF do Motorista
-                                </Label>
-                                <Input
-                                  type="text"
-                                  placeholder="000.000.000-00"
-                                  value={freteTerceirizadoCpf}
-                                  onChange={(e) =>
-                                    setFreteTerceirizadoCpf(formatCpf(e.target.value))
-                                  }
-                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                                  maxLength={14}
-                                />
-                              </div>
-
-                              <div className="space-y-1 sm:col-span-1">
-                                <Label className="text-xs font-semibold text-[#22301E]">
-                                  Telefone
-                                </Label>
-                                <Input
-                                  type="text"
-                                  placeholder="(00) 00000-0000"
-                                  value={freteTerceirizadoTelefone}
-                                  onChange={(e) =>
-                                    setFreteTerceirizadoTelefone(formatPhone(e.target.value))
-                                  }
-                                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-                                  maxLength={15}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
                   </>
                 )}
               </div>
@@ -5404,10 +5085,10 @@ export default function PropostaForm() {
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      3. ITENS DA PROPOSTA
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      3. ITENS DA PROPOSTA / DETALHAMENTO DO PRODUTO
                     </h2>
-                    <p className="text-xs text-[#6E7A68]">DETALHAMENTO DO PRODUTO</p>
+                    <p className="text-xs text-[#6E7A68] uppercase">DETALHAMENTO DO PRODUTO</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
@@ -6198,15 +5879,15 @@ export default function PropostaForm() {
                 )}
               </div>
 
-              {/* CARD 4: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
+              {/* CARD 4: TRANSPORTE / FRETE & PEDIDO DE COLETA */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      5. CONDIÇÃO DE PAGAMENTO & FATURAMENTO
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      4. TRANSPORTE / FRETE & PEDIDO DE COLETA
                     </h2>
-                    <p className="text-xs text-[#6E7A68]">
-                      SELECIONE AS OPÇÕES CADASTRADAS NO MÓDULO DE FORMAS DE PAGAMENTO
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      MODALIDADE DE FRETE, DADOS DA TRANSPORTADORA E ESPECIFICAÇÃO DE VOLUMES
                     </p>
                   </div>
                   <Button
@@ -6215,8 +5896,8 @@ export default function PropostaForm() {
                     size="icon"
                     onClick={() => toggleSection(4)}
                     className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
-                    aria-label={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
+                    title={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
+                    aria-label={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
                   >
                     {collapsedSections[4] ? (
                       <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
@@ -6227,6 +5908,364 @@ export default function PropostaForm() {
                 </div>
 
                 {!collapsedSections[4] && (
+                  <div className="space-y-4">
+                    {/* DADOS DO TRANSPORTE / PEDIDO DE COLETA & ITENS DE VOLUME */}
+                    <TransporteVolumeSection
+                      numeroColeta={numeroColeta}
+                      onNumeroColetaChange={setNumeroColeta}
+                      dataPedidoColeta={dataPedidoColeta}
+                      onDataPedidoColetaChange={setDataPedidoColeta}
+                      nomeAtendente={nomeAtendente}
+                      onNomeAtendenteChange={setNomeAtendente}
+                      transporteId={transporteId}
+                      onTransporteIdChange={(newId, transp) => {
+                        setTransporteId(newId)
+                        if (transp) {
+                          setTransporteNome(transp.nome)
+                          if (frete === 'TERCEIRIZADO') {
+                            setFreteTerceirizadoNome(transp.nome)
+                            setFreteTerceirizadoPlaca(transp.placa || '')
+                            setFreteTerceirizadoCpf(transp.cpf || '')
+                            if (transp.telefone) setFreteTerceirizadoTelefone(transp.telefone)
+                          }
+                        } else {
+                          setTransporteNome('')
+                        }
+                      }}
+                      valorTransporte={valorTransporte}
+                      onValorTransporteChange={setValorTransporte}
+                      frete={frete}
+                      freteInclusoMercadoria={freteInclusoMercadoria}
+                      onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
+                      volumeItems={volumeItems}
+                      onVolumeItemsChange={setVolumeItems}
+                      transportadoras={transportadorasList}
+                      catalogItems={catalogItems}
+                      readOnly={effectiveReadOnly}
+                      onOpenQuickTransportadora={() => setQuickTransportadoraModalOpen(true)}
+                    />
+
+                    {/* TRANSPORTE / FRETE (INTEGRADO DENTRO DOS DADOS DO TRANSPORTE) */}
+                    <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-3">
+                      <Label className="text-xs font-bold text-[#22301E] block uppercase tracking-wider">
+                        Transporte / Frete *
+                      </Label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'FOB'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="FOB"
+                            checked={frete === 'FOB'}
+                            onChange={() => setFrete('FOB')}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                              FOB
+                              <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full uppercase">
+                                Padrão
+                              </span>
+                            </span>
+                            <p className="text-xs text-[#556350] uppercase">
+                              Transporte por conta do contratante (cliente)
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'CIF'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="CIF"
+                            checked={frete === 'CIF'}
+                            onChange={() => setFrete('CIF')}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E] uppercase">CIF</span>
+                            <p className="text-xs text-[#556350] uppercase">
+                              Transporte por conta da contratada
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'TERCEIRIZADO'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="TERCEIRIZADO"
+                            checked={frete === 'TERCEIRIZADO'}
+                            onChange={() => setFrete('TERCEIRIZADO')}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E] uppercase">
+                              TERCEIRIZADO
+                            </span>
+                            <p className="text-xs text-[#556350] uppercase">
+                              Transporte via parceiro / aplicativo terceirizado
+                            </p>
+                          </div>
+                        </label>
+
+                        <label
+                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
+                            frete === 'SEM FRETE'
+                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="frete"
+                            value="SEM FRETE"
+                            checked={frete === 'SEM FRETE'}
+                            onChange={() => {
+                              setFrete('SEM FRETE')
+                              setValorTransporte(0)
+                            }}
+                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="text-xs font-bold text-[#22301E] uppercase">
+                              SEM FRETE
+                            </span>
+                            <p className="text-xs text-[#556350] uppercase">
+                              Retira no balcão / sem custo de frete
+                            </p>
+                          </div>
+                        </label>
+                      </div>
+
+                      {/* Detalhes do Frete Terceirizado quando selecionado */}
+                      {frete === 'TERCEIRIZADO' && (
+                        <div className="p-3.5 rounded-2xl bg-white border border-[#DCE8D6] space-y-3 animate-fade-in uppercase">
+                          <div className="flex flex-wrap items-center justify-between border-b border-[#E3EDE0] pb-2 gap-2">
+                            <span className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                              Dados do Transporte Terceirizado
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setQuickTransportadoraModalOpen(true)}
+                                className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 uppercase"
+                                title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
+                              >
+                                <Plus className="h-3 w-3" />
+                                Cadastro Rápido
+                              </Button>
+                              <span className="text-[10px] text-[#6E7A68] uppercase">
+                                Campos preenchidos sairão na impressão
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Sugestão / Seleção rápida de transportadora já cadastrada quando a modalidade for Transportadora ou O Próprio */}
+                          {transportadorasList.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#556350] bg-[#F8FAF7] p-2 rounded-xl border border-[#E3EDE0] uppercase">
+                              <span className="font-semibold text-[#22301E] uppercase">
+                                Preencher com transportadora cadastrada:
+                              </span>
+                              <select
+                                className="text-xs bg-white border border-[#DCE8D6] rounded-lg px-2 py-1 text-[#22301E] focus:outline-none focus:ring-1 focus:ring-[#5B8C51] uppercase"
+                                defaultValue=""
+                                onChange={(e) => {
+                                  const chosen = transportadorasList.find(
+                                    (t) => t.id === e.target.value,
+                                  )
+                                  if (chosen) {
+                                    setFreteTerceirizadoNome(chosen.nome.toUpperCase())
+                                    setFreteTerceirizadoPlaca(chosen.placa.toUpperCase())
+                                    setFreteTerceirizadoCpf(chosen.cpf.toUpperCase())
+                                    if (chosen.telefone) {
+                                      setFreteTerceirizadoTelefone(chosen.telefone.toUpperCase())
+                                    }
+                                    if (
+                                      freteTipoTerceirizado !== 'Transportadora' &&
+                                      freteTipoTerceirizado !== 'O Próprio'
+                                    ) {
+                                      setFreteTipoTerceirizado('Transportadora')
+                                    }
+                                    toast({
+                                      title: 'TRANSPORTADORA APLICADA',
+                                      description: `DADOS DE ${chosen.nome.toUpperCase()} PREENCHIDOS.`,
+                                    })
+                                  }
+                                  e.target.value = ''
+                                }}
+                              >
+                                <option value="">
+                                  SELECIONE UMA TRANSPORTADORA PARA PREENCHER...
+                                </option>
+                                {transportadorasList.map((t) => (
+                                  <option key={t.id} value={t.id} className="uppercase">
+                                    {t.nome.toUpperCase()} — PLACA {t.placa.toUpperCase()} — CPF{' '}
+                                    {t.cpf.toUpperCase()}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                            <div className="space-y-1 sm:col-span-1">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                Modalidade
+                              </Label>
+                              <Select
+                                value={freteTipoTerceirizado}
+                                onValueChange={setFreteTipoTerceirizado}
+                              >
+                                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase">
+                                  <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                  <SelectItem
+                                    value="Transportadora"
+                                    className="text-xs font-medium uppercase"
+                                  >
+                                    Transportadora
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="O Próprio"
+                                    className="text-xs font-medium uppercase"
+                                  >
+                                    O Próprio
+                                  </SelectItem>
+                                  <SelectItem value="Lalamove" className="text-xs uppercase">
+                                    Lalamove
+                                  </SelectItem>
+                                  <SelectItem value="Uber carro" className="text-xs uppercase">
+                                    Uber carro
+                                  </SelectItem>
+                                  <SelectItem value="Uber moto" className="text-xs uppercase">
+                                    Uber moto
+                                  </SelectItem>
+                                  <SelectItem value="Outros" className="text-xs uppercase">
+                                    Outros
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-1">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                Transporte
+                              </Label>
+                              <Input
+                                type="text"
+                                placeholder="NOME"
+                                value={freteTerceirizadoNome}
+                                onChange={(e) =>
+                                  setFreteTerceirizadoNome(e.target.value.toUpperCase())
+                                }
+                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                              />
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-1">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                Placa do Veículo
+                              </Label>
+                              <Input
+                                type="text"
+                                placeholder="ABC-1234 / ABC1D23"
+                                value={freteTerceirizadoPlaca}
+                                onChange={(e) =>
+                                  setFreteTerceirizadoPlaca(formatLicensePlate(e.target.value))
+                                }
+                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                                maxLength={8}
+                              />
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-1">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                CPF do Motorista
+                              </Label>
+                              <Input
+                                type="text"
+                                placeholder="000.000.000-00"
+                                value={freteTerceirizadoCpf}
+                                onChange={(e) => setFreteTerceirizadoCpf(formatCpf(e.target.value))}
+                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                                maxLength={14}
+                              />
+                            </div>
+
+                            <div className="space-y-1 sm:col-span-1">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                Telefone
+                              </Label>
+                              <Input
+                                type="text"
+                                placeholder="(00) 00000-0000"
+                                value={freteTerceirizadoTelefone}
+                                onChange={(e) =>
+                                  setFreteTerceirizadoTelefone(formatPhone(e.target.value))
+                                }
+                                className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                                maxLength={15}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* CARD 5: CONDIÇÃO DE PAGAMENTO & DESMEMBRAMENTO */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
+                <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      5. CONDIÇÃO DE PAGAMENTO & FATURAMENTO
+                    </h2>
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      SELECIONE AS OPÇÕES CADASTRADAS NO MÓDULO DE FORMAS DE PAGAMENTO
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => toggleSection(5)}
+                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
+                    title={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
+                    aria-label={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
+                  >
+                    {collapsedSections[5] ? (
+                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                    ) : (
+                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                    )}
+                  </Button>
+                </div>
+
+                {!collapsedSections[5] && (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                       {/* Condição de Pagamento livre editável em caixa alta sem regras/select suspenso */}
@@ -6566,15 +6605,15 @@ export default function PropostaForm() {
                 )}
               </div>
 
-              {/* CARD 5: 5. Arquivos e Anexos (Grid responsivo: 1 col mobile, 2 em md, 4 em lg) */}
+              {/* CARD 6: ANEXOS E DOCUMENTAÇÕES (Grid responsivo: 1 col mobile, 2 em md, 4 em lg) */}
               {canViewFiles && (
                 <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                   <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                     <div>
-                      <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                        5. ANEXOS E DOCUMENTAÇÕES
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                        6. ANEXOS E DOCUMENTAÇÕES
                       </h2>
-                      <p className="text-xs text-[#6E7A68]">
+                      <p className="text-xs text-[#6E7A68] uppercase">
                         QUATRO BLOCOS INDEPENDENTES: DESENHOS E PROJETOS, NOTA DO CLIENTE,
                         COMPROVANTES E DOCS
                       </p>
@@ -6583,12 +6622,12 @@ export default function PropostaForm() {
                       type="button"
                       variant="outline"
                       size="icon"
-                      onClick={() => toggleSection(5)}
+                      onClick={() => toggleSection(6)}
                       className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                      title={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
-                      aria-label={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
+                      title={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
+                      aria-label={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
                     >
-                      {collapsedSections[5] ? (
+                      {collapsedSections[6] ? (
                         <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                       ) : (
                         <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
@@ -6596,7 +6635,7 @@ export default function PropostaForm() {
                     </Button>
                   </div>
 
-                  {!collapsedSections[5] && (
+                  {!collapsedSections[6] && (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {/* BLOCO 1: Desenhos e Projetos (drawings) */}
                       <div className="bg-[#F8FAF7] rounded-2xl p-4 border border-[#DCE8D6] flex flex-col justify-between space-y-3">
@@ -6928,14 +6967,14 @@ export default function PropostaForm() {
                 </div>
               )}
 
-              {/* CARD 6: OBSERVAÇÕES (TEXTO GERAL E COMENTÁRIOS INTERNOS) */}
+              {/* CARD 7: OBSERVAÇÕES (TEXTO GERAL E COMENTÁRIOS INTERNOS) */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      6. OBSERVAÇÕES GERAIS E AVALIAÇÃO
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      7. OBSERVAÇÕES GERAIS E AVALIAÇÃO
                     </h2>
-                    <p className="text-xs text-[#6E7A68]">
+                    <p className="text-xs text-[#6E7A68] uppercase">
                       INSTRUÇÕES COMPLEMENTARES IMPRESSAS E ANOTAÇÕES INTERNAS DA EQUIPE
                     </p>
                   </div>
@@ -6943,12 +6982,12 @@ export default function PropostaForm() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => toggleSection(6)}
+                    onClick={() => toggleSection(7)}
                     className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
-                    aria-label={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
+                    title={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
+                    aria-label={collapsedSections[7] ? 'MAXIMIZAR SEÇÃO 7' : 'MINIMIZAR SEÇÃO 7'}
                   >
-                    {collapsedSections[6] ? (
+                    {collapsedSections[7] ? (
                       <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
                     ) : (
                       <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
@@ -6956,7 +6995,7 @@ export default function PropostaForm() {
                   </Button>
                 </div>
 
-                {!collapsedSections[6] && (
+                {!collapsedSections[7] && (
                   <>
                     <div className="space-y-1.5">
                       <Label htmlFor="prop_notes" className="text-xs font-semibold text-[#22301E]">
