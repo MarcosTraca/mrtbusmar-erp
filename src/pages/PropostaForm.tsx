@@ -6203,7 +6203,7 @@ export default function PropostaForm() {
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
                     <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      4. CONDIÇÃO DE PAGAMENTO & FATURAMENTO
+                      5. CONDIÇÃO DE PAGAMENTO & FATURAMENTO
                     </h2>
                     <p className="text-xs text-[#6E7A68]">
                       SELECIONE AS OPÇÕES CADASTRADAS NO MÓDULO DE FORMAS DE PAGAMENTO
