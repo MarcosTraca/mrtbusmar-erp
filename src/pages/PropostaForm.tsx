@@ -485,7 +485,8 @@ export default function PropostaForm() {
 
   // 3.1 Composição de Valores (Material e Serviços)
   // Estado para armazenar composição por item:
-  // cada item possui { materialValue: number, serviceValues: { [serviceName: string]: number }, serviceQuantities?: { [serviceName: string]: number } }
+  // cada item possui { materialValue?: number, serviceValues: { [serviceName: string]: number }, serviceQuantities?: { [serviceName: string]: number } }
+  // Quando materialValue é undefined, o cálculo automático prevalece (item.unitPrice - soma serviços)
   const [itemsCostComposition, setItemsCostComposition] = useState<
     Array<{
       materialValue?: number
@@ -493,6 +494,10 @@ export default function PropostaForm() {
       serviceQuantities?: { [serviceName: string]: number }
     }>
   >([])
+
+  // Estado para controlar digitação no input do MATERIAL por item
+  const [rawMaterialInputs, setRawMaterialInputs] = useState<Record<number, string>>({})
+  const [focusedMaterialIndex, setFocusedMaterialIndex] = useState<number | null>(null)
 
   // Estado geral / fallback de material e serviços (compatibilidade e totais manuais)
   const [materialCost, setMaterialCost] = useState<number>(0)
@@ -534,7 +539,7 @@ export default function PropostaForm() {
       const copy = [...prev]
       if (copy.length < items.length) {
         for (let i = copy.length; i < items.length; i++) {
-          copy.push({ materialValue: 0, serviceValues: {} })
+          copy.push({ materialValue: undefined, serviceValues: {}, serviceQuantities: {} })
         }
       } else if (copy.length > items.length) {
         copy.splice(items.length)
@@ -544,20 +549,68 @@ export default function PropostaForm() {
   }, [items.length])
 
   // Helper para atualizar custo de material de um item específico
-  const handleUpdateItemMaterial = (itemIdx: number, val: number) => {
-    if (val > 0) {
+  // Se val for number, prevalece sobre o cálculo automático. Se for undefined, volta ao cálculo automático.
+  const handleUpdateItemMaterial = (itemIdx: number, val: number | undefined) => {
+    if (val !== undefined && val > 0) {
       setExpandedItems((prev) => ({ ...prev, [itemIdx]: true }))
       setHideServicesList(false)
     }
     setItemsCostComposition((prev) => {
       const copy = [...prev]
       while (copy.length <= itemIdx) {
-        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+        copy.push({ materialValue: undefined, serviceValues: {}, serviceQuantities: {} })
       }
       copy[itemIdx] = {
         ...copy[itemIdx],
         materialValue: val,
       }
+      return copy
+    })
+
+    // Unifica o cálculo do VALOR UNITÁRIO e SUBTOTAL com a composição
+    setItems((prev) => {
+      if (!prev[itemIdx]) return prev
+      const copy = [...prev]
+      const cur = { ...copy[itemIdx] }
+      const comp = itemsCostComposition[itemIdx] || {}
+      const descTypes =
+        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
+          ? cur.serviceTypes
+          : parseLegacyServices(cur.description)
+      const svcVals = comp.serviceValues || {}
+      const svcQtys = comp.serviceQuantities || {}
+      const itSvcTotal = descTypes.reduce((acc, sName) => {
+        const uVal = Number(svcVals[sName]) || 0
+        const q = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+        return acc + uVal * q
+      }, 0)
+
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+
+      if (val !== undefined && val !== null && !isNaN(val)) {
+        // Valor digitado manualmente: prevalece na composição e define novo valor unitário
+        const newBase = Math.round((val + itSvcTotal) * 100) / 100
+        cur.unitPriceBase = newBase
+        cur.originalUnitPrice = newBase
+        cur.unitPrice = Math.round((newBase + rateio) * 100) / 100
+        cur.subtotal = Math.round((Number(cur.quantity) || 0) * cur.unitPrice * 100) / 100
+      } else {
+        // Campo vazio: cálculo automático volta a valer mantendo a coerência
+        const currentBase =
+          cur.unitPriceBase !== undefined && cur.unitPriceBase !== null
+            ? Number(cur.unitPriceBase)
+            : Number(cur.unitPrice) || 0
+        cur.unitPriceBase = currentBase
+        cur.originalUnitPrice = currentBase
+        cur.unitPrice = Math.round((currentBase + rateio) * 100) / 100
+        cur.subtotal = Math.round((Number(cur.quantity) || 0) * cur.unitPrice * 100) / 100
+      }
+
+      copy[itemIdx] = cur
       return copy
     })
   }
@@ -571,10 +624,10 @@ export default function PropostaForm() {
     setItemsCostComposition((prev) => {
       const copy = [...prev]
       while (copy.length <= itemIdx) {
-        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+        copy.push({ materialValue: undefined, serviceValues: {}, serviceQuantities: {} })
       }
       const curItem = copy[itemIdx] || {
-        materialValue: 0,
+        materialValue: undefined,
         serviceValues: {},
         serviceQuantities: {},
       }
@@ -587,17 +640,58 @@ export default function PropostaForm() {
       }
       return copy
     })
+
+    // Sincroniza VALOR UNITÁRIO e VALOR TOTAL com a mesma composição
+    setItems((prev) => {
+      if (!prev[itemIdx]) return prev
+      const copy = [...prev]
+      const cur = { ...copy[itemIdx] }
+      const comp = itemsCostComposition[itemIdx]
+      const descTypes =
+        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
+          ? cur.serviceTypes
+          : parseLegacyServices(cur.description)
+      const svcVals = { ...(comp?.serviceValues || {}), [serviceName]: val }
+      const svcQtys = comp?.serviceQuantities || {}
+      const itSvcTotal = descTypes.reduce((acc, sName) => {
+        const uVal = Number(svcVals[sName]) || 0
+        const q = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+        return acc + uVal * q
+      }, 0)
+
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+
+      // Se matéria-prima manual foi digitada, soma com serviços
+      if (
+        comp?.materialValue !== undefined &&
+        comp.materialValue !== null &&
+        !isNaN(Number(comp.materialValue))
+      ) {
+        const newBase = Math.round((Number(comp.materialValue) + itSvcTotal) * 100) / 100
+        cur.unitPriceBase = newBase
+        cur.originalUnitPrice = newBase
+        cur.unitPrice = Math.round((newBase + rateio) * 100) / 100
+        cur.subtotal = Math.round((Number(cur.quantity) || 0) * cur.unitPrice * 100) / 100
+      }
+      copy[itemIdx] = cur
+      return copy
+    })
   }
 
   // Helper para atualizar quantidade do serviço de um item específico
   const handleUpdateItemServiceQuantity = (itemIdx: number, serviceName: string, qty: number) => {
+    const validQty = Math.max(1, qty || 1)
     setItemsCostComposition((prev) => {
       const copy = [...prev]
       while (copy.length <= itemIdx) {
-        copy.push({ materialValue: 0, serviceValues: {}, serviceQuantities: {} })
+        copy.push({ materialValue: undefined, serviceValues: {}, serviceQuantities: {} })
       }
       const curItem = copy[itemIdx] || {
-        materialValue: 0,
+        materialValue: undefined,
         serviceValues: {},
         serviceQuantities: {},
       }
@@ -605,14 +699,53 @@ export default function PropostaForm() {
         ...curItem,
         serviceQuantities: {
           ...(curItem.serviceQuantities || {}),
-          [serviceName]: Math.max(1, qty || 1),
+          [serviceName]: validQty,
         },
       }
       return copy
     })
+
+    // Sincroniza VALOR UNITÁRIO e VALOR TOTAL com a mesma composição
+    setItems((prev) => {
+      if (!prev[itemIdx]) return prev
+      const copy = [...prev]
+      const cur = { ...copy[itemIdx] }
+      const comp = itemsCostComposition[itemIdx]
+      const descTypes =
+        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
+          ? cur.serviceTypes
+          : parseLegacyServices(cur.description)
+      const svcVals = comp?.serviceValues || {}
+      const svcQtys = { ...(comp?.serviceQuantities || {}), [serviceName]: validQty }
+      const itSvcTotal = descTypes.reduce((acc, sName) => {
+        const uVal = Number(svcVals[sName]) || 0
+        const q = Number(svcQtys[sName]) > 0 ? Number(svcQtys[sName]) : 1
+        return acc + uVal * q
+      }, 0)
+
+      const isRateioActive =
+        (frete === 'CIF' || frete === 'TERCEIRIZADO') &&
+        freteInclusoMercadoria &&
+        valorTransporte > 0
+      const rateio = isRateioActive ? Number(cur.freteRateadoUnitario) || 0 : 0
+
+      if (
+        comp?.materialValue !== undefined &&
+        comp.materialValue !== null &&
+        !isNaN(Number(comp.materialValue))
+      ) {
+        const newBase = Math.round((Number(comp.materialValue) + itSvcTotal) * 100) / 100
+        cur.unitPriceBase = newBase
+        cur.originalUnitPrice = newBase
+        cur.unitPrice = Math.round((newBase + rateio) * 100) / 100
+        cur.subtotal = Math.round((Number(cur.quantity) || 0) * cur.unitPrice * 100) / 100
+      }
+      copy[itemIdx] = cur
+      return copy
+    })
   }
 
-  // Subtotais por item e totais gerais consolidados
+  // Subtotais por item e totais gerais consolidados (mesma composição unitária e total)
   const itemCompositionTotals = useMemo(() => {
     return items.map((it, idx) => {
       const comp = itemsCostComposition[idx] || {}
@@ -629,9 +762,13 @@ export default function PropostaForm() {
         return acc + unitVal * qty
       }, 0)
 
-      // Material automático: material = max(0, item.unitPrice - soma dos serviços com quantidade)
+      const isManual =
+        comp.materialValue !== undefined &&
+        comp.materialValue !== null &&
+        !isNaN(Number(comp.materialValue))
       const itemUnitPrice = Number(it.unitPrice) || 0
-      const derivedMaterial = Math.max(0, Math.round((itemUnitPrice - itSvcTotal) * 100) / 100)
+      const autoMaterial = Math.max(0, Math.round((itemUnitPrice - itSvcTotal) * 100) / 100)
+      const derivedMaterial = isManual ? Number(comp.materialValue) : autoMaterial
       const itTotal = Math.round((derivedMaterial + itSvcTotal) * 100) / 100
 
       return {
@@ -639,6 +776,7 @@ export default function PropostaForm() {
         itemName: it.name || `Item ${formatZeroPad(idx + 1, 2)}`,
         services: descTypes,
         materialValue: derivedMaterial,
+        isManualMaterial: isManual,
         serviceValues: svcVals,
         serviceQuantities: svcQtys,
         servicesTotal: itSvcTotal,
@@ -1953,6 +2091,18 @@ export default function PropostaForm() {
         cur.originalUnitPrice = p
         cur.unitPrice = Math.round((p + rateio) * 100) / 100
         cur.subtotal = Math.round((cur.quantity || 0) * cur.unitPrice * 100) / 100
+
+        // Se o usuário editou o valor unitário diretamente na tabela principal,
+        // limpa eventual valor de material manual fixado para que a matéria-prima volte a ser calculada automaticamente
+        setItemsCostComposition((compPrev) => {
+          if (!compPrev[index] || compPrev[index].materialValue === undefined) return compPrev
+          const compCopy = [...compPrev]
+          compCopy[index] = {
+            ...compCopy[index],
+            materialValue: undefined,
+          }
+          return compCopy
+        })
       } else if (field === 'itemId') {
         cur.itemId = String(value)
         const cat = catalogItems.find((ci) => ci.id === value)
@@ -5214,7 +5364,15 @@ export default function PropostaForm() {
                                 0,
                                 Math.round((itemUnitPrice - itemSvcTotal) * 100) / 100,
                               )
-                              const itemTotalCalculated = itemSvcTotal
+                              const isManualMat =
+                                comp.materialValue !== undefined &&
+                                comp.materialValue !== null &&
+                                !isNaN(Number(comp.materialValue))
+                              const currentEffectiveMat = isManualMat
+                                ? Number(comp.materialValue)
+                                : derivedItemMat
+                              const itemTotalCalculated =
+                                Math.round((currentEffectiveMat + itemSvcTotal) * 100) / 100
                               const isItemExpanded =
                                 expandedItems[index] !== undefined
                                   ? Boolean(expandedItems[index])
@@ -5350,25 +5508,29 @@ export default function PropostaForm() {
                                           className="h-10 rounded-xl border-[#DCE8D6] text-xs bg-white font-medium"
                                         />
 
-                                        {/* Resumo/tags dos tipos de serviço vinculados ao item */}
-                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                          <span className="text-[10px] font-semibold text-[#556350] uppercase shrink-0">
-                                            SERVIÇOS:
-                                          </span>
-                                          {itemServices.length === 0 ? (
-                                            <span className="text-[11px] text-gray-400 italic uppercase">
-                                              NENHUM TIPO SELECIONADO (CLIQUE NO ÍCONE DE TAG NA
-                                              COLUNA À DIREITA)
+                                        {/* Resumo/tags dos tipos de serviço vinculados ao item (3 por linha) */}
+                                        <div className="space-y-1.5 pt-0.5">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-semibold text-[#556350] uppercase shrink-0">
+                                              SERVIÇOS:
                                             </span>
-                                          ) : (
-                                            <div className="flex flex-wrap items-center gap-2">
+                                            {itemServices.length === 0 && (
+                                              <span className="text-[11px] text-gray-400 italic uppercase">
+                                                NENHUM TIPO SELECIONADO (CLIQUE NO ÍCONE DE TAG NA
+                                                COLUNA À DIREITA)
+                                              </span>
+                                            )}
+                                          </div>
+                                          {itemServices.length > 0 && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                               {itemServices.map((svcName) => (
                                                 <span
                                                   key={svcName}
-                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium whitespace-nowrap shrink-0 uppercase"
+                                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium truncate uppercase"
+                                                  title={svcName}
                                                 >
                                                   <Tag className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
-                                                  <span>{svcName}</span>
+                                                  <span className="truncate">{svcName}</span>
                                                 </span>
                                               ))}
                                             </div>
@@ -5681,15 +5843,18 @@ export default function PropostaForm() {
                                                   {formatCurrencyBRL(itemSvcTotal)}
                                                 </strong>
                                                 <span className="text-[#64748B]">
-                                                  (Material automático{' '}
-                                                  {formatCurrencyBRL(derivedItemMat)})
+                                                  (
+                                                  {isManualMat
+                                                    ? 'Material digitado '
+                                                    : 'Material automático '}
+                                                  {formatCurrencyBRL(currentEffectiveMat)})
                                                 </span>
                                                 <span className="text-[#64748B]">=</span>
                                                 <span className="font-semibold text-[#22301E]">
                                                   Total Unit.
                                                 </span>
                                                 <strong className="font-extrabold text-[#2E7D32]">
-                                                  {formatCurrencyBRL(itemSvcTotal + derivedItemMat)}
+                                                  {formatCurrencyBRL(itemTotalCalculated)}
                                                 </strong>
                                               </div>
                                             )}
@@ -5712,7 +5877,7 @@ export default function PropostaForm() {
                                           </div>
                                         </div>
 
-                                        {/* Bloco MATERIAL do Item (derivado automático: unitPrice - Σ(serviço * quantidade), somente leitura) */}
+                                        {/* Bloco MATERIAL do Item (editável com digitação, prevalece sobre cálculo automático) */}
                                         {isItemExpanded && (
                                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6]">
                                             <div className="flex items-center gap-2">
@@ -5720,24 +5885,91 @@ export default function PropostaForm() {
                                               <span className="font-bold text-[11px] uppercase tracking-wide text-[#334155]">
                                                 MATERIAL
                                               </span>
-                                              <span className="text-[10px] text-[#64748B]">
-                                                (Matéria-prima automática: valor unitário −
-                                                serviços; 0,00 se serviços ≥ unitário)
+                                              <span className="text-[10px] text-[#64748B] uppercase">
+                                                {comp.materialValue !== undefined &&
+                                                comp.materialValue !== null &&
+                                                !isNaN(Number(comp.materialValue))
+                                                  ? '(VALOR DIGITADO MANUALMENTE — PREVALECE NA COMPOSIÇÃO; LIMPE PARA VOLTAR AO CÁLCULO AUTOMÁTICO)'
+                                                  : '(CÁLCULO AUTOMÁTICO: VALOR UNITÁRIO − SERVIÇOS; DIGITE PARA DEFINIR MANUALMENTE)'}
                                               </span>
                                             </div>
                                             <div className="flex items-center gap-2 sm:w-56 justify-end">
                                               <span className="text-xs font-semibold text-[#64748B]">
                                                 R$
                                               </span>
-                                              <div
-                                                className="h-8 px-3 rounded-lg border border-[#DCE8D6] text-xs font-mono font-bold text-right bg-[#EDF4E9]/50 text-[#1E293B] flex items-center justify-end min-w-[130px] cursor-not-allowed select-none"
-                                                title="Campo de cálculo automático: valor unitário menos a soma de todos os serviços"
-                                              >
-                                                {derivedItemMat.toLocaleString('pt-BR', {
-                                                  minimumFractionDigits: 2,
-                                                  maximumFractionDigits: 2,
-                                                })}
-                                              </div>
+                                              <Input
+                                                type="text"
+                                                inputMode="decimal"
+                                                placeholder="0,00"
+                                                value={
+                                                  focusedMaterialIndex === index
+                                                    ? (rawMaterialInputs[index] ??
+                                                      (comp.materialValue !== undefined &&
+                                                      comp.materialValue !== null
+                                                        ? String(comp.materialValue).replace(
+                                                            '.',
+                                                            ',',
+                                                          )
+                                                        : derivedItemMat > 0
+                                                          ? String(derivedItemMat).replace('.', ',')
+                                                          : ''))
+                                                    : comp.materialValue !== undefined &&
+                                                        comp.materialValue !== null
+                                                      ? formatCurrencyValue(
+                                                          Number(comp.materialValue),
+                                                        )
+                                                      : derivedItemMat > 0
+                                                        ? formatCurrencyValue(derivedItemMat)
+                                                        : ''
+                                                }
+                                                onFocus={() => {
+                                                  setFocusedMaterialIndex(index)
+                                                  const currentVal =
+                                                    comp.materialValue !== undefined &&
+                                                    comp.materialValue !== null
+                                                      ? comp.materialValue
+                                                      : derivedItemMat > 0
+                                                        ? derivedItemMat
+                                                        : undefined
+                                                  setRawMaterialInputs((prev) => ({
+                                                    ...prev,
+                                                    [index]:
+                                                      currentVal !== undefined
+                                                        ? String(currentVal).replace('.', ',')
+                                                        : '',
+                                                  }))
+                                                }}
+                                                onChange={(e) => {
+                                                  const valStr = e.target.value
+                                                  setRawMaterialInputs((prev) => ({
+                                                    ...prev,
+                                                    [index]: valStr,
+                                                  }))
+                                                  if (!valStr.trim()) {
+                                                    handleUpdateItemMaterial(index, undefined)
+                                                  } else {
+                                                    const parsed = parseCurrencyInput(valStr)
+                                                    handleUpdateItemMaterial(index, parsed)
+                                                  }
+                                                }}
+                                                onBlur={(e) => {
+                                                  setFocusedMaterialIndex(null)
+                                                  const valStr = e.target.value.trim()
+                                                  if (!valStr) {
+                                                    handleUpdateItemMaterial(index, undefined)
+                                                  } else {
+                                                    const parsed = parseCurrencyInput(valStr)
+                                                    handleUpdateItemMaterial(index, parsed)
+                                                  }
+                                                  setRawMaterialInputs((prev) => {
+                                                    const copy = { ...prev }
+                                                    delete copy[index]
+                                                    return copy
+                                                  })
+                                                }}
+                                                className="h-8 px-3 rounded-lg border-[#DCE8D6] text-xs font-mono font-bold text-right bg-white text-[#1E293B] min-w-[130px] focus:bg-white"
+                                                title="Digite o valor do material (ex: 1500 ou 1500,50). Se deixar vazio, volta ao cálculo automático."
+                                              />
                                             </div>
                                           </div>
                                         )}
@@ -5840,7 +6072,7 @@ export default function PropostaForm() {
                                           </div>
                                         )}
 
-                                        {/* Bloco TOTAL DO SERVIÇO (exibindo somatório dos serviços e material automático) */}
+                                        {/* Bloco TOTAL DO SERVIÇO (exibindo somatório dos serviços e material) */}
                                         {isItemExpanded && (
                                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-[#F8FAF7] border border-[#DCE8D6] text-xs">
                                             <div className="flex items-center gap-2 text-[11px] text-[#475569]">
@@ -5849,12 +6081,15 @@ export default function PropostaForm() {
                                                 <strong className="text-[#1E293B]">
                                                   {formatCurrencyBRL(itemSvcTotal)}
                                                 </strong>
-                                                {derivedItemMat > 0 && (
+                                                {currentEffectiveMat > 0 && (
                                                   <span className="text-[#64748B]">
                                                     {' '}
-                                                    (Material automático:{' '}
+                                                    (
+                                                    {isManualMat
+                                                      ? 'Material digitado: '
+                                                      : 'Material automático: '}
                                                     <strong className="text-[#475569]">
-                                                      {formatCurrencyBRL(derivedItemMat)}
+                                                      {formatCurrencyBRL(currentEffectiveMat)}
                                                     </strong>
                                                     )
                                                   </span>
@@ -6354,139 +6589,120 @@ export default function PropostaForm() {
                       </div>
                     </div>
 
-                    {/* ITEM 2: Resumo de Condição À Vista com Sinal Dividido (Sinal + Restante na Retirada) */}
-                    {(() => {
-                      const matchedPm = paymentMethodsList.find(
-                        (p) =>
-                          p.name.trim().toLowerCase() ===
-                            (paymentTerm || '').trim().toLowerCase() || p.id === paymentTerm,
-                      )
-                      if (matchedPm?.permite_dividir) {
-                        const divided = calculateDividedCashAmounts(totalAmount, matchedPm)
-                        return (
-                          <div className="p-3.5 rounded-xl bg-[#F0F7EE] border border-[#A5D6A7] text-xs text-[#22301E] space-y-1">
-                            <div className="flex items-center gap-2 font-bold text-[#2E7D32]">
-                              <Check className="h-4 w-4" />
-                              <span>Condição À Vista Dividida Ativa:</span>
-                            </div>
-                            <p className="text-sm font-semibold text-[#1B5E20]">
-                              Sinal de {formatCurrencyBRL(divided.sinalAmount)} agora + restante de{' '}
-                              {formatCurrencyBRL(divided.restanteAmount)} na retirada
-                            </p>
-                            <p className="text-[11px] text-[#556350]">
-                              Gera exatamente 2 vencimentos na Ordem de Serviço: sinal na
-                              contratação e o saldo final no momento da entrega do serviço.
-                            </p>
+                    {/* Tabela de Parcelas 100% manual (inserir, excluir, editar valores e vencimentos) */}
+                    <div className="pt-2 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
+                            PARCELAS DO PAGAMENTO (CONTROLE MANUAL)
+                          </h3>
+                          <span className="text-[10px] font-semibold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded-md font-mono">
+                            {installments.length} PARCELA(S)
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleResetInstallmentsToDefault}
+                            className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg uppercase"
+                            title="RECALCULAR DISTRIBUIÇÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
+                          >
+                            DISTRIBUIR VALORES
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleInsertInstallment}
+                            className="h-8 px-2.5 text-[11px] font-semibold border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] rounded-lg uppercase inline-flex items-center gap-1"
+                            title="INSERIR NOVA PARCELA"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>INSERIR PARCELA</span>
+                          </Button>
+                        </div>
+                      </div>
+                      {/* Banner de validação de soma das parcelas vs valor total da proposta */}
+                      {isInstallmentsSumValid ? (
+                        <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 font-bold text-[#2E7D32]">
+                            <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
+                            <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA PROPOSTA</span>
                           </div>
-                        )
-                      }
-                      return null
-                    })()}
-
-                    {/* Desdobramento de Parcelas: só ocorre após ser preenchida a condição de pagamento */}
-                    {paymentTerm && paymentTerm.trim() ? (
-                      <div className="pt-2 space-y-3">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-xs font-bold text-[#22301E] uppercase tracking-wider">
-                              DESMEMBRAMENTO DAS PARCELAS (VALORES EDITÁVEIS)
-                            </h3>
-                            <span className="text-[10px] font-semibold bg-[#EDF4E9] text-[#3F6B37] px-2 py-0.5 rounded-md font-mono">
-                              {installments.length} PARCELA(S)
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={handleResetInstallmentsToDefault}
-                              className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg"
-                              title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
-                            >
-                              RESTAURAR VALORES PADRÃO
-                            </Button>
-                            <span className="text-[11px] text-[#6E7A68] uppercase">
-                              {(() => {
-                                const matched = paymentMethodsList.find(
-                                  (p) =>
-                                    p.name.trim().toLowerCase() ===
-                                      (paymentTerm || '').trim().toLowerCase() ||
-                                    p.id === paymentTerm,
-                                )
-                                if (matched?.permite_dividir) {
-                                  return 'À VISTA COM SINAL + RESTANTE (2 VENCIMENTOS)'
-                                }
-                                return paymentDaysInfo.isCash || paymentDaysInfo.count <= 1
-                                  ? 'PAGAMENTO INTEGRAL / À VISTA'
-                                  : `PARCELADO EM ${paymentDaysInfo.count}X`
-                              })()}
-                            </span>
+                          <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
+                            <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
+                            <span>=</span>
+                            <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
                           </div>
                         </div>
-
-                        {/* Banner de validação de soma das parcelas vs valor total da proposta */}
-                        {isInstallmentsSumValid ? (
-                          <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2 font-bold text-[#2E7D32]">
-                              <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
-                              <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA PROPOSTA</span>
-                            </div>
-                            <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
-                              <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
-                              <span>=</span>
-                              <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
-                            </div>
+                      ) : (
+                        <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 font-extrabold text-[#C62828]">
+                            <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
+                            <span>
+                              SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO
+                              CORRESPONDE AO TOTAL DA PROPOSTA ({formatCurrencyBRL(totalAmount)}) —
+                              DIFERENÇA DE {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
+                              {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
+                            </span>
                           </div>
-                        ) : (
-                          <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2 font-extrabold text-[#C62828]">
-                              <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
-                              <span>
-                                SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO
-                                CORRESPONDE AO TOTAL DA PROPOSTA ({formatCurrencyBRL(totalAmount)})
-                                — DIFERENÇA DE {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
-                                {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
-                              </span>
-                            </div>
-                            <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
-                              SALVAMENTO BLOQUEADO ATÉ CONFERIR
-                            </div>
+                          <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
+                            SALVAMENTO BLOQUEADO ATÉ CONFERIR
                           </div>
-                        )}
+                        </div>
+                      )}
 
-                        <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
-                          <table className="w-full text-left text-xs">
-                            <thead>
-                              <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
-                                <th className="py-2.5 px-4 font-semibold uppercase">PARCELA</th>
-                                <th className="py-2.5 px-4 font-semibold uppercase">VENCIMENTO</th>
-                                <th className="py-2.5 px-4 font-semibold text-right uppercase">
-                                  VALOR R$
-                                </th>
-                                <th className="py-2.5 px-4 font-semibold text-center uppercase">
-                                  STATUS
-                                </th>
-                                <th className="py-2.5 px-4 font-semibold text-center uppercase w-24">
-                                  <div className="flex items-center justify-center gap-1.5">
-                                    <span>AÇÕES</span>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      onClick={handleInsertInstallment}
-                                      className="h-6 w-6 p-0 text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#E3EDE0] rounded-md transition-colors"
-                                      title="INSERIR PARCELA"
-                                      aria-label="INSERIR PARCELA"
-                                    >
-                                      <Plus className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                </th>
+                      <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
+                              <th className="py-2.5 px-4 font-semibold uppercase">PARCELA</th>
+                              <th className="py-2.5 px-4 font-semibold uppercase">VENCIMENTO</th>
+                              <th className="py-2.5 px-4 font-semibold text-right uppercase">
+                                VALOR R$
+                              </th>
+                              <th className="py-2.5 px-4 font-semibold text-center uppercase">
+                                STATUS
+                              </th>
+                              <th className="py-2.5 px-4 font-semibold text-center uppercase w-24">
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <span>AÇÕES</span>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={handleInsertInstallment}
+                                    className="h-6 w-6 p-0 text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#E3EDE0] rounded-md transition-colors"
+                                    title="INSERIR PARCELA"
+                                    aria-label="INSERIR PARCELA"
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0F5EE]">
+                            {installments.length === 0 ? (
+                              <tr>
+                                <td
+                                  colSpan={5}
+                                  className="py-6 px-4 text-center text-xs text-[#6E7A68] uppercase"
+                                >
+                                  NENHUMA PARCELA INSERIDA.{' '}
+                                  <button
+                                    type="button"
+                                    onClick={handleInsertInstallment}
+                                    className="text-[#2E7D32] font-bold underline hover:text-[#1B5E20] cursor-pointer ml-1"
+                                  >
+                                    CLIQUE AQUI PARA INSERIR UMA PARCELA
+                                  </button>
+                                </td>
                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F0F5EE]">
-                              {installments.map((inst, idx) => {
+                            ) : (
+                              installments.map((inst, idx) => {
                                 const isFocused = focusedInstallmentIndex === idx
                                 const rawValue = rawInstallmentInputs[idx]
                                 const displayValue = isFocused
@@ -6605,58 +6821,51 @@ export default function PropostaForm() {
                                     </td>
                                   </tr>
                                 )
-                              })}
-                            </tbody>
-                            <tfoot>
-                              <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
-                                <td
-                                  colSpan={2}
-                                  className="py-3 px-4 font-bold text-[#22301E] uppercase"
-                                >
-                                  SOMA DAS PARCELAS
-                                </td>
-                                <td className="py-3 px-4 text-right">
-                                  <div className="inline-flex flex-col items-end">
-                                    <span
-                                      className={`font-bold text-sm ${
-                                        isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
-                                      }`}
-                                    >
-                                      {formatCurrencyBRL(installmentsSum)}
-                                    </span>
-                                    {!isInstallmentsSumValid && (
-                                      <span className="text-[10px] text-[#C62828] font-sans font-semibold">
-                                        DIFERENÇA:{' '}
-                                        {formatCurrencyBRL(Math.abs(installmentsDifference))}
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-3 px-4 text-center">
+                              })
+                            )}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
+                              <td
+                                colSpan={2}
+                                className="py-3 px-4 font-bold text-[#22301E] uppercase"
+                              >
+                                SOMA DAS PARCELAS
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <div className="inline-flex flex-col items-end">
                                   <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                      isInstallmentsSumValid
-                                        ? 'bg-[#E8F5E9] text-[#2E7D32]'
-                                        : 'bg-[#FFEBEE] text-[#C62828]'
+                                    className={`font-bold text-sm ${
+                                      isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
                                     }`}
                                   >
-                                    {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
+                                    {formatCurrencyBRL(installmentsSum)}
                                   </span>
-                                </td>
-                                <td className="py-3 px-4"></td>
-                              </tr>
-                            </tfoot>
-                          </table>
-                        </div>
+                                  {!isInstallmentsSumValid && (
+                                    <span className="text-[10px] text-[#C62828] font-sans font-semibold">
+                                      DIFERENÇA:{' '}
+                                      {formatCurrencyBRL(Math.abs(installmentsDifference))}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-center">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    isInstallmentsSumValid
+                                      ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                                      : 'bg-[#FFEBEE] text-[#C62828]'
+                                  }`}
+                                >
+                                  {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4"></td>
+                            </tr>
+                          </tfoot>
+                        </table>
                       </div>
-                    ) : (
-                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-dashed border-[#DCE8D6] text-center">
-                        <p className="text-xs text-[#6E7A68] uppercase">
-                          SELECIONE A <strong>CONDIÇÃO DE PAGAMENTO</strong> ACIMA PARA GERAR O
-                          DESMEMBRAMENTO AUTOMÁTICO DAS PARCELAS E CÁLCULO DE RECIBOS.
-                        </p>
-                      </div>
-                    )}
+                    </div>
                   </>
                 )}
               </div>
