@@ -36,11 +36,13 @@ import {
   Wrench,
   History,
   AlertCircle,
+  Layers,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -231,10 +233,10 @@ export default function ClienteForm() {
     'À VISTA — AUTOMÁTICO DO SISTEMA',
   )
 
-  // Abas da ficha do cliente: 'propostas' | 'ordens' | 'historico' | 'crm'
+  // Abas da ficha do cliente: 'dados' | 'propostas' | 'ordens' | 'historico' | 'crm'
   const [activeClientTab, setActiveClientTab] = useState<
-    'propostas' | 'ordens' | 'historico' | 'crm'
-  >('propostas')
+    'dados' | 'propostas' | 'ordens' | 'historico' | 'crm'
+  >('dados')
 
   // Propostas de Serviço completas do cliente e campo de busca rápida
   const [clientProposals, setClientProposals] = useState<ServiceProposalModel[]>([])
@@ -1967,2050 +1969,2058 @@ export default function ClienteForm() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6 print:hidden">
-        {/* SEÇÃO: RESPONSÁVEL PELO CADASTRO (COM CONTROLE DE LIBERAÇÃO PARA FATURAMENTO E HISTÓRICO DAS 5 ÚLTIMAS ALTERAÇÕES) */}
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-            <div className="flex items-center gap-2.5">
-              <UserCheck className="h-5 w-5 text-[#5B8C51]" />
-              <div>
-                <h3 className="font-serif italic font-bold text-base text-[#22301E]">
-                  Responsável pelo Cadastro
-                </h3>
-                <p className="text-[11px] text-[#6E7A68]">
-                  O responsável é preenchido automaticamente com o usuário que está logado no
-                  sistema no momento do cadastro.
-                </p>
-              </div>
-            </div>
-            <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] text-xs font-semibold border border-[#8FB887]/30 shrink-0">
-              Operador Vinculado
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Vendedor / Responsável pelo Cadastro (preenchido com usuário logado e editável) */}
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="responsibleDisplay"
-                className="text-xs font-semibold text-[#22301E] uppercase"
+      {/* NAVEGAÇÃO POR ABAS NO TOPO DA FICHA (PADRÃO VISUAL DO CADASTRO DA PROPOSTA, ACIMA DO ITEM 1) */}
+      <Tabs
+        value={activeClientTab}
+        onValueChange={(val) =>
+          setActiveClientTab(val as 'dados' | 'propostas' | 'ordens' | 'historico' | 'crm')
+        }
+        className="w-full space-y-4 sm:space-y-5 print:hidden"
+      >
+        {isEditing && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#DCE8D6] pb-2">
+            <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto border border-[#DCE8D6] flex flex-wrap gap-1">
+              <TabsTrigger
+                value="dados"
+                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
               >
-                Vendedor Responsável (Automático / Editável)
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="responsibleDisplay"
-                  type="text"
-                  value={responsibleName}
-                  onChange={(e) => setResponsibleName(e.target.value.toUpperCase())}
-                  placeholder="NOME DO VENDEDOR..."
-                  className="h-11 rounded-xl bg-white border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] uppercase"
-                />
-                {sellersList.length > 0 && (
-                  <Select
-                    value={selectedSellerId}
-                    onValueChange={(val) => {
-                      setSelectedSellerId(val)
-                      const found = sellersList.find((s) => s.id === val)
-                      if (found) {
-                        setResponsibleName(found.name.toUpperCase())
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="h-11 w-44 rounded-xl border-[#DCE8D6] bg-[#F8FAF7] text-xs font-semibold uppercase shrink-0">
-                      <SelectValue placeholder="VINCULAR..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-[#DCE8D6]">
-                      {sellersList.map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <Layers className="h-3.5 w-3.5" />
+                <span>DADOS DO CLIENTE</span>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="propostas"
+                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>PROPOSTA DE SERVIÇO</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
+                  {clientProposals.length}
+                </span>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="ordens"
+                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                <span>ORDEM DE SERVIÇO</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
+                  {clientOrders.length}
+                </span>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="historico"
+                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>HISTÓRICO</span>
+                {billingHistory.length > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
+                    {billingHistory.length}
+                  </span>
                 )}
-              </div>
-              <p className="text-[11px] text-[#6E7A68] uppercase">
-                PREENCHIDO COM O USUÁRIO LOGADO NO CADASTRO, COM POSSIBILIDADE DE EDIÇÃO OU VÍNCULO
-                COM A EQUIPE.
-              </p>
-            </div>
+              </TabsTrigger>
 
-            {/* STATUS DO CADASTRO */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
-                <span>Situação Cadastral</span>
-              </Label>
-              <div className="h-11 rounded-xl px-3 bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
-                <span className="text-xs font-bold text-[#22301E] uppercase">
-                  {billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA (PADRÃO)'}
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
-                    billingReleased
-                      ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
-                      : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
-                  }`}
+              {(crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
+                <TabsTrigger
+                  value="crm"
+                  className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
                 >
-                  {billingReleased ? 'LIBERADO' : 'À VISTA'}
-                </span>
-              </div>
-              <p className="text-[11px] text-[#6E7A68] uppercase">
-                A CONDIÇÃO E CRÉDITO DO CLIENTE SÃO GERENCIADOS NO PAINEL DE ANÁLISE FINANCEIRA
-                ABAIXO.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* PARTE SEGUINTE: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA (CLASSIFICAÇÃO CADASTRAL) */}
-        <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
-              Tipo de Cadastro
-            </span>
-            <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
-              Classificação Cadastral do Cliente
-            </h3>
-            <p className="text-xs text-[#6E7A68]">
-              Selecione se o cliente é Pessoa Jurídica (empresa/CNPJ) ou Pessoa Física (CPF).
-            </p>
-          </div>
-
-          {/* Botões Pessoa Jurídica / Pessoa Física */}
-          <div className="inline-flex p-1.5 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] shadow-inner gap-1.5">
-            <button
-              type="button"
-              onClick={() => handleTogglePersonType('PJ')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                personType === 'PJ'
-                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
-                  : 'text-[#22301E] hover:bg-[#DCE8D6]'
-              }`}
-            >
-              <Building className="h-4 w-4" />
-              Pessoa Jurídica
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTogglePersonType('PF')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                personType === 'PF'
-                  ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
-                  : 'text-[#22301E] hover:bg-[#DCE8D6]'
-              }`}
-            >
-              <User className="h-4 w-4" />
-              Pessoa Física
-            </button>
-          </div>
-        </div>
-        {/* SEÇÃO 1: DADOS DA EMPRESA (PJ) ou DADOS PESSOAIS (PF) - REORGANIZADO PARA NÃO CORTAR */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
-            <div className="flex items-center gap-2.5">
-              {personType === 'PJ' ? (
-                <Building className="h-5 w-5 text-[#5B8C51] shrink-0" />
-              ) : (
-                <User className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                  <Target className="h-3.5 w-3.5" />
+                  <span>INTEGRAÇÃO CRM</span>
+                </TabsTrigger>
               )}
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                {personType === 'PJ' ? '1. Dados da Empresa' : '1. Dados Pessoais'}
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#6E7A68]">
-              {personType === 'PJ'
-                ? 'Busque por CNPJ para autocompletar os dados cadastrais da empresa'
-                : 'Preencha os dados do cliente pessoa física'}
-            </span>
-          </div>
+            </TabsList>
 
-          {personType === 'PJ' ? (
-            /* LAYOUT REORGANIZADO PARA PJ - CAMPOS AMPLOS SEM CORTES */
-            <div className="space-y-4">
-              {/* Linha 1: CNPJ com botão de busca amplo + Razão Social com largura total */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                {/* CNPJ */}
-                <div className="lg:col-span-5 space-y-1.5">
-                  <Label htmlFor="cnpj" className="text-xs font-semibold text-[#22301E]">
-                    CNPJ
-                  </Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="cnpj"
-                      type="text"
-                      placeholder="00.000.000/0000-00"
-                      value={cnpj}
-                      onChange={(e) => setCnpj(formatCnpj(e.target.value))}
-                      className="h-11 rounded-xl border-[#DCE8D6] flex-1 font-mono text-xs sm:text-sm"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleSearchCnpj}
-                      disabled={searchingCnpj}
-                      className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                      title="Buscar dados do CNPJ na Receita Federal"
-                    >
-                      {searchingCnpj ? (
-                        <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                      ) : (
-                        <Search className="h-4 w-4" />
-                      )}
-                      <span>Buscar CNPJ</span>
-                    </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/propostas/nova?client=${id}`)}
+                className="h-8 px-3 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>NOVA PROPOSTA</span>
+              </Button>
+              {id && (
+                <span className="text-[11px] font-mono font-bold text-[#6E7A68] uppercase hidden md:inline ml-2">
+                  CLIENTE #{id.slice(0, 8)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ABA 1: DADOS DO CLIENTE (FORMULÁRIO COMPLETO + PAINEL DE ANÁLISE FINANCEIRA) */}
+        <TabsContent value="dados" className="mt-0 space-y-6 focus-visible:outline-none">
+          <form onSubmit={handleSubmit} className="space-y-6 print:hidden">
+            {/* SEÇÃO: RESPONSÁVEL PELO CADASTRO (COM CONTROLE DE LIBERAÇÃO PARA FATURAMENTO E HISTÓRICO DAS 5 ÚLTIMAS ALTERAÇÕES) */}
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                <div className="flex items-center gap-2.5">
+                  <UserCheck className="h-5 w-5 text-[#5B8C51]" />
+                  <div>
+                    <h3 className="font-serif italic font-bold text-base text-[#22301E]">
+                      Responsável pelo Cadastro
+                    </h3>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      O responsável é preenchido automaticamente com o usuário que está logado no
+                      sistema no momento do cadastro.
+                    </p>
                   </div>
                 </div>
-
-                {/* Razão Social / Nome Fantasia em destaque */}
-                <div className="lg:col-span-7 space-y-1.5">
-                  <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
-                    Razão Social / Nome Fantasia *
-                  </Label>
-                  <Input
-                    id="name"
-                    type="text"
-                    placeholder="Razão Social da Empresa"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value.toUpperCase())
-                      if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
-                    }}
-                    className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
-                      errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
-                    }`}
-                  />
-                  {errors.name && (
-                    <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Linha 2: Inscrições Fiscal/Junta (IE, IM, NIRE) em grid balanceado de 3 colunas */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="stateRegistration"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    Inscrição Estadual (IE)
-                  </Label>
-                  <Input
-                    id="stateRegistration"
-                    type="text"
-                    placeholder="00.000.000-0"
-                    value={stateRegistration}
-                    onChange={(e) => setStateRegistration(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="municipalRegistration"
-                    className="text-xs font-semibold text-[#22301E]"
-                  >
-                    Inscrição Municipal (IM)
-                  </Label>
-                  <Input
-                    id="municipalRegistration"
-                    type="text"
-                    placeholder="0.000.000-0"
-                    value={municipalRegistration}
-                    onChange={(e) => setMunicipalRegistration(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="nire" className="text-xs font-semibold text-[#22301E]">
-                    NIRE (Junta Comercial)
-                  </Label>
-                  <Input
-                    id="nire"
-                    type="text"
-                    placeholder="00000000000"
-                    value={nire}
-                    onChange={(e) => setNire(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* LAYOUT PARA PESSOA FÍSICA - CPF, RG, NOME */
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-                <div className="sm:col-span-8 space-y-1.5">
-                  <Label htmlFor="pfName" className="text-xs font-semibold text-[#22301E]">
-                    Nome Completo *
-                  </Label>
-                  <Input
-                    id="pfName"
-                    type="text"
-                    placeholder="Nome Completo"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value.toUpperCase())
-                      if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
-                    }}
-                    className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
-                      errors.name ? 'border-red-500 focus-visible:ring-red-500' : 'border-[#DCE8D6]'
-                    }`}
-                  />
-                  {errors.name && (
-                    <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
-                  )}
-                </div>
-
-                <div className="sm:col-span-4 space-y-1.5">
-                  <Label htmlFor="pfCpf" className="text-xs font-semibold text-[#22301E]">
-                    CPF
-                  </Label>
-                  <Input
-                    id="pfCpf"
-                    type="text"
-                    placeholder="000.000.000-00"
-                    value={cpf}
-                    onChange={(e) => setCpf(formatCpf(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm"
-                  />
-                </div>
+                <span className="inline-flex items-center px-3 py-1 rounded-xl bg-[#EDF4E9] text-[#3F6B37] text-xs font-semibold border border-[#8FB887]/30 shrink-0">
+                  Operador Vinculado
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Vendedor / Responsável pelo Cadastro (preenchido com usuário logado e editável) */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="pfRg" className="text-xs font-semibold text-[#22301E]">
-                    RG / Órgão Emissor
-                  </Label>
-                  <Input
-                    id="pfRg"
-                    type="text"
-                    placeholder="00.000.000-0"
-                    value={rg}
-                    onChange={(e) => setRg(e.target.value)}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="pfObs" className="text-xs font-semibold text-[#22301E]">
-                    Atividade / Profissão (Opcional)
-                  </Label>
-                  <Input
-                    id="pfObs"
-                    type="text"
-                    placeholder="Ex.: Serralheiro, Arquiteto, Engenheiro..."
-                    value={notes.split('\n')[0] || ''}
-                    onChange={(e) => {
-                      const first = e.target.value.toUpperCase()
-                      const rest = notes.includes('\n') ? notes.substring(notes.indexOf('\n')) : ''
-                      setNotes(first + rest)
-                    }}
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* SEÇÃO 2: ENDEREÇO E LOCALIZAÇÃO - REORGANIZADO PARA NENHUM CAMPO FICAR CORTADO */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
-            <div className="flex items-center gap-2.5">
-              <MapPin className="h-5 w-5 text-[#5B8C51] shrink-0" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                2. Endereço e Localização
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#6E7A68]">
-              Preencha o CEP para preenchimento automático de logradouro, bairro e cidade via ViaCEP
-            </span>
-          </div>
-
-          <div className="space-y-4">
-            {/* Linha 1: CEP (com busca ampla) + Logradouro/Endereço */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              {/* CEP com Busca sem truncar */}
-              <div className="lg:col-span-4 space-y-1.5">
-                <Label htmlFor="postalCode" className="text-xs font-semibold text-[#22301E]">
-                  CEP
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="postalCode"
-                    type="text"
-                    placeholder="00000-000"
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(formatCep(e.target.value))}
-                    className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm flex-1"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleSearchCep}
-                    disabled={searchingCep}
-                    className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
-                    title="Buscar endereço por CEP"
+                  <Label
+                    htmlFor="responsibleDisplay"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
                   >
-                    {searchingCep ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                    ) : (
-                      <Search className="h-4 w-4" />
+                    Vendedor Responsável (Automático / Editável)
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="responsibleDisplay"
+                      type="text"
+                      value={responsibleName}
+                      onChange={(e) => setResponsibleName(e.target.value.toUpperCase())}
+                      placeholder="NOME DO VENDEDOR..."
+                      className="h-11 rounded-xl bg-white border-[#DCE8D6] text-xs sm:text-sm font-semibold text-[#22301E] uppercase"
+                    />
+                    {sellersList.length > 0 && (
+                      <Select
+                        value={selectedSellerId}
+                        onValueChange={(val) => {
+                          setSelectedSellerId(val)
+                          const found = sellersList.find((s) => s.id === val)
+                          if (found) {
+                            setResponsibleName(found.name.toUpperCase())
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-11 w-44 rounded-xl border-[#DCE8D6] bg-[#F8FAF7] text-xs font-semibold uppercase shrink-0">
+                          <SelectValue placeholder="VINCULAR..." />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          {sellersList.map((s) => (
+                            <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     )}
-                    <span>Buscar CEP</span>
-                  </Button>
+                  </div>
+                  <p className="text-[11px] text-[#6E7A68] uppercase">
+                    PREENCHIDO COM O USUÁRIO LOGADO NO CADASTRO, COM POSSIBILIDADE DE EDIÇÃO OU
+                    VÍNCULO COM A EQUIPE.
+                  </p>
+                </div>
+
+                {/* STATUS DO CADASTRO */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
+                    <span>Situação Cadastral</span>
+                  </Label>
+                  <div className="h-11 rounded-xl px-3 bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#22301E] uppercase">
+                      {billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA (PADRÃO)'}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                        billingReleased
+                          ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
+                          : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
+                      }`}
+                    >
+                      {billingReleased ? 'LIBERADO' : 'À VISTA'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6E7A68] uppercase">
+                    A CONDIÇÃO E CRÉDITO DO CLIENTE SÃO GERENCIADOS NO PAINEL DE ANÁLISE FINANCEIRA
+                    ABAIXO.
+                  </p>
                 </div>
               </div>
+            </div>
 
-              {/* Logradouro / Endereço com bastante espaço */}
-              <div className="lg:col-span-8 space-y-1.5">
-                <Label htmlFor="address" className="text-xs font-semibold text-[#22301E]">
-                  Endereço / Logradouro
-                </Label>
-                <Input
-                  id="address"
-                  type="text"
-                  placeholder="Logradouro / Endereço"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value.toUpperCase())}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                />
+            {/* PARTE SEGUINTE: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA (CLASSIFICAÇÃO CADASTRAL) */}
+            <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51]">
+                  Tipo de Cadastro
+                </span>
+                <h3 className="font-serif italic font-bold text-lg text-[#22301E]">
+                  Classificação Cadastral do Cliente
+                </h3>
+                <p className="text-xs text-[#6E7A68]">
+                  Selecione se o cliente é Pessoa Jurídica (empresa/CNPJ) ou Pessoa Física (CPF).
+                </p>
+              </div>
+
+              {/* Botões Pessoa Jurídica / Pessoa Física */}
+              <div className="inline-flex p-1.5 rounded-2xl bg-[#EDF4E9] border border-[#DCE8D6] shadow-inner gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleTogglePersonType('PJ')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    personType === 'PJ'
+                      ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
+                      : 'text-[#22301E] hover:bg-[#DCE8D6]'
+                  }`}
+                >
+                  <Building className="h-4 w-4" />
+                  Pessoa Jurídica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTogglePersonType('PF')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                    personType === 'PF'
+                      ? 'bg-[#5B8C51] text-white shadow-[0_2px_8px_rgba(91,140,81,0.25)]'
+                      : 'text-[#22301E] hover:bg-[#DCE8D6]'
+                  }`}
+                >
+                  <User className="h-4 w-4" />
+                  Pessoa Física
+                </button>
+              </div>
+            </div>
+            {/* SEÇÃO 1: DADOS DA EMPRESA (PJ) ou DADOS PESSOAIS (PF) - REORGANIZADO PARA NÃO CORTAR */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
+                <div className="flex items-center gap-2.5">
+                  {personType === 'PJ' ? (
+                    <Building className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                  ) : (
+                    <User className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                  )}
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    {personType === 'PJ' ? '1. Dados da Empresa' : '1. Dados Pessoais'}
+                  </h2>
+                </div>
+                <span className="text-[11px] text-[#6E7A68]">
+                  {personType === 'PJ'
+                    ? 'Busque por CNPJ para autocompletar os dados cadastrais da empresa'
+                    : 'Preencha os dados do cliente pessoa física'}
+                </span>
+              </div>
+
+              {personType === 'PJ' ? (
+                /* LAYOUT REORGANIZADO PARA PJ - CAMPOS AMPLOS SEM CORTES */
+                <div className="space-y-4">
+                  {/* Linha 1: CNPJ com botão de busca amplo + Razão Social com largura total */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    {/* CNPJ */}
+                    <div className="lg:col-span-5 space-y-1.5">
+                      <Label htmlFor="cnpj" className="text-xs font-semibold text-[#22301E]">
+                        CNPJ
+                      </Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="cnpj"
+                          type="text"
+                          placeholder="00.000.000/0000-00"
+                          value={cnpj}
+                          onChange={(e) => setCnpj(formatCnpj(e.target.value))}
+                          className="h-11 rounded-xl border-[#DCE8D6] flex-1 font-mono text-xs sm:text-sm"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleSearchCnpj}
+                          disabled={searchingCnpj}
+                          className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                          title="Buscar dados do CNPJ na Receita Federal"
+                        >
+                          {searchingCnpj ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                          ) : (
+                            <Search className="h-4 w-4" />
+                          )}
+                          <span>Buscar CNPJ</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Razão Social / Nome Fantasia em destaque */}
+                    <div className="lg:col-span-7 space-y-1.5">
+                      <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
+                        Razão Social / Nome Fantasia *
+                      </Label>
+                      <Input
+                        id="name"
+                        type="text"
+                        placeholder="Razão Social da Empresa"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value.toUpperCase())
+                          if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
+                        }}
+                        className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
+                          errors.name
+                            ? 'border-red-500 focus-visible:ring-red-500'
+                            : 'border-[#DCE8D6]'
+                        }`}
+                      />
+                      {errors.name && (
+                        <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Linha 2: Inscrições Fiscal/Junta (IE, IM, NIRE) em grid balanceado de 3 colunas */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="stateRegistration"
+                        className="text-xs font-semibold text-[#22301E]"
+                      >
+                        Inscrição Estadual (IE)
+                      </Label>
+                      <Input
+                        id="stateRegistration"
+                        type="text"
+                        placeholder="00.000.000-0"
+                        value={stateRegistration}
+                        onChange={(e) => setStateRegistration(e.target.value)}
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="municipalRegistration"
+                        className="text-xs font-semibold text-[#22301E]"
+                      >
+                        Inscrição Municipal (IM)
+                      </Label>
+                      <Input
+                        id="municipalRegistration"
+                        type="text"
+                        placeholder="0.000.000-0"
+                        value={municipalRegistration}
+                        onChange={(e) => setMunicipalRegistration(e.target.value)}
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nire" className="text-xs font-semibold text-[#22301E]">
+                        NIRE (Junta Comercial)
+                      </Label>
+                      <Input
+                        id="nire"
+                        type="text"
+                        placeholder="00000000000"
+                        value={nire}
+                        onChange={(e) => setNire(e.target.value)}
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* LAYOUT PARA PESSOA FÍSICA - CPF, RG, NOME */
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                    <div className="sm:col-span-8 space-y-1.5">
+                      <Label htmlFor="pfName" className="text-xs font-semibold text-[#22301E]">
+                        Nome Completo *
+                      </Label>
+                      <Input
+                        id="pfName"
+                        type="text"
+                        placeholder="Nome Completo"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value.toUpperCase())
+                          if (errors.name) setErrors((prev) => ({ ...prev, name: '' }))
+                        }}
+                        className={`h-11 rounded-xl text-xs sm:text-sm uppercase ${
+                          errors.name
+                            ? 'border-red-500 focus-visible:ring-red-500'
+                            : 'border-[#DCE8D6]'
+                        }`}
+                      />
+                      {errors.name && (
+                        <p className="text-[11px] text-red-500 font-medium">{errors.name}</p>
+                      )}
+                    </div>
+
+                    <div className="sm:col-span-4 space-y-1.5">
+                      <Label htmlFor="pfCpf" className="text-xs font-semibold text-[#22301E]">
+                        CPF
+                      </Label>
+                      <Input
+                        id="pfCpf"
+                        type="text"
+                        placeholder="000.000.000-00"
+                        value={cpf}
+                        onChange={(e) => setCpf(formatCpf(e.target.value))}
+                        className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pfRg" className="text-xs font-semibold text-[#22301E]">
+                        RG / Órgão Emissor
+                      </Label>
+                      <Input
+                        id="pfRg"
+                        type="text"
+                        placeholder="00.000.000-0"
+                        value={rg}
+                        onChange={(e) => setRg(e.target.value)}
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-mono"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pfObs" className="text-xs font-semibold text-[#22301E]">
+                        Atividade / Profissão (Opcional)
+                      </Label>
+                      <Input
+                        id="pfObs"
+                        type="text"
+                        placeholder="Ex.: Serralheiro, Arquiteto, Engenheiro..."
+                        value={notes.split('\n')[0] || ''}
+                        onChange={(e) => {
+                          const first = e.target.value.toUpperCase()
+                          const rest = notes.includes('\n')
+                            ? notes.substring(notes.indexOf('\n'))
+                            : ''
+                          setNotes(first + rest)
+                        }}
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* SEÇÃO 2: ENDEREÇO E LOCALIZAÇÃO - REORGANIZADO PARA NENHUM CAMPO FICAR CORTADO */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    2. Endereço e Localização
+                  </h2>
+                </div>
+                <span className="text-[11px] text-[#6E7A68]">
+                  Preencha o CEP para preenchimento automático de logradouro, bairro e cidade via
+                  ViaCEP
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {/* Linha 1: CEP (com busca ampla) + Logradouro/Endereço */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* CEP com Busca sem truncar */}
+                  <div className="lg:col-span-4 space-y-1.5">
+                    <Label htmlFor="postalCode" className="text-xs font-semibold text-[#22301E]">
+                      CEP
+                    </Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="postalCode"
+                        type="text"
+                        placeholder="00000-000"
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(formatCep(e.target.value))}
+                        className="h-11 rounded-xl border-[#DCE8D6] font-mono text-xs sm:text-sm flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleSearchCep}
+                        disabled={searchingCep}
+                        className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                        title="Buscar endereço por CEP"
+                      >
+                        {searchingCep ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                        ) : (
+                          <Search className="h-4 w-4" />
+                        )}
+                        <span>Buscar CEP</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Logradouro / Endereço com bastante espaço */}
+                  <div className="lg:col-span-8 space-y-1.5">
+                    <Label htmlFor="address" className="text-xs font-semibold text-[#22301E]">
+                      Endereço / Logradouro
+                    </Label>
+                    <Input
+                      id="address"
+                      type="text"
+                      placeholder="Logradouro / Endereço"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value.toUpperCase())}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+                </div>
+
+                {/* Linha 2: Número (espaço próprio) + Complemento */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                  <div className="sm:col-span-3 space-y-1.5">
+                    <Label htmlFor="number" className="text-xs font-semibold text-[#22301E]">
+                      Número
+                    </Label>
+                    <Input
+                      id="number"
+                      type="text"
+                      placeholder="S/N"
+                      value={number}
+                      onChange={(e) => setNumber(e.target.value.toUpperCase())}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-9 space-y-1.5">
+                    <Label htmlFor="complement" className="text-xs font-semibold text-[#22301E]">
+                      Complemento
+                    </Label>
+                    <Input
+                      id="complement"
+                      type="text"
+                      placeholder="Ex.: Galpão 3, Bloco B, Sala 201, Ao lado do posto..."
+                      value={complement}
+                      onChange={(e) => setComplement(e.target.value.toUpperCase())}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+                </div>
+
+                {/* Linha 3: Bairro + Cidade + Estado (UF) em proporções generosas */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                  <div className="sm:col-span-5 space-y-1.5">
+                    <Label htmlFor="neighborhood" className="text-xs font-semibold text-[#22301E]">
+                      Bairro
+                    </Label>
+                    <Input
+                      id="neighborhood"
+                      type="text"
+                      placeholder="Bairro"
+                      value={neighborhood}
+                      onChange={(e) => setNeighborhood(e.target.value.toUpperCase())}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5 space-y-1.5">
+                    <Label htmlFor="city" className="text-xs font-semibold text-[#22301E]">
+                      Cidade
+                    </Label>
+                    <Input
+                      id="city"
+                      type="text"
+                      placeholder="Cidade"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value.toUpperCase())}
+                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <Label htmlFor="state" className="text-xs font-semibold text-[#22301E]">
+                      Estado (UF)
+                    </Label>
+                    <Select value={state} onValueChange={setState}>
+                      <SelectTrigger
+                        id="state"
+                        className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-semibold"
+                      >
+                        <SelectValue placeholder="UF" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
+                        {BRAZIL_STATES.map((uf) => (
+                          <SelectItem key={uf} value={uf}>
+                            {uf}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Linha 2: Número (espaço próprio) + Complemento */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-              <div className="sm:col-span-3 space-y-1.5">
-                <Label htmlFor="number" className="text-xs font-semibold text-[#22301E]">
-                  Número
-                </Label>
-                <Input
-                  id="number"
-                  type="text"
-                  placeholder="S/N"
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value.toUpperCase())}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                />
-              </div>
-
-              <div className="sm:col-span-9 space-y-1.5">
-                <Label htmlFor="complement" className="text-xs font-semibold text-[#22301E]">
-                  Complemento
-                </Label>
-                <Input
-                  id="complement"
-                  type="text"
-                  placeholder="Ex.: Galpão 3, Bloco B, Sala 201, Ao lado do posto..."
-                  value={complement}
-                  onChange={(e) => setComplement(e.target.value.toUpperCase())}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                />
-              </div>
-            </div>
-
-            {/* Linha 3: Bairro + Cidade + Estado (UF) em proporções generosas */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-              <div className="sm:col-span-5 space-y-1.5">
-                <Label htmlFor="neighborhood" className="text-xs font-semibold text-[#22301E]">
-                  Bairro
-                </Label>
-                <Input
-                  id="neighborhood"
-                  type="text"
-                  placeholder="Bairro"
-                  value={neighborhood}
-                  onChange={(e) => setNeighborhood(e.target.value.toUpperCase())}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                />
-              </div>
-
-              <div className="sm:col-span-5 space-y-1.5">
-                <Label htmlFor="city" className="text-xs font-semibold text-[#22301E]">
-                  Cidade
-                </Label>
-                <Input
-                  id="city"
-                  type="text"
-                  placeholder="Cidade"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value.toUpperCase())}
-                  className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm uppercase"
-                />
-              </div>
-
-              <div className="sm:col-span-2 space-y-1.5">
-                <Label htmlFor="state" className="text-xs font-semibold text-[#22301E]">
-                  Estado (UF)
-                </Label>
-                <Select value={state} onValueChange={setState}>
-                  <SelectTrigger
-                    id="state"
-                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm font-semibold"
-                  >
-                    <SelectValue placeholder="UF" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] max-h-56">
-                    {BRAZIL_STATES.map((uf) => (
-                      <SelectItem key={uf} value={uf}>
-                        {uf}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* REESTRUTURAÇÃO DOS BLOCOS DE CONTATOS NA ORDEM:
+            {/* REESTRUTURAÇÃO DOS BLOCOS DE CONTATOS NA ORDEM:
             1º Setor de Compras
             2º Setor Financeiro / Contas a Pagar
             3º Contatos da Empresa (com múltiplos contatos via botão "+")
             Campos em cada bloco: Nome / Cargo / WhatsApp / E-mail / Data de Aniversário
         */}
 
-        {/* 1º: Setor de Compras */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
-            <div className="flex items-center gap-2.5">
-              <Mail className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                3. Setor de Compras
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#6E7A68]">Responsável por cotações e pedidos</span>
-          </div>
+            {/* 1º: Setor de Compras */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+                <div className="flex items-center gap-2.5">
+                  <Mail className="h-5 w-5 text-[#5B8C51]" />
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    3. Setor de Compras
+                  </h2>
+                </div>
+                <span className="text-[11px] text-[#6E7A68]">
+                  Responsável por cotações e pedidos
+                </span>
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase_name" className="text-xs font-semibold text-[#22301E]">
-                Nome
-              </Label>
-              <Input
-                id="purchase_name"
-                type="text"
-                placeholder="Nome do Comprador"
-                value={purchaseContact.name || ''}
-                onChange={(e) => setPurchaseContact((prev) => ({ ...prev, name: e.target.value }))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase_role" className="text-xs font-semibold text-[#22301E]">
-                Cargo
-              </Label>
-              <Input
-                id="purchase_role"
-                type="text"
-                placeholder="Ex: Comprador Pleno"
-                value={purchaseContact.role || ''}
-                onChange={(e) => setPurchaseContact((prev) => ({ ...prev, role: e.target.value }))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase_whatsapp" className="text-xs font-semibold text-[#22301E]">
-                WhatsApp
-              </Label>
-              <Input
-                id="purchase_whatsapp"
-                type="text"
-                placeholder="(00) 00000-0000"
-                value={purchaseContact.whatsapp || purchaseWhatsapp}
-                onChange={(e) => {
-                  const val = formatPhone(e.target.value)
-                  setPurchaseContact((prev) => ({ ...prev, whatsapp: val }))
-                  setPurchaseWhatsapp(val)
-                }}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase_email" className="text-xs font-semibold text-[#22301E]">
-                E-mail
-              </Label>
-              <Input
-                id="purchase_email"
-                type="email"
-                placeholder="compras@empresa.com.br"
-                value={purchaseContact.email || purchaseEmail}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setPurchaseContact((prev) => ({ ...prev, email: val }))
-                  setPurchaseEmail(val)
-                }}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase_birthday" className="text-xs font-semibold text-[#22301E]">
-                Data de Aniversário
-              </Label>
-              <Input
-                id="purchase_birthday"
-                type="date"
-                value={purchaseContact.birthday || ''}
-                onChange={(e) =>
-                  setPurchaseContact((prev) => ({ ...prev, birthday: e.target.value }))
-                }
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 2º: Setor Financeiro / Contas a Pagar */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
-            <div className="flex items-center gap-2.5">
-              <DollarSign className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                4. Setor Financeiro / Contas a Pagar
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#6E7A68]">Gestão de pagamentos e cobrança</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="finance_name" className="text-xs font-semibold text-[#22301E]">
-                Nome
-              </Label>
-              <Input
-                id="finance_name"
-                type="text"
-                placeholder="Nome do Financeiro"
-                value={financeContact.name || ''}
-                onChange={(e) => setFinanceContact((prev) => ({ ...prev, name: e.target.value }))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="finance_role" className="text-xs font-semibold text-[#22301E]">
-                Cargo
-              </Label>
-              <Input
-                id="finance_role"
-                type="text"
-                placeholder="Ex: Contas a Pagar"
-                value={financeContact.role || ''}
-                onChange={(e) => setFinanceContact((prev) => ({ ...prev, role: e.target.value }))}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="finance_whatsapp" className="text-xs font-semibold text-[#22301E]">
-                WhatsApp
-              </Label>
-              <Input
-                id="finance_whatsapp"
-                type="text"
-                placeholder="(00) 00000-0000"
-                value={financeContact.whatsapp || financeWhatsapp}
-                onChange={(e) => {
-                  const val = formatPhone(e.target.value)
-                  setFinanceContact((prev) => ({ ...prev, whatsapp: val }))
-                  setFinanceWhatsapp(val)
-                }}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="finance_email" className="text-xs font-semibold text-[#22301E]">
-                E-mail
-              </Label>
-              <Input
-                id="finance_email"
-                type="email"
-                placeholder="financeiro@empresa.com.br"
-                value={financeContact.email || financeEmail}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setFinanceContact((prev) => ({ ...prev, email: val }))
-                  setFinanceEmail(val)
-                }}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="finance_birthday" className="text-xs font-semibold text-[#22301E]">
-                Data de Aniversário
-              </Label>
-              <Input
-                id="finance_birthday"
-                type="date"
-                value={financeContact.birthday || ''}
-                onChange={(e) =>
-                  setFinanceContact((prev) => ({ ...prev, birthday: e.target.value }))
-                }
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-              />
-            </div>
-          </div>
-
-          {/* Campo adicional do Financeiro: E-mail de envio de nota fiscal (XML/PDF) */}
-          <div className="pt-3 border-t border-[#EDF4E9]">
-            <div className="max-w-md space-y-1.5">
-              <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
-                E-mail de envio de nota fiscal (XML/PDF)
-              </Label>
-              <Input
-                id="invoiceEmail"
-                type="email"
-                placeholder="fiscal.nfe@empresa.com.br"
-                value={invoiceEmail}
-                onChange={(e) => setInvoiceEmail(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
-              />
-              <p className="text-[11px] text-[#6E7A68]">
-                Endereço onde a contabilidade e o faturamento recebem as NF-e emitidas.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 3º: Contatos da Empresa (suporta múltiplos contatos, com botão apenas de ícone "+") */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
-            <div className="flex items-center gap-2.5">
-              <Building className="h-5 w-5 text-[#5B8C51]" />
-              <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                5. Contatos da Empresa
-              </h2>
-            </div>
-
-            {/* Botão apenas de ícone "+" ("Anexar novo contato") */}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                setCompanyContactsList((prev) => [
-                  ...prev,
-                  { name: '', role: '', whatsapp: '', email: '', birthday: '' },
-                ])
-              }}
-              className="h-9 w-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9]"
-              title="Anexar novo contato"
-              aria-label="Anexar novo contato"
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <div className="space-y-4">
-            {companyContactsList.map((contact, index) => (
-              <div
-                key={index}
-                className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3 relative group"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#22301E]">Contato {index + 1}</span>
-                  {companyContactsList.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setCompanyContactsList((prev) => prev.filter((_, i) => i !== index))
-                      }}
-                      className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                      title="Remover contato"
-                    >
-                      Remover
-                    </Button>
-                  )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchase_name" className="text-xs font-semibold text-[#22301E]">
+                    Nome
+                  </Label>
+                  <Input
+                    id="purchase_name"
+                    type="text"
+                    placeholder="Nome do Comprador"
+                    value={purchaseContact.name || ''}
+                    onChange={(e) =>
+                      setPurchaseContact((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">Nome</Label>
-                    <Input
-                      type="text"
-                      placeholder="Nome completo"
-                      value={contact.name || ''}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setCompanyContactsList((prev) =>
-                          prev.map((c, i) => (i === index ? { ...c, name: val } : c)),
-                        )
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">Cargo</Label>
-                    <Input
-                      type="text"
-                      placeholder="Ex: Diretor / Gerente"
-                      value={contact.role || ''}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setCompanyContactsList((prev) =>
-                          prev.map((c, i) => (i === index ? { ...c, role: val } : c)),
-                        )
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">WhatsApp</Label>
-                    <Input
-                      type="text"
-                      placeholder="(00) 00000-0000"
-                      value={contact.whatsapp || ''}
-                      onChange={(e) => {
-                        const val = formatPhone(e.target.value)
-                        setCompanyContactsList((prev) =>
-                          prev.map((c, i) => (i === index ? { ...c, whatsapp: val } : c)),
-                        )
-                        if (index === 0) {
-                          setWhatsapp(val)
-                          if (errors.phone)
-                            setErrors((prevErrors) => ({ ...prevErrors, phone: '' }))
-                        }
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">E-mail</Label>
-                    <Input
-                      type="email"
-                      placeholder="contato@empresa.com.br"
-                      value={contact.email || ''}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setCompanyContactsList((prev) =>
-                          prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
-                        )
-                        if (index === 0) setEmail(val)
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Data de Aniversário
-                    </Label>
-                    <Input
-                      type="date"
-                      value={contact.birthday || ''}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setCompanyContactsList((prev) =>
-                          prev.map((c, i) => (i === index ? { ...c, birthday: val } : c)),
-                        )
-                      }}
-                      className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchase_role" className="text-xs font-semibold text-[#22301E]">
+                    Cargo
+                  </Label>
+                  <Input
+                    id="purchase_role"
+                    type="text"
+                    placeholder="Ex: Comprador Pleno"
+                    value={purchaseContact.role || ''}
+                    onChange={(e) =>
+                      setPurchaseContact((prev) => ({ ...prev, role: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
                 </div>
-              </div>
-            ))}
-          </div>
 
-          {errors.phone && (
-            <p className="text-[11px] text-red-500 font-medium pt-1">{errors.phone}</p>
-          )}
-        </div>
-
-        {/* SEÇÃO DE OBSERVAÇÕES INTERNAS: ITEM 7 EM PJ OU ITEM 4 EM PF */}
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
-            <div className="flex items-center gap-2.5">
-              <FileText className="h-5 w-5 text-[#5B8C51]" />
-              <div>
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  {personType === 'PJ' ? '7. Observações Internas' : '4. Observações Internas'}
-                </h2>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Histórico de observações, especificações técnicas, preferências e anotações da
-                  equipe.
-                </p>
-              </div>
-            </div>
-
-            {/* BOTÃO ITEM 7 OBSERVAÇÕES INTERNAS: NOVA OBSERVAÇÃO */}
-            <Button
-              type="button"
-              onClick={openNewNoteModal}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.2)]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Nova Observação
-            </Button>
-          </div>
-
-          {/* LISTA DE OBSERVAÇÕES INTERNAS (CARD A CARD COM EDITAR, SALVAR E EXCLUIR) */}
-          {clientNotesList.length > 0 ? (
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-[#22301E]">
-                Observações registradas ({clientNotesList.length}):
-              </p>
-              <div className="grid grid-cols-1 gap-3">
-                {clientNotesList.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#8FB887] transition-all flex flex-col justify-between gap-2.5"
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="purchase_whatsapp"
+                    className="text-xs font-semibold text-[#22301E]"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2 text-[11px] text-[#6E7A68]">
-                        <span className="font-semibold text-[#3F6B37]">
-                          {item.author_name ||
-                            item.expand?.author_user?.name ||
-                            'Equipe MRT Busmar'}
-                        </span>
-                        <span>•</span>
-                        <span>
-                          {item.created
-                            ? (() => {
-                                try {
-                                  const d = new Date(item.created)
-                                  if (isNaN(d.getTime())) return item.created
-                                  const datePart = d.toLocaleDateString('pt-BR', {
-                                    day: '2-digit',
-                                    month: '2-digit',
-                                    year: 'numeric',
-                                  })
-                                  const timePart = d.toLocaleTimeString('pt-BR', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                  return `${datePart} ${timePart}`
-                                } catch {
-                                  return item.created
-                                }
-                              })()
-                            : '-'}
-                        </span>
-                        {item.updated && item.updated !== item.created && (
-                          <span className="text-[10px] text-[#8FB887] italic">(editado)</span>
-                        )}
-                      </div>
+                    WhatsApp
+                  </Label>
+                  <Input
+                    id="purchase_whatsapp"
+                    type="text"
+                    placeholder="(00) 00000-0000"
+                    value={purchaseContact.whatsapp || purchaseWhatsapp}
+                    onChange={(e) => {
+                      const val = formatPhone(e.target.value)
+                      setPurchaseContact((prev) => ({ ...prev, whatsapp: val }))
+                      setPurchaseWhatsapp(val)
+                    }}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
 
-                      {/* Ações da observação: Editar e Excluir */}
-                      <div className="flex items-center gap-1 shrink-0">
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchase_email" className="text-xs font-semibold text-[#22301E]">
+                    E-mail
+                  </Label>
+                  <Input
+                    id="purchase_email"
+                    type="email"
+                    placeholder="compras@empresa.com.br"
+                    value={purchaseContact.email || purchaseEmail}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setPurchaseContact((prev) => ({ ...prev, email: val }))
+                      setPurchaseEmail(val)
+                    }}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="purchase_birthday"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Data de Aniversário
+                  </Label>
+                  <Input
+                    id="purchase_birthday"
+                    type="date"
+                    value={purchaseContact.birthday || ''}
+                    onChange={(e) =>
+                      setPurchaseContact((prev) => ({ ...prev, birthday: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2º: Setor Financeiro / Contas a Pagar */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+                <div className="flex items-center gap-2.5">
+                  <DollarSign className="h-5 w-5 text-[#5B8C51]" />
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    4. Setor Financeiro / Contas a Pagar
+                  </h2>
+                </div>
+                <span className="text-[11px] text-[#6E7A68]">Gestão de pagamentos e cobrança</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="finance_name" className="text-xs font-semibold text-[#22301E]">
+                    Nome
+                  </Label>
+                  <Input
+                    id="finance_name"
+                    type="text"
+                    placeholder="Nome do Financeiro"
+                    value={financeContact.name || ''}
+                    onChange={(e) =>
+                      setFinanceContact((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="finance_role" className="text-xs font-semibold text-[#22301E]">
+                    Cargo
+                  </Label>
+                  <Input
+                    id="finance_role"
+                    type="text"
+                    placeholder="Ex: Contas a Pagar"
+                    value={financeContact.role || ''}
+                    onChange={(e) =>
+                      setFinanceContact((prev) => ({ ...prev, role: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="finance_whatsapp"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    WhatsApp
+                  </Label>
+                  <Input
+                    id="finance_whatsapp"
+                    type="text"
+                    placeholder="(00) 00000-0000"
+                    value={financeContact.whatsapp || financeWhatsapp}
+                    onChange={(e) => {
+                      const val = formatPhone(e.target.value)
+                      setFinanceContact((prev) => ({ ...prev, whatsapp: val }))
+                      setFinanceWhatsapp(val)
+                    }}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="finance_email" className="text-xs font-semibold text-[#22301E]">
+                    E-mail
+                  </Label>
+                  <Input
+                    id="finance_email"
+                    type="email"
+                    placeholder="financeiro@empresa.com.br"
+                    value={financeContact.email || financeEmail}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFinanceContact((prev) => ({ ...prev, email: val }))
+                      setFinanceEmail(val)
+                    }}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="finance_birthday"
+                    className="text-xs font-semibold text-[#22301E]"
+                  >
+                    Data de Aniversário
+                  </Label>
+                  <Input
+                    id="finance_birthday"
+                    type="date"
+                    value={financeContact.birthday || ''}
+                    onChange={(e) =>
+                      setFinanceContact((prev) => ({ ...prev, birthday: e.target.value }))
+                    }
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Campo adicional do Financeiro: E-mail de envio de nota fiscal (XML/PDF) */}
+              <div className="pt-3 border-t border-[#EDF4E9]">
+                <div className="max-w-md space-y-1.5">
+                  <Label htmlFor="invoiceEmail" className="text-xs font-semibold text-[#22301E]">
+                    E-mail de envio de nota fiscal (XML/PDF)
+                  </Label>
+                  <Input
+                    id="invoiceEmail"
+                    type="email"
+                    placeholder="fiscal.nfe@empresa.com.br"
+                    value={invoiceEmail}
+                    onChange={(e) => setInvoiceEmail(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm"
+                  />
+                  <p className="text-[11px] text-[#6E7A68]">
+                    Endereço onde a contabilidade e o faturamento recebem as NF-e emitidas.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 3º: Contatos da Empresa (suporta múltiplos contatos, com botão apenas de ícone "+") */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#DCE8D6]">
+                <div className="flex items-center gap-2.5">
+                  <Building className="h-5 w-5 text-[#5B8C51]" />
+                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                    5. Contatos da Empresa
+                  </h2>
+                </div>
+
+                {/* Botão apenas de ícone "+" ("Anexar novo contato") */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    setCompanyContactsList((prev) => [
+                      ...prev,
+                      { name: '', role: '', whatsapp: '', email: '', birthday: '' },
+                    ])
+                  }}
+                  className="h-9 w-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9]"
+                  title="Anexar novo contato"
+                  aria-label="Anexar novo contato"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="space-y-4">
+                {companyContactsList.map((contact, index) => (
+                  <div
+                    key={index}
+                    className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3 relative group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#22301E]">Contato {index + 1}</span>
+                      {companyContactsList.length > 1 && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => openEditNoteModal(item)}
-                          className="h-7 px-2 text-xs text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg flex items-center gap-1"
+                          onClick={() => {
+                            setCompanyContactsList((prev) => prev.filter((_, i) => i !== index))
+                          }}
+                          className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                          title="Remover contato"
                         >
-                          <Edit2 className="h-3 w-3" />
-                          Editar
+                          Remover
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => confirmDeleteNote(item)}
-                          className="h-7 px-2 text-xs text-[#C76A5A] hover:bg-[#FDF2F0] rounded-lg flex items-center gap-1"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Excluir
-                        </Button>
-                      </div>
+                      )}
                     </div>
 
-                    <p className="text-xs sm:text-sm text-[#22301E] whitespace-pre-wrap leading-relaxed font-sans">
-                      {item.content}
-                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-[#22301E]">Nome</Label>
+                        <Input
+                          type="text"
+                          placeholder="Nome completo"
+                          value={contact.name || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCompanyContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, name: val } : c)),
+                            )
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-[#22301E]">Cargo</Label>
+                        <Input
+                          type="text"
+                          placeholder="Ex: Diretor / Gerente"
+                          value={contact.role || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCompanyContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, role: val } : c)),
+                            )
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-[#22301E]">WhatsApp</Label>
+                        <Input
+                          type="text"
+                          placeholder="(00) 00000-0000"
+                          value={contact.whatsapp || ''}
+                          onChange={(e) => {
+                            const val = formatPhone(e.target.value)
+                            setCompanyContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, whatsapp: val } : c)),
+                            )
+                            if (index === 0) {
+                              setWhatsapp(val)
+                              if (errors.phone)
+                                setErrors((prevErrors) => ({ ...prevErrors, phone: '' }))
+                            }
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-[#22301E]">E-mail</Label>
+                        <Input
+                          type="email"
+                          placeholder="contato@empresa.com.br"
+                          value={contact.email || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCompanyContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, email: val } : c)),
+                            )
+                            if (index === 0) setEmail(val)
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-[#22301E]">
+                          Data de Aniversário
+                        </Label>
+                        <Input
+                          type="date"
+                          value={contact.birthday || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCompanyContactsList((prev) =>
+                              prev.map((c, i) => (i === index ? { ...c, birthday: val } : c)),
+                            )
+                          }}
+                          className="h-11 rounded-xl border-[#DCE8D6] text-xs sm:text-sm bg-white"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
-            </div>
-          ) : (
-            <div className="py-6 px-4 rounded-2xl border border-dashed border-[#DCE8D6] bg-[#FAFCF9] text-center">
-              <FileText className="h-8 w-8 text-[#8FB887] mx-auto mb-2 opacity-60" />
-              <p className="text-xs text-[#6E7A68]">
-                Nenhuma observação interna detalhada registrada ainda.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={openNewNoteModal}
-                className="mt-2 text-xs border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] rounded-xl"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                Adicionar primeira observação
-              </Button>
-            </div>
-          )}
 
-          {/* Campo de texto livre para anotação rápida / especificações gerais */}
-          <div className="space-y-1.5 pt-2 border-t border-[#EDF4E9]">
-            <Label htmlFor="notes" className="text-xs font-semibold text-[#22301E]">
-              Anotações Rápidas & Especificações Gerais
-            </Label>
-            <Textarea
-              id="notes"
-              rows={3}
-              placeholder="Ex.: Demanda regular de corte a laser em inox 304 2mm com tolerância de ±0,2mm. Retirada com caminhão próprio às quartas-feiras."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="rounded-2xl border-[#DCE8D6] focus-visible:ring-[#8FB887] text-xs sm:text-sm"
-            />
-          </div>
-        </div>
-
-        {/* SEÇÃO DE ANEXOS: ITEM 8/9 EM PJ OU ITEM 5 EM PF (Respeita canViewFiles / canDeleteFiles) */}
-        {canViewFiles && (
-          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
-              <div className="flex items-center gap-2.5">
-                <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
-                <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                  {personType === 'PJ'
-                    ? '8. Anexos e Documentos (Contrato Social, Ficha Serasa e Outros)'
-                    : '5. Anexos e Documentos'}
-                </h2>
-              </div>
-              <span className="text-[11px] text-[#6E7A68]">
-                {personType === 'PJ'
-                  ? 'Categorias: Contrato Social, Ficha Serasa e Outros'
-                  : 'Upload de documentos de identificação, comprovantes e anexos'}
-              </span>
+              {errors.phone && (
+                <p className="text-[11px] text-red-500 font-medium pt-1">{errors.phone}</p>
+              )}
             </div>
 
-            {/* Seletor Rápido de Upload por Categoria: Contrato Social, Ficha Serasa e Outros */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {categoriesList.map((cat) => {
-                const iconMap: Record<string, any> = {
-                  'Contrato Social': FileText,
-                  'Ficha Serasa': ShieldCheck,
-                  Outros: Paperclip,
-                }
-                const CatIcon = iconMap[cat] || Paperclip
-                return (
-                  <div
-                    key={cat}
-                    className="p-4 rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] hover:border-[#8FB887] hover:bg-[#F2F7F0] transition-all text-center flex flex-col justify-between items-center gap-2"
-                  >
-                    <CatIcon className="h-6 w-6 text-[#5B8C51]" />
-                    <div>
-                      <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
-                      <p className="text-[10px] text-[#6E7A68]">
-                        {cat === 'Contrato Social' &&
-                          'Contrato Social, Estatuto ou Requerimento de Empresário'}
-                        {cat === 'Ficha Serasa' && 'Consulta Serasa, Experian ou Bureau de Crédito'}
-                        {cat === 'Outros' &&
-                          'Boletos, notas fiscais, XMLs, fotos e outros comprovantes'}
-                      </p>
-                    </div>
-                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-semibold transition-all">
-                      <Upload className="h-3.5 w-3.5" />
-                      Anexar {cat}
-                      <input
-                        type="file"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => handleFileChange(e, cat)}
-                      />
-                    </label>
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Anexos Existentes Agrupados */}
-            {existingAttachments.length > 0 && clientRecord && (
-              <div className="space-y-3 pt-2">
-                <h3 className="text-xs font-semibold text-[#22301E]">Arquivos já anexados:</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {existingAttachments.map((file) => {
-                    const cat = getExistingCategory(file)
-                    return (
-                      <div
-                        key={file}
-                        className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shrink-0 ${
-                              cat === 'Contrato Social'
-                                ? 'bg-[#E5F2E1] text-[#3F6B37]'
-                                : cat === 'Ficha Serasa'
-                                  ? 'bg-[#E8EFFB] text-[#2952A3]'
-                                  : 'bg-[#FEF3D6] text-[#8F6306]'
-                            }`}
-                          >
-                            {cat}
-                          </span>
-                          <a
-                            href={getClientAttachmentUrl(clientRecord, file)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-[#22301E] hover:text-[#3F6B37] hover:underline truncate max-w-[170px] font-medium"
-                            title={file}
-                          >
-                            {file}
-                          </a>
-                        </div>
-                        {canDeleteFiles && (
-                          <button
-                            type="button"
-                            onClick={() => removeExistingAttachment(file)}
-                            className="text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md shrink-0"
-                            title="Remover anexo"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Novos Arquivos Aguardando Salvar */}
-            {stagedFiles.length > 0 && (
-              <div className="space-y-3 pt-2">
-                <h3 className="text-xs font-semibold text-[#5B8C51]">
-                  Novos arquivos a serem salvos:
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {stagedFiles.map((staged, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between p-3 rounded-xl bg-[#EDF4E9] border border-[#8FB887] text-xs gap-2"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-[#22301E]">{staged.file.name}</p>
-                        <p className="text-[10px] text-[#6E7A68]">
-                          {(staged.file.size / 1024).toFixed(0)} KB
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Select
-                          value={staged.category}
-                          onValueChange={(val: AttachmentCategory) =>
-                            updateStagedCategory(idx, val)
-                          }
-                        >
-                          <SelectTrigger className="h-7 w-32 text-[11px] rounded-lg bg-white border-[#8FB887]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="rounded-xl border-[#DCE8D6]">
-                            <SelectItem value="Contrato Social">Contrato Social</SelectItem>
-                            <SelectItem value="Ficha Serasa">Ficha Serasa</SelectItem>
-                            <SelectItem value="Outros">Outros</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <button
-                          type="button"
-                          onClick={() => removeStagedFile(idx)}
-                          className="text-[#C76A5A] hover:bg-white p-1 rounded-md"
-                          title="Cancelar envio"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* BLOCO CENTRAL INTEGRADO: PAINEL DE ANÁLISE FINANCEIRA + ABAS DA FICHA      */}
-        {/* (HISTÓRICO, PROPOSTA DE SERVIÇO, ORDEM DE SERVIÇO, CRM)                   */}
-        {/* ========================================================================= */}
-        {isEditing && (
-          <div className="space-y-6 pt-4">
-            {/* 1. PAINEL DE ANÁLISE FINANCEIRA EM DESTAQUE */}
-            <div className="bg-white rounded-3xl p-6 border-2 border-[#8FB887] shadow-[0_6px_24px_rgba(91,140,81,0.12)] space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
+            {/* SEÇÃO DE OBSERVAÇÕES INTERNAS: ITEM 7 EM PJ OU ITEM 4 EM PF */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-3">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="h-5 w-5 text-[#5B8C51]" />
                   <div>
-                    <h3 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
-                      PAINEL DE ANÁLISE FINANCEIRA
-                    </h3>
-                    <p className="text-xs text-[#6E7A68] uppercase">
-                      CONDIÇÃO DE FATURAMENTO, LIMITE DE CRÉDITO E SALDO DISPONÍVEL DO CLIENTE
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                      {personType === 'PJ' ? '7. Observações Internas' : '4. Observações Internas'}
+                    </h2>
+                    <p className="text-[11px] text-[#6E7A68]">
+                      Histórico de observações, especificações técnicas, preferências e anotações da
+                      equipe.
                     </p>
                   </div>
                 </div>
 
-                {/* BOTÕES DE AÇÃO RESTRICTOS: APROVADO / NÃO LIBERADO */}
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    onClick={() => handleOpenActionConfirm('aprovar')}
-                    disabled={!permission.canRelease || processingAction}
-                    className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 transition-all ${
-                      billingReleased
-                        ? 'bg-[#2E7D32] hover:bg-[#1B5E20] text-white shadow-sm ring-2 ring-[#2E7D32]/30'
-                        : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
-                    } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title={
-                      permission.canRelease
-                        ? 'LIBERAR CLIENTE PARA FATURAMENTO A PRAZO'
-                        : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
-                    }
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>APROVADO</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => handleOpenActionConfirm('nao_liberar')}
-                    disabled={!permission.canRelease || processingAction}
-                    className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] ${
-                      !billingReleased ? 'bg-[#FDF2F0] ring-2 ring-[#C76A5A]/30' : ''
-                    } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    title={
-                      permission.canRelease
-                        ? 'DEFINIR CONDIÇÃO COMO SOMENTE À VISTA'
-                        : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
-                    }
-                  >
-                    <XCircle className="h-4 w-4" />
-                    <span>NÃO LIBERADO</span>
-                  </Button>
-                </div>
-              </div>
-
-              {/* AVISO DE RESTRIÇÃO PARA USUÁRIOS SEM PERMISSÃO */}
-              {!permission.canRelease && (
-                <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[11px] text-[#92400E] font-medium flex items-center gap-2 uppercase">
-                  <AlertCircle className="h-4 w-4 text-[#D97706] shrink-0" />
-                  <span>
-                    AÇÃO RESTRITA: APENAS PERFIL FINANCEIRO OU ADMINISTRADOR PODE ALTERAR A CONDIÇÃO
-                    DE FATURAMENTO.
-                  </span>
-                </div>
-              )}
-
-              {/* CARDS COM AS MÉTRICAS PRINCIPAIS: CONDIÇÃO, LIMITE, TÍTULOS EM ABERTO, SALDO */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {/* 1. Condição Atual */}
-                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
-                    CONDIÇÃO ATUAL
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase border ${
-                        billingReleased
-                          ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
-                          : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
-                      }`}
-                    >
-                      {billingReleased ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          LIBERADO PARA FATURAMENTO
-                        </>
-                      ) : (
-                        <>
-                          <Clock className="h-3.5 w-3.5" />
-                          À VISTA
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-[#6E7A68] uppercase pt-1">
-                    {releaseResponsible
-                      ? `RESPONSÁVEL: ${releaseResponsible.toUpperCase()}`
-                      : 'PADRÃO AUTOMÁTICO DO SISTEMA'}
-                  </p>
-                </div>
-
-                {/* 2. Limite de Crédito */}
-                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
-                    LIMITE DE CRÉDITO
-                  </span>
-                  <div className="font-mono text-base font-extrabold text-[#22301E]">
-                    {creditBalanceSummary.hasLimit
-                      ? formatCurrencyBRL(creditBalanceSummary.creditLimit)
-                      : 'SEM LIMITE FIXADO'}
-                  </div>
-                  <p className="text-[10px] text-[#6E7A68] uppercase">
-                    {creditBalanceSummary.hasLimit
-                      ? 'LIMITE APROVADO PELO FINANCEIRO'
-                      : 'VALOR NÃO ESTIPULADO'}
-                  </p>
-                </div>
-
-                {/* 3. Títulos em Aberto no Financeiro */}
-                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
-                    TÍTULOS EM ABERTO
-                  </span>
-                  <div className="font-mono text-base font-extrabold text-[#D97706]">
-                    {formatCurrencyBRL(creditBalanceSummary.openTitlesTotal)}
-                  </div>
-                  <p className="text-[10px] text-[#6E7A68] uppercase">
-                    CONTAS A RECEBER PENDENTES / A VENCER
-                  </p>
-                </div>
-
-                {/* 4. Saldo Disponível */}
-                <div
-                  className={`p-4 rounded-2xl border space-y-1.5 ${
-                    creditBalanceSummary.isOverLimit
-                      ? 'bg-[#FEF2F2] border-[#FECACA]'
-                      : 'bg-[#F0FDF4] border-[#BBF7D0]'
-                  }`}
+                {/* BOTÃO ITEM 7 OBSERVAÇÕES INTERNAS: NOVA OBSERVAÇÃO */}
+                <Button
+                  type="button"
+                  onClick={openNewNoteModal}
+                  className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shrink-0 flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.2)]"
                 >
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
-                    SALDO DISPONÍVEL
-                  </span>
-                  <div
-                    className={`font-mono text-base font-extrabold ${
-                      creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
-                    }`}
-                  >
-                    {creditBalanceSummary.hasLimit
-                      ? formatCurrencyBRL(creditBalanceSummary.availableBalance)
-                      : 'ILIMITADO (SEM TETO)'}
-                  </div>
-                  <p
-                    className={`text-[10px] uppercase font-semibold ${
-                      creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
-                    }`}
-                  >
-                    {creditBalanceSummary.isOverLimit
-                      ? 'LIMITE ULTRAPASSADO'
-                      : creditBalanceSummary.hasLimit
-                        ? 'CRÉDITO RESTANTE PARA COMPRAS'
-                        : 'SUJEITO À LIBERAÇÃO'}
-                  </p>
-                </div>
+                  <Plus className="h-3.5 w-3.5" />
+                  Nova Observação
+                </Button>
               </div>
-            </div>
 
-            {/* 2. TÓPICOS DA FICHA DO CLIENTE (ABAS VISÍVEIS) */}
-            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5">
-              {/* CABEÇALHO DAS ABAS */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveClientTab('propostas')}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
-                      activeClientTab === 'propostas'
-                        ? 'bg-[#5B8C51] text-white shadow-sm'
-                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
-                    }`}
-                  >
-                    <FileText className="h-4 w-4" />
-                    <span>PROPOSTA DE SERVIÇO</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                        activeClientTab === 'propostas'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-[#DCE8D6] text-[#22301E]'
-                      }`}
-                    >
-                      {clientProposals.length}
-                    </span>
-                  </button>
+              {/* LISTA DE OBSERVAÇÕES INTERNAS (CARD A CARD COM EDITAR, SALVAR E EXCLUIR) */}
+              {clientNotesList.length > 0 ? (
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-[#22301E]">
+                    Observações registradas ({clientNotesList.length}):
+                  </p>
+                  <div className="grid grid-cols-1 gap-3">
+                    {clientNotesList.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#8FB887] transition-all flex flex-col justify-between gap-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2 text-[11px] text-[#6E7A68]">
+                            <span className="font-semibold text-[#3F6B37]">
+                              {item.author_name ||
+                                item.expand?.author_user?.name ||
+                                'Equipe MRT Busmar'}
+                            </span>
+                            <span>•</span>
+                            <span>
+                              {item.created
+                                ? (() => {
+                                    try {
+                                      const d = new Date(item.created)
+                                      if (isNaN(d.getTime())) return item.created
+                                      const datePart = d.toLocaleDateString('pt-BR', {
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        year: 'numeric',
+                                      })
+                                      const timePart = d.toLocaleTimeString('pt-BR', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                      return `${datePart} ${timePart}`
+                                    } catch {
+                                      return item.created
+                                    }
+                                  })()
+                                : '-'}
+                            </span>
+                            {item.updated && item.updated !== item.created && (
+                              <span className="text-[10px] text-[#8FB887] italic">(editado)</span>
+                            )}
+                          </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveClientTab('ordens')}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
-                      activeClientTab === 'ordens'
-                        ? 'bg-[#5B8C51] text-white shadow-sm'
-                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
-                    }`}
-                  >
-                    <Wrench className="h-4 w-4" />
-                    <span>ORDEM DE SERVIÇO</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                        activeClientTab === 'ordens'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-[#DCE8D6] text-[#22301E]'
-                      }`}
-                    >
-                      {clientOrders.length}
-                    </span>
-                  </button>
+                          {/* Ações da observação: Editar e Excluir */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditNoteModal(item)}
+                              className="h-7 px-2 text-xs text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg flex items-center gap-1"
+                            >
+                              <Edit2 className="h-3 w-3" />
+                              Editar
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => confirmDeleteNote(item)}
+                              className="h-7 px-2 text-xs text-[#C76A5A] hover:bg-[#FDF2F0] rounded-lg flex items-center gap-1"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Excluir
+                            </Button>
+                          </div>
+                        </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveClientTab('historico')}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
-                      activeClientTab === 'historico'
-                        ? 'bg-[#5B8C51] text-white shadow-sm'
-                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
-                    }`}
-                  >
-                    <History className="h-4 w-4" />
-                    <span>HISTÓRICO</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                        activeClientTab === 'historico'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-[#DCE8D6] text-[#22301E]'
-                      }`}
-                    >
-                      {billingHistory.length}
-                    </span>
-                  </button>
-
-                  {(crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveClientTab('crm')}
-                      className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
-                        activeClientTab === 'crm'
-                          ? 'bg-[#5B8C51] text-white shadow-sm'
-                          : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
-                      }`}
-                    >
-                      <Target className="h-4 w-4" />
-                      <span>INTEGRAÇÃO CRM</span>
-                    </button>
-                  )}
+                        <p className="text-xs sm:text-sm text-[#22301E] whitespace-pre-wrap leading-relaxed font-sans">
+                          {item.content}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-
-                {/* BOTÃO ATALHO PARA NOVA PROPOSTA / NOVA OS */}
-                <div className="flex items-center gap-2">
+              ) : (
+                <div className="py-6 px-4 rounded-2xl border border-dashed border-[#DCE8D6] bg-[#FAFCF9] text-center">
+                  <FileText className="h-8 w-8 text-[#8FB887] mx-auto mb-2 opacity-60" />
+                  <p className="text-xs text-[#6E7A68]">
+                    Nenhuma observação interna detalhada registrada ainda.
+                  </p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/propostas/nova?client=${id}`)}
-                    className="h-8 px-3 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1"
+                    onClick={openNewNoteModal}
+                    className="mt-2 text-xs border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] rounded-xl"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>NOVA PROPOSTA</span>
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    Adicionar primeira observação
                   </Button>
                 </div>
+              )}
+
+              {/* Campo de texto livre para anotação rápida / especificações gerais */}
+              <div className="space-y-1.5 pt-2 border-t border-[#EDF4E9]">
+                <Label htmlFor="notes" className="text-xs font-semibold text-[#22301E]">
+                  Anotações Rápidas & Especificações Gerais
+                </Label>
+                <Textarea
+                  id="notes"
+                  rows={3}
+                  placeholder="Ex.: Demanda regular de corte a laser em inox 304 2mm com tolerância de ±0,2mm. Retirada com caminhão próprio às quartas-feiras."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="rounded-2xl border-[#DCE8D6] focus-visible:ring-[#8FB887] text-xs sm:text-sm"
+                />
               </div>
+            </div>
 
-              {/* ========================================================== */}
-              {/* ABA 1: PROPOSTA DE SERVIÇO                                  */}
-              {/* ========================================================== */}
-              {activeClientTab === 'propostas' && (
-                <div className="space-y-4">
-                  {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                    <div className="relative flex-1">
-                      <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
-                      <Input
-                        type="text"
-                        placeholder="BUSCAR PROPOSTA POR NÚMERO, DATA, STATUS, VALOR OU TEXTO..."
-                        value={proposalSearchQuery}
-                        onChange={(e) => setProposalSearchQuery(e.target.value.toUpperCase())}
-                        className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                      />
-                      {proposalSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setProposalSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
-                      TOTAL: {clientProposals.length} PROPOSTA(S)
-                    </div>
+            {/* SEÇÃO DE ANEXOS: ITEM 8/9 EM PJ OU ITEM 5 EM PF (Respeita canViewFiles / canDeleteFiles) */}
+            {canViewFiles && (
+              <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b border-[#DCE8D6] gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <Paperclip className="h-5 w-5 text-[#5B8C51] shrink-0" />
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                      {personType === 'PJ'
+                        ? '8. Anexos e Documentos (Contrato Social, Ficha Serasa e Outros)'
+                        : '5. Anexos e Documentos'}
+                    </h2>
                   </div>
-
-                  {/* LISTAGEM DE PROPOSTAS */}
-                  {loadingClientProposals ? (
-                    <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                      CARREGANDO TODAS AS PROPOSTAS DO CLIENTE...
-                    </div>
-                  ) : (
-                    (() => {
-                      const filtered = clientProposals.filter((p) => {
-                        if (!proposalSearchQuery.trim()) return true
-                        const q = proposalSearchQuery.trim().toLowerCase()
-                        const numStr = (p.proposal_number || '').toString().toLowerCase()
-                        const numFmt =
-                          p.proposal_number && p.proposal_year
-                            ? formatProposalOfficialNumber(
-                                p.proposal_number,
-                                p.proposal_year,
-                              ).toLowerCase()
-                            : ''
-                        const dateStr = (p.issue_date || p.created || '').toLowerCase()
-                        const dateFormatted = p.issue_date
-                          ? formatDate2Digits(p.issue_date).toLowerCase()
-                          : ''
-                        const statusStr = (p.commercial_status || p.status || '').toLowerCase()
-                        const valStr = (p.total_amount || 0).toString()
-                        const valFmt = formatCurrencyBRL(p.total_amount || 0).toLowerCase()
-                        const descStr = (p.notes || p.description || '').toLowerCase()
-
-                        return (
-                          numStr.includes(q) ||
-                          numFmt.includes(q) ||
-                          dateStr.includes(q) ||
-                          dateFormatted.includes(q) ||
-                          statusStr.includes(q) ||
-                          valStr.includes(q) ||
-                          valFmt.includes(q) ||
-                          descStr.includes(q)
-                        )
-                      })
-
-                      if (filtered.length === 0) {
-                        return (
-                          <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
-                            {proposalSearchQuery
-                              ? 'NENHUMA PROPOSTA ENCONTRADA COM O FILTRO INFORMADO.'
-                              : 'NENHUMA PROPOSTA DE SERVIÇO EMITIDA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
-                          </div>
-                        )
-                      }
-
-                      return (
-                        <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
-                          <table className="w-full text-xs text-left">
-                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
-                              <tr>
-                                <th className="py-3 px-4">NÚMERO</th>
-                                <th className="py-3 px-4">DATA DE EMISSÃO</th>
-                                <th className="py-3 px-4">STATUS COMERCIAL</th>
-                                <th className="py-3 px-4 text-right">VALOR TOTAL</th>
-                                <th className="py-3 px-4 text-center">AÇÃO</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#EDF4E9]">
-                              {filtered.map((prop) => {
-                                const numLabel =
-                                  prop.proposal_number && prop.proposal_year
-                                    ? formatProposalOfficialNumber(
-                                        prop.proposal_number,
-                                        prop.proposal_year,
-                                      )
-                                    : prop.proposal_number
-                                      ? `PS Nº ${prop.proposal_number}`
-                                      : 'SEM Nº'
-                                const statusLabel = (
-                                  prop.commercial_status ||
-                                  prop.status ||
-                                  'EM DIGITAÇÃO'
-                                ).toUpperCase()
-                                const isApproved =
-                                  statusLabel.startsWith('APROVAD') || prop.status === 'aceita'
-                                const dateFormatted = prop.issue_date
-                                  ? formatDate2Digits(prop.issue_date)
-                                  : prop.created
-                                    ? formatDate2Digits(prop.created)
-                                    : '—'
-
-                                return (
-                                  <tr
-                                    key={prop.id}
-                                    onClick={() => navigate(`/propostas/${prop.id}`)}
-                                    className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
-                                  >
-                                    <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
-                                      <span className="flex items-center gap-1.5 text-[#2E7D32]">
-                                        {numLabel}
-                                        <ExternalLink className="h-3 w-3 opacity-60" />
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-4 font-mono text-[#6E7A68]">
-                                      {dateFormatted}
-                                    </td>
-                                    <td className="py-3 px-4">
-                                      <span
-                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                          isApproved
-                                            ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
-                                            : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
-                                        }`}
-                                      >
-                                        {statusLabel}
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
-                                      {formatCurrencyBRL(prop.total_amount || 0)}
-                                    </td>
-                                    <td
-                                      className="py-3 px-4 text-center"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <Link
-                                        to={`/propostas/${prop.id}`}
-                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
-                                      >
-                                        ABRIR <ExternalLink className="h-3 w-3" />
-                                      </Link>
-                                    </td>
-                                  </tr>
-                                )
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      )
-                    })()
-                  )}
+                  <span className="text-[11px] text-[#6E7A68]">
+                    {personType === 'PJ'
+                      ? 'Categorias: Contrato Social, Ficha Serasa e Outros'
+                      : 'Upload de documentos de identificação, comprovantes e anexos'}
+                  </span>
                 </div>
-              )}
 
-              {/* ========================================================== */}
-              {/* ABA 2: ORDEM DE SERVIÇO                                     */}
-              {/* ========================================================== */}
-              {activeClientTab === 'ordens' && (
-                <div className="space-y-4">
-                  {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                    <div className="relative flex-1">
-                      <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
-                      <Input
-                        type="text"
-                        placeholder="BUSCAR ORDEM DE SERVIÇO POR NÚMERO, DATA, STATUS, VALOR OU PROPOSTA..."
-                        value={orderSearchQuery}
-                        onChange={(e) => setOrderSearchQuery(e.target.value.toUpperCase())}
-                        className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                      />
-                      {orderSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setOrderSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
-                      TOTAL: {clientOrders.length} ORDEM(NS) DE SERVIÇO
-                    </div>
-                  </div>
-
-                  {/* LISTAGEM DE ORDENS DE SERVIÇO */}
-                  {loadingClientOrders ? (
-                    <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                      CARREGANDO TODAS AS ORDENS DE SERVIÇO DO CLIENTE...
-                    </div>
-                  ) : (
-                    (() => {
-                      const filtered = clientOrders.filter((o) => {
-                        if (!orderSearchQuery.trim()) return true
-                        const q = orderSearchQuery.trim().toLowerCase()
-                        const numStr = (o.order_number || '').toString().toLowerCase()
-                        const numFmt =
-                          o.order_number && o.order_year
-                            ? formatOrderOfficialNumber(o.order_number, o.order_year).toLowerCase()
-                            : ''
-                        const dateStr = (o.issue_date || o.created || '').toLowerCase()
-                        const dateFormatted = o.issue_date
-                          ? formatDate2Digits(o.issue_date).toLowerCase()
-                          : ''
-                        const statusStr = (o.status || '').toLowerCase()
-                        const valStr = (o.total_amount || 0).toString()
-                        const valFmt = formatCurrencyBRL(o.total_amount || 0).toLowerCase()
-                        const propRefStr = (o.proposal_number || o.proposal || '')
-                          .toString()
-                          .toLowerCase()
-
-                        return (
-                          numStr.includes(q) ||
-                          numFmt.includes(q) ||
-                          dateStr.includes(q) ||
-                          dateFormatted.includes(q) ||
-                          statusStr.includes(q) ||
-                          valStr.includes(q) ||
-                          valFmt.includes(q) ||
-                          propRefStr.includes(q)
-                        )
-                      })
-
-                      if (filtered.length === 0) {
-                        return (
-                          <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
-                            {orderSearchQuery
-                              ? 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA COM O FILTRO INFORMADO.'
-                              : 'NENHUMA ORDEM DE SERVIÇO REGISTRADA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
-                          </div>
-                        )
-                      }
-
-                      return (
-                        <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
-                          <table className="w-full text-xs text-left">
-                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
-                              <tr>
-                                <th className="py-3 px-4">Nº ORDEM DE SERVIÇO</th>
-                                <th className="py-3 px-4">PROPOSTA ORIGEM</th>
-                                <th className="py-3 px-4">DATA DE EMISSÃO</th>
-                                <th className="py-3 px-4">STATUS DA OS</th>
-                                <th className="py-3 px-4 text-right">VALOR TOTAL</th>
-                                <th className="py-3 px-4 text-center">AÇÃO</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#EDF4E9]">
-                              {filtered.map((ord) => {
-                                const numLabel =
-                                  ord.order_number && ord.order_year
-                                    ? formatOrderOfficialNumber(ord.order_number, ord.order_year)
-                                    : ord.order_number
-                                      ? `OS Nº ${ord.order_number}`
-                                      : 'SEM Nº'
-                                const statusLabel = (ord.status || 'EM DIGITAÇÃO').toUpperCase()
-                                const isCompleted =
-                                  statusLabel === 'CONCLUÍDA' || statusLabel === 'CONCLUIDA'
-                                const isProducao =
-                                  statusLabel === 'EM PRODUÇÃO' || statusLabel === 'EM PRODUCAO'
-                                const dateFormatted = ord.issue_date
-                                  ? formatDate2Digits(ord.issue_date)
-                                  : ord.created
-                                    ? formatDate2Digits(ord.created)
-                                    : '—'
-                                const propOrigem = ord.proposal_number
-                                  ? `PS Nº ${ord.proposal_number}`
-                                  : ord.proposal
-                                    ? `PS VINCULADA`
-                                    : '—'
-
-                                return (
-                                  <tr
-                                    key={ord.id}
-                                    onClick={() => navigate(`/ordens-servico/${ord.id}`)}
-                                    className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
-                                  >
-                                    <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
-                                      <span className="flex items-center gap-1.5 text-[#2E7D32]">
-                                        {numLabel}
-                                        <ExternalLink className="h-3 w-3 opacity-60" />
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-4 font-mono text-[#6E7A68] uppercase">
-                                      {propOrigem}
-                                    </td>
-                                    <td className="py-3 px-4 font-mono text-[#6E7A68]">
-                                      {dateFormatted}
-                                    </td>
-                                    <td className="py-3 px-4">
-                                      <span
-                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                                          isCompleted
-                                            ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
-                                            : isProducao
-                                              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
-                                              : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
-                                        }`}
-                                      >
-                                        {statusLabel}
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
-                                      {formatCurrencyBRL(ord.total_amount || 0)}
-                                    </td>
-                                    <td
-                                      className="py-3 px-4 text-center"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <Link
-                                        to={`/ordens-servico/${ord.id}`}
-                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
-                                      >
-                                        ABRIR <ExternalLink className="h-3 w-3" />
-                                      </Link>
-                                    </td>
-                                  </tr>
-                                )
-                              })}
-                            </tbody>
-                          </table>
+                {/* Seletor Rápido de Upload por Categoria: Contrato Social, Ficha Serasa e Outros */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {categoriesList.map((cat) => {
+                    const iconMap: Record<string, any> = {
+                      'Contrato Social': FileText,
+                      'Ficha Serasa': ShieldCheck,
+                      Outros: Paperclip,
+                    }
+                    const CatIcon = iconMap[cat] || Paperclip
+                    return (
+                      <div
+                        key={cat}
+                        className="p-4 rounded-2xl border border-[#DCE8D6] bg-[#F8FAF7] hover:border-[#8FB887] hover:bg-[#F2F7F0] transition-all text-center flex flex-col justify-between items-center gap-2"
+                      >
+                        <CatIcon className="h-6 w-6 text-[#5B8C51]" />
+                        <div>
+                          <h3 className="font-semibold text-xs text-[#22301E]">{cat}</h3>
+                          <p className="text-[10px] text-[#6E7A68]">
+                            {cat === 'Contrato Social' &&
+                              'Contrato Social, Estatuto ou Requerimento de Empresário'}
+                            {cat === 'Ficha Serasa' &&
+                              'Consulta Serasa, Experian ou Bureau de Crédito'}
+                            {cat === 'Outros' &&
+                              'Boletos, notas fiscais, XMLs, fotos e outros comprovantes'}
+                          </p>
                         </div>
-                      )
-                    })()
-                  )}
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EDF4E9] text-[#3F6B37] hover:bg-[#DCE8D6] text-xs font-semibold transition-all">
+                          <Upload className="h-3.5 w-3.5" />
+                          Anexar {cat}
+                          <input
+                            type="file"
+                            multiple
+                            className="hidden"
+                            onChange={(e) => handleFileChange(e, cat)}
+                          />
+                        </label>
+                      </div>
+                    )
+                  })}
                 </div>
-              )}
 
-              {/* ========================================================== */}
-              {/* ABA 3: HISTÓRICO DE LIBERAÇÃO DE FATURAMENTO               */}
-              {/* ========================================================== */}
-              {activeClientTab === 'historico' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between pb-2">
-                    <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
-                      <History className="h-4 w-4 text-[#5B8C51]" />
-                      REGISTRO COMPLETO DE LIBERAÇÃO E CONDIÇÕES DE FATURAMENTO
-                    </span>
-                    <span className="text-[11px] text-[#6E7A68] uppercase">
-                      {billingHistory.length} REGISTRO(S)
-                    </span>
-                  </div>
-
-                  {loadingHistory ? (
-                    <div className="py-8 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                      CARREGANDO HISTÓRICO...
-                    </div>
-                  ) : billingHistory.length === 0 ? (
-                    <div className="py-8 px-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] uppercase">
-                      NENHUMA ALTERAÇÃO DE CONDIÇÃO DE FATURAMENTO REGISTRADA PARA ESTE CLIENTE.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {billingHistory.map((item) => {
-                        const itemDate = item.created
-                          ? (() => {
-                              try {
-                                const d = new Date(item.created)
-                                if (isNaN(d.getTime())) return item.created
-                                const datePart = d.toLocaleDateString('pt-BR', {
-                                  day: '2-digit',
-                                  month: '2-digit',
-                                  year: 'numeric',
-                                })
-                                const timePart = d.toLocaleTimeString('pt-BR', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })
-                                return `${datePart} ${timePart}`
-                              } catch {
-                                return item.created
-                              }
-                            })()
-                          : '—'
-                        const isSim = Boolean(item.billing_released)
-                        const respDisplay =
-                          item.responsible_name ||
-                          item.expand?.responsible_user?.name ||
-                          item.expand?.responsible_user?.email ||
-                          'OPERADOR'
-
+                {/* Anexos Existentes Agrupados */}
+                {existingAttachments.length > 0 && clientRecord && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="text-xs font-semibold text-[#22301E]">Arquivos já anexados:</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {existingAttachments.map((file) => {
+                        const cat = getExistingCategory(file)
                         return (
                           <div
-                            key={item.id}
-                            className="p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs"
+                            key={file}
+                            className="flex items-center justify-between p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs"
                           >
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
                               <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border shrink-0 uppercase ${
-                                  isSim
-                                    ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
-                                    : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md shrink-0 ${
+                                  cat === 'Contrato Social'
+                                    ? 'bg-[#E5F2E1] text-[#3F6B37]'
+                                    : cat === 'Ficha Serasa'
+                                      ? 'bg-[#E8EFFB] text-[#2952A3]'
+                                      : 'bg-[#FEF3D6] text-[#8F6306]'
                                 }`}
                               >
-                                {isSim ? (
-                                  <>
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                    LIBERADO PARA FATURAMENTO
-                                  </>
-                                ) : (
-                                  <>
-                                    <XCircle className="h-3.5 w-3.5 text-[#C2410C]" />
-                                    SOMENTE À VISTA
-                                  </>
-                                )}
+                                {cat}
                               </span>
-                              <div className="flex flex-col">
-                                <span className="font-semibold text-[#22301E] uppercase">
-                                  ALTERADO POR:{' '}
-                                  <strong className="text-[#3F6B37]">
-                                    {respDisplay.toUpperCase()}
-                                  </strong>
-                                </span>
-                                {item.notes && (
-                                  <span className="text-[11px] text-[#6E7A68] uppercase">
-                                    {item.notes.toUpperCase()}
-                                  </span>
-                                )}
-                              </div>
+                              <a
+                                href={getClientAttachmentUrl(clientRecord, file)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#22301E] hover:text-[#3F6B37] hover:underline truncate max-w-[170px] font-medium"
+                                title={file}
+                              >
+                                {file}
+                              </a>
                             </div>
-
-                            <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6]">
-                              {itemDate}
-                            </span>
+                            {canDeleteFiles && (
+                              <button
+                                type="button"
+                                onClick={() => removeExistingAttachment(file)}
+                                className="text-[#C76A5A] hover:bg-[#FDF2F0] p-1 rounded-md shrink-0"
+                                title="Remover anexo"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         )
                       })}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* ========================================================== */}
-              {/* ABA 4: CRM (LEADS & ATIVIDADES)                             */}
-              {/* ========================================================== */}
-              {activeClientTab === 'crm' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
-                    <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
-                      <Target className="h-4 w-4 text-[#5B8C51]" />
-                      LEADS E ATIVIDADES COMERCIAIS DO CRM VINCULADAS
-                    </span>
-                    <Link to="/crm/atividades">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 rounded-lg border-[#DCE8D6] text-[11px] font-bold text-[#3F6B37] hover:bg-[#F4F8F2] uppercase"
-                      >
-                        ABRIR CRM <ExternalLink className="h-3 w-3 ml-1" />
-                      </Button>
-                    </Link>
                   </div>
+                )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Leads */}
-                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
-                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
-                        <Target className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        LEADS VINCULADOS ({crmLeadsVinculados.length})
-                      </span>
-                      {crmLeadsVinculados.map((l) => (
+                {/* Novos Arquivos Aguardando Salvar */}
+                {stagedFiles.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="text-xs font-semibold text-[#5B8C51]">
+                      Novos arquivos a serem salvos:
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {stagedFiles.map((staged, idx) => (
                         <div
-                          key={l.id}
-                          onClick={() => navigate(`/crm/leads/${l.id}`)}
-                          className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] hover:border-[#5B8C51] transition-all cursor-pointer flex items-center justify-between gap-2"
+                          key={idx}
+                          className="flex items-center justify-between p-3 rounded-xl bg-[#EDF4E9] border border-[#8FB887] text-xs gap-2"
                         >
-                          <div>
-                            <p className="font-bold text-xs text-[#22301E] uppercase">{l.nome}</p>
-                            <p className="text-[10px] text-[#6E7A68] uppercase">
-                              ORIGEM: {l.origem} • STATUS: {l.status}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold text-[#22301E]">
+                              {staged.file.name}
+                            </p>
+                            <p className="text-[10px] text-[#6E7A68]">
+                              {(staged.file.size / 1024).toFixed(0)} KB
                             </p>
                           </div>
-                          <span className="text-[10px] font-bold text-[#3F6B37] hover:underline flex items-center gap-0.5 uppercase">
-                            VER LEAD <ExternalLink className="h-2.5 w-2.5" />
-                          </span>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Select
+                              value={staged.category}
+                              onValueChange={(val: AttachmentCategory) =>
+                                updateStagedCategory(idx, val)
+                              }
+                            >
+                              <SelectTrigger className="h-7 w-32 text-[11px] rounded-lg bg-white border-[#8FB887]">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                <SelectItem value="Contrato Social">Contrato Social</SelectItem>
+                                <SelectItem value="Ficha Serasa">Ficha Serasa</SelectItem>
+                                <SelectItem value="Outros">Outros</SelectItem>
+                              </SelectContent>
+                            </Select>
+
+                            <button
+                              type="button"
+                              onClick={() => removeStagedFile(idx)}
+                              className="text-[#C76A5A] hover:bg-white p-1 rounded-md"
+                              title="Cancelar envio"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
 
-                    {/* Atividades */}
-                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
-                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
-                        <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
-                        HISTÓRICO DE ATIVIDADES ({crmAtividadesVinculadas.length})
-                      </span>
-                      {crmAtividadesVinculadas.length === 0 ? (
-                        <p className="text-xs text-[#6E7A68] py-2 uppercase">
-                          NENHUMA ATIVIDADE ESPECÍFICA REGISTRADA.
+            {/* ========================================================================= */}
+            {/* BLOCO CENTRAL INTEGRADO: PAINEL DE ANÁLISE FINANCEIRA                      */}
+            {/* Mantido no corpo do formulário de dados do cliente                        */}
+            {/* ========================================================================= */}
+            {isEditing && (
+              <div className="space-y-6 pt-4">
+                {/* PAINEL DE ANÁLISE FINANCEIRA EM DESTAQUE */}
+                <div className="bg-white rounded-3xl p-6 border-2 border-[#8FB887] shadow-[0_6px_24px_rgba(91,140,81,0.12)] space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                        <ShieldCheck className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                          PAINEL DE ANÁLISE FINANCEIRA
+                        </h3>
+                        <p className="text-xs text-[#6E7A68] uppercase">
+                          CONDIÇÃO DE FATURAMENTO, LIMITE DE CRÉDITO E SALDO DISPONÍVEL DO CLIENTE
                         </p>
-                      ) : (
-                        crmAtividadesVinculadas.slice(0, 5).map((a) => (
-                          <div
-                            key={a.id}
-                            className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] flex items-center justify-between gap-2"
-                          >
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase">
-                                  {a.tipo}
-                                </span>
-                                <span className="font-bold text-xs text-[#22301E] uppercase">
-                                  {a.assunto}
-                                </span>
-                              </div>
-                              {a.descricao && (
-                                <p className="text-[10px] text-[#6E7A68] line-clamp-1 uppercase">
-                                  {a.descricao}
-                                </p>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-[#6E7A68] shrink-0 font-mono">
-                              {formatDate2Digits(a.data || a.created)}
-                            </span>
-                          </div>
-                        ))
-                      )}
+                      </div>
+                    </div>
+
+                    {/* BOTÕES DE AÇÃO RESTRITOS: APROVADO / NÃO LIBERADO */}
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        onClick={() => handleOpenActionConfirm('aprovar')}
+                        disabled={!permission.canRelease || processingAction}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 transition-all ${
+                          billingReleased
+                            ? 'bg-[#2E7D32] hover:bg-[#1B5E20] text-white shadow-sm ring-2 ring-[#2E7D32]/30'
+                            : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
+                        } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        title={
+                          permission.canRelease
+                            ? 'LIBERAR CLIENTE PARA FATURAMENTO A PRAZO'
+                            : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
+                        }
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>APROVADO</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => handleOpenActionConfirm('nao_liberar')}
+                        disabled={!permission.canRelease || processingAction}
+                        className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] ${
+                          !billingReleased ? 'bg-[#FDF2F0] ring-2 ring-[#C76A5A]/30' : ''
+                        } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        title={
+                          permission.canRelease
+                            ? 'DEFINIR CONDIÇÃO COMO SOMENTE À VISTA'
+                            : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
+                        }
+                      >
+                        <XCircle className="h-4 w-4" />
+                        <span>NÃO LIBERADO</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* AVISO DE RESTRIÇÃO PARA USUÁRIOS SEM PERMISSÃO */}
+                  {!permission.canRelease && (
+                    <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[11px] text-[#92400E] font-medium flex items-center gap-2 uppercase">
+                      <AlertCircle className="h-4 w-4 text-[#D97706] shrink-0" />
+                      <span>
+                        AÇÃO RESTRITA: APENAS PERFIL FINANCEIRO OU ADMINISTRADOR PODE ALTERAR A
+                        CONDIÇÃO DE FATURAMENTO.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* CARDS COM AS MÉTRICAS PRINCIPAIS: CONDIÇÃO, LIMITE, TÍTULOS EM ABERTO, SALDO */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    {/* 1. Condição Atual */}
+                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                      <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                        CONDIÇÃO ATUAL
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase border ${
+                            billingReleased
+                              ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
+                              : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                          }`}
+                        >
+                          {billingReleased ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              LIBERADO PARA FATURAMENTO
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="h-3.5 w-3.5" />
+                              À VISTA
+                            </>
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-[#6E7A68] uppercase pt-1">
+                        {releaseResponsible
+                          ? `RESPONSÁVEL: ${releaseResponsible.toUpperCase()}`
+                          : 'PADRÃO AUTOMÁTICO DO SISTEMA'}
+                      </p>
+                    </div>
+
+                    {/* 2. Limite de Crédito */}
+                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                      <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                        LIMITE DE CRÉDITO
+                      </span>
+                      <div className="font-mono text-base font-extrabold text-[#22301E]">
+                        {creditBalanceSummary.hasLimit
+                          ? formatCurrencyBRL(creditBalanceSummary.creditLimit)
+                          : 'SEM LIMITE FIXADO'}
+                      </div>
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        {creditBalanceSummary.hasLimit
+                          ? 'LIMITE APROVADO PELO FINANCEIRO'
+                          : 'VALOR NÃO ESTIPULADO'}
+                      </p>
+                    </div>
+
+                    {/* 3. Títulos em Aberto no Financeiro */}
+                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                      <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                        TÍTULOS EM ABERTO
+                      </span>
+                      <div className="font-mono text-base font-extrabold text-[#D97706]">
+                        {formatCurrencyBRL(creditBalanceSummary.openTitlesTotal)}
+                      </div>
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        CONTAS A RECEBER PENDENTES / A VENCER
+                      </p>
+                    </div>
+
+                    {/* 4. Saldo Disponível */}
+                    <div
+                      className={`p-4 rounded-2xl border space-y-1.5 ${
+                        creditBalanceSummary.isOverLimit
+                          ? 'bg-[#FEF2F2] border-[#FECACA]'
+                          : 'bg-[#F0FDF4] border-[#BBF7D0]'
+                      }`}
+                    >
+                      <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                        SALDO DISPONÍVEL
+                      </span>
+                      <div
+                        className={`font-mono text-base font-extrabold ${
+                          creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
+                        }`}
+                      >
+                        {creditBalanceSummary.hasLimit
+                          ? formatCurrencyBRL(creditBalanceSummary.availableBalance)
+                          : 'ILIMITADO (SEM TETO)'}
+                      </div>
+                      <p
+                        className={`text-[10px] uppercase font-semibold ${
+                          creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
+                        }`}
+                      >
+                        {creditBalanceSummary.isOverLimit
+                          ? 'LIMITE ULTRAPASSADO'
+                          : creditBalanceSummary.hasLimit
+                            ? 'CRÉDITO RESTANTE PARA COMPRAS'
+                            : 'SUJEITO À LIBERAÇÃO'}
+                      </p>
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
+
+            {/* BARRA DE AÇÕES DO FIM DA FOLHA */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-[#DCE8D6]">
+              {/* Lado Esquerdo: Cancelar */}
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => navigate('/clientes')}
+                  className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold w-full sm:w-auto uppercase"
+                >
+                  Cancelar
+                </Button>
+              </div>
+
+              {/* Lado Direito: Imprimir ENTRE Cancelar e Salvar, e Excluir ao lado de Salvar */}
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handlePrint}
+                  className="h-11 px-5 rounded-2xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-2 uppercase"
+                  title="Imprimir ficha cadastral do cliente"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Imprimir Ficha</span>
+                </Button>
+
+                {/* REQUISITO: O BOTÃO CADASTRAR CLIENTE ALTERAR A DESCRIÇÃO PARA 'Cadastrar Cliente (Salvar)' */}
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
+                >
+                  <Save className="h-4 w-4" />
+                  {saving
+                    ? 'Salvando...'
+                    : isEditing
+                      ? 'Salvar Alterações'
+                      : 'Cadastrar Cliente (Salvar)'}
+                </Button>
+
+                {isEditing && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="h-11 px-4 rounded-2xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5 uppercase"
+                    title="Excluir este cadastro"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Excluir</span>
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          </form>
+        </TabsContent>
 
-        {/* BARRA DE AÇÕES DO FIM DA FOLHA */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-[#DCE8D6]">
-          {/* Lado Esquerdo: Cancelar */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate('/clientes')}
-              className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold w-full sm:w-auto uppercase"
-            >
-              Cancelar
-            </Button>
-          </div>
+        {/* ABA: PROPOSTA DE SERVIÇO */}
+        <TabsContent value="propostas" className="mt-0 focus-visible:outline-none">
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
+                <Input
+                  type="text"
+                  placeholder="BUSCAR PROPOSTA POR NÚMERO, DATA, STATUS, VALOR OU TEXTO..."
+                  value={proposalSearchQuery}
+                  onChange={(e) => setProposalSearchQuery(e.target.value.toUpperCase())}
+                  className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                />
+                {proposalSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setProposalSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
 
-          {/* Lado Direito: Imprimir ENTRE Cancelar e Salvar, e Excluir ao lado de Salvar */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handlePrint}
-              className="h-11 px-5 rounded-2xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-2 uppercase"
-              title="Imprimir ficha cadastral do cliente"
-            >
-              <Printer className="h-4 w-4" />
-              <span>Imprimir Ficha</span>
-            </Button>
+              <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
+                TOTAL: {clientProposals.length} PROPOSTA(S)
+              </div>
+            </div>
 
-            {/* REQUISITO: O BOTÃO CADASTRAR CLIENTE ALTERAR A DESCRIÇÃO PARA 'Cadastrar Cliente (Salvar)' */}
-            <Button
-              type="submit"
-              disabled={saving}
-              className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
-            >
-              <Save className="h-4 w-4" />
-              {saving
-                ? 'Salvando...'
-                : isEditing
-                  ? 'Salvar Alterações'
-                  : 'Cadastrar Cliente (Salvar)'}
-            </Button>
+            {/* LISTAGEM DE PROPOSTAS */}
+            {loadingClientProposals ? (
+              <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                CARREGANDO TODAS AS PROPOSTAS DO CLIENTE...
+              </div>
+            ) : (
+              (() => {
+                const filtered = clientProposals.filter((p) => {
+                  if (!proposalSearchQuery.trim()) return true
+                  const q = proposalSearchQuery.trim().toLowerCase()
+                  const numStr = (p.proposal_number || '').toString().toLowerCase()
+                  const numFmt =
+                    p.proposal_number && p.proposal_year
+                      ? formatProposalOfficialNumber(
+                          p.proposal_number,
+                          p.proposal_year,
+                        ).toLowerCase()
+                      : ''
+                  const dateStr = (p.issue_date || p.created || '').toLowerCase()
+                  const dateFormatted = p.issue_date
+                    ? formatDate2Digits(p.issue_date).toLowerCase()
+                    : ''
+                  const statusStr = (p.commercial_status || p.status || '').toLowerCase()
+                  const valStr = (p.total_amount || 0).toString()
+                  const valFmt = formatCurrencyBRL(p.total_amount || 0).toLowerCase()
+                  const descStr = (p.notes || p.description || '').toLowerCase()
 
-            {isEditing && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDeleteModalOpen(true)}
-                className="h-11 px-4 rounded-2xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5 uppercase"
-                title="Excluir este cadastro"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span>Excluir</span>
-              </Button>
+                  return (
+                    numStr.includes(q) ||
+                    numFmt.includes(q) ||
+                    dateStr.includes(q) ||
+                    dateFormatted.includes(q) ||
+                    statusStr.includes(q) ||
+                    valStr.includes(q) ||
+                    valFmt.includes(q) ||
+                    descStr.includes(q)
+                  )
+                })
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
+                      {proposalSearchQuery
+                        ? 'NENHUMA PROPOSTA ENCONTRADA COM O FILTRO INFORMADO.'
+                        : 'NENHUMA PROPOSTA DE SERVIÇO EMITIDA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
+                        <tr>
+                          <th className="py-3 px-4">NÚMERO</th>
+                          <th className="py-3 px-4">DATA DE EMISSÃO</th>
+                          <th className="py-3 px-4">STATUS COMERCIAL</th>
+                          <th className="py-3 px-4 text-right">VALOR TOTAL</th>
+                          <th className="py-3 px-4 text-center">AÇÃO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EDF4E9]">
+                        {filtered.map((prop) => {
+                          const numLabel =
+                            prop.proposal_number && prop.proposal_year
+                              ? formatProposalOfficialNumber(
+                                  prop.proposal_number,
+                                  prop.proposal_year,
+                                )
+                              : prop.proposal_number
+                                ? `PS Nº ${prop.proposal_number}`
+                                : 'SEM Nº'
+                          const statusLabel = (
+                            prop.commercial_status ||
+                            prop.status ||
+                            'EM DIGITAÇÃO'
+                          ).toUpperCase()
+                          const isApproved =
+                            statusLabel.startsWith('APROVAD') || prop.status === 'aceita'
+                          const dateFormatted = prop.issue_date
+                            ? formatDate2Digits(prop.issue_date)
+                            : prop.created
+                              ? formatDate2Digits(prop.created)
+                              : '—'
+
+                          return (
+                            <tr
+                              key={prop.id}
+                              onClick={() => navigate(`/propostas/${prop.id}`)}
+                              className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
+                            >
+                              <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
+                                <span className="flex items-center gap-1.5 text-[#2E7D32]">
+                                  {numLabel}
+                                  <ExternalLink className="h-3 w-3 opacity-60" />
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 font-mono text-[#6E7A68]">
+                                {dateFormatted}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                    isApproved
+                                      ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
+                                      : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
+                                  }`}
+                                >
+                                  {statusLabel}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
+                                {formatCurrencyBRL(prop.total_amount || 0)}
+                              </td>
+                              <td
+                                className="py-3 px-4 text-center"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Link
+                                  to={`/propostas/${prop.id}`}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
+                                >
+                                  ABRIR <ExternalLink className="h-3 w-3" />
+                                </Link>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()
             )}
           </div>
-        </div>
-      </form>
+        </TabsContent>
+
+        {/* ABA: ORDEM DE SERVIÇO */}
+        <TabsContent value="ordens" className="mt-0 focus-visible:outline-none">
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="relative flex-1">
+                <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
+                <Input
+                  type="text"
+                  placeholder="BUSCAR ORDEM DE SERVIÇO POR NÚMERO, DATA, STATUS, VALOR OU PROPOSTA..."
+                  value={orderSearchQuery}
+                  onChange={(e) => setOrderSearchQuery(e.target.value.toUpperCase())}
+                  className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                />
+                {orderSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setOrderSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
+                TOTAL: {clientOrders.length} ORDEM(NS) DE SERVIÇO
+              </div>
+            </div>
+
+            {/* LISTAGEM DE ORDENS DE SERVIÇO */}
+            {loadingClientOrders ? (
+              <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                CARREGANDO TODAS AS ORDENS DE SERVIÇO DO CLIENTE...
+              </div>
+            ) : (
+              (() => {
+                const filtered = clientOrders.filter((o) => {
+                  if (!orderSearchQuery.trim()) return true
+                  const q = orderSearchQuery.trim().toLowerCase()
+                  const numStr = (o.order_number || '').toString().toLowerCase()
+                  const numFmt =
+                    o.order_number && o.order_year
+                      ? formatOrderOfficialNumber(o.order_number, o.order_year).toLowerCase()
+                      : ''
+                  const dateStr = (o.issue_date || o.created || '').toLowerCase()
+                  const dateFormatted = o.issue_date
+                    ? formatDate2Digits(o.issue_date).toLowerCase()
+                    : ''
+                  const statusStr = (o.status || '').toLowerCase()
+                  const valStr = (o.total_amount || 0).toString()
+                  const valFmt = formatCurrencyBRL(o.total_amount || 0).toLowerCase()
+                  const propRefStr = (o.proposal_number || o.proposal || '')
+                    .toString()
+                    .toLowerCase()
+
+                  return (
+                    numStr.includes(q) ||
+                    numFmt.includes(q) ||
+                    dateStr.includes(q) ||
+                    dateFormatted.includes(q) ||
+                    statusStr.includes(q) ||
+                    valStr.includes(q) ||
+                    valFmt.includes(q) ||
+                    propRefStr.includes(q)
+                  )
+                })
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
+                      {orderSearchQuery
+                        ? 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA COM O FILTRO INFORMADO.'
+                        : 'NENHUMA ORDEM DE SERVIÇO REGISTRADA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
+                        <tr>
+                          <th className="py-3 px-4">Nº ORDEM DE SERVIÇO</th>
+                          <th className="py-3 px-4">PROPOSTA ORIGEM</th>
+                          <th className="py-3 px-4">DATA DE EMISSÃO</th>
+                          <th className="py-3 px-4">STATUS DA OS</th>
+                          <th className="py-3 px-4 text-right">VALOR TOTAL</th>
+                          <th className="py-3 px-4 text-center">AÇÃO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EDF4E9]">
+                        {filtered.map((ord) => {
+                          const numLabel =
+                            ord.order_number && ord.order_year
+                              ? formatOrderOfficialNumber(ord.order_number, ord.order_year)
+                              : ord.order_number
+                                ? `OS Nº ${ord.order_number}`
+                                : 'SEM Nº'
+                          const statusLabel = (ord.status || 'EM DIGITAÇÃO').toUpperCase()
+                          const isCompleted =
+                            statusLabel === 'CONCLUÍDA' || statusLabel === 'CONCLUIDA'
+                          const isProducao =
+                            statusLabel === 'EM PRODUÇÃO' || statusLabel === 'EM PRODUCAO'
+                          const dateFormatted = ord.issue_date
+                            ? formatDate2Digits(ord.issue_date)
+                            : ord.created
+                              ? formatDate2Digits(ord.created)
+                              : '—'
+                          const propOrigem = ord.proposal_number
+                            ? `PS Nº ${ord.proposal_number}`
+                            : ord.proposal
+                              ? `PS VINCULADA`
+                              : '—'
+
+                          return (
+                            <tr
+                              key={ord.id}
+                              onClick={() => navigate(`/ordens-servico/${ord.id}`)}
+                              className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
+                            >
+                              <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
+                                <span className="flex items-center gap-1.5 text-[#2E7D32]">
+                                  {numLabel}
+                                  <ExternalLink className="h-3 w-3 opacity-60" />
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 font-mono text-[#6E7A68] uppercase">
+                                {propOrigem}
+                              </td>
+                              <td className="py-3 px-4 font-mono text-[#6E7A68]">
+                                {dateFormatted}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                    isCompleted
+                                      ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
+                                      : isProducao
+                                        ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+                                        : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
+                                  }`}
+                                >
+                                  {statusLabel}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
+                                {formatCurrencyBRL(ord.total_amount || 0)}
+                              </td>
+                              <td
+                                className="py-3 px-4 text-center"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Link
+                                  to={`/ordens-servico/${ord.id}`}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
+                                >
+                                  ABRIR <ExternalLink className="h-3 w-3" />
+                                </Link>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()
+            )}
+          </div>
+        </TabsContent>
+
+        {/* ABA: HISTÓRICO */}
+        <TabsContent value="historico" className="mt-0 focus-visible:outline-none">
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3">
+            <div className="flex items-center justify-between pb-2">
+              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                <History className="h-4 w-4 text-[#5B8C51]" />
+                REGISTRO COMPLETO DE LIBERAÇÃO E CONDIÇÕES DE FATURAMENTO
+              </span>
+              <span className="text-[11px] text-[#6E7A68] uppercase">
+                {billingHistory.length} REGISTRO(S)
+              </span>
+            </div>
+
+            {loadingHistory ? (
+              <div className="py-8 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                CARREGANDO HISTÓRICO...
+              </div>
+            ) : billingHistory.length === 0 ? (
+              <div className="py-8 px-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] uppercase">
+                NENHUMA ALTERAÇÃO DE CONDIÇÃO DE FATURAMENTO REGISTRADA PARA ESTE CLIENTE.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {billingHistory.map((item) => {
+                  const itemDate = item.created
+                    ? (() => {
+                        try {
+                          const d = new Date(item.created)
+                          if (isNaN(d.getTime())) return item.created
+                          const datePart = d.toLocaleDateString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                          })
+                          const timePart = d.toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                          return `${datePart} ${timePart}`
+                        } catch {
+                          return item.created
+                        }
+                      })()
+                    : '—'
+                  const isSim = Boolean(item.billing_released)
+                  const respDisplay =
+                    item.responsible_name ||
+                    item.expand?.responsible_user?.name ||
+                    item.expand?.responsible_user?.email ||
+                    'OPERADOR'
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border shrink-0 uppercase ${
+                            isSim
+                              ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
+                              : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                          }`}
+                        >
+                          {isSim ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                              LIBERADO PARA FATURAMENTO
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="h-3.5 w-3.5 text-[#C2410C]" />
+                              SOMENTE À VISTA
+                            </>
+                          )}
+                        </span>
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-[#22301E] uppercase">
+                            ALTERADO POR:{' '}
+                            <strong className="text-[#3F6B37]">{respDisplay.toUpperCase()}</strong>
+                          </span>
+                          {item.notes && (
+                            <span className="text-[11px] text-[#6E7A68] uppercase">
+                              {item.notes.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6]">
+                        {itemDate}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* ABA: CRM */}
+        <TabsContent value="crm" className="mt-0 focus-visible:outline-none">
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+              <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                <Target className="h-4 w-4 text-[#5B8C51]" />
+                LEADS E ATIVIDADES COMERCIAIS DO CRM VINCULADAS
+              </span>
+              <Link to="/crm/atividades">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 rounded-lg border-[#DCE8D6] text-[11px] font-bold text-[#3F6B37] hover:bg-[#F4F8F2] uppercase"
+                >
+                  ABRIR CRM <ExternalLink className="h-3 w-3 ml-1" />
+                </Button>
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Leads */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                  <Target className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  LEADS VINCULADOS ({crmLeadsVinculados.length})
+                </span>
+                {crmLeadsVinculados.map((l) => (
+                  <div
+                    key={l.id}
+                    onClick={() => navigate(`/crm/leads/${l.id}`)}
+                    className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] hover:border-[#5B8C51] transition-all cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="font-bold text-xs text-[#22301E] uppercase">{l.nome}</p>
+                      <p className="text-[10px] text-[#6E7A68] uppercase">
+                        ORIGEM: {l.origem} • STATUS: {l.status}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#3F6B37] hover:underline flex items-center gap-0.5 uppercase">
+                      VER LEAD <ExternalLink className="h-2.5 w-2.5" />
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Atividades */}
+              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                  <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  HISTÓRICO DE ATIVIDADES ({crmAtividadesVinculadas.length})
+                </span>
+                {crmAtividadesVinculadas.length === 0 ? (
+                  <p className="text-xs text-[#6E7A68] py-2 uppercase">
+                    NENHUMA ATIVIDADE ESPECÍFICA REGISTRADA.
+                  </p>
+                ) : (
+                  crmAtividadesVinculadas.slice(0, 5).map((a) => (
+                    <div
+                      key={a.id}
+                      className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] flex items-center justify-between gap-2"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase">
+                            {a.tipo}
+                          </span>
+                          <span className="font-bold text-xs text-[#22301E] uppercase">
+                            {a.assunto}
+                          </span>
+                        </div>
+                        {a.descricao && (
+                          <p className="text-[10px] text-[#6E7A68] line-clamp-1 uppercase">
+                            {a.descricao}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#6E7A68] shrink-0 font-mono">
+                        {formatDate2Digits(a.data || a.created)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Modal de Confirmação de Exclusão de Cliente */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
