@@ -3,29 +3,23 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   CreditCard,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   Ban,
-  ArrowRight,
-  UserCheck,
   FileText,
   DollarSign,
   AlertTriangle,
   Loader2,
   Building2,
-  Phone,
-  Calendar,
   ExternalLink,
   ShieldCheck,
   RefreshCw,
-  PlusCircle,
   FileCheck,
+  XCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -34,13 +28,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -49,17 +36,26 @@ import {
   type ClientModel,
   type CreditStatus,
   getClients,
-  getClientById,
   getClientAttachmentUrl,
+  updateClient,
 } from '@/services/clients'
 import {
   CREDIT_STATUS_LABELS,
   CREDIT_STATUS_BADGE_CLASSES,
-  updateCreditAnalysisStatus,
   getCreditAnalysisHistory,
   type CreditAnalysisHistoryModel,
 } from '@/services/creditAnalysis'
-import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
+import { createBillingReleaseHistory } from '@/services/billingReleaseHistory'
+import {
+  getClientCreditBalance,
+  type ClientCreditBalanceSummary,
+} from '@/services/billingConditions'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  parseCurrencyInput,
+  formatCurrencyValue,
+} from '@/lib/formatters'
 
 type FilterTab = 'todos' | CreditStatus
 
@@ -84,13 +80,26 @@ export default function AnaliseCredito() {
     roleTitle: '',
   })
 
-  // Modal de Conclusão / Atualização de Análise
+  // Modal de Conclusão / Atualização de Análise (Apenas Consulta / Ficha)
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedClient, setSelectedClient] = useState<ClientModel | null>(null)
-  const [newStatus, setNewStatus] = useState<CreditStatus>('liberado_limite')
-  const [creditLimitInput, setCreditLimitInput] = useState('')
-  const [analysisNotes, setAnalysisNotes] = useState('')
-  const [savingAnalysis, setSavingAnalysis] = useState(false)
+
+  // Modal canônico de Liberação / Ação Financeira (0.0.384 unificado)
+  const [actionModalOpen, setActionModalOpen] = useState(false)
+  const [actionClient, setActionClient] = useState<ClientModel | null>(null)
+  const [actionType, setActionType] = useState<'aprovar' | 'nao_liberar'>('aprovar')
+  const [releaseMode, setReleaseMode] = useState<'com_limite' | 'sem_limite'>('sem_limite')
+  const [modalCreditLimitInput, setModalCreditLimitInput] = useState('')
+  const [processingAction, setProcessingAction] = useState(false)
+
+  // Saldo e histórico financeiro do cliente em análise
+  const [clientCreditSummary, setClientCreditSummary] = useState<ClientCreditBalanceSummary>({
+    creditLimit: 0,
+    hasLimit: false,
+    openTitlesTotal: 0,
+    availableBalance: 0,
+    isOverLimit: false,
+  })
 
   // Histórico do cliente selecionado no modal
   const [clientHistory, setClientHistory] = useState<CreditAnalysisHistoryModel[]>([])
@@ -113,7 +122,11 @@ export default function AnaliseCredito() {
       if (clientIdParam) {
         const found = allClients.find((c) => c.id === clientIdParam)
         if (found) {
-          openAnalysisModal(found)
+          if (permission.canRelease) {
+            openActionModal(found, 'aprovar')
+          } else {
+            openAnalysisModal(found)
+          }
         }
       }
     } catch (err) {
@@ -180,22 +193,147 @@ export default function AnaliseCredito() {
     })
   }, [clients, activeTab, searchQuery])
 
-  // Abrir modal de análise
+  // Abrir modal de liberação/ação financeira
+  const openActionModal = async (client: ClientModel, type: 'aprovar' | 'nao_liberar') => {
+    if (!permission.canRelease) {
+      toast({
+        title: 'ACESSO RESTRITO',
+        description:
+          'A LIBERAÇÃO DE FATURAMENTO É PERMITIDA APENAS PARA FINANCEIRO OU ADMINISTRADOR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setActionClient(client)
+    setActionType(type)
+
+    if (type === 'aprovar') {
+      const currentLimitVal = Number(client.credit_limit || client.approved_credit || 0)
+      if (currentLimitVal > 0) {
+        setReleaseMode('com_limite')
+        setModalCreditLimitInput(formatCurrencyValue(currentLimitVal))
+      } else {
+        setReleaseMode('sem_limite')
+        setModalCreditLimitInput('')
+      }
+    }
+
+    setActionModalOpen(true)
+
+    // Busca saldo atualizado
+    try {
+      const summary = await getClientCreditBalance(
+        client.id,
+        Number(client.credit_limit || client.approved_credit || 0),
+      )
+      setClientCreditSummary(summary)
+    } catch (err) {
+      console.warn('Erro ao carregar saldo de crédito do cliente:', err)
+    }
+  }
+
+  // Executar ação de liberação financeira (APROVADO com/sem limite OU NÃO LIBERADO)
+  const handleExecuteFinancialAction = async () => {
+    if (!actionClient) return
+    if (!permission.canRelease) {
+      toast({
+        title: 'ACESSO RESTRITO',
+        description:
+          'A LIBERAÇÃO DE FATURAMENTO É PERMITIDA APENAS PARA FINANCEIRO OU ADMINISTRADOR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setProcessingAction(true)
+    const isApprove = actionType === 'aprovar'
+    const newBillingReleased = isApprove
+    const newCondition = isApprove ? 'FATURAMENTO LIBERADO' : 'À VISTA'
+    const nowIso = new Date().toISOString()
+    const operatorName = (user?.name || user?.email || 'FINANCEIRO').toUpperCase()
+    const prevCond = (
+      actionClient.billing_condition ||
+      (actionClient.billing_released ? 'FATURAMENTO LIBERADO' : 'À VISTA')
+    ).toUpperCase()
+
+    let newCreditLimitNum = 0
+    let modalidadeLabel = 'NÃO LIBERADO (À VISTA)'
+    let historyNotes = ''
+
+    if (isApprove) {
+      if (releaseMode === 'com_limite') {
+        newCreditLimitNum = parseCurrencyInput(modalCreditLimitInput)
+        modalidadeLabel = 'COM LIMITE DE CRÉDITO'
+        historyNotes = `LIBERAÇÃO COM LIMITE DE CRÉDITO: ${formatCurrencyBRL(newCreditLimitNum)}. CONDIÇÃO ALTERADA DE [${prevCond}] PARA [FATURAMENTO LIBERADO] PELO FINANCEIRO/ADMINISTRADOR (${operatorName}).`
+      } else {
+        newCreditLimitNum = 0
+        modalidadeLabel = 'SEM LIMITE DE CRÉDITO'
+        historyNotes = `LIBERAÇÃO SEM LIMITE DE CRÉDITO (SEM LIMITE INFORMADO). CONDIÇÃO ALTERADA DE [${prevCond}] PARA [FATURAMENTO LIBERADO] PELO FINANCEIRO/ADMINISTRADOR (${operatorName}).`
+      }
+    } else {
+      newCreditLimitNum = 0
+      historyNotes = `CONDIÇÃO ALTERADA DE [${prevCond}] PARA [À VISTA] PELO FINANCEIRO/ADMINISTRADOR (${operatorName}).`
+    }
+
+    const newCreditStatus: CreditStatus = isApprove ? 'liberado_limite' : 'somente_a_vista'
+
+    try {
+      // 1. Atualiza o cadastro do cliente via clients.ts
+      const clientUpdatePayload: Partial<ClientModel> = {
+        billing_released: newBillingReleased,
+        billing_condition: newCondition,
+        credit_status: newCreditStatus,
+        release_responsible: isApprove ? operatorName : '',
+        release_date: isApprove ? nowIso : '',
+        credit_analyzed_at: nowIso,
+        credit_analyzed_by_name: operatorName,
+        credit_analyzed_by_user: user?.id,
+        credit_limit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
+        approved_credit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
+      }
+      await updateClient(actionClient.id, clientUpdatePayload)
+
+      // 2. Grava registro formal na coleção billing_release_history em CAIXA ALTA
+      await createBillingReleaseHistory({
+        client: actionClient.id,
+        billing_released: newBillingReleased,
+        status_label: isApprove ? `FATURAMENTO LIBERADO (${modalidadeLabel})` : 'À VISTA',
+        responsible_name: operatorName,
+        responsible_user: user?.id,
+        notes: historyNotes,
+      })
+
+      toast({
+        title: isApprove ? 'FATURAMENTO LIBERADO' : 'CONDIÇÃO DEFINIDA: À VISTA',
+        description: isApprove
+          ? `O CLIENTE ${actionClient.name.toUpperCase()} FOI APROVADO PARA FATURAMENTO (${modalidadeLabel}) POR ${operatorName}.`
+          : `O CLIENTE ${actionClient.name.toUpperCase()} FOI RETORNADO PARA A CONDIÇÃO À VISTA POR ${operatorName}.`,
+      })
+
+      setActionModalOpen(false)
+      setActionClient(null)
+      if (searchParams.get('client')) {
+        setSearchParams({})
+      }
+      fetchClients()
+    } catch (err: any) {
+      console.error('Erro ao salvar liberação de crédito:', err)
+      toast({
+        title: 'ERRO NA OPERAÇÃO',
+        description: (
+          err?.message || 'NÃO FOI POSSÍVEL ATUALIZAR A CONDIÇÃO FINANCEIRA DO CLIENTE.'
+        ).toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setProcessingAction(false)
+    }
+  }
+
+  // Abrir modal de visualização de ficha/detalhes
   const openAnalysisModal = async (client: ClientModel) => {
     setSelectedClient(client)
-    const currentStatus: CreditStatus =
-      (client.credit_status as CreditStatus) ||
-      (client.billing_released ? 'liberado_limite' : 'somente_a_vista')
-
-    setNewStatus(currentStatus === 'enviado_analise' ? 'em_analise' : currentStatus)
-    setCreditLimitInput(
-      client.credit_limit !== undefined && client.credit_limit !== null
-        ? String(client.credit_limit)
-        : client.approved_credit !== undefined && client.approved_credit !== null
-          ? String(client.approved_credit)
-          : '',
-    )
-    setAnalysisNotes(client.credit_notes || '')
     setModalOpen(true)
 
     // Busca histórico do cliente
@@ -211,58 +349,6 @@ export default function AnaliseCredito() {
     }
   }
 
-  // Submeter conclusão/alteração
-  const handleSaveAnalysis = async () => {
-    if (!selectedClient) return
-    if (!permission.canRelease) {
-      toast({
-        title: 'Acesso Restrito',
-        description:
-          'Apenas usuários do Departamento Financeiro ou Administradores podem concluir análises de crédito.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    setSavingAnalysis(true)
-    try {
-      const operatorName = user?.name || user?.email || 'Financeiro'
-      const numLimit = creditLimitInput.trim()
-        ? parseFloat(creditLimitInput.replace(',', '.'))
-        : undefined
-
-      await updateCreditAnalysisStatus({
-        clientId: selectedClient.id,
-        status: newStatus,
-        creditLimit: numLimit,
-        notes: analysisNotes,
-        operatorName,
-        operatorUserId: user?.id,
-      })
-
-      toast({
-        title: 'Análise Concluída',
-        description: `Status do cliente ${selectedClient.name} atualizado para "${CREDIT_STATUS_LABELS[newStatus]}".`,
-      })
-
-      setModalOpen(false)
-      // Limpa parâmetro client da url se houver
-      if (searchParams.get('client')) {
-        setSearchParams({})
-      }
-      fetchClients()
-    } catch (err) {
-      console.error('Erro ao salvar análise:', err)
-      toast({
-        title: 'Erro ao salvar',
-        description: 'Não foi possível concluir a análise de crédito.',
-        variant: 'destructive',
-      })
-    } finally {
-      setSavingAnalysis(false)
-    }
-  }
-
   return (
     <div className="space-y-6 pb-12">
       {/* Cabeçalho da Página */}
@@ -272,13 +358,13 @@ export default function AnaliseCredito() {
             <span className="p-2 rounded-xl bg-[#EDF4E9] text-[#2E7D32] border border-[#A5D6A7]">
               <CreditCard className="h-5 w-5" />
             </span>
-            <h1 className="font-serif italic font-bold text-2xl text-[#22301E]">
-              Análise de Crédito
+            <h1 className="font-serif italic font-bold text-2xl text-[#22301E] uppercase">
+              ANÁLISE DE CRÉDITO
             </h1>
           </div>
-          <p className="text-xs text-[#6E7A68] mt-1">
-            Gestão de faturamento, autorização de prazo e concessão de limite de crédito (módulo
-            Financeiro)
+          <p className="text-xs text-[#6E7A68] mt-1 uppercase">
+            GESTÃO DE FATURAMENTO, AUTORIZAÇÃO DE PRAZO E CONCESSÃO DE LIMITE DE CRÉDITO (MÓDULO
+            FINANCEIRO)
           </p>
         </div>
 
@@ -289,10 +375,10 @@ export default function AnaliseCredito() {
             size="sm"
             onClick={fetchClients}
             disabled={loading}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 uppercase"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Atualizar
+            ATUALIZAR
           </Button>
 
           <Link to="/condicao-faturamento">
@@ -300,10 +386,10 @@ export default function AnaliseCredito() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 uppercase"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
-              Condições de Faturamento →
+              CONDIÇÕES DE FATURAMENTO →
             </Button>
           </Link>
 
@@ -312,9 +398,9 @@ export default function AnaliseCredito() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 px-3.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold"
+              className="h-10 px-3.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] text-xs font-semibold uppercase"
             >
-              Abrir Financeiro Geral →
+              ABRIR FINANCEIRO GERAL →
             </Button>
           </Link>
         </div>
@@ -322,12 +408,12 @@ export default function AnaliseCredito() {
 
       {/* Alerta de Perfil de Acesso */}
       {!permission.canRelease && (
-        <div className="p-3.5 rounded-2xl bg-[#FFF8E6] border border-[#FDE68A] flex items-center gap-3 text-xs text-[#8F6306]">
+        <div className="p-3.5 rounded-2xl bg-[#FFF8E6] border border-[#FDE68A] flex items-center gap-3 text-xs text-[#8F6306] uppercase">
           <AlertTriangle className="h-4 w-4 shrink-0 text-[#B85D19]" />
           <span>
-            <strong>Modo de Consulta:</strong> O seu usuário não possui perfil de{' '}
-            <em>Financeiro</em> ou <em>Administrador</em>. É possível visualizar os status e
-            solicitar análise, porém a aprovação e concessão de limite são restritas.
+            <strong>MODO DE CONSULTA:</strong> O SEU USUÁRIO NÃO POSSUI PERFIL DE{' '}
+            <em>FINANCEIRO</em> OU <em>ADMINISTRADOR</em>. É POSSÍVEL VISUALIZAR OS STATUS E
+            SOLICITAR ANÁLISE, PORÉM A APROVAÇÃO E CONCESSÃO DE LIMITE SÃO RESTRITAS.
           </span>
         </div>
       )}
@@ -337,13 +423,13 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('todos')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'todos'
               ? 'bg-[#22301E] text-white shadow-xs'
               : 'bg-white border border-[#DCE8D6] text-[#556350] hover:bg-[#F8FAF7]'
           }`}
         >
-          <span>Todos</span>
+          <span>TODOS</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
               activeTab === 'todos' ? 'bg-white/20 text-white' : 'bg-[#EDF4E9] text-[#2E7D32]'
@@ -356,14 +442,14 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('enviado_analise')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'enviado_analise'
               ? 'bg-[#B85D19] text-white shadow-xs'
               : 'bg-[#FFF7ED] border border-[#FED7AA] text-[#B85D19] hover:bg-[#FFEDD5]'
           }`}
         >
           <Clock className="h-3.5 w-3.5" />
-          <span>Enviado para análise</span>
+          <span>ENVIADO PARA ANÁLISE</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#B85D19]">
             {counts.enviado_analise}
           </span>
@@ -372,14 +458,14 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('em_analise')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'em_analise'
               ? 'bg-[#1D4ED8] text-white shadow-xs'
               : 'bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#DBEAFE]'
           }`}
         >
           <Search className="h-3.5 w-3.5" />
-          <span>Em análise</span>
+          <span>EM ANÁLISE</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#1D4ED8]">
             {counts.em_analise}
           </span>
@@ -388,14 +474,14 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('liberado_limite')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'liberado_limite'
               ? 'bg-[#2E7D32] text-white shadow-xs'
               : 'bg-[#EDF4E9] border border-[#A5D6A7] text-[#2E7D32] hover:bg-[#DCE8D6]'
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Liberado com limite</span>
+          <span>LIBERADO COM LIMITE</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#2E7D32]">
             {counts.liberado_limite}
           </span>
@@ -404,14 +490,14 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('somente_a_vista')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'somente_a_vista'
               ? 'bg-[#8F6306] text-white shadow-xs'
               : 'bg-[#FEF3D6] border border-[#FDE68A] text-[#8F6306] hover:bg-[#FEEDB3]'
           }`}
         >
           <DollarSign className="h-3.5 w-3.5" />
-          <span>Somente à vista</span>
+          <span>SOMENTE À VISTA</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#8F6306]">
             {counts.somente_a_vista}
           </span>
@@ -420,14 +506,14 @@ export default function AnaliseCredito() {
         <button
           type="button"
           onClick={() => setActiveTab('bloqueado')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 uppercase ${
             activeTab === 'bloqueado'
               ? 'bg-[#C76A5A] text-white shadow-xs'
               : 'bg-[#FDF2F0] border border-[#F6C6C0] text-[#C76A5A] hover:bg-[#FBE4E1]'
           }`}
         >
           <Ban className="h-3.5 w-3.5" />
-          <span>Bloqueado</span>
+          <span>BLOQUEADO</span>
           <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-white/60 text-[#C76A5A]">
             {counts.bloqueado}
           </span>
@@ -440,17 +526,17 @@ export default function AnaliseCredito() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8FB887]" />
           <Input
             type="text"
-            placeholder="Buscar cliente por Razão Social, CNPJ, CPF, Cidade ou Telefone..."
+            placeholder="BUSCAR CLIENTE POR RAZÃO SOCIAL, CNPJ, CPF, CIDADE OU TELEFONE..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white"
+            onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
+            className="pl-10 h-10 rounded-xl border-[#DCE8D6] text-xs bg-[#FCFDFC] focus:bg-white uppercase"
           />
         </div>
 
-        <div className="text-xs text-[#6E7A68] px-2 flex items-center gap-1.5 shrink-0">
-          <span>Exibindo:</span>
+        <div className="text-xs text-[#6E7A68] px-2 flex items-center gap-1.5 shrink-0 uppercase">
+          <span>EXIBINDO:</span>
           <strong className="text-[#22301E]">{filteredClients.length}</strong>
-          <span>de {clients.length} cliente(s)</span>
+          <span>DE {clients.length} CLIENTE(S)</span>
         </div>
       </div>
 
@@ -458,29 +544,31 @@ export default function AnaliseCredito() {
       {loading ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-[#DCE8D6]">
           <Loader2 className="h-8 w-8 animate-spin text-[#5B8C51] mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68]">Carregando carteira de clientes...</p>
+          <p className="text-xs text-[#6E7A68] uppercase">CARREGANDO CARTEIRA DE CLIENTES...</p>
         </div>
       ) : filteredClients.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-dashed border-[#DCE8D6]">
           <CreditCard className="h-10 w-10 text-[#8FB887] mx-auto mb-2 opacity-50" />
-          <p className="font-semibold text-sm text-[#22301E]">Nenhum cliente encontrado</p>
-          <p className="text-xs text-[#6E7A68] mt-1">
-            Nenhum registro corresponde aos filtros selecionados.
+          <p className="font-semibold text-sm text-[#22301E] uppercase">
+            NENHUM CLIENTE ENCONTRADO
+          </p>
+          <p className="text-xs text-[#6E7A68] mt-1 uppercase">
+            NENHUM REGISTRO CORRESPONDE AOS FILTROS SELECIONADOS.
           </p>
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs uppercase">
               <thead>
                 <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold">
-                  <th className="py-3 px-4">Cliente / Documento</th>
-                  <th className="py-3 px-4">Status de Crédito</th>
-                  <th className="py-3 px-4">Proposta</th>
-                  <th className="py-3 px-4 text-right">Limite de Crédito</th>
-                  <th className="py-3 px-4">Condição Liberada</th>
-                  <th className="py-3 px-4">Última Análise</th>
-                  <th className="py-3 px-4 text-center">Ações</th>
+                  <th className="py-3 px-4">CLIENTE / DOCUMENTO</th>
+                  <th className="py-3 px-4">STATUS DE CRÉDITO</th>
+                  <th className="py-3 px-4">PROPOSTA</th>
+                  <th className="py-3 px-4 text-right">LIMITE DE CRÉDITO</th>
+                  <th className="py-3 px-4">CONDIÇÃO LIBERADA</th>
+                  <th className="py-3 px-4">ÚLTIMA ANÁLISE</th>
+                  <th className="py-3 px-4 text-center">AÇÕES</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
@@ -508,7 +596,7 @@ export default function AnaliseCredito() {
                             <span>{client.name}</span>
                           </Link>
                           <div className="flex items-center gap-2 text-[11px] text-[#6E7A68] font-mono">
-                            <span>{client.cnpj || client.cpf || 'Sem documento'}</span>
+                            <span>{client.cnpj || client.cpf || 'SEM DOCUMENTO'}</span>
                             {client.city && (
                               <span>
                                 • {client.city}/{client.state || 'RJ'}
@@ -532,7 +620,11 @@ export default function AnaliseCredito() {
                             <DollarSign className="h-3 w-3" />
                           )}
                           {effectiveStatus === 'bloqueado' && <Ban className="h-3 w-3" />}
-                          <span>{CREDIT_STATUS_LABELS[effectiveStatus] || effectiveStatus}</span>
+                          <span>
+                            {(
+                              CREDIT_STATUS_LABELS[effectiveStatus] || effectiveStatus
+                            ).toUpperCase()}
+                          </span>
                         </span>
                       </td>
 
@@ -543,7 +635,7 @@ export default function AnaliseCredito() {
                             <FileText className="h-3 w-3 text-[#5B8C51]" />
                             {client.credit_proposal_number.startsWith('PS')
                               ? client.credit_proposal_number
-                              : `PS nº ${client.credit_proposal_number}`}
+                              : `PS Nº ${client.credit_proposal_number}`}
                           </span>
                         ) : (
                           <span className="text-gray-400 font-mono text-[11px]">—</span>
@@ -561,8 +653,10 @@ export default function AnaliseCredito() {
 
                       {/* Condição */}
                       <td className="py-3.5 px-4 text-xs text-[#22301E]">
-                        {client.payment_term ||
-                          (client.billing_released ? 'Faturamento Liberado' : 'Somente à vista')}
+                        {(
+                          client.payment_term ||
+                          (client.billing_released ? 'FATURAMENTO LIBERADO' : 'SOMENTE À VISTA')
+                        ).toUpperCase()}
                       </td>
 
                       {/* Última Análise */}
@@ -574,37 +668,66 @@ export default function AnaliseCredito() {
                             </span>
                             {client.credit_analyzed_by_name && (
                               <p className="text-[10px] text-[#556350] truncate max-w-[130px]">
-                                Por: {client.credit_analyzed_by_name}
+                                POR: {client.credit_analyzed_by_name.toUpperCase()}
                               </p>
                             )}
                           </div>
                         ) : client.credit_requested_at ? (
                           <div>
                             <span className="font-mono text-[#B85D19]">
-                              Solicitado em {formatDate2Digits(client.credit_requested_at)}
+                              SOLICITADO EM {formatDate2Digits(client.credit_requested_at)}
                             </span>
                             {client.credit_requested_by_name && (
                               <p className="text-[10px] text-[#B85D19] truncate max-w-[130px]">
-                                Por: {client.credit_requested_by_name}
+                                POR: {client.credit_requested_by_name.toUpperCase()}
                               </p>
                             )}
                           </div>
                         ) : (
-                          <span className="text-gray-400 italic text-[11px]">Sem registro</span>
+                          <span className="text-gray-400 italic text-[11px]">SEM REGISTRO</span>
                         )}
                       </td>
 
                       {/* Ações */}
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
+                          {permission.canRelease ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => openActionModal(client, 'aprovar')}
+                                className="h-8 px-2.5 rounded-xl bg-[#2E7D32] hover:bg-[#1E5D22] text-white text-[11px] font-bold uppercase flex items-center gap-1 shadow-2xs"
+                                title="LIBERAR CLIENTE PARA FATURAMENTO COM OU SEM LIMITE"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>APROVAR</span>
+                              </Button>
+
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openActionModal(client, 'nao_liberar')}
+                                className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-[11px] font-bold uppercase flex items-center gap-1"
+                                title="RETORNAR CLIENTE PARA A CONDIÇÃO À VISTA"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>NÃO LIBERADO</span>
+                              </Button>
+                            </>
+                          ) : null}
+
                           <Button
                             type="button"
+                            variant="ghost"
                             size="sm"
                             onClick={() => openAnalysisModal(client)}
-                            className="h-8 px-3 rounded-xl bg-[#EDF4E9] text-[#2E7D32] hover:bg-[#DCE8D6] text-xs font-semibold flex items-center gap-1 border border-[#A5D6A7]"
+                            className="h-8 px-2.5 rounded-xl bg-[#F4F8F2] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-bold uppercase flex items-center gap-1 border border-[#DCE8D6]"
+                            title="VISUALIZAR DETALHES E DOCUMENTAÇÃO DO CLIENTE"
                           >
                             <ShieldCheck className="h-3.5 w-3.5" />
-                            <span>{permission.canRelease ? 'Analisar' : 'Ver Ficha'}</span>
+                            <span>VER DETALHES</span>
                           </Button>
 
                           <Link to={`/clientes/${client.id}`}>
@@ -613,7 +736,7 @@ export default function AnaliseCredito() {
                               variant="ghost"
                               size="sm"
                               className="h-8 px-2 rounded-xl text-[#6E7A68] hover:text-[#22301E] hover:bg-[#F4F8F2]"
-                              title="Abrir cadastro completo"
+                              title="ABRIR FICHA DO CLIENTE"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Button>
@@ -629,7 +752,246 @@ export default function AnaliseCredito() {
         </div>
       )}
 
-      {/* MODAL DE CONCLUSÃO / ATUALIZAÇÃO DA ANÁLISE DE CRÉDITO */}
+      {/* MODAL CANÔNICO DE LIBERAÇÃO PARA FATURAMENTO: COM OU SEM LIMITE DE CRÉDITO OU NÃO LIBERADO */}
+      <Dialog
+        open={actionModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActionModalOpen(false)
+            setActionClient(null)
+          }
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase flex items-center gap-2">
+              {actionType === 'aprovar' ? (
+                <>
+                  <CheckCircle2 className="h-5 w-5 text-[#2E7D32]" />
+                  <span>LIBERAR PARA FATURAMENTO</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+                  <span>CONFIRMAR RETORNO PARA À VISTA</span>
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+              {actionType === 'aprovar' ? (
+                <>
+                  ESCOLHA A MODALIDADE DE LIBERAÇÃO PARA O CLIENTE{' '}
+                  <strong>"{actionClient?.name}"</strong>. AMBAS GRAVAM A CONDIÇÃO{' '}
+                  <strong>FATURAMENTO LIBERADO</strong> E REGISTRAM A MODALIDADE NO HISTÓRICO COM O
+                  SEU USUÁRIO RESPONSÁVEL.
+                </>
+              ) : (
+                <>
+                  VOCÊ ESTÁ PRESTES A DEFINIR O CLIENTE <strong>"{actionClient?.name}"</strong> COM
+                  CONDIÇÃO <strong>À VISTA</strong> (NÃO LIBERADO). ESTA AÇÃO BLOQUEARÁ FATURAMENTO
+                  A PRAZO E SERÁ REGISTRADA NO HISTÓRICO.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          {actionType === 'aprovar' ? (
+            <div className="py-2 space-y-4">
+              {/* Seleção de Modalidade: Com Limite ou Sem Limite */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReleaseMode('com_limite')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 uppercase ${
+                    releaseMode === 'com_limite'
+                      ? 'bg-[#EDF4E9] border-[#2E7D32] ring-2 ring-[#2E7D32]/30 shadow-xs'
+                      : 'bg-white border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-[#22301E] flex items-center gap-1.5">
+                      <CreditCard className="h-4 w-4 text-[#2E7D32]" />
+                      <span>LIBERAR COM LIMITE DE CRÉDITO</span>
+                    </span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        releaseMode === 'com_limite'
+                          ? 'border-[#2E7D32] bg-[#2E7D32]'
+                          : 'border-[#A6B2A0] bg-white'
+                      }`}
+                    >
+                      {releaseMode === 'com_limite' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] font-medium leading-relaxed">
+                    ESTIPULA UM TETO DE CRÉDITO PARA CONTROLE AUTOMÁTICO DE SALDO E NOVAS VENDAS A
+                    PRAZO.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReleaseMode('sem_limite')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 uppercase ${
+                    releaseMode === 'sem_limite'
+                      ? 'bg-[#EDF4E9] border-[#2E7D32] ring-2 ring-[#2E7D32]/30 shadow-xs'
+                      : 'bg-white border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-[#22301E] flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-[#2E7D32]" />
+                      <span>LIBERAR SEM LIMITE DE CRÉDITO</span>
+                    </span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        releaseMode === 'sem_limite'
+                          ? 'border-[#2E7D32] bg-[#2E7D32]'
+                          : 'border-[#A6B2A0] bg-white'
+                      }`}
+                    >
+                      {releaseMode === 'sem_limite' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] font-medium leading-relaxed">
+                    LIBERA O CLIENTE PARA FATURAMENTO SEM FIXAR VALOR MÁXIMO (SEM LIMITE INFORMADO).
+                  </p>
+                </button>
+              </div>
+
+              {/* Campo para informar/editar o limite quando modalidade "com_limite" */}
+              {releaseMode === 'com_limite' && (
+                <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 uppercase">
+                  <Label
+                    htmlFor="modalCreditLimitInput"
+                    className="text-xs font-bold text-[#22301E] flex items-center justify-between"
+                  >
+                    <span>VALOR DO LIMITE DE CRÉDITO (R$) *</span>
+                    <span className="text-[10px] text-[#6E7A68] font-normal">
+                      INFORME OU AJUSTE O VALOR
+                    </span>
+                  </Label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
+                      R$
+                    </span>
+                    <Input
+                      id="modalCreditLimitInput"
+                      type="text"
+                      placeholder="0,00"
+                      value={modalCreditLimitInput}
+                      onChange={(e) => setModalCreditLimitInput(e.target.value)}
+                      className="h-11 pl-11 rounded-xl border-[#8FB887] text-sm font-mono font-bold text-[#2E7D32] bg-white uppercase"
+                      autoFocus
+                    />
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68]">
+                    SE JÁ HOUVER LIMITE NO CADASTRO, ELE FOI TRAZIDO PREENCHIDO ACIMA E PODE SER
+                    ALTERADO.
+                  </p>
+                </div>
+              )}
+
+              {/* Resumo da Liberação */}
+              <div className="text-xs bg-[#FAFCF9] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">CLIENTE:</span>
+                  <strong className="text-[#22301E]">
+                    {actionClient?.name || 'NÃO INFORMADO'}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+                  <strong className="text-[#3F6B37]">
+                    {(user?.name || user?.email || 'FINANCEIRO').toUpperCase()}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">CONDIÇÃO RESULTANTE:</span>
+                  <strong className="text-[#2E7D32]">FATURAMENTO LIBERADO</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">MODALIDADE:</span>
+                  <strong className="text-[#2E7D32]">
+                    {releaseMode === 'com_limite'
+                      ? `COM LIMITE (${modalCreditLimitInput ? formatCurrencyBRL(parseCurrencyInput(modalCreditLimitInput)) : 'A DEFINIR'})`
+                      : 'SEM LIMITE DE CRÉDITO (SEM LIMITE INFORMADO)'}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-3 text-xs bg-[#F8FAF7] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">CLIENTE:</span>
+                <strong className="text-[#22301E]">{actionClient?.name || 'NÃO INFORMADO'}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+                <strong className="text-[#3F6B37]">
+                  {(user?.name || user?.email || 'FINANCEIRO').toUpperCase()}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">NOVA CONDIÇÃO:</span>
+                <strong className="text-[#C76A5A]">À VISTA</strong>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={processingAction}
+              onClick={() => {
+                setActionModalOpen(false)
+                setActionClient(null)
+              }}
+              className="rounded-xl border-[#DCE8D6] uppercase text-xs"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={processingAction}
+              onClick={handleExecuteFinancialAction}
+              className={`rounded-xl text-white uppercase text-xs font-bold flex items-center gap-1.5 ${
+                actionType === 'aprovar'
+                  ? 'bg-[#2E7D32] hover:bg-[#1B5E20]'
+                  : 'bg-[#C76A5A] hover:bg-[#B83E2C]'
+              }`}
+            >
+              {processingAction ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  GRAVANDO...
+                </>
+              ) : actionType === 'aprovar' ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
+                    {releaseMode === 'com_limite'
+                      ? 'CONFIRMAR LIBERAÇÃO COM LIMITE'
+                      : 'CONFIRMAR LIBERAÇÃO SEM LIMITE'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>SIM, DEFINIR À VISTA</span>
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE VISUALIZAÇÃO DE DETALHES DA ANÁLISE DE CRÉDITO */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 border-[#DCE8D6]">
           <DialogHeader className="border-b border-[#EDF4E9] pb-3">
@@ -638,13 +1000,11 @@ export default function AnaliseCredito() {
                 <CreditCard className="h-5 w-5" />
               </span>
               <div>
-                <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E]">
-                  Análise de Crédito: {selectedClient?.name}
+                <DialogTitle className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                  FICHA DE ANÁLISE: {selectedClient?.name}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#6E7A68]">
-                  {permission.canRelease
-                    ? 'Avalie a documentação e defina o status e limite de crédito aprovado.'
-                    : 'Visualização da situação de crédito do cliente.'}
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  VISUALIZAÇÃO DA DOCUMENTAÇÃO, DADOS CADASTRAIS E HISTÓRICO DE CRÉDITO.
                 </DialogDescription>
               </div>
             </div>
@@ -653,27 +1013,49 @@ export default function AnaliseCredito() {
           {selectedClient && (
             <div className="space-y-4 pt-2">
               {/* Card Resumo do Cliente */}
-              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 text-xs">
+              <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 text-xs uppercase">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <span className="text-[11px] text-[#6E7A68]">CNPJ / CPF:</span>
                     <p className="font-mono font-bold text-[#22301E]">
-                      {selectedClient.cnpj || selectedClient.cpf || 'Não cadastrado'}
+                      {selectedClient.cnpj || selectedClient.cpf || 'NÃO CADASTRADO'}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[11px] text-[#6E7A68]">Telefone / Contato:</span>
+                    <span className="text-[11px] text-[#6E7A68]">TELEFONE / CONTATO:</span>
                     <p className="font-semibold text-[#22301E]">
-                      {selectedClient.phone || selectedClient.whatsapp || 'Não cadastrado'}
+                      {selectedClient.phone || selectedClient.whatsapp || 'NÃO CADASTRADO'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[#6E7A68]">CONDIÇÃO ATUAL:</span>
+                    <p className="font-bold text-[#2E7D32]">
+                      {selectedClient.billing_condition ||
+                        (selectedClient.billing_released ? 'FATURAMENTO LIBERADO' : 'À VISTA')}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-[#6E7A68]">LIMITE DE CRÉDITO:</span>
+                    <p className="font-mono font-bold text-[#22301E]">
+                      {Number(selectedClient.credit_limit || selectedClient.approved_credit || 0) >
+                      0
+                        ? formatCurrencyBRL(
+                            Number(
+                              selectedClient.credit_limit || selectedClient.approved_credit || 0,
+                            ),
+                          )
+                        : selectedClient.billing_released
+                          ? 'SEM LIMITE INFORMADO'
+                          : 'SEM LIMITE FIXADO'}
                     </p>
                   </div>
                   {selectedClient.credit_proposal_number && (
                     <div className="col-span-1 sm:col-span-2 pt-1 border-t border-[#E3EDE0]">
-                      <span className="text-[11px] text-[#6E7A68]">Proposta Vinculada:</span>
+                      <span className="text-[11px] text-[#6E7A68]">PROPOSTA VINCULADA:</span>
                       <p className="font-mono font-bold text-xs text-[#2E7D32]">
                         {selectedClient.credit_proposal_number.startsWith('PS')
                           ? selectedClient.credit_proposal_number
-                          : `PS nº ${selectedClient.credit_proposal_number}`}
+                          : `PS Nº ${selectedClient.credit_proposal_number}`}
                       </p>
                     </div>
                   )}
@@ -684,14 +1066,14 @@ export default function AnaliseCredito() {
                   <div className="flex items-center justify-between pb-1">
                     <span className="text-[11px] font-semibold text-[#22301E] flex items-center gap-1.5">
                       <FileCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
-                      Documentação Anexa ({selectedClient.attachments?.length || 0} arquivo(s)):
+                      DOCUMENTAÇÃO ANEXA ({selectedClient.attachments?.length || 0} ARQUIVO(S)):
                     </span>
                     <Link
                       to={`/clientes/${selectedClient.id}`}
                       target="_blank"
                       className="text-[10px] text-[#3F6B37] font-semibold hover:underline flex items-center gap-1"
                     >
-                      Abrir ficha para anexar mais <ExternalLink className="h-2.5 w-2.5" />
+                      ABRIR FICHA PARA ANEXAR MAIS <ExternalLink className="h-2.5 w-2.5" />
                     </Link>
                   </div>
 
@@ -712,116 +1094,28 @@ export default function AnaliseCredito() {
                     </div>
                   ) : (
                     <p className="text-[11px] text-[#B85D19] italic pt-1">
-                      Nenhum documento anexado ainda. Solicite ao vendedor o envio do Contrato
-                      Social e Ficha Serasa no cadastro do cliente.
+                      NENHUM DOCUMENTO ANEXADO AINDA. SOLICITE AO VENDEDOR O ENVIO DO CONTRATO
+                      SOCIAL E FICHA SERASA NO CADASTRO DO CLIENTE.
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Formulário de Decisão (Apenas se canRelease) */}
-              {permission.canRelease ? (
-                <div className="space-y-4 pt-1">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Novo Status */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-[#22301E]">
-                        Conclusão / Status de Crédito *
-                      </Label>
-                      <Select
-                        value={newStatus}
-                        onValueChange={(val: CreditStatus) => setNewStatus(val)}
-                      >
-                        <SelectTrigger className="h-11 rounded-xl border-[#8FB887] font-semibold text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-xl border-[#DCE8D6]">
-                          <SelectItem value="em_analise">Em análise (em andamento)</SelectItem>
-                          <SelectItem value="liberado_limite">
-                            Liberado com limite de crédito
-                          </SelectItem>
-                          <SelectItem value="somente_a_vista">
-                            Somente à vista (sem faturamento)
-                          </SelectItem>
-                          <SelectItem value="bloqueado">Bloqueado</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    {/* Limite de Crédito (exibido e editável se liberado_limite) */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-[#22301E]">
-                        Limite de Crédito Aprovado (R$)
-                      </Label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
-                          R$
-                        </span>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          placeholder="0,00"
-                          value={creditLimitInput}
-                          onChange={(e) => setCreditLimitInput(e.target.value)}
-                          disabled={newStatus !== 'liberado_limite'}
-                          className={`h-11 pl-9 rounded-xl border-[#DCE8D6] text-xs font-mono font-bold ${
-                            newStatus === 'liberado_limite'
-                              ? 'bg-white border-[#8FB887] text-[#2E7D32]'
-                              : 'bg-[#F4F8F2] text-gray-400 cursor-not-allowed'
-                          }`}
-                        />
-                      </div>
-                      <p className="text-[10px] text-[#6E7A68]">
-                        {newStatus === 'liberado_limite'
-                          ? 'Informe o teto de crédito em faturamento a prazo.'
-                          : 'Aplicável apenas para faturamento liberado com limite.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Observações da Análise */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#22301E]">
-                      Parecer / Observações da Análise
-                    </Label>
-                    <Textarea
-                      rows={3}
-                      placeholder="Ex.: Aprovado conforme análise de balanço e Serasa sem restrições. Condição autorizada até 30 dias..."
-                      value={analysisNotes}
-                      onChange={(e) => setAnalysisNotes(e.target.value)}
-                      className="rounded-xl border-[#DCE8D6] text-xs"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs space-y-1">
-                  <p className="font-semibold text-[#22301E]">
-                    Situação Atual:{' '}
-                    <span className="text-[#3F6B37]">{CREDIT_STATUS_LABELS[newStatus]}</span>
-                  </p>
-                  {selectedClient.credit_notes && (
-                    <p className="text-[#6E7A68] italic">
-                      Parecer: "{selectedClient.credit_notes}"
-                    </p>
-                  )}
-                </div>
-              )}
-
               {/* Histórico Recente de Análises */}
-              <div className="pt-2 border-t border-[#EDF4E9] space-y-2">
+              <div className="pt-2 border-t border-[#EDF4E9] space-y-2 uppercase">
                 <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-[#5B8C51]" />
-                  Histórico de Alterações de Crédito
+                  HISTÓRICO DE ALTERAÇÕES DE CRÉDITO
                 </span>
 
                 {loadingHistory ? (
-                  <p className="text-xs text-[#6E7A68] italic py-2">Carregando histórico...</p>
+                  <p className="text-xs text-[#6E7A68] italic py-2">CARREGANDO HISTÓRICO...</p>
                 ) : clientHistory.length === 0 ? (
                   <p className="text-xs text-[#6E7A68] italic py-2">
-                    Nenhum histórico registrado ainda.
+                    NENHUM HISTÓRICO REGISTRADO AINDA.
                   </p>
                 ) : (
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {clientHistory.map((item) => (
                       <div
                         key={item.id}
@@ -830,15 +1124,17 @@ export default function AnaliseCredito() {
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-bold text-[#22301E]">
-                              {item.status_label ||
+                              {(
+                                item.status_label ||
                                 CREDIT_STATUS_LABELS[item.status] ||
-                                item.status}
+                                item.status
+                              ).toUpperCase()}
                             </span>
                             {item.proposal_number && (
                               <span className="px-1.5 py-0.2 rounded bg-[#EDF4E9] border border-[#DCE8D6] text-[10px] font-mono font-bold text-[#2E7D32]">
                                 {item.proposal_number.startsWith('PS')
                                   ? item.proposal_number
-                                  : `PS nº ${item.proposal_number}`}
+                                  : `PS Nº ${item.proposal_number}`}
                               </span>
                             )}
                           </div>
@@ -852,7 +1148,7 @@ export default function AnaliseCredito() {
 
                         <div className="text-right shrink-0 text-[#6E7A68] font-mono text-[10px]">
                           <span>{formatDate2Digits(item.created)}</span>
-                          {item.operator_name && <p>{item.operator_name}</p>}
+                          {item.operator_name && <p>{item.operator_name.toUpperCase()}</p>}
                         </div>
                       </div>
                     ))}
@@ -868,25 +1164,23 @@ export default function AnaliseCredito() {
               variant="outline"
               size="sm"
               onClick={() => setModalOpen(false)}
-              className="h-9 px-4 rounded-xl border-[#DCE8D6] text-xs"
+              className="h-9 px-4 rounded-xl border-[#DCE8D6] text-xs uppercase"
             >
-              Fechar
+              FECHAR
             </Button>
 
-            {permission.canRelease && (
+            {permission.canRelease && selectedClient && (
               <Button
                 type="button"
                 size="sm"
-                onClick={handleSaveAnalysis}
-                disabled={savingAnalysis}
-                className="h-9 px-4 rounded-xl bg-[#2E7D32] hover:bg-[#1E5D22] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(46,125,50,0.25)]"
+                onClick={() => {
+                  setModalOpen(false)
+                  openActionModal(selectedClient, 'aprovar')
+                }}
+                className="h-9 px-4 rounded-xl bg-[#2E7D32] hover:bg-[#1E5D22] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(46,125,50,0.25)] uppercase"
               >
-                {savingAnalysis ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                )}
-                Concluir Análise & Notificar
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                LIBERAR FATURAMENTO
               </Button>
             )}
           </DialogFooter>

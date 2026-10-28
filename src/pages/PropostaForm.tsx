@@ -1222,8 +1222,8 @@ export default function PropostaForm() {
         const queryClientId = searchParams.get('client') || searchParams.get('clientId')
         if (queryClientId && deps?.cls && deps.cls.some((c) => c.id === queryClientId)) {
           setClientId(queryClientId)
-        } else if (deps?.cls && deps.cls.length > 0) {
-          setClientId(deps.cls[0].id)
+        } else {
+          setClientId('')
         }
 
         setItems([
