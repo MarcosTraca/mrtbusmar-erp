@@ -121,103 +121,58 @@ export async function setCollaboratorPassword(
   const cleanEmail = email.trim().toLowerCase()
 
   if (!cleanEmail) {
-    throw new Error('E-mail do colaborador é obrigatório para cadastrar o login.')
+    throw new Error('E-MAIL DO COLABORADOR É OBRIGATÓRIO PARA CADASTRAR O LOGIN.')
   }
   if (!newPassword || newPassword.length < 6) {
-    throw new Error('A senha deve ter no mínimo 6 caracteres.')
+    throw new Error('A SENHA DEVE TER NO MÍNIMO 6 CARACTERES.')
   }
 
-  let userRecord: RecordModel | null = null
+  const token = pb.authStore.token
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (token) {
+    headers['Authorization'] = token
+  }
 
-  // 1. Verifica se o usuário já existe
+  const endpointUrl = `${pb.baseUrl}/backend/v1/mrt/set-collaborator-password`
+
+  let response: Response
   try {
-    userRecord = await pb.collection('users').getFirstListItem(`email = '${cleanEmail}'`)
-  } catch (_) {
-    userRecord = null
-  }
-
-  const nowIso = new Date().toISOString()
-
-  if (userRecord) {
-    // Atualiza a senha do usuário existente
-    try {
-      const updateData: any = {
-        password: newPassword,
-        passwordConfirm: newPassword,
-        name: name || userRecord.name || cleanEmail.split('@')[0],
-      }
-      if (unidade) {
-        updateData.unidade = unidade
-      }
-      await pb.collection('users').update(userRecord.id, updateData)
-    } catch (err: any) {
-      console.error('Erro ao atualizar senha de usuário:', err)
-      throw new Error(err?.message || 'Falha ao atualizar a senha do colaborador.')
-    }
-  } else {
-    // Cria novo usuário de autenticação
-    try {
-      userRecord = await pb.collection('users').create({
+    response = await fetch(endpointUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sellerId,
         email: cleanEmail,
-        password: newPassword,
-        passwordConfirm: newPassword,
-        name: name || cleanEmail.split('@')[0],
-        emailVisibility: false,
-        verified: true,
-        unidade: unidade || 'MATRIZ',
-      })
-    } catch (err: any) {
-      console.error('Erro ao criar usuário para colaborador:', err)
-      throw new Error(err?.message || 'Falha ao criar credencial de acesso do colaborador.')
-    }
-  }
-
-  // 2. Registra / Atualiza vínculo na coleção seller_accounts
-  try {
-    let existingAcc: RecordModel | null = null
-    try {
-      existingAcc = await pb
-        .collection('seller_accounts')
-        .getFirstListItem(`seller = '${sellerId}' || user = '${userRecord.id}'`)
-    } catch (_) {
-      existingAcc = null
-    }
-
-    if (existingAcc) {
-      await pb.collection('seller_accounts').update(existingAcc.id, {
-        seller: sellerId,
-        user: userRecord.id,
-        email: cleanEmail,
-        last_password_reset: nowIso,
-        reset_by_admin: true,
-      })
-    } else {
-      await pb.collection('seller_accounts').create({
-        seller: sellerId,
-        user: userRecord.id,
-        email: cleanEmail,
-        last_password_reset: nowIso,
-        reset_by_admin: true,
-      })
-    }
-  } catch (err) {
-    console.warn('Aviso ao sincronizar seller_accounts (não crítico):', err)
-  }
-
-  // 3. Atualiza dados na coleção sellers (has_login e user_account)
-  try {
-    await pb.collection('sellers').update(sellerId, {
-      user_account: userRecord.id,
-      has_login: true,
+        name,
+        newPassword,
+        unidade,
+      }),
     })
-  } catch (err) {
-    console.warn('Aviso ao marcar has_login em sellers:', err)
+  } catch (networkErr: any) {
+    console.error('Erro de rede ao chamar endpoint de senha:', networkErr)
+    throw new Error('FALHA DE COMUNICAÇÃO COM O SERVIDOR. TENTE NOVAMENTE.')
+  }
+
+  let data: any = null
+  try {
+    data = await response.json()
+  } catch (_) {
+    data = null
+  }
+
+  if (!response.ok) {
+    const backendMessage =
+      (data && (data.message || data.error)) ||
+      `ERRO AO PROCESSAR DEFINIÇÃO DE SENHA (STATUS ${response.status})`
+    throw new Error(String(backendMessage).toUpperCase())
   }
 
   return {
     success: true,
-    userId: userRecord.id,
-    message: 'Senha definida com sucesso!',
+    userId: data?.userId || '',
+    message: (data?.message || 'SENHA DEFINIDA COM SUCESSO!').toUpperCase(),
   }
 }
 

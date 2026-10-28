@@ -233,7 +233,7 @@ export default function CredenciaisColaboradores() {
 
     setSavingPassword(true)
     try {
-      await setCollaboratorPassword({
+      const res = await setCollaboratorPassword({
         sellerId: selectedCollab.id,
         email: targetEmail,
         name: selectedCollab.name,
@@ -241,15 +241,18 @@ export default function CredenciaisColaboradores() {
         unidade,
       })
       toast({
-        title: 'SENHA ATUALIZADA COM SUCESSO',
-        description: `NOVA SENHA DEFINIDA PARA ${selectedCollab.name.toUpperCase()}.`,
+        title: 'SENHA DEFINIDA COM SUCESSO',
+        description: (
+          res?.message || `NOVA SENHA DEFINIDA PARA ${selectedCollab.name}`
+        ).toUpperCase(),
       })
       setCredNewPassword('')
       loadData(search)
     } catch (err: any) {
+      const errDescription = (err?.message || 'FALHA AO ATUALIZAR SENHA.').toUpperCase()
       toast({
         title: 'ERRO AO DEFINIR SENHA',
-        description: err?.message || 'FALHA AO ATUALIZAR SENHA.',
+        description: errDescription,
         variant: 'destructive',
       })
     } finally {
