@@ -78,6 +78,10 @@ export default function AnaliseCredito() {
     canRelease: false,
     isAdmin: false,
     isFinanceRole: false,
+    isSellerRole: false,
+    canViewBillingConditions: false,
+    canManageBillingConditions: false,
+    roleTitle: '',
   })
 
   // Modal de Conclusão / Atualização de Análise
@@ -290,6 +294,18 @@ export default function AnaliseCredito() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Atualizar
           </Button>
+
+          <Link to="/condicao-faturamento">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#5B8C51]" />
+              Condições de Faturamento →
+            </Button>
+          </Link>
 
           <Link to="/financeiro">
             <Button
