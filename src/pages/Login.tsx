@@ -14,10 +14,8 @@ import {
   ArrowRight,
   AlertTriangle,
   Mail,
-  MessageSquare,
   ShieldAlert,
   RotateCcw,
-  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,7 +27,6 @@ import {
   resetLoginAttempts,
   MAX_ALLOWED_ATTEMPTS,
   WARNING_ATTEMPT_THRESHOLD,
-  buildPasswordResetWhatsAppUrl,
   findCollaboratorByEmail,
   normalizeEmail,
 } from '@/services/authAttempts'
@@ -61,7 +58,6 @@ export default function Login() {
   const [attemptsState, setAttemptsState] = useState(() => getLoginAttempts(email))
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
   const [resetEmailSent, setResetEmailSent] = useState(false)
-  const [collaboratorWhatsapp, setCollaboratorWhatsapp] = useState<string | null>(null)
   const [collaboratorName, setCollaboratorName] = useState<string | null>(null)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
@@ -108,15 +104,12 @@ export default function Login() {
     if (clean && state.attempts >= WARNING_ATTEMPT_THRESHOLD) {
       findCollaboratorByEmail(clean).then((collab) => {
         if (collab) {
-          setCollaboratorWhatsapp(collab.whatsapp || collab.phone || null)
           setCollaboratorName(collab.name || null)
         } else {
-          setCollaboratorWhatsapp(null)
           setCollaboratorName(null)
         }
       })
     } else {
-      setCollaboratorWhatsapp(null)
       setCollaboratorName(null)
     }
   }, [email])
@@ -166,9 +159,9 @@ export default function Login() {
     // Se a conta estiver bloqueada na tela por excesso de tentativas, barra a tentativa
     if (mode === 'login' && attemptsState.isLocked) {
       toast({
-        title: 'Limite de tentativas atingido',
+        title: 'LIMITE DE TENTATIVAS ATINGIDO',
         description:
-          'Esta conta atingiu 5 erros consecutivos de senha. Solicite a recuperação por e-mail ou WhatsApp.',
+          'ESTA CONTA ATINGIU 5 ERROS CONSECUTIVOS DE SENHA. SOLICITE A RECUPERAÇÃO POR E-MAIL.',
         variant: 'destructive',
       })
       return
@@ -244,10 +237,9 @@ export default function Login() {
         const updated = recordFailedLoginAttempt(cleanEmail)
         setAttemptsState(updated)
 
-        // Busca dados adicionais do colaborador para suporte via WhatsApp se necessário
+        // Busca dados adicionais do colaborador
         findCollaboratorByEmail(cleanEmail).then((collab) => {
           if (collab) {
-            setCollaboratorWhatsapp(collab.whatsapp || collab.phone || null)
             setCollaboratorName(collab.name || null)
           }
         })
@@ -260,12 +252,11 @@ export default function Login() {
         if (updated.isLocked) {
           setErrors({
             general:
-              'Você errou a senha 5 vezes. Por segurança, é obrigatório solicitar a recuperação da senha abaixo.',
+              'VOCÊ ERROU A SENHA 5 VEZES. POR SEGURANÇA, É OBRIGATÓRIO SOLICITAR A RECUPERAÇÃO DA SENHA ABAIXO.',
           })
           toast({
-            title: 'Tentativas esgotadas',
-            description:
-              'Limite de 5 tentativas atingido. Escolha receber por E-mail ou WhatsApp para redefinir.',
+            title: 'TENTATIVAS ESGOTADAS',
+            description: 'LIMITE DE 5 TENTATIVAS ATINGIDO. SOLICITE A REDEFINIÇÃO POR E-MAIL.',
             variant: 'destructive',
           })
         } else if (updated.attempts === 3) {
@@ -353,7 +344,7 @@ export default function Login() {
         toast({
           title: 'ERRO AO ENVIAR E-MAIL',
           description:
-            'NÃO FOI POSSÍVEL ENVIAR O E-MAIL DE REDEFINIÇÃO. CASO NECESSÁRIO, USE O CANAL WHATSAPP OU PROCURE O ADMINISTRADOR.',
+            'NÃO FOI POSSÍVEL ENVIAR O E-MAIL DE REDEFINIÇÃO. PROCURE O ADMINISTRADOR DO SISTEMA.',
           variant: 'destructive',
         })
       } else {
@@ -372,43 +363,6 @@ export default function Login() {
       })
     } finally {
       setSendingResetEmail(false)
-    }
-  }
-
-  // Envio / Abertura de recuperação via WhatsApp
-  const handleRecoverViaWhatsApp = () => {
-    const cleanEmail = normalizeEmail(email)
-    if (!cleanEmail) {
-      toast({
-        title: 'Informe seu e-mail',
-        description: 'Digite seu e-mail para identificação no suporte.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    const { url, phoneFormatted } = buildPasswordResetWhatsAppUrl({
-      phoneOrWa: collaboratorWhatsapp || undefined,
-      name: collaboratorName || undefined,
-      email: cleanEmail,
-      source: 'login_blocked',
-    })
-
-    if (!collaboratorWhatsapp) {
-      toast({
-        title: 'WhatsApp não vinculado',
-        description:
-          'Seu número direto não foi localizado no cadastro. O WhatsApp abrirá para você enviar ao suporte ou administrador.',
-      })
-    } else {
-      toast({
-        title: 'Abrindo WhatsApp...',
-        description: `Conversa iniciada para o número ${phoneFormatted}.`,
-      })
-    }
-
-    if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer')
     }
   }
 
@@ -534,81 +488,53 @@ export default function Login() {
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div>
-                <h4 className="font-bold text-sm text-[#C76A5A]">
-                  Recuperação de Senha Obrigatória
+                <h4 className="font-bold text-sm text-[#C76A5A] uppercase">
+                  RECUPERAÇÃO DE SENHA OBRIGATÓRIA
                 </h4>
-                <p className="text-[11px] text-[#6E7A68] mt-0.5 leading-relaxed">
-                  Limite de <strong>5 tentativas consecutivas</strong> atingido para o e-mail{' '}
+                <p className="text-[11px] text-[#6E7A68] mt-0.5 leading-relaxed uppercase">
+                  LIMITE DE <strong>5 TENTATIVAS CONSECUTIVAS</strong> ATINGIDO PARA O E-MAIL{' '}
                   <span className="font-mono font-semibold text-[#22301E]">
                     {normalizeEmail(email)}
                   </span>
-                  . Por segurança, escolha o canal para redefinir sua senha:
+                  . POR SEGURANÇA, SOLICITE A REDEFINIÇÃO DA SUA SENHA POR E-MAIL:
                 </p>
               </div>
             </div>
 
             {resetEmailSent && (
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-2">
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-2 uppercase font-bold">
                 <Mail className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>E-mail de redefinição enviado! Verifique sua caixa de entrada e spam.</span>
+                <span>E-MAIL DE REDEFINIÇÃO ENVIADO! VERIFIQUE SUA CAIXA DE ENTRADA E SPAM.</span>
               </div>
             )}
 
-            {/* ESCOLHA DO CANAL DE REENVIO DE SENHA */}
+            {/* REENVIO DE SENHA POR E-MAIL */}
             <div className="pt-1 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556350]">
-                Escolha o canal de reenvio:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {/* Opção 1: E-mail */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={sendingResetEmail}
-                  onClick={handleRecoverViaEmail}
-                  className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2 shadow-2xs"
-                >
-                  <Mail className="h-4 w-4 text-[#5B8C51]" />
-                  <span>{sendingResetEmail ? 'Enviando...' : 'Por E-mail'}</span>
-                </Button>
-
-                {/* Opção 2: WhatsApp */}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleRecoverViaWhatsApp}
-                  className="h-10 rounded-xl border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-900 flex items-center justify-center gap-2 shadow-2xs"
-                >
-                  <MessageSquare className="h-4 w-4 text-emerald-600" />
-                  <span>Por WhatsApp</span>
-                  <ExternalLink className="h-3 w-3 opacity-60" />
-                </Button>
-              </div>
-
-              {collaboratorWhatsapp ? (
-                <p className="text-[10px] text-[#6E7A68]">
-                  WhatsApp vinculado: <span className="font-mono">{collaboratorWhatsapp}</span>
-                </p>
-              ) : (
-                <p className="text-[10px] text-[#6E7A68]">
-                  O link de WhatsApp abrirá com mensagem pré-configurada para envio ao suporte.
-                </p>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={sendingResetEmail}
+                onClick={handleRecoverViaEmail}
+                className="w-full h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold uppercase text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2 shadow-2xs"
+              >
+                <Mail className="h-4 w-4 text-[#5B8C51]" />
+                <span>{sendingResetEmail ? 'ENVIANDO...' : 'ENVIAR REDEFINIÇÃO POR E-MAIL'}</span>
+              </Button>
 
               <div className="pt-2 border-t border-[#F5C2BC]/50 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={handleManualResetAttempts}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#6E7A68] hover:text-[#22301E] underline"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#6E7A68] hover:text-[#22301E] underline uppercase font-bold"
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
-                  Lembrei minha senha, tentar de novo
+                  LEMBREI MINHA SENHA, TENTAR DE NOVO
                 </button>
                 <Link
                   to="/forgot-password"
-                  className="text-[11px] font-semibold text-[#5B8C51] hover:underline"
+                  className="text-[11px] font-bold text-[#5B8C51] hover:underline uppercase"
                 >
-                  Página de recuperação
+                  PÁGINA DE RECUPERAÇÃO
                 </Link>
               </div>
             </div>

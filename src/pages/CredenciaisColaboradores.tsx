@@ -87,6 +87,41 @@ export default function CredenciaisColaboradores() {
   // Usuário tem permissão para gerenciar senhas se for Admin, Financeiro/Faturamento ou Delegado
   const canManagePasswords = isAdmin || canReleaseSystem || currentUserDelegated
 
+  // Identifica se um determinado colaborador possui perfil/cargo de Administrador
+  const isCollaboratorAdmin = (collab: CollaboratorModel | null | undefined): boolean => {
+    if (!collab) return false
+    const emailStr = (collab.email || '').trim().toLowerCase()
+    const roleStr = (collab.role || '').trim().toLowerCase()
+    const deptStr = (collab.expand?.department?.name || '').trim().toLowerCase()
+
+    if (
+      emailStr === 'marcostraca@icloud.com' ||
+      emailStr === 'marcos@mrtbusmar.com.br' ||
+      emailStr.includes('admin') ||
+      roleStr.includes('admin') ||
+      roleStr.includes('diretor') ||
+      deptStr.includes('admin') ||
+      deptStr.includes('diretoria')
+    ) {
+      return true
+    }
+
+    // Se o colaborador está vinculado a uma conta com email de admin
+    const authInfo = authStatusMap[collab.id]
+    if (authInfo?.email) {
+      const uEmail = authInfo.email.trim().toLowerCase()
+      if (
+        uEmail === 'marcostraca@icloud.com' ||
+        uEmail === 'marcos@mrtbusmar.com.br' ||
+        uEmail.includes('admin')
+      ) {
+        return true
+      }
+    }
+
+    return false
+  }
+
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [authStatusMap, setAuthStatusMap] = useState<Record<string, CollaboratorAuthInfo>>({})
   const [loading, setLoading] = useState(true)
@@ -450,6 +485,14 @@ export default function CredenciaisColaboradores() {
 
   // Modais de Bloqueio/Desbloqueio
   const openBlockModal = async (collab: CollaboratorModel, action: 'block' | 'unblock') => {
+    if (isCollaboratorAdmin(collab)) {
+      toast({
+        title: 'AÇÃO NÃO PERMITIDA',
+        description: 'USUÁRIOS ADMINISTRADORES NÃO PODEM SER BLOQUEADOS NO SISTEMA.',
+        variant: 'destructive',
+      })
+      return
+    }
     setCollaboratorToBlock(collab)
     setBlockActionType(action)
     setBlockReason('')
@@ -677,18 +720,24 @@ export default function CredenciaisColaboradores() {
                       )}
 
                       {/* Badge da Unidade do Usuário */}
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 ${
-                          (authInfo?.unidade || 'MATRIZ') === 'MATRIZ'
-                            ? 'bg-[#2D5A27] text-white'
-                            : 'bg-[#B45309] text-white'
-                        }`}
-                      >
-                        UNIDADE: {authInfo?.unidade || 'MATRIZ'}
-                      </span>
+                      {isCollaboratorAdmin(collab) ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 bg-[#2D5A27] text-white">
+                          UNIDADE: AMBAS (ADMINISTRADOR)
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 ${
+                            (authInfo?.unidade || 'MATRIZ') === 'MATRIZ'
+                              ? 'bg-[#2D5A27] text-white'
+                              : 'bg-[#B45309] text-white'
+                          }`}
+                        >
+                          UNIDADE: {authInfo?.unidade || 'MATRIZ'}
+                        </span>
+                      )}
 
-                      {/* Badge de Delegação de Senhas */}
-                      {collab.can_reset_password && (
+                      {/* Badge de Delegação de Senhas (não se aplica a quem é administrador) */}
+                      {!isCollaboratorAdmin(collab) && collab.can_reset_password && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 bg-purple-100 text-purple-900 border border-purple-300">
                           <UserCog className="h-3 w-3 text-purple-700" />
                           PODE REDEFINIR SENHAS
@@ -725,7 +774,7 @@ export default function CredenciaisColaboradores() {
 
                 {/* Botões de Ação do Card */}
                 <div className="pt-4 mt-3 border-t border-[#EDF4E9] flex items-center justify-between gap-2">
-                  {(isAdmin || canReleaseSystem) && (
+                  {!isCollaboratorAdmin(collab) && (isAdmin || canReleaseSystem) && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -793,51 +842,68 @@ export default function CredenciaisColaboradores() {
           {selectedCollab && (
             <div className="space-y-4 py-2">
               {/* Status de Acesso e Permissão */}
-              <div className="p-3 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
-                    STATUS DE ACESSO ATUAL:
+              {isCollaboratorAdmin(selectedCollab) ? (
+                <div className="p-3 rounded-2xl bg-[#EDF4E9] border border-[#BCD4B4] flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-bold text-[#3F6B37] uppercase block">
+                      PERFIL ADMINISTRATIVO:
+                    </span>
+                    <strong className="text-xs uppercase font-bold text-[#2D5A27] flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-[#3F6B37]" />
+                      ADMINISTRADOR — ACESSO TOTAL PERMANENTE (NÃO BLOQUEÁVEL)
+                    </strong>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-xl bg-[#2D5A27] text-white text-[10.5px] font-bold uppercase shadow-2xs">
+                    ACESSO IRRESTRITO
                   </span>
-                  <strong
-                    className={`text-xs uppercase font-bold ${
-                      selectedCollab.is_blocked ? 'text-red-600' : 'text-emerald-700'
-                    }`}
-                  >
-                    {selectedCollab.is_blocked ? 'BLOQUEADO' : 'LIBERADO (ACESSO ATIVO)'}
-                  </strong>
                 </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                      STATUS DE ACESSO ATUAL:
+                    </span>
+                    <strong
+                      className={`text-xs uppercase font-bold ${
+                        selectedCollab.is_blocked ? 'text-red-600' : 'text-emerald-700'
+                      }`}
+                    >
+                      {selectedCollab.is_blocked ? 'BLOQUEADO' : 'LIBERADO (ACESSO ATIVO)'}
+                    </strong>
+                  </div>
 
-                {(isAdmin || canReleaseSystem) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setModalOpen(false)
-                      openBlockModal(
-                        selectedCollab,
-                        selectedCollab.is_blocked ? 'unblock' : 'block',
-                      )
-                    }}
-                    className={`h-8 px-3 rounded-xl text-xs font-bold uppercase shadow-xs ${
-                      selectedCollab.is_blocked
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        : 'bg-red-600 hover:bg-red-700 text-white'
-                    }`}
-                  >
-                    {selectedCollab.is_blocked ? (
-                      <>
-                        <UserCheck2 className="h-3.5 w-3.5 mr-1" />
-                        FAZER LIBERAÇÃO DO SISTEMA
-                      </>
-                    ) : (
-                      <>
-                        <UserX className="h-3.5 w-3.5 mr-1" />
-                        BLOQUEAR ACESSO
-                      </>
-                    )}
-                  </Button>
-                )}
-              </div>
+                  {(isAdmin || canReleaseSystem) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setModalOpen(false)
+                        openBlockModal(
+                          selectedCollab,
+                          selectedCollab.is_blocked ? 'unblock' : 'block',
+                        )
+                      }}
+                      className={`h-8 px-3 rounded-xl text-xs font-bold uppercase shadow-xs ${
+                        selectedCollab.is_blocked
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          : 'bg-red-600 hover:bg-red-700 text-white'
+                      }`}
+                    >
+                      {selectedCollab.is_blocked ? (
+                        <>
+                          <UserCheck2 className="h-3.5 w-3.5 mr-1" />
+                          FAZER LIBERAÇÃO DO SISTEMA
+                        </>
+                      ) : (
+                        <>
+                          <UserX className="h-3.5 w-3.5 mr-1" />
+                          BLOQUEAR ACESSO
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              )}
 
               {/* Banner de Permissão */}
               {!isAdmin && !canManagePasswords && (
@@ -851,8 +917,8 @@ export default function CredenciaisColaboradores() {
                 </div>
               )}
 
-              {/* TOGGLE EXCLUSIVO DO ADMINISTRADOR: DELEGAÇÃO DE REDEFINIÇÃO DE SENHAS */}
-              {isAdmin && (
+              {/* TOGGLE EXCLUSIVO DO ADMINISTRADOR: DELEGAÇÃO DE REDEFINIÇÃO DE SENHAS (apenas para não-administradores) */}
+              {isAdmin && !isCollaboratorAdmin(selectedCollab) && (
                 <div className="p-4 rounded-2xl bg-[#F4F9F2] border border-[#BCD4B4] space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <div className="space-y-0.5">
@@ -890,62 +956,79 @@ export default function CredenciaisColaboradores() {
                 </div>
               )}
 
-              {/* CAMPO UNIDADE OPERACIONAL (MATRIZ / FILIAL) */}
-              <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor="credUnidadeSelect"
-                    className="text-xs font-bold text-[#22301E] uppercase"
-                  >
-                    UNIDADE OPERACIONAL (PRODUÇÃO)
-                  </Label>
-                  {isAdmin && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={savingUnidade || !email}
-                      onClick={handleSaveUnidade}
-                      className="h-7 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-bold uppercase"
+              {/* CAMPO UNIDADE OPERACIONAL (MATRIZ / FILIAL / AMBAS ADMINISTRADOR) */}
+              {isCollaboratorAdmin(selectedCollab) ? (
+                <div className="p-4 rounded-2xl bg-[#F4F9F2] border border-[#BCD4B4] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-bold text-[#22301E] uppercase">
+                      UNIDADE OPERACIONAL (PRODUÇÃO)
+                    </Label>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#2D5A27] text-white text-[10.5px] font-bold uppercase">
+                      AMBAS (ADMINISTRADOR)
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-[#3F6B37] font-semibold uppercase leading-relaxed">
+                    COMO ADMINISTRADOR, ESTE USUÁRIO TEM ACESSO TOTAL E VÊ AMBAS AS UNIDADES (MATRIZ
+                    E FILIAIS) NA PRODUÇÃO.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <Label
+                      htmlFor="credUnidadeSelect"
+                      className="text-xs font-bold text-[#22301E] uppercase"
                     >
-                      {savingUnidade ? 'GRAVANDO...' : 'SALVAR UNIDADE'}
-                    </Button>
-                  )}
+                      UNIDADE OPERACIONAL (PRODUÇÃO)
+                    </Label>
+                    {isAdmin && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingUnidade || !email}
+                        onClick={handleSaveUnidade}
+                        className="h-7 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[11px] font-bold uppercase"
+                      >
+                        {savingUnidade ? 'GRAVANDO...' : 'SALVAR UNIDADE'}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
+                      <input
+                        type="radio"
+                        name="collabUnidade"
+                        value="MATRIZ"
+                        disabled={!isAdmin}
+                        checked={unidade === 'MATRIZ'}
+                        onChange={() => setUnidade('MATRIZ')}
+                        className="h-4 w-4 text-[#2D5A27] focus:ring-[#2D5A27]"
+                      />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2D5A27] text-white text-[10.5px]">
+                        MATRIZ (VÊ TUDO)
+                      </span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
+                      <input
+                        type="radio"
+                        name="collabUnidade"
+                        value="FILIAL"
+                        disabled={!isAdmin}
+                        checked={unidade === 'FILIAL'}
+                        onChange={() => setUnidade('FILIAL')}
+                        className="h-4 w-4 text-[#B45309] focus:ring-[#B45309]"
+                      />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#B45309] text-white text-[10.5px]">
+                        FILIAL (SOMENTE FILIAL)
+                      </span>
+                    </label>
+                  </div>
+                  <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                    DEFINE A VISIBILIDADE DO USUÁRIO NO MÓDULO PRODUÇÃO &gt; DISTRIBUIÇÃO.
+                    {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE ALTERAR A UNIDADE)'}
+                  </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
-                    <input
-                      type="radio"
-                      name="collabUnidade"
-                      value="MATRIZ"
-                      disabled={!isAdmin}
-                      checked={unidade === 'MATRIZ'}
-                      onChange={() => setUnidade('MATRIZ')}
-                      className="h-4 w-4 text-[#2D5A27] focus:ring-[#2D5A27]"
-                    />
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#2D5A27] text-white text-[10.5px]">
-                      MATRIZ (VÊ TUDO)
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
-                    <input
-                      type="radio"
-                      name="collabUnidade"
-                      value="FILIAL"
-                      disabled={!isAdmin}
-                      checked={unidade === 'FILIAL'}
-                      onChange={() => setUnidade('FILIAL')}
-                      className="h-4 w-4 text-[#B45309] focus:ring-[#B45309]"
-                    />
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#B45309] text-white text-[10.5px]">
-                      FILIAL (SOMENTE FILIAL)
-                    </span>
-                  </label>
-                </div>
-                <p className="text-[10.5px] text-[#6E7A68] uppercase">
-                  DEFINE A VISIBILIDADE DO USUÁRIO NO MÓDULO PRODUÇÃO &gt; DISTRIBUIÇÃO.
-                  {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE ALTERAR A UNIDADE)'}
-                </p>
-              </div>
+              )}
 
               {/* VINCULAÇÃO DE E-MAIL */}
               <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-2.5">
