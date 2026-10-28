@@ -706,6 +706,55 @@ export interface ClientFinanceOverview {
   totalReceivableAmount: number
 }
 
+export interface ClientCreditBalanceSummary {
+  creditLimit: number
+  hasLimit: boolean
+  openTitlesTotal: number
+  availableBalance: number
+  isOverLimit: boolean
+}
+
+/**
+ * Calcula LIMITE e SALDO DISPONÍVEL do cliente.
+ * Saldo = Limite de crédito - soma de todos os títulos em aberto (vencidos + a vencer não pagos).
+ */
+export async function getClientCreditBalance(
+  clientId: string,
+  clientCreditLimit?: number,
+): Promise<ClientCreditBalanceSummary> {
+  if (!clientId) {
+    return {
+      creditLimit: 0,
+      hasLimit: false,
+      openTitlesTotal: 0,
+      availableBalance: 0,
+      isOverLimit: false,
+    }
+  }
+
+  let limit = typeof clientCreditLimit === 'number' ? clientCreditLimit : 0
+  if (limit <= 0) {
+    try {
+      const c = await pb.collection('clients').getOne<ClientModel>(clientId)
+      limit = Number(c.credit_limit || c.approved_credit || 0)
+    } catch {
+      limit = 0
+    }
+  }
+
+  const overview = await getClientFinanceOverview(clientId)
+  const openTitlesTotal = (overview.openTotal || 0) + (overview.overdueTotal || 0)
+  const availableBalance = limit > 0 ? limit - openTitlesTotal : 0
+
+  return {
+    creditLimit: limit,
+    hasLimit: limit > 0,
+    openTitlesTotal,
+    availableBalance,
+    isOverLimit: limit > 0 && availableBalance < 0,
+  }
+}
+
 /**
  * Retorna visão financeira consolidada de um cliente (títulos vencidos, a vencer e pagos).
  */
