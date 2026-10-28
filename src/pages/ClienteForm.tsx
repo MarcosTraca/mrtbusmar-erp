@@ -37,6 +37,7 @@ import {
   History,
   AlertCircle,
   Layers,
+  ArrowRightLeft,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -3789,9 +3790,114 @@ export default function ClienteForm() {
         </TabsContent>
 
         {/* ABA: HISTÓRICO */}
-        <TabsContent value="historico" className="mt-0 focus-visible:outline-none">
+        <TabsContent value="historico" className="mt-0 focus-visible:outline-none space-y-6">
+          {/* SEÇÃO 1: HISTÓRICO DE MIGRAÇÃO / TRANSFERÊNCIA DE CARTEIRA (VENDEDOR RESPONSÁVEL) */}
           <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3">
-            <div className="flex items-center justify-between pb-2">
+            <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                <ArrowRightLeft className="h-4 w-4 text-[#D97706]" />
+                HISTÓRICO DE MIGRAÇÃO & TRANSFERÊNCIA DE CARTEIRA COMERCIAL
+              </span>
+              {clientRecord?.client_origin === 'migrado' && (
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] uppercase">
+                  CLIENTE MIGRADO
+                </span>
+              )}
+            </div>
+
+            {(() => {
+              let migHistoryList: Array<{
+                date: string
+                previous_seller_id?: string
+                previous_seller_name?: string
+                new_seller_id?: string
+                new_seller_name?: string
+                migrated_by?: string
+                reason?: string
+              }> = []
+
+              if (clientRecord?.previous_sellers_history) {
+                if (Array.isArray(clientRecord.previous_sellers_history)) {
+                  migHistoryList = clientRecord.previous_sellers_history
+                } else if (typeof clientRecord.previous_sellers_history === 'string') {
+                  try {
+                    migHistoryList = JSON.parse(clientRecord.previous_sellers_history)
+                  } catch {
+                    migHistoryList = []
+                  }
+                }
+              }
+
+              if (!migHistoryList || migHistoryList.length === 0) {
+                return (
+                  <div className="py-6 px-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] uppercase">
+                    NENHUMA MIGRAÇÃO DE CARTEIRA REGISTRADA PARA ESTE CLIENTE. CARTEIRA ORIGINAL{' '}
+                    <strong className="text-[#22301E]">{responsibleName || 'COMERCIAL'}</strong>.
+                  </div>
+                )
+              }
+
+              return (
+                <div className="space-y-2">
+                  {migHistoryList.map((m, idx) => {
+                    const migDate = m.date
+                      ? (() => {
+                          try {
+                            const d = new Date(m.date)
+                            return isNaN(d.getTime())
+                              ? m.date
+                              : `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                          } catch {
+                            return m.date
+                          }
+                        })()
+                      : '—'
+
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border shrink-0 uppercase bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]">
+                            <ArrowRightLeft className="h-3.5 w-3.5 text-[#D97706]" />
+                            MIGRAÇÃO DE VENDEDOR
+                          </span>
+                          <div className="flex flex-col space-y-0.5">
+                            <span className="font-semibold text-[#22301E] uppercase">
+                              DE:{' '}
+                              <strong className="text-[#6E7A68]">
+                                {(m.previous_seller_name || 'NÃO ATRIBUÍDO').toUpperCase()}
+                              </strong>{' '}
+                              → PARA:{' '}
+                              <strong className="text-[#3F6B37]">
+                                {(m.new_seller_name || 'NOVO VENDEDOR').toUpperCase()}
+                              </strong>
+                            </span>
+                            <span className="text-[11px] text-[#6E7A68] uppercase">
+                              MIGRADO POR:{' '}
+                              <strong className="text-[#22301E]">
+                                {(m.migrated_by || 'ADMINISTRADOR').toUpperCase()}
+                              </strong>
+                              {m.reason ? ` • MOTIVO: ${m.reason.toUpperCase()}` : ''}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#FDE68A]">
+                          {migDate}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+          </div>
+
+          {/* SEÇÃO 2: REGISTRO DE LIBERAÇÃO E CONDIÇÕES DE FATURAMENTO */}
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
               <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
                 <History className="h-4 w-4 text-[#5B8C51]" />
                 REGISTRO COMPLETO DE LIBERAÇÃO E CONDIÇÕES DE FATURAMENTO

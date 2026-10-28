@@ -77,6 +77,9 @@ import {
   updateCollaborator,
   deleteCollaborator,
   migrateClientSeller,
+  filterMigrationEligibleTargets,
+  checkClientMigrationPermission,
+  MIGRATION_PERMISSION_DENIED_MESSAGE,
   type CollaboratorModel,
   type WeekScheduleByDay,
   type DayScheduleConfig,
@@ -201,6 +204,18 @@ export default function Vendedores() {
     checkBillingPermission(user).then((res) => {
       setIsFinance(res.isAdmin || res.isFinanceRole)
     })
+  }, [user])
+
+  // Permissão estrita de migração de clientes (apenas COMERCIAL e ADMINISTRATIVO/ADMINISTRADOR)
+  const [canMigrateClients, setCanMigrateClients] = useState<boolean>(false)
+  useEffect(() => {
+    checkClientMigrationPermission(user)
+      .then((res) => {
+        setCanMigrateClients(res.canMigrate)
+      })
+      .catch(() => {
+        setCanMigrateClients(false)
+      })
   }, [user])
 
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
@@ -706,6 +721,14 @@ export default function Vendedores() {
   // Abertura e Execução da Migração de Clientes na Aba Comissão
   const handleOpenMigrateClientsModal = async () => {
     if (!editingCollaborator) return
+    if (!canMigrateClients) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: MIGRATION_PERMISSION_DENIED_MESSAGE,
+        variant: 'destructive',
+      })
+      return
+    }
     setMigrationTargetSellerId('')
     setMigrationReason('')
     setMigrationSelectionMode('all')
@@ -2933,9 +2956,18 @@ export default function Vendedores() {
                     <Button
                       type="button"
                       size="sm"
+                      disabled={!canMigrateClients}
                       onClick={handleOpenMigrateClientsModal}
-                      className="h-9 px-3 rounded-xl bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border border-[#DCE8D6] text-xs font-bold flex items-center gap-1.5 uppercase shadow-2xs"
-                      title="MIGRAR CLIENTES DESTE VENDEDOR PARA OUTRO VENDEDOR"
+                      className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 uppercase shadow-2xs ${
+                        canMigrateClients
+                          ? 'bg-[#EDF4E9] hover:bg-[#DCE8D6] text-[#2D5A27] border-[#DCE8D6]'
+                          : 'opacity-50 cursor-not-allowed bg-gray-100 text-gray-500 border-gray-200'
+                      }`}
+                      title={
+                        canMigrateClients
+                          ? 'MIGRAR CLIENTES DESTE VENDEDOR PARA OUTRO VENDEDOR'
+                          : MIGRATION_PERMISSION_DENIED_MESSAGE
+                      }
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5 text-[#3F6B37]" />
                       <span>MIGRAR CLIENTES PARA VENDEDOR</span>
@@ -5598,7 +5630,7 @@ export default function Vendedores() {
                   <SelectValue placeholder="SELECIONE O NOVO VENDEDOR..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {collaborators
+                  {filterMigrationEligibleTargets(collaborators)
                     .filter((c) => c.id !== editingCollaborator?.id)
                     .map((s) => (
                       <SelectItem key={s.id} value={s.id} className="text-xs uppercase font-medium">

@@ -174,3 +174,9 @@ export const deleteCollaborator = deleteSeller
 
 // Reexporta função canônica de migração de cliente
 export { migrateClientSeller } from './clients'
+export {
+  canReceiveClientMigration,
+  filterMigrationEligibleTargets,
+  checkClientMigrationPermission,
+  MIGRATION_PERMISSION_DENIED_MESSAGE,
+} from './clientMigrationPermissions'

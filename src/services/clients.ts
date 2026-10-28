@@ -313,24 +313,51 @@ export async function migrateClientSeller(
     current.expand?.seller?.name || current.responsible_name || current.original_seller_name || ''
   const prevSellerId = current.seller || ''
 
+  const nowIso = new Date().toISOString()
+  const cleanReason = (reason || 'MIGRAÇÃO DE CARTEIRA COMERCIAL').trim().toUpperCase()
+
   history.push({
-    date: new Date().toISOString(),
+    date: nowIso,
     previous_seller_id: prevSellerId,
-    previous_seller_name: prevSellerName,
+    previous_seller_name: prevSellerName ? prevSellerName.toUpperCase() : 'SEM VENDEDOR ATRIBUÍDO',
     new_seller_id: newSellerId,
-    new_seller_name: newSellerName,
-    migrated_by: migratedByName,
-    reason: reason || 'Migração de carteira comercial',
+    new_seller_name: newSellerName.toUpperCase(),
+    migrated_by: migratedByName.toUpperCase(),
+    reason: cleanReason,
   })
 
-  return await updateClient(clientId, {
+  const updated = await updateClient(clientId, {
     seller: newSellerId,
-    responsible_name: newSellerName,
+    responsible_name: newSellerName.toUpperCase(),
     client_origin: 'migrado',
-    migrated_at: new Date().toISOString(),
-    original_seller_name: current.original_seller_name || prevSellerName,
+    migrated_at: nowIso,
+    original_seller_name: (current.original_seller_name || prevSellerName || '').toUpperCase(),
     previous_sellers_history: history,
   })
+
+  // Registra nota no histórico de anotações internas do cliente para auditoria e visibilidade total
+  try {
+    const formattedDate = new Date().toLocaleDateString('pt-BR')
+    const formattedTime = new Date().toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    const noteText = `[MIGRAÇÃO DE CARTEIRA - ${formattedDate} ${formattedTime}]
+DE: ${(prevSellerName || 'NÃO ATRIBUÍDO').toUpperCase()}
+PARA: ${newSellerName.toUpperCase()}
+RESPONSÁVEL PELA MIGRAÇÃO: ${migratedByName.toUpperCase()}
+MOTIVO: ${cleanReason}`.toUpperCase()
+
+    await pb.collection('client_notes').create({
+      client: clientId,
+      content: noteText,
+      author_name: migratedByName.toUpperCase(),
+    })
+  } catch (noteErr) {
+    console.warn('Aviso: não foi possível criar client_note para a migração:', noteErr)
+  }
+
+  return updated
 }
 
 export function getClientAttachmentUrl(client: ClientModel, fileName: string): string {

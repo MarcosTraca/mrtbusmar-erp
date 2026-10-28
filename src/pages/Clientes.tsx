@@ -14,7 +14,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getClients, type ClientModel, migrateClientSeller } from '@/services/clients'
-import { getSellers, type SellerModel } from '@/services/sellers'
+import {
+  getSellers,
+  type SellerModel,
+  filterMigrationEligibleTargets,
+  checkClientMigrationPermission,
+  MIGRATION_PERMISSION_DENIED_MESSAGE,
+} from '@/services/sellers'
 import { getFinanceEntries } from '@/services/finance'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -58,6 +64,23 @@ export default function Clientes() {
   const { user } = useAuth()
   const { toast } = useToast()
   const { canAdd, canUpdate, isAdmin } = useModulePermission('clientes')
+
+  // Permissão estrita de migração (apenas COMERCIAL e ADMINISTRATIVO/ADMINISTRADOR)
+  const [canMigrateClients, setCanMigrateClients] = useState<boolean>(false)
+  const [checkingMigrationPerm, setCheckingMigrationPerm] = useState<boolean>(true)
+
+  useEffect(() => {
+    checkClientMigrationPermission(user)
+      .then((res) => {
+        setCanMigrateClients(res.canMigrate)
+      })
+      .catch(() => {
+        setCanMigrateClients(false)
+      })
+      .finally(() => {
+        setCheckingMigrationPerm(false)
+      })
+  }, [user])
 
   const fetchClients = async () => {
     try {
@@ -104,6 +127,14 @@ export default function Clientes() {
 
   const handleOpenMigrationModal = (client: ClientModel, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
+    if (!canMigrateClients) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: MIGRATION_PERMISSION_DENIED_MESSAGE,
+        variant: 'destructive',
+      })
+      return
+    }
     setClientToMigrate(client)
     setSelectedNewSellerId('')
     setMigrationReason('MIGRAÇÃO DE CARTEIRA COMERCIAL')
@@ -337,9 +368,18 @@ export default function Clientes() {
                               type="button"
                               variant="outline"
                               size="sm"
+                              disabled={!canMigrateClients}
                               onClick={(e) => handleOpenMigrationModal(client, e)}
-                              title="Migrar cliente para outro vendedor"
-                              className="h-8 px-2.5 rounded-lg text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#FDE68A] text-[11px] font-bold uppercase flex items-center gap-1"
+                              title={
+                                canMigrateClients
+                                  ? 'MIGRAR CLIENTE PARA OUTRO VENDEDOR'
+                                  : MIGRATION_PERMISSION_DENIED_MESSAGE
+                              }
+                              className={`h-8 px-2.5 rounded-lg text-[11px] font-bold uppercase flex items-center gap-1 ${
+                                canMigrateClients
+                                  ? 'text-[#92400E] bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[#FDE68A]'
+                                  : 'opacity-50 cursor-not-allowed text-gray-500 bg-gray-100 border-gray-200'
+                              }`}
                             >
                               <ArrowRightLeft className="h-3.5 w-3.5 text-[#D97706]" />
                               <span>MIGRAR</span>
@@ -458,8 +498,18 @@ export default function Clientes() {
                           type="button"
                           size="sm"
                           variant="outline"
+                          disabled={!canMigrateClients}
                           onClick={(e) => handleOpenMigrationModal(client, e)}
-                          className="h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg text-[#92400E] bg-white border-[#FDE68A] hover:bg-[#FEF3C7] flex items-center gap-1"
+                          title={
+                            canMigrateClients
+                              ? 'MIGRAR CLIENTE PARA OUTRO VENDEDOR'
+                              : MIGRATION_PERMISSION_DENIED_MESSAGE
+                          }
+                          className={`h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg flex items-center gap-1 ${
+                            canMigrateClients
+                              ? 'text-[#92400E] bg-white border-[#FDE68A] hover:bg-[#FEF3C7]'
+                              : 'opacity-50 cursor-not-allowed text-gray-500 bg-gray-100 border-gray-200'
+                          }`}
                         >
                           <ArrowRightLeft className="h-3 w-3 text-[#D97706]" />
                           MIGRAR CLIENTE
@@ -520,11 +570,15 @@ export default function Clientes() {
                     <SelectValue placeholder="SELECIONE O NOVO VENDEDOR..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[#DCE8D6]">
-                    {sellersList
+                    {filterMigrationEligibleTargets(sellersList)
                       .filter((s) => s.id !== clientToMigrate.seller)
                       .map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="text-xs uppercase">
-                          {s.name} {s.role ? `(${s.role})` : ''}
+                        <SelectItem
+                          key={s.id}
+                          value={s.id}
+                          className="text-xs uppercase font-medium"
+                        >
+                          {s.name.toUpperCase()} {s.role ? `(${s.role.toUpperCase()})` : ''}
                         </SelectItem>
                       ))}
                   </SelectContent>
