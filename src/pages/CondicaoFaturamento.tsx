@@ -17,6 +17,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -46,6 +53,7 @@ export default function CondicaoFaturamento() {
 
   // Campos do formulário
   const [name, setName] = useState('')
+  const [ruleType, setRuleType] = useState('personalizado')
   const [description, setDescription] = useState('')
   const [active, setActive] = useState(true)
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({})
@@ -75,9 +83,18 @@ export default function CondicaoFaturamento() {
     loadData(search)
   }, [search])
 
+  const RULE_TYPE_OPTIONS = [
+    { value: 'a_vista', label: 'À VISTA — AUTOMÁTICO DO SISTEMA' },
+    { value: 'faturamento_liberado', label: 'FATURAMENTO LIBERADO' },
+    { value: 'enviado_analise', label: 'EM ANÁLISE / ENVIADO PARA ANÁLISE' },
+    { value: 'bloqueado', label: 'BLOQUEADO' },
+    { value: 'personalizado', label: 'PERSONALIZADO' },
+  ]
+
   const openCreateModal = () => {
     setEditingCondition(null)
     setName('')
+    setRuleType('personalizado')
     setDescription('')
     setActive(true)
     setFormErrors({})
@@ -87,6 +104,7 @@ export default function CondicaoFaturamento() {
   const openEditModal = (cond: BillingConditionModel) => {
     setEditingCondition(cond)
     setName(cond.name || '')
+    setRuleType(cond.rule_type || 'personalizado')
     setDescription(cond.description || '')
     setActive(cond.active !== undefined ? cond.active : true)
     setFormErrors({})
@@ -111,7 +129,7 @@ export default function CondicaoFaturamento() {
       name: name.trim().toUpperCase(),
       description: description.trim().toUpperCase(),
       active,
-      rule_type: editingCondition?.rule_type || 'personalizado',
+      rule_type: ruleType || editingCondition?.rule_type || 'personalizado',
     }
 
     try {
@@ -385,6 +403,39 @@ export default function CondicaoFaturamento() {
               {formErrors.name && (
                 <p className="text-[11px] text-red-600 font-bold uppercase">{formErrors.name}</p>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-[#22301E] uppercase">
+                TIPO DE REGRA / CONDUTA NO SISTEMA *
+              </Label>
+              <Select
+                value={ruleType}
+                onValueChange={(val) => {
+                  setRuleType(val)
+                  // Se o nome estiver em branco ou for um dos padrões, sugere o nome canônico
+                  if (
+                    !name ||
+                    ['À VISTA', 'FATURAMENTO LIBERADO', 'EM ANÁLISE', 'BLOQUEADO'].includes(name)
+                  ) {
+                    if (val === 'a_vista') setName('À VISTA — AUTOMÁTICO DO SISTEMA')
+                    if (val === 'faturamento_liberado') setName('FATURAMENTO LIBERADO')
+                    if (val === 'enviado_analise') setName('EM ANÁLISE')
+                    if (val === 'bloqueado') setName('BLOQUEADO')
+                  }
+                }}
+              >
+                <SelectTrigger className="h-10 text-xs uppercase bg-white border-[#DCE8D6]">
+                  <SelectValue placeholder="SELECIONE O TIPO DE REGRA..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                  {RULE_TYPE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs uppercase">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">

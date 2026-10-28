@@ -30,6 +30,8 @@ export const CANONICAL_BILLING_CONDITIONS = {
   BLOQUEADO: 'BLOQUEADO',
 } as const
 
+export { getClientCreditBalance, type ClientCreditBalanceSummary } from './finance'
+
 export async function getBillingConditions(search?: string): Promise<BillingConditionModel[]> {
   const options: { sort: string; filter?: string } = {
     sort: 'name',
