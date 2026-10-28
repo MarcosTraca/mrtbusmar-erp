@@ -85,7 +85,13 @@ import {
   requestCreditAnalysis,
   type CreditAnalysisHistoryModel,
 } from '@/services/creditAnalysis'
-import { formatCurrencyBRL, formatDate2Digits, formatDateTime2Digits } from '@/lib/formatters'
+import {
+  formatCurrencyBRL,
+  formatCurrencyValue,
+  parseCurrencyInput,
+  formatDate2Digits,
+  formatDateTime2Digits,
+} from '@/lib/formatters'
 import {
   getPaymentMethods,
   type PaymentMethodModel,
@@ -306,6 +312,8 @@ export default function ClienteForm() {
   // Modal de Confirmação para Ação Financeira (Aprovado / Não Liberado)
   const [actionConfirmOpen, setActionConfirmOpen] = useState<boolean>(false)
   const [pendingActionType, setPendingActionType] = useState<'aprovar' | 'nao_liberar' | null>(null)
+  const [releaseMode, setReleaseMode] = useState<'com_limite' | 'sem_limite'>('sem_limite')
+  const [modalCreditLimitInput, setModalCreditLimitInput] = useState<string>('')
   const [processingAction, setProcessingAction] = useState<boolean>(false)
 
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
@@ -887,14 +895,24 @@ export default function ClienteForm() {
   const handleOpenActionConfirm = (type: 'aprovar' | 'nao_liberar') => {
     if (!permission.canRelease) {
       toast({
-        title: 'Acesso Restrito',
+        title: 'ACESSO RESTRITO',
         description:
-          'A alteração da condição de faturamento é permitida apenas para FINANCEIRO ou ADMINISTRADOR.',
+          'A ALTERAÇÃO DA CONDIÇÃO DE FATURAMENTO É PERMITIDA APENAS PARA FINANCEIRO OU ADMINISTRADOR.',
         variant: 'destructive',
       })
       return
     }
     setPendingActionType(type)
+    if (type === 'aprovar') {
+      const currentLimitVal = Number(creditLimit || approvedCredit || 0)
+      if (currentLimitVal > 0) {
+        setReleaseMode('com_limite')
+        setModalCreditLimitInput(formatCurrencyValue(currentLimitVal))
+      } else {
+        setReleaseMode('sem_limite')
+        setModalCreditLimitInput('')
+      }
+    }
     setActionConfirmOpen(true)
   }
 
@@ -908,32 +926,55 @@ export default function ClienteForm() {
     const isApprove = pendingActionType === 'aprovar'
     const newBillingReleased = isApprove
     const newCondition = isApprove ? 'FATURAMENTO LIBERADO' : 'À VISTA'
-    const newCreditStatus: CreditStatus = isApprove ? 'liberado_limite' : 'somente_a_vista'
     const nowIso = new Date().toISOString()
-    const prevCond = billingCondition || (billingReleased ? 'FATURAMENTO LIBERADO' : 'À VISTA')
+    const prevCond = (
+      billingCondition || (billingReleased ? 'FATURAMENTO LIBERADO' : 'À VISTA')
+    ).toUpperCase()
+
+    let newCreditLimitNum = 0
+    let modalidadeLabel = 'NÃO LIBERADO (À VISTA)'
+    let historyNotes = ''
+
+    if (isApprove) {
+      if (releaseMode === 'com_limite') {
+        newCreditLimitNum = parseCurrencyInput(modalCreditLimitInput)
+        modalidadeLabel = 'COM LIMITE DE CRÉDITO'
+        historyNotes = `LIBERAÇÃO COM LIMITE DE CRÉDITO: ${formatCurrencyBRL(newCreditLimitNum)}. CONDIÇÃO ALTERADA DE [${prevCond}] PARA [FATURAMENTO LIBERADO] PELO FINANCEIRO/ADMINISTRADOR (${currentLoggedUserName.toUpperCase()}).`
+      } else {
+        newCreditLimitNum = 0
+        modalidadeLabel = 'SEM LIMITE DE CRÉDITO'
+        historyNotes = `LIBERAÇÃO SEM LIMITE DE CRÉDITO (SEM LIMITE INFORMADO). CONDIÇÃO ALTERADA DE [${prevCond}] PARA [FATURAMENTO LIBERADO] PELO FINANCEIRO/ADMINISTRADOR (${currentLoggedUserName.toUpperCase()}).`
+      }
+    } else {
+      newCreditLimitNum = 0
+      historyNotes = `CONDIÇÃO ALTERADA DE [${prevCond}] PARA [À VISTA] PELO FINANCEIRO/ADMINISTRADOR (${currentLoggedUserName.toUpperCase()}).`
+    }
+
+    const newCreditStatus: CreditStatus = isApprove ? 'liberado_limite' : 'somente_a_vista'
 
     try {
       // 1. Atualiza o cadastro do cliente via clients.ts
-      await updateClient(id, {
+      const clientUpdatePayload: Partial<ClientModel> = {
         billing_released: newBillingReleased,
         billing_condition: newCondition,
         credit_status: newCreditStatus,
-        release_responsible: isApprove ? currentLoggedUserName : '',
+        release_responsible: isApprove ? currentLoggedUserName.toUpperCase() : '',
         release_date: isApprove ? nowIso : '',
         credit_analyzed_at: nowIso,
-        credit_analyzed_by_name: currentLoggedUserName,
-      })
+        credit_analyzed_by_name: currentLoggedUserName.toUpperCase(),
+        credit_limit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
+        approved_credit: isApprove ? (releaseMode === 'com_limite' ? newCreditLimitNum : 0) : 0,
+      }
+      await updateClient(id, clientUpdatePayload)
 
-      // 2. Grava registro formal na coleção billing_release_history
+      // 2. Grava registro formal na coleção billing_release_history em CAIXA ALTA
       await createBillingReleaseHistory({
         client: id,
         billing_released: newBillingReleased,
-        status_label: isApprove ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA',
-        responsible_name: currentLoggedUserName,
+        status_label: isApprove ? `FATURAMENTO LIBERADO (${modalidadeLabel})` : 'À VISTA',
+        responsible_name: currentLoggedUserName.toUpperCase(),
         responsible_user: user?.id,
-        notes: isApprove
-          ? `Condição alterada de [${prevCond}] para [LIBERADO PARA FATURAMENTO] pelo Financeiro/Administrador (${currentLoggedUserName})`
-          : `Condição alterada de [${prevCond}] para [À VISTA] pelo Financeiro/Administrador (${currentLoggedUserName})`,
+        notes: historyNotes,
       })
 
       // 3. Atualiza os estados locais da tela
@@ -942,28 +983,36 @@ export default function ClienteForm() {
       setBillingCondition(newCondition)
       setCreditStatus(newCreditStatus)
       if (isApprove) {
-        setReleaseResponsible(currentLoggedUserName)
+        setReleaseResponsible(currentLoggedUserName.toUpperCase())
         setReleaseDate(nowIso)
+        const newLimitStr =
+          releaseMode === 'com_limite' && newCreditLimitNum > 0 ? String(newCreditLimitNum) : ''
+        setCreditLimit(newLimitStr)
+        setApprovedCredit(newLimitStr)
       } else {
         setReleaseResponsible('')
         setReleaseDate('')
+        setCreditLimit('')
+        setApprovedCredit('')
       }
 
       // 4. Recarrega histórico e saldo de crédito
       refreshBillingHistory(id)
-      refreshCreditBalance(id, Number(creditLimit || 0))
+      refreshCreditBalance(id, isApprove && releaseMode === 'com_limite' ? newCreditLimitNum : 0)
 
       toast({
-        title: isApprove ? 'LIBERADO PARA FATURAMENTO' : 'CONDIÇÃO DEFINIDA: À VISTA',
+        title: isApprove ? 'FATURAMENTO LIBERADO' : 'CONDIÇÃO DEFINIDA: À VISTA',
         description: isApprove
-          ? `O cliente foi aprovado para faturamento por ${currentLoggedUserName}.`
-          : `O cliente foi retornado para condição À VISTA por ${currentLoggedUserName}.`,
+          ? `O CLIENTE FOI APROVADO PARA FATURAMENTO (${modalidadeLabel}) POR ${currentLoggedUserName.toUpperCase()}.`
+          : `O CLIENTE FOI RETORNADO PARA A CONDIÇÃO À VISTA POR ${currentLoggedUserName.toUpperCase()}.`,
       })
     } catch (err: any) {
       console.error('Erro ao alterar condição de faturamento:', err)
       toast({
-        title: 'Erro na operação',
-        description: err?.message || 'Não foi possível atualizar a condição financeira do cliente.',
+        title: 'ERRO NA OPERAÇÃO',
+        description: (
+          err?.message || 'NÃO FOI POSSÍVEL ATUALIZAR A CONDIÇÃO FINANCEIRA DO CLIENTE.'
+        ).toUpperCase(),
         variant: 'destructive',
       })
     } finally {
@@ -3424,12 +3473,16 @@ export default function ClienteForm() {
                       <div className="font-mono text-base font-extrabold text-[#22301E]">
                         {creditBalanceSummary.hasLimit
                           ? formatCurrencyBRL(creditBalanceSummary.creditLimit)
-                          : 'SEM LIMITE FIXADO'}
+                          : billingReleased
+                            ? 'SEM LIMITE INFORMADO'
+                            : 'SEM LIMITE FIXADO'}
                       </div>
                       <p className="text-[10px] text-[#6E7A68] uppercase">
                         {creditBalanceSummary.hasLimit
                           ? 'LIMITE APROVADO PELO FINANCEIRO'
-                          : 'VALOR NÃO ESTIPULADO'}
+                          : billingReleased
+                            ? 'LIBERADO SEM LIMITE DE CRÉDITO'
+                            : 'VALOR NÃO ESTIPULADO'}
                       </p>
                     </div>
 
@@ -4211,14 +4264,22 @@ export default function ClienteForm() {
       </Dialog>
 
       {/* Modal de Confirmação para Ação Financeira: APROVADO / NÃO LIBERADO */}
-      <Dialog open={actionConfirmOpen} onOpenChange={setActionConfirmOpen}>
-        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+      <Dialog
+        open={actionConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActionConfirmOpen(false)
+            setPendingActionType(null)
+          }
+        }}
+      >
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase flex items-center gap-2">
               {pendingActionType === 'aprovar' ? (
                 <>
                   <CheckCircle2 className="h-5 w-5 text-[#2E7D32]" />
-                  <span>CONFIRMAR LIBERAÇÃO DE FATURAMENTO</span>
+                  <span>LIBERAR PARA FATURAMENTO</span>
                 </>
               ) : (
                 <>
@@ -4230,9 +4291,9 @@ export default function ClienteForm() {
             <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
               {pendingActionType === 'aprovar' ? (
                 <>
-                  VOCÊ ESTÁ PRESTES A LIBERAR O CLIENTE <strong>"{name}"</strong> PARA FATURAMENTO.
-                  A CONDIÇÃO SERÁ ALTERADA PARA <strong>FATURAMENTO LIBERADO</strong> E ESTE
-                  REGISTRO SERÁ GRAVADO NO HISTÓRICO COM O SEU USUÁRIO RESPONSÁVEL.
+                  ESCOLHA A MODALIDADE DE LIBERAÇÃO PARA O CLIENTE <strong>"{name}"</strong>. AMBAS
+                  GRAVAM A CONDIÇÃO <strong>FATURAMENTO LIBERADO</strong> E REGISTRAM A MODALIDADE
+                  NO HISTÓRICO COM O SEU USUÁRIO RESPONSÁVEL.
                 </>
               ) : (
                 <>
@@ -4244,24 +4305,147 @@ export default function ClienteForm() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-3 text-xs bg-[#F8FAF7] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
-            <div className="flex justify-between">
-              <span className="text-[#6E7A68]">CLIENTE:</span>
-              <strong className="text-[#22301E]">{name || 'NÃO INFORMADO'}</strong>
+          {pendingActionType === 'aprovar' ? (
+            <div className="py-2 space-y-4">
+              {/* Seleção de Modalidade: Com Limite ou Sem Limite */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setReleaseMode('com_limite')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 uppercase ${
+                    releaseMode === 'com_limite'
+                      ? 'bg-[#EDF4E9] border-[#2E7D32] ring-2 ring-[#2E7D32]/30 shadow-xs'
+                      : 'bg-white border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-[#22301E] flex items-center gap-1.5">
+                      <CreditCard className="h-4 w-4 text-[#2E7D32]" />
+                      <span>LIBERAR COM LIMITE DE CRÉDITO</span>
+                    </span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        releaseMode === 'com_limite'
+                          ? 'border-[#2E7D32] bg-[#2E7D32]'
+                          : 'border-[#A6B2A0] bg-white'
+                      }`}
+                    >
+                      {releaseMode === 'com_limite' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] font-medium leading-relaxed">
+                    ESTIPULA UM TETO DE CRÉDITO PARA CONTROLE AUTOMÁTICO DE SALDO E NOVAS VENDAS A
+                    PRAZO.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReleaseMode('sem_limite')}
+                  className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 uppercase ${
+                    releaseMode === 'sem_limite'
+                      ? 'bg-[#EDF4E9] border-[#2E7D32] ring-2 ring-[#2E7D32]/30 shadow-xs'
+                      : 'bg-white border-[#DCE8D6] hover:bg-[#F8FAF7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-[#22301E] flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-[#2E7D32]" />
+                      <span>LIBERAR SEM LIMITE DE CRÉDITO</span>
+                    </span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        releaseMode === 'sem_limite'
+                          ? 'border-[#2E7D32] bg-[#2E7D32]'
+                          : 'border-[#A6B2A0] bg-white'
+                      }`}
+                    >
+                      {releaseMode === 'sem_limite' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] font-medium leading-relaxed">
+                    LIBERA O CLIENTE PARA FATURAMENTO SEM FIXAR VALOR MÁXIMO (SEM LIMITE INFORMADO).
+                  </p>
+                </button>
+              </div>
+
+              {/* Campo para informar/editar o limite quando modalidade "com_limite" */}
+              {releaseMode === 'com_limite' && (
+                <div className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] space-y-2 uppercase">
+                  <Label
+                    htmlFor="modalCreditLimitInput"
+                    className="text-xs font-bold text-[#22301E] flex items-center justify-between"
+                  >
+                    <span>VALOR DO LIMITE DE CRÉDITO (R$) *</span>
+                    <span className="text-[10px] text-[#6E7A68] font-normal">
+                      INFORME OU AJUSTE O VALOR
+                    </span>
+                  </Label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
+                      R$
+                    </span>
+                    <Input
+                      id="modalCreditLimitInput"
+                      type="text"
+                      placeholder="0,00"
+                      value={modalCreditLimitInput}
+                      onChange={(e) => setModalCreditLimitInput(e.target.value)}
+                      className="h-11 pl-11 rounded-xl border-[#8FB887] text-sm font-mono font-bold text-[#2E7D32] bg-white uppercase"
+                      autoFocus
+                    />
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68]">
+                    SE JÁ HOUVER LIMITE NO CADASTRO, ELE FOI TRAZIDO PREENCHIDO ACIMA E PODE SER
+                    ALTERADO.
+                  </p>
+                </div>
+              )}
+
+              {/* Resumo da Liberação */}
+              <div className="text-xs bg-[#FAFCF9] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">CLIENTE:</span>
+                  <strong className="text-[#22301E]">{name || 'NÃO INFORMADO'}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+                  <strong className="text-[#3F6B37]">{currentLoggedUserName.toUpperCase()}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">CONDIÇÃO RESULTANTE:</span>
+                  <strong className="text-[#2E7D32]">FATURAMENTO LIBERADO</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#6E7A68]">MODALIDADE:</span>
+                  <strong className="text-[#2E7D32]">
+                    {releaseMode === 'com_limite'
+                      ? `COM LIMITE (${modalCreditLimitInput ? formatCurrencyBRL(parseCurrencyInput(modalCreditLimitInput)) : 'A DEFINIR'})`
+                      : 'SEM LIMITE DE CRÉDITO (SEM LIMITE INFORMADO)'}
+                  </strong>
+                </div>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
-              <strong className="text-[#3F6B37]">{currentLoggedUserName}</strong>
+          ) : (
+            <div className="py-3 text-xs bg-[#F8FAF7] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">CLIENTE:</span>
+                <strong className="text-[#22301E]">{name || 'NÃO INFORMADO'}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+                <strong className="text-[#3F6B37]">{currentLoggedUserName.toUpperCase()}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#6E7A68]">NOVA CONDIÇÃO:</span>
+                <strong className="text-[#C76A5A]">À VISTA</strong>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#6E7A68]">NOVA CONDIÇÃO:</span>
-              <strong
-                className={pendingActionType === 'aprovar' ? 'text-[#2E7D32]' : 'text-[#C76A5A]'}
-              >
-                {pendingActionType === 'aprovar' ? 'FATURAMENTO LIBERADO' : 'À VISTA'}
-              </strong>
-            </div>
-          </div>
+          )}
 
           <DialogFooter className="gap-2 sm:gap-0 mt-2">
             <Button
@@ -4294,12 +4478,16 @@ export default function ClienteForm() {
               ) : pendingActionType === 'aprovar' ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  SIM, APROVAR FATURAMENTO
+                  <span>
+                    {releaseMode === 'com_limite'
+                      ? 'CONFIRMAR LIBERAÇÃO COM LIMITE'
+                      : 'CONFIRMAR LIBERAÇÃO SEM LIMITE'}
+                  </span>
                 </>
               ) : (
                 <>
                   <XCircle className="h-3.5 w-3.5" />
-                  SIM, DEFINIR À VISTA
+                  <span>SIM, DEFINIR À VISTA</span>
                 </>
               )}
             </Button>
