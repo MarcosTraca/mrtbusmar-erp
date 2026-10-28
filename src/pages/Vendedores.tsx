@@ -1767,22 +1767,25 @@ export default function Vendedores() {
 
     setSavingCredPassword(true)
     try {
-      await setCollaboratorPassword({
+      const res = await setCollaboratorPassword({
         sellerId: editingCollaborator.id,
         email: targetEmail,
         name: editingCollaborator.name,
         newPassword: credNewPassword,
       })
       toast({
-        title: 'Senha atualizada!',
-        description: `Nova senha definida para ${editingCollaborator.name}.`,
+        title: 'SENHA ATUALIZADA!',
+        description: (
+          res?.message || `NOVA SENHA DEFINIDA PARA ${editingCollaborator.name}.`
+        ).toUpperCase(),
       })
       setCredNewPassword('')
       loadData(search)
     } catch (err: any) {
+      const rawMsg = err?.data?.message || err?.message || 'FALHA AO ATUALIZAR SENHA.'
       toast({
-        title: 'Erro ao definir senha',
-        description: err?.message || 'Falha ao atualizar senha.',
+        title: 'ERRO AO DEFINIR SENHA',
+        description: String(rawMsg).toUpperCase(),
         variant: 'destructive',
       })
     } finally {
