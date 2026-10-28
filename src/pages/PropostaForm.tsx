@@ -44,6 +44,7 @@ import {
   KeyRound,
   AlertCircle,
   Link2,
+  Info,
 } from 'lucide-react'
 import {
   formatCurrencyBRL,
@@ -66,6 +67,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -5349,25 +5351,27 @@ export default function PropostaForm() {
                                         />
 
                                         {/* Resumo/tags dos tipos de serviço vinculados ao item */}
-                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                          <span className="text-[10px] font-semibold text-[#556350]">
-                                            Serviços:
+                                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                          <span className="text-[10px] font-semibold text-[#556350] uppercase shrink-0">
+                                            SERVIÇOS:
                                           </span>
                                           {itemServices.length === 0 ? (
-                                            <span className="text-[11px] text-gray-400 italic">
-                                              Nenhum tipo selecionado (clique no ícone de tag na
-                                              coluna à direita)
+                                            <span className="text-[11px] text-gray-400 italic uppercase">
+                                              NENHUM TIPO SELECIONADO (CLIQUE NO ÍCONE DE TAG NA
+                                              COLUNA À DIREITA)
                                             </span>
                                           ) : (
-                                            itemServices.map((svcName) => (
-                                              <span
-                                                key={svcName}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium"
-                                              >
-                                                <Tag className="h-2.5 w-2.5 text-[#5B8C51]" />
-                                                {svcName}
-                                              </span>
-                                            ))
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              {itemServices.map((svcName) => (
+                                                <span
+                                                  key={svcName}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF4E9] text-[#2E7D32] border border-[#C5DEC0] text-[11px] font-medium whitespace-nowrap shrink-0 uppercase"
+                                                >
+                                                  <Tag className="h-2.5 w-2.5 text-[#5B8C51] shrink-0" />
+                                                  <span>{svcName}</span>
+                                                </span>
+                                              ))}
+                                            </div>
                                           )}
                                         </div>
                                       </div>
@@ -5950,111 +5954,163 @@ export default function PropostaForm() {
                       <Label className="text-xs font-bold text-[#22301E] block uppercase tracking-wider">
                         Transporte / Frete *
                       </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'FOB'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="FOB"
-                            checked={frete === 'FOB'}
-                            onChange={() => setFrete('FOB')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
-                              FOB
-                              <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full uppercase">
-                                Padrão
+                      <TooltipProvider delayDuration={150}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <label
+                            className={`relative flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'FOB'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="radio"
+                                name="frete"
+                                value="FOB"
+                                checked={frete === 'FOB'}
+                                onChange={() => setFrete('FOB')}
+                                className="h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                              />
+                              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                                FOB
+                                <span className="text-[11px] font-semibold text-[#5B8C51] bg-[#E8F5E9] px-2 py-0.5 rounded-full uppercase">
+                                  PADRÃO
+                                </span>
                               </span>
-                            </span>
-                            <p className="text-xs text-[#556350] uppercase">
-                              Transporte por conta do contratante (cliente)
-                            </p>
-                          </div>
-                        </label>
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[#6E7A68] hover:text-[#3F6B37] p-1 rounded-full transition-colors inline-flex items-center justify-center"
+                                  aria-label="INFORMAÇÕES SOBRE O FRETE FOB"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs text-xs uppercase bg-[#22301E] text-white">
+                                TRANSPORTE POR CONTA DO CONTRATANTE (CLIENTE)
+                              </TooltipContent>
+                            </Tooltip>
+                          </label>
 
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'CIF'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="CIF"
-                            checked={frete === 'CIF'}
-                            onChange={() => setFrete('CIF')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E] uppercase">CIF</span>
-                            <p className="text-xs text-[#556350] uppercase">
-                              Transporte por conta da contratada
-                            </p>
-                          </div>
-                        </label>
+                          <label
+                            className={`relative flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'CIF'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="radio"
+                                name="frete"
+                                value="CIF"
+                                checked={frete === 'CIF'}
+                                onChange={() => setFrete('CIF')}
+                                className="h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                              />
+                              <span className="text-xs font-bold text-[#22301E] uppercase">
+                                CIF
+                              </span>
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[#6E7A68] hover:text-[#3F6B37] p-1 rounded-full transition-colors inline-flex items-center justify-center"
+                                  aria-label="INFORMAÇÕES SOBRE O FRETE CIF"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs text-xs uppercase bg-[#22301E] text-white">
+                                TRANSPORTE POR CONTA DA CONTRATADA
+                              </TooltipContent>
+                            </Tooltip>
+                          </label>
 
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'TERCEIRIZADO'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="TERCEIRIZADO"
-                            checked={frete === 'TERCEIRIZADO'}
-                            onChange={() => setFrete('TERCEIRIZADO')}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E] uppercase">
-                              TERCEIRIZADO
-                            </span>
-                            <p className="text-xs text-[#556350] uppercase">
-                              Transporte via parceiro / aplicativo terceirizado
-                            </p>
-                          </div>
-                        </label>
+                          <label
+                            className={`relative flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'TERCEIRIZADO'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="radio"
+                                name="frete"
+                                value="TERCEIRIZADO"
+                                checked={frete === 'TERCEIRIZADO'}
+                                onChange={() => setFrete('TERCEIRIZADO')}
+                                className="h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                              />
+                              <span className="text-xs font-bold text-[#22301E] uppercase">
+                                TERCEIRIZADO
+                              </span>
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[#6E7A68] hover:text-[#3F6B37] p-1 rounded-full transition-colors inline-flex items-center justify-center"
+                                  aria-label="INFORMAÇÕES SOBRE O FRETE TERCEIRIZADO"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs text-xs uppercase bg-[#22301E] text-white">
+                                TRANSPORTE VIA PARCEIRO / APLICATIVO TERCEIRIZADO
+                              </TooltipContent>
+                            </Tooltip>
+                          </label>
 
-                        <label
-                          className={`relative flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition-all ${
-                            frete === 'SEM FRETE'
-                              ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="frete"
-                            value="SEM FRETE"
-                            checked={frete === 'SEM FRETE'}
-                            onChange={() => {
-                              setFrete('SEM FRETE')
-                              setValorTransporte(0)
-                            }}
-                            className="mt-1 h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
-                          />
-                          <div className="space-y-0.5">
-                            <span className="text-xs font-bold text-[#22301E] uppercase">
-                              SEM FRETE
-                            </span>
-                            <p className="text-xs text-[#556350] uppercase">
-                              Retira no balcão / sem custo de frete
-                            </p>
-                          </div>
-                        </label>
-                      </div>
+                          <label
+                            className={`relative flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all ${
+                              frete === 'SEM FRETE'
+                                ? 'border-[#5B8C51] bg-[#F4F8F2] shadow-xs'
+                                : 'border-[#DCE8D6] bg-white hover:bg-[#FAFCF9]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="radio"
+                                name="frete"
+                                value="SEM FRETE"
+                                checked={frete === 'SEM FRETE'}
+                                onChange={() => {
+                                  setFrete('SEM FRETE')
+                                  setValorTransporte(0)
+                                }}
+                                className="h-4 w-4 text-[#5B8C51] focus:ring-[#5B8C51] border-[#DCE8D6]"
+                              />
+                              <span className="text-xs font-bold text-[#22301E] uppercase">
+                                SEM FRETE
+                              </span>
+                            </div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-[#6E7A68] hover:text-[#3F6B37] p-1 rounded-full transition-colors inline-flex items-center justify-center"
+                                  aria-label="INFORMAÇÕES SOBRE SEM FRETE"
+                                >
+                                  <Info className="h-4 w-4" />
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs text-xs uppercase bg-[#22301E] text-white">
+                                RETIRA NO BALCÃO / SEM CUSTO DE FRETE
+                              </TooltipContent>
+                            </Tooltip>
+                          </label>
+                        </div>
+                      </TooltipProvider>
 
                       {/* Detalhes do Frete Terceirizado quando selecionado */}
                       {frete === 'TERCEIRIZADO' && (
