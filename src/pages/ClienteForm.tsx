@@ -3582,22 +3582,23 @@ export default function ClienteForm() {
                 const filtered = clientProposals.filter((p) => {
                   if (!proposalSearchQuery.trim()) return true
                   const q = proposalSearchQuery.trim().toLowerCase()
-                  const numStr = (p.proposal_number || '').toString().toLowerCase()
-                  const numFmt =
-                    p.proposal_number && p.proposal_year
-                      ? formatProposalOfficialNumber(
-                          p.proposal_number,
-                          p.proposal_year,
-                        ).toLowerCase()
-                      : ''
+                  const numStr = ((p as any).number || (p as any).proposal_number || '')
+                    .toString()
+                    .toLowerCase()
+                  const numFmt = formatProposalOfficialNumber(
+                    (p as any).number,
+                    (p as any).proposal_seq,
+                    (p as any).proposal_year,
+                  ).toLowerCase()
                   const dateStr = (p.issue_date || p.created || '').toLowerCase()
                   const dateFormatted = p.issue_date
                     ? formatDate2Digits(p.issue_date).toLowerCase()
                     : ''
                   const statusStr = (p.commercial_status || p.status || '').toLowerCase()
-                  const valStr = (p.total_amount || 0).toString()
-                  const valFmt = formatCurrencyBRL(p.total_amount || 0).toLowerCase()
-                  const descStr = (p.notes || p.description || '').toLowerCase()
+                  const totalVal = (p as any).total ?? (p as any).total_amount ?? 0
+                  const valStr = totalVal.toString()
+                  const valFmt = formatCurrencyBRL(totalVal).toLowerCase()
+                  const descStr = (p.notes || (p as any).description || '').toLowerCase()
 
                   return (
                     numStr.includes(q) ||
@@ -3635,15 +3636,11 @@ export default function ClienteForm() {
                       </thead>
                       <tbody className="divide-y divide-[#EDF4E9]">
                         {filtered.map((prop) => {
-                          const numLabel =
-                            prop.proposal_number && prop.proposal_year
-                              ? formatProposalOfficialNumber(
-                                  prop.proposal_number,
-                                  prop.proposal_year,
-                                )
-                              : prop.proposal_number
-                                ? `PS Nº ${prop.proposal_number}`
-                                : 'SEM Nº'
+                          const numLabel = formatProposalOfficialNumber(
+                            (prop as any).number || (prop as any).proposal_number,
+                            (prop as any).proposal_seq,
+                            (prop as any).proposal_year,
+                          ).toUpperCase()
                           const statusLabel = (
                             prop.commercial_status ||
                             prop.status ||
@@ -3656,6 +3653,7 @@ export default function ClienteForm() {
                             : prop.created
                               ? formatDate2Digits(prop.created)
                               : '—'
+                          const totalVal = (prop as any).total ?? (prop as any).total_amount ?? 0
 
                           return (
                             <tr
@@ -3684,7 +3682,7 @@ export default function ClienteForm() {
                                 </span>
                               </td>
                               <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
-                                {formatCurrencyBRL(prop.total_amount || 0)}
+                                {formatCurrencyBRL(totalVal)}
                               </td>
                               <td
                                 className="py-3 px-4 text-center"
@@ -3750,19 +3748,28 @@ export default function ClienteForm() {
                 const filtered = clientOrders.filter((o) => {
                   if (!orderSearchQuery.trim()) return true
                   const q = orderSearchQuery.trim().toLowerCase()
-                  const numStr = (o.order_number || '').toString().toLowerCase()
-                  const numFmt =
-                    o.order_number && o.order_year
-                      ? formatOrderOfficialNumber(o.order_number, o.order_year).toLowerCase()
-                      : ''
+                  const numStr = ((o as any).number || (o as any).order_number || '')
+                    .toString()
+                    .toLowerCase()
+                  const numFmt = formatOrderOfficialNumber(
+                    (o as any).number,
+                    (o as any).order_seq,
+                    (o as any).order_year,
+                  ).toLowerCase()
                   const dateStr = (o.issue_date || o.created || '').toLowerCase()
                   const dateFormatted = o.issue_date
                     ? formatDate2Digits(o.issue_date).toLowerCase()
                     : ''
                   const statusStr = (o.status || '').toLowerCase()
-                  const valStr = (o.total_amount || 0).toString()
-                  const valFmt = formatCurrencyBRL(o.total_amount || 0).toLowerCase()
-                  const propRefStr = (o.proposal_number || o.proposal || '')
+                  const totalVal = (o as any).total ?? (o as any).total_amount ?? 0
+                  const valStr = totalVal.toString()
+                  const valFmt = formatCurrencyBRL(totalVal).toLowerCase()
+                  const propRefStr = (
+                    (o as any).ref_proposal_number ||
+                    (o as any).proposal_number ||
+                    (o as any).proposal ||
+                    ''
+                  )
                     .toString()
                     .toLowerCase()
 
@@ -3803,12 +3810,11 @@ export default function ClienteForm() {
                       </thead>
                       <tbody className="divide-y divide-[#EDF4E9]">
                         {filtered.map((ord) => {
-                          const numLabel =
-                            ord.order_number && ord.order_year
-                              ? formatOrderOfficialNumber(ord.order_number, ord.order_year)
-                              : ord.order_number
-                                ? `OS Nº ${ord.order_number}`
-                                : 'SEM Nº'
+                          const numLabel = formatOrderOfficialNumber(
+                            (ord as any).number || (ord as any).order_number,
+                            (ord as any).order_seq,
+                            (ord as any).order_year,
+                          ).toUpperCase()
                           const statusLabel = (ord.status || 'EM DIGITAÇÃO').toUpperCase()
                           const isCompleted =
                             statusLabel === 'CONCLUÍDA' || statusLabel === 'CONCLUIDA'
@@ -3819,11 +3825,15 @@ export default function ClienteForm() {
                             : ord.created
                               ? formatDate2Digits(ord.created)
                               : '—'
-                          const propOrigem = ord.proposal_number
-                            ? `PS Nº ${ord.proposal_number}`
-                            : ord.proposal
-                              ? `PS VINCULADA`
-                              : '—'
+                          const rawRefProp =
+                            (ord as any).ref_proposal_number ||
+                            (ord as any).proposal_number ||
+                            (ord as any).proposal ||
+                            ''
+                          const propOrigem = rawRefProp
+                            ? formatProposalOfficialNumber(rawRefProp).toUpperCase()
+                            : '—'
+                          const totalVal = (ord as any).total ?? (ord as any).total_amount ?? 0
 
                           return (
                             <tr
@@ -3857,7 +3867,7 @@ export default function ClienteForm() {
                                 </span>
                               </td>
                               <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
-                                {formatCurrencyBRL(ord.total_amount || 0)}
+                                {formatCurrencyBRL(totalVal)}
                               </td>
                               <td
                                 className="py-3 px-4 text-center"
