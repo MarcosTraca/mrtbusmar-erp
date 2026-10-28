@@ -220,6 +220,15 @@ export default function ForgotPassword() {
               )}
             </div>
 
+            {/* Aviso direcionado ao colaborador quando não tiver acesso ao e-mail */}
+            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+              <p className="text-[10.5px] font-bold uppercase leading-relaxed text-center">
+                SE NÃO TIVER ACESSO AO E-MAIL, SOLICITE AO ADMINISTRADOR O LINK DE REDEFINIÇÃO POR
+                WHATSAPP — O ADMINISTRADOR GERA O LINK EM CREDENCIAIS COLABORADORES &gt; REDEFINIR
+                POR LINK &gt; ABRIR NO WHATSAPP.
+              </p>
+            </div>
+
             <div className="text-center pt-2">
               <Link
                 to="/login"

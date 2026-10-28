@@ -8,7 +8,30 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
   // Helper local inline para converter qualquer valor para string segura no Goja
   const toSafeStr = (v) => {
     if (v === undefined || v === null) return ''
-    return String(v)
+    const s = String(v)
+    if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) {
+      return ''
+    }
+    return s
+  }
+
+  // Helper local inline para extrair e-mail com segurança do authRecord do PocketBase
+  const extractAuthEmail = (authRec) => {
+    if (!authRec) return ''
+    try {
+      if (typeof authRec.getString === 'function') {
+        const val = authRec.getString('email')
+        if (val) return toSafeStr(val).trim().toLowerCase()
+      }
+    } catch (_) {}
+    try {
+      const p = authRec.email
+      if (p && typeof p !== 'function') {
+        const s = toSafeStr(p).trim().toLowerCase()
+        if (s && s.indexOf('@') !== -1) return s
+      }
+    } catch (_) {}
+    return ''
   }
 
   // Helper local inline para extrair corpo da requisição de forma segura
@@ -37,15 +60,20 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
   // Helper local inline para verificar permissão do usuário solicitante
   const isUserPermitted = (authRec) => {
     if (!authRec) return false
-    const emailStr = toSafeStr(authRec.email || authRec.getString('email'))
-      .trim()
-      .toLowerCase()
+    const emailStr = extractAuthEmail(authRec)
+
+    let roleStr = ''
+    try {
+      if (typeof authRec.getString === 'function') {
+        roleStr = toSafeStr(authRec.getString('role')).toLowerCase()
+      }
+    } catch (_) {}
 
     if (
       emailStr === 'marcostraca@icloud.com' ||
       emailStr === 'marcos@mrtbusmar.com.br' ||
-      emailStr.indexOf('admin') !== -1 ||
-      toSafeStr(authRec.getString('role')).toLowerCase() === 'admin'
+      (emailStr && emailStr.indexOf('admin') !== -1) ||
+      roleStr === 'admin'
     ) {
       return true
     }
@@ -122,12 +150,14 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
   }
 
   const isAuthorized = isUserPermitted(authRecord)
-  const callerEmail = toSafeStr(authRecord.email || authRecord.getString('email'))
-    .trim()
-    .toLowerCase()
+  const callerEmail = extractAuthEmail(authRecord)
 
   if (!isAuthorized) {
-    console.log('[SET_COLLABORATOR_PASSWORD] BLOQUEIO: USUÁRIO', callerEmail, 'SEM PERMISSÃO')
+    console.log(
+      '[SET_COLLABORATOR_PASSWORD] BLOQUEIO: USUÁRIO',
+      callerEmail || authRecord.id,
+      'SEM PERMISSÃO',
+    )
     return e.json(403, {
       success: false,
       message:
@@ -310,7 +340,30 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
   // Helper local inline para converter qualquer valor para string segura no Goja
   const toSafeStr = (v) => {
     if (v === undefined || v === null) return ''
-    return String(v)
+    const s = String(v)
+    if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) {
+      return ''
+    }
+    return s
+  }
+
+  // Helper local inline para extrair e-mail com segurança do authRecord do PocketBase
+  const extractAuthEmail = (authRec) => {
+    if (!authRec) return ''
+    try {
+      if (typeof authRec.getString === 'function') {
+        const val = authRec.getString('email')
+        if (val) return toSafeStr(val).trim().toLowerCase()
+      }
+    } catch (_) {}
+    try {
+      const p = authRec.email
+      if (p && typeof p !== 'function') {
+        const s = toSafeStr(p).trim().toLowerCase()
+        if (s && s.indexOf('@') !== -1) return s
+      }
+    } catch (_) {}
+    return ''
   }
 
   // Helper local inline para extrair corpo da requisição de forma segura
@@ -339,15 +392,20 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
   // Helper local inline para verificar permissão do usuário solicitante
   const isUserPermitted = (authRec) => {
     if (!authRec) return false
-    const emailStr = toSafeStr(authRec.email || authRec.getString('email'))
-      .trim()
-      .toLowerCase()
+    const emailStr = extractAuthEmail(authRec)
+
+    let roleStr = ''
+    try {
+      if (typeof authRec.getString === 'function') {
+        roleStr = toSafeStr(authRec.getString('role')).toLowerCase()
+      }
+    } catch (_) {}
 
     if (
       emailStr === 'marcostraca@icloud.com' ||
       emailStr === 'marcos@mrtbusmar.com.br' ||
-      emailStr.indexOf('admin') !== -1 ||
-      toSafeStr(authRec.getString('role')).toLowerCase() === 'admin'
+      (emailStr && emailStr.indexOf('admin') !== -1) ||
+      roleStr === 'admin'
     ) {
       return true
     }
@@ -424,12 +482,14 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
   }
 
   const isAuthorized = isUserPermitted(authRecord)
-  const callerEmail = toSafeStr(authRecord.email || authRecord.getString('email'))
-    .trim()
-    .toLowerCase()
+  const callerEmail = extractAuthEmail(authRecord)
 
   if (!isAuthorized) {
-    console.log('[GENERATE_RESET_LINK] BLOQUEIO: USUÁRIO', callerEmail, 'SEM PERMISSÃO')
+    console.log(
+      '[GENERATE_RESET_LINK] BLOQUEIO: USUÁRIO',
+      callerEmail || authRecord.id,
+      'SEM PERMISSÃO',
+    )
     return e.json(403, {
       success: false,
       message:

@@ -373,6 +373,38 @@ export default function CredenciaisColaboradores() {
     }
   }
 
+  const handleOpenResetLinkWhatsApp = () => {
+    if (!generatedLink || !selectedCollab) return
+    const rawPhone = selectedCollab.whatsapp || selectedCollab.phone || ''
+    const cleanDigits = rawPhone.replace(/\D/g, '')
+
+    if (!cleanDigits) {
+      toast({
+        title: 'TELEFONE NÃO CADASTRADO',
+        description: 'TELEFONE NÃO CADASTRADO PARA ESTE COLABORADOR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    let phoneWithDdi = cleanDigits
+    if (phoneWithDdi.length === 10 || phoneWithDdi.length === 11) {
+      phoneWithDdi = `55${phoneWithDdi}`
+    }
+
+    let absoluteUrl = generatedLink
+    if (absoluteUrl.startsWith('/')) {
+      const origin = typeof window !== 'undefined' && window.location ? window.location.origin : ''
+      absoluteUrl = `${origin}${absoluteUrl}`
+    }
+
+    const collabName = (selectedCollab.name || 'COLABORADOR').trim().toUpperCase()
+    const message = `OLÁ, ${collabName}! SEGUE SEU LINK DE REDEFINIÇÃO DE SENHA NO SISTEMA MRT BUSMAR: ${absoluteUrl}`
+    const waUrl = `https://wa.me/${phoneWithDdi}?text=${encodeURIComponent(message)}`
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer')
+  }
+
   const handleSendResetEmail = async () => {
     const targetEmail = (selectedCollab?.email || email || '').trim().toLowerCase()
     if (!targetEmail) return
@@ -1069,23 +1101,35 @@ export default function CredenciaisColaboradores() {
                     </div>
                   </div>
 
-                  {/* BLOCO DO LINK GERADO COM BOTÃO COPIAR */}
+                  {/* BLOCO DO LINK GERADO COM BOTÃO COPIAR E ABRIR NO WHATSAPP */}
                   {generatedLink && (
-                    <div className="mt-3 p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="mt-3 p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-2.5">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-[11px] font-bold uppercase text-purple-900 flex items-center gap-1.5">
                           <LinkIcon className="h-3.5 w-3.5 text-purple-700" />
                           LINK DE REDEFINIÇÃO GERADO:
                         </span>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={handleCopyGeneratedLink}
-                          className="h-7 px-2.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold uppercase flex items-center gap-1 shadow-2xs"
-                        >
-                          <Copy className="h-3 w-3" />
-                          <span>COPIAR LINK</span>
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleOpenResetLinkWhatsApp}
+                            className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold uppercase flex items-center gap-1 shadow-2xs"
+                            title="ABRIR WHATSAPP DO ADMINISTRADOR COM A MENSAGEM PRONTA"
+                          >
+                            <MessageSquare className="h-3 w-3" />
+                            <span>ABRIR NO WHATSAPP</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleCopyGeneratedLink}
+                            className="h-7 px-2.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold uppercase flex items-center gap-1 shadow-2xs"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span>COPIAR LINK</span>
+                          </Button>
+                        </div>
                       </div>
                       <Input
                         readOnly
@@ -1093,9 +1137,16 @@ export default function CredenciaisColaboradores() {
                         onFocus={(e) => e.target.select()}
                         className="h-9 rounded-xl border-purple-200 bg-white font-mono text-[11px] normal-case text-purple-950"
                       />
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+                        <p className="text-[10.5px] font-bold uppercase leading-tight">
+                          AVISO: O ENVIO AUTOMÁTICO DE MENSAGEM PELO WHATSAPP NÃO É POSSÍVEL NESTA
+                          APLICAÇÃO. O BOTÃO ACIMA ABRE O WHATSAPP DO ADMINISTRADOR COM A MENSAGEM
+                          PRONTA PARA VOCÊ ENVIAR AO COLABORADOR.
+                        </p>
+                      </div>
                       <p className="text-[10px] text-purple-800 uppercase font-medium">
-                        COPIE ESTE LINK E ENVIE DIRETAMENTE AO COLABORADOR POR WHATSAPP OU E-MAIL.
-                        ELE PERMITE A CRIAÇÃO DE UMA NOVA SENHA.
+                        COPIE ESTE LINK OU ABRA NO WHATSAPP PARA ENVIAR AO COLABORADOR. O LINK
+                        PERMITE A CRIAÇÃO DE UMA NOVA SENHA.
                       </p>
                     </div>
                   )}
