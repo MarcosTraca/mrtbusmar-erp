@@ -54,6 +54,7 @@ import {
   formatDateTime2Digits,
   formatZeroPad,
   formatInstallmentLabel,
+  normalizeSearch,
 } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1893,18 +1894,31 @@ export default function PropostaForm() {
     }
   }
 
-  // Lista de formas de pagamento cadastradas no módulo SISTEMA (filtradas pela busca da condição)
+  // Lista de formas de pagamento cadastradas no módulo SISTEMA (filtradas pela busca da condição em tempo real, tolerante a acentos e maiúsculas/minúsculas)
   const filteredPaymentMethods = useMemo(() => {
     const list = paymentMethodsList || []
-    const term = (paymentTerm || '').trim().toUpperCase()
-    if (!term) return list
+    const rawTerm = (paymentTerm || '').trim()
+    if (!rawTerm) return list
+
+    // Normaliza o termo digitado removendo acentos/diacríticos e convertendo para minúsculas
+    const normalizedTerm = normalizeSearch(rawTerm)
+    if (!normalizedTerm) return list
+
+    const tokens = normalizedTerm.split(/\s+/).filter(Boolean)
+
     return list.filter((pm) => {
-      const name = (pm.name || '').toUpperCase()
-      const formas = Array.isArray(pm.formas_selecionadas)
-        ? pm.formas_selecionadas.join(' ').toUpperCase()
-        : String(pm.formas_selecionadas || '').toUpperCase()
-      const inst = pm.installments ? `${pm.installments}X` : ''
-      return name.includes(term) || formas.includes(term) || inst.includes(term)
+      const nameNorm = normalizeSearch(pm.name || '')
+      const formasStr = Array.isArray(pm.formas_selecionadas)
+        ? pm.formas_selecionadas.join(' ')
+        : String(pm.formas_selecionadas || '')
+      const formasNorm = normalizeSearch(formasStr)
+      const modalidadeNorm = normalizeSearch(pm.modalidade || '')
+      const instRaw = pm.installments ? `${pm.installments}x ${pm.installments}` : ''
+      const instNorm = normalizeSearch(instRaw)
+      const combined = `${nameNorm} ${formasNorm} ${modalidadeNorm} ${instNorm}`
+
+      // Todos os tokens digitados devem bater com a forma (ex: "pix", "entrada", "3x", "a vista")
+      return tokens.every((token) => combined.includes(token))
     })
   }, [paymentMethodsList, paymentTerm])
 
@@ -6690,11 +6704,12 @@ export default function PropostaForm() {
                               {filteredPaymentMethods.length === 0 ? (
                                 <div className="py-5 px-4 text-center">
                                   <Search className="h-5 w-5 text-[#8FB887] mx-auto mb-1.5 opacity-60" />
-                                  <p className="text-xs font-semibold text-[#22301E] uppercase">
-                                    NENHUMA FORMA ENCONTRADA
+                                  <p className="text-xs font-bold text-[#22301E] uppercase">
+                                    NENHUMA FORMA CADASTRADA ENCONTRADA
                                   </p>
                                   <p className="text-[11px] text-[#6E7A68] mt-0.5 uppercase">
-                                    PRESSIONE ENTER PARA MANTER O TEXTO LIVRE DIGITADO
+                                    O TEXTO DIGITADO PERMANECE COMO VALOR LIVRE (ENTER OU ESC PARA
+                                    FECHAR)
                                   </p>
                                 </div>
                               ) : (
