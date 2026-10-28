@@ -15,6 +15,10 @@ import {
   Building2,
   Lock,
   RefreshCw,
+  Link as LinkIcon,
+  Copy,
+  Check,
+  UserCog,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +34,7 @@ import {
   sendCollaboratorPasswordResetEmail,
   generateRandomPassword,
   updateCollaboratorUserUnidade,
+  generateCollaboratorResetLink,
   type CollaboratorAuthInfo,
 } from '@/services/sellerAccounts'
 import {
@@ -54,11 +59,33 @@ export default function CredenciaisColaboradores() {
   const isAdmin = isUserAdmin(user)
 
   const [canReleaseSystem, setCanReleaseSystem] = useState(false)
+  const [currentUserDelegated, setCurrentUserDelegated] = useState(false)
+
   useEffect(() => {
     checkBillingPermission(user).then((res) => {
       setCanReleaseSystem(res.canRelease || res.isAdmin)
     })
+
+    if (user?.email) {
+      const uEmail = user.email.trim().toLowerCase()
+      // Checa se o usuário atual tem a flag de delegação can_reset_password ativa
+      getCollaborators()
+        .then((collabs) => {
+          const currentSeller = collabs.find(
+            (c) => (c.email || '').trim().toLowerCase() === uEmail || c.user_account === user.id,
+          )
+          if (currentSeller && currentSeller.can_reset_password) {
+            setCurrentUserDelegated(true)
+          } else {
+            setCurrentUserDelegated(false)
+          }
+        })
+        .catch(() => {})
+    }
   }, [user])
+
+  // Usuário tem permissão para gerenciar senhas se for Admin, Financeiro/Faturamento ou Delegado
+  const canManagePasswords = isAdmin || canReleaseSystem || currentUserDelegated
 
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
   const [authStatusMap, setAuthStatusMap] = useState<Record<string, CollaboratorAuthInfo>>({})
@@ -79,6 +106,9 @@ export default function CredenciaisColaboradores() {
   const [savingEmail, setSavingEmail] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
+  const [generatingLink, setGeneratingLink] = useState(false)
+  const [generatedLink, setGeneratedLink] = useState<string | null>(null)
+  const [savingDelegation, setSavingDelegation] = useState(false)
 
   // Modal de bloqueio/desbloqueio
   const [blockModalOpen, setBlockModalOpen] = useState(false)
@@ -129,6 +159,7 @@ export default function CredenciaisColaboradores() {
     setCredPasswordMode('manual')
     setCredNewPassword('')
     setShowCredPassword(false)
+    setGeneratedLink(null)
     const existingUnidade = authStatusMap[collab.id]?.unidade || 'MATRIZ'
     setUnidade(existingUnidade)
     setModalOpen(true)
@@ -224,8 +255,9 @@ export default function CredenciaisColaboradores() {
 
     if (!credNewPassword || credNewPassword.trim().length < 6) {
       toast({
-        title: 'SENHA MUITO CURTA',
-        description: 'A SENHA DE ACESSO DEVE TER NO MÍNIMO 6 CARACTERES.',
+        title: 'SENHA INVÁLIDA',
+        description:
+          'A SENHA DEVE CONTER NO MÍNIMO 6 DÍGITOS, PODENDO COMBINAR MAIÚSCULAS, MINÚSCULAS, NÚMEROS E CARACTERES ESPECIAIS.',
         variant: 'destructive',
       })
       return
@@ -257,6 +289,87 @@ export default function CredenciaisColaboradores() {
       })
     } finally {
       setSavingPassword(false)
+    }
+  }
+
+  // Toggle da flag can_reset_password (exclusivo para o Administrador)
+  const handleToggleDelegation = async (collab: CollaboratorModel) => {
+    if (!isAdmin) return
+    const newValue = !collab.can_reset_password
+    setSavingDelegation(true)
+    try {
+      const updated = await updateCollaborator(collab.id, {
+        can_reset_password: newValue,
+      })
+      if (selectedCollab && selectedCollab.id === collab.id) {
+        setSelectedCollab(updated)
+      }
+      toast({
+        title: 'DELEGAÇÃO ATUALIZADA',
+        description: newValue
+          ? `PERMISSÃO DE REDEFINIR SENHAS DELEGADA A ${collab.name.toUpperCase()}.`
+          : `PERMISSÃO DE REDEFINIR SENHAS REVOGADA DE ${collab.name.toUpperCase()}.`,
+      })
+      loadData(search)
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO ATUALIZAR PERMISSÃO',
+        description: err?.message || 'NÃO FOI POSSÍVEL ATUALIZAR A DELEGAÇÃO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingDelegation(false)
+    }
+  }
+
+  // Gerar link seguro de redefinição de senha
+  const handleGenerateResetLink = async () => {
+    const targetEmail = (selectedCollab?.email || email || '').trim().toLowerCase()
+    if (!targetEmail) {
+      toast({
+        title: 'E-MAIL OBRIGATÓRIO',
+        description: 'VINCULE UM E-MAIL AO COLABORADOR ANTES DE GERAR O LINK.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setGeneratingLink(true)
+    try {
+      const res = await generateCollaboratorResetLink({
+        sellerId: selectedCollab?.id,
+        email: targetEmail,
+      })
+      setGeneratedLink(res.fullUrl)
+      toast({
+        title: 'LINK GERADO COM SUCESSO',
+        description: 'O LINK DE REDEFINIÇÃO FOI GERADO. COPIE OU ENVIE PELOS BOTÕES ABAIXO.',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO GERAR LINK',
+        description: (err?.message || 'FALHA AO GERAR LINK DE REDEFINIÇÃO.').toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setGeneratingLink(false)
+    }
+  }
+
+  const handleCopyGeneratedLink = async () => {
+    if (!generatedLink) return
+    try {
+      await navigator.clipboard.writeText(generatedLink)
+      toast({
+        title: 'LINK COPIADO',
+        description: 'LINK DE REDEFINIÇÃO COPIADO PARA A ÁREA DE TRANSFERÊNCIA COM SUCESSO!',
+      })
+    } catch {
+      toast({
+        title: 'ERRO AO COPIAR',
+        description: 'SELECIONE O LINK MANUALMENTE PARA COPIAR.',
+        variant: 'destructive',
+      })
     }
   }
 
@@ -393,6 +506,11 @@ export default function CredenciaisColaboradores() {
             <span className="text-[11px] uppercase font-bold text-[#5B8C51] bg-[#EDF4E9] px-3 py-1 rounded-full border border-[#DCE8D6] flex items-center gap-1.5 shadow-2xs">
               <ShieldCheck className="h-3.5 w-3.5" />
               ADMINISTRADOR — CONTROLE TOTAL
+            </span>
+          ) : currentUserDelegated ? (
+            <span className="text-[11px] uppercase font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-300 flex items-center gap-1.5">
+              <UserCog className="h-3.5 w-3.5 text-emerald-600" />
+              PERMISSÃO DELEGADA — REDEFINIÇÃO DE SENHAS
             </span>
           ) : canReleaseSystem ? (
             <span className="text-[11px] uppercase font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200 flex items-center gap-1.5">
@@ -536,6 +654,14 @@ export default function CredenciaisColaboradores() {
                       >
                         UNIDADE: {authInfo?.unidade || 'MATRIZ'}
                       </span>
+
+                      {/* Badge de Delegação de Senhas */}
+                      {collab.can_reset_password && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 bg-purple-100 text-purple-900 border border-purple-300">
+                          <UserCog className="h-3 w-3 text-purple-700" />
+                          PODE REDEFINIR SENHAS
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -682,16 +808,52 @@ export default function CredenciaisColaboradores() {
               </div>
 
               {/* Banner de Permissão */}
-              {!isAdmin && (
+              {!isAdmin && !canManagePasswords && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2 text-amber-900">
                   <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="text-[11px] leading-relaxed uppercase">
                     <span className="font-bold">ACESSO RESTRITO A CREDENCIAIS:</span> VINCULAÇÃO E
                     EDIÇÃO DE E-MAIL E SENHA DESTE COLABORADOR SÃO EXCLUSIVAS DO{' '}
-                    <strong>ADMINISTRADOR</strong>.
-                    {canReleaseSystem && (
-                      <span> VOCÊ POSSUI PERMISSÃO PARA FAZER LIBERAÇÕES DO SISTEMA.</span>
-                    )}
+                    <strong>ADMINISTRADOR</strong> OU A QUEM ELE DELEGAR.
+                  </div>
+                </div>
+              )}
+
+              {/* TOGGLE EXCLUSIVO DO ADMINISTRADOR: DELEGAÇÃO DE REDEFINIÇÃO DE SENHAS */}
+              {isAdmin && (
+                <div className="p-4 rounded-2xl bg-[#F4F9F2] border border-[#BCD4B4] space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <Label
+                        htmlFor={`toggle-delegation-${selectedCollab.id}`}
+                        className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <UserCog className="h-4 w-4 text-[#3F6B37]" />
+                        PODE REDEFINIR SENHAS (DELEGAÇÃO ADMINISTRATIVA)
+                      </Label>
+                      <p className="text-[10.5px] text-[#6E7A68] uppercase leading-relaxed">
+                        QUANDO ATIVADO, PERMITE QUE ESTE COLABORADOR DEFINA SENHAS E GERE LINKS DE
+                        REDEFINIÇÃO PARA COLEGAS.
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingDelegation}
+                      onClick={() => handleToggleDelegation(selectedCollab)}
+                      className={`h-8 px-3 rounded-xl text-xs font-bold uppercase transition-all shadow-2xs ${
+                        selectedCollab.can_reset_password
+                          ? 'bg-purple-700 hover:bg-purple-800 text-white'
+                          : 'bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300'
+                      }`}
+                    >
+                      {savingDelegation
+                        ? 'GRAVANDO...'
+                        : selectedCollab.can_reset_password
+                          ? 'DELEGADO (ATIVO)'
+                          : 'NÃO DELEGADO'}
+                    </Button>
                   </div>
                 </div>
               )}
@@ -798,8 +960,8 @@ export default function CredenciaisColaboradores() {
               </div>
 
               {/* DEFINIÇÃO / REDEFINIÇÃO DE SENHA */}
-              {isAdmin ? (
-                <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-3">
+              {canManagePasswords ? (
+                <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="text-xs font-bold text-[#22301E] uppercase">
                       DEFINIR / REDEFINIR SENHA DE ACESSO
@@ -829,30 +991,36 @@ export default function CredenciaisColaboradores() {
                     </div>
                   </div>
 
-                  <div className="relative">
-                    <Input
-                      id="credNewPasswordInput"
-                      type={showCredPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      data-allow-lowercase="true"
-                      placeholder="DIGITE A NOVA SENHA (MÍNIMO 6 CARACTERES)"
-                      value={credNewPassword}
-                      onChange={(e) => setCredNewPassword(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16 normal-case"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCredPassword(!showCredPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                    >
-                      {showCredPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
+                  <div className="space-y-1">
+                    <div className="relative">
+                      <Input
+                        id="credNewPasswordInput"
+                        type={showCredPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        data-allow-lowercase="true"
+                        placeholder="DIGITE A NOVA SENHA (MÍNIMO 6 DÍGITOS)"
+                        value={credNewPassword}
+                        onChange={(e) => setCredNewPassword(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white font-mono text-xs pr-16 normal-case"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredPassword(!showCredPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                      >
+                        {showCredPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-[#6E7A68] uppercase font-medium">
+                      A SENHA DEVE CONTER NO MÍNIMO 6 DÍGITOS, PODENDO COMBINAR MAIÚSCULAS,
+                      MINÚSCULAS, NÚMEROS E CARACTERES ESPECIAIS.
+                    </p>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
@@ -865,7 +1033,18 @@ export default function CredenciaisColaboradores() {
                       {savingPassword ? 'GRAVANDO SENHA...' : 'SALVAR NOVA SENHA'}
                     </Button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={generatingLink || !email}
+                        onClick={handleGenerateResetLink}
+                        className="h-9 px-3 rounded-xl border-purple-300 bg-purple-50 text-xs font-bold text-purple-900 uppercase hover:bg-purple-100"
+                        title="GERAR LINK PARA COPIAR E ENVIAR POR WHATSAPP OU E-MAIL"
+                      >
+                        <LinkIcon className="h-3.5 w-3.5 mr-1 text-purple-700" />
+                        <span>{generatingLink ? 'GERANDO...' : 'REDEFINIR POR LINK'}</span>
+                      </Button>
                       <Button
                         type="button"
                         variant="outline"
@@ -889,11 +1068,42 @@ export default function CredenciaisColaboradores() {
                       </Button>
                     </div>
                   </div>
+
+                  {/* BLOCO DO LINK GERADO COM BOTÃO COPIAR */}
+                  {generatedLink && (
+                    <div className="mt-3 p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase text-purple-900 flex items-center gap-1.5">
+                          <LinkIcon className="h-3.5 w-3.5 text-purple-700" />
+                          LINK DE REDEFINIÇÃO GERADO:
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleCopyGeneratedLink}
+                          className="h-7 px-2.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[10.5px] font-bold uppercase flex items-center gap-1 shadow-2xs"
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>COPIAR LINK</span>
+                        </Button>
+                      </div>
+                      <Input
+                        readOnly
+                        value={generatedLink}
+                        onFocus={(e) => e.target.select()}
+                        className="h-9 rounded-xl border-purple-200 bg-white font-mono text-[11px] normal-case text-purple-950"
+                      />
+                      <p className="text-[10px] text-purple-800 uppercase font-medium">
+                        COPIE ESTE LINK E ENVIE DIRETAMENTE AO COLABORADOR POR WHATSAPP OU E-MAIL.
+                        ELE PERMITE A CRIAÇÃO DE UMA NOVA SENHA.
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-gray-600 uppercase">
-                  A REDEFINIÇÃO DIRETA DE SENHA E O ENVIO DE CREDENCIAIS SÃO PERMITIDOS
-                  EXCLUSIVAMENTE AO PERFIL <strong>ADMINISTRADOR</strong>.
+                  A DEFINIÇÃO E REDEFINIÇÃO DE SENHA SÃO PERMITIDAS AO{' '}
+                  <strong>ADMINISTRADOR</strong> OU A QUEM ELE DELEGAR.
                 </div>
               )}
             </div>

@@ -1,26 +1,110 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 /**
- * Endpoint para definição / redefinição de senha de colaboradores pelo ERP MRT Busmar.
- * Rota: POST /api/mrt/set-collaborator-password
- *
- * Requisitos:
- * - Usuário autenticado via Authorization header / e.auth.
- * - Usuário deve possuir permissão de ADMINISTRADOR ou FINANCEIRO.
- * - Parâmetros esperados no body (JSON):
- *     { sellerId, email, name, newPassword, unidade }
- * - Execução com privilégio total ($app):
- *     - Atualiza ou cria o registro na coleção users.
- *     - Sincroniza o vínculo em seller_accounts.
- *     - Atualiza o colaborador em sellers (user_account e has_login=true).
- * - Todas as mensagens de erro e sucesso em CAIXA ALTA.
+ * 1. Endpoint para definição / redefinição de senha de colaboradores pelo ERP MRT Busmar.
+ * Rota: POST /backend/v1/mrt/set-collaborator-password
  */
 routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
+  // Helper local inline para converter qualquer valor para string segura no Goja
+  const toSafeStr = (v) => {
+    if (v === undefined || v === null) return ''
+    return String(v)
+  }
+
+  // Helper local inline para extrair corpo da requisição de forma segura
+  const extractBody = () => {
+    let b = {}
+    try {
+      if (e.requestInfo && typeof e.requestInfo === 'function') {
+        const info = e.requestInfo()
+        if (info && info.body) {
+          b = info.body
+        }
+      }
+    } catch (_) {}
+
+    if (!b || Object.keys(b).length === 0) {
+      try {
+        const raw = toString(e.request.body)
+        if (raw) {
+          b = JSON.parse(raw)
+        }
+      } catch (_) {}
+    }
+    return b || {}
+  }
+
+  // Helper local inline para verificar permissão do usuário solicitante
+  const isUserPermitted = (authRec) => {
+    if (!authRec) return false
+    const emailStr = toSafeStr(authRec.email || authRec.getString('email'))
+      .trim()
+      .toLowerCase()
+
+    if (
+      emailStr === 'marcostraca@icloud.com' ||
+      emailStr === 'marcos@mrtbusmar.com.br' ||
+      emailStr.indexOf('admin') !== -1 ||
+      toSafeStr(authRec.getString('role')).toLowerCase() === 'admin'
+    ) {
+      return true
+    }
+
+    try {
+      let sellerRec = null
+      try {
+        sellerRec = $app.findFirstRecordByFilter(
+          'sellers',
+          `email = '${emailStr}' || user_account = '${authRec.id}'`,
+        )
+      } catch (_) {
+        sellerRec = null
+      }
+
+      if (sellerRec) {
+        // Flag de delegação explícita dada pelo administrador
+        if (sellerRec.getBool('can_reset_password') === true) {
+          return true
+        }
+
+        const role = toSafeStr(sellerRec.getString('role')).toLowerCase()
+        const deptId = toSafeStr(sellerRec.getString('department')).trim()
+        let deptName = ''
+        if (deptId) {
+          try {
+            const d = $app.findRecordById('departments', deptId)
+            if (d) deptName = toSafeStr(d.getString('name')).toLowerCase()
+          } catch (_) {}
+        }
+
+        const isAdminRole =
+          role.indexOf('admin') !== -1 ||
+          deptName.indexOf('admin') !== -1 ||
+          role.indexOf('diretor') !== -1 ||
+          deptName.indexOf('diretoria') !== -1
+
+        const isFinanceiroRole =
+          role.indexOf('financ') !== -1 ||
+          deptName.indexOf('financ') !== -1 ||
+          role.indexOf('fatur') !== -1 ||
+          deptName.indexOf('fatur') !== -1
+
+        if (isAdminRole || isFinanceiroRole) {
+          return true
+        }
+      }
+    } catch (err) {
+      console.log('[SET_COLLABORATOR_PASSWORD] ERRO AO CHECAR PERMISSÕES:', err)
+    }
+
+    return false
+  }
+
   // 1. Identificar usuário autenticado
   let authRecord = e.auth
   if (!authRecord) {
     try {
-      const authHeader = e.request.header.get('Authorization') || ''
+      const authHeader = toSafeStr(e.request.header.get('Authorization'))
       const parts = authHeader.split(' ')
       const token = parts.length === 2 ? parts[1] : parts[0]
       if (token) {
@@ -37,91 +121,28 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
     })
   }
 
-  const callerEmail = (authRecord.email || authRecord.getString('email') || '').trim().toLowerCase()
-
-  // 2. Verificação de permissão: Administrador ou Financeiro
-  let isAuthorized = false
-
-  // Bypass para admin padrão do sistema ou role admin
-  if (
-    callerEmail === 'marcostraca@icloud.com' ||
-    callerEmail === 'marcos@mrtbusmar.com.br' ||
-    callerEmail.includes('admin') ||
-    authRecord.getString('role') === 'admin'
-  ) {
-    isAuthorized = true
-  }
-
-  if (!isAuthorized) {
-    try {
-      const callerSeller = $app.findFirstRecordByFilter('sellers', `email = '${callerEmail}'`)
-      if (callerSeller) {
-        const role = (callerSeller.getString('role') || '').toLowerCase()
-        const deptId = callerSeller.getString('department')
-        let deptName = ''
-        if (deptId) {
-          try {
-            const deptRecord = $app.findRecordById('departments', deptId)
-            if (deptRecord) {
-              deptName = (deptRecord.getString('name') || '').toLowerCase()
-            }
-          } catch (_) {}
-        }
-
-        const isAdminRole =
-          role.includes('admin') ||
-          deptName.includes('admin') ||
-          role.includes('diretor') ||
-          deptName.includes('diretoria')
-
-        const isFinanceiroRole =
-          role.includes('financ') ||
-          deptName.includes('financ') ||
-          role.includes('fatur') ||
-          deptName.includes('fatur')
-
-        if (isAdminRole || isFinanceiroRole) {
-          isAuthorized = true
-        }
-      }
-    } catch (err) {
-      console.log('[SET_COLLABORATOR_PASSWORD] AVISO AO BUSCAR SELLER DO SOLICITANTE:', err)
-    }
-  }
+  const isAuthorized = isUserPermitted(authRecord)
+  const callerEmail = toSafeStr(authRecord.email || authRecord.getString('email'))
+    .trim()
+    .toLowerCase()
 
   if (!isAuthorized) {
     console.log('[SET_COLLABORATOR_PASSWORD] BLOQUEIO: USUÁRIO', callerEmail, 'SEM PERMISSÃO')
     return e.json(403, {
       success: false,
-      message: 'BLOQUEIO: APENAS ADMINISTRADOR OU FINANCEIRO PODE DEFINIR SENHA DE COLABORADOR.',
+      message:
+        'BLOQUEIO: APENAS ADMINISTRADOR, FINANCEIRO OU COLABORADOR COM PERMISSÃO DELEGADA PODE DEFINIR SENHA.',
     })
   }
 
-  // 3. Leitura e validação do corpo da requisição
-  let body = {}
-  try {
-    if (e.requestInfo && typeof e.requestInfo === 'function') {
-      const info = e.requestInfo()
-      if (info && info.body) {
-        body = info.body
-      }
-    }
-  } catch (_) {}
+  // 2. Leitura e validação do corpo da requisição (SEMPRE convertendo para string antes de .trim)
+  const body = extractBody()
 
-  if (!body || Object.keys(body).length === 0) {
-    try {
-      const raw = toString(e.request.body)
-      if (raw) {
-        body = JSON.parse(raw)
-      }
-    } catch (_) {}
-  }
-
-  const sellerId = (body.sellerId || '').trim()
-  const email = (body.email || '').trim().toLowerCase()
-  const name = (body.name || '').trim()
-  const newPassword = body.newPassword ? String(body.newPassword) : ''
-  const unidade = body.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+  const sellerId = toSafeStr(body.sellerId).trim()
+  const email = toSafeStr(body.email).trim().toLowerCase()
+  const name = toSafeStr(body.name).trim()
+  const newPassword = toSafeStr(body.newPassword)
+  const unidade = toSafeStr(body.unidade).trim().toUpperCase() === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
 
   if (!email) {
     console.log('[SET_COLLABORATOR_PASSWORD] ERRO: E-MAIL NÃO INFORMADO')
@@ -131,15 +152,17 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
     })
   }
 
+  // Validação da senha: mínimo 6 caracteres, aceitando maiúsculas, minúsculas, números e especiais
   if (!newPassword || newPassword.length < 6) {
     console.log('[SET_COLLABORATOR_PASSWORD] ERRO: SENHA MUITO CURTA PARA O EMAIL:', email)
     return e.json(400, {
       success: false,
-      message: 'A SENHA DEVE TER NO MÍNIMO 6 CARACTERES.',
+      message:
+        'A SENHA DEVE CONTER NO MÍNIMO 6 DÍGITOS, PODENDO COMBINAR MAIÚSCULAS, MINÚSCULAS, NÚMEROS E CARACTERES ESPECIAIS.',
     })
   }
 
-  // 4. Criação ou atualização do usuário em users com privilégio total ($app)
+  // 3. Criação ou atualização do usuário em users com privilégio total ($app)
   let userRecord = null
   let isExisting = false
 
@@ -187,7 +210,7 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
       )
     }
   } catch (saveErr) {
-    const rawMsg = (saveErr && saveErr.message ? saveErr.message : String(saveErr)).toUpperCase()
+    const rawMsg = toSafeStr(saveErr && saveErr.message ? saveErr.message : saveErr).toUpperCase()
     console.log(
       '[SET_COLLABORATOR_PASSWORD] ERRO AO SALVAR RECORD NA COLEÇÃO USERS:',
       email,
@@ -202,7 +225,7 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
   const userId = userRecord.id
   const nowIso = new Date().toISOString()
 
-  // 5. Atualizar ou criar vínculo em seller_accounts
+  // 4. Atualizar ou criar vínculo em seller_accounts
   try {
     let existingAcc = null
     try {
@@ -250,7 +273,7 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
     )
   }
 
-  // 6. Atualizar colaborador em sellers (user_account e has_login = true)
+  // 5. Atualizar colaborador em sellers (user_account e has_login = true)
   if (sellerId) {
     try {
       const sellerRecord = $app.findRecordById('sellers', sellerId)
@@ -270,5 +293,238 @@ routerAdd('POST', '/backend/v1/mrt/set-collaborator-password', (e) => {
     success: true,
     userId: userId,
     message: 'SENHA DEFINIDA COM SUCESSO!',
+  })
+})
+
+/**
+ * 2. Endpoint para gerar link direto de redefinição de senha para envio por WhatsApp / E-mail.
+ * Rota: POST /backend/v1/mrt/generate-reset-link
+ *
+ * Parâmetros esperados no body (JSON):
+ *   { email, sellerId }
+ *
+ * Retorna:
+ *   { success: true, resetToken, resetUrl, email, message }
+ */
+routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
+  // Helper local inline para converter qualquer valor para string segura no Goja
+  const toSafeStr = (v) => {
+    if (v === undefined || v === null) return ''
+    return String(v)
+  }
+
+  // Helper local inline para extrair corpo da requisição de forma segura
+  const extractBody = () => {
+    let b = {}
+    try {
+      if (e.requestInfo && typeof e.requestInfo === 'function') {
+        const info = e.requestInfo()
+        if (info && info.body) {
+          b = info.body
+        }
+      }
+    } catch (_) {}
+
+    if (!b || Object.keys(b).length === 0) {
+      try {
+        const raw = toString(e.request.body)
+        if (raw) {
+          b = JSON.parse(raw)
+        }
+      } catch (_) {}
+    }
+    return b || {}
+  }
+
+  // Helper local inline para verificar permissão do usuário solicitante
+  const isUserPermitted = (authRec) => {
+    if (!authRec) return false
+    const emailStr = toSafeStr(authRec.email || authRec.getString('email'))
+      .trim()
+      .toLowerCase()
+
+    if (
+      emailStr === 'marcostraca@icloud.com' ||
+      emailStr === 'marcos@mrtbusmar.com.br' ||
+      emailStr.indexOf('admin') !== -1 ||
+      toSafeStr(authRec.getString('role')).toLowerCase() === 'admin'
+    ) {
+      return true
+    }
+
+    try {
+      let sellerRec = null
+      try {
+        sellerRec = $app.findFirstRecordByFilter(
+          'sellers',
+          `email = '${emailStr}' || user_account = '${authRec.id}'`,
+        )
+      } catch (_) {
+        sellerRec = null
+      }
+
+      if (sellerRec) {
+        // Flag de delegação explícita dada pelo administrador
+        if (sellerRec.getBool('can_reset_password') === true) {
+          return true
+        }
+
+        const role = toSafeStr(sellerRec.getString('role')).toLowerCase()
+        const deptId = toSafeStr(sellerRec.getString('department')).trim()
+        let deptName = ''
+        if (deptId) {
+          try {
+            const d = $app.findRecordById('departments', deptId)
+            if (d) deptName = toSafeStr(d.getString('name')).toLowerCase()
+          } catch (_) {}
+        }
+
+        const isAdminRole =
+          role.indexOf('admin') !== -1 ||
+          deptName.indexOf('admin') !== -1 ||
+          role.indexOf('diretor') !== -1 ||
+          deptName.indexOf('diretoria') !== -1
+
+        const isFinanceiroRole =
+          role.indexOf('financ') !== -1 ||
+          deptName.indexOf('financ') !== -1 ||
+          role.indexOf('fatur') !== -1 ||
+          deptName.indexOf('fatur') !== -1
+
+        if (isAdminRole || isFinanceiroRole) {
+          return true
+        }
+      }
+    } catch (err) {
+      console.log('[GENERATE_RESET_LINK] ERRO AO CHECAR PERMISSÕES:', err)
+    }
+
+    return false
+  }
+
+  // 1. Identificar usuário autenticado
+  let authRecord = e.auth
+  if (!authRecord) {
+    try {
+      const authHeader = toSafeStr(e.request.header.get('Authorization'))
+      const parts = authHeader.split(' ')
+      const token = parts.length === 2 ? parts[1] : parts[0]
+      if (token) {
+        authRecord = $app.findAuthRecordByToken(token, 'auth')
+      }
+    } catch (_) {}
+  }
+
+  if (!authRecord) {
+    console.log('[GENERATE_RESET_LINK] ERRO: NÃO AUTENTICADO')
+    return e.json(401, {
+      success: false,
+      message: 'NÃO AUTORIZADO: USUÁRIO NÃO AUTENTICADO NO SISTEMA.',
+    })
+  }
+
+  const isAuthorized = isUserPermitted(authRecord)
+  const callerEmail = toSafeStr(authRecord.email || authRecord.getString('email'))
+    .trim()
+    .toLowerCase()
+
+  if (!isAuthorized) {
+    console.log('[GENERATE_RESET_LINK] BLOQUEIO: USUÁRIO', callerEmail, 'SEM PERMISSÃO')
+    return e.json(403, {
+      success: false,
+      message:
+        'BLOQUEIO: APENAS ADMINISTRADOR, FINANCEIRO OU COLABORADOR COM PERMISSÃO DELEGADA PODE GERAR LINK DE REDEFINIÇÃO.',
+    })
+  }
+
+  const body = extractBody()
+  const email = toSafeStr(body.email).trim().toLowerCase()
+  const sellerId = toSafeStr(body.sellerId).trim()
+
+  if (!email) {
+    return e.json(400, {
+      success: false,
+      message: 'E-MAIL DO COLABORADOR É OBRIGATÓRIO PARA GERAR O LINK.',
+    })
+  }
+
+  let userRecord = null
+  try {
+    userRecord = $app.findFirstRecordByFilter('users', `email = '${email}'`)
+  } catch (_) {
+    userRecord = null
+  }
+
+  // Se o usuário não existir na coleção users, cria temporariamente para possibilitar a redefinição
+  if (!userRecord) {
+    try {
+      let sellerName = email.split('@')[0]
+      if (sellerId) {
+        try {
+          const s = $app.findRecordById('sellers', sellerId)
+          if (s) sellerName = toSafeStr(s.getString('name')) || sellerName
+        } catch (_) {}
+      }
+      const usersCol = $app.findCollectionByNameOrId('users')
+      userRecord = new Record(usersCol)
+      const tempPass = $security.randomString(16)
+      userRecord.set('email', email)
+      userRecord.set('password', tempPass)
+      userRecord.set('passwordConfirm', tempPass)
+      userRecord.set('name', sellerName)
+      userRecord.set('emailVisibility', false)
+      userRecord.set('verified', true)
+      userRecord.set('unidade', 'MATRIZ')
+      $app.save(userRecord)
+
+      if (sellerId) {
+        try {
+          const sellerRecord = $app.findRecordById('sellers', sellerId)
+          if (sellerRecord) {
+            sellerRecord.set('user_account', userRecord.id)
+            sellerRecord.set('has_login', true)
+            $app.save(sellerRecord)
+          }
+        } catch (_) {}
+      }
+    } catch (createErr) {
+      const errMsg = toSafeStr(
+        createErr && createErr.message ? createErr.message : createErr,
+      ).toUpperCase()
+      return e.json(400, {
+        success: false,
+        message: `FALHA AO PREPARAR CONTA DO USUÁRIO: ${errMsg}`,
+      })
+    }
+  }
+
+  let resetToken = ''
+  try {
+    if (typeof userRecord.newPasswordResetToken === 'function') {
+      resetToken = userRecord.newPasswordResetToken()
+    } else {
+      const tokenKey = userRecord.tokenKey() || userRecord.getString('tokenKey')
+      resetToken = $security.createJWT(
+        { id: userRecord.id, type: 'auth:password-reset' },
+        tokenKey,
+        1800,
+      )
+    }
+  } catch (tokErr) {
+    console.log('[GENERATE_RESET_LINK] ERRO AO GERAR TOKEN:', tokErr)
+    return e.json(500, {
+      success: false,
+      message: 'FALHA AO GERAR TOKEN DE REDEFINIÇÃO NO SERVIDOR.',
+    })
+  }
+
+  const resetPath = `/reset-password?token=${encodeURIComponent(resetToken)}`
+
+  return e.json(200, {
+    success: true,
+    resetToken: resetToken,
+    resetUrl: resetPath,
+    email: email,
+    message: 'LINK DE REDEFINIÇÃO GERADO COM SUCESSO!',
   })
 })

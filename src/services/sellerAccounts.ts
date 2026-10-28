@@ -32,6 +32,16 @@ export interface CollaboratorAuthInfo {
   phone?: string
   name?: string
   unidade?: 'MATRIZ' | 'FILIAL'
+  can_reset_password?: boolean
+}
+
+export interface GenerateResetLinkResult {
+  success: boolean
+  resetToken: string
+  resetUrl: string
+  fullUrl: string
+  email: string
+  message: string
 }
 
 /**
@@ -105,6 +115,7 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
     phone: seller.phone,
     name: seller.name,
     unidade: userUnidade || 'MATRIZ',
+    can_reset_password: Boolean((seller as any).can_reset_password),
   }
 }
 
@@ -124,7 +135,9 @@ export async function setCollaboratorPassword(
     throw new Error('E-MAIL DO COLABORADOR É OBRIGATÓRIO PARA CADASTRAR O LOGIN.')
   }
   if (!newPassword || newPassword.length < 6) {
-    throw new Error('A SENHA DEVE TER NO MÍNIMO 6 CARACTERES.')
+    throw new Error(
+      'A SENHA DEVE CONTER NO MÍNIMO 6 DÍGITOS, PODENDO COMBINAR MAIÚSCULAS, MINÚSCULAS, NÚMEROS E CARACTERES ESPECIAIS.',
+    )
   }
 
   const token = pb.authStore.token
@@ -207,20 +220,88 @@ export async function sendCollaboratorPasswordResetEmail(
 ): Promise<{ success: boolean; message: string }> {
   const cleanEmail = email.trim().toLowerCase()
   if (!cleanEmail) {
-    throw new Error('E-mail inválido para solicitação de recuperação.')
+    throw new Error('E-MAIL INVÁLIDO PARA SOLICITAÇÃO DE RECUPERAÇÃO.')
   }
 
   try {
     await pb.collection('users').requestPasswordReset(cleanEmail)
     return {
       success: true,
-      message: `E-mail de recuperação de senha enviado para ${cleanEmail}.`,
+      message: 'SE O E-MAIL ESTIVER CADASTRADO, VOCÊ RECEBERÁ AS INSTRUÇÕES DE REDEFINIÇÃO.',
     }
   } catch (err: any) {
     console.error('Erro ao solicitar recuperação por e-mail:', err)
     throw new Error(
-      err?.message ||
-        'Não foi possível enviar o e-mail de recuperação. O serviço de e-mail pode estar desativado.',
+      (
+        err?.message ||
+        'NÃO FOI POSSÍVEL ENVIAR O E-MAIL DE RECUPERAÇÃO. VERIFIQUE SE O SERVIÇO DE E-MAIL ESTÁ ATIVO.'
+      ).toUpperCase(),
     )
+  }
+}
+
+/**
+ * Gera um link seguro de redefinição de senha para envio por WhatsApp ou E-mail
+ * via endpoint /backend/v1/mrt/generate-reset-link
+ */
+export async function generateCollaboratorResetLink(params: {
+  sellerId?: string
+  email: string
+}): Promise<GenerateResetLinkResult> {
+  const cleanEmail = params.email.trim().toLowerCase()
+  if (!cleanEmail) {
+    throw new Error('E-MAIL DO COLABORADOR É OBRIGATÓRIO PARA GERAR O LINK DE REDEFINIÇÃO.')
+  }
+
+  const token = pb.authStore.token
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (token) {
+    headers['Authorization'] = token
+  }
+
+  const endpointUrl = `${pb.baseUrl}/backend/v1/mrt/generate-reset-link`
+
+  let response: Response
+  try {
+    response = await fetch(endpointUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        sellerId: params.sellerId,
+        email: cleanEmail,
+      }),
+    })
+  } catch (networkErr: any) {
+    console.error('Erro de rede ao gerar link de redefinição:', networkErr)
+    throw new Error('FALHA DE COMUNICAÇÃO COM O SERVIDOR. TENTE NOVAMENTE.')
+  }
+
+  let data: any = null
+  try {
+    data = await response.json()
+  } catch (_) {
+    data = null
+  }
+
+  if (!response.ok) {
+    const backendMessage =
+      (data && (data.message || data.error)) ||
+      `ERRO AO GERAR LINK DE REDEFINIÇÃO (STATUS ${response.status})`
+    throw new Error(String(backendMessage).toUpperCase())
+  }
+
+  const resetPath =
+    data?.resetUrl || `/reset-password?token=${encodeURIComponent(data?.resetToken || '')}`
+  const fullUrl = `${window.location.origin}${resetPath}`
+
+  return {
+    success: true,
+    resetToken: data?.resetToken || '',
+    resetUrl: resetPath,
+    fullUrl,
+    email: cleanEmail,
+    message: (data?.message || 'LINK DE REDEFINIÇÃO GERADO COM SUCESSO!').toUpperCase(),
   }
 }

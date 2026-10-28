@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-28T22:52:13.970Z",
+  "generatedAt": "2026-10-28T23:15:48.238Z",
   "collections": [
     {
       "name": "users",
@@ -907,6 +907,12 @@
         {
           "name": "advance_salary_fixed",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_reset_password",
+          "type": "bool",
           "required": false,
           "system": false
         }

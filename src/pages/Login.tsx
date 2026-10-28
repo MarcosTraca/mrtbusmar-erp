@@ -124,19 +124,20 @@ export default function Login() {
   const validate = () => {
     const errs: typeof errors = {}
     if (!email) {
-      errs.email = 'E-mail é obrigatório'
+      errs.email = 'E-MAIL É OBRIGATÓRIO'
     } else if (!/\S+@\S+\.\S+/.test(email)) {
-      errs.email = 'E-mail inválido'
+      errs.email = 'E-MAIL INVÁLIDO'
     }
 
     if (mode === 'signup' && !name.trim()) {
-      errs.name = 'Nome completo é obrigatório'
+      errs.name = 'NOME COMPLETO É OBRIGATÓRIO'
     }
 
     if (!password) {
-      errs.password = 'Senha é obrigatória'
-    } else if (password.length < 8) {
-      errs.password = 'A senha deve ter no mínimo 8 caracteres'
+      errs.password = 'SENHA É OBRIGATÓRIA'
+    } else if (password.length < 6) {
+      errs.password =
+        'A SENHA DEVE CONTER NO MÍNIMO 6 DÍGITOS, PODENDO COMBINAR MAIÚSCULAS, MINÚSCULAS, NÚMEROS E CARACTERES ESPECIAIS.'
     }
 
     setErrors(errs)
@@ -338,8 +339,8 @@ export default function Login() {
     const cleanEmail = normalizeEmail(email)
     if (!cleanEmail) {
       toast({
-        title: 'Informe seu e-mail',
-        description: 'Digite o e-mail no campo acima para solicitar a recuperação.',
+        title: 'INFORME SEU E-MAIL',
+        description: 'DIGITE O E-MAIL NO CAMPO ACIMA PARA SOLICITAR A RECUPERAÇÃO.',
         variant: 'destructive',
       })
       return
@@ -350,22 +351,23 @@ export default function Login() {
       const { error } = await requestPasswordReset(cleanEmail)
       if (error) {
         toast({
-          title: 'Erro ao enviar e-mail',
+          title: 'ERRO AO ENVIAR E-MAIL',
           description:
-            'Não foi possível enviar o e-mail de redefinição. Verifique seu e-mail ou use o canal WhatsApp.',
+            'NÃO FOI POSSÍVEL ENVIAR O E-MAIL DE REDEFINIÇÃO. CASO NECESSÁRIO, USE O CANAL WHATSAPP OU PROCURE O ADMINISTRADOR.',
           variant: 'destructive',
         })
       } else {
         setResetEmailSent(true)
         toast({
-          title: 'E-mail enviado!',
-          description: `Instruções de redefinição foram encaminhadas para ${cleanEmail}.`,
+          title: 'INSTRUÇÕES ENVIADAS',
+          description:
+            'SE O E-MAIL ESTIVER CADASTRADO, VOCÊ RECEBERÁ AS INSTRUÇÕES DE REDEFINIÇÃO.',
         })
       }
     } catch (err: any) {
       toast({
-        title: 'Erro no serviço de e-mail',
-        description: err?.message || 'Falha ao solicitar redefinição.',
+        title: 'ERRO NO SERVIÇO DE E-MAIL',
+        description: (err?.message || 'FALHA AO SOLICITAR REDEFINIÇÃO.').toUpperCase(),
         variant: 'destructive',
       })
     } finally {
@@ -676,9 +678,9 @@ export default function Login() {
               {mode === 'login' && (
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-medium text-[#5B8C51] hover:text-[#3F6B37] hover:underline"
+                  className="text-xs font-bold text-[#5B8C51] hover:text-[#3F6B37] hover:underline uppercase"
                 >
-                  Esqueci minha senha
+                  ESQUECI MINHA SENHA
                 </Link>
               )}
             </div>

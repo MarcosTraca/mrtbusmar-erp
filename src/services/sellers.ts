@@ -60,6 +60,7 @@ export interface SellerModel extends RecordModel {
   advance_salary?: number
   advance_salary_pct?: number
   advance_salary_fixed?: number
+  can_reset_password?: boolean
 
   expand?: {
     department?: DepartmentModel

@@ -56,7 +56,7 @@ export default function ForgotPassword() {
 
     if (resetErr) {
       setError(
-        'Não foi possível enviar o e-mail de redefinição. Caso o serviço de e-mail esteja indisponível, utilize a opção por WhatsApp abaixo.',
+        'NÃO FOI POSSÍVEL ENVIAR O E-MAIL DE REDEFINIÇÃO. CASO O SERVIÇO DE E-MAIL ESTEJA INDISPONÍVEL, UTILIZE A OPÇÃO POR WHATSAPP ABAIXO.',
       )
     } else {
       setSubmittedEmail(true)
@@ -115,10 +115,9 @@ export default function ForgotPassword() {
           <div className="space-y-4 text-center">
             <div className="bg-[#EDF4E9] border border-[#8FB887] rounded-2xl p-4 flex flex-col items-center text-center gap-2">
               <CheckCircle2 className="h-8 w-8 text-[#5B8C51]" />
-              <p className="text-xs font-semibold text-[#22301E]">E-mail enviado!</p>
-              <p className="text-xs text-[#6E7A68]">
-                Se o e-mail <strong>{email}</strong> estiver cadastrado, você receberá um link
-                seguro para redefinir sua senha.
+              <p className="text-xs font-bold text-[#22301E] uppercase">INSTRUÇÕES ENVIADAS</p>
+              <p className="text-xs text-[#3F6B37] font-semibold uppercase leading-relaxed">
+                SE O E-MAIL ESTIVER CADASTRADO, VOCÊ RECEBERÁ AS INSTRUÇÕES DE REDEFINIÇÃO.
               </p>
             </div>
 
@@ -154,8 +153,8 @@ export default function ForgotPassword() {
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
-                E-mail da sua conta
+              <Label htmlFor="email" className="text-xs font-bold text-[#22301E] uppercase">
+                E-MAIL DA SUA CONTA
               </Label>
               <Input
                 id="email"
@@ -164,7 +163,7 @@ export default function ForgotPassword() {
                 autoCapitalize="none"
                 spellCheck={false}
                 data-allow-lowercase="true"
-                placeholder="seu.email@mrtbusmar.com.br"
+                placeholder="SEU.EMAIL@MRTBUSMAR.COM.BR"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)
@@ -173,8 +172,8 @@ export default function ForgotPassword() {
                 className="h-11 rounded-xl border-[#DCE8D6] normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
               />
               {collabName && (
-                <p className="text-[11px] text-[#5B8C51] font-medium">
-                  Colaborador identificado: <strong>{collabName}</strong>
+                <p className="text-[11px] text-[#5B8C51] font-bold uppercase">
+                  COLABORADOR IDENTIFICADO: <strong>{collabName.toUpperCase()}</strong>
                 </p>
               )}
             </div>
