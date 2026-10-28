@@ -238,6 +238,61 @@ export default function ClienteForm() {
     'dados' | 'propostas' | 'ordens' | 'historico' | 'crm'
   >('dados')
 
+  // Controle de novidade do Histórico (badge some ao clicar na aba)
+  const [lastSeenHistoryDate, setLastSeenHistoryDate] = useState<string>(() => {
+    if (!id || id === 'novo') return ''
+    try {
+      return localStorage.getItem(`mrt_last_seen_history_${id}`) || ''
+    } catch {
+      return ''
+    }
+  })
+
+  // Atualiza lastSeenHistoryDate se o id mudar
+  useEffect(() => {
+    if (!id || id === 'novo') {
+      setLastSeenHistoryDate('')
+      return
+    }
+    try {
+      const stored = localStorage.getItem(`mrt_last_seen_history_${id}`) || ''
+      setLastSeenHistoryDate(stored)
+    } catch {
+      setLastSeenHistoryDate('')
+    }
+  }, [id])
+
+  // Função para marcar histórico como visto
+  const markHistoryAsSeen = () => {
+    if (!id || id === 'novo' || billingHistory.length === 0) return
+    const sorted = [...billingHistory].sort(
+      (a, b) => new Date(b.created).getTime() - new Date(a.created).getTime(),
+    )
+    const latestCreated = sorted[0]?.created || new Date().toISOString()
+    try {
+      localStorage.setItem(`mrt_last_seen_history_${id}`, latestCreated)
+    } catch {
+      /* ignore */
+    }
+    setLastSeenHistoryDate(latestCreated)
+  }
+
+  // Se o usuário estiver na aba historico, marca como visto
+  useEffect(() => {
+    if (activeClientTab === 'historico' && id && id !== 'novo' && billingHistory.length > 0) {
+      markHistoryAsSeen()
+    }
+  }, [activeClientTab, billingHistory, id])
+
+  // Contagem de registros novos no histórico
+  const newHistoryCount = React.useMemo(() => {
+    if (!billingHistory.length) return 0
+    if (!lastSeenHistoryDate) return billingHistory.length
+    const lastSeenTime = new Date(lastSeenHistoryDate).getTime()
+    if (isNaN(lastSeenTime)) return billingHistory.length
+    return billingHistory.filter((r) => new Date(r.created).getTime() > lastSeenTime).length
+  }, [billingHistory, lastSeenHistoryDate])
+
   // Propostas de Serviço completas do cliente e campo de busca rápida
   const [clientProposals, setClientProposals] = useState<ServiceProposalModel[]>([])
   const [loadingClientProposals, setLoadingClientProposals] = useState<boolean>(false)
@@ -1979,10 +2034,10 @@ export default function ClienteForm() {
       >
         {isEditing && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#DCE8D6] pb-2">
-            <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto border border-[#DCE8D6] flex flex-wrap gap-1">
+            <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto border border-[#DCE8D6] flex flex-wrap sm:flex-nowrap gap-1 overflow-x-auto">
               <TabsTrigger
                 value="dados"
-                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span>DADOS DO CLIENTE</span>
@@ -1990,35 +2045,30 @@ export default function ClienteForm() {
 
               <TabsTrigger
                 value="propostas"
-                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <FileText className="h-3.5 w-3.5" />
                 <span>PROPOSTA DE SERVIÇO</span>
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
-                  {clientProposals.length}
-                </span>
               </TabsTrigger>
 
               <TabsTrigger
                 value="ordens"
-                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <Wrench className="h-3.5 w-3.5" />
                 <span>ORDEM DE SERVIÇO</span>
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
-                  {clientOrders.length}
-                </span>
               </TabsTrigger>
 
               <TabsTrigger
                 value="historico"
-                className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+                onClick={markHistoryAsSeen}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <History className="h-3.5 w-3.5" />
                 <span>HISTÓRICO</span>
-                {billingHistory.length > 0 && (
+                {newHistoryCount > 0 && (
                   <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887] font-mono font-bold">
-                    {billingHistory.length}
+                    {newHistoryCount}
                   </span>
                 )}
               </TabsTrigger>
@@ -2026,7 +2076,7 @@ export default function ClienteForm() {
               {(crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
                 <TabsTrigger
                   value="crm"
-                  className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Target className="h-3.5 w-3.5" />
                   <span>INTEGRAÇÃO CRM</span>
