@@ -3315,6 +3315,32 @@ export default function PropostaForm() {
       return
     }
 
+    // Regra TAREFA A: validação da condição de faturamento do cliente
+    const rawClientCond = (selectedClient?.billing_condition || '').trim().toUpperCase()
+    if (rawClientCond === 'BLOQUEADO' || rawClientCond.includes('BLOQUEADO')) {
+      toast({
+        title: 'FATURAMENTO BLOQUEADO',
+        description:
+          'CLIENTE COM FATURAMENTO BLOQUEADO — NÃO É POSSÍVEL GERAR A ORDEM DE SERVIÇO. FALE COM O FINANCEIRO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (
+      rawClientCond === 'EM ANÁLISE' ||
+      rawClientCond === 'ENVIADO PARA ANÁLISE' ||
+      rawClientCond.includes('ANÁLISE') ||
+      rawClientCond.includes('ANALISE')
+    ) {
+      toast({
+        title: 'CRÉDITO EM ANÁLISE',
+        description: 'CLIENTE EM ANÁLISE DE CRÉDITO — AGUARDE A LIBERAÇÃO DO FINANCEIRO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setGeneratingOrder(true)
     try {
       let targetProposal: ServiceProposalModel | null = null

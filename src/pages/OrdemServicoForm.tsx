@@ -82,6 +82,8 @@ import {
   cancelReceivablesFromServiceOrder,
   getOrderReceivablesSummary,
   OrderReceivablesSummary,
+  getClientCreditBalance,
+  ClientCreditBalanceSummary,
 } from '@/services/finance'
 import { getClients, ClientModel } from '@/services/clients'
 import { getItems, ItemModel } from '@/services/items'
@@ -674,6 +676,35 @@ export function OrdemServicoForm() {
   // Cliente selecionado
   const selectedClient = clients.find((c) => c.id === clientId)
   const isCancelled = status === 'cancelada' || commercialStatus === 'Cancelada'
+
+  // Resumo de crédito do cliente para exibição no card de identificação (TAREFA B)
+  const [clientCreditInfo, setClientCreditInfo] = useState<ClientCreditBalanceSummary | null>(null)
+  const [loadingClientCredit, setLoadingClientCredit] = useState(false)
+
+  useEffect(() => {
+    if (!clientId) {
+      setClientCreditInfo(null)
+      return
+    }
+    let isCurrent = true
+    setLoadingClientCredit(true)
+    getClientCreditBalance(clientId, selectedClient?.credit_limit)
+      .then((res) => {
+        if (isCurrent) {
+          setClientCreditInfo(res)
+        }
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar saldo de crédito do cliente:', err)
+        if (isCurrent) setClientCreditInfo(null)
+      })
+      .finally(() => {
+        if (isCurrent) setLoadingClientCredit(false)
+      })
+    return () => {
+      isCurrent = false
+    }
+  }, [clientId, selectedClient?.credit_limit])
 
   // Total geral calculado a partir dos itens
   const totalAmount = items.reduce((acc, it) => acc + (Number(it.total_price) || 0), 0)
@@ -2860,6 +2891,74 @@ export function OrdemServicoForm() {
                     placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
                     showBadges={true}
                   />
+
+                  {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
+                  {selectedClient && (
+                    <div className="pt-2">
+                      <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-bold text-[#556350] uppercase">
+                            CONDIÇÃO DE FATURAMENTO:
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${
+                              (selectedClient.billing_condition || '')
+                                .toUpperCase()
+                                .includes('BLOQUEADO')
+                                ? 'bg-[#FFEBEE] text-[#C62828] border-[#EF9A9A]'
+                                : (selectedClient.billing_condition || '')
+                                      .toUpperCase()
+                                      .includes('LIBERADO')
+                                  ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                  : (selectedClient.billing_condition || '')
+                                        .toUpperCase()
+                                        .includes('ANÁLISE') ||
+                                      (selectedClient.billing_condition || '')
+                                        .toUpperCase()
+                                        .includes('ANALISE')
+                                    ? 'bg-[#FFF8E1] text-[#F57F17] border-[#FFE082]'
+                                    : 'bg-[#EFF5FC] text-[#1565C0] border-[#BBDEFB]'
+                            }`}
+                          >
+                            {(
+                              selectedClient.billing_condition || 'À VISTA — AUTOMÁTICO DO SISTEMA'
+                            ).toUpperCase()}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-4 text-xs font-mono">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                              LIMITE DE CRÉDITO:
+                            </span>
+                            <span className="font-bold text-[#22301E]">
+                              {formatCurrencyBRL(
+                                clientCreditInfo?.creditLimit ??
+                                  (Number(selectedClient.credit_limit) || 0),
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                              SALDO DISPONÍVEL:
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                (clientCreditInfo?.availableBalance ?? 0) < 0
+                                  ? 'text-[#C76A5A]'
+                                  : 'text-[#2E7D32]'
+                              }`}
+                            >
+                              {loadingClientCredit
+                                ? 'CALCULANDO...'
+                                : formatCurrencyBRL(clientCreditInfo?.availableBalance ?? 0)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Status de Produção da OS */}
