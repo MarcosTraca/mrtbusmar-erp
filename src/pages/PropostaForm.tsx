@@ -1562,7 +1562,7 @@ export default function PropostaForm() {
     return items.reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0)
   }, [items])
 
-  // Parse das parcelas pela condição de pagamento (suporta fixo e alternado)
+  // Parse das parcelas pela condição de pagamento (sem desmembramento automático do texto; parcelas 100% manuais)
   const paymentDaysInfo = useMemo(() => {
     const raw = (paymentTerm || '').trim()
     if (!raw) return { isCash: true, days: [0], text: 'À Vista', count: 1 }
@@ -1572,59 +1572,8 @@ export default function PropostaForm() {
       return { isCash: true, days: [0], text: 'À Vista', count: 1 }
     }
 
-    // Se bater com alguma forma de pagamento cadastrada
-    const matchedMethod = paymentMethodsList.find(
-      (pm) => pm.name.toLowerCase() === lower || pm.id === raw,
-    )
-    if (matchedMethod && matchedMethod.installments && matchedMethod.installments > 1) {
-      const instCount = matchedMethod.installments
-      const days = calculateInstallmentDayOffsets(matchedMethod)
-      return {
-        isCash: false,
-        days,
-        text: `${instCount} parcelas`,
-        count: instCount,
-        interval: matchedMethod.intervalo_dias || 30,
-      }
-    }
-
-    // Procura números separados por / ou vírgula ou espaço (ex: 7, 18, 35 ou 30/60/90)
-    const matches = raw.match(/\d+/g)
-    if (matches && matches.length > 0) {
-      const parsed = matches.map((m) => parseInt(m, 10)).filter((n) => !isNaN(n))
-      if (parsed.length > 0) {
-        // Se a sequência não for estritamente crescente (ex.: "7, 18, 35" como intervalos),
-        // calcula acumulando cada intervalo
-        let isIncreasing = true
-        for (let i = 1; i < parsed.length; i++) {
-          if (parsed[i] <= parsed[i - 1]) {
-            isIncreasing = false
-            break
-          }
-        }
-
-        let days: number[] = []
-        if (isIncreasing) {
-          days = parsed
-        } else {
-          let acc = 0
-          days = parsed.map((step) => {
-            acc += step
-            return acc
-          })
-        }
-
-        return {
-          isCash: false,
-          days,
-          text: `Faturado ${parsed.join('/')}`,
-          count: days.length,
-        }
-      }
-    }
-
-    return { isCash: true, days: [0], text: 'À Vista', count: 1 }
-  }, [paymentTerm, paymentMethodsList])
+    return { isCash: false, days: [], text: '', count: 0 }
+  }, [paymentTerm])
 
   // Determina se a condição atual de pagamento é faturada (a prazo / desdobrada)
   const isPaymentFaturado = useMemo(() => {
@@ -1690,12 +1639,21 @@ export default function PropostaForm() {
   const lastTotalAmountRef = useRef<number>(totalAmount)
 
   // Recalcular as parcelas automaticamente quando há condição de pagamento preenchida
-  // Regra reversível: Mudar a condição de pagamento reseta a flag de edição manual e regera as parcelas default
+  // Regra MUDANÇA 3: apenas quando À VISTA regera parcela única; qualquer outra condição não sobrescreve parcelas manuais
   useEffect(() => {
     if (!paymentTerm || !paymentTerm.trim()) {
       setInstallments([])
       isInstallmentsManuallyEditedRef.current = false
       lastPaymentTermRef.current = ''
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
+
+    const { isCash, days, count } = paymentDaysInfo
+
+    // Quando o termo NÃO for à vista (!isCash || count === 0), retorna sem mexer nas parcelas manuais
+    if (!isCash || count === 0) {
+      lastPaymentTermRef.current = paymentTerm
       lastTotalAmountRef.current = totalAmount
       return
     }
@@ -1722,7 +1680,6 @@ export default function PropostaForm() {
     }
 
     const baseDate = issueDate ? new Date(issueDate) : new Date()
-    const { isCash, days, count } = paymentDaysInfo
 
     if (isCash || count <= 1) {
       const d = new Date(baseDate)
@@ -1744,31 +1701,6 @@ export default function PropostaForm() {
       ])
       return
     }
-
-    const partAmount = Math.round((totalAmount / count) * 100) / 100
-    const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
-      const d = new Date(baseDate)
-      d.setDate(d.getDate() + dayNum)
-      const dueStr = d.toISOString().slice(0, 10)
-      const currentAmount =
-        idx === days.length - 1
-          ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
-          : partAmount
-
-      return {
-        number: idx + 1,
-        label: formatInstallmentLabel(idx, count),
-        discount: 0,
-        amount: currentAmount,
-        dueDate: dueStr,
-        vencimento: dueStr,
-        status: 'Pendente',
-        receipt_type: 'parcelado',
-        receipt_amount: currentAmount,
-      }
-    })
-
-    setInstallments(newInstallments)
   }, [issueDate, totalAmount, paymentDaysInfo, paymentTerm])
 
   // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático
@@ -2245,25 +2177,15 @@ export default function PropostaForm() {
     })
   }
 
-  // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total
+  // Restaura as parcelas com a distribuição proporcional entre as parcelas existentes mantendo os vencimentos
   const handleResetInstallmentsToDefault = () => {
     isInstallmentsManuallyEditedRef.current = false
     setRawInstallmentInputs({})
     setFocusedInstallmentIndex(null)
 
-    if (!paymentTerm || !paymentTerm.trim()) {
-      setInstallments([])
-      return
-    }
-
-    const baseDate = issueDate ? new Date(issueDate) : new Date()
-    const { isCash, days, count } = paymentDaysInfo
-
-    if (isCash || count <= 1) {
-      const d = new Date(baseDate)
-      const dayOffset = days[0] || 0
-      d.setDate(d.getDate() + dayOffset)
-      const dueStr = d.toISOString().slice(0, 10)
+    if (installments.length === 0) {
+      const baseDate = issueDate ? new Date(issueDate) : new Date()
+      const dueStr = baseDate.toISOString().slice(0, 10)
       setInstallments([
         {
           number: 1,
@@ -2280,30 +2202,35 @@ export default function PropostaForm() {
       return
     }
 
+    const count = installments.length
+    if (count === 1) {
+      setInstallments((prev) => [
+        {
+          ...prev[0],
+          amount: totalAmount,
+          receipt_amount: totalAmount,
+          label: prev[0].label || 'Parcela única',
+        },
+      ])
+      return
+    }
+
     const partAmount = Math.round((totalAmount / count) * 100) / 100
-    const newInstallments: ProposalInstallment[] = days.map((dayNum, idx) => {
-      const d = new Date(baseDate)
-      d.setDate(d.getDate() + dayNum)
-      const dueStr = d.toISOString().slice(0, 10)
-      const currentAmount =
-        idx === days.length - 1
-          ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
-          : partAmount
-
-      return {
-        number: idx + 1,
-        label: formatInstallmentLabel(idx, count),
-        discount: 0,
-        amount: currentAmount,
-        dueDate: dueStr,
-        vencimento: dueStr,
-        status: 'Pendente',
-        receipt_type: 'parcelado',
-        receipt_amount: currentAmount,
-      }
-    })
-
-    setInstallments(newInstallments)
+    setInstallments((prev) =>
+      prev.map((inst, idx) => {
+        const currentAmount =
+          idx === count - 1
+            ? Math.max(0, Math.round((totalAmount - partAmount * (count - 1)) * 100) / 100)
+            : partAmount
+        return {
+          ...inst,
+          number: idx + 1,
+          label: inst.label || formatInstallmentLabel(idx, count),
+          amount: currentAmount,
+          receipt_amount: currentAmount,
+        }
+      }),
+    )
   }
 
   // Manipulação de Anexos nos 4 grupos (drawings, fiscal_orders, payment_receipts, client_docs)

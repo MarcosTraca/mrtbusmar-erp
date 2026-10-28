@@ -91,12 +91,7 @@ import {
   CANONICAL_COMMERCIAL_STATUSES,
   getCommercialStatusStyle,
 } from '@/services/commercialStatuses'
-import {
-  getPaymentMethods,
-  PaymentMethodModel,
-  calculateInstallmentDayOffsets,
-  calculateDueDatePreviews,
-} from '@/services/paymentMethods'
+import { getPaymentMethods, PaymentMethodModel } from '@/services/paymentMethods'
 import { getProductionTypes, ProductionTypeModel } from '@/services/productionTypes'
 import { getSellers, SellerModel } from '@/services/sellers'
 import {
@@ -785,37 +780,50 @@ export function OrdemServicoForm() {
     })
   }
 
-  // Restaura as parcelas com a distribuição padrão proporcional/arredondada que soma o total da OS
+  // Restaura as parcelas com a distribuição proporcional entre as parcelas existentes mantendo os vencimentos
   const handleResetInstallmentsToDefault = () => {
     isInstallmentsManuallyEditedRef.current = false
     setRawInstallmentInputs({})
     setFocusedInstallmentIndex(null)
 
-    if (!paymentTerm || !paymentTerm.trim() || totalAmount <= 0) {
-      if (totalAmount <= 0) setInstallments([])
+    if (totalAmount <= 0) {
+      setInstallments([])
       return
     }
 
-    const method = paymentMethodsList.find(
-      (pm) => pm.name.toLowerCase() === paymentTerm.toLowerCase(),
-    )
-    if (!method) return
+    if (installments.length === 0) {
+      const baseDate = issueDate ? new Date(issueDate) : new Date()
+      setInstallments([
+        {
+          parcela: 1,
+          vencimento: baseDate.toISOString().split('T')[0],
+          valor: totalAmount,
+          forma_pagamento: 'Boleto Bancário',
+          documento_numero: '',
+          observacao: 'Parcela única',
+        },
+      ])
+      return
+    }
 
-    const baseDate = issueDate ? new Date(issueDate) : new Date()
-    const offsets = calculateInstallmentDayOffsets(method)
-    const dueDates = calculateDueDatePreviews(baseDate, offsets)
-    const count = offsets.length || 1
+    const count = installments.length
+    if (count === 1) {
+      setInstallments((prev) => [
+        {
+          ...prev[0],
+          valor: totalAmount,
+        },
+      ])
+      return
+    }
+
     const portion = Number((totalAmount / count).toFixed(2))
-
-    setInstallments(
-      dueDates.map((d, idx) => ({
+    setInstallments((prev) =>
+      prev.map((inst, idx) => ({
+        ...inst,
         parcela: idx + 1,
-        vencimento: d.toISOString().split('T')[0],
         valor:
           idx === count - 1 ? Number((totalAmount - portion * (count - 1)).toFixed(2)) : portion,
-        forma_pagamento: method.payment_type || 'Boleto Bancário',
-        documento_numero: '',
-        observacao: `${idx + 1}ª Parcela - ${method.name}`,
       })),
     )
   }
@@ -1188,11 +1196,22 @@ export function OrdemServicoForm() {
   }, [items, productionUnitsList])
 
   // Recalcula parcelas quando valor ou condição de pagamento mudam, respeitando edições manuais
+  // Regra MUDANÇA 3: apenas quando À VISTA regera parcela única; qualquer outra condição não sobrescreve parcelas manuais
   useEffect(() => {
     if (!paymentTerm || !paymentTerm.trim()) {
       setInstallments([])
       isInstallmentsManuallyEditedRef.current = false
       lastPaymentTermRef.current = ''
+      lastTotalAmountRef.current = totalAmount
+      return
+    }
+
+    const lower = paymentTerm.trim().toLowerCase()
+    const isCash = lower.includes('vista') || lower === '0'
+
+    // Quando o termo NÃO for à vista, retorna sem mexer nas parcelas manuais
+    if (!isCash) {
+      lastPaymentTermRef.current = paymentTerm
       lastTotalAmountRef.current = totalAmount
       return
     }
@@ -1215,34 +1234,25 @@ export function OrdemServicoForm() {
       isInstallmentsManuallyEditedRef.current = false
     }
 
-    const method = paymentMethodsList.find(
-      (pm) => pm.name.toLowerCase() === paymentTerm.toLowerCase(),
-    )
-    if (!method) return
-
     if (totalAmount <= 0) {
       setInstallments([])
       return
     }
 
     const baseDate = issueDate ? new Date(issueDate) : new Date()
-    const offsets = calculateInstallmentDayOffsets(method)
-    const dueDates = calculateDueDatePreviews(baseDate, offsets)
-    const count = offsets.length || 1
-    const portion = Number((totalAmount / count).toFixed(2))
+    const dueStr = baseDate.toISOString().split('T')[0]
 
-    setInstallments(
-      dueDates.map((d, idx) => ({
-        parcela: idx + 1,
-        vencimento: d.toISOString().split('T')[0],
-        valor:
-          idx === count - 1 ? Number((totalAmount - portion * (count - 1)).toFixed(2)) : portion,
-        forma_pagamento: method.payment_type || 'Boleto Bancário',
+    setInstallments([
+      {
+        parcela: 1,
+        vencimento: dueStr,
+        valor: totalAmount,
+        forma_pagamento: 'Boleto Bancário',
         documento_numero: '',
-        observacao: `${idx + 1}ª Parcela - ${method.name}`,
-      })),
-    )
-  }, [paymentTerm, totalAmount, issueDate, paymentMethodsList])
+        observacao: 'Parcela única - À Vista',
+      },
+    ])
+  }, [paymentTerm, totalAmount, issueDate])
 
   // Recálculo idempotente do rateio de frete nas peças e do item "TRANSPORTE" automático na Ordem de Serviço
   // Regra 1 (Rateio ativo): Quando frete for CIF ou TERCEIRIZADO e freteInclusoMercadoria === true e valorTransporte > 0:
