@@ -811,6 +811,11 @@ export default function PropostaForm() {
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
+  const [paymentTermDropdownOpen, setPaymentTermDropdownOpen] = useState(false)
+  const [paymentTermHighlightedIndex, setPaymentTermHighlightedIndex] = useState(0)
+  const paymentTermContainerRef = useRef<HTMLDivElement>(null)
+  const paymentTermInputRef = useRef<HTMLInputElement>(null)
+  const paymentTermListRef = useRef<HTMLDivElement>(null)
   const [installments, setInstallments] = useState<ProposalInstallment[]>([])
   const [rawInstallmentInputs, setRawInstallmentInputs] = useState<Record<number, string>>({})
   const [focusedInstallmentIndex, setFocusedInstallmentIndex] = useState<number | null>(null)
@@ -1885,6 +1890,101 @@ export default function PropostaForm() {
       })
     } else if (res.reverted) {
       autoReleasedRef.current = false
+    }
+  }
+
+  // Lista de formas de pagamento cadastradas no módulo SISTEMA (filtradas pela busca da condição)
+  const filteredPaymentMethods = useMemo(() => {
+    const list = paymentMethodsList || []
+    const term = (paymentTerm || '').trim().toUpperCase()
+    if (!term) return list
+    return list.filter((pm) => {
+      const name = (pm.name || '').toUpperCase()
+      const formas = Array.isArray(pm.formas_selecionadas)
+        ? pm.formas_selecionadas.join(' ').toUpperCase()
+        : String(pm.formas_selecionadas || '').toUpperCase()
+      const inst = pm.installments ? `${pm.installments}X` : ''
+      return name.includes(term) || formas.includes(term) || inst.includes(term)
+    })
+  }, [paymentMethodsList, paymentTerm])
+
+  // Fecha o dropdown ao clicar fora
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        paymentTermContainerRef.current &&
+        !paymentTermContainerRef.current.contains(e.target as Node)
+      ) {
+        setPaymentTermDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  // Ajusta o índice destacado quando a lista de formas muda
+  useEffect(() => {
+    setPaymentTermHighlightedIndex(0)
+  }, [filteredPaymentMethods.length, paymentTerm])
+
+  // Rola o item destacado na lista se necessário
+  useEffect(() => {
+    if (paymentTermDropdownOpen && paymentTermListRef.current) {
+      const activeItem = paymentTermListRef.current.querySelector<HTMLElement>(
+        `[data-index="${paymentTermHighlightedIndex}"]`,
+      )
+      if (activeItem) {
+        activeItem.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  }, [paymentTermHighlightedIndex, paymentTermDropdownOpen])
+
+  // Seleciona uma forma de pagamento vinda do cadastro de SISTEMA
+  const handleSelectPaymentMethod = (pm: PaymentMethodModel) => {
+    const chosenName = (pm.name || '').trim().toUpperCase()
+    handlePaymentTermChange(chosenName)
+    setPaymentTermDropdownOpen(false)
+    paymentTermInputRef.current?.blur()
+  }
+
+  // Manipulador de navegação por teclado no campo de condição de pagamento
+  const handlePaymentTermKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (effectiveReadOnly) return
+
+    if (!paymentTermDropdownOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
+        e.preventDefault()
+        setPaymentTermDropdownOpen(true)
+        return
+      }
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setPaymentTermHighlightedIndex((prev) =>
+        prev < filteredPaymentMethods.length - 1 ? prev + 1 : 0,
+      )
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setPaymentTermHighlightedIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredPaymentMethods.length - 1,
+      )
+    } else if (e.key === 'Enter') {
+      if (
+        filteredPaymentMethods.length > 0 &&
+        filteredPaymentMethods[paymentTermHighlightedIndex]
+      ) {
+        e.preventDefault()
+        handleSelectPaymentMethod(filteredPaymentMethods[paymentTermHighlightedIndex])
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setPaymentTermDropdownOpen(false)
+      paymentTermInputRef.current?.blur()
+    } else if (e.key === 'Tab') {
+      setPaymentTermDropdownOpen(false)
     }
   }
 
@@ -6486,18 +6586,213 @@ export default function PropostaForm() {
                 {!collapsedSections[5] && (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                      {/* Condição de Pagamento livre editável em caixa alta sem regras/select suspenso */}
-                      <div className="md:col-span-6 space-y-1.5">
-                        <Label className="text-xs font-semibold text-[#22301E] uppercase">
-                          CONDIÇÃO DE PAGAMENTO *
-                        </Label>
-                        <Input
-                          type="text"
-                          value={paymentTerm}
-                          onChange={(e) => handlePaymentTermChange(e.target.value.toUpperCase())}
-                          placeholder="DIGITE A CONDIÇÃO DE PAGAMENTO..."
-                          className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase"
-                        />
+                      {/* Condição de Pagamento com busca nas Formas de Pagamento de SISTEMA e texto livre em caixa alta */}
+                      <div className="md:col-span-6 space-y-1.5" ref={paymentTermContainerRef}>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                            CONDIÇÃO DE PAGAMENTO *
+                          </Label>
+                          {paymentMethodsList.length > 0 && (
+                            <span className="text-[10px] text-[#6E7A68] uppercase font-mono">
+                              {paymentMethodsList.length} FORMA(S) CADASTRADA(S) EM SISTEMA
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            ref={paymentTermInputRef}
+                            type="text"
+                            role="combobox"
+                            aria-expanded={paymentTermDropdownOpen}
+                            aria-autocomplete="list"
+                            disabled={effectiveReadOnly}
+                            value={paymentTerm}
+                            onChange={(e) => {
+                              handlePaymentTermChange(e.target.value.toUpperCase())
+                              if (!paymentTermDropdownOpen) setPaymentTermDropdownOpen(true)
+                            }}
+                            onFocus={() => {
+                              if (!effectiveReadOnly) {
+                                setPaymentTermDropdownOpen(true)
+                              }
+                            }}
+                            onKeyDown={handlePaymentTermKeyDown}
+                            placeholder="DIGITE OU BUSQUE A CONDIÇÃO DE PAGAMENTO..."
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="h-11 pr-16 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#5B8C51]"
+                          />
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[#6E7A68]">
+                            {paymentTerm && !effectiveReadOnly && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handlePaymentTermChange('')
+                                  setPaymentTermDropdownOpen(true)
+                                  paymentTermInputRef.current?.focus()
+                                }}
+                                tabIndex={-1}
+                                className="p-1 hover:text-[#22301E] rounded-md transition-colors cursor-pointer"
+                                title="LIMPAR CAMPO"
+                                aria-label="LIMPAR CAMPO"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (effectiveReadOnly) return
+                                if (paymentTermDropdownOpen) {
+                                  setPaymentTermDropdownOpen(false)
+                                } else {
+                                  setPaymentTermDropdownOpen(true)
+                                  paymentTermInputRef.current?.focus()
+                                }
+                              }}
+                              tabIndex={-1}
+                              className="p-1 hover:text-[#22301E] transition-colors cursor-pointer"
+                              title={
+                                paymentTermDropdownOpen
+                                  ? 'FECHAR FORMAS DE PAGAMENTO'
+                                  : 'VER FORMAS CADASTRADAS EM SISTEMA'
+                              }
+                              aria-label={
+                                paymentTermDropdownOpen
+                                  ? 'FECHAR FORMAS DE PAGAMENTO'
+                                  : 'VER FORMAS CADASTRADAS EM SISTEMA'
+                              }
+                            >
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform duration-200 text-[#5B8C51] ${
+                                  paymentTermDropdownOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {/* Dropdown com a lista de formas de pagamento de SISTEMA */}
+                          {paymentTermDropdownOpen && !effectiveReadOnly && (
+                            <div
+                              ref={paymentTermListRef}
+                              role="listbox"
+                              className="absolute z-50 left-0 right-0 top-full mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-[#DCE8D6] bg-white shadow-[0_10px_30px_rgba(34,48,30,0.18)] py-1 focus:outline-none animate-in fade-in-0 zoom-in-95"
+                            >
+                              <div className="px-3 py-1.5 text-[10px] font-bold text-[#6E7A68] uppercase tracking-wider border-b border-[#EDF4E9] flex items-center justify-between bg-[#F8FAF7]">
+                                <span>
+                                  FORMAS DE PAGAMENTO EM SISTEMA ({filteredPaymentMethods.length})
+                                </span>
+                                <span className="font-normal text-[9px] text-[#8E9B89]">
+                                  CLIQUE OU USE ↑ ↓ ENTER
+                                </span>
+                              </div>
+
+                              {filteredPaymentMethods.length === 0 ? (
+                                <div className="py-5 px-4 text-center">
+                                  <Search className="h-5 w-5 text-[#8FB887] mx-auto mb-1.5 opacity-60" />
+                                  <p className="text-xs font-semibold text-[#22301E] uppercase">
+                                    NENHUMA FORMA ENCONTRADA
+                                  </p>
+                                  <p className="text-[11px] text-[#6E7A68] mt-0.5 uppercase">
+                                    PRESSIONE ENTER PARA MANTER O TEXTO LIVRE DIGITADO
+                                  </p>
+                                </div>
+                              ) : (
+                                filteredPaymentMethods.map((pm, index) => {
+                                  const pmUpper = (pm.name || '').trim().toUpperCase()
+                                  const isSelected = paymentTerm.trim().toUpperCase() === pmUpper
+                                  const isHighlighted = index === paymentTermHighlightedIndex
+                                  const isCash =
+                                    pmUpper.includes('VISTA') ||
+                                    pm.installments === 1 ||
+                                    !pm.installments
+                                  const parcelasLabel =
+                                    pm.installments && pm.installments > 1
+                                      ? `${String(pm.installments).padStart(2, '0')}X`
+                                      : 'À VISTA (1X)'
+
+                                  return (
+                                    <div
+                                      key={pm.id}
+                                      data-index={index}
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      onMouseEnter={() => setPaymentTermHighlightedIndex(index)}
+                                      onMouseDown={(e) => {
+                                        e.preventDefault()
+                                        handleSelectPaymentMethod(pm)
+                                      }}
+                                      className={`px-3.5 py-2.5 text-xs cursor-pointer flex items-center justify-between gap-3 transition-colors select-none border-b border-[#F7FAF5] last:border-b-0 ${
+                                        isHighlighted
+                                          ? 'bg-[#EDF4E9] text-[#22301E]'
+                                          : isSelected
+                                            ? 'bg-[#F4F8F2] text-[#3F6B37]'
+                                            : 'text-[#22301E] hover:bg-[#F9FCF8]'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <div
+                                          className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 border font-mono text-[10px] font-bold ${
+                                            isSelected
+                                              ? 'bg-[#5B8C51] text-white border-[#5B8C51]'
+                                              : 'bg-[#EDF4E9] text-[#3F6B37] border-[#DCE8D6]'
+                                          }`}
+                                        >
+                                          {pm.installments && pm.installments > 1
+                                            ? `${pm.installments}X`
+                                            : '1X'}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <span
+                                              className={`font-bold uppercase truncate ${
+                                                isSelected ? 'text-[#2E7D32]' : 'text-[#22301E]'
+                                              }`}
+                                            >
+                                              {pmUpper}
+                                            </span>
+                                            {pm.tipo_intervalo === 'alternado' &&
+                                              pm.intervalos_custom && (
+                                                <span className="text-[10px] font-mono text-[#6E7A68] uppercase">
+                                                  ({pm.intervalos_custom} DIAS)
+                                                </span>
+                                              )}
+                                            {pm.tipo_intervalo === 'fixo' &&
+                                              pm.installments &&
+                                              pm.installments > 1 && (
+                                                <span className="text-[10px] font-mono text-[#6E7A68] uppercase">
+                                                  (A CADA {pm.intervalo_dias || 30} DIAS)
+                                                </span>
+                                              )}
+                                          </div>
+                                          {pm.permite_dividir && (
+                                            <div className="text-[10px] text-[#2E7D32] font-semibold uppercase mt-0.5">
+                                              DIVISÃO SINAL + RETIRADA
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <span
+                                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                            isCash
+                                              ? 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
+                                              : 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                          }`}
+                                        >
+                                          {parcelasLabel}
+                                        </span>
+                                        {isSelected && (
+                                          <Check className="h-4 w-4 text-[#2E7D32] stroke-[3]" />
+                                        )}
+                                      </div>
+                                    </div>
+                                  )
+                                })
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
