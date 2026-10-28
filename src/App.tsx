@@ -31,6 +31,7 @@ import MovimentacaoForm from '@/pages/MovimentacaoForm'
 import Vendedores from '@/pages/Vendedores'
 import Departamentos from '@/pages/Departamentos'
 import FormasPagamento from '@/pages/FormasPagamento'
+import CondicaoFaturamento from '@/pages/CondicaoFaturamento'
 import Financeiro from '@/pages/Financeiro'
 import AnaliseCredito from '@/pages/AnaliseCredito'
 import OrdensServico from '@/pages/OrdensServico'
@@ -135,6 +136,7 @@ function AppRoutes() {
             <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
             <Route path="/departamentos" element={<Departamentos />} />
             <Route path="/formas-pagamento" element={<FormasPagamento />} />
+            <Route path="/condicao-faturamento" element={<CondicaoFaturamento />} />
             <Route path="/financeiro" element={<Financeiro />} />
             <Route path="/financeiro/analise-credito" element={<AnaliseCredito />} />
             <Route path="/ordens-servico" element={<OrdensServico />} />{' '}

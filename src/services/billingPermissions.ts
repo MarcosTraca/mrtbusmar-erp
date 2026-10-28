@@ -6,6 +6,7 @@ export interface BillingPermissionResult {
   reason?: string
   isAdmin: boolean
   isFinanceRole: boolean
+  isSellerRole: boolean
 }
 
 /**
@@ -35,23 +36,25 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
     return {
       canRelease: true,
       isAdmin: true,
-      isFinanceRole: false,
+      isFinanceRole: true,
+      isSellerRole: false,
     }
   }
 
-  // Verifica vínculo com departamento Financeiro na coleção sellers (colaboradores)
+  // Verifica vínculo com departamento Financeiro ou Comercial na coleção sellers (colaboradores)
   try {
     const sellers = await pb.collection('sellers').getFullList({
       filter: `email = '${email}'`,
       expand: 'department',
     })
 
+    let isSeller = false
     if (sellers.length > 0) {
       for (const seller of sellers) {
-        const deptName = seller.expand?.department?.name || ''
+        const deptName = (seller.expand?.department?.name || '').toLowerCase()
         const role = (seller.role || '').toLowerCase()
         if (
-          deptName.toLowerCase().includes('financ') ||
+          deptName.includes('financ') ||
           role.includes('financ') ||
           role.includes('crédito') ||
           role.includes('credito') ||
@@ -61,8 +64,28 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
             canRelease: true,
             isAdmin: false,
             isFinanceRole: true,
+            isSellerRole: false,
           }
         }
+        if (
+          deptName.includes('comerc') ||
+          deptName.includes('vend') ||
+          role.includes('vend') ||
+          role.includes('comerc') ||
+          Boolean((seller as any).is_seller)
+        ) {
+          isSeller = true
+        }
+      }
+    }
+
+    if (isSeller) {
+      return {
+        canRelease: false,
+        isAdmin: false,
+        isFinanceRole: false,
+        isSellerRole: true,
+        reason: 'Vendedores enviam cadastros para análise do financeiro.',
       }
     }
   } catch (err) {
@@ -73,6 +96,7 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
     canRelease: false,
     isAdmin: false,
     isFinanceRole: false,
+    isSellerRole: true, // Fallback: operador não-financeiro é tratado como vendedor/comercial
     reason: 'A liberação pode ser feita apenas pelo responsável do Financeiro ou administrador.',
   }
 }

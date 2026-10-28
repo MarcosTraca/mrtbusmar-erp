@@ -816,9 +816,52 @@ export async function getClientDebtSummary(clientId: string): Promise<ClientDebt
 export async function syncClientOverdueDebts(clientId: string): Promise<boolean> {
   try {
     const summary = await getClientDebtSummary(clientId)
-    await pb.collection('clients').update(clientId, {
+    const clientRec = await pb.collection('clients').getOne<ClientModel>(clientId)
+
+    const updatePayload: Record<string, any> = {
       has_overdue_debts: summary.hasDebts,
-    })
+    }
+
+    // Regra da Condição de Faturamento:
+    // - Cliente com títulos em aberto/vencidos no financeiro fica com condição BLOQUEADO
+    // - Quando o último título em aberto é quitado, volta automaticamente para À VISTA (e pode ser reenviado para análise)
+    const currentCond = (clientRec.billing_condition || '').trim().toUpperCase()
+
+    if (summary.hasDebts) {
+      if (currentCond !== 'BLOQUEADO') {
+        updatePayload.billing_condition = 'BLOQUEADO'
+        try {
+          await pb.collection('billing_release_history').create({
+            client: clientId,
+            billing_released: false,
+            status_label: 'BLOQUEADO',
+            responsible_name: 'SISTEMA AUTOMÁTICO',
+            notes: `BLOQUEADO AUTOMATICAMENTE: ${summary.overdueCount} TÍTULO(S) EM ABERTO/VENCIDO(S) NO TOTAL DE R$ ${summary.overdueTotal.toFixed(2)}.`,
+          })
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+    } else {
+      // Sem débitos vencidos: se estava BLOQUEADO, volta para À VISTA
+      if (currentCond === 'BLOQUEADO') {
+        updatePayload.billing_condition = 'À VISTA — AUTOMÁTICO DO SISTEMA'
+        try {
+          await pb.collection('billing_release_history').create({
+            client: clientId,
+            billing_released: false,
+            status_label: 'À VISTA — AUTOMÁTICO DO SISTEMA',
+            responsible_name: 'SISTEMA AUTOMÁTICO',
+            notes:
+              'QUITAÇÃO DE TÍTULOS CONCLUÍDA. CONDIÇÃO RESTAURADA AUTOMATICAMENTE PARA À VISTA.',
+          })
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+    }
+
+    await pb.collection('clients').update(clientId, updatePayload)
     return summary.hasDebts
   } catch (err) {
     console.error('Erro ao sincronizar débitos do cliente:', err)

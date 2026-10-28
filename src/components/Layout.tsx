@@ -330,8 +330,14 @@ export default function Layout() {
       icon: CreditCard,
     },
     {
+      key: 'condicao_faturamento',
+      name: 'Condição de Faturamento',
+      path: '/condicao-faturamento',
+      icon: FileText,
+    },
+    {
       key: 'bancos',
-      name: 'Cadastro de Bancos',
+      name: 'Bancos e Contas',
       path: '/bancos',
       icon: Landmark,
     },

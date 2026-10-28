@@ -92,6 +92,7 @@ export interface ClientModel extends RecordModel {
   responsible_name?: string
   responsible_user?: string
   payment_term?: string
+  billing_condition?: string
   approved_credit?: number
   has_overdue_debts?: boolean
   credit_status?: CreditStatus
