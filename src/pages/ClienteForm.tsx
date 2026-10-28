@@ -33,6 +33,9 @@ import {
   Calendar,
   ExternalLink,
   Target,
+  Wrench,
+  History,
+  AlertCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,6 +68,15 @@ import {
   type AttachmentMeta,
   type CreditStatus,
 } from '@/services/clients'
+import {
+  getClientCreditBalance,
+  type ClientCreditBalanceSummary,
+} from '@/services/billingConditions'
+import {
+  getServiceOrders,
+  formatOrderOfficialNumber,
+  type ServiceOrderModel,
+} from '@/services/serviceOrders'
 import {
   CREDIT_STATUS_LABELS,
   getCreditAnalysisHistory,
@@ -203,6 +215,41 @@ export default function ClienteForm() {
     canManageBillingConditions: false,
     roleTitle: '',
   })
+
+  // Saldo de crédito / Limite centralizado do cliente (via getClientCreditBalance)
+  const [creditBalanceSummary, setCreditBalanceSummary] = useState<ClientCreditBalanceSummary>({
+    creditLimit: 0,
+    hasLimit: false,
+    openTitlesTotal: 0,
+    availableBalance: 0,
+    isOverLimit: false,
+  })
+  const [loadingCreditBalance, setLoadingCreditBalance] = useState<boolean>(false)
+
+  // Condição de Faturamento textual
+  const [billingCondition, setBillingCondition] = useState<string>(
+    'À VISTA — AUTOMÁTICO DO SISTEMA',
+  )
+
+  // Abas da ficha do cliente: 'propostas' | 'ordens' | 'historico' | 'crm'
+  const [activeClientTab, setActiveClientTab] = useState<
+    'propostas' | 'ordens' | 'historico' | 'crm'
+  >('propostas')
+
+  // Propostas de Serviço completas do cliente e campo de busca rápida
+  const [clientProposals, setClientProposals] = useState<ServiceProposalModel[]>([])
+  const [loadingClientProposals, setLoadingClientProposals] = useState<boolean>(false)
+  const [proposalSearchQuery, setProposalSearchQuery] = useState<string>('')
+
+  // Ordens de Serviço completas do cliente e campo de busca rápida
+  const [clientOrders, setClientOrders] = useState<ServiceOrderModel[]>([])
+  const [loadingClientOrders, setLoadingClientOrders] = useState<boolean>(false)
+  const [orderSearchQuery, setOrderSearchQuery] = useState<string>('')
+
+  // Modal de Confirmação para Ação Financeira (Aprovado / Não Liberado)
+  const [actionConfirmOpen, setActionConfirmOpen] = useState<boolean>(false)
+  const [pendingActionType, setPendingActionType] = useState<'aprovar' | 'nao_liberar' | null>(null)
+  const [processingAction, setProcessingAction] = useState<boolean>(false)
 
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)
   const [responsibleName, setResponsibleName] = useState<string>('')
@@ -383,11 +430,11 @@ export default function ClienteForm() {
       .catch(() => {})
   }, [])
 
-  // Carregar histórico de liberação para faturamento (5 últimas)
+  // Carregar histórico de liberação para faturamento (completo para a aba e resumo)
   const refreshBillingHistory = (clientId: string) => {
     if (!clientId || clientId === 'novo') return
     setLoadingHistory(true)
-    getBillingReleaseHistory(clientId, 5)
+    getBillingReleaseHistory(clientId, 50)
       .then((items) => {
         setBillingHistory(items)
       })
@@ -395,6 +442,59 @@ export default function ClienteForm() {
         console.error('Erro ao carregar histórico de liberação:', err)
       })
       .finally(() => setLoadingHistory(false))
+  }
+
+  // Carrega saldo de crédito centralizado (limite, títulos em aberto, saldo disponível)
+  const refreshCreditBalance = (clientId: string, limitOverride?: number) => {
+    if (!clientId || clientId === 'novo') return
+    setLoadingCreditBalance(true)
+    getClientCreditBalance(clientId, limitOverride)
+      .then((summary) => {
+        setCreditBalanceSummary(summary)
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar saldo de crédito do cliente:', err)
+      })
+      .finally(() => setLoadingCreditBalance(false))
+  }
+
+  // Carrega TODAS as propostas do cliente para a aba Proposta de Serviço
+  const refreshClientProposals = (clientId: string) => {
+    if (!clientId || clientId === 'novo') return
+    setLoadingClientProposals(true)
+    getServiceProposals({ clientId })
+      .then((props) => {
+        const sorted = [...props].sort((a, b) => {
+          const da = a.issue_date || a.created || ''
+          const db = b.issue_date || b.created || ''
+          return db.localeCompare(da)
+        })
+        setClientProposals(sorted)
+        setRecentProposals(sorted.slice(0, 5))
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar propostas do cliente:', err)
+      })
+      .finally(() => setLoadingClientProposals(false))
+  }
+
+  // Carrega TODAS as Ordens de Serviço do cliente para a aba Ordem de Serviço
+  const refreshClientOrders = (clientId: string) => {
+    if (!clientId || clientId === 'novo') return
+    setLoadingClientOrders(true)
+    getServiceOrders({ clientId })
+      .then((orders) => {
+        const sorted = [...orders].sort((a, b) => {
+          const da = a.issue_date || a.created || ''
+          const db = b.issue_date || b.created || ''
+          return db.localeCompare(da)
+        })
+        setClientOrders(sorted)
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar ordens de serviço do cliente:', err)
+      })
+      .finally(() => setLoadingClientOrders(false))
   }
 
   // Carregar histórico completo de análises/crédito
@@ -455,23 +555,39 @@ export default function ClienteForm() {
             : '',
         )
 
+        // Carrega Condição de Faturamento
+        const condName = (c.billing_condition || '').trim().toUpperCase()
+        if (condName) {
+          setBillingCondition(condName)
+        } else if (isRel) {
+          setBillingCondition('FATURAMENTO LIBERADO')
+        } else {
+          setBillingCondition('À VISTA — AUTOMÁTICO DO SISTEMA')
+        }
+
         // Carrega campos de Análise de Crédito
         const cStatus =
           (c.credit_status as CreditStatus) || (isRel ? 'liberado_limite' : 'somente_a_vista')
         setCreditStatus(cStatus)
-        setCreditLimit(
+        const rawLimit =
           c.credit_limit !== undefined && c.credit_limit !== null
             ? String(c.credit_limit)
             : c.approved_credit !== undefined && c.approved_credit !== null
               ? String(c.approved_credit)
-              : '',
-        )
+              : ''
+        setCreditLimit(rawLimit)
         setCreditNotes(c.credit_notes || '')
         setCreditAnalyzedAt(c.credit_analyzed_at || '')
         setCreditAnalyzedByName(c.credit_analyzed_by_name || '')
         setCreditRequestedAt(c.credit_requested_at || '')
         setCreditRequestedByName(c.credit_requested_by_name || '')
         setLastPurchaseDate(c.last_purchase_date || '')
+
+        // Carrega saldo de crédito centralizado (limite, títulos em aberto, saldo disponível)
+        const numLimit = Number(c.credit_limit || c.approved_credit || 0)
+        refreshCreditBalance(c.id, numLimit)
+        refreshClientProposals(c.id)
+        refreshClientOrders(c.id)
 
         // Responsável pelo cadastro
         const initialResp =
@@ -666,6 +782,8 @@ export default function ClienteForm() {
     if (released === billingReleased) return
 
     setBillingReleased(released)
+    const newCond = released ? 'FATURAMENTO LIBERADO' : 'À VISTA — AUTOMÁTICO DO SISTEMA'
+    setBillingCondition(newCond)
     if (released) {
       // Preencher automaticamente com usuário logado e data/hora atual
       setReleaseResponsible(currentLoggedUserName)
@@ -685,26 +803,116 @@ export default function ClienteForm() {
     }
 
     // Se já estiver editando um cliente existente, grava imediatamente no histórico
-    // e atualiza a lista de 5 últimas alterações no card
+    // e atualiza a lista de últimas alterações no card
     if (isEditing && id && id !== 'novo') {
       try {
         await createBillingReleaseHistory({
           client: id,
           billing_released: released,
-          status_label: released ? 'Liberado para faturamento' : 'Somente à vista',
+          status_label: released ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA',
           responsible_name: currentLoggedUserName,
           responsible_user: user?.id,
           notes: released
-            ? 'Liberação alterada para Sim pelo Financeiro/Administrador'
-            : 'Liberação alterada para Não (Somente à vista) pelo Financeiro/Administrador',
+            ? 'Liberação alterada para Sim (FATURAMENTO LIBERADO) pelo Financeiro/Administrador'
+            : 'Liberação alterada para Não (À VISTA) pelo Financeiro/Administrador',
         })
-        // Atualiza a lista exibida no card do cliente
+        // Atualiza a lista exibida no card e na aba Histórico
         refreshBillingHistory(id)
         // Atualiza initialBillingReleased para evitar gravação duplicada no handleSubmit
         setInitialBillingReleased(released)
       } catch (err) {
         console.error('Erro ao registrar histórico imediato de liberação:', err)
       }
+    }
+  }
+
+  // Ações do painel de Análise Financeira na ficha do cliente: APROVADO / NÃO LIBERADO
+  const handleOpenActionConfirm = (type: 'aprovar' | 'nao_liberar') => {
+    if (!permission.canRelease) {
+      toast({
+        title: 'Acesso Restrito',
+        description:
+          'A alteração da condição de faturamento é permitida apenas para FINANCEIRO ou ADMINISTRADOR.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setPendingActionType(type)
+    setActionConfirmOpen(true)
+  }
+
+  const handleExecuteFinancialAction = async () => {
+    if (!pendingActionType || !id || id === 'novo') {
+      setActionConfirmOpen(false)
+      return
+    }
+
+    setProcessingAction(true)
+    const isApprove = pendingActionType === 'aprovar'
+    const newBillingReleased = isApprove
+    const newCondition = isApprove ? 'FATURAMENTO LIBERADO' : 'À VISTA'
+    const newCreditStatus: CreditStatus = isApprove ? 'liberado_limite' : 'somente_a_vista'
+    const nowIso = new Date().toISOString()
+    const prevCond = billingCondition || (billingReleased ? 'FATURAMENTO LIBERADO' : 'À VISTA')
+
+    try {
+      // 1. Atualiza o cadastro do cliente via clients.ts
+      await updateClient(id, {
+        billing_released: newBillingReleased,
+        billing_condition: newCondition,
+        credit_status: newCreditStatus,
+        release_responsible: isApprove ? currentLoggedUserName : '',
+        release_date: isApprove ? nowIso : '',
+        credit_analyzed_at: nowIso,
+        credit_analyzed_by_name: currentLoggedUserName,
+      })
+
+      // 2. Grava registro formal na coleção billing_release_history
+      await createBillingReleaseHistory({
+        client: id,
+        billing_released: newBillingReleased,
+        status_label: isApprove ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA',
+        responsible_name: currentLoggedUserName,
+        responsible_user: user?.id,
+        notes: isApprove
+          ? `Condição alterada de [${prevCond}] para [LIBERADO PARA FATURAMENTO] pelo Financeiro/Administrador (${currentLoggedUserName})`
+          : `Condição alterada de [${prevCond}] para [À VISTA] pelo Financeiro/Administrador (${currentLoggedUserName})`,
+      })
+
+      // 3. Atualiza os estados locais da tela
+      setBillingReleased(newBillingReleased)
+      setInitialBillingReleased(newBillingReleased)
+      setBillingCondition(newCondition)
+      setCreditStatus(newCreditStatus)
+      if (isApprove) {
+        setReleaseResponsible(currentLoggedUserName)
+        setReleaseDate(nowIso)
+      } else {
+        setReleaseResponsible('')
+        setReleaseDate('')
+      }
+
+      // 4. Recarrega histórico e saldo de crédito
+      refreshBillingHistory(id)
+      refreshCreditBalance(id, Number(creditLimit || 0))
+
+      toast({
+        title: isApprove ? 'LIBERADO PARA FATURAMENTO' : 'CONDIÇÃO DEFINIDA: À VISTA',
+        description: isApprove
+          ? `O cliente foi aprovado para faturamento por ${currentLoggedUserName}.`
+          : `O cliente foi retornado para condição À VISTA por ${currentLoggedUserName}.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao alterar condição de faturamento:', err)
+      toast({
+        title: 'Erro na operação',
+        description: err?.message || 'Não foi possível atualizar a condição financeira do cliente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setProcessingAction(false)
+      setActionConfirmOpen(false)
+      setPendingActionType(null)
     }
   }
 
@@ -1828,582 +2036,33 @@ export default function ClienteForm() {
               </p>
             </div>
 
-            {/* SEMÁFORO DA CONDIÇÃO DE FATURAMENTO (SOMENTE-LEITURA / SEM INTERAÇÃO MANUAL) */}
+            {/* STATUS DO CADASTRO */}
             <div className="space-y-1.5">
-              {(() => {
-                const isUnderAnalysis =
-                  creditStatus === 'enviado_analise' || creditStatus === 'em_analise'
-                const isDebtBlocked = debtSummary.hasDebts || creditStatus === 'bloqueado'
-                const isReleased =
-                  !isDebtBlocked &&
-                  !isUnderAnalysis &&
-                  (billingReleased || creditStatus === 'liberado_limite')
-
-                const isGreen = isReleased
-                const isAmber = !isDebtBlocked && isUnderAnalysis
-                const isRed = isDebtBlocked
-
-                const dotColor = isRed
-                  ? 'bg-red-500'
-                  : isAmber
-                    ? 'bg-amber-500'
-                    : isGreen
-                      ? 'bg-emerald-500'
-                      : 'bg-amber-500'
-
-                const badgeClass = isRed
-                  ? 'bg-red-50 text-red-700 border-red-300'
-                  : isAmber
-                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                    : isGreen
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold'
-                      : 'bg-amber-50 text-amber-800 border-amber-300'
-
-                const labelText = isRed
-                  ? 'Bloqueado por Débito'
-                  : isAmber
-                    ? 'Enviado para Análise de Crédito'
-                    : isGreen
-                      ? 'Faturamento Liberado'
-                      : 'Aguardando Análise de Crédito'
-
-                return (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-[#22301E] flex items-center gap-1.5">
-                        <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
-                        <span>Condição de Faturamento</span>
-                      </Label>
-
-                      {/* Dot colorido + rótulo (mesmo estilo do PropostaForm.tsx) */}
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}`}
-                        title={
-                          debtSummary.hasDebts
-                            ? `Cliente com ${debtSummary.overdueCount} débito(s) vencido(s) totalizando ${formatCurrencyBRL(debtSummary.overdueTotal)}.`
-                            : isAmber
-                              ? 'Solicitação de crédito em tramitação no Financeiro.'
-                              : isGreen
-                                ? 'Faturamento liberado sem pendências.'
-                                : 'Condição de faturamento sob gestão do Financeiro/Administrador.'
-                        }
-                      >
-                        <span
-                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor} shadow-xs animate-pulse`}
-                        />
-                        <span>{labelText}</span>
-                      </span>
-                    </div>
-
-                    <div className="min-h-11 rounded-2xl p-3 bg-[#F8FAF7] border border-[#DCE8D6] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 pl-1">
-                        <span className={`h-3 w-3 rounded-full shrink-0 ${dotColor} shadow-xs`} />
-                        <div className="flex flex-col">
-                          <span className="text-xs font-bold text-[#22301E]">{labelText}</span>
-                          <span className="text-[10px] text-[#6E7A68]">
-                            {isRed
-                              ? debtSummary.hasDebts
-                                ? `Identificado(s) ${debtSummary.overdueCount} recebimento(s) vencido(s) em aberto no Financeiro (${formatCurrencyBRL(debtSummary.overdueTotal)})`
-                                : 'Cadastro bloqueado pelo Financeiro'
-                              : isAmber
-                                ? `Solicitação enviada por ${creditRequestedByName || 'vendedor'}${creditRequestedAt ? ` em ${formatDateTime2Digits(creditRequestedAt)}` : ''}`
-                                : isGreen
-                                  ? releaseResponsible
-                                    ? `Liberado por ${releaseResponsible}${formattedReleaseDate ? ` (${formattedReleaseDate})` : ''}`
-                                    : 'Faturamento a prazo liberado pelo Financeiro/Administrador'
-                                  : 'Liberação exclusiva pelo Financeiro ou Administrador'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="px-3 py-1.5 rounded-xl bg-white border border-[#DCE8D6] text-xs font-semibold text-[#6E7A68] self-end sm:self-auto shrink-0 select-none cursor-default">
-                        Somente Leitura (Financeiro / Admin)
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] text-[#6E7A68]">
-                      Campo 100% não-editável na ficha: a liberação e alteração da condição de
-                      faturamento é exclusiva do módulo Financeiro ou do Administrador através da
-                      Análise de Crédito.
-                    </p>
-                  </>
-                )
-              })()}
-            </div>
-          </div>
-
-          {/* HISTÓRICO DE LIBERAÇÃO: 5 ÚLTIMAS ALTERAÇÕES */}
-          <div className="pt-3 border-t border-[#EDF4E9] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Histórico de Liberação para Faturamento (últimas 5 alterações)
-              </span>
-              {billingHistory.length > 0 && (
-                <span className="text-[10px] text-[#6E7A68]">
-                  {billingHistory.length} {billingHistory.length === 1 ? 'registro' : 'registros'}
+              <Label className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-[#5B8C51]" />
+                <span>Situação Cadastral</span>
+              </Label>
+              <div className="h-11 rounded-xl px-3 bg-[#F8FAF7] border border-[#DCE8D6] flex items-center justify-between">
+                <span className="text-xs font-bold text-[#22301E] uppercase">
+                  {billingReleased ? 'LIBERADO PARA FATURAMENTO' : 'À VISTA (PADRÃO)'}
                 </span>
-              )}
-            </div>
-
-            {loadingHistory ? (
-              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
-                Carregando histórico de liberação...
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                    billingReleased
+                      ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
+                      : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
+                  }`}
+                >
+                  {billingReleased ? 'LIBERADO' : 'À VISTA'}
+                </span>
               </div>
-            ) : billingHistory.length > 0 ? (
-              <div className="space-y-2">
-                {billingHistory.map((item) => {
-                  const itemDate = item.created
-                    ? (() => {
-                        try {
-                          const d = new Date(item.created)
-                          if (isNaN(d.getTime())) return item.created
-                          const datePart = d.toLocaleDateString('pt-BR', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric',
-                          })
-                          const timePart = d.toLocaleTimeString('pt-BR', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                          return `${datePart} ${timePart}`
-                        } catch {
-                          return item.created
-                        }
-                      })()
-                    : '-'
-                  const isSim = Boolean(item.billing_released)
-                  const respDisplay =
-                    item.responsible_name ||
-                    item.expand?.responsible_user?.name ||
-                    item.expand?.responsible_user?.email ||
-                    'Operador'
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-3 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold border shrink-0 ${
-                            isSim
-                              ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
-                              : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
-                          }`}
-                        >
-                          {isSim ? (
-                            <>
-                              <CheckCircle2 className="h-3 w-3 text-[#5B8C51]" />
-                              Liberado para faturamento
-                            </>
-                          ) : (
-                            <>
-                              <XCircle className="h-3 w-3 text-[#B85D19]" />
-                              Somente à vista
-                            </>
-                          )}
-                        </span>
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-[#22301E]">
-                            Alterado por: <strong className="text-[#3F6B37]">{respDisplay}</strong>
-                          </span>
-                          {item.notes && (
-                            <span className="text-[10px] text-[#6E7A68] italic">{item.notes}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6]">
-                        {itemDate}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <div className="py-3 px-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs text-[#6E7A68]">
-                Nenhuma alteração registrada ainda.
-              </div>
-            )}
-          </div>
-
-          {/* ÚLTIMAS COMPRAS E TÍTULOS A VENCER (SUBSTITUI O ANTIGO BLOCO "STATUS DE DÉBITOS") */}
-          <div className="pt-4 border-t border-[#EDF4E9] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4 text-[#5B8C51]" />
-                <h4 className="font-serif italic font-bold text-sm sm:text-base text-[#22301E]">
-                  Últimas Compras e a Vencer
-                </h4>
-              </div>
-              <span className="text-[11px] text-[#6E7A68]">
-                Histórico Comercial & Fluxo a Receber
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Card 1: Últimas Compras (5 últimas propostas) */}
-              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-[#5B8C51]" />
-                    <span className="text-xs font-bold text-[#22301E]">Últimas Compras</span>
-                  </div>
-                  <span className="text-[10px] text-[#6E7A68] bg-white px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                    5 mais recentes
-                  </span>
-                </div>
-
-                {loadingRecentProposals ? (
-                  <div className="py-6 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                    Carregando propostas...
-                  </div>
-                ) : recentProposals.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#6E7A68]">
-                    Nenhuma proposta ou compra registrada para este cliente.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {recentProposals.map((prop) => {
-                      const numLabel =
-                        prop.proposal_number && prop.proposal_year
-                          ? formatProposalOfficialNumber(prop.proposal_number, prop.proposal_year)
-                          : prop.proposal_number
-                            ? `PS nº ${prop.proposal_number}`
-                            : 'Sem nº'
-                      const isApproved =
-                        prop.status === 'aceita' ||
-                        (prop.commercial_status &&
-                          prop.commercial_status.trim().toLowerCase().startsWith('aprovad')) ||
-                        (prop as any).commercial_status_canonical === 'Aprovada'
-                      const issueFormatted = prop.issue_date
-                        ? formatDate2Digits(prop.issue_date)
-                        : prop.created
-                          ? formatDate2Digits(prop.created)
-                          : '-'
-
-                      return (
-                        <div
-                          key={prop.id}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition-colors ${
-                            isApproved
-                              ? 'bg-[#F0FDF4] border-[#BBF7D0]'
-                              : 'bg-white border-[#E2ECE0]'
-                          }`}
-                        >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                to={`/propostas/${prop.id}`}
-                                target="_blank"
-                                className="font-mono font-bold text-xs text-[#22301E] hover:text-[#2E7D32] hover:underline inline-flex items-center gap-1"
-                              >
-                                {numLabel} <ExternalLink className="h-2.5 w-2.5 text-[#5B8C51]" />
-                              </Link>
-                              {isApproved && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#DCFCE7] text-[#166534] border border-[#BBF7D0]">
-                                  Aprovada
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-[#6E7A68]">
-                              Emissão: {issueFormatted}
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="font-bold text-xs text-[#22301E] block">
-                              {formatCurrencyBRL(prop.total_amount || 0)}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Card 2: A Vencer (títulos/parcelas pendentes a receber) */}
-              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-[#D97706]" />
-                    <span className="text-xs font-bold text-[#22301E]">
-                      A Vencer (Recebimentos)
-                    </span>
-                  </div>
-                  <Link
-                    to={id ? `/financeiro?client=${id}` : '/financeiro'}
-                    className="text-[10px] text-[#3F6B37] hover:underline inline-flex items-center gap-1 font-semibold"
-                  >
-                    Abrir Financeiro <ExternalLink className="h-2.5 w-2.5" />
-                  </Link>
-                </div>
-
-                {loadingPendingReceivables ? (
-                  <div className="py-6 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#D97706]" />
-                    Carregando títulos...
-                  </div>
-                ) : pendingReceivables.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#6E7A68]">
-                    Nenhum título pendente a vencer encontrado.
-                  </div>
-                ) : (
-                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                    {pendingReceivables.map((entry) => {
-                      const dueFormatted = entry.due_date ? formatDate2Digits(entry.due_date) : '-'
-                      const isOverdue =
-                        entry.due_date &&
-                        new Date(entry.due_date).setHours(0, 0, 0, 0) <
-                          new Date().setHours(0, 0, 0, 0)
-
-                      return (
-                        <div
-                          key={entry.id}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition-colors ${
-                            isOverdue
-                              ? 'bg-[#FEF2F2] border-[#FECACA]'
-                              : 'bg-white border-[#E2ECE0]'
-                          }`}
-                        >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-xs text-[#22301E]">
-                                {entry.description || 'Título a receber'}
-                              </span>
-                              {entry.installment_number && (
-                                <span className="text-[10px] text-[#6E7A68]">
-                                  (Parc. {entry.installment_number}/
-                                  {entry.total_installments || '1'})
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] flex items-center gap-2">
-                              <span
-                                className={isOverdue ? 'text-red-700 font-bold' : 'text-[#6E7A68]'}
-                              >
-                                Vencimento: {dueFormatted} {isOverdue ? '• Vencido' : ''}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span
-                              className={`font-bold text-xs ${
-                                isOverdue ? 'text-red-700' : 'text-[#22301E]'
-                              }`}
-                            >
-                              {formatCurrencyBRL(entry.amount || 0)}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+              <p className="text-[11px] text-[#6E7A68] uppercase">
+                A CONDIÇÃO E CRÉDITO DO CLIENTE SÃO GERENCIADOS NO PAINEL DE ANÁLISE FINANCEIRA
+                ABAIXO.
+              </p>
             </div>
           </div>
         </div>
-
-        {/* SEÇÃO CRM: LEADS E ATIVIDADES COMERCIAIS VINCULADAS */}
-        {isEditing && (crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
-          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9]">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
-                  <Target className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="font-serif italic font-bold text-base text-[#22301E]">
-                    INTEGRAÇÃO CRM (LEADS & ATIVIDADES COMERCIAIS)
-                  </h3>
-                  <p className="text-[11px] text-[#6E7A68]">
-                    HISTÓRICO DE PROSPECÇÃO, INTERAÇÕES E ORIGEM DO CLIENTE NO CRM
-                  </p>
-                </div>
-              </div>
-
-              <Link to="/crm/atividades">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-3 rounded-lg border-[#DCE8D6] text-xs font-bold text-[#3F6B37] hover:bg-[#F4F8F2]"
-                >
-                  ABRIR CRM <ExternalLink className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Card Leads Vinculados */}
-              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
-                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                  <Target className="h-3.5 w-3.5 text-[#5B8C51]" />
-                  LEADS VINCULADOS ({crmLeadsVinculados.length})
-                </span>
-                {crmLeadsVinculados.map((l) => (
-                  <div
-                    key={l.id}
-                    onClick={() => navigate(`/crm/leads/${l.id}`)}
-                    className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] hover:border-[#5B8C51] transition-all cursor-pointer flex items-center justify-between gap-2"
-                  >
-                    <div>
-                      <p className="font-bold text-xs text-[#22301E]">{l.nome}</p>
-                      <p className="text-[10px] text-[#6E7A68]">
-                        ORIGEM: {l.origem} • STATUS: {l.status}
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-bold text-[#3F6B37] hover:underline flex items-center gap-0.5">
-                      VER LEAD <ExternalLink className="h-2.5 w-2.5" />
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Card Atividades Vinculadas */}
-              <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
-                <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
-                  HISTÓRICO DE ATIVIDADES ({crmAtividadesVinculadas.length})
-                </span>
-                {crmAtividadesVinculadas.length === 0 ? (
-                  <p className="text-xs text-[#6E7A68] py-2">
-                    NENHUMA ATIVIDADE ESPECÍFICA REGISTRADA.
-                  </p>
-                ) : (
-                  crmAtividadesVinculadas.slice(0, 4).map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] flex items-center justify-between gap-2"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37]">
-                            {a.tipo}
-                          </span>
-                          <span className="font-bold text-xs text-[#22301E]">{a.assunto}</span>
-                        </div>
-                        {a.descricao && (
-                          <p className="text-[10px] text-[#6E7A68] line-clamp-1">{a.descricao}</p>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-[#6E7A68] shrink-0">
-                        {formatDate2Digits(a.data || a.created)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* REQUISITO ITEM 3: CONDIÇÕES COMERCIAIS & CRÉDITO APROVADO LOGO ABAIXO DA SEÇÃO RESPONSÁVEL PELO CADASTRO */}
-        {personType === 'PJ' && (
-          <div
-            className={`rounded-3xl p-5 sm:p-6 border transition-all ${
-              billingReleased
-                ? 'bg-white border-[#8FB887] shadow-[0_4px_20px_rgba(91,140,81,0.08)] ring-1 ring-[#5B8C51]/20'
-                : 'bg-[#F8FAF7] border-[#DCE8D6] opacity-80'
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
-              <div className="flex items-center gap-2.5">
-                <CreditCard className="h-5 w-5 text-[#5B8C51]" />
-                <div>
-                  <h3 className="font-serif italic font-bold text-base text-[#22301E]">
-                    Condições Comerciais & Crédito Aprovado (Pessoa Jurídica)
-                  </h3>
-                  <p className="text-[11px] text-[#6E7A68]">
-                    {billingReleased
-                      ? 'Faturamento liberado: selecione a condição de pagamento autorizada e o valor de crédito aprovado.'
-                      : 'Faturamento não liberado: compras sob gestão do Financeiro via Análise de Crédito.'}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold border shrink-0 ${
-                  billingReleased
-                    ? 'bg-[#EDF4E9] text-[#3F6B37] border-[#8FB887]/50'
-                    : 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
-                }`}
-              >
-                {billingReleased ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                    Faturamento Liberado
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="h-3.5 w-3.5 text-[#B85D19]" />
-                    Faturamento Não Liberado
-                  </>
-                )}
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Condição de Pagamento */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-[#22301E]">
-                  Condição de Pagamento
-                </Label>
-                <Input
-                  disabled
-                  value={
-                    paymentTerm ||
-                    (billingReleased ? 'Condição padrão' : 'Sob gestão do Financeiro')
-                  }
-                  className="h-11 rounded-xl bg-[#F0F4EE] border-[#DCE8D6] text-xs text-[#6E7A68] cursor-not-allowed font-medium"
-                />
-                <p className="text-[11px] text-[#6E7A68]">
-                  {billingReleased
-                    ? 'Visualização da condição definida pelo Financeiro na Análise de Crédito.'
-                    : 'Definido pelo Financeiro ou Administrador via Análise de Crédito.'}
-                </p>
-              </div>
-
-              {/* Valor de Crédito Aprovado */}
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="approvedCreditInput"
-                  className="text-xs font-semibold text-[#22301E]"
-                >
-                  Valor de Crédito Aprovado (R$)
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E7A68]">
-                    R$
-                  </span>
-                  <Input
-                    id="approvedCreditInput"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0,00"
-                    disabled={!billingReleased || !permission.canRelease}
-                    value={approvedCredit}
-                    onChange={(e) => setApprovedCredit(e.target.value)}
-                    className={`h-11 rounded-xl pl-10 text-xs sm:text-sm font-semibold ${
-                      billingReleased && permission.canRelease
-                        ? 'bg-white border-[#8FB887] text-[#22301E]'
-                        : 'bg-[#F0F4EE] border-[#DCE8D6] text-[#6E7A68] cursor-not-allowed'
-                    }`}
-                  />
-                </div>
-                <p className="text-[11px] text-[#6E7A68]">
-                  Limite de crédito aprovado para pedidos e faturamento a prazo.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* PARTE SEGUINTE: SELETOR PESSOA JURÍDICA / PESSOA FÍSICA (CLASSIFICAÇÃO CADASTRAL) */}
         <div className="bg-white rounded-3xl p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -3476,6 +3135,826 @@ export default function ClienteForm() {
           </div>
         )}
 
+        {/* ========================================================================= */}
+        {/* BLOCO CENTRAL INTEGRADO: PAINEL DE ANÁLISE FINANCEIRA + ABAS DA FICHA      */}
+        {/* (HISTÓRICO, PROPOSTA DE SERVIÇO, ORDEM DE SERVIÇO, CRM)                   */}
+        {/* ========================================================================= */}
+        {isEditing && (
+          <div className="space-y-6 pt-4">
+            {/* 1. PAINEL DE ANÁLISE FINANCEIRA EM DESTAQUE */}
+            <div className="bg-white rounded-3xl p-6 border-2 border-[#8FB887] shadow-[0_6px_24px_rgba(91,140,81,0.12)] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-[#EDF4E9] text-[#3F6B37] border border-[#DCE8D6]">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-serif italic font-bold text-lg text-[#22301E] uppercase">
+                      PAINEL DE ANÁLISE FINANCEIRA
+                    </h3>
+                    <p className="text-xs text-[#6E7A68] uppercase">
+                      CONDIÇÃO DE FATURAMENTO, LIMITE DE CRÉDITO E SALDO DISPONÍVEL DO CLIENTE
+                    </p>
+                  </div>
+                </div>
+
+                {/* BOTÕES DE AÇÃO RESTRICTOS: APROVADO / NÃO LIBERADO */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => handleOpenActionConfirm('aprovar')}
+                    disabled={!permission.canRelease || processingAction}
+                    className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 transition-all ${
+                      billingReleased
+                        ? 'bg-[#2E7D32] hover:bg-[#1B5E20] text-white shadow-sm ring-2 ring-[#2E7D32]/30'
+                        : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
+                    } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    title={
+                      permission.canRelease
+                        ? 'LIBERAR CLIENTE PARA FATURAMENTO A PRAZO'
+                        : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
+                    }
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>APROVADO</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleOpenActionConfirm('nao_liberar')}
+                    disabled={!permission.canRelease || processingAction}
+                    className={`h-10 px-4 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5 border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] ${
+                      !billingReleased ? 'bg-[#FDF2F0] ring-2 ring-[#C76A5A]/30' : ''
+                    } ${!permission.canRelease ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    title={
+                      permission.canRelease
+                        ? 'DEFINIR CONDIÇÃO COMO SOMENTE À VISTA'
+                        : 'RESTRITO AO FINANCEIRO OU ADMINISTRADOR'
+                    }
+                  >
+                    <XCircle className="h-4 w-4" />
+                    <span>NÃO LIBERADO</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* AVISO DE RESTRIÇÃO PARA USUÁRIOS SEM PERMISSÃO */}
+              {!permission.canRelease && (
+                <div className="p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[11px] text-[#92400E] font-medium flex items-center gap-2 uppercase">
+                  <AlertCircle className="h-4 w-4 text-[#D97706] shrink-0" />
+                  <span>
+                    AÇÃO RESTRITA: APENAS PERFIL FINANCEIRO OU ADMINISTRADOR PODE ALTERAR A CONDIÇÃO
+                    DE FATURAMENTO.
+                  </span>
+                </div>
+              )}
+
+              {/* CARDS COM AS MÉTRICAS PRINCIPAIS: CONDIÇÃO, LIMITE, TÍTULOS EM ABERTO, SALDO */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {/* 1. Condição Atual */}
+                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                    CONDIÇÃO ATUAL
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold uppercase border ${
+                        billingReleased
+                          ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
+                          : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                      }`}
+                    >
+                      {billingReleased ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          LIBERADO PARA FATURAMENTO
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="h-3.5 w-3.5" />
+                          À VISTA
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] uppercase pt-1">
+                    {releaseResponsible
+                      ? `RESPONSÁVEL: ${releaseResponsible.toUpperCase()}`
+                      : 'PADRÃO AUTOMÁTICO DO SISTEMA'}
+                  </p>
+                </div>
+
+                {/* 2. Limite de Crédito */}
+                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                    LIMITE DE CRÉDITO
+                  </span>
+                  <div className="font-mono text-base font-extrabold text-[#22301E]">
+                    {creditBalanceSummary.hasLimit
+                      ? formatCurrencyBRL(creditBalanceSummary.creditLimit)
+                      : 'SEM LIMITE FIXADO'}
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] uppercase">
+                    {creditBalanceSummary.hasLimit
+                      ? 'LIMITE APROVADO PELO FINANCEIRO'
+                      : 'VALOR NÃO ESTIPULADO'}
+                  </p>
+                </div>
+
+                {/* 3. Títulos em Aberto no Financeiro */}
+                <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-1.5">
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                    TÍTULOS EM ABERTO
+                  </span>
+                  <div className="font-mono text-base font-extrabold text-[#D97706]">
+                    {formatCurrencyBRL(creditBalanceSummary.openTitlesTotal)}
+                  </div>
+                  <p className="text-[10px] text-[#6E7A68] uppercase">
+                    CONTAS A RECEBER PENDENTES / A VENCER
+                  </p>
+                </div>
+
+                {/* 4. Saldo Disponível */}
+                <div
+                  className={`p-4 rounded-2xl border space-y-1.5 ${
+                    creditBalanceSummary.isOverLimit
+                      ? 'bg-[#FEF2F2] border-[#FECACA]'
+                      : 'bg-[#F0FDF4] border-[#BBF7D0]'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                    SALDO DISPONÍVEL
+                  </span>
+                  <div
+                    className={`font-mono text-base font-extrabold ${
+                      creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
+                    }`}
+                  >
+                    {creditBalanceSummary.hasLimit
+                      ? formatCurrencyBRL(creditBalanceSummary.availableBalance)
+                      : 'ILIMITADO (SEM TETO)'}
+                  </div>
+                  <p
+                    className={`text-[10px] uppercase font-semibold ${
+                      creditBalanceSummary.isOverLimit ? 'text-red-700' : 'text-[#2E7D32]'
+                    }`}
+                  >
+                    {creditBalanceSummary.isOverLimit
+                      ? 'LIMITE ULTRAPASSADO'
+                      : creditBalanceSummary.hasLimit
+                        ? 'CRÉDITO RESTANTE PARA COMPRAS'
+                        : 'SUJEITO À LIBERAÇÃO'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. TÓPICOS DA FICHA DO CLIENTE (ABAS VISÍVEIS) */}
+            <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-5">
+              {/* CABEÇALHO DAS ABAS */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#EDF4E9]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveClientTab('propostas')}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                      activeClientTab === 'propostas'
+                        ? 'bg-[#5B8C51] text-white shadow-sm'
+                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
+                    }`}
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>PROPOSTA DE SERVIÇO</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                        activeClientTab === 'propostas'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[#DCE8D6] text-[#22301E]'
+                      }`}
+                    >
+                      {clientProposals.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveClientTab('ordens')}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                      activeClientTab === 'ordens'
+                        ? 'bg-[#5B8C51] text-white shadow-sm'
+                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
+                    }`}
+                  >
+                    <Wrench className="h-4 w-4" />
+                    <span>ORDEM DE SERVIÇO</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                        activeClientTab === 'ordens'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[#DCE8D6] text-[#22301E]'
+                      }`}
+                    >
+                      {clientOrders.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveClientTab('historico')}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                      activeClientTab === 'historico'
+                        ? 'bg-[#5B8C51] text-white shadow-sm'
+                        : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
+                    }`}
+                  >
+                    <History className="h-4 w-4" />
+                    <span>HISTÓRICO</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                        activeClientTab === 'historico'
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[#DCE8D6] text-[#22301E]'
+                      }`}
+                    >
+                      {billingHistory.length}
+                    </span>
+                  </button>
+
+                  {(crmLeadsVinculados.length > 0 || crmAtividadesVinculadas.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveClientTab('crm')}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex items-center gap-2 ${
+                        activeClientTab === 'crm'
+                          ? 'bg-[#5B8C51] text-white shadow-sm'
+                          : 'bg-[#F4F8F2] text-[#22301E] hover:bg-[#E8F0E5]'
+                      }`}
+                    >
+                      <Target className="h-4 w-4" />
+                      <span>INTEGRAÇÃO CRM</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* BOTÃO ATALHO PARA NOVA PROPOSTA / NOVA OS */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(`/propostas/nova?client=${id}`)}
+                    className="h-8 px-3 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>NOVA PROPOSTA</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* ========================================================== */}
+              {/* ABA 1: PROPOSTA DE SERVIÇO                                  */}
+              {/* ========================================================== */}
+              {activeClientTab === 'propostas' && (
+                <div className="space-y-4">
+                  {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="relative flex-1">
+                      <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
+                      <Input
+                        type="text"
+                        placeholder="BUSCAR PROPOSTA POR NÚMERO, DATA, STATUS, VALOR OU TEXTO..."
+                        value={proposalSearchQuery}
+                        onChange={(e) => setProposalSearchQuery(e.target.value.toUpperCase())}
+                        className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                      />
+                      {proposalSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setProposalSearchQuery('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
+                      TOTAL: {clientProposals.length} PROPOSTA(S)
+                    </div>
+                  </div>
+
+                  {/* LISTAGEM DE PROPOSTAS */}
+                  {loadingClientProposals ? (
+                    <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      CARREGANDO TODAS AS PROPOSTAS DO CLIENTE...
+                    </div>
+                  ) : (
+                    (() => {
+                      const filtered = clientProposals.filter((p) => {
+                        if (!proposalSearchQuery.trim()) return true
+                        const q = proposalSearchQuery.trim().toLowerCase()
+                        const numStr = (p.proposal_number || '').toString().toLowerCase()
+                        const numFmt =
+                          p.proposal_number && p.proposal_year
+                            ? formatProposalOfficialNumber(
+                                p.proposal_number,
+                                p.proposal_year,
+                              ).toLowerCase()
+                            : ''
+                        const dateStr = (p.issue_date || p.created || '').toLowerCase()
+                        const dateFormatted = p.issue_date
+                          ? formatDate2Digits(p.issue_date).toLowerCase()
+                          : ''
+                        const statusStr = (p.commercial_status || p.status || '').toLowerCase()
+                        const valStr = (p.total_amount || 0).toString()
+                        const valFmt = formatCurrencyBRL(p.total_amount || 0).toLowerCase()
+                        const descStr = (p.notes || p.description || '').toLowerCase()
+
+                        return (
+                          numStr.includes(q) ||
+                          numFmt.includes(q) ||
+                          dateStr.includes(q) ||
+                          dateFormatted.includes(q) ||
+                          statusStr.includes(q) ||
+                          valStr.includes(q) ||
+                          valFmt.includes(q) ||
+                          descStr.includes(q)
+                        )
+                      })
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
+                            {proposalSearchQuery
+                              ? 'NENHUMA PROPOSTA ENCONTRADA COM O FILTRO INFORMADO.'
+                              : 'NENHUMA PROPOSTA DE SERVIÇO EMITIDA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                          <table className="w-full text-xs text-left">
+                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
+                              <tr>
+                                <th className="py-3 px-4">NÚMERO</th>
+                                <th className="py-3 px-4">DATA DE EMISSÃO</th>
+                                <th className="py-3 px-4">STATUS COMERCIAL</th>
+                                <th className="py-3 px-4 text-right">VALOR TOTAL</th>
+                                <th className="py-3 px-4 text-center">AÇÃO</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#EDF4E9]">
+                              {filtered.map((prop) => {
+                                const numLabel =
+                                  prop.proposal_number && prop.proposal_year
+                                    ? formatProposalOfficialNumber(
+                                        prop.proposal_number,
+                                        prop.proposal_year,
+                                      )
+                                    : prop.proposal_number
+                                      ? `PS Nº ${prop.proposal_number}`
+                                      : 'SEM Nº'
+                                const statusLabel = (
+                                  prop.commercial_status ||
+                                  prop.status ||
+                                  'EM DIGITAÇÃO'
+                                ).toUpperCase()
+                                const isApproved =
+                                  statusLabel.startsWith('APROVAD') || prop.status === 'aceita'
+                                const dateFormatted = prop.issue_date
+                                  ? formatDate2Digits(prop.issue_date)
+                                  : prop.created
+                                    ? formatDate2Digits(prop.created)
+                                    : '—'
+
+                                return (
+                                  <tr
+                                    key={prop.id}
+                                    onClick={() => navigate(`/propostas/${prop.id}`)}
+                                    className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
+                                  >
+                                    <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
+                                      <span className="flex items-center gap-1.5 text-[#2E7D32]">
+                                        {numLabel}
+                                        <ExternalLink className="h-3 w-3 opacity-60" />
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 font-mono text-[#6E7A68]">
+                                      {dateFormatted}
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <span
+                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                          isApproved
+                                            ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
+                                            : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
+                                        }`}
+                                      >
+                                        {statusLabel}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
+                                      {formatCurrencyBRL(prop.total_amount || 0)}
+                                    </td>
+                                    <td
+                                      className="py-3 px-4 text-center"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <Link
+                                        to={`/propostas/${prop.id}`}
+                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
+                                      >
+                                        ABRIR <ExternalLink className="h-3 w-3" />
+                                      </Link>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )
+                    })()
+                  )}
+                </div>
+              )}
+
+              {/* ========================================================== */}
+              {/* ABA 2: ORDEM DE SERVIÇO                                     */}
+              {/* ========================================================== */}
+              {activeClientTab === 'ordens' && (
+                <div className="space-y-4">
+                  {/* CAMPO DE BUSCA RÁPIDA EM TEMPO REAL */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div className="relative flex-1">
+                      <Search className="h-4 w-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E7A68]" />
+                      <Input
+                        type="text"
+                        placeholder="BUSCAR ORDEM DE SERVIÇO POR NÚMERO, DATA, STATUS, VALOR OU PROPOSTA..."
+                        value={orderSearchQuery}
+                        onChange={(e) => setOrderSearchQuery(e.target.value.toUpperCase())}
+                        className="h-10 pl-10 pr-8 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                      />
+                      {orderSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setOrderSearchQuery('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="text-xs text-[#6E7A68] font-semibold uppercase shrink-0">
+                      TOTAL: {clientOrders.length} ORDEM(NS) DE SERVIÇO
+                    </div>
+                  </div>
+
+                  {/* LISTAGEM DE ORDENS DE SERVIÇO */}
+                  {loadingClientOrders ? (
+                    <div className="py-12 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      CARREGANDO TODAS AS ORDENS DE SERVIÇO DO CLIENTE...
+                    </div>
+                  ) : (
+                    (() => {
+                      const filtered = clientOrders.filter((o) => {
+                        if (!orderSearchQuery.trim()) return true
+                        const q = orderSearchQuery.trim().toLowerCase()
+                        const numStr = (o.order_number || '').toString().toLowerCase()
+                        const numFmt =
+                          o.order_number && o.order_year
+                            ? formatOrderOfficialNumber(o.order_number, o.order_year).toLowerCase()
+                            : ''
+                        const dateStr = (o.issue_date || o.created || '').toLowerCase()
+                        const dateFormatted = o.issue_date
+                          ? formatDate2Digits(o.issue_date).toLowerCase()
+                          : ''
+                        const statusStr = (o.status || '').toLowerCase()
+                        const valStr = (o.total_amount || 0).toString()
+                        const valFmt = formatCurrencyBRL(o.total_amount || 0).toLowerCase()
+                        const propRefStr = (o.proposal_number || o.proposal || '')
+                          .toString()
+                          .toLowerCase()
+
+                        return (
+                          numStr.includes(q) ||
+                          numFmt.includes(q) ||
+                          dateStr.includes(q) ||
+                          dateFormatted.includes(q) ||
+                          statusStr.includes(q) ||
+                          valStr.includes(q) ||
+                          valFmt.includes(q) ||
+                          propRefStr.includes(q)
+                        )
+                      })
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="py-10 text-center rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-xs text-[#6E7A68] uppercase">
+                            {orderSearchQuery
+                              ? 'NENHUMA ORDEM DE SERVIÇO ENCONTRADA COM O FILTRO INFORMADO.'
+                              : 'NENHUMA ORDEM DE SERVIÇO REGISTRADA PARA ESTE CLIENTE ATÉ O MOMENTO.'}
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                          <table className="w-full text-xs text-left">
+                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[11px] font-bold text-[#22301E] uppercase">
+                              <tr>
+                                <th className="py-3 px-4">Nº ORDEM DE SERVIÇO</th>
+                                <th className="py-3 px-4">PROPOSTA ORIGEM</th>
+                                <th className="py-3 px-4">DATA DE EMISSÃO</th>
+                                <th className="py-3 px-4">STATUS DA OS</th>
+                                <th className="py-3 px-4 text-right">VALOR TOTAL</th>
+                                <th className="py-3 px-4 text-center">AÇÃO</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#EDF4E9]">
+                              {filtered.map((ord) => {
+                                const numLabel =
+                                  ord.order_number && ord.order_year
+                                    ? formatOrderOfficialNumber(ord.order_number, ord.order_year)
+                                    : ord.order_number
+                                      ? `OS Nº ${ord.order_number}`
+                                      : 'SEM Nº'
+                                const statusLabel = (ord.status || 'EM DIGITAÇÃO').toUpperCase()
+                                const isCompleted =
+                                  statusLabel === 'CONCLUÍDA' || statusLabel === 'CONCLUIDA'
+                                const isProducao =
+                                  statusLabel === 'EM PRODUÇÃO' || statusLabel === 'EM PRODUCAO'
+                                const dateFormatted = ord.issue_date
+                                  ? formatDate2Digits(ord.issue_date)
+                                  : ord.created
+                                    ? formatDate2Digits(ord.created)
+                                    : '—'
+                                const propOrigem = ord.proposal_number
+                                  ? `PS Nº ${ord.proposal_number}`
+                                  : ord.proposal
+                                    ? `PS VINCULADA`
+                                    : '—'
+
+                                return (
+                                  <tr
+                                    key={ord.id}
+                                    onClick={() => navigate(`/ordens-servico/${ord.id}`)}
+                                    className="hover:bg-[#F2F7F0] cursor-pointer transition-colors"
+                                  >
+                                    <td className="py-3 px-4 font-mono font-bold text-[#22301E] uppercase">
+                                      <span className="flex items-center gap-1.5 text-[#2E7D32]">
+                                        {numLabel}
+                                        <ExternalLink className="h-3 w-3 opacity-60" />
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 font-mono text-[#6E7A68] uppercase">
+                                      {propOrigem}
+                                    </td>
+                                    <td className="py-3 px-4 font-mono text-[#6E7A68]">
+                                      {dateFormatted}
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <span
+                                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                                          isCompleted
+                                            ? 'bg-[#DCFCE7] text-[#166534] border-[#BBF7D0]'
+                                            : isProducao
+                                              ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+                                              : 'bg-[#F4F8F2] text-[#22301E] border-[#DCE8D6]'
+                                        }`}
+                                      >
+                                        {statusLabel}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-4 text-right font-mono font-bold text-[#22301E]">
+                                      {formatCurrencyBRL(ord.total_amount || 0)}
+                                    </td>
+                                    <td
+                                      className="py-3 px-4 text-center"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <Link
+                                        to={`/ordens-servico/${ord.id}`}
+                                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3F6B37] hover:underline uppercase"
+                                      >
+                                        ABRIR <ExternalLink className="h-3 w-3" />
+                                      </Link>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )
+                    })()
+                  )}
+                </div>
+              )}
+
+              {/* ========================================================== */}
+              {/* ABA 3: HISTÓRICO DE LIBERAÇÃO DE FATURAMENTO               */}
+              {/* ========================================================== */}
+              {activeClientTab === 'historico' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between pb-2">
+                    <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                      <History className="h-4 w-4 text-[#5B8C51]" />
+                      REGISTRO COMPLETO DE LIBERAÇÃO E CONDIÇÕES DE FATURAMENTO
+                    </span>
+                    <span className="text-[11px] text-[#6E7A68] uppercase">
+                      {billingHistory.length} REGISTRO(S)
+                    </span>
+                  </div>
+
+                  {loadingHistory ? (
+                    <div className="py-8 text-center text-xs text-[#6E7A68] flex items-center justify-center gap-2 uppercase">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      CARREGANDO HISTÓRICO...
+                    </div>
+                  ) : billingHistory.length === 0 ? (
+                    <div className="py-8 px-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] text-center text-xs text-[#6E7A68] uppercase">
+                      NENHUMA ALTERAÇÃO DE CONDIÇÃO DE FATURAMENTO REGISTRADA PARA ESTE CLIENTE.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {billingHistory.map((item) => {
+                        const itemDate = item.created
+                          ? (() => {
+                              try {
+                                const d = new Date(item.created)
+                                if (isNaN(d.getTime())) return item.created
+                                const datePart = d.toLocaleDateString('pt-BR', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  year: 'numeric',
+                                })
+                                const timePart = d.toLocaleTimeString('pt-BR', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                                return `${datePart} ${timePart}`
+                              } catch {
+                                return item.created
+                              }
+                            })()
+                          : '—'
+                        const isSim = Boolean(item.billing_released)
+                        const respDisplay =
+                          item.responsible_name ||
+                          item.expand?.responsible_user?.name ||
+                          item.expand?.responsible_user?.email ||
+                          'OPERADOR'
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-3.5 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-extrabold border shrink-0 uppercase ${
+                                  isSim
+                                    ? 'bg-[#EDF4E9] text-[#2E7D32] border-[#8FB887]'
+                                    : 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]'
+                                }`}
+                              >
+                                {isSim ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                    LIBERADO PARA FATURAMENTO
+                                  </>
+                                ) : (
+                                  <>
+                                    <XCircle className="h-3.5 w-3.5 text-[#C2410C]" />
+                                    SOMENTE À VISTA
+                                  </>
+                                )}
+                              </span>
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-[#22301E] uppercase">
+                                  ALTERADO POR:{' '}
+                                  <strong className="text-[#3F6B37]">
+                                    {respDisplay.toUpperCase()}
+                                  </strong>
+                                </span>
+                                {item.notes && (
+                                  <span className="text-[11px] text-[#6E7A68] uppercase">
+                                    {item.notes.toUpperCase()}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <span className="text-[11px] text-[#6E7A68] self-end sm:self-auto font-mono bg-white px-2.5 py-1 rounded-lg border border-[#DCE8D6]">
+                              {itemDate}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ========================================================== */}
+              {/* ABA 4: CRM (LEADS & ATIVIDADES)                             */}
+              {/* ========================================================== */}
+              {activeClientTab === 'crm' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                    <span className="text-xs font-bold text-[#22301E] uppercase flex items-center gap-1.5">
+                      <Target className="h-4 w-4 text-[#5B8C51]" />
+                      LEADS E ATIVIDADES COMERCIAIS DO CRM VINCULADAS
+                    </span>
+                    <Link to="/crm/atividades">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 rounded-lg border-[#DCE8D6] text-[11px] font-bold text-[#3F6B37] hover:bg-[#F4F8F2] uppercase"
+                      >
+                        ABRIR CRM <ExternalLink className="h-3 w-3 ml-1" />
+                      </Button>
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Leads */}
+                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                        <Target className="h-3.5 w-3.5 text-[#5B8C51]" />
+                        LEADS VINCULADOS ({crmLeadsVinculados.length})
+                      </span>
+                      {crmLeadsVinculados.map((l) => (
+                        <div
+                          key={l.id}
+                          onClick={() => navigate(`/crm/leads/${l.id}`)}
+                          className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] hover:border-[#5B8C51] transition-all cursor-pointer flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <p className="font-bold text-xs text-[#22301E] uppercase">{l.nome}</p>
+                            <p className="text-[10px] text-[#6E7A68] uppercase">
+                              ORIGEM: {l.origem} • STATUS: {l.status}
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-bold text-[#3F6B37] hover:underline flex items-center gap-0.5 uppercase">
+                            VER LEAD <ExternalLink className="h-2.5 w-2.5" />
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Atividades */}
+                    <div className="p-4 rounded-2xl bg-[#FAFCF9] border border-[#DCE8D6] space-y-2">
+                      <span className="text-xs font-bold text-[#22301E] flex items-center gap-1.5 uppercase">
+                        <Calendar className="h-3.5 w-3.5 text-[#5B8C51]" />
+                        HISTÓRICO DE ATIVIDADES ({crmAtividadesVinculadas.length})
+                      </span>
+                      {crmAtividadesVinculadas.length === 0 ? (
+                        <p className="text-xs text-[#6E7A68] py-2 uppercase">
+                          NENHUMA ATIVIDADE ESPECÍFICA REGISTRADA.
+                        </p>
+                      ) : (
+                        crmAtividadesVinculadas.slice(0, 5).map((a) => (
+                          <div
+                            key={a.id}
+                            className="p-2.5 rounded-xl bg-white border border-[#E2ECE0] flex items-center justify-between gap-2"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#EDF4E9] text-[#3F6B37] uppercase">
+                                  {a.tipo}
+                                </span>
+                                <span className="font-bold text-xs text-[#22301E] uppercase">
+                                  {a.assunto}
+                                </span>
+                              </div>
+                              {a.descricao && (
+                                <p className="text-[10px] text-[#6E7A68] line-clamp-1 uppercase">
+                                  {a.descricao}
+                                </p>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-[#6E7A68] shrink-0 font-mono">
+                              {formatDate2Digits(a.data || a.created)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* BARRA DE AÇÕES DO FIM DA FOLHA */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-[#DCE8D6]">
           {/* Lado Esquerdo: Cancelar */}
@@ -3484,7 +3963,7 @@ export default function ClienteForm() {
               type="button"
               variant="outline"
               onClick={() => navigate('/clientes')}
-              className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold w-full sm:w-auto"
+              className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold w-full sm:w-auto uppercase"
             >
               Cancelar
             </Button>
@@ -3496,7 +3975,7 @@ export default function ClienteForm() {
               type="button"
               variant="outline"
               onClick={handlePrint}
-              className="h-11 px-5 rounded-2xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-2"
+              className="h-11 px-5 rounded-2xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-2 uppercase"
               title="Imprimir ficha cadastral do cliente"
             >
               <Printer className="h-4 w-4" />
@@ -3507,7 +3986,7 @@ export default function ClienteForm() {
             <Button
               type="submit"
               disabled={saving}
-              className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+              className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
             >
               <Save className="h-4 w-4" />
               {saving
@@ -3522,7 +4001,7 @@ export default function ClienteForm() {
                 type="button"
                 variant="outline"
                 onClick={() => setDeleteModalOpen(true)}
-                className="h-11 px-4 rounded-2xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+                className="h-11 px-4 rounded-2xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5 uppercase"
                 title="Excluir este cadastro"
               >
                 <Trash2 className="h-4 w-4" />
@@ -3656,6 +4135,103 @@ export default function ClienteForm() {
               className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
             >
               {deletingNote ? 'Excluindo...' : 'Excluir'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Confirmação para Ação Financeira: APROVADO / NÃO LIBERADO */}
+      <Dialog open={actionConfirmOpen} onOpenChange={setActionConfirmOpen}>
+        <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase flex items-center gap-2">
+              {pendingActionType === 'aprovar' ? (
+                <>
+                  <CheckCircle2 className="h-5 w-5 text-[#2E7D32]" />
+                  <span>CONFIRMAR LIBERAÇÃO DE FATURAMENTO</span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle className="h-5 w-5 text-[#C76A5A]" />
+                  <span>CONFIRMAR RETORNO PARA À VISTA</span>
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+              {pendingActionType === 'aprovar' ? (
+                <>
+                  VOCÊ ESTÁ PRESTES A LIBERAR O CLIENTE <strong>"{name}"</strong> PARA FATURAMENTO.
+                  A CONDIÇÃO SERÁ ALTERADA PARA <strong>FATURAMENTO LIBERADO</strong> E ESTE
+                  REGISTRO SERÁ GRAVADO NO HISTÓRICO COM O SEU USUÁRIO RESPONSÁVEL.
+                </>
+              ) : (
+                <>
+                  VOCÊ ESTÁ PRESTES A DEFINIR O CLIENTE <strong>"{name}"</strong> COM CONDIÇÃO{' '}
+                  <strong>À VISTA</strong> (NÃO LIBERADO). ESTA AÇÃO BLOQUEARÁ FATURAMENTO A PRAZO E
+                  SERÁ REGISTRADA NO HISTÓRICO.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-3 text-xs bg-[#F8FAF7] p-3 rounded-2xl border border-[#DCE8D6] space-y-1.5 uppercase">
+            <div className="flex justify-between">
+              <span className="text-[#6E7A68]">CLIENTE:</span>
+              <strong className="text-[#22301E]">{name || 'NÃO INFORMADO'}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6E7A68]">RESPONSÁVEL:</span>
+              <strong className="text-[#3F6B37]">{currentLoggedUserName}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6E7A68]">NOVA CONDIÇÃO:</span>
+              <strong
+                className={pendingActionType === 'aprovar' ? 'text-[#2E7D32]' : 'text-[#C76A5A]'}
+              >
+                {pendingActionType === 'aprovar' ? 'FATURAMENTO LIBERADO' : 'À VISTA'}
+              </strong>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={processingAction}
+              onClick={() => {
+                setActionConfirmOpen(false)
+                setPendingActionType(null)
+              }}
+              className="rounded-xl border-[#DCE8D6] uppercase text-xs"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              disabled={processingAction}
+              onClick={handleExecuteFinancialAction}
+              className={`rounded-xl text-white uppercase text-xs font-bold flex items-center gap-1.5 ${
+                pendingActionType === 'aprovar'
+                  ? 'bg-[#2E7D32] hover:bg-[#1B5E20]'
+                  : 'bg-[#C76A5A] hover:bg-[#B83E2C]'
+              }`}
+            >
+              {processingAction ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  GRAVANDO...
+                </>
+              ) : pendingActionType === 'aprovar' ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  SIM, APROVAR FATURAMENTO
+                </>
+              ) : (
+                <>
+                  <XCircle className="h-3.5 w-3.5" />
+                  SIM, DEFINIR À VISTA
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
