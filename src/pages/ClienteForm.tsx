@@ -198,6 +198,10 @@ export default function ClienteForm() {
     canRelease: false,
     isAdmin: false,
     isFinanceRole: false,
+    isSellerRole: false,
+    canViewBillingConditions: false,
+    canManageBillingConditions: false,
+    roleTitle: '',
   })
 
   // Vendedor / Responsável Comercial pelo Cadastro (Usuário logado no cadastro)

@@ -171,6 +171,10 @@ export default function Financeiro() {
     canRelease: false,
     isAdmin: false,
     isFinanceRole: false,
+    isSellerRole: false,
+    canViewBillingConditions: false,
+    canManageBillingConditions: false,
+    roleTitle: '',
   })
   const [loading, setLoading] = useState(true)
 

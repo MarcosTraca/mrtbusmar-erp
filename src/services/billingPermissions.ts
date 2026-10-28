@@ -7,12 +7,16 @@ export interface BillingPermissionResult {
   isAdmin: boolean
   isFinanceRole: boolean
   isSellerRole: boolean
+  canViewBillingConditions: boolean
+  canManageBillingConditions: boolean
+  roleTitle: string
 }
 
 /**
  * Verifica se o usuário autenticado tem permissão para:
  * 1. Alterar "Liberado para faturamento (Sim/Não)"
  * 2. Definir Condição de Pagamento e Crédito Aprovado
+ * 3. Gerenciar Condições de Faturamento (/condicao-faturamento)
  *
  * Permitido apenas para:
  * (a) Administrador (ex.: marcostraca@icloud.com ou role admin)
@@ -24,6 +28,10 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
       canRelease: false,
       isAdmin: false,
       isFinanceRole: false,
+      isSellerRole: false,
+      canViewBillingConditions: false,
+      canManageBillingConditions: false,
+      roleTitle: 'NÃO AUTENTICADO',
       reason: 'Usuário não autenticado.',
     }
   }
@@ -38,6 +46,9 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
       isAdmin: true,
       isFinanceRole: true,
       isSellerRole: false,
+      canViewBillingConditions: true,
+      canManageBillingConditions: true,
+      roleTitle: 'ADMINISTRADOR',
     }
   }
 
@@ -49,10 +60,13 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
     })
 
     let isSeller = false
+    let foundRoleTitle = ''
     if (sellers.length > 0) {
       for (const seller of sellers) {
         const deptName = (seller.expand?.department?.name || '').toLowerCase()
         const role = (seller.role || '').toLowerCase()
+        foundRoleTitle = (seller.role || seller.expand?.department?.name || '').toUpperCase()
+
         if (
           deptName.includes('financ') ||
           role.includes('financ') ||
@@ -65,6 +79,9 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
             isAdmin: false,
             isFinanceRole: true,
             isSellerRole: false,
+            canViewBillingConditions: true,
+            canManageBillingConditions: true,
+            roleTitle: foundRoleTitle || 'FINANCEIRO',
           }
         }
         if (
@@ -85,6 +102,9 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
         isAdmin: false,
         isFinanceRole: false,
         isSellerRole: true,
+        canViewBillingConditions: true,
+        canManageBillingConditions: false,
+        roleTitle: foundRoleTitle || 'VENDEDOR',
         reason: 'Vendedores enviam cadastros para análise do financeiro.',
       }
     }
@@ -97,6 +117,9 @@ export async function checkBillingPermission(user: User | null): Promise<Billing
     isAdmin: false,
     isFinanceRole: false,
     isSellerRole: true, // Fallback: operador não-financeiro é tratado como vendedor/comercial
+    canViewBillingConditions: true,
+    canManageBillingConditions: false,
+    roleTitle: 'COLABORADOR',
     reason: 'A liberação pode ser feita apenas pelo responsável do Financeiro ou administrador.',
   }
 }
