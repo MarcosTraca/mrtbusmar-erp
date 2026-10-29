@@ -66,6 +66,9 @@ export interface AuthContextType {
   token: string | null
   isLoading: boolean
   sessionWarning: SessionWarningState
+  isScreenLocked: boolean
+  lockScreen: () => void
+  unlockScreen: (password: string) => Promise<{ success: boolean; error?: string }>
   clearInactivityWarning: () => void
   signIn: (email: string, password: string) => Promise<{ error: any; user?: User }>
   signUp: (
@@ -90,12 +93,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(pb.authStore.token || null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [sessionWarning, setSessionWarning] = useState<SessionWarningState>({ active: false })
+  const [isScreenLocked, setIsScreenLocked] = useState<boolean>(() => {
+    // Preserva bloqueio se houver flag no sessionStorage para a sessão atual
+    try {
+      return sessionStorage.getItem('mrt_screen_locked') === 'true'
+    } catch {
+      return false
+    }
+  })
 
   useEffect(() => {
     // Escuta mudanças de autenticação
     const unsubscribe = pb.authStore.onChange((newToken, newModel) => {
       setToken(newToken || null)
       setUser(normalizeUserRecord(newModel))
+      if (!newModel) {
+        setIsScreenLocked(false)
+        try {
+          sessionStorage.removeItem('mrt_screen_locked')
+        } catch {
+          /* intentionally ignored */
+        }
+      }
     })
 
     // Checa se o token atual é válido
@@ -105,6 +124,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       setUser(null)
       setToken(null)
+      setIsScreenLocked(false)
+      try {
+        sessionStorage.removeItem('mrt_screen_locked')
+      } catch {
+        /* intentionally ignored */
+      }
     }
     setIsLoading(false)
 
@@ -204,6 +229,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setToken(null)
     setSessionWarning({ active: false })
+    setIsScreenLocked(false)
+    try {
+      sessionStorage.removeItem('mrt_screen_locked')
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  const lockScreen = () => {
+    setIsScreenLocked(true)
+    setSessionWarning({ active: false })
+    try {
+      sessionStorage.setItem('mrt_screen_locked', 'true')
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  const unlockScreen = async (password: string): Promise<{ success: boolean; error?: string }> => {
+    if (!user || !user.email) {
+      return { success: false, error: 'USUÁRIO NÃO ENCONTRADO NA SESSÃO.' }
+    }
+    const cleanEmail = user.email.trim().toLowerCase()
+    const cleanPassword = (password || '').trim()
+
+    if (!cleanPassword) {
+      return { success: false, error: 'DIGITE SUA SENHA PARA DESBLOQUEAR.' }
+    }
+
+    try {
+      // Reautentica contra a coleção users do PocketBase com as credenciais do próprio usuário logado
+      const authData = await pb.collection('users').authWithPassword(cleanEmail, cleanPassword)
+      const rawRecord = authData.record as any
+
+      // Checa se o usuário foi bloqueado enquanto a tela estava travada
+      if (rawRecord?.is_blocked) {
+        signOut()
+        return {
+          success: false,
+          error: 'ACESSO BLOQUEADO PELO ADMINISTRADOR.',
+        }
+      }
+
+      // Atualiza usuário e destrava a tela mantendo a rota e dados
+      const norm = normalizeUserRecord(authData.record)
+      setUser(norm)
+      setToken(authData.token)
+      setIsScreenLocked(false)
+      try {
+        sessionStorage.removeItem('mrt_screen_locked')
+      } catch {
+        /* intentionally ignored */
+      }
+
+      // Dispara evento sintético para reiniciar os timers de inatividade
+      window.dispatchEvent(new Event('mrt_inactivity_reset'))
+
+      return { success: true }
+    } catch (err: any) {
+      const msg =
+        err?.response?.message || err?.message || 'SENHA INCORRETA. VERIFIQUE E TENTE NOVAMENTE.'
+      return {
+        success: false,
+        error:
+          msg.toLowerCase().includes('failed to authenticate') ||
+          msg.toLowerCase().includes('invalid') ||
+          msg.toLowerCase().includes('incorret')
+            ? 'SENHA INCORRETA. DIGITE SUA SENHA CORRETA PARA DESBLOQUEAR.'
+            : msg.toUpperCase(),
+      }
+    }
   }
 
   // Função para limpar ou desmitir o aviso de sessão caso o usuário clique em "CONTINUAR SESSÃO"
@@ -247,11 +343,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let inactivityLogoutTimer: ReturnType<typeof setTimeout> | null = null
     let scheduleLogoutTimer: ReturnType<typeof setTimeout> | null = null
 
-    const handleInactivityLogout = () => {
+    // Ao atingir o limite de inatividade: BLOQUEIA A TELA em vez de derrubar a sessão
+    const handleInactivityLock = () => {
       if (!isMounted) return
-      console.warn('Sessão encerrada por inatividade.')
-      signOut()
-      window.location.href = '/login?reason=inactivity'
+      console.warn('Inatividade expirada: bloqueando a tela do usuário.')
+      lockScreen()
     }
 
     const handleScheduleLogout = () => {
@@ -263,16 +359,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const handleInactivityWarn = () => {
       if (!isMounted) return
+      // Se a tela já estiver bloqueada, não precisa avisar
+      if (isScreenLocked) return
       const deadline = Date.now() + WARNING_BEFORE_LOGOUT_MINUTES * 60 * 1000
       setSessionWarning({
         active: true,
         reason: 'inactivity',
-        message: 'ATENÇÃO: SUA SESSÃO SERÁ ENCERRADA EM 5 MINUTOS POR INATIVIDADE.',
+        message: 'SUA TELA SERÁ BLOQUEADA EM 5 MINUTOS POR INATIVIDADE.',
         deadlineMs: deadline,
       })
     }
 
     const resetInactivityTimers = () => {
+      // Se a tela já estiver bloqueada, interações de mouse/teclado no overlay não cancelam o bloqueio
+      if (isScreenLocked) return
+
       if (inactivityWarnTimer) clearTimeout(inactivityWarnTimer)
       if (inactivityLogoutTimer) clearTimeout(inactivityLogoutTimer)
 
@@ -291,8 +392,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Dispara o aviso 5 min antes (ou proporcional se timeout for muito curto)
       inactivityWarnTimer = setTimeout(handleInactivityWarn, warnOffsetMs)
-      // Dispara o logout ao atingir o tempo limite
-      inactivityLogoutTimer = setTimeout(handleInactivityLogout, totalMs)
+      // Dispara o bloqueio de tela ao atingir o tempo limite
+      inactivityLogoutTimer = setTimeout(handleInactivityLock, totalMs)
     }
 
     // Verificação periódica do horário e dia de acesso (a cada 30 segundos)
@@ -422,6 +523,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     activityEvents.forEach((evt) => {
       window.addEventListener(evt, resetInactivityTimers, { passive: true })
     })
+    // Escuta evento customizado de desbloqueio para reset imediato
+    window.addEventListener('mrt_inactivity_reset', resetInactivityTimers)
 
     resetInactivityTimers()
 
@@ -434,8 +537,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       activityEvents.forEach((evt) => {
         window.removeEventListener(evt, resetInactivityTimers)
       })
+      window.removeEventListener('mrt_inactivity_reset', resetInactivityTimers)
     }
-  }, [user])
+  }, [user, isScreenLocked])
 
   const requestPasswordReset = async (email: string) => {
     try {
@@ -501,6 +605,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isLoading,
         sessionWarning,
+        isScreenLocked,
+        lockScreen,
+        unlockScreen,
         clearInactivityWarning,
         signIn,
         signUp,

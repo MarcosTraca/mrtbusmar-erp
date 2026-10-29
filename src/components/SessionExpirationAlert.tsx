@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { AlertTriangle, Clock, Play, LogOut } from 'lucide-react'
+import { AlertTriangle, Clock, Play, LogOut, Lock } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import {
   Dialog,
@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button'
  * - Todos os textos estritamente em CAIXA ALTA.
  */
 export function SessionExpirationAlert() {
-  const { sessionWarning, clearInactivityWarning, signOut } = useAuth()
+  const { sessionWarning, clearInactivityWarning, signOut, lockScreen } = useAuth()
   const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
@@ -31,14 +31,14 @@ export function SessionExpirationAlert() {
     return () => clearInterval(timer)
   }, [sessionWarning.active])
 
-  // Caso o deadline zere e o modal ainda esteja visível, garante o redirecionamento
+  // Caso o deadline zere e o modal ainda esteja visível:
+  // - Término de expediente: encerra a sessão e redireciona
+  // - Inatividade: o timer do useAuth aciona o bloqueio de tela InactivityLockScreen
   useEffect(() => {
     if (!sessionWarning.active || !sessionWarning.deadlineMs) return
     if (sessionWarning.deadlineMs <= now) {
       if (sessionWarning.reason === 'schedule') {
         window.location.href = '/login?reason=schedule_time'
-      } else {
-        window.location.href = '/login?reason=inactivity'
       }
     }
   }, [sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
@@ -61,13 +61,19 @@ export function SessionExpirationAlert() {
     clearInactivityWarning()
   }
 
-  const handleLogoutNow = () => {
-    signOut()
+  const handleActionNow = () => {
     if (isSchedule) {
+      signOut()
       window.location.href = '/login?reason=schedule_time'
     } else {
-      window.location.href = '/login?reason=inactivity'
+      // Para inatividade: bloquear agora a tela
+      lockScreen()
     }
+  }
+
+  const handleLogoutReal = () => {
+    signOut()
+    window.location.href = isSchedule ? '/login?reason=schedule_time' : '/login?reason=inactivity'
   }
 
   return (
@@ -83,20 +89,24 @@ export function SessionExpirationAlert() {
           </div>
 
           <DialogTitle className="text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-neutral-900 dark:text-neutral-100 font-serif">
-            ALERTA: SUA SESSÃO VAI EXPIRAR!
+            {isSchedule
+              ? 'ALERTA: FIM DE EXPEDIENTE!'
+              : 'ALERTA: BLOQUEIO DE TELA POR INATIVIDADE!'}
           </DialogTitle>
 
           <DialogDescription className="text-xs sm:text-sm font-semibold uppercase text-neutral-600 dark:text-neutral-300 leading-relaxed max-w-sm">
             {isSchedule
               ? 'SEU HORÁRIO DE EXPEDIENTE PERMITIDO ESTÁ CHEGANDO AO FIM (COM A TOLERÂNCIA DE 4 MINUTOS). SALVE SUAS TAREFAS ANTES DE SER DESCONECTADO.'
-              : 'VOCÊ ESTÁ INATIVO NO SISTEMA HÁ ALGUM TEMPO. PARA SUA SEGURANÇA, SUA SESSÃO SERÁ ENCERRADA AUTOMATICAMENTE.'}
+              : 'NENHUMA ATIVIDADE RECENTE FOI DETECTADA. PARA SUA SEGURANÇA, SUA TELA SERÁ BLOQUEADA AUTOMATICAMENTE. O DESBLOQUEIO OCORRE COM SUA SENHA.'}
           </DialogDescription>
         </DialogHeader>
 
         {/* CONTADOR REGRESSIVO EM DESTAQUE */}
         <div className="my-5 p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex flex-col items-center justify-center gap-1.5 shadow-inner">
           <span className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-300">
-            TEMPO RESTANTE PARA O ENCERRAMENTO:
+            {isSchedule
+              ? 'TEMPO RESTANTE PARA O ENCERRAMENTO DA SESSÃO:'
+              : 'TEMPO RESTANTE PARA O BLOQUEIO DA TELA:'}
           </span>
           <div className="inline-flex items-center gap-2 font-mono font-black text-3xl sm:text-4xl text-red-600 dark:text-red-400 tracking-wider">
             <Clock className="h-7 w-7 text-red-600 dark:text-red-400 animate-pulse" />
@@ -115,16 +125,42 @@ export function SessionExpirationAlert() {
             <span>CONTINUAR SESSÃO</span>
           </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleLogoutNow}
-            className="flex-1 h-12 rounded-xl border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>ENCERRAR AGORA</span>
-          </Button>
+          {isSchedule ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleActionNow}
+              className="flex-1 h-12 rounded-xl border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>ENCERRAR AGORA</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleActionNow}
+              className="flex-1 h-12 rounded-xl border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Lock className="h-4 w-4" />
+              <span>BLOQUEAR AGORA</span>
+            </Button>
+          )}
         </div>
+
+        {/* Opção secundária para quem quiser deslogar de vez no caso de inatividade */}
+        {!isSchedule && (
+          <div className="pt-3 text-center">
+            <button
+              type="button"
+              onClick={handleLogoutReal}
+              className="text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <LogOut className="h-3 w-3" />
+              <span>PREFIRO DESLOGAR / ENCERRAR SESSÃO AGORA</span>
+            </button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   )

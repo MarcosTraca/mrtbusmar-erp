@@ -5070,14 +5070,17 @@ export default function Vendedores() {
                   </div>
                 </div>
 
-                {/* Tempo de Inatividade para Logout */}
+                {/* Tempo de Inatividade para Bloqueio de Tela */}
                 <div className="p-3 bg-white rounded-xl border border-[#DCE8D6] space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="abaInactivity" className="text-xs font-semibold text-[#22301E]">
-                      Tempo de Inatividade para Logout Automático (Minutos)
+                    <Label
+                      htmlFor="abaInactivity"
+                      className="text-xs font-bold text-[#22301E] uppercase"
+                    >
+                      TEMPO DE INATIVIDADE PARA BLOQUEIO DE TELA (MINUTOS)
                     </Label>
-                    <span className="text-[10.5px] text-[#6E7A68]">
-                      Padrão de segurança: 30 a 90 minutos
+                    <span className="text-[10.5px] text-[#6E7A68] uppercase font-semibold">
+                      PADRÃO DE SEGURANÇA: 15 A 90 MINUTOS
                     </span>
                   </div>
                   <Input
@@ -5085,17 +5088,17 @@ export default function Vendedores() {
                     type="number"
                     min={1}
                     max={1440}
-                    placeholder="Padrão geral (90 minutos)"
+                    placeholder="PADRÃO GERAL (90 MINUTOS)"
                     value={inactivityTimeoutMin}
                     onChange={(e) => {
                       const v = e.target.value
                       setInactivityTimeoutMin(v === '' ? '' : Math.max(1, Number(v)))
                     }}
-                    className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    className="h-9 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold"
                   />
-                  <p className="text-[10.5px] text-[#6E7A68]">
-                    Se o colaborador passar este tempo sem movimentar o mouse ou teclado, o sistema
-                    bloqueará a tela e exigirá senha.
+                  <p className="text-[10.5px] text-[#6E7A68] uppercase">
+                    SE O COLABORADOR PASSAR ESTE TEMPO SEM MOVIMENTAR O MOUSE OU TECLADO, O SISTEMA
+                    BLOQUEARÁ A TELA E EXIGIRÁ A SENHA PESSOAL DELE PARA CONTINUAR.
                   </p>
                 </div>
               </div>
@@ -6001,8 +6004,8 @@ export default function Vendedores() {
                     </span>
                     <span className="text-[11px] text-[#6E7A68] uppercase block">
                       {inactivityTimeoutMin && Number(inactivityTimeoutMin) > 0
-                        ? `TEMPO DE LOGOUT AUTOMÁTICO DE ${inactivityTimeoutMin} MINUTOS`
-                        : 'TEMPO PADRÃO DE LOGOUT AUTOMÁTICO (90 MINUTOS)'}
+                        ? `TEMPO DE BLOQUEIO DE TELA DE ${inactivityTimeoutMin} MINUTOS`
+                        : 'TEMPO PADRÃO DE BLOQUEIO DE TELA (90 MINUTOS)'}
                     </span>
                   </div>
                 </label>

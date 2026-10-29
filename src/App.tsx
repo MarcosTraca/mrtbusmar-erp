@@ -11,6 +11,7 @@ import { ProtectedRoute, PublicOnlyRoute } from '@/components/ProtectedRoute'
 import { SystemLockProvider, useSystemLock } from '@/hooks/use-system-lock'
 import { SystemLockScreen } from '@/components/SystemLockScreen'
 import { CollaboratorBlockedScreen } from '@/components/CollaboratorBlockedScreen'
+import { InactivityLockScreen } from '@/components/InactivityLockScreen'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAuth } from '@/hooks/use-auth'
 import Layout from '@/components/Layout'
@@ -68,13 +69,14 @@ import NotFound from '@/pages/NotFound'
 
 function AppRoutes() {
   const { isLocked } = useSystemLock()
-  const { user } = useAuth()
+  const { user, isScreenLocked } = useAuth()
 
   // Checa se o colaborador logado foi bloqueado individualmente
   const isIndividualBlocked = Boolean(user && user.is_blocked)
 
   return (
     <>
+      {/* 1. Tela de Bloqueio Individual do Colaborador (decisão do Administrador) */}
       {isIndividualBlocked && (
         <CollaboratorBlockedScreen
           reason={user?.block_reason}
@@ -82,7 +84,11 @@ function AppRoutes() {
           blockedByName={user?.blocked_by_name}
         />
       )}
+      {/* 2. Tela de Bloqueio Geral do Sistema (Manutenção/Emergência) */}
       {isLocked && !isIndividualBlocked && <SystemLockScreen />}
+
+      {/* 3. Tela de Bloqueio por Inatividade do Colaborador (destravamento com a própria senha) */}
+      {isScreenLocked && !isIndividualBlocked && !isLocked && <InactivityLockScreen />}
       <Routes>
         {/* Rota pública de avaliação do atendimento do cliente */}
         <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />

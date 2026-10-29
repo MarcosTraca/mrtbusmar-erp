@@ -22,16 +22,15 @@ export function SessionWarningBanner() {
     return () => clearInterval(timer)
   }, [sessionWarning.active])
 
-  // Garantia extra defensiva: se o deadline estiver ativo e a contagem zerar,
-  // força logout pontual imediatamente se o timeout do hook ainda não tiver completado
+  // Garantia extra defensiva: se o deadline estiver ativo e a contagem zerar:
+  // - Para fim de horário/expediente: derruba a sessão e vai para login
+  // - Para inatividade: o hook useAuth aciona lockScreen() (bloqueio de tela sem deslogar)
   useEffect(() => {
     if (!sessionWarning.active || !sessionWarning.deadlineMs) return
     if (sessionWarning.deadlineMs <= now) {
-      console.warn('Contagem zerou no banner. Executando encerramento da sessão...')
       if (sessionWarning.reason === 'schedule') {
+        console.warn('Contagem zerou no banner para fim de horário. Deslogando...')
         window.location.href = '/login?reason=schedule_time'
-      } else {
-        window.location.href = '/login?reason=inactivity'
       }
     }
   }, [sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
@@ -85,7 +84,7 @@ export function SessionWarningBanner() {
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-[#8B2515] hover:bg-amber-100 font-bold text-xs uppercase shadow-sm transition-all shrink-0 cursor-pointer"
           >
             <MousePointerClick className="h-3.5 w-3.5" />
-            ESTOU AQUI (CONTINUAR)
+            CONTINUAR (ESTOU AQUI)
           </button>
         )}
       </div>
