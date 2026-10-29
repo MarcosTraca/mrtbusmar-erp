@@ -862,8 +862,8 @@ routerAdd('POST', '/backend/v1/mrt/admin-reset-attempts', (e) => {
 
 /**
  * 5. Hook global de interceptação do e-mail de redefinição de senha do PocketBase:
- * Aplica o layout exclusivo da MRT Busmar (paleta de verdes elegantes, tipografia serifada/moderna,
- * logo ou cabeçalho elegante, botão de destaque em caixa alta e rodapé corporativo dinâmico vindo
+ * Aplica o layout exclusivo da MRT Busmar (paleta oficial azul da logo #2070A0, tipografia serifada/moderna,
+ * logo em destaque com moldura limpa, botão de destaque azul em caixa alta e rodapé corporativo dinâmico vindo
  * da coleção company_profile - CNPJ, razão social, endereço, telefone).
  *
  * Funciona tanto para o fluxo nativo "Esqueci minha senha" (requestPasswordReset) quanto para
@@ -983,23 +983,39 @@ onMailerRecordPasswordResetSend((e) => {
     // Assunto sempre em caixa alta
     e.message.subject = ('REDEFINIÇÃO DE SENHA — ' + companyName).toUpperCase()
 
-    // Paleta de cores da marca:
-    // Primária escura / topo: #2E5A27
-    // Primária viva / botão: #5B8C51
-    // Primária escura / hover: #3F6B37
-    // Fundo geral do e-mail: #F4F8F2
-    // Fundo container: #FFFFFF
-    // Borda: #DCE8D6
-    // Texto primário: #22301E
-    // Texto secundário: #5A6954
-    // Fundo caixa de aviso: #EDF4E9
+    // Paleta de cores da marca (AZUL MRT BUSMAR extraído da logo oficial / company_profile):
+    // Primária da logo da empresa: #2070A0 (ou customizada dinamicamente pelo perfil)
+    let brandBlue = '#2070A0'
+    try {
+      const profileColor = toSafeStr(profile?.getString('primary_color')).trim()
+      if (profileColor && /^#[0-9A-Fa-f]{6}$/.test(profileColor)) {
+        brandBlue = profileColor
+      }
+    } catch (_) {}
 
-    // Renderização do cabeçalho: se tiver logoUrl usa a imagem + nome da empresa; senão tipografia elegante
+    // Cores derivadas do azul da logo para manter contraste, sofisticação e legibilidade técnica:
+    const brandBlueDark = '#103E5E' // Tom azul marinho profundo para início do gradiente
+    const brandBlueMid = '#17567E' // Tom médio institucional
+    const brandBluePrimary = brandBlue // #2070A0 - Tom vibrante oficial da logo
+    const brandBlueAccent = '#3D8CBE' // Faixa e detalhe de iluminação
+    const brandBlueLight = '#EFF5FC' // Fundo do card de avisos e destaques
+    const brandBlueBorder = '#BFD9F5' // Borda sutil azulada
+    const brandTextDark = '#0F2537' // Texto escuro de alto contraste
+    const brandTextMuted = '#456075' // Texto secundário legível
+    const emailBg = '#F2F6FA' // Fundo neutro azulado suave
+
+    // Renderização do cabeçalho: se tiver logoUrl usa a imagem com moldura limpa + nome da empresa; senão tipografia elegante
     const headerLogoHtml = logoUrl
       ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
            <tr>
-             <td align="center" style="vertical-align: middle; padding-bottom: 8px;">
-               <img src="${logoUrl}" alt="${companyName.toUpperCase()}" width="160" style="display: block; max-height: 56px; width: auto; border: 0; outline: none; text-decoration: none;" />
+             <td align="center" style="vertical-align: middle; padding-bottom: 12px;">
+               <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #FFFFFF; border-radius: 12px; padding: 6px 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.18);">
+                 <tr>
+                   <td align="center">
+                     <img src="${logoUrl}" alt="${companyName.toUpperCase()}" width="160" style="display: block; max-height: 52px; width: auto; border: 0; outline: none; text-decoration: none;" />
+                   </td>
+                 </tr>
+               </table>
              </td>
            </tr>
            <tr>
@@ -1015,7 +1031,7 @@ onMailerRecordPasswordResetSend((e) => {
              </td>
            </tr>
            <tr>
-             <td align="center" style="color: #DCE8D6; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; padding-top: 6px;">
+             <td align="center" style="color: #BFD9F5; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; padding-top: 6px;">
                SISTEMA ERP DE CORTE E DOBRA
              </td>
            </tr>
@@ -1030,23 +1046,23 @@ onMailerRecordPasswordResetSend((e) => {
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>REDEFINIÇÃO DE SENHA - ${companyName.toUpperCase()}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #F4F8F2; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F4F8F2; min-height: 100vh;">
+<body style="margin: 0; padding: 0; background-color: ${emailBg}; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: ${emailBg}; min-height: 100vh;">
     <tr>
       <td align="center" style="padding: 30px 16px;">
         <!-- CONTAINER PRINCIPAL (MAX-WIDTH 600PX) -->
-        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; border: 1px solid #DCE8D6; box-shadow: 0 8px 30px rgba(91, 140, 81, 0.12);">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; border: 1px solid ${brandBlueBorder}; box-shadow: 0 8px 30px rgba(32, 112, 160, 0.15);">
           
-          <!-- CABEÇALHO VERDE DA MARCA -->
+          <!-- CABEÇALHO AZUL DA MARCA MRT BUSMAR (COR DA LOGO) -->
           <tr>
-            <td style="background: linear-gradient(135deg, #2E5A27 0%, #3F6B37 50%, #5B8C51 100%); background-color: #3F6B37; padding: 36px 32px 30px; text-align: center;">
+            <td style="background: linear-gradient(135deg, ${brandBlueDark} 0%, ${brandBlueMid} 50%, ${brandBluePrimary} 100%); background-color: ${brandBlueMid}; padding: 36px 32px 30px; text-align: center;">
               ${headerLogoHtml}
             </td>
           </tr>
 
-          <!-- FAIXA SUTIL DE IDENTIDADE -->
+          <!-- FAIXA SUTIL DE IDENTIDADE AZUL -->
           <tr>
-            <td height="4" style="background-color: #8FB887; font-size: 0; line-height: 0;">&nbsp;</td>
+            <td height="4" style="background-color: ${brandBlueAccent}; font-size: 0; line-height: 0;">&nbsp;</td>
           </tr>
 
           <!-- CORPO DA MENSAGEM -->
@@ -1054,30 +1070,30 @@ onMailerRecordPasswordResetSend((e) => {
             <td style="padding: 40px 36px 32px; text-align: left;">
               <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
                 <tr>
-                  <td style="color: #22301E; font-family: 'Times New Roman', Georgia, serif; font-size: 22px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 12px; border-bottom: 2px solid #EDF4E9;">
+                  <td style="color: ${brandTextDark}; font-family: 'Times New Roman', Georgia, serif; font-size: 22px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 12px; border-bottom: 2px solid ${brandBlueLight};">
                     SOLICITAÇÃO DE REDEFINIÇÃO DE SENHA
                   </td>
                 </tr>
 
                 <tr>
-                  <td style="padding-top: 22px; color: #3F4D3A; font-size: 14px; line-height: 1.6; font-weight: 600; text-transform: uppercase;">
-                    OLÁ, <strong style="color: #22301E;">${userName}</strong>!
+                  <td style="padding-top: 22px; color: ${brandBlueDark}; font-size: 14px; line-height: 1.6; font-weight: 600; text-transform: uppercase;">
+                    OLÁ, <strong style="color: ${brandTextDark};">${userName}</strong>!
                   </td>
                 </tr>
 
                 <tr>
-                  <td style="padding-top: 12px; color: #5A6954; font-size: 13px; line-height: 1.6; text-transform: uppercase; font-weight: 500;">
+                  <td style="padding-top: 12px; color: ${brandTextMuted}; font-size: 13px; line-height: 1.6; text-transform: uppercase; font-weight: 500;">
                     RECEBEMOS UM PEDIDO PARA REDEFINIR A SENHA DE ACESSO DA SUA CONTA NO SISTEMA ERP ${companyName.toUpperCase()}.
                   </td>
                 </tr>
 
-                <!-- BOTÃO DE AÇÃO EM DESTAQUE -->
+                <!-- BOTÃO DE AÇÃO EM DESTAQUE (AZUL DA LOGO) -->
                 <tr>
                   <td align="center" style="padding: 34px 0 30px;">
                     <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
                       <tr>
-                        <td align="center" bgcolor="#5B8C51" style="border-radius: 14px; background-color: #5B8C51; box-shadow: 0 6px 18px rgba(91, 140, 81, 0.35);">
-                          <a href="${resetUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 16px 36px; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; color: #FFFFFF; text-decoration: none; text-transform: uppercase; letter-spacing: 1px; border-radius: 14px; border: 1px solid #4D7A44;">
+                        <td align="center" bgcolor="${brandBluePrimary}" style="border-radius: 14px; background-color: ${brandBluePrimary}; box-shadow: 0 6px 18px rgba(32, 112, 160, 0.40);">
+                          <a href="${resetUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 16px 36px; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; color: #FFFFFF; text-decoration: none; text-transform: uppercase; letter-spacing: 1px; border-radius: 14px; border: 1px solid ${brandBlueMid};">
                             REDEFINIR MINHA SENHA
                           </a>
                         </td>
@@ -1088,17 +1104,17 @@ onMailerRecordPasswordResetSend((e) => {
 
                 <!-- CARD DE INSTRUÇÕES E SEGURANÇA -->
                 <tr>
-                  <td style="background-color: #EDF4E9; border-left: 4px solid #5B8C51; border-radius: 10px; padding: 16px 18px; margin-top: 10px;">
-                    <p style="margin: 0 0 8px 0; color: #2E5A27; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">
+                  <td style="background-color: ${brandBlueLight}; border-left: 4px solid ${brandBluePrimary}; border-radius: 10px; padding: 16px 18px; margin-top: 10px;">
+                    <p style="margin: 0 0 8px 0; color: ${brandBlueDark}; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">
                       INFORMAÇÕES IMPORTANTES DE SEGURANÇA:
                     </p>
-                    <p style="margin: 0 0 6px 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                    <p style="margin: 0 0 6px 0; color: ${brandTextDark}; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
                       • ESTE LINK É VÁLIDO POR TEMPO LIMITADO PARA GARANTIR A SEGURANÇA DOS SEUS DADOS.
                     </p>
-                    <p style="margin: 0 0 6px 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                    <p style="margin: 0 0 6px 0; color: ${brandTextDark}; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
                       • SE VOCÊ NÃO REALIZOU ESTA SOLICITAÇÃO OU NÃO ERROU SUA SENHA, DESCONSIDERE ESTA MENSAGEM. SUA SENHA ATUAL PERMANECERÁ INALTERADA.
                     </p>
-                    <p style="margin: 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                    <p style="margin: 0; color: ${brandTextDark}; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
                       • NUNCA COMPARTILHE ESTE LINK COM TERCEIROS.
                     </p>
                   </td>
@@ -1106,10 +1122,10 @@ onMailerRecordPasswordResetSend((e) => {
 
                 <!-- LINK DIRETO ALTERNATIVO -->
                 <tr>
-                  <td style="padding-top: 24px; color: #7A8A74; font-size: 11px; line-height: 1.5; text-transform: uppercase;">
+                  <td style="padding-top: 24px; color: ${brandTextMuted}; font-size: 11px; line-height: 1.5; text-transform: uppercase;">
                     CASO O BOTÃO ACIMA NÃO FUNCIONE, COPIE E COLE O LINK ABAIXO EM SEU NAVEGADOR:
                     <br/>
-                    <a href="${resetUrl}" style="color: #5B8C51; word-break: break-all; font-family: monospace; font-size: 10px; text-decoration: underline;">
+                    <a href="${resetUrl}" style="color: ${brandBluePrimary}; word-break: break-all; font-family: monospace; font-size: 10px; text-decoration: underline;">
                       ${resetUrl}
                     </a>
                   </td>
@@ -1120,15 +1136,15 @@ onMailerRecordPasswordResetSend((e) => {
 
           <!-- LINHA DIVISÓRIA -->
           <tr>
-            <td height="1" style="background-color: #E6EFE3; font-size: 0; line-height: 0;">&nbsp;</td>
+            <td height="1" style="background-color: ${brandBlueBorder}; font-size: 0; line-height: 0;">&nbsp;</td>
           </tr>
 
           <!-- RODAPÉ DINÂMICO COM DADOS DE COMPANY_PROFILE -->
           <tr>
-            <td style="background-color: #F8FAF7; padding: 26px 36px 30px; text-align: center;">
+            <td style="background-color: #F8FAFD; padding: 26px 36px 30px; text-align: center;">
               <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
                 <tr>
-                  <td align="center" style="color: #22301E; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 4px;">
+                  <td align="center" style="color: ${brandTextDark}; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 4px;">
                     ${legalName.toUpperCase()}
                   </td>
                 </tr>
@@ -1137,7 +1153,7 @@ onMailerRecordPasswordResetSend((e) => {
                   cnpj
                     ? `
                 <tr>
-                  <td align="center" style="color: #5A6954; font-size: 11px; font-weight: 600; text-transform: uppercase; padding-bottom: 4px;">
+                  <td align="center" style="color: ${brandTextMuted}; font-size: 11px; font-weight: 600; text-transform: uppercase; padding-bottom: 4px;">
                     CNPJ: ${cnpj}
                   </td>
                 </tr>`
@@ -1148,7 +1164,7 @@ onMailerRecordPasswordResetSend((e) => {
                   addressLine
                     ? `
                 <tr>
-                  <td align="center" style="color: #6E7A68; font-size: 10px; text-transform: uppercase; line-height: 1.4; padding-bottom: 4px;">
+                  <td align="center" style="color: ${brandTextMuted}; font-size: 10px; text-transform: uppercase; line-height: 1.4; padding-bottom: 4px;">
                     ${addressLine.toUpperCase()}
                   </td>
                 </tr>`
@@ -1159,7 +1175,7 @@ onMailerRecordPasswordResetSend((e) => {
                   phone || email
                     ? `
                 <tr>
-                  <td align="center" style="color: #6E7A68; font-size: 10px; text-transform: uppercase; padding-top: 2px; padding-bottom: 8px;">
+                  <td align="center" style="color: ${brandTextMuted}; font-size: 10px; text-transform: uppercase; padding-top: 2px; padding-bottom: 8px;">
                     ${phone ? 'TEL / WHATSAPP: ' + phone : ''} ${phone && email ? ' | ' : ''} ${email ? 'E-MAIL: ' + email.toUpperCase() : ''}
                   </td>
                 </tr>`
@@ -1167,7 +1183,7 @@ onMailerRecordPasswordResetSend((e) => {
                 }
 
                 <tr>
-                  <td align="center" style="color: #8C9986; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; padding-top: 10px; border-top: 1px dashed #DCE8D6;">
+                  <td align="center" style="color: #7B90A2; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; padding-top: 10px; border-top: 1px dashed ${brandBlueBorder};">
                     MENSAGEM AUTOMÁTICA ENVIADA PELO SISTEMA ERP ${companyName.toUpperCase()}. FAVOR NÃO RESPONDER DIRETAMENTE A ESTE E-MAIL.
                   </td>
                 </tr>
