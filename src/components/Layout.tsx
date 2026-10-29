@@ -319,7 +319,7 @@ export default function Layout() {
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     {
       key: 'ponto_quiosque',
-      name: 'Ponto da Produção (Quiosque)',
+      name: 'PONTO DA PRODUÇÃO (QUIOSQUE)',
       path: '/ponto',
       icon: Clock,
     },
@@ -1551,13 +1551,11 @@ export default function Layout() {
                 {/* Botão de Atalho para o Terminal de PONTO DA PRODUÇÃO */}
                 <Link
                   to="/ponto"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] transition-all font-bold text-xs uppercase shadow-xs shrink-0"
-                  title="Abrir Terminal de Ponto da Produção (Modo Quiosque / PIN)"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] transition-all font-bold text-xs uppercase shadow-xs shrink-0 cursor-pointer"
+                  title="ABRIR TERMINAL DE PONTO DA PRODUÇÃO (MODO QUIOSQUE / PIN)"
                 >
                   <Clock className="h-4 w-4" />
-                  <span className="hidden sm:inline">PONTO</span>
+                  <span>PONTO</span>
                 </Link>
                 {/* Sino de Notificações */}
                 <NotificationBell />

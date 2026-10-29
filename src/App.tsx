@@ -76,7 +76,7 @@ function AppRoutes() {
 
   // O terminal de Ponto da Produção (/ponto) opera em modo quiosque contínuo:
   // NUNCA bloqueia a tela por inatividade ou bloqueio de usuário logado
-  const isKioskRoute = location.pathname === '/ponto'
+  const isKioskRoute = location.pathname.startsWith('/ponto')
 
   // Checa se o colaborador logado foi bloqueado individualmente
   const isIndividualBlocked = Boolean(user && user.is_blocked)

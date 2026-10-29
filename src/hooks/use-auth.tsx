@@ -347,7 +347,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleInactivityLock = () => {
       if (!isMounted) return
       // Nunca bloqueia se estiver na tela do quiosque /ponto
-      if (typeof window !== 'undefined' && window.location.pathname === '/ponto') {
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
         return
       }
       console.warn('Inatividade expirada: bloqueando a tela do usuário.')
@@ -356,6 +356,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const handleScheduleLogout = () => {
       if (!isMounted) return
+      // O quiosque /ponto opera continuamente sem derrubada por horário
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
+        return
+      }
       console.warn('Sessão encerrada por término do expediente.')
       signOut()
       window.location.href = '/login?reason=schedule_time'
@@ -364,7 +368,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handleInactivityWarn = () => {
       if (!isMounted) return
       // Nunca avisa se estiver no quiosque de ponto da produção
-      if (typeof window !== 'undefined' && window.location.pathname === '/ponto') {
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
         return
       }
       // Se a tela já estiver bloqueada, não precisa avisar
@@ -407,6 +411,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Verificação periódica do horário e dia de acesso (a cada 30 segundos)
     const checkSchedulePeriodically = () => {
       if (!isMounted) return
+
+      // O quiosque /ponto opera continuamente sem bloqueio por horário/dia
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
+        return
+      }
 
       const now = new Date()
       const res = checkCollaboratorSchedule(collaboratorRules, userEmail, now)

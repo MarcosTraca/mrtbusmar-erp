@@ -16,6 +16,11 @@ export function SessionWarningBanner() {
   const { sessionWarning, clearInactivityWarning } = useAuth()
   const [now, setNow] = useState(Date.now())
 
+  // O quiosque /ponto nunca exibe aviso de sessão nem é afetado por inatividade
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
+    return null
+  }
+
   useEffect(() => {
     if (!sessionWarning.active) return
     const timer = setInterval(() => setNow(Date.now()), 1000)

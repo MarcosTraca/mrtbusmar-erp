@@ -36,12 +36,21 @@ export function SessionExpirationAlert() {
   // - Inatividade: o timer do useAuth aciona o bloqueio de tela InactivityLockScreen
   useEffect(() => {
     if (!sessionWarning.active || !sessionWarning.deadlineMs) return
+    // O quiosque /ponto nunca encerra nem redireciona
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
+      return
+    }
     if (sessionWarning.deadlineMs <= now) {
       if (sessionWarning.reason === 'schedule') {
         window.location.href = '/login?reason=schedule_time'
       }
     }
   }, [sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
+
+  // O quiosque /ponto nunca exibe alerta modal de expiração de sessão
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
+    return null
+  }
 
   if (!sessionWarning.active) return null
 
