@@ -61,7 +61,7 @@ export function CollaboratorBlockedScreen({
               )
             }
             return (
-              <div className="h-14 w-14 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border border-[#8FB887]/40">
+              <div className="h-14 w-14 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-md mb-3 border border-[#2070A0]/40">
                 <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
               </div>
             )
@@ -72,7 +72,7 @@ export function CollaboratorBlockedScreen({
               companyProfile?.trade_name?.trim() ||
               'MRT Busmar'}
           </h1>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8FC982] mt-0.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6DB8E8] mt-0.5">
             Corte & Dobra de Chapas Metálicas
           </p>
         </div>
@@ -129,7 +129,7 @@ export function CollaboratorBlockedScreen({
           )}
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#222B20] border border-[#354332] text-xs text-neutral-300 space-y-2">
+        <div className="p-4 rounded-2xl bg-[#131D28] border border-[#1E2E40] text-xs text-neutral-300 space-y-2">
           <p className="font-semibold text-white">O que fazer agora?</p>
           <p className="text-[11px] text-neutral-400 leading-relaxed">
             Caso considere que este bloqueio ocorreu por engano ou se precisar regularizar seu
@@ -138,9 +138,9 @@ export function CollaboratorBlockedScreen({
           </p>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-[#2C3629] flex items-center justify-between">
+        <div className="mt-6 pt-4 border-t border-[#1E2E40] flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-            <Building2 className="h-3.5 w-3.5 text-[#8FC982]" />
+            <Building2 className="h-3.5 w-3.5 text-[#6DB8E8]" />
             <span>MRT Busmar Indústria</span>
           </div>
 

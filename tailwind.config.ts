@@ -83,6 +83,30 @@ export default {
           4: 'hsl(var(--chart-4))',
           5: 'hsl(var(--chart-5))',
         },
+        mrt: {
+          blue: {
+            light: '#F2F7FA',
+            primary: '#2070A0',
+            dark: '#1B2A38',
+            hover: '#1B5E86',
+            border: '#D6E3EE',
+            muted: '#5A6D80',
+            accent: '#6DB8E8',
+          },
+          green: {
+            light: '#F2F7FA',
+            primary: '#2070A0',
+            dark: '#1B2A38',
+            hover: '#1B5E86',
+            border: '#D6E3EE',
+            muted: '#5A6D80',
+            accent: '#6DB8E8',
+          },
+          terracotta: {
+            DEFAULT: '#C76A5A',
+            hover: '#B85949',
+          },
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',

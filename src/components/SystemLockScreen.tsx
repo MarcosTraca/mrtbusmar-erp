@@ -106,13 +106,13 @@ export function SystemLockScreen() {
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#1F251E] via-[#141A13] to-[#0D120D] text-white overflow-y-auto">
+    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#0F1722] via-[#121B26] to-[#0A1017] text-white overflow-y-auto">
       {/* Luz ambiente de alerta âmbar/vermelho sutil no topo */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-lg bg-[#1B221A] border-2 border-[#C76A5A]/50 rounded-3xl p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.6)] relative z-10 my-auto">
+      <div className="w-full max-w-lg bg-[#141E2B] border-2 border-[#C76A5A]/50 rounded-3xl p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.6)] relative z-10 my-auto">
         {/* Identidade Visual da Empresa */}
-        <div className="flex flex-col items-center text-center pb-6 border-b border-[#2C3629]">
+        <div className="flex flex-col items-center text-center pb-6 border-b border-[#203144]">
           {(() => {
             const logoUrl = getCompanyLogoUrl(companyProfile)
             if (logoUrl && !logoFailed) {
@@ -128,7 +128,7 @@ export function SystemLockScreen() {
               )
             }
             return (
-              <div className="h-14 w-14 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border border-[#8FB887]/40">
+              <div className="h-14 w-14 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-md mb-3 border border-[#2070A0]/40">
                 <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
               </div>
             )
@@ -139,7 +139,7 @@ export function SystemLockScreen() {
               companyProfile?.trade_name?.trim() ||
               'MRT Busmar'}
           </h1>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#8FC982] mt-0.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6DB8E8] mt-0.5">
             Corte & Dobra de Chapas Metálicas
           </p>
         </div>
@@ -193,11 +193,11 @@ export function SystemLockScreen() {
         </div>
 
         {/* Formulário de Desbloqueio Exclusivo para Administrador */}
-        <div className="bg-[#222B20] border border-[#354332] rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-[#354332]">
+        <div className="bg-[#182332] border border-[#23354B] rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-[#23354B]">
             <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[#8FC982]" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#8FC982]">
+              <KeyRound className="h-4 w-4 text-[#6DB8E8]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#6DB8E8]">
                 Destravar Acesso (Administrador)
               </span>
             </div>
@@ -227,7 +227,7 @@ export function SystemLockScreen() {
                 placeholder="marcostraca@icloud.com"
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
-                className="h-10 rounded-xl bg-[#171D15] border-[#3C4A38] text-white text-xs placeholder:text-neutral-500 focus-visible:ring-[#5B8C51]"
+                className="h-10 rounded-xl bg-[#0F1722] border-[#25384E] text-white text-xs placeholder:text-neutral-500 focus-visible:ring-[#2070A0]"
               />
             </div>
 
@@ -242,7 +242,7 @@ export function SystemLockScreen() {
                   placeholder="••••••••"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  className="h-10 rounded-xl bg-[#171D15] border-[#3C4A38] text-white pr-10 text-xs placeholder:text-neutral-500 focus-visible:ring-[#5B8C51]"
+                  className="h-10 rounded-xl bg-[#0F1722] border-[#25384E] text-white pr-10 text-xs placeholder:text-neutral-500 focus-visible:ring-[#2070A0]"
                 />
                 <button
                   type="button"
@@ -257,7 +257,7 @@ export function SystemLockScreen() {
             <Button
               type="submit"
               disabled={unlocking}
-              className="w-full h-11 rounded-xl bg-[#5B8C51] hover:bg-[#4D7644] text-white font-semibold text-xs transition-all shadow-[0_4px_16px_rgba(91,140,81,0.3)] flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-semibold text-xs transition-all shadow-[0_4px_16px_rgba(32,112,160,0.3)] flex items-center justify-center gap-2"
             >
               {unlocking ? (
                 <>
@@ -275,9 +275,9 @@ export function SystemLockScreen() {
         </div>
 
         {/* Rodapé da tela de bloqueio com botão de Logout se o usuário estiver com sessão aberta */}
-        <div className="mt-6 pt-4 border-t border-[#2C3629] flex items-center justify-between text-xs text-neutral-400">
+        <div className="mt-6 pt-4 border-t border-[#203144] flex items-center justify-between text-xs text-neutral-400">
           <div className="flex items-center gap-1.5">
-            <Building2 className="h-3.5 w-3.5 text-[#8FC982]" />
+            <Building2 className="h-3.5 w-3.5 text-[#6DB8E8]" />
             <span>MRT Busmar Indústria & Comércio</span>
           </div>
 

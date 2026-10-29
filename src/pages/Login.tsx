@@ -414,15 +414,15 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-4 bg-gradient-to-br from-[#E8F2E4] via-[#F4F8F2] to-[#D6E8CF]">
-      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-[24px] shadow-[0_8px_30px_rgba(91,140,81,0.16)] border border-[#DCE8D6] p-5 sm:p-8 md:p-10 transition-all">
+    <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-4 bg-gradient-to-br from-[#E1EDF5] via-[#F2F7FA] to-[#D3E3F0]">
+      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-[24px] shadow-[0_8px_30px_rgba(32,112,160,0.16)] border border-[#D6E3EE] p-5 sm:p-8 md:p-10 transition-all">
         {/* Logo Minha Empresa com Fallback para Monograma MB */}
         <div className="flex flex-col items-center text-center mb-6">
           {(() => {
             const logoUrl = getCompanyLogoUrl(companyProfile)
             if (logoUrl && !logoFailed) {
               return (
-                <div className="flex items-center justify-center bg-white rounded-2xl p-2.5 shadow-sm border border-[#DCE8D6] mb-3 max-w-[240px] max-h-20">
+                <div className="flex items-center justify-center bg-white rounded-2xl p-2.5 shadow-sm border border-[#D6E3EE] mb-3 max-w-[240px] max-h-20">
                   <img
                     src={logoUrl}
                     alt={companyProfile?.legal_name || 'Logo'}
@@ -433,13 +433,13 @@ export default function Login() {
               )
             }
             return (
-              <div className="h-16 w-16 rounded-full bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-3 border-2 border-[#8FB887]">
+              <div className="h-16 w-16 rounded-full bg-[#2070A0] text-white flex items-center justify-center shadow-md mb-3 border-2 border-[#2070A0]">
                 <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
               </div>
             )
           })()}
-          <div className="h-0.5 w-12 bg-[#8FB887] my-2 rounded-full opacity-60" />
-          <p className="text-sm font-medium text-[#6E7A68]">
+          <div className="h-0.5 w-12 bg-[#2070A0] my-2 rounded-full opacity-60" />
+          <p className="text-sm font-medium text-[#5A6D80]">
             {mode === 'login' ? 'Acesso de Colaboradores & Gestores' : 'Crie sua conta de acesso'}
           </p>
         </div>
@@ -463,11 +463,11 @@ export default function Login() {
           </div>
         ) : (
           /* Mensagem Institucional */
-          <div className="bg-[#F4F8F2] border border-[#DCE8D6] rounded-xl p-3 mb-5 text-center space-y-1">
-            <p className="text-xs text-[#3F6B37] font-medium italic font-serif">
+          <div className="bg-[#F2F7FA] border border-[#D6E3EE] rounded-xl p-3 mb-5 text-center space-y-1">
+            <p className="text-xs text-[#2070A0] font-medium italic font-serif">
               "Precisão e qualidade em cada corte."
             </p>
-            <p className="text-[11px] text-[#556350]">
+            <p className="text-[11px] text-[#5A6D80]">
               Entre com o seu <strong>e-mail corporativo</strong> e a{' '}
               <strong>senha cadastrada</strong> pelo administrador.
             </p>
@@ -496,7 +496,7 @@ export default function Login() {
                 <span>
                   TENTATIVAS: {attemptsState.attempts} DE {MAX_ALLOWED_ATTEMPTS}
                 </span>
-                <span className="text-[#5B8C51] font-bold">
+                <span className="text-[#2070A0] font-bold">
                   RESTAM {attemptsState.remainingAttempts}{' '}
                   {attemptsState.remainingAttempts === 1 ? 'TENTATIVA' : 'TENTATIVAS'}
                 </span>
@@ -506,7 +506,7 @@ export default function Login() {
 
         {/* PAINEL DE BLOQUEIO E RECUPERAÇÃO OBRIGATÓRIA (5ª tentativa ou mais) */}
         {mode === 'login' && attemptsState.isLocked && (
-          <div className="mb-5 rounded-2xl bg-[#FFF5F3] border-2 border-[#F5C2BC] p-4 text-xs text-[#22301E] space-y-3 shadow-xs">
+          <div className="mb-5 rounded-2xl bg-[#FFF5F3] border-2 border-[#F5C2BC] p-4 text-xs text-[#1B2A38] space-y-3 shadow-xs">
             <div className="flex items-start gap-2.5">
               <div className="h-8 w-8 rounded-xl bg-[#FDE8E5] text-[#C76A5A] flex items-center justify-center shrink-0">
                 <ShieldAlert className="h-5 w-5" />
@@ -515,9 +515,9 @@ export default function Login() {
                 <h4 className="font-bold text-sm text-[#C76A5A] uppercase">
                   RECUPERAÇÃO DE SENHA OBRIGATÓRIA
                 </h4>
-                <p className="text-[11px] text-[#6E7A68] mt-0.5 leading-relaxed uppercase">
+                <p className="text-[11px] text-[#5A6D80] mt-0.5 leading-relaxed uppercase">
                   LIMITE DE <strong>5 TENTATIVAS CONSECUTIVAS</strong> ATINGIDO PARA O E-MAIL{' '}
-                  <span className="font-mono font-semibold text-[#22301E]">
+                  <span className="font-mono font-semibold text-[#1B2A38]">
                     {normalizeEmail(email)}
                   </span>
                   . POR SEGURANÇA, SOLICITE A REDEFINIÇÃO DA SUA SENHA POR E-MAIL:
@@ -526,8 +526,8 @@ export default function Login() {
             </div>
 
             {resetEmailSent && (
-              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-2 uppercase font-bold">
-                <Mail className="h-4 w-4 text-emerald-600 shrink-0" />
+              <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-800 flex items-center gap-2 uppercase font-bold">
+                <Mail className="h-4 w-4 text-[#2070A0] shrink-0" />
                 <span>E-MAIL DE REDEFINIÇÃO ENVIADO! VERIFIQUE SUA CAIXA DE ENTRADA E SPAM.</span>
               </div>
             )}
@@ -539,9 +539,9 @@ export default function Login() {
                 variant="outline"
                 disabled={sendingResetEmail}
                 onClick={handleRecoverViaEmail}
-                className="w-full h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-bold uppercase text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center justify-center gap-2 shadow-2xs"
+                className="w-full h-10 rounded-xl border-[#D6E3EE] bg-white text-xs font-bold uppercase text-[#2070A0] hover:bg-[#E5EFF6] flex items-center justify-center gap-2 shadow-2xs"
               >
-                <Mail className="h-4 w-4 text-[#5B8C51]" />
+                <Mail className="h-4 w-4 text-[#2070A0]" />
                 <span>{sendingResetEmail ? 'ENVIANDO...' : 'ENVIAR REDEFINIÇÃO POR E-MAIL'}</span>
               </Button>
 
@@ -549,14 +549,14 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={handleManualResetAttempts}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#6E7A68] hover:text-[#22301E] underline uppercase font-bold"
+                  className="inline-flex items-center gap-1 text-[11px] text-[#5A6D80] hover:text-[#1B2A38] underline uppercase font-bold"
                 >
                   <RotateCcw className="h-3 w-3 shrink-0" />
                   LEMBREI MINHA SENHA, TENTAR DE NOVO
                 </button>
                 <Link
                   to="/forgot-password"
-                  className="text-[11px] font-bold text-[#5B8C51] hover:underline uppercase"
+                  className="text-[11px] font-bold text-[#2070A0] hover:underline uppercase"
                 >
                   PÁGINA DE RECUPERAÇÃO
                 </Link>
@@ -575,7 +575,7 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
+              <Label htmlFor="name" className="text-xs font-semibold text-[#1B2A38]">
                 Nome completo
               </Label>
               <Input
@@ -584,7 +584,7 @@ export default function Login() {
                 placeholder="Ex.: João da Silva"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-11 rounded-xl border-[#DCE8D6] focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+                className="h-11 rounded-xl border-[#D6E3EE] focus-visible:ring-[#2070A0]/40 focus-visible:border-[#2070A0]"
               />
               {errors.name && (
                 <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
@@ -594,7 +594,7 @@ export default function Login() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="email" className="text-xs font-semibold text-[#22301E]">
+              <Label htmlFor="email" className="text-xs font-semibold text-[#1B2A38]">
                 E-mail do Colaborador
               </Label>
               {attemptsState.attempts > 0 && !attemptsState.isLocked && (
@@ -613,7 +613,7 @@ export default function Login() {
               placeholder="colaborador@mrtbusmar.com.br"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 rounded-xl border-[#DCE8D6] normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51]"
+              className="h-11 rounded-xl border-[#D6E3EE] normal-case focus-visible:ring-[#2070A0]/40 focus-visible:border-[#2070A0]"
             />
             {errors.email && (
               <p className="text-[11px] text-[#C76A5A] font-medium">{errors.email}</p>
@@ -622,13 +622,13 @@ export default function Login() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="password" className="text-xs font-semibold text-[#22301E]">
+              <Label htmlFor="password" className="text-xs font-semibold text-[#1B2A38]">
                 Senha
               </Label>
               {mode === 'login' && (
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-bold text-[#5B8C51] hover:text-[#3F6B37] hover:underline uppercase"
+                  className="text-xs font-bold text-[#2070A0] hover:text-[#1B5E86] hover:underline uppercase"
                 >
                   ESQUECI MINHA SENHA
                 </Link>
@@ -646,7 +646,7 @@ export default function Login() {
                 value={password}
                 disabled={attemptsState.isLocked && mode === 'login'}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`h-11 rounded-xl border-[#DCE8D6] pr-10 normal-case focus-visible:ring-[#8FB887] focus-visible:border-[#5B8C51] ${
+                className={`h-11 rounded-xl border-[#D6E3EE] pr-10 normal-case focus-visible:ring-[#2070A0]/40 focus-visible:border-[#2070A0] ${
                   attemptsState.isLocked && mode === 'login'
                     ? 'bg-neutral-100 opacity-60 cursor-not-allowed'
                     : ''
@@ -656,7 +656,7 @@ export default function Login() {
                 type="button"
                 disabled={attemptsState.isLocked && mode === 'login'}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6E7A68] hover:text-[#22301E] disabled:opacity-40"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6D80] hover:text-[#1B2A38] disabled:opacity-40"
                 aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -678,7 +678,7 @@ export default function Login() {
             className={`w-full h-11 rounded-xl font-semibold transition-all mt-2 disabled:opacity-50 ${
               isLocked
                 ? 'bg-red-800 text-white cursor-not-allowed shadow-none'
-                : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.3)]'
+                : 'bg-[#2070A0] hover:bg-[#1B5E86] text-white shadow-[0_4px_14px_rgba(32,112,160,0.3)]'
             }`}
           >
             {loading ? (
@@ -707,9 +707,9 @@ export default function Login() {
         </form>
 
         {/* Alternância Login / Cadastro */}
-        <div className="mt-6 pt-4 border-t border-[#DCE8D6] text-center">
+        <div className="mt-6 pt-4 border-t border-[#D6E3EE] text-center">
           {mode === 'login' ? (
-            <p className="text-xs text-[#6E7A68]">
+            <p className="text-xs text-[#5A6D80]">
               Não possui acesso?{' '}
               <button
                 type="button"
@@ -717,13 +717,13 @@ export default function Login() {
                   setMode('signup')
                   setErrors({})
                 }}
-                className="font-semibold text-[#5B8C51] hover:text-[#3F6B37] hover:underline"
+                className="font-semibold text-[#2070A0] hover:text-[#1B5E86] hover:underline"
               >
                 Cadastre-se
               </button>
             </p>
           ) : (
-            <p className="text-xs text-[#6E7A68]">
+            <p className="text-xs text-[#5A6D80]">
               Já tem uma conta?{' '}
               <button
                 type="button"
@@ -731,7 +731,7 @@ export default function Login() {
                   setMode('login')
                   setErrors({})
                 }}
-                className="font-semibold text-[#5B8C51] hover:text-[#3F6B37] hover:underline"
+                className="font-semibold text-[#2070A0] hover:text-[#1B5E86] hover:underline"
               >
                 Entrar com e-mail
               </button>
@@ -742,17 +742,17 @@ export default function Login() {
           <button
             type="button"
             onClick={fillDemoCredentials}
-            className="mt-4 inline-flex max-w-full items-center justify-center gap-1.5 text-[11px] font-medium text-[#5B8C51] bg-[#EDF4E9] hover:bg-[#DCE8D6] px-3 py-1.5 rounded-full transition-colors text-center break-words"
+            className="mt-4 inline-flex max-w-full items-center justify-center gap-1.5 text-[11px] font-medium text-[#2070A0] bg-[#E5EFF6] hover:bg-[#D6E3EE] px-3 py-1.5 rounded-full transition-colors text-center break-words"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>Usar usuário de demonstração (marcostraca@icloud.com)</span>
           </button>
 
           {/* Atalho para Terminal de PONTO DA PRODUÇÃO (Computador compartilhado) */}
-          <div className="mt-4 pt-3 border-t border-[#EDF4E9]">
+          <div className="mt-4 pt-3 border-t border-[#E5EFF6]">
             <Link
               to="/ponto"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] text-xs font-bold uppercase transition-all shadow-xs"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2070A0] text-white hover:bg-[#1B5E86] text-xs font-bold uppercase transition-all shadow-xs"
             >
               <Clock className="h-4 w-4" />
               <span>TERMINAL DE PONTO DA PRODUÇÃO (PIN)</span>

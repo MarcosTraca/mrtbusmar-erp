@@ -9,100 +9,101 @@
 
 @layer base {
   :root {
-    /* Identidade Orgânica & Natural MRT Busmar */
-    /* Primário: #5B8C51 -> HSL 108 27% 43% */
-    /* Fundo: #F4F8F2 -> HSL 100 24% 96% */
-    /* Texto: #22301E -> HSL 107 23% 15% */
-    /* Muted: #6E7A68 -> HSL 103 8% 44% */
-    /* Border: #DCE8D6 -> HSL 101 27% 88% */
+    /* Identidade Oficial da Logo MRT Busmar (Azul #2070A0) */
+    /* Primário: #2070A0 -> HSL 202 67% 38% */
+    /* Primário Hover: #1B5E86 -> HSL 203 66% 31% */
+    /* Fundo suave das telas: #F2F7FA -> HSL 202 45% 96% */
+    /* Texto principal: #1B2A38 -> HSL 211 35% 16% */
+    /* Muted text: #5A6D80 -> HSL 211 17% 43% */
+    /* Bordas e campos: #D6E3EE -> HSL 208 42% 88% */
 
-    --background: 100 24% 96%;
-    --foreground: 107 23% 15%;
+    --background: 202 45% 96%;
+    --foreground: 211 35% 16%;
 
     --card: 0 0% 100%;
-    --card-foreground: 107 23% 15%;
+    --card-foreground: 211 35% 16%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 107 23% 15%;
+    --popover-foreground: 211 35% 16%;
 
-    --primary: 108 27% 43%;
+    --primary: 202 67% 38%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 101 27% 93%;
-    --secondary-foreground: 107 23% 15%;
+    --secondary: 208 42% 94%;
+    --secondary-foreground: 211 35% 16%;
 
-    --muted: 101 20% 92%;
-    --muted-foreground: 103 8% 44%;
+    --muted: 208 30% 93%;
+    --muted-foreground: 211 17% 43%;
 
-    --accent: 101 27% 92%;
-    --accent-foreground: 108 27% 43%;
+    --accent: 205 50% 93%;
+    --accent-foreground: 202 67% 38%;
 
     --destructive: 8 47% 57%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 101 27% 88%;
-    --input: 101 27% 88%;
-    --ring: 108 27% 43%;
+    --border: 208 42% 88%;
+    --input: 208 42% 88%;
+    --ring: 202 67% 38%;
 
     --radius: 1rem;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 107 23% 15%;
-    --sidebar-primary: 108 27% 43%;
+    --sidebar-foreground: 211 35% 16%;
+    --sidebar-primary: 202 67% 38%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 101 27% 92%;
-    --sidebar-accent-foreground: 108 27% 43%;
-    --sidebar-border: 101 27% 85%;
-    --sidebar-ring: 108 27% 43%;
+    --sidebar-accent: 205 50% 93%;
+    --sidebar-accent-foreground: 202 67% 38%;
+    --sidebar-border: 208 42% 86%;
+    --sidebar-ring: 202 67% 38%;
 
-    --chart-1: 108 27% 43%;
-    --chart-2: 109 25% 62%;
-    --chart-3: 39 67% 55%;
+    --chart-1: 202 67% 38%;
+    --chart-2: 200 55% 58%;
+    --chart-3: 195 65% 42%;
     --chart-4: 8 47% 57%;
-    --chart-5: 107 33% 32%;
+    --chart-5: 215 50% 28%;
 
-    --mrt-primary-hex: #5b8c51;
-    --mrt-primary-hover-hex: #3f6b37;
+    --mrt-primary-hex: #2070a0;
+    --mrt-primary-hover-hex: #1b5e86;
   }
 
   .dark {
-    /* Modo Escuro MRT Busmar (tons escuros de grafite industrial e verde suave) */
-    --background: 120 7% 9%;
-    --foreground: 105 15% 92%;
+    /* Modo Escuro MRT Busmar (grafite industrial escuro com toques de azul da marca) */
+    --background: 212 36% 10%;
+    --foreground: 210 25% 92%;
 
-    --card: 120 7% 12%;
-    --card-foreground: 105 15% 92%;
+    --card: 212 34% 14%;
+    --card-foreground: 210 25% 92%;
 
-    --popover: 120 7% 12%;
-    --popover-foreground: 105 15% 92%;
+    --popover: 212 34% 14%;
+    --popover-foreground: 210 25% 92%;
 
-    --primary: 108 27% 45%;
+    --primary: 202 67% 48%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 120 7% 17%;
-    --secondary-foreground: 105 15% 92%;
+    --secondary: 212 30% 18%;
+    --secondary-foreground: 210 25% 92%;
 
-    --muted: 120 7% 18%;
-    --muted-foreground: 105 8% 65%;
+    --muted: 212 25% 20%;
+    --muted-foreground: 210 15% 65%;
 
-    --accent: 120 7% 17%;
-    --accent-foreground: 105 15% 92%;
+    --accent: 212 32% 19%;
+    --accent-foreground: 202 75% 75%;
 
     --destructive: 8 55% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 120 7% 19%;
-    --input: 120 7% 19%;
-    --ring: 108 27% 45%;
+    --border: 212 28% 22%;
+    --input: 212 28% 22%;
+    --ring: 202 67% 48%;
 
-    --sidebar-background: 120 8% 10%;
-    --sidebar-foreground: 105 15% 92%;
-    --sidebar-primary: 108 27% 45%;
+    --sidebar-background: 212 38% 11%;
+    --sidebar-foreground: 210 25% 92%;
+    --sidebar-primary: 202 67% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 120 7% 16%;
-    --sidebar-accent-foreground: 105 15% 92%;
-    --sidebar-border: 120 7% 17%;
-    --sidebar-ring: 108 27% 45%;
+    --sidebar-accent: 212 32% 18%;
+    --sidebar-accent-foreground: 202 75% 75%;
+    --sidebar-border: 212 28% 20%;
+    --sidebar-ring: 202 67% 48%;
   }
 
   body {
@@ -504,13 +505,134 @@
 /* Suporte à cor de fundo customizada e modelos de layout */
 body,
 #root,
-.bg-\[\#F4F8F2\] {
-  background-color: var(--mrt-custom-bg, #ffffff) !important;
+.bg-\[\#F2F7FA\],
+.bg-\[\#F4F8F2\],
+.bg-\[\#F2F7F0\] {
+  background-color: var(--mrt-custom-bg, #f2f7fa) !important;
 }
 .dark body,
 .dark #root,
+.dark .bg-\[\#111A24\],
 .dark .bg-\[\#121611\] {
-  background-color: var(--mrt-custom-bg, #121611) !important;
+  background-color: var(--mrt-custom-bg, #111a24) !important;
+}
+
+/* ========================================================================= */
+/* ALINHAMENTO GLOBAL À IDENTIDADE DA LOGO MRT BUSMAR (AZUL #2070A0)         */
+/* Garante que qualquer resíduo histórico dos verdes seja mapeado para azul  */
+/* ========================================================================= */
+
+/* Mapeamento de Fundo Principal e Botões */
+.bg-\[\#5B8C51\],
+.bg-\[\#5b8c51\],
+.bg-\[\#2D5A27\],
+.bg-\[\#2d5a27\] {
+  background-color: var(--mrt-theme-primary, #2070a0) !important;
+}
+
+.hover\:bg-\[\#3F6B37\]:hover,
+.hover\:bg-\[\#3f6b37\]:hover,
+.hover\:bg-\[\#4D7644\]:hover,
+.hover\:bg-\[\#22441D\]:hover,
+.hover\:bg-\[\#1E3B1A\]:hover {
+  background-color: var(--mrt-theme-primary-hover, #1b5e86) !important;
+}
+
+.active\:bg-\[\#3F6B37\]:active,
+.active\:bg-\[\#2D5A27\]:active {
+  background-color: #164867 !important;
+}
+
+/* Mapeamento de Textos */
+.text-\[\#5B8C51\],
+.text-\[\#5b8c51\],
+.text-\[\#3F6B37\],
+.text-\[\#3f6b37\],
+.text-\[\#2D5A27\],
+.text-\[\#2d5a27\] {
+  color: var(--mrt-theme-primary, #2070a0) !important;
+}
+
+.hover\:text-\[\#3F6B37\]:hover,
+.hover\:text-\[\#5B8C51\]:hover {
+  color: var(--mrt-theme-primary-hover, #1b5e86) !important;
+}
+
+.text-\[\#22301E\],
+.text-\[\#22301e\] {
+  color: #1b2a38 !important;
+}
+
+.text-\[\#6E7A68\],
+.text-\[\#6e7a68\] {
+  color: #5a6d80 !important;
+}
+
+.text-\[\#8FC982\],
+.text-\[\#8FB887\],
+.text-\[\#8fc982\],
+.text-\[\#8fb887\] {
+  color: #6db8e8 !important;
+}
+
+/* Mapeamento de Bordas e Anéis */
+.border-\[\#5B8C51\],
+.border-\[\#5b8c51\],
+.border-\[\#8FB887\],
+.border-\[\#8fb887\],
+.border-\[\#2D5A27\] {
+  border-color: var(--mrt-theme-primary, #2070a0) !important;
+}
+
+.hover\:border-\[\#5B8C51\]:hover,
+.hover\:border-\[\#8FB887\]:hover,
+.hover\:border-\[\#2D5A27\]:hover {
+  border-color: var(--mrt-theme-primary-hover, #1b5e86) !important;
+}
+
+.border-\[\#DCE8D6\],
+.border-\[\#dce8d6\],
+.border-\[\#EDF4E9\],
+.border-\[\#edf4e9\],
+.border-\[\#BCD4B4\] {
+  border-color: #d6e3ee !important;
+}
+
+.dark .border-\[\#2C3629\],
+.dark .border-\[\#354332\],
+.dark .border-\[\#283526\] {
+  border-color: #203144 !important;
+}
+
+.focus-visible\:ring-\[\#5B8C51\]:focus-visible,
+.focus-visible\:ring-\[\#8FB887\]:focus-visible {
+  --tw-ring-color: #2070a0 !important;
+}
+
+/* Mapeamento de Fundos Suaves e Pastas */
+.bg-\[\#EDF4E9\],
+.bg-\[\#edf4e9\],
+.bg-\[\#F0F5EE\],
+.bg-\[\#F7FAF5\],
+.bg-\[\#F9FCF8\] {
+  background-color: #e5eff6 !important;
+}
+
+.hover\:bg-\[\#EDF4E9\]:hover,
+.hover\:bg-\[\#DCE8D6\]:hover,
+.hover\:bg-\[\#dce8d6\]:hover {
+  background-color: #d6e3ee !important;
+}
+
+.bg-\[\#DCE8D6\],
+.bg-\[\#dce8d6\] {
+  background-color: #d6e3ee !important;
+}
+
+/* Ícones e Preenchimentos */
+.fill-\[\#5B8C51\],
+.fill-\[\#5b8c51\] {
+  fill: #2070a0 !important;
 }
 
 /* ==========================================================================

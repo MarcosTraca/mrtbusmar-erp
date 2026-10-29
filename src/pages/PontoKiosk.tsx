@@ -275,11 +275,11 @@ export function PontoKiosk() {
   }, [nowClock])
 
   return (
-    <div className="min-h-screen bg-[#F0F4EC] text-[#22301E] flex flex-col justify-between selection:bg-[#2D5A27] selection:text-white">
+    <div className="min-h-screen bg-[#F2F7FA] text-[#1B2A38] flex flex-col justify-between selection:bg-[#2070A0] selection:text-white">
       {/* ========================================================================= */}
       {/* TOPO: LOGO DA EMPRESA, RELÓGIO OFICIAL E SELETOR DE UNIDADE DO COMPUTADOR  */}
       {/* ========================================================================= */}
-      <header className="bg-white border-b border-[#DCE8D6] shadow-xs px-4 sm:px-8 py-3.5 sticky top-0 z-30">
+      <header className="bg-white border-b border-[#D6E3EE] shadow-xs px-4 sm:px-8 py-3.5 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           {/* Logo da MRT Busmar ou Fallback Tipográfico */}
           <div className="flex items-center gap-3">
@@ -292,39 +292,39 @@ export function PontoKiosk() {
               />
             ) : (
               <div className="flex items-center gap-2">
-                <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-[#2D5A27] text-white flex items-center justify-center font-serif italic font-bold text-lg sm:text-xl shadow-xs">
+                <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-lg sm:text-xl shadow-xs">
                   MRT
                 </div>
                 <div>
-                  <h1 className="font-serif italic font-extrabold text-base sm:text-xl tracking-tight text-[#22301E] uppercase leading-tight">
+                  <h1 className="font-serif italic font-extrabold text-base sm:text-xl tracking-tight text-[#1B2A38] uppercase leading-tight">
                     MRT BUSMAR
                   </h1>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-[#5B8C51] uppercase tracking-wider block">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-[#2070A0] uppercase tracking-wider block">
                     PONTO DA PRODUÇÃO
                   </span>
                 </div>
               </div>
             )}
 
-            <div className="hidden md:block h-8 w-px bg-[#DCE8D6] ml-2" />
+            <div className="hidden md:block h-8 w-px bg-[#D6E3EE] ml-2" />
             <div className="hidden md:block">
-              <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+              <span className="text-[10px] font-bold text-[#5A6D80] uppercase block">
                 COMPUTADOR COMPARTILHADO DA FÁBRICA
               </span>
-              <span className="text-xs font-semibold text-[#2D5A27] uppercase">
+              <span className="text-xs font-semibold text-[#2070A0] uppercase">
                 MARCAÇÃO RÁPIDA POR PIN PESSOAL
               </span>
             </div>
           </div>
 
           {/* Relógio em Tempo Real e Data */}
-          <div className="flex items-center gap-3 bg-[#F7FAF5] px-4 py-2 rounded-2xl border border-[#DCE8D6]">
-            <Clock className="h-6 w-6 text-[#2D5A27] animate-pulse" />
+          <div className="flex items-center gap-3 bg-[#F2F7FA] px-4 py-2 rounded-2xl border border-[#D6E3EE]">
+            <Clock className="h-6 w-6 text-[#2070A0] animate-pulse" />
             <div>
-              <div className="font-mono text-xl sm:text-2xl font-black text-[#22301E] tracking-tight leading-none">
+              <div className="font-mono text-xl sm:text-2xl font-black text-[#1B2A38] tracking-tight leading-none">
                 {formattedTime}
               </div>
-              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#6E7A68] uppercase leading-tight mt-0.5">
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#5A6D80] uppercase leading-tight mt-0.5">
                 {formattedDate}
               </div>
             </div>
@@ -332,17 +332,17 @@ export function PontoKiosk() {
 
           {/* Seletor da Unidade do Computador (MATRIZ / FILIAL) */}
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-[#6E7A68] uppercase hidden sm:inline">
+            <span className="text-[11px] font-bold text-[#5A6D80] uppercase hidden sm:inline">
               UNIDADE:
             </span>
-            <div className="inline-flex rounded-2xl p-1 bg-[#EDF4E9] border border-[#BCD4B4]">
+            <div className="inline-flex rounded-2xl p-1 bg-[#E5EFF6] border border-[#C2D7E8]">
               <button
                 type="button"
                 onClick={() => handleSelectUnidade('MATRIZ')}
                 className={`px-3 sm:px-4 py-1.5 rounded-xl font-bold text-xs uppercase transition-all flex items-center gap-1.5 ${
                   unidade === 'MATRIZ'
-                    ? 'bg-[#2D5A27] text-white shadow-xs'
-                    : 'text-[#3F6B37] hover:text-[#22301E]'
+                    ? 'bg-[#2070A0] text-white shadow-xs'
+                    : 'text-[#1B5E86] hover:text-[#1B2A38]'
                 }`}
               >
                 <Building2 className="h-3.5 w-3.5" />
@@ -354,7 +354,7 @@ export function PontoKiosk() {
                 className={`px-3 sm:px-4 py-1.5 rounded-xl font-bold text-xs uppercase transition-all flex items-center gap-1.5 ${
                   unidade === 'FILIAL'
                     ? 'bg-[#B45309] text-white shadow-xs'
-                    : 'text-[#B45309] hover:text-[#22301E]'
+                    : 'text-[#B45309] hover:text-[#1B2A38]'
                 }`}
               >
                 <Building2 className="h-3.5 w-3.5" />
@@ -368,7 +368,7 @@ export function PontoKiosk() {
               size="icon"
               onClick={() => loadKioskData(true)}
               disabled={refreshing}
-              className="h-10 w-10 rounded-2xl border-[#DCE8D6] bg-white text-[#2D5A27] hover:bg-[#EDF4E9] shadow-2xs"
+              className="h-10 w-10 rounded-2xl border-[#D6E3EE] bg-white text-[#2070A0] hover:bg-[#E5EFF6] shadow-2xs"
               title="ATUALIZAR DADOS"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -417,16 +417,16 @@ export function PontoKiosk() {
         )}
 
         {/* Cabeçalho da Seção */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#DCE8D6]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#D6E3EE]">
           <div>
-            <h2 className="font-serif italic font-black text-lg sm:text-2xl text-[#22301E] uppercase">
+            <h2 className="font-serif italic font-black text-lg sm:text-2xl text-[#1B2A38] uppercase">
               SELECIONE SEU NOME PARA MARCAR O PONTO
             </h2>
-            <p className="text-xs text-[#6E7A68] uppercase font-semibold">
+            <p className="text-xs text-[#5A6D80] uppercase font-semibold">
               UNIDADE ATUAL: {unidade} • TOQUE OU CLIQUE NO SEU NOME E DIGITE SEU PIN PESSOAL
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full bg-white text-[#2D5A27] font-bold text-xs uppercase border border-[#DCE8D6] shadow-2xs">
+          <span className="px-3 py-1 rounded-full bg-white text-[#2070A0] font-bold text-xs uppercase border border-[#D6E3EE] shadow-2xs">
             {colaboradores.length} COLABORADOR(ES) NA PRODUÇÃO
           </span>
         </div>
@@ -434,18 +434,18 @@ export function PontoKiosk() {
         {/* Grade de Colaboradores (Cards Grandes para Toque Fácil) */}
         {loading ? (
           <div className="py-24 text-center">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#2D5A27] border-t-transparent mx-auto mb-3" />
-            <p className="text-xs font-bold text-[#6E7A68] uppercase">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#2070A0] border-t-transparent mx-auto mb-3" />
+            <p className="text-xs font-bold text-[#5A6D80] uppercase">
               CARREGANDO COLABORADORES DA PRODUÇÃO...
             </p>
           </div>
         ) : colaboradores.length === 0 ? (
-          <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6] shadow-xs max-w-xl mx-auto space-y-3">
-            <Shield className="h-12 w-12 text-[#8FB887] mx-auto" />
-            <h3 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
+          <div className="bg-white rounded-3xl p-12 text-center border border-[#D6E3EE] shadow-xs max-w-xl mx-auto space-y-3">
+            <Shield className="h-12 w-12 text-[#2070A0] mx-auto" />
+            <h3 className="font-serif italic font-bold text-lg uppercase text-[#1B2A38]">
               NENHUM COLABORADOR DA PRODUÇÃO LOCALIZADO NA {unidade}
             </h3>
-            <p className="text-xs text-[#6E7A68] uppercase">
+            <p className="text-xs text-[#5A6D80] uppercase">
               CADASTRE OU CONFIGURE OS COLABORADORES COM UNIDADE {unidade} EM &quot;CREDENCIAIS DE
               COLABORADORES&quot; NO SISTEMA ADMINISTRATIVO.
             </p>
@@ -461,19 +461,19 @@ export function PontoKiosk() {
 
               // Próxima ação esperada
               let nextActionLabel = 'MARCAR ENTRADA'
-              let nextActionColor = 'bg-emerald-600 text-white'
+              let nextActionColor = 'bg-sky-600 text-white'
               if (!hasE1) {
                 nextActionLabel = '1ª BATIDA — ENTRADA'
-                nextActionColor = 'bg-emerald-600 text-white'
+                nextActionColor = 'bg-sky-600 text-white'
               } else if (!hasS1) {
                 nextActionLabel = '2ª BATIDA — SAÍDA ALMOÇO'
                 nextActionColor = 'bg-amber-600 text-white'
               } else if (!hasE2) {
                 nextActionLabel = '3ª BATIDA — VOLTA ALMOÇO'
-                nextActionColor = 'bg-blue-600 text-white'
+                nextActionColor = 'bg-[#2070A0] text-white'
               } else if (!hasS2) {
                 nextActionLabel = '4ª BATIDA — SAÍDA FINAL'
-                nextActionColor = 'bg-purple-700 text-white'
+                nextActionColor = 'bg-[#1B5E86] text-white'
               } else {
                 nextActionLabel = 'JORNADA CONCLUÍDA'
                 nextActionColor = 'bg-gray-400 text-white'
@@ -483,23 +483,23 @@ export function PontoKiosk() {
                 <div
                   key={collab.id}
                   onClick={() => handleOpenPin(collab)}
-                  className="bg-white rounded-3xl p-5 border-2 border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_26px_rgba(91,140,81,0.14)] hover:border-[#2D5A27] transition-all cursor-pointer flex flex-col justify-between active:scale-[0.99] select-none"
+                  className="bg-white rounded-3xl p-5 border-2 border-[#D6E3EE] shadow-[0_4px_16px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_26px_rgba(32,112,160,0.14)] hover:border-[#2070A0] transition-all cursor-pointer flex flex-col justify-between active:scale-[0.99] select-none"
                 >
                   <div className="space-y-3">
                     {/* Cabeçalho do Card */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="h-12 w-12 rounded-2xl bg-[#EDF4E9] text-[#2D5A27] flex items-center justify-center font-serif italic font-black text-xl border border-[#BCD4B4] shrink-0">
+                        <div className="h-12 w-12 rounded-2xl bg-[#E5EFF6] text-[#2070A0] flex items-center justify-center font-serif italic font-black text-xl border border-[#C2D7E8] shrink-0">
                           {collab.name.charAt(0)}
                         </div>
                         <div className="min-w-0 flex-1">
                           <h3
-                            className="font-black text-base sm:text-lg text-[#22301E] uppercase break-words leading-tight"
+                            className="font-black text-base sm:text-lg text-[#1B2A38] uppercase break-words leading-tight"
                             title={collab.name}
                           >
                             {collab.name}
                           </h3>
-                          <span className="text-[11px] font-bold text-[#6E7A68] uppercase block truncate">
+                          <span className="text-[11px] font-bold text-[#5A6D80] uppercase block truncate">
                             {collab.role || collab.department || 'PRODUÇÃO'}
                           </span>
                         </div>
@@ -508,7 +508,7 @@ export function PontoKiosk() {
                       <span
                         className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-lg shrink-0 ${
                           collab.unidade === 'MATRIZ'
-                            ? 'bg-[#2D5A27] text-white'
+                            ? 'bg-[#2070A0] text-white'
                             : 'bg-[#B45309] text-white'
                         }`}
                       >
@@ -517,10 +517,10 @@ export function PontoKiosk() {
                     </div>
 
                     {/* Resumo dos Horários Batidos Hoje */}
-                    <div className="p-2.5 rounded-2xl bg-[#F7FAF5] border border-[#EDF4E9] space-y-1.5">
-                      <div className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center justify-between">
+                    <div className="p-2.5 rounded-2xl bg-[#F2F7FA] border border-[#E5EFF6] space-y-1.5">
+                      <div className="text-[10px] font-bold text-[#5A6D80] uppercase flex items-center justify-between">
                         <span>REGISTROS DE HOJE:</span>
-                        <span className="font-mono text-[#2D5A27]">
+                        <span className="font-mono text-[#2070A0]">
                           {collab.allowed_start && collab.allowed_end
                             ? `${collab.allowed_start} ÀS ${collab.allowed_end}`
                             : 'HORÁRIO GERAL'}
@@ -528,35 +528,35 @@ export function PontoKiosk() {
                       </div>
 
                       <div className="grid grid-cols-4 gap-1.5 text-center">
-                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                        <div className="p-1 rounded-xl bg-white border border-[#D6E3EE]">
                           <span className="text-[9px] font-bold text-gray-400 block uppercase">
                             ENTR
                           </span>
-                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                          <span className="font-mono text-xs font-bold text-[#1B2A38]">
                             {today?.entry_1 || '—'}
                           </span>
                         </div>
-                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                        <div className="p-1 rounded-xl bg-white border border-[#D6E3EE]">
                           <span className="text-[9px] font-bold text-gray-400 block uppercase">
                             ALM
                           </span>
-                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                          <span className="font-mono text-xs font-bold text-[#1B2A38]">
                             {today?.exit_1 || '—'}
                           </span>
                         </div>
-                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                        <div className="p-1 rounded-xl bg-white border border-[#D6E3EE]">
                           <span className="text-[9px] font-bold text-gray-400 block uppercase">
                             VOLT
                           </span>
-                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                          <span className="font-mono text-xs font-bold text-[#1B2A38]">
                             {today?.entry_2 || '—'}
                           </span>
                         </div>
-                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                        <div className="p-1 rounded-xl bg-white border border-[#D6E3EE]">
                           <span className="text-[9px] font-bold text-gray-400 block uppercase">
                             SAÍD
                           </span>
-                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                          <span className="font-mono text-xs font-bold text-[#1B2A38]">
                             {today?.exit_2 || '—'}
                           </span>
                         </div>
@@ -565,7 +565,7 @@ export function PontoKiosk() {
                   </div>
 
                   {/* Próxima Ação */}
-                  <div className="mt-4 pt-3 border-t border-[#EDF4E9] flex items-center justify-between">
+                  <div className="mt-4 pt-3 border-t border-[#E5EFF6] flex items-center justify-between">
                     <span
                       className={`px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5 ${nextActionColor}`}
                     >
@@ -583,7 +583,7 @@ export function PontoKiosk() {
                       <span>{nextActionLabel}</span>
                     </span>
 
-                    <span className="text-xs font-black text-[#2D5A27] uppercase flex items-center gap-0.5">
+                    <span className="text-xs font-black text-[#2070A0] uppercase flex items-center gap-0.5">
                       <span>TOCAR</span>
                       <ChevronRight className="h-4 w-4" />
                     </span>
@@ -598,10 +598,10 @@ export function PontoKiosk() {
       {/* ========================================================================= */}
       {/* RODAPÉ: LINKS E INFORMAÇÕES DE QUIOSQUE                                   */}
       {/* ========================================================================= */}
-      <footer className="bg-white border-t border-[#DCE8D6] py-3.5 px-4 sm:px-8 text-xs text-[#6E7A68]">
+      <footer className="bg-white border-t border-[#D6E3EE] py-3.5 px-4 sm:px-8 text-xs text-[#5A6D80]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-[#22301E] uppercase">SISTEMA MRT BUSMAR:</span>
+            <span className="font-bold text-[#1B2A38] uppercase">SISTEMA MRT BUSMAR:</span>
             <span className="uppercase">
               ESTE TERMINAL OPERA EM MODO QUIOSQUE E NUNCA BLOQUEIA POR INATIVIDADE.
             </span>
@@ -610,7 +610,7 @@ export function PontoKiosk() {
           <div className="flex items-center gap-3">
             <Link
               to="/painel"
-              className="inline-flex items-center gap-1 text-[#2D5A27] hover:text-[#1F3D1A] font-bold uppercase"
+              className="inline-flex items-center gap-1 text-[#2070A0] hover:text-[#1B5E86] font-bold uppercase"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>ACESSAR SISTEMA ADMINISTRATIVO</span>
@@ -626,12 +626,12 @@ export function PontoKiosk() {
         open={Boolean(selectedCollab)}
         onOpenChange={(open) => !open && setSelectedCollab(null)}
       >
-        <DialogContent className="rounded-3xl border-2 border-[#2D5A27] w-[95vw] sm:max-w-md p-5 sm:p-6 bg-white shadow-2xl">
-          <DialogHeader className="text-center pb-2 border-b border-[#EDF4E9]">
-            <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-black">
+        <DialogContent className="rounded-3xl border-2 border-[#2070A0] w-[95vw] sm:max-w-md p-5 sm:p-6 bg-white shadow-2xl">
+          <DialogHeader className="text-center pb-2 border-b border-[#E5EFF6]">
+            <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#1B2A38] uppercase font-black">
               MARCAÇÃO DE PONTO
             </DialogTitle>
-            <DialogDescription className="text-xs uppercase font-bold text-[#2D5A27]">
+            <DialogDescription className="text-xs uppercase font-bold text-[#2070A0]">
               {selectedCollab?.name} • UNIDADE: {selectedCollab?.unidade}
             </DialogDescription>
           </DialogHeader>
@@ -639,17 +639,17 @@ export function PontoKiosk() {
           <div className="space-y-4 py-2">
             {/* Display do PIN */}
             <div className="text-center space-y-1.5">
-              <span className="text-[11px] font-bold text-[#6E7A68] uppercase">
+              <span className="text-[11px] font-bold text-[#5A6D80] uppercase">
                 DIGITE SEU PIN PESSOAL (4 A 6 DÍGITOS):
               </span>
-              <div className="h-14 rounded-2xl bg-[#F7FAF5] border-2 border-[#BCD4B4] flex items-center justify-center gap-2 px-4 shadow-inner">
+              <div className="h-14 rounded-2xl bg-[#F2F7FA] border-2 border-[#C2D7E8] flex items-center justify-center gap-2 px-4 shadow-inner">
                 {Array.from({ length: Math.max(4, pinDigits.length) }).map((_, idx) => {
                   const hasDigit = idx < pinDigits.length
                   return (
                     <div
                       key={idx}
                       className={`h-4 w-4 rounded-full transition-all ${
-                        hasDigit ? 'bg-[#2D5A27] scale-110' : 'bg-gray-300'
+                        hasDigit ? 'bg-[#2070A0] scale-110' : 'bg-gray-300'
                       }`}
                     />
                   )
@@ -664,7 +664,7 @@ export function PontoKiosk() {
                   key={digit}
                   type="button"
                   onClick={() => handleKeyPress(digit)}
-                  className="h-14 rounded-2xl bg-[#EDF4E9] hover:bg-[#DCE8D6] active:bg-[#BCD4B4] text-[#22301E] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#BCD4B4]"
+                  className="h-14 rounded-2xl bg-[#E5EFF6] hover:bg-[#D6E3EE] active:bg-[#C2D7E8] text-[#1B2A38] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#C2D7E8]"
                 >
                   {digit}
                 </button>
@@ -682,7 +682,7 @@ export function PontoKiosk() {
               <button
                 type="button"
                 onClick={() => handleKeyPress('0')}
-                className="h-14 rounded-2xl bg-[#EDF4E9] hover:bg-[#DCE8D6] active:bg-[#BCD4B4] text-[#22301E] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#BCD4B4]"
+                className="h-14 rounded-2xl bg-[#E5EFF6] hover:bg-[#D6E3EE] active:bg-[#C2D7E8] text-[#1B2A38] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#C2D7E8]"
               >
                 0
               </button>
@@ -712,7 +712,7 @@ export function PontoKiosk() {
                 type="button"
                 disabled={submittingPin || pinDigits.length < 4}
                 onClick={handleConfirmPin}
-                className="h-12 flex-1 rounded-2xl bg-[#2D5A27] hover:bg-[#22441D] text-white text-xs font-black uppercase shadow-md flex items-center justify-center gap-2"
+                className="h-12 flex-1 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-black uppercase shadow-md flex items-center justify-center gap-2"
               >
                 {submittingPin ? (
                   <span>CONFIRMANDO...</span>

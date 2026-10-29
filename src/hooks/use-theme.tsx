@@ -27,8 +27,8 @@ export interface ThemeContextType {
   isExtractingLogoColor: boolean
 }
 
-export const DEFAULT_PRIMARY_COLOR = '#5B8C51'
-export const DEFAULT_BG_COLOR = '#FFFFFF'
+export const DEFAULT_PRIMARY_COLOR = '#2070A0'
+export const DEFAULT_BG_COLOR = '#F2F7FA'
 export const DEFAULT_LAYOUT_STYLE = 'sidebar-default'
 const LOCAL_STORAGE_THEME_KEY = 'mrt_busmar_theme_mode'
 const LOCAL_STORAGE_COLOR_KEY = 'mrt_busmar_primary_color'
@@ -48,10 +48,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   })
 
   const [primaryColor, setPrimaryColorState] = useState<string>(() => {
-    return localStorage.getItem(LOCAL_STORAGE_COLOR_KEY) || DEFAULT_PRIMARY_COLOR
+    const saved = localStorage.getItem(LOCAL_STORAGE_COLOR_KEY)
+    // Se o usuário tinha o verde antigo em cache, migra automaticamente para o azul da logo
+    if (!saved || saved.toUpperCase() === '#5B8C51' || saved.toUpperCase() === '#3F6B37') {
+      return DEFAULT_PRIMARY_COLOR
+    }
+    return saved
   })
   const [bgColor, setBgColorState] = useState<string>(() => {
-    return localStorage.getItem(LOCAL_STORAGE_BG_KEY) || DEFAULT_BG_COLOR
+    const saved = localStorage.getItem(LOCAL_STORAGE_BG_KEY)
+    if (saved && (saved.toUpperCase() === '#F4F8F2' || saved.toUpperCase() === '#F2F7F0')) {
+      return DEFAULT_BG_COLOR
+    }
+    return saved || DEFAULT_BG_COLOR
   })
   const [layoutStyle, setLayoutStyleState] = useState<string>(() => {
     return localStorage.getItem(LOCAL_STORAGE_LAYOUT_KEY) || DEFAULT_LAYOUT_STYLE
@@ -148,7 +157,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // - Fallback final: verde padrão MRT Busmar
+      // - Fallback final: azul padrão MRT Busmar da logo
       setPrimaryColorState(DEFAULT_PRIMARY_COLOR)
       setColorSource('default')
       applyThemePrimaryColor(DEFAULT_PRIMARY_COLOR)

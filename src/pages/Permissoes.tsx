@@ -242,11 +242,11 @@ export function Permissoes() {
         <h2 className="text-xl font-serif italic font-bold text-red-700 uppercase">
           ACESSO RESTRITO AO ADMINISTRADOR
         </h2>
-        <p className="text-xs text-[#22301E] uppercase font-semibold">
+        <p className="text-xs text-[#1B2A38] uppercase font-semibold">
           ESTA TELA DE GERENCIAMENTO DA MATRIZ DE PERMISSÕES É EXCLUSIVA PARA O ADMINISTRADOR DO
           SISTEMA.
         </p>
-        <p className="text-[11px] text-[#6E7A68] uppercase">
+        <p className="text-[11px] text-[#5A6D80] uppercase">
           CONTATE A ADMINISTRAÇÃO MRT BUSMAR CASO PRECISE DE ALTERAÇÕES EM SEU PERFIL DE ACESSO.
         </p>
       </div>
@@ -256,26 +256,26 @@ export function Permissoes() {
   return (
     <div className="space-y-6 pb-16">
       {/* Cabeçalho */}
-      <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#E2E8F0] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#D6E3EE] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-[#2D5A27]/10 text-[#2D5A27]">
+            <span className="p-2 rounded-xl bg-[#2070A0]/10 text-[#2070A0]">
               <ShieldCheck className="h-6 w-6" />
             </span>
-            <h1 className="text-2xl font-serif italic font-bold text-[#22301E] uppercase">
+            <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
               MATRIZ DE PERMISSÕES POR CARGO
             </h1>
           </div>
-          <p className="text-xs text-[#6E7A68] uppercase">
+          <p className="text-xs text-[#5A6D80] uppercase">
             CONTROLE EXCLUSIVO DO ADMINISTRADOR: DEFINA O QUE CADA CARGO PODE VER OU NÃO PODE VER NO
             SISTEMA.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-[#F4F6F0] p-1.5 rounded-2xl border border-[#E2E8F0]">
+        <div className="flex items-center gap-2 bg-[#F2F7FA] p-1.5 rounded-2xl border border-[#D6E3EE]">
           <Badge
             variant="outline"
-            className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[11px] font-bold uppercase py-1 px-3"
+            className="bg-sky-50 text-sky-800 border-sky-200 text-[11px] font-bold uppercase py-1 px-3"
           >
             ADMINISTRADOR: ACESSO TOTAL IRRESTRITO
           </Badge>
@@ -298,15 +298,15 @@ export function Permissoes() {
       </div>
 
       {/* Seleção de Cargo */}
-      <Card className="rounded-3xl border-[#E2E8F0] shadow-sm overflow-hidden">
-        <CardHeader className="bg-[#FAFBF9] border-b border-[#E2E8F0] py-4">
+      <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden">
+        <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-sm font-bold text-[#22301E] uppercase flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-[#2D5A27]" />
+              <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+                <Briefcase className="h-4 w-4 text-[#2070A0]" />
                 <span>SELECIONE O CARGO PARA GERENCIAR</span>
               </CardTitle>
-              <CardDescription className="text-[11px] text-[#6E7A68] uppercase">
+              <CardDescription className="text-[11px] text-[#5A6D80] uppercase">
                 A MATRIZ ABAIXO CONFIGURA OS ACESSOS DO CARGO SELECIONADO.
               </CardDescription>
             </div>
@@ -317,7 +317,7 @@ export function Permissoes() {
                 size="sm"
                 onClick={handleResetToDefault}
                 disabled={Boolean(savingKey) || loading}
-                className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#CBD5E1] text-[#22301E] hover:bg-white"
+                className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#D6E3EE] text-[#1B2A38] hover:bg-white"
               >
                 <RotateCcw className="h-3.5 w-3.5 mr-1" />
                 <span>RESTAURAR PADRÃO DO CARGO</span>
@@ -341,8 +341,8 @@ export function Permissoes() {
                   onClick={() => setSelectedRole(role)}
                   className={`p-4 rounded-2xl border text-left transition-all ${
                     isSelected
-                      ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-md ring-2 ring-[#2D5A27]/20'
-                      : 'bg-[#FAFBF9] text-[#22301E] border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-white'
+                      ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md ring-2 ring-[#2070A0]/20'
+                      : 'bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] hover:border-[#2070A0] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
@@ -360,7 +360,7 @@ export function Permissoes() {
                   </div>
                   <p
                     className={`text-[11px] uppercase ${
-                      isSelected ? 'text-white/80' : 'text-[#6E7A68]'
+                      isSelected ? 'text-white/80' : 'text-[#5A6D80]'
                     }`}
                   >
                     {role === 'PRODUÇÃO' && 'OPERACIONAL MATRIZ E FILIAL'}
@@ -396,8 +396,8 @@ export function Permissoes() {
                     onClick={() => setCategoryFilter(cat)}
                     className={`h-8 rounded-xl text-[10px] font-bold uppercase ${
                       categoryFilter === cat
-                        ? 'bg-[#2D5A27] text-white hover:bg-[#1E3B1A]'
-                        : 'border-[#CBD5E1] text-[#22301E]'
+                        ? 'bg-[#2070A0] text-white hover:bg-[#1B5E86]'
+                        : 'border-[#D6E3EE] text-[#1B2A38]'
                     }`}
                   >
                     {cat}
@@ -472,11 +472,11 @@ export function Permissoes() {
                         <div className="flex items-center gap-2">
                           <Badge
                             variant="outline"
-                            className="text-[9px] font-mono uppercase bg-[#F4F6F0] text-[#22301E] border-[#CBD5E1]"
+                            className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
                           >
                             {item.category}
                           </Badge>
-                          <span className="text-xs font-bold text-[#22301E] uppercase">
+                          <span className="text-xs font-bold text-[#1B2A38] uppercase">
                             {item.name}
                           </span>
                           <span className="text-[10px] font-mono text-[#6E7A68]">
@@ -511,7 +511,7 @@ export function Permissoes() {
                           checked={isAllowed}
                           disabled={isBusy}
                           onCheckedChange={() => handleToggle(item, isAllowed)}
-                          className="data-[state=checked]:bg-[#2D5A27]"
+                          className="data-[state=checked]:bg-[#2070A0]"
                         />
                       </div>
                     </div>

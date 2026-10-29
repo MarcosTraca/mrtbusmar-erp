@@ -95,45 +95,45 @@ export interface BgColorOption {
 
 export const PRESET_BG_PALETTES: BgColorOption[] = [
   {
-    id: 'bg-padrao',
-    name: 'Padrão MRT (Branco)',
+    id: 'bg-padrao-azul',
+    name: 'Padrão MRT (Azul Suave)',
+    hex: '#F2F7FA',
+    description: 'Fundo azul-claro suave alinhado à identidade visual da logo MRT Busmar',
+    themeHint: 'light',
+  },
+  {
+    id: 'bg-branco-puro',
+    name: 'Branco Puro',
     hex: '#FFFFFF',
-    description: 'Branco puro padrão MRT Busmar para máxima nitidez e contraste',
+    description: 'Branco puro para máxima nitidez e contraste nos cartões e áreas de trabalho',
     themeHint: 'light',
   },
   {
     id: 'bg-gelo',
-    name: 'Branco Gelo Limpo',
-    hex: '#F8FAFC',
-    description: 'Cinza-gelo puro para visual contemporâneo e clean',
-    themeHint: 'light',
-  },
-  {
-    id: 'bg-creme',
-    name: 'Marfim Quente',
-    hex: '#FAF8F5',
-    description: 'Tom neutro acolhedor para conforto visual prolongado',
+    name: 'Azul Gelo Técnico',
+    hex: '#F0F5FA',
+    description: 'Tom frio e técnico para visual contemporâneo industrial',
     themeHint: 'light',
   },
   {
     id: 'bg-cinza-tecnico',
-    name: 'Cinza Técnico Metal',
-    hex: '#EFF2F5',
-    description: 'Cinza claro industrial inspirado em superfícies usinadas',
+    name: 'Cinza Grafite Claro',
+    hex: '#EDF2F7',
+    description: 'Cinza-azul claro inspirado em superfícies industriais usinadas',
     themeHint: 'light',
   },
   {
     id: 'bg-grafite-suave',
-    name: 'Grafite Noturno Suave',
-    hex: '#1E2522',
-    description: 'Escuro neutro com toque esverdeado profundo',
+    name: 'Grafite Azul Noturno',
+    hex: '#151E28',
+    description: 'Grafite industrial escuro com nuances profundas de azul',
     themeHint: 'dark',
   },
   {
     id: 'bg-asfalto-escuro',
-    name: 'Aço Carbono Noturno',
-    hex: '#121614',
-    description: 'Escuro elegante e imersivo com alto contraste',
+    name: 'Aço Carbono Azulado',
+    hex: '#0F1722',
+    description: 'Escuro industrial imersivo com alta legibilidade',
     themeHint: 'dark',
   },
 ]
@@ -194,34 +194,34 @@ export const LAYOUT_STYLE_OPTIONS: LayoutStyleOption[] = [
 
 export const PRESET_COLOR_PALETTES: ColorPreset[] = [
   {
-    id: 'verde-busmar',
-    name: 'Verde MRT (Original)',
-    hex: '#5B8C51',
-    description: 'Tom verde natural característico da marca MRT Busmar',
+    id: 'azul-busmar',
+    name: 'Azul MRT Logo (Oficial)',
+    hex: '#2070A0',
+    description: 'Azul oficial da logo e marca MRT Busmar (#2070A0)',
   },
   {
-    id: 'verde-floresta',
-    name: 'Verde Floresta',
-    hex: '#2E6F40',
-    description: 'Verde escuro profundo e equilibrado',
+    id: 'azul-profundo',
+    name: 'Azul Petróleo Industrial',
+    hex: '#1B5E86',
+    description: 'Tom azul mais escuro e sóbrio de precisão mecânica',
   },
   {
-    id: 'verde-oliva',
-    name: 'Verde Oliva Industrial',
-    hex: '#556B2F',
-    description: 'Tom clássico metalúrgico e militar',
+    id: 'azul-marinho-tecnico',
+    name: 'Azul Marinho Técnico',
+    hex: '#164867',
+    description: 'Tom profundo corporativo com alta densidade de contraste',
   },
   {
-    id: 'verde-esmeralda',
-    name: 'Esmeralda Metálico',
-    hex: '#1D7A68',
-    description: 'Verde azulado elegante de alta visibilidade',
+    id: 'azul-aco',
+    name: 'Azul Aço Carbono',
+    hex: '#2C5E7A',
+    description: 'Equilíbrio entre azul metalúrgico e chapa laminada',
   },
   {
-    id: 'azul-industrial',
-    name: 'Azul Industrial CNC',
-    hex: '#2B5E86',
-    description: 'Azul técnico sóbrio de precisão mecânica',
+    id: 'azul-ciano-tecnico',
+    name: 'Azul Cobalto CNC',
+    hex: '#1D72B8',
+    description: 'Azul vivo técnico de precisão industrial',
   },
   {
     id: 'aco-grafite',
@@ -548,16 +548,19 @@ export function applyThemePrimaryColor(hex: string) {
 
     /* Tons de fundo do layout (painel e página) */
     body {
-      background-color: var(--mrt-custom-bg, #ffffff) !important;
+      background-color: var(--mrt-custom-bg, #F2F7FA) !important;
     }
     .dark body {
-      background-color: var(--mrt-custom-bg, #121611) !important;
+      background-color: var(--mrt-custom-bg, #111A24) !important;
     }
-    .bg-\\[\\#F4F8F2\\] {
-      background-color: var(--mrt-custom-bg, #ffffff) !important;
+    .bg-\\[\\#F4F8F2\\],
+    .bg-\\[\\#F2F7F0\\],
+    .bg-\\[\\#F2F7FA\\] {
+      background-color: var(--mrt-custom-bg, #F2F7FA) !important;
     }
-    .dark .bg-\\[\\#121611\\] {
-      background-color: var(--mrt-custom-bg, #121611) !important;
+    .dark .bg-\\[\\#121611\\],
+    .dark .bg-\\[\\#111A24\\] {
+      background-color: var(--mrt-custom-bg, #111A24) !important;
     }
 
     /* Bordas de destaque */

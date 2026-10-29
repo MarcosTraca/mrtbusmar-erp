@@ -128,7 +128,7 @@ export function SessionExpirationAlert() {
           <Button
             type="button"
             onClick={handleContinueSession}
-            className="flex-1 h-12 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 h-12 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-sky-950/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="h-4 w-4 fill-current" />
             <span>CONTINUAR SESSÃO</span>

@@ -719,8 +719,8 @@ export default function Layout() {
         data-layout-style={layoutStyle}
         className={`min-h-screen flex flex-col ${
           isTopNav ? 'mrt-layout-top' : 'md:flex-row'
-        } bg-[#F4F8F2] dark:bg-[#121611] text-[#22301E] dark:text-[#E2ECE0]`}
-        style={{ backgroundColor: 'var(--mrt-custom-bg, #ffffff)' }}
+        } bg-[#F2F7FA] dark:bg-[#111A24] text-[#1B2A38] dark:text-[#E1EAF2]`}
+        style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
       >
         {/* Overlay Mobile */}
         {mobileMenuOpen && (
@@ -734,7 +734,7 @@ export default function Layout() {
         <aside
           onMouseEnter={handleSidebarMouseEnter}
           onMouseLeave={handleSidebarMouseLeave}
-          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#161D15] border-r border-[#DCE8D6] dark:border-[#2C3629] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
+          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#141E2B] border-r border-[#D6E3EE] dark:border-[#203144] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
             isFloatingHover
               ? 'shadow-[8px_0_30px_rgba(0,0,0,0.18)] dark:shadow-[8px_0_30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10'
               : ''
@@ -747,7 +747,7 @@ export default function Layout() {
             <div
               className={`${
                 !isVisuallyExpanded ? 'p-2 flex-col gap-1.5' : 'px-4 py-5 flex-row'
-              } border-b border-[#DCE8D6] dark:border-[#2C3629] relative flex items-center justify-between min-h-[76px] transition-all overflow-hidden`}
+              } border-b border-[#D6E3EE] dark:border-[#203144] relative flex items-center justify-between min-h-[76px] transition-all overflow-hidden`}
             >
               <Link
                 to="/painel"
@@ -782,16 +782,16 @@ export default function Layout() {
                           !isVisuallyExpanded
                             ? 'h-10 w-10 text-base rounded-xl'
                             : 'h-12 w-12 text-xl rounded-xl'
-                        } bg-[#5B8C51] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(91,140,81,0.3)] border-2 border-[#8FB887] group-hover:bg-[#3F6B37] group-hover:scale-105 transition-all shrink-0`}
+                        } bg-[#2070A0] text-white flex items-center justify-center shadow-[0_6px_16px_rgba(32,112,160,0.3)] border-2 border-[#2070A0] group-hover:bg-[#1B5E86] group-hover:scale-105 transition-all shrink-0`}
                       >
                         <span className="font-serif italic font-bold tracking-tight">MB</span>
                       </div>
                       {isVisuallyExpanded && (
                         <div className="flex flex-col min-w-0">
-                          <span className="font-serif italic font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] truncate">
+                          <span className="font-serif italic font-bold text-sm text-[#1B2A38] dark:text-[#E1EAF2] truncate">
                             {companyProfile?.legal_name || 'MRT Busmar'}
                           </span>
-                          <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                          <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] truncate">
                             Corte e Dobra
                           </span>
                         </div>
@@ -810,7 +810,7 @@ export default function Layout() {
                 <button
                   type="button"
                   onClick={toggleSidebarCollapse}
-                  className="p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] hover:bg-[#DCE8D6]/60 dark:hover:bg-[#242E20] transition-colors"
+                  className="p-1.5 rounded-lg text-[#5A6D80] dark:text-[#8EABC0] hover:text-[#1B2A38] dark:hover:text-[#E1EAF2] hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] transition-colors"
                   title={
                     isCompactMode
                       ? 'Fixar sidebar expandida'
@@ -830,7 +830,7 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-[#6E7A68] dark:text-[#9AAB96] hover:text-[#22301E] dark:hover:text-[#E2ECE0] md:hidden"
+                className="p-1.5 rounded-lg text-[#5A6D80] dark:text-[#8EABC0] hover:text-[#1B2A38] dark:hover:text-[#E1EAF2] md:hidden"
                 aria-label="Fechar menu"
               >
                 <X className="h-5 w-5" />
@@ -842,7 +842,7 @@ export default function Layout() {
               className={`${!isVisuallyExpanded ? 'p-2' : 'p-4'} space-y-1.5 flex-1 transition-all`}
             >
               {isVisuallyExpanded && (
-                <div className="px-3 py-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider">
+                <div className="px-3 py-2 text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase tracking-wider">
                   Navegação Principal
                 </div>
               )}
@@ -858,8 +858,8 @@ export default function Layout() {
                 // Estilo indicador visual de inserção acima ou abaixo
                 const dropIndicatorClass = isItemOver
                   ? itemDropPos === 'before'
-                    ? 'border-t-2 border-[#5B8C51]'
-                    : 'border-b-2 border-[#5B8C51]'
+                    ? 'border-t-2 border-[#2070A0]'
+                    : 'border-b-2 border-[#2070A0]'
                   : ''
 
                 // Se o item for CRM, renderizamos como pasta expansível contendo LEADS e ATIVIDADES
@@ -882,8 +882,8 @@ export default function Layout() {
                               : 'justify-between px-3.5 py-2'
                           } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                             isCrmActive
-                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                              ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
@@ -926,7 +926,7 @@ export default function Layout() {
 
                       {/* Subitens / Pasta CRM com reordenação arrastável interna */}
                       {isVisuallyExpanded && crmFolderOpen && (
-                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
                           {crmSubItems.map((subItem) => {
                             const SubIcon = subItem.icon
                             const subDndProps = getCrmItemProps(subItem.key)
@@ -935,8 +935,8 @@ export default function Layout() {
                             const isSubDragging = subDndProps['data-dragging'] === 'true'
                             const subDropClass = isSubOver
                               ? subDropPos === 'before'
-                                ? 'border-t-2 border-[#5B8C51]'
-                                : 'border-b-2 border-[#5B8C51]'
+                                ? 'border-t-2 border-[#2070A0]'
+                                : 'border-b-2 border-[#2070A0]'
                               : ''
 
                             return (
@@ -956,8 +956,8 @@ export default function Layout() {
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                                       isActive
-                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
                                     }`
                                   }
                                 >
@@ -999,8 +999,8 @@ export default function Layout() {
                               : 'justify-between px-3.5 py-2'
                           } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                             isProducaoActive
-                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                              ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
@@ -1043,7 +1043,7 @@ export default function Layout() {
 
                       {/* Subitens / Pasta Produção com reordenação arrastável interna */}
                       {isVisuallyExpanded && producaoFolderOpen && (
-                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
                           {producaoSubItems.map((subItem) => {
                             const SubIcon = subItem.icon
                             const subDndProps = getProducaoItemProps(subItem.key)
@@ -1052,8 +1052,8 @@ export default function Layout() {
                             const isSubDragging = subDndProps['data-dragging'] === 'true'
                             const subDropClass = isSubOver
                               ? subDropPos === 'before'
-                                ? 'border-t-2 border-[#5B8C51]'
-                                : 'border-b-2 border-[#5B8C51]'
+                                ? 'border-t-2 border-[#2070A0]'
+                                : 'border-b-2 border-[#2070A0]'
                               : ''
 
                             return (
@@ -1073,8 +1073,8 @@ export default function Layout() {
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                                       isActive
-                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
                                     }`
                                   }
                                 >
@@ -1116,8 +1116,8 @@ export default function Layout() {
                               : 'justify-between px-3.5 py-2'
                           } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                             isFornecedoresActive
-                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                              ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
@@ -1162,7 +1162,7 @@ export default function Layout() {
 
                       {/* Subitens / Pasta Fornecedores com reordenação arrastável interna */}
                       {isVisuallyExpanded && fornecedoresFolderOpen && (
-                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
                           {fornecedoresSubItems.map((subItem) => {
                             const SubIcon = subItem.icon
                             const subDndProps = getFornecedoresItemProps(subItem.key)
@@ -1171,8 +1171,8 @@ export default function Layout() {
                             const isSubDragging = subDndProps['data-dragging'] === 'true'
                             const subDropClass = isSubOver
                               ? subDropPos === 'before'
-                                ? 'border-t-2 border-[#5B8C51]'
-                                : 'border-b-2 border-[#5B8C51]'
+                                ? 'border-t-2 border-[#2070A0]'
+                                : 'border-b-2 border-[#2070A0]'
                               : ''
 
                             return (
@@ -1192,8 +1192,8 @@ export default function Layout() {
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                                       isActive
-                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
                                     }`
                                   }
                                 >
@@ -1235,8 +1235,8 @@ export default function Layout() {
                               : 'justify-between px-3.5 py-2'
                           } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                             isFinanceiroActive
-                              ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                              : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                              ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
@@ -1279,7 +1279,7 @@ export default function Layout() {
 
                       {/* Subitens / Pasta Financeiro com reordenação arrastável interna */}
                       {isVisuallyExpanded && financeiroFolderOpen && (
-                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-4">
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
                           {financeiroSubItems.map((subItem) => {
                             const SubIcon = subItem.icon
                             const subDndProps = getFinanceiroItemProps(subItem.key)
@@ -1288,8 +1288,8 @@ export default function Layout() {
                             const isSubDragging = subDndProps['data-dragging'] === 'true'
                             const subDropClass = isSubOver
                               ? subDropPos === 'before'
-                                ? 'border-t-2 border-[#5B8C51]'
-                                : 'border-b-2 border-[#5B8C51]'
+                                ? 'border-t-2 border-[#2070A0]'
+                                : 'border-b-2 border-[#2070A0]'
                               : ''
 
                             return (
@@ -1310,8 +1310,8 @@ export default function Layout() {
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                       isActive
-                                        ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                        : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
                                     }`
                                   }
                                 >
@@ -1351,8 +1351,8 @@ export default function Layout() {
                             : 'justify-between px-3.5 py-2'
                         } rounded-xl text-xs sm:text-sm font-medium transition-all ${
                           isActive
-                            ? 'bg-[#5B8C51] text-white shadow-[0_4px_12px_rgba(91,140,81,0.2)] font-semibold'
-                            : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37] dark:hover:text-[#8FC982]'
+                            ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                            : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                         }`
                       }
                     >
@@ -1400,25 +1400,25 @@ export default function Layout() {
                       }}
                       className={`w-full flex items-center ${
                         !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                      } text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider hover:bg-[#DCE8D6]/60 dark:hover:bg-[#222B20] rounded-xl transition-colors`}
+                      } text-[11px] font-bold text-[#1B5E86] dark:text-[#6DB8E8] uppercase tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
                     >
                       <div
                         className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
                       >
-                        <Settings className="h-4 w-4 text-[#5B8C51]" />
+                        <Settings className="h-4 w-4 text-[#2070A0]" />
                         <span className={!isVisuallyExpanded ? 'hidden' : ''}>Sistema</span>
                       </div>
                       {isVisuallyExpanded &&
                         (sistemaFolderOpen ? (
-                          <ChevronDown className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                          <ChevronDown className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
                         ) : (
-                          <ChevronRight className="h-3.5 w-3.5 text-[#6E7A68] dark:text-[#9AAB96]" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[#5A6D80] dark:text-[#8EABC0]" />
                         ))}
                     </button>,
                   )}
 
                   {isVisuallyExpanded && sistemaFolderOpen && (
-                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#5B8C51]/30 ml-3.5">
+                    <div className="pl-2 pr-1 pt-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-3.5">
                       {sistemaNavItems.map((item) => {
                         const Icon = item.icon
                         const itemDndProps = getSistemaItemProps(item.key)
@@ -1427,8 +1427,8 @@ export default function Layout() {
                         const isDragging = itemDndProps['data-dragging'] === 'true'
                         const dropIndicator = isOver
                           ? dropPos === 'before'
-                            ? 'border-t-2 border-[#5B8C51]'
-                            : 'border-b-2 border-[#5B8C51]'
+                            ? 'border-t-2 border-[#2070A0]'
+                            : 'border-b-2 border-[#2070A0]'
                           : ''
 
                         return (
@@ -1448,8 +1448,8 @@ export default function Layout() {
                               className={({ isActive }) =>
                                 `flex items-center justify-between gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                   isActive
-                                    ? 'bg-[#5B8C51] text-white font-semibold shadow-2xs'
-                                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#22301E] dark:hover:text-white'
+                                    ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                    : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
                                 }`
                               }
                             >
@@ -1485,14 +1485,14 @@ export default function Layout() {
         {/* Área Principal de Conteúdo */}
         <div className={`flex-1 flex flex-col min-w-0 transition-all ${contentPaddingClass}`}>
           {/* Header Superior Fixo */}
-          <header className="sticky top-0 z-30 bg-white dark:bg-[#121611] shadow-xs border-b border-[#DCE8D6] dark:border-[#2C3629] print:hidden">
+          <header className="sticky top-0 z-30 bg-white dark:bg-[#111A24] shadow-xs border-b border-[#D6E3EE] dark:border-[#203144] print:hidden">
             {/* Linha Principal do Header */}
             <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="p-2 rounded-xl bg-white dark:bg-[#1A2218] border border-[#DCE8D6] dark:border-[#2C3629] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242E20] shadow-2xs md:hidden transition-all"
+                  className="p-2 rounded-xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#F2F7FA] dark:hover:bg-[#1B2838] shadow-2xs md:hidden transition-all"
                   aria-label="Abrir menu lateral"
                 >
                   <Menu className="h-5 w-5" />
@@ -1520,12 +1520,12 @@ export default function Layout() {
                         )
                       }
                       return (
-                        <div className="h-9 w-9 rounded-xl bg-[#5B8C51] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
+                        <div className="h-9 w-9 rounded-xl bg-[#2070A0] text-white flex items-center justify-center font-bold text-sm italic font-serif shadow-sm">
                           MB
                         </div>
                       )
                     })()}{' '}
-                    <span className="font-serif italic font-bold text-base text-[#1E291B] dark:text-[#F0F6EE]">
+                    <span className="font-serif italic font-bold text-base text-[#1B2A38] dark:text-[#E1EAF2]">
                       {companyProfile?.legal_name || 'MRT Busmar'}
                     </span>
                   </Link>
@@ -1539,7 +1539,7 @@ export default function Layout() {
                   !isOrdensListPage) ||
                   isPropostaFormPage) && (
                   <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
-                    <h2 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#22301E] dark:text-[#E2ECE0] truncate max-w-[200px] sm:max-w-[340px] md:max-w-none">
+                    <h2 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#1B2A38] dark:text-[#E1EAF2] truncate max-w-[200px] sm:max-w-[340px] md:max-w-none">
                       {getPageTitle()}
                     </h2>
                     {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
@@ -1558,7 +1558,7 @@ export default function Layout() {
                   <button
                     type="button"
                     onClick={() => setCustomizationModalOpen(true)}
-                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#3F6B37] dark:text-[#8FC982] bg-white dark:bg-[#1A2218] hover:bg-[#F4F8F2] dark:hover:bg-[#222B20] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all"
+                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-white dark:bg-[#141E2B] hover:bg-[#F2F7FA] dark:hover:bg-[#1B2838] border border-[#D6E3EE] dark:border-[#203144] shadow-2xs transition-all"
                     title="Personalizar Cores e Layout"
                   >
                     <span
@@ -1572,7 +1572,7 @@ export default function Layout() {
                 <button
                   type="button"
                   onClick={() => setSuggestionsModalOpen(true)}
-                  className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#6E7A68] dark:text-[#9AAB96] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#DCE8D6] dark:border-[#2C3629] transition-all group shadow-2xs"
+                  className="relative p-2 rounded-xl bg-white dark:bg-[#141E2B] text-[#5A6D80] dark:text-[#8EABC0] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#D6E3EE] dark:border-[#203144] transition-all group shadow-2xs"
                   title="Enviar Sugestão ou Ideia para o Sistema"
                   aria-label="Enviar Sugestão ou Ideia"
                 >
@@ -1582,7 +1582,7 @@ export default function Layout() {
                 {/* Botão de Atalho para o Terminal de PONTO DA PRODUÇÃO */}
                 <Link
                   to="/ponto"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] transition-all font-bold text-xs uppercase shadow-xs shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2070A0] text-white hover:bg-[#1B5E86] transition-all font-bold text-xs uppercase shadow-xs shrink-0 cursor-pointer"
                   title="ABRIR TERMINAL DE PONTO DA PRODUÇÃO (MODO QUIOSQUE / PIN)"
                 >
                   <Clock className="h-4 w-4" />
@@ -1595,15 +1595,15 @@ export default function Layout() {
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#5B8C51]/40 transition-all shrink-0 focus:outline-none"
+                      className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#2070A0]/40 transition-all shrink-0 focus:outline-none"
                       title={formatDisplayName(user) || 'Perfil do Usuário'}
                       aria-label="Menu do perfil do usuário"
                     >
-                      <div className="h-9 w-9 rounded-full bg-[#5B8C51]/20 dark:bg-[#5B8C51]/30 text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center font-bold text-sm shrink-0 border border-[#8FB887]/50 dark:border-[#4B5E46] transition-colors">
+                      <div className="h-9 w-9 rounded-full bg-[#2070A0]/20 dark:bg-[#2070A0]/30 text-[#1B5E86] dark:text-[#8EC5E8] flex items-center justify-center font-bold text-sm shrink-0 border border-[#2070A0]/50 dark:border-[#2070A0]/60 transition-colors">
                         {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
                       </div>
                       <div
-                        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#121611] shadow-2xs"
+                        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-[#111A24] shadow-2xs"
                         style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
                         title="Status do perfil"
                       />
@@ -1611,29 +1611,29 @@ export default function Layout() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="w-56 rounded-2xl border-[#DCE8D6] p-1.5 shadow-lg"
+                    className="w-56 rounded-2xl border-[#D6E3EE] p-1.5 shadow-lg"
                   >
                     <DropdownMenuLabel className="px-2 py-1.5 font-normal">
                       <div className="flex flex-col space-y-0.5">
-                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                        <p className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2] truncate">
                           {formatDisplayName(user)}
                         </p>
-                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                        <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate">
                           {user?.email}
                         </p>
                       </div>
                     </DropdownMenuLabel>
-                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuSeparator className="bg-[#D6E3EE] dark:bg-[#203144] my-1" />
                     <DropdownMenuItem
                       onClick={() => setOvertimeModalOpen(true)}
-                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20]"
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838]"
                     >
-                      <Timer className="h-4 w-4 text-[#5B8C51]" />
+                      <Timer className="h-4 w-4 text-[#2070A0]" />
                       <span>Solicitação de Hora</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setCustomizationModalOpen(true)}
-                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#22301E] dark:text-[#E2ECE0]"
+                      className="text-xs font-medium cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#1B2A38] dark:text-[#E1EAF2]"
                     >
                       <span
                         className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
@@ -1641,7 +1641,7 @@ export default function Layout() {
                       />
                       <span>Personalizar Cores & Tema</span>
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator className="bg-[#DCE8D6] dark:bg-[#2C3629] my-1" />
+                    <DropdownMenuSeparator className="bg-[#D6E3EE] dark:bg-[#203144] my-1" />
                     <DropdownMenuItem
                       onClick={handleSignOut}
                       className="text-xs font-semibold cursor-pointer rounded-xl flex items-center gap-2 py-2 px-2 text-[#C76A5A] dark:text-[#E57373] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D]"
@@ -1658,7 +1658,7 @@ export default function Layout() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-9 px-3 rounded-xl bg-white dark:bg-[#1A2218] border-[#8FB887] dark:border-[#4B5E46] text-[#3F6B37] dark:text-[#8FC982] hover:bg-[#EDF4E9] dark:hover:bg-[#242E20] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                          className="h-9 px-3 rounded-xl bg-white dark:bg-[#141E2B] border-[#2070A0]/50 dark:border-[#2070A0]/60 text-[#1B5E86] dark:text-[#6DB8E8] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Novo</span> Cliente
@@ -1670,7 +1670,7 @@ export default function Layout() {
                       <Link to="/itens/novo">
                         <Button
                           size="sm"
-                          className="h-9 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]"
+                          className="h-9 px-3 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(32,112,160,0.25)]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Novo</span> Produto/Serviço
@@ -1684,7 +1684,7 @@ export default function Layout() {
 
             {/* Barra de Navegação Horizontal exclusiva do modelo "Navegação pelo Topo" */}
             {isTopNav && (
-              <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#DCE8D6] dark:border-[#2C3629] bg-white/95 dark:bg-[#161D15]">
+              <div className="hidden md:flex items-center gap-1 px-4 sm:px-6 py-1.5 overflow-x-auto border-t border-[#D6E3EE] dark:border-[#203144] bg-white/95 dark:bg-[#141E2B]">
                 {mainNavItems.map((item) => {
                   const Icon = item.icon
                   return (
@@ -1694,8 +1694,8 @@ export default function Layout() {
                       className={({ isActive }) =>
                         `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                           isActive
-                            ? 'bg-[#5B8C51] text-white shadow-xs font-semibold'
-                            : 'text-[#22301E] dark:text-[#D4DFD2] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20] hover:text-[#3F6B37]'
+                            ? 'bg-[#2070A0] text-white shadow-xs font-semibold'
+                            : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86]'
                         }`
                       }
                     >
@@ -1711,7 +1711,7 @@ export default function Layout() {
                 })}
 
                 {/* Menus do Sistema em dropdown inline na barra horizontal */}
-                <div className="h-4 w-px bg-[#DCE8D6] dark:border-[#2C3629] mx-1 shrink-0" />
+                <div className="h-4 w-px bg-[#D6E3EE] dark:border-[#203144] mx-1 shrink-0" />
                 {sistemaNavItems.slice(0, 5).map((item) => {
                   const Icon = item.icon
                   return (
@@ -1721,8 +1721,8 @@ export default function Layout() {
                       className={({ isActive }) =>
                         `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                           isActive
-                            ? 'bg-[#5B8C51] text-white font-semibold'
-                            : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#DCE8D6] dark:hover:bg-[#222B20]'
+                            ? 'bg-[#2070A0] text-white font-semibold'
+                            : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838]'
                         }`
                       }
                     >
@@ -1741,7 +1741,7 @@ export default function Layout() {
           </main>
 
           {/* Rodapé Institucional */}
-          <footer className="border-t border-[#DCE8D6] dark:border-[#2C3629] py-4 px-4 sm:px-6 text-center text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+          <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
             <p className="break-words">
               MRT Busmar — Solução em Corte e Dobra · {new Date().getFullYear()} · v0.0.392
             </p>

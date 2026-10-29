@@ -382,7 +382,7 @@ export default function Painel() {
     <div className="space-y-8 animate-fade-in">
       {/* Título da Página */}
       <div>
-        <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
+        <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
           MRT Busmar — Solução em Corte e Dobra
         </h1>
       </div>
@@ -398,35 +398,35 @@ export default function Painel() {
         minWidth={280}
         minHeight={180}
       >
-        <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-5 sm:p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-3 pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+            <div className="flex items-center justify-between mb-3 pb-3 border-b border-[#E5EFF6] dark:border-[#1E2E40]">
               <div className="flex items-center gap-2.5">
-                <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center">
+                <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center">
                   <Cake className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                  <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                     Aniversariantes do Dia
                   </h3>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
                     Contatos de clientes e colaboradores que comemoram aniversário hoje
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F] bg-[#EDF4E9] dark:bg-[#253022] px-3 py-1 rounded-full border border-[#8FB887]/30 shrink-0">
+              <span className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#182838] px-3 py-1 rounded-full border border-[#2070A0]/30 shrink-0">
                 {todayBirthdays.length}{' '}
                 {todayBirthdays.length === 1 ? 'comemoração' : 'comemorações'}
               </span>
             </div>
 
             {todayBirthdays.length === 0 ? (
-              <div className="py-6 text-center bg-[#F9FCF8] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
-                <Cake className="h-7 w-7 text-[#8FB887] dark:text-[#5B8C51] mx-auto mb-1.5 opacity-70" />
-                <p className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F]">
+              <div className="py-6 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                <Cake className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-1.5 opacity-70" />
+                <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
                   Nenhum aniversariante hoje
                 </p>
-                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
                   Não há contatos cadastrados ou colaboradores celebrando aniversário nesta data.
                 </p>
               </div>
@@ -435,19 +435,19 @@ export default function Painel() {
                 {todayBirthdays.map((b) => (
                   <div
                     key={b.id}
-                    className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3 hover:border-[#8FB887] transition-all"
+                    className="p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-between gap-3 hover:border-[#2070A0] transition-all"
                   >
                     <div className="min-w-0 flex items-center gap-2.5">
-                      <div className="h-8 w-8 rounded-xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center shrink-0">
+                      <div className="h-8 w-8 rounded-xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center shrink-0">
                         <Cake className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                        <p className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2] truncate">
                           {b.name}
                         </p>
-                        <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] truncate">
+                        <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate">
                           {b.type === 'collaborator' ? (
-                            <span className="font-medium text-[#3F6B37] dark:text-[#9AD88F]">
+                            <span className="font-medium text-[#1B5E86] dark:text-[#6DB8E8]">
                               {b.sectorOrRole}
                             </span>
                           ) : (
@@ -459,7 +459,7 @@ export default function Painel() {
                         </p>
                       </div>
                     </div>
-                    <span className="text-[11px] font-bold text-[#5B8C51] dark:text-[#9AD88F] bg-[#EDF4E9] dark:bg-[#253022] px-2 py-0.5 rounded-lg border border-[#8FB887]/30 shrink-0 font-mono">
+                    <span className="text-[11px] font-bold text-[#2070A0] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#182838] px-2 py-0.5 rounded-lg border border-[#2070A0]/30 shrink-0 font-mono">
                       {b.dateDisplay}
                     </span>
                   </div>
@@ -483,25 +483,25 @@ export default function Painel() {
           minWidth={300}
           minHeight={180}
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-5 sm:p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5EFF6] dark:border-[#1E2E40]">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#1B5E86] dark:text-[#6DB8E8] flex items-center justify-center">
                     <UserCheck className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
                       CRM · FUNIL DE LEADS
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                       PROSPECÇÃO E ATIVIDADES COMERCIAIS
                     </p>
                   </div>
                 </div>
                 <Link
                   to="/crm/leads"
-                  className="text-xs font-bold text-[#3F6B37] dark:text-[#9AD88F] hover:underline flex items-center gap-0.5 uppercase"
+                  className="text-xs font-bold text-[#1B5E86] dark:text-[#6DB8E8] hover:underline flex items-center gap-0.5 uppercase"
                 >
                   VER LEADS <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
@@ -509,11 +509,11 @@ export default function Painel() {
 
               {/* Totalizadores de Leads */}
               <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                <div className="p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144]">
+                  <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase block">
                     TOTAL DE LEADS
                   </span>
-                  <span className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
+                  <span className="font-serif italic font-bold text-2xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : totalLeads}
                   </span>
                 </div>
@@ -555,13 +555,13 @@ export default function Painel() {
               </div>
             </div>
 
-            <div className="pt-3 mt-4 border-t border-[#EDF4E9] dark:border-[#263123] flex items-center justify-between text-[11px]">
-              <span className="text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+            <div className="pt-3 mt-4 border-t border-[#E5EFF6] dark:border-[#1E2E40] flex items-center justify-between text-[11px]">
+              <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                 CONVERSÃO DIRETA EM PROPOSTA OU CLIENTE
               </span>
               <Link
                 to="/crm/atividades"
-                className="font-bold text-[#3F6B37] dark:text-[#9AD88F] hover:underline uppercase"
+                className="font-bold text-[#1B5E86] dark:text-[#6DB8E8] hover:underline uppercase"
               >
                 AGENDA DE ATIVIDADES →
               </Link>
@@ -580,18 +580,18 @@ export default function Painel() {
           minWidth={300}
           minHeight={180}
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-5 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-5 sm:p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-[#EDF4E9] dark:border-[#263123]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5EFF6] dark:border-[#1E2E40]">
                 <div className="flex items-center gap-2.5">
                   <div className="h-10 w-10 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E293B] text-[#245D9E] dark:text-[#60A5FA] flex items-center justify-center">
                     <Factory className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                    <h3 className="font-serif italic font-bold text-base sm:text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
                       PRODUÇÃO · DISTRIBUIÇÃO OPERACIONAL
                     </h3>
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                       ESCOPO MATRIZ / FILIAL E STATUS DAS ALOCAÇÕES
                     </p>
                   </div>
@@ -606,19 +606,19 @@ export default function Painel() {
 
               {/* Totalizadores de Escopo da Fábrica */}
               <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase block">
+                <div className="p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144]">
+                  <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase block">
                     TOTAL ALOCAÇÕES
                   </span>
-                  <span className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0]">
+                  <span className="font-serif italic font-bold text-2xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : totalAllocations}
                   </span>
                 </div>
-                <div className="p-3 rounded-2xl bg-[#EDF4E9] dark:bg-[#213520] border border-[#8FB887]/40 dark:border-[#388E3C]">
-                  <span className="text-[10px] font-bold text-[#2E7D32] dark:text-[#81C784] uppercase block">
+                <div className="p-3 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] border border-[#2070A0]/40 dark:border-[#2070A0]/60">
+                  <span className="text-[10px] font-bold text-[#2070A0] dark:text-[#6DB8E8] uppercase block">
                     MATRIZ ({matrizCount} UN)
                   </span>
-                  <span className="font-serif italic font-bold text-2xl text-[#2E7D32] dark:text-[#81C784]">
+                  <span className="font-serif italic font-bold text-2xl text-[#2070A0] dark:text-[#6DB8E8]">
                     {loading ? '-' : allocMatriz}
                   </span>
                 </div>
@@ -654,8 +654,8 @@ export default function Painel() {
               </div>
             </div>
 
-            <div className="pt-3 mt-4 border-t border-[#EDF4E9] dark:border-[#263123] flex items-center justify-between text-[11px]">
-              <span className="text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+            <div className="pt-3 mt-4 border-t border-[#E5EFF6] dark:border-[#1E2E40] flex items-center justify-between text-[11px]">
+              <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                 DISTRIBUIÇÃO CENTRALIZADA PELA MATRIZ
               </span>
               <Link
@@ -684,25 +684,25 @@ export default function Painel() {
         >
           <Link
             to="/clientes"
-            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
+              <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
                 Total de Clientes
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
+              <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                 <Users className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#22301E] dark:text-[#E2ECE0]">
+              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                 {loading ? '-' : totalClients}
               </span>
-              <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Ver todos <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
               Indústrias cadastradas no RJ
             </p>
           </Link>
@@ -721,25 +721,25 @@ export default function Painel() {
         >
           <Link
             to="/itens"
-            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
+              <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
                 Produtos e Serviços
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
+              <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                 <Package className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#22301E] dark:text-[#E2ECE0]">
+              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                 {loading ? '-' : totalItems}
               </span>
-              <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Ver todos <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
               Chapas, tubos, produtos e serviços
             </p>
           </Link>
@@ -795,25 +795,25 @@ export default function Painel() {
         >
           <Link
             to="/movimentacoes"
-            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
+              <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
                 Movimentações Hoje
               </span>
-              <div className="h-10 w-10 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
+              <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                 <ArrowLeftRight className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#22301E] dark:text-[#E2ECE0]">
+              <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                 {loading ? '-' : todayMovementsCount}
               </span>
-              <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Histórico <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
               Entradas, saídas e contatos
             </p>
           </Link>
@@ -835,25 +835,25 @@ export default function Painel() {
         >
           <Link
             to="/financeiro"
-            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
+              <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
                 Financeiro · A Receber
               </span>
-              <div className="h-9 w-9 rounded-2xl bg-[#EDF4E9] dark:bg-[#253022] text-[#5B8C51] dark:text-[#9AD88F] flex items-center justify-center group-hover:bg-[#5B8C51] group-hover:text-white transition-all">
+              <div className="h-9 w-9 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                 <ArrowUpRight className="h-4.5 w-4.5" />
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
+              <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
                 {loading ? '-' : formatCurrencyBRL(financeMetrics.totalReceivableOpen)}
               </span>
-              <span className="text-xs text-[#5B8C51] dark:text-[#9AD88F] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+              <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
                 Fluxo <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1">
+            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
               {financeMetrics.totalReceivableOpenCount} títulos faturados em aberto
             </p>
           </Link>
@@ -910,10 +910,10 @@ export default function Painel() {
         >
           <Link
             to="/ordens-servico"
-            className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_30px_rgba(91,140,81,0.14)] hover:-translate-y-0.5 transition-all"
+            className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
                 ORDENS DE SERVIÇO
               </span>
               <div className="h-9 w-9 rounded-2xl bg-[#EFF5FC] dark:bg-[#1E293B] text-[#245D9E] dark:text-[#60A5FA] flex items-center justify-center group-hover:bg-[#245D9E] group-hover:text-white transition-all">
@@ -921,14 +921,14 @@ export default function Painel() {
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-[#E2ECE0]">
+              <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
                 {loading ? '-' : openServiceOrdersCount}
               </span>
               <span className="text-xs text-[#245D9E] dark:text-[#60A5FA] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
                 FÁBRICA <ChevronRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-1 uppercase">
+            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
               ENVIADO A PRODUÇÃO OU NA LINHA CNC
             </p>
           </Link>
@@ -949,12 +949,12 @@ export default function Painel() {
           minHeight={250}
           className="lg:col-span-1"
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-[#D9A441]" />
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                  <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                     Atenção ao Estoque
                   </h3>
                 </div>
@@ -963,18 +963,18 @@ export default function Painel() {
                 </span>
               </div>
 
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mb-4">
+              <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
                 Materiais com estoque esgotado ou negativo que precisam de pedido de reposição
                 imediata.
               </p>
 
               {outOfStockItems.length === 0 ? (
-                <div className="py-8 text-center bg-[#F4F8F2] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <CheckCircle2 className="h-7 w-7 text-[#5B8C51] dark:text-[#9AD88F] mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F]">
+                <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                  <CheckCircle2 className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
                     Todos os itens com saldo positivo!
                   </p>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
                     Nenhum material em falta no momento.
                   </p>
                 </div>
@@ -987,7 +987,7 @@ export default function Painel() {
                       className="flex items-center justify-between p-3 rounded-2xl bg-[#FFFDF7] dark:bg-[#221F17] border border-[#F6E3B8] dark:border-[#524422] hover:bg-[#FFF8E6] dark:hover:bg-[#2D281B] transition-colors"
                     >
                       <div className="min-w-0 pr-2">
-                        <p className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] truncate">
+                        <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] truncate">
                           {item.name}
                         </p>
                         <p className="text-[10px] text-[#8C6514] dark:text-[#DDB35A]">
@@ -1006,10 +1006,10 @@ export default function Painel() {
               )}
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629]">
+            <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
               <Link
                 to="/itens"
-                className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center justify-center gap-1"
+                className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
               >
                 Ver todos os produtos e serviços em estoque <ChevronRight className="h-3.5 w-3.5" />
               </Link>
@@ -1029,30 +1029,30 @@ export default function Painel() {
           minHeight={250}
           className="lg:col-span-2"
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <ArrowLeftRight className="h-4 w-4 text-[#5B8C51] dark:text-[#9AD88F]" />
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                  <ArrowLeftRight className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
+                  <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                     Últimas Movimentações
                   </h3>
                 </div>
                 <Link
                   to="/movimentacoes"
-                  className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center gap-0.5"
+                  className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
                 >
                   Ver todas <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
               {movements.length === 0 ? (
-                <div className="py-12 text-center bg-[#F4F8F2] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <Clock className="h-7 w-7 text-[#6E7A68] dark:text-[#9AAB96] mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                <div className="py-12 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                  <Clock className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2]">
                     Nenhuma movimentação registrada
                   </p>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
                     Lance entradas, saídas ou atendimentos do dia.
                   </p>
                 </div>
@@ -1060,7 +1060,7 @@ export default function Painel() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96]">
+                      <tr className="border-b border-[#D6E3EE] dark:border-[#203144] text-[#5A6D80] dark:text-[#8EABC0]">
                         <th className="pb-3 font-semibold">Data</th>
                         <th className="pb-3 font-semibold">Tipo</th>
                         <th className="pb-3 font-semibold">Cliente</th>
@@ -1068,24 +1068,24 @@ export default function Painel() {
                         <th className="pb-3 font-semibold text-right">Qtd</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F0F5EE] dark:divide-[#263123]">
+                    <tbody className="divide-y divide-[#E5EFF6] dark:divide-[#1E2E40]">
                       {movements.slice(0, 7).map((mov) => (
                         <tr
                           key={mov.id}
-                          className="hover:bg-[#F9FCF8] dark:hover:bg-[#252E22] transition-colors group cursor-pointer"
+                          className="hover:bg-[#F2F7FA] dark:hover:bg-[#182332] transition-colors group cursor-pointer"
                           onClick={() => window.location.assign(`/movimentacoes/${mov.id}`)}
                         >
-                          <td className="py-3 text-[#6E7A68] dark:text-[#9AAB96] whitespace-nowrap">
+                          <td className="py-3 text-[#5A6D80] dark:text-[#8EABC0] whitespace-nowrap">
                             {formatDateTime(mov.date)}
                           </td>
                           <td className="py-3 whitespace-nowrap">{getMovementBadge(mov.type)}</td>
-                          <td className="py-3 font-medium text-[#22301E] dark:text-[#E2ECE0] max-w-[150px] truncate">
+                          <td className="py-3 font-medium text-[#1B2A38] dark:text-[#E1EAF2] max-w-[150px] truncate">
                             {mov.expand?.client?.name || '-'}
                           </td>
-                          <td className="py-3 text-[#6E7A68] dark:text-[#9AAB96] max-w-[150px] truncate">
+                          <td className="py-3 text-[#5A6D80] dark:text-[#8EABC0] max-w-[150px] truncate">
                             {mov.expand?.item?.name || '-'}
                           </td>
-                          <td className="py-3 text-right font-semibold text-[#22301E] dark:text-[#E2ECE0] whitespace-nowrap">
+                          <td className="py-3 text-right font-semibold text-[#1B2A38] dark:text-[#E1EAF2] whitespace-nowrap">
                             {mov.quantity} {mov.expand?.item?.unit || ''}
                           </td>
                         </tr>
@@ -1096,15 +1096,15 @@ export default function Painel() {
               )}
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+            <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
                 Registros integrados com atualização instantânea de estoque.
               </span>
               <Link to="/movimentacoes/novo" className="shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 rounded-xl border-[#8FB887] text-[#3F6B37] dark:text-[#9AD88F] text-xs font-semibold"
+                  className="h-8 rounded-xl border-[#2070A0]/50 text-[#1B5E86] dark:text-[#6DB8E8] text-xs font-semibold"
                 >
                   + Nova Movimentação
                 </Button>
@@ -1127,35 +1127,35 @@ export default function Painel() {
           minWidth={280}
           minHeight={250}
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <XCircle className="h-4 w-4 text-[#C76A5A]" />
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                  <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                     Propostas Não Aprovadas
                   </h3>
                 </div>
                 <Link
                   to="/propostas"
-                  className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center gap-0.5"
+                  className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
                 >
                   Ver propostas <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mb-4">
+              <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
                 Acompanhamento comercial das cotações que não foram fechadas para feedback ou
                 renegociação.
               </p>
 
               {rejectedProposals.length === 0 ? (
-                <div className="py-8 text-center bg-[#F4F8F2] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <CheckCircle2 className="h-7 w-7 text-[#5B8C51] dark:text-[#9AD88F] mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-[#3F6B37] dark:text-[#9AD88F]">
+                <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                  <CheckCircle2 className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
                     Nenhuma proposta marcada como não aprovada recentemente.
                   </p>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
                     Excelente índice de conversão comercial.
                   </p>
                 </div>
@@ -1176,14 +1176,14 @@ export default function Painel() {
                       >
                         <div className="min-w-0 pr-3">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] group-hover:text-[#B83E2C] transition-colors">
+                            <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2] group-hover:text-[#B83E2C] transition-colors">
                               {prop.number}
                             </span>
-                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                            <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0]">
                               · {propDate}
                             </span>
                           </div>
-                          <p className="text-xs font-medium text-[#22301E] dark:text-[#E2ECE0] truncate mt-0.5">
+                          <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5">
                             {clientName}
                           </p>
                           <p className="text-[10px] text-[#C76A5A] italic">
@@ -1192,10 +1192,10 @@ export default function Painel() {
                         </div>
 
                         <div className="text-right shrink-0">
-                          <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0]">
+                          <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
                             {canViewProposalValues ? formatCurrencyBRL(prop.total) : '—'}
                           </span>
-                          <span className="block text-[10px] text-[#5B8C51] dark:text-[#9AD88F] font-semibold mt-0.5 group-hover:underline">
+                          <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline">
                             Abrir proposta →
                           </span>
                         </div>
@@ -1206,10 +1206,10 @@ export default function Painel() {
               )}
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629]">
+            <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
               <Link
                 to="/propostas"
-                className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center justify-center gap-1"
+                className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
               >
                 Consultar todas as propostas de serviço <ChevronRight className="h-3.5 w-3.5" />
               </Link>
@@ -1228,34 +1228,34 @@ export default function Painel() {
           minWidth={280}
           minHeight={250}
         >
-          <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col justify-between h-full">
+          <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-[#5B8C51] dark:text-[#9AD88F]" />
-                  <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+                  <Truck className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
+                  <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                     Situação de Entrega (Pronta / Entregue)
                   </h3>
                 </div>
                 <Link
                   to="/ordens-servico"
-                  className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center gap-0.5"
+                  className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
                 >
                   Ver OS <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mb-4">
+              <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
                 Ordens finalizadas aguardando retirada pelo cliente ou expedição para entrega.
               </p>
 
               {readyServiceOrders.length === 0 ? (
-                <div className="py-8 text-center bg-[#F4F8F2] dark:bg-[#20291D] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629]">
-                  <Clock className="h-7 w-7 text-[#6E7A68] dark:text-[#9AAB96] mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                  <Clock className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2]">
                     Nenhuma OS pronta ou entregue no momento.
                   </p>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
                     Ordens em produção serão exibidas aqui ao serem concluídas.
                   </p>
                 </div>
@@ -1271,39 +1271,39 @@ export default function Painel() {
                       <Link
                         key={so.id}
                         to={`/ordens-servico/${so.id}`}
-                        className="flex items-center justify-between p-3 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629] hover:bg-white dark:hover:bg-[#253022] hover:border-[#8FB887] hover:shadow-[0_4px_14px_rgba(91,140,81,0.08)] transition-all group"
+                        className="flex items-center justify-between p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:bg-white dark:hover:bg-[#182332] hover:border-[#2070A0] hover:shadow-[0_4px_14px_rgba(32,112,160,0.08)] transition-all group"
                       >
                         <div className="min-w-0 pr-3">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-[#22301E] dark:text-[#E2ECE0] group-hover:text-[#5B8C51] transition-colors">
+                            <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2] group-hover:text-[#2070A0] transition-colors">
                               {so.number}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 isDelivered
-                                  ? 'bg-[#EDF4E9] dark:bg-[#213520] text-[#2E7D32] dark:text-[#81C784] border border-[#A5D6A7] dark:border-[#388E3C]'
+                                  ? 'bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] border border-[#2070A0]/40 dark:border-[#2070A0]/60'
                                   : 'bg-[#EFF5FC] dark:bg-[#1E2E42] text-[#245D9E] dark:text-[#64B5F6] border border-[#BFD9F5] dark:border-[#1E40AF]'
                               }`}
                             >
                               {isDelivered ? 'Entregue' : 'Pronta p/ Entrega'}
                             </span>
                           </div>
-                          <p className="text-xs font-medium text-[#22301E] dark:text-[#E2ECE0] truncate mt-0.5">
+                          <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5">
                             {clientName}
                           </p>
-                          <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
+                          <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0]">
                             Prazo / Entrega:{' '}
-                            <strong className="text-[#22301E] dark:text-[#E2ECE0]">
+                            <strong className="text-[#1B2A38] dark:text-[#E1EAF2]">
                               {prazoStr}
                             </strong>
                           </p>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0]">
+                          <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
                             {canViewOrderValues ? formatCurrencyBRL(so.total) : '—'}
                           </span>
-                          <span className="block text-[10px] text-[#5B8C51] dark:text-[#9AD88F] font-semibold mt-0.5 group-hover:underline">
+                          <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline">
                             Abrir OS →
                           </span>
                         </div>
@@ -1314,10 +1314,10 @@ export default function Painel() {
               )}
             </div>
 
-            <div className="pt-4 mt-4 border-t border-[#DCE8D6] dark:border-[#2C3629]">
+            <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
               <Link
                 to="/ordens-servico"
-                className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center justify-center gap-1"
+                className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
               >
                 Consultar todas as ordens de serviço <ChevronRight className="h-3.5 w-3.5" />
               </Link>
@@ -1337,19 +1337,19 @@ export default function Painel() {
         minWidth={320}
         minHeight={200}
       >
-        <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
+        <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-[#E2ECE0]">
+              <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
                 Clientes em Destaque
               </h3>
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
+              <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
                 Empresas parceiras de corte laser, dobra CNC e estruturas metálicas no RJ.
               </p>
             </div>
             <Link
               to="/clientes"
-              className="text-xs font-semibold text-[#5B8C51] dark:text-[#9AD88F] hover:text-[#3F6B37] flex items-center gap-0.5"
+              className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
             >
               Ver todos <ChevronRight className="h-3.5 w-3.5" />
             </Link>
@@ -1360,22 +1360,22 @@ export default function Painel() {
               <Link
                 key={client.id}
                 to={`/clientes/${client.id}`}
-                className="p-4 rounded-2xl bg-[#F9FCF8] dark:bg-[#20291D] border border-[#DCE8D6] dark:border-[#2C3629] hover:bg-white dark:hover:bg-[#253022] hover:shadow-[0_4px_16px_rgba(91,140,81,0.1)] hover:border-[#8FB887] transition-all flex flex-col justify-between"
+                className="p-4 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:bg-white dark:hover:bg-[#182332] hover:shadow-[0_4px_16px_rgba(32,112,160,0.1)] hover:border-[#2070A0] transition-all flex flex-col justify-between"
               >
                 <div>
-                  <p className="font-semibold text-xs text-[#22301E] dark:text-[#E2ECE0] truncate mb-1">
+                  <p className="font-semibold text-xs text-[#1B2A38] dark:text-[#E1EAF2] truncate mb-1">
                     {client.name}
                   </p>
-                  <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
                     CNPJ: {client.cnpj || 'Não informado'}
                   </p>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-[#E8F0E4] dark:border-[#2C3629] flex items-center justify-between text-[11px]">
-                  <span className="text-[#5B8C51] dark:text-[#9AD88F] font-medium truncate">
+                <div className="mt-3 pt-2.5 border-t border-[#E5EFF6] dark:border-[#203144] flex items-center justify-between text-[11px]">
+                  <span className="text-[#2070A0] dark:text-[#6DB8E8] font-medium truncate">
                     {client.phone || client.whatsapp || client.email || 'RJ'}
                   </span>
-                  <span className="text-[#3F6B37] dark:text-[#9AD88F] font-semibold text-[10px] bg-[#EDF4E9] dark:bg-[#273623] px-2 py-0.5 rounded-full">
+                  <span className="text-[#1B5E86] dark:text-[#6DB8E8] font-semibold text-[10px] bg-[#E5EFF6] dark:bg-[#182838] px-2 py-0.5 rounded-full">
                     Ver dados
                   </span>
                 </div>
