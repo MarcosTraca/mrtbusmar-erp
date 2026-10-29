@@ -194,7 +194,7 @@ export function TransporteVolumeSection({
             size="sm"
             variant="outline"
             onClick={onOpenQuickTransportadora}
-            className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none"
+            className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[11px] font-semibold flex items-center gap-1 shadow-none"
           >
             <Plus className="h-3 w-3" />
             NOVA TRANSPORTADORA
@@ -310,8 +310,8 @@ export function TransporteVolumeSection({
                 onClick={() => onFreteInclusoMercadoriaChange?.(true)}
                 className={`h-8 px-4 rounded-xl text-xs font-bold transition-all shadow-2xs border ${
                   freteInclusoMercadoria
-                    ? 'bg-[#5B8C51] text-white border-[#3F6B37] ring-2 ring-[#5B8C51]/30'
-                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                    ? 'bg-[#2070A0] text-white border-[#185880] ring-2 ring-[#2070A0]/30'
+                    : 'bg-[#F8FAF7] text-[#556350] border-[#DCE8D6] hover:bg-[#EFF6FA]'
                 }`}
               >
                 S
@@ -350,7 +350,7 @@ export function TransporteVolumeSection({
               type="button"
               size="sm"
               onClick={handleAddVolumeRow}
-              className="h-8 px-3 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+              className="h-8 px-3 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
             >
               <Plus className="h-3.5 w-3.5" />
               INCLUIR MAIS ITENS
@@ -484,7 +484,7 @@ export function TransporteVolumeSection({
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
                 <span className="text-[#6E7A68] text-[11px] uppercase">TOT. VOLUME:</span>
-                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887]">
+                <span className="font-mono text-sm px-2.5 py-0.5 rounded-lg bg-[#EFF6FA] text-[#2070A0] border border-[#A5CBE3]">
                   {totalVolume}
                 </span>
               </div>

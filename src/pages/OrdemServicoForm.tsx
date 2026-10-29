@@ -2554,12 +2554,12 @@ export function OrdemServicoForm() {
             <div className="flex items-center gap-2">
               <Link
                 to="/ordens-servico"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2070A0] hover:text-[#185880]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Voltar para Ordens de Serviço
               </Link>
-              <span className="text-xs text-[#8FB887]">/</span>
-              <span className="text-xs font-bold text-[#3F6B37] uppercase tracking-wider">
+              <span className="text-xs text-[#A5CBE3]">/</span>
+              <span className="text-xs font-bold text-[#2070A0] uppercase tracking-wider">
                 {isEditing ? 'Edição Técnica OS' : 'Nova Ordem de Serviço'}
               </span>
             </div>
@@ -2610,11 +2610,11 @@ export function OrdemServicoForm() {
               variant="outline"
               size="icon"
               onClick={() => navigate('/ordens-servico')}
-              className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
               title="Voltar para Ordens de Serviço"
               aria-label="Voltar para Ordens de Serviço"
             >
-              <ArrowLeft className="h-4 w-4 text-[#3F6B37]" />
+              <ArrowLeft className="h-4 w-4 text-[#2070A0]" />
             </Button>
 
             {/* Salvar (Apenas ícone no cabeçalho) */}
@@ -2624,7 +2624,7 @@ export function OrdemServicoForm() {
                 size="icon"
                 disabled={saving}
                 onClick={handleSaveOrder}
-                className="h-9 w-9 p-0 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white shadow-[0_4px_14px_rgba(91,140,81,0.25)]"
+                className="h-9 w-9 p-0 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white shadow-[0_4px_14px_rgba(32,112,160,0.25)]"
                 title="SALVAR OS"
                 aria-label="SALVAR OS"
               >
@@ -2644,14 +2644,14 @@ export function OrdemServicoForm() {
                 size="icon"
                 disabled={duplicating || saving || !isEditing}
                 onClick={handleDuplicateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                 title={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
                 aria-label={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
               >
                 {duplicating ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                 ) : (
-                  <Copy className="h-4 w-4 text-[#5B8C51]" />
+                  <Copy className="h-4 w-4 text-[#2070A0]" />
                 )}
               </Button>
             )}
@@ -2662,11 +2662,11 @@ export function OrdemServicoForm() {
               variant="outline"
               size="icon"
               onClick={() => handlePrint(false)}
-              className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] shadow-2xs"
               title="Imprimir Ordem de Serviço"
               aria-label="Imprimir Ordem de Serviço"
             >
-              <Printer className="h-4 w-4 text-[#5B8C51]" />
+              <Printer className="h-4 w-4 text-[#2070A0]" />
             </Button>
 
             {/* Imprimir Etiqueta */}
@@ -2675,11 +2675,11 @@ export function OrdemServicoForm() {
               variant="outline"
               size="icon"
               onClick={() => setLabelModalOpen(true)}
-              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] shadow-2xs"
+              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] shadow-2xs"
               title="Imprimir Etiqueta da Ordem de Serviço"
               aria-label="Imprimir Etiqueta da Ordem de Serviço"
             >
-              <Tag className="h-4 w-4 text-[#5B8C51]" />
+              <Tag className="h-4 w-4 text-[#2070A0]" />
             </Button>
 
             {/* Reenviar (DropdownMenu com WhatsApp e E-mail) */}
@@ -2689,11 +2689,11 @@ export function OrdemServicoForm() {
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] shadow-2xs"
+                  className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
                   title="Reenviar Ordem de Serviço"
                   aria-label="Reenviar Ordem de Serviço"
                 >
-                  <Send className="h-4 w-4 text-[#3F6B37]" />
+                  <Send className="h-4 w-4 text-[#2070A0]" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
@@ -2818,22 +2818,22 @@ export function OrdemServicoForm() {
         className="space-y-6 print:hidden"
       >
         <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
-          <TabsList className="bg-[#EDF4E9] p-1 rounded-2xl border border-[#DCE8D6]">
+          <TabsList className="bg-[#EFF6FA] p-1 rounded-2xl border border-[#A5CBE3]">
             <TabsTrigger
               value="dados"
-              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
             >
               <Layers className="h-4 w-4" />
               DADOS
             </TabsTrigger>
             <TabsTrigger
               value="historico"
-              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#5B8C51] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
+              className="rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs flex items-center gap-2"
             >
               <HistoryIcon className="h-4 w-4" />
               HISTÓRICO
               {orderHistoryList.length > 0 && (
-                <span className="ml-1 text-[10px] font-mono font-bold bg-white text-[#3F6B37] px-1.5 py-0.2 rounded-full">
+                <span className="ml-1 text-[10px] font-mono font-bold bg-white text-[#2070A0] px-1.5 py-0.2 rounded-full">
                   {orderHistoryList.length}
                 </span>
               )}
@@ -2859,7 +2859,7 @@ export function OrdemServicoForm() {
                     Identificação do cliente, status de produção e comerciais
                   </p>
                 </div>
-                <span className="font-mono text-xs font-bold bg-[#EDF4E9] text-[#3F6B37] px-3 py-1 rounded-full">
+                <span className="font-mono text-xs font-bold bg-[#EFF6FA] text-[#2070A0] px-3 py-1 rounded-full border border-[#A5CBE3]">
                   {officialNumber}
                 </span>
               </div>
@@ -2877,7 +2877,7 @@ export function OrdemServicoForm() {
                     <button
                       type="button"
                       onClick={() => setClientChoiceDialogOpen(true)}
-                      className="text-xs font-bold text-[#5B8C51] hover:text-[#3F6B37] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
+                      className="text-xs font-bold text-[#2070A0] hover:text-[#185880] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
                     >
                       <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
                     </button>
@@ -3176,12 +3176,12 @@ export function OrdemServicoForm() {
                     variant="outline"
                     size="sm"
                     onClick={toggleHideServicesList}
-                    className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                    className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
                     title="Recolhe ou expande os blocos de composição de valores de todos os itens"
                   >
                     {hideServicesList ? (
                       <>
-                        <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                        <Eye className="h-3.5 w-3.5 text-[#2070A0]" />
                         <span>EXIBIR VALORES</span>
                       </>
                     ) : (
@@ -3199,8 +3199,8 @@ export function OrdemServicoForm() {
                     onClick={() => setPrintServiceValues((prev) => !prev)}
                     className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs ${
                       printServiceValues
-                        ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                        : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#6E7A68]'
+                        ? 'bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
+                        : 'border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#6E7A68]'
                     }`}
                     title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na impressão da OS"
                   >
@@ -3213,7 +3213,7 @@ export function OrdemServicoForm() {
                   <Button
                     type="button"
                     onClick={handleAddItem}
-                    className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Plus className="h-4 w-4" />+ INSERIR ITEM
                   </Button>
@@ -3642,16 +3642,16 @@ export function OrdemServicoForm() {
                                         e.stopPropagation()
                                         toggleItemExpansion(index)
                                       }}
-                                      className="h-8 w-8 rounded-full border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
+                                      className="h-8 w-8 rounded-full border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
                                       title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                       aria-label={
                                         isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                       }
                                     >
                                       {isItemExpanded ? (
-                                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                                       ) : (
-                                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                                       )}
                                     </Button>
                                   </div>
@@ -3665,8 +3665,8 @@ export function OrdemServicoForm() {
                                       onClick={() => toggleItemExpansion(index)}
                                       className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
                                         isItemExpanded
-                                          ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                          : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                          ? 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3] hover:bg-[#D6E8F5]'
+                                          : 'bg-white text-[#2070A0] border-[#A5CBE3] hover:bg-[#EFF6FA]'
                                       }`}
                                       title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                       aria-label={
@@ -3674,9 +3674,9 @@ export function OrdemServicoForm() {
                                       }
                                     >
                                       {isItemExpanded ? (
-                                        <ChevronUp className="h-4 w-4 text-[#2E7D32]" />
+                                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                                       ) : (
-                                        <ChevronDown className="h-4 w-4 text-[#3F6B37]" />
+                                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                                       )}
                                     </button>
 
@@ -3810,7 +3810,7 @@ export function OrdemServicoForm() {
                                                       onCheckedChange={() =>
                                                         handleToggleItemServiceType(index, svcName)
                                                       }
-                                                      className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
+                                                      className="data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0] shrink-0"
                                                     />
                                                     <span
                                                       className="truncate text-[11px] whitespace-nowrap uppercase"
@@ -3916,8 +3916,8 @@ export function OrdemServicoForm() {
                                             onClick={() => toggleItemExpansion(index)}
                                             className={`h-7 px-2.5 rounded-lg border inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs shrink-0 font-bold text-[11px] uppercase ${
                                               isItemExpanded
-                                                ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8] hover:border-[#8FB887]'
-                                                : 'bg-white text-[#3F6B37] border-[#DCE8D6] hover:bg-[#EDF4E9]'
+                                                ? 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3] hover:bg-[#D6E8F5] hover:border-[#2070A0]'
+                                                : 'bg-white text-[#2070A0] border-[#A5CBE3] hover:bg-[#EFF6FA]'
                                             }`}
                                             title={
                                               isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
@@ -3930,9 +3930,9 @@ export function OrdemServicoForm() {
                                               {isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
                                             </span>
                                             {isItemExpanded ? (
-                                              <ChevronDown className="h-4 w-4 text-[#2E7D32]" />
+                                              <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                                             ) : (
-                                              <ChevronUp className="h-4 w-4 text-[#3F6B37]" />
+                                              <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                                             )}
                                           </button>
                                         </div>
@@ -4431,12 +4431,12 @@ export function OrdemServicoForm() {
                     variant="outline"
                     size="sm"
                     onClick={handleResetInstallmentsToDefault}
-                    className="h-8 px-2.5 text-[11px] font-semibold border-[#DCE8D6] text-[#3F6B37] hover:bg-[#F4F8F2] rounded-lg uppercase"
+                    className="h-8 px-2.5 text-[11px] font-semibold border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] rounded-lg uppercase"
                     title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
                   >
                     RESTAURAR VALORES PADRÃO
                   </Button>
-                  <span className="text-xs font-mono text-[#5B8C51] bg-[#EDF4E9] px-3 py-1 rounded-full font-semibold uppercase">
+                  <span className="text-xs font-mono text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-full font-semibold uppercase border border-[#A5CBE3]">
                     {installments.length} {installments.length === 1 ? 'PARCELA' : 'PARCELAS'}
                   </span>
                 </div>
@@ -4541,7 +4541,7 @@ export function OrdemServicoForm() {
                               <button
                                 type="button"
                                 onClick={handleInsertInstallment}
-                                className="h-6 w-6 rounded-md bg-[#5B8C51] hover:bg-[#3F6B37] text-white flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0"
+                                className="h-6 w-6 rounded-md bg-[#2070A0] hover:bg-[#185880] text-white flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0"
                                 title="INSERIR PARCELA"
                                 aria-label="INSERIR PARCELA"
                               >
@@ -4645,11 +4645,11 @@ export function OrdemServicoForm() {
                                   <button
                                     type="button"
                                     onClick={handleInsertInstallment}
-                                    className="h-7 w-7 rounded-lg border border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                                    className="h-7 w-7 rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
                                     title="INSERIR PARCELA"
                                     aria-label="INSERIR PARCELA"
                                   >
-                                    <Plus className="h-4 w-4 text-[#5B8C51] stroke-[2.5]" />
+                                    <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
                                   </button>
 
                                   {/* Botão de excluir parcela */}
@@ -4704,11 +4704,11 @@ export function OrdemServicoForm() {
                             <button
                               type="button"
                               onClick={handleInsertInstallment}
-                              className="h-7 w-7 mx-auto rounded-lg border border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                              className="h-7 w-7 mx-auto rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
                               title="INSERIR PARCELA"
                               aria-label="INSERIR PARCELA"
                             >
-                              <Plus className="h-4 w-4 text-[#5B8C51] stroke-[2.5]" />
+                              <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
                             </button>
                           </td>
                         </tr>
@@ -4728,11 +4728,11 @@ export function OrdemServicoForm() {
                       variant="outline"
                       size="sm"
                       onClick={handleInsertInstallment}
-                      className="h-8 px-3 text-[11px] font-bold border-[#8FB887] text-[#2D5A27] bg-white hover:bg-[#EDF4E9] rounded-lg uppercase shadow-2xs inline-flex items-center gap-1.5"
+                      className="h-8 px-3 text-[11px] font-bold border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] rounded-lg uppercase shadow-2xs inline-flex items-center gap-1.5"
                       title="INSERIR PARCELA"
                       aria-label="INSERIR PARCELA"
                     >
-                      <Plus className="h-3.5 w-3.5 text-[#5B8C51] stroke-[2.5]" />
+                      <Plus className="h-3.5 w-3.5 text-[#2070A0] stroke-[2.5]" />
                       <span>INSERIR PARCELA</span>
                     </Button>
                   </div>
@@ -4761,9 +4761,9 @@ export function OrdemServicoForm() {
                         `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
                       )
                     }
-                    className="rounded-xl border-[#8FB887] text-[#2D5A27] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EDF4E9] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
+                    className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-[#5B8C51]" />
+                    <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
                     VER CONTAS A RECEBER
                   </Button>
                 )}
@@ -4907,7 +4907,7 @@ export function OrdemServicoForm() {
                                 <button
                                   type="button"
                                   onClick={() => downloadOrderAttachment(att)}
-                                  className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                  className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                   title="Baixar anexo"
                                 >
                                   <Download className="h-3.5 w-3.5" />
@@ -4941,7 +4941,7 @@ export function OrdemServicoForm() {
                         type="button"
                         variant="outline"
                         onClick={() => drawingsInputRef.current?.click()}
-                        className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                        className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                       >
                         <Plus className="h-4 w-4" />+ Anexar Desenhos
                       </Button>
@@ -4979,7 +4979,7 @@ export function OrdemServicoForm() {
                                 <button
                                   type="button"
                                   onClick={() => downloadOrderAttachment(att)}
-                                  className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                  className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                   title="Baixar anexo"
                                 >
                                   <Download className="h-3.5 w-3.5" />
@@ -5013,7 +5013,7 @@ export function OrdemServicoForm() {
                         type="button"
                         variant="outline"
                         onClick={() => fiscalInputRef.current?.click()}
-                        className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                        className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                       >
                         <Plus className="h-4 w-4" />+ Anexar Pedido e Nota
                       </Button>
@@ -5083,7 +5083,7 @@ export function OrdemServicoForm() {
                         type="button"
                         variant="outline"
                         onClick={() => othersInputRef.current?.click()}
-                        className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                        className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                       >
                         <Plus className="h-4 w-4" />+ Anexar Outros
                       </Button>
@@ -5145,7 +5145,7 @@ export function OrdemServicoForm() {
                   {isEditing && (
                     <Link
                       to={`/crm/pos-venda?orderId=${id}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold shadow-2xs transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold shadow-2xs transition-colors"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>NOVO PÓS-VENDA</span>
@@ -5297,14 +5297,14 @@ export function OrdemServicoForm() {
                     variant="outline"
                     disabled={duplicating || saving || !isEditing}
                     onClick={handleDuplicateOrder}
-                    className="h-10 px-4 rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="h-10 px-4 rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                     title={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
                     aria-label={!isEditing ? 'SALVE A OS ANTES DE DUPLICAR' : 'DUPLICAR OS'}
                   >
                     {duplicating ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                     ) : (
-                      <Copy className="h-4 w-4 text-[#5B8C51]" />
+                      <Copy className="h-4 w-4 text-[#2070A0]" />
                     )}
                     <span>DUPLICAR OS</span>
                   </Button>
@@ -5314,10 +5314,10 @@ export function OrdemServicoForm() {
                   type="button"
                   variant="outline"
                   onClick={() => setLabelModalOpen(true)}
-                  className="rounded-xl border-[#8FB887] text-[#2D5A27] bg-[#FAFDF9] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
+                  className="rounded-xl border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
                   title="Imprimir etiqueta desta Ordem de Serviço diretamente"
                 >
-                  <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
+                  <Tag className="h-3.5 w-3.5 text-[#2070A0]" />
                   Imprimir Etiqueta
                 </Button>
 
@@ -5325,7 +5325,7 @@ export function OrdemServicoForm() {
                   type="button"
                   variant="outline"
                   onClick={() => handlePrint(false)}
-                  className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+                  className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Imprimir c/ valor
@@ -5335,7 +5335,7 @@ export function OrdemServicoForm() {
                   type="button"
                   variant="outline"
                   onClick={() => handlePrint(true)}
-                  className="rounded-xl border-[#DCE8D6] text-xs font-semibold flex items-center gap-1.5"
+                  className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Imprimir s/ valor
@@ -5345,7 +5345,7 @@ export function OrdemServicoForm() {
                   <Button
                     type="submit"
                     disabled={saving}
-                    className="h-10 px-6 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+                    className="h-10 px-6 rounded-2xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] flex items-center gap-2"
                   >
                     {saving ? (
                       <>
@@ -5385,10 +5385,10 @@ export function OrdemServicoForm() {
                 size="sm"
                 onClick={() => loadHistory(id!)}
                 disabled={loadingHistory || !id}
-                className="rounded-xl border-[#DCE8D6] text-xs font-semibold text-[#3F6B37] hover:bg-[#EDF4E9] flex items-center gap-1.5 self-start sm:self-auto"
+                className="rounded-xl border-[#A5CBE3] text-xs font-semibold text-[#2070A0] hover:bg-[#EFF6FA] flex items-center gap-1.5 self-start sm:self-auto"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 text-[#5B8C51] ${loadingHistory ? 'animate-spin' : ''}`}
+                  className={`h-3.5 w-3.5 text-[#2070A0] ${loadingHistory ? 'animate-spin' : ''}`}
                 />
                 Atualizar Histórico
               </Button>
@@ -5576,7 +5576,7 @@ export function OrdemServicoForm() {
                   handlePrint(true)
                 }, 150)
               }}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
               Sim, Imprimir Sem Valor
             </Button>
@@ -5760,7 +5760,7 @@ export function OrdemServicoForm() {
                       className={`flex-1 h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 ${
                         hasWhatsApp
                           ? 'border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2]'
-                          : 'bg-[#5B8C51] hover:bg-[#3F6B37] text-white'
+                          : 'bg-[#2070A0] hover:bg-[#185880] text-white'
                       }`}
                     >
                       <Mail className="h-4 w-4 text-[#5B8C51]" />

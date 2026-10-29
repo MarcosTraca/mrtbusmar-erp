@@ -4124,12 +4124,12 @@ export default function PropostaForm() {
             <div className="flex items-center gap-2">
               <Link
                 to="/propostas"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B8C51] hover:text-[#3F6B37]"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2070A0] hover:text-[#185880]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> Voltar para Propostas
               </Link>
-              <span className="text-xs text-[#8FB887]">/</span>
-              <span className="text-xs font-bold text-[#3F6B37] uppercase tracking-wider">
+              <span className="text-xs text-[#A5CBE3]">/</span>
+              <span className="text-xs font-bold text-[#2070A0] uppercase tracking-wider">
                 {isReadOnly
                   ? 'Visualização (Somente-leitura)'
                   : isEditing
@@ -4139,7 +4139,7 @@ export default function PropostaForm() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <span className="text-xs font-mono font-bold text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-lg border border-[#8FB887] shadow-2xs">
+              <span className="text-xs font-mono font-bold text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-lg border border-[#A5CBE3] shadow-2xs">
                 {officialNumber}
               </span>
 
@@ -4158,10 +4158,10 @@ export default function PropostaForm() {
                       navigate(`/ordens-servico?q=${encodeURIComponent(refOrderNumber.trim())}`)
                     }
                   }}
-                  className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1 shadow-none"
+                  className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1 shadow-none"
                   title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
                 >
-                  <ArrowRightLeft className="h-3 w-3 text-[#5B8C51]" />
+                  <ArrowRightLeft className="h-3 w-3 text-[#2070A0]" />
                   <span>Abrir OS ({refOrderNumber.trim()})</span>
                 </Button>
               ) : null}
@@ -4208,7 +4208,7 @@ export default function PropostaForm() {
               <Button
                 type="button"
                 onClick={() => navigate(`/propostas/${id}`)}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
                 title="Editar esta proposta"
                 aria-label="Editar esta proposta"
               >
@@ -4222,7 +4222,7 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               onClick={handleSendWhatsApp}
-              className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] inline-flex items-center justify-center shrink-0"
+              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shrink-0"
               title="Enviar Proposta via WhatsApp (Linha Vendas)"
               aria-label="Enviar Proposta via WhatsApp (Linha Vendas)"
             >
@@ -4235,7 +4235,7 @@ export default function PropostaForm() {
                 type="button"
                 variant="outline"
                 onClick={handleSendEmail}
-                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
                 title={`Enviar Proposta por E-mail${getPreferredEmailClient() ? ` (${getPreferredEmailClient() === 'desktop' ? 'Cliente do computador' : getPreferredEmailClient() === 'gmail' ? 'Gmail web' : 'Outlook web'})` : ''}`}
                 aria-label="Enviar Proposta por E-mail"
               >
@@ -4267,11 +4267,11 @@ export default function PropostaForm() {
                 type="button"
                 variant="outline"
                 onClick={() => handlePrint(false)}
-                className="h-9 w-9 p-0 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#F4F8F2] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="Imprimir Proposta Comercial"
                 aria-label="Imprimir Proposta Comercial"
               >
-                <Printer className="h-4 w-4 text-[#5B8C51]" />
+                <Printer className="h-4 w-4 text-[#2070A0]" />
               </Button>
             )}
 
@@ -4282,14 +4282,14 @@ export default function PropostaForm() {
                 variant="outline"
                 disabled={duplicating || saving || generatingOrder}
                 onClick={handleDuplicateProposal}
-                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
                 aria-label="Duplicar proposta"
               >
                 {duplicating ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                 ) : (
-                  <Copy className="h-4 w-4 text-[#3F6B37]" />
+                  <Copy className="h-4 w-4 text-[#2070A0]" />
                 )}
               </Button>
             )}
@@ -4301,14 +4301,14 @@ export default function PropostaForm() {
                 variant="outline"
                 disabled={generatingOrder || saving || duplicating}
                 onClick={handleGenerateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] inline-flex items-center justify-center shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="CRIAR OS"
                 aria-label="CRIAR OS"
               >
                 {generatingOrder ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                 ) : (
-                  <ClipboardList className="h-4 w-4 text-[#3F6B37]" />
+                  <ClipboardList className="h-4 w-4 text-[#2070A0]" />
                 )}
               </Button>
             )}
@@ -4319,7 +4319,7 @@ export default function PropostaForm() {
                 type="button"
                 disabled={saving}
                 onClick={handleSaveProposal}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
                 title="Salvar Proposta"
                 aria-label="Salvar Proposta"
               >
@@ -4389,7 +4389,7 @@ export default function PropostaForm() {
       {/* Portal para o cabeçalho superior: Crachá oficial da Proposta PS nº X/26 ao lado de "Cadastro de proposta" */}
       {headerPortalEl &&
         createPortal(
-          <span className="text-xs sm:text-sm font-mono font-extrabold text-[#2E7D32] bg-[#E8F5E9] px-2.5 py-0.5 rounded-lg border border-[#8FB887] shadow-2xs tracking-wide shrink-0">
+          <span className="text-xs sm:text-sm font-mono font-extrabold text-[#2070A0] bg-[#EFF6FA] px-2.5 py-0.5 rounded-lg border border-[#A5CBE3] shadow-2xs tracking-wide shrink-0">
             {officialNumber}
           </span>,
           headerPortalEl,
@@ -4402,22 +4402,22 @@ export default function PropostaForm() {
         className="w-full space-y-4 print:hidden"
       >
         <div className="flex items-center justify-between border-b border-[#DCE8D6] pb-2">
-          <TabsList className="bg-[#EDF4E9] p-1 rounded-xl h-auto border border-[#DCE8D6]">
+          <TabsList className="bg-[#EFF6FA] p-1 rounded-xl h-auto border border-[#A5CBE3]">
             <TabsTrigger
               value="dados"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs text-[#5A6D80] flex items-center gap-1.5"
             >
               <Layers className="h-3.5 w-3.5" />
               <span>DADOS</span>
             </TabsTrigger>
             <TabsTrigger
               value="historico"
-              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-white data-[state=active]:text-[#2E7D32] data-[state=active]:shadow-xs text-[#556350] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all data-[state=active]:bg-[#2070A0] data-[state=active]:text-white data-[state=active]:shadow-xs text-[#5A6D80] flex items-center gap-1.5"
             >
               <HistoryIcon className="h-3.5 w-3.5" />
               <span>HISTÓRICO</span>
               {proposalHistoryList.length > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#8FB887]">
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-white text-[#2070A0] border border-[#A5CBE3]">
                   {proposalHistoryList.length}
                 </span>
               )}
@@ -4450,24 +4450,24 @@ export default function PropostaForm() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-[#2E7D32] bg-[#E8F5E9] px-3 py-1 rounded-lg font-bold border border-[#8FB887]">
+                    <span className="text-xs font-mono text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-lg font-bold border border-[#A5CBE3]">
                       {officialNumber}
                     </span>
                     <Button
                       type="button"
                       variant="outline"
                       size="icon"
-                      onClick={() => toggleSection(1)}
-                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                      title={collapsedSections[1] ? 'Maximizar Seção 1' : 'Minimizar Seção 1'}
-                      aria-label={collapsedSections[1] ? 'Maximizar Seção 1' : 'Minimizar Seção 1'}
+                      onClick={() => toggleSection(4)}
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                      title={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
+                      aria-label={collapsedSections[4] ? 'Maximizar Seção 4' : 'Minimizar Seção 4'}
                     >
-                      {collapsedSections[1] ? (
-                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                      {collapsedSections[4] ? (
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                       ) : (
-                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                       )}
-                    </Button>
+                    </Button>{' '}
                   </div>
                 </div>
 
@@ -4502,7 +4502,7 @@ export default function PropostaForm() {
                             type="button"
                             variant="outline"
                             onClick={() => setClientChoiceDialogOpen(true)}
-                            className="h-7 px-2.5 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5 shadow-none"
+                            className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5 shadow-none"
                           >
                             <UserPlus className="h-3.5 w-3.5" />
                             Novo Cliente
@@ -4614,11 +4614,11 @@ export default function PropostaForm() {
                               }
                             }}
                             disabled={!refOrderNumber.trim()}
-                            className="h-11 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] font-semibold text-xs flex items-center gap-1.5 shrink-0"
+                            className="h-11 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-semibold text-xs flex items-center gap-1.5 shrink-0"
                             title="Abrir Ordem de Serviço vinculada (Edição Técnica)"
                           >
                             <span>Abrir OS</span>
-                            <ArrowRightLeft className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            <ArrowRightLeft className="h-3.5 w-3.5 text-[#2070A0]" />
                           </Button>
                         </div>
                         <p className="text-[10px] text-[#6E7A68]">
@@ -4968,7 +4968,7 @@ export default function PropostaForm() {
                                     variant="outline"
                                     onClick={handleRequestCreditAnalysis}
                                     disabled={sendingCreditAnalysis || !clientId}
-                                    className="h-11 px-3 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] text-xs font-semibold shrink-0 flex items-center gap-1.5"
+                                    className="h-11 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold shrink-0 flex items-center gap-1.5"
                                     title="Solicitar análise de crédito ao Financeiro"
                                   >
                                     {sendingCreditAnalysis ? (
@@ -5036,17 +5036,17 @@ export default function PropostaForm() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => toggleSection(2)}
-                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
-                    aria-label={collapsedSections[2] ? 'MAXIMIZAR SEÇÃO 2' : 'MINIMIZAR SEÇÃO 2'}
+                    onClick={() => toggleSection(5)}
+                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                    title={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
+                    aria-label={collapsedSections[5] ? 'Maximizar Seção 5' : 'Minimizar Seção 5'}
                   >
-                    {collapsedSections[2] ? (
-                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                    {collapsedSections[5] ? (
+                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                     ) : (
-                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                     )}
-                  </Button>
+                  </Button>{' '}
                 </div>
 
                 {!collapsedSections[2] && (
@@ -5076,10 +5076,10 @@ export default function PropostaForm() {
                               }
                               setRequesterLookupOpen(true)
                             }}
-                            className="h-7 px-2 rounded-lg border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 shadow-none ml-1 uppercase"
+                            className="h-7 px-2 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[11px] font-semibold flex items-center gap-1 shadow-none ml-1 uppercase"
                             title="BUSCAR CONTATOS DA EMPRESA E COMPRADORES DO CLIENTE"
                           >
-                            <Search className="h-3.5 w-3.5 text-[#5B8C51]" />
+                            <Search className="h-3.5 w-3.5 text-[#2070A0]" />
                             <span>BUSCAR NO CLIENTE</span>
                           </Button>
                         </div>
@@ -5319,14 +5319,14 @@ export default function PropostaForm() {
                       variant="outline"
                       size="icon"
                       onClick={() => toggleSection(3)}
-                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
                       title={collapsedSections[3] ? 'Maximizar Seção 3' : 'Minimizar Seção 3'}
                       aria-label={collapsedSections[3] ? 'Maximizar Seção 3' : 'Minimizar Seção 3'}
                     >
                       {collapsedSections[3] ? (
-                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                       ) : (
-                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                       )}
                     </Button>
 
@@ -5337,12 +5337,12 @@ export default function PropostaForm() {
                           variant="outline"
                           size="sm"
                           onClick={toggleHideServicesList}
-                          className="h-8 px-2.5 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[11px] font-bold text-[#3F6B37] inline-flex items-center gap-1.5 shadow-2xs"
+                          className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
                           title="Recolhe ou expande os blocos de composição de valores de todos os itens"
                         >
                           {hideServicesList ? (
                             <>
-                              <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
+                              <Eye className="h-3.5 w-3.5 text-[#2070A0]" />
                               <span>EXIBIR VALORES</span>
                             </>
                           ) : (
@@ -5360,8 +5360,8 @@ export default function PropostaForm() {
                           onClick={() => setPrintServiceValues((prev) => !prev)}
                           className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs ${
                             printServiceValues
-                              ? 'bg-[#E8F5E9] border-[#8FB887] text-[#2E7D32]'
-                              : 'border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#6E7A68]'
+                              ? 'bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
+                              : 'border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#6E7A68]'
                           }`}
                           title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na proposta impressa"
                         >
@@ -5374,7 +5374,7 @@ export default function PropostaForm() {
                         <Button
                           type="button"
                           onClick={handleAddItem}
-                          className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                          className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Plus className="h-4 w-4" />+ Inserir Item
                         </Button>
@@ -5727,7 +5727,7 @@ export default function PropostaForm() {
                                         <button
                                           type="button"
                                           onClick={() => handleDuplicateItem(index)}
-                                          className="h-7 w-7 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors border border-[#DCE8D6] shadow-2xs"
+                                          className="h-7 w-7 rounded-lg flex items-center justify-center text-[#2070A0] hover:bg-[#EFF6FA] transition-colors border border-[#A5CBE3] shadow-2xs"
                                           title="Duplicar este item (cópia logo abaixo)"
                                         >
                                           <Copy className="h-3.5 w-3.5" />
@@ -5848,7 +5848,7 @@ export default function PropostaForm() {
                                                               svcName,
                                                             )
                                                           }
-                                                          className="data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51] shrink-0"
+                                                          className="data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0] shrink-0"
                                                         />
                                                         <span
                                                           className="truncate text-[11px] whitespace-nowrap"
@@ -5933,7 +5933,7 @@ export default function PropostaForm() {
                                             <button
                                               type="button"
                                               onClick={() => toggleItemExpansion(index)}
-                                              className="text-[11px] font-semibold text-[#3F6B37] hover:underline cursor-pointer"
+                                              className="text-[11px] font-semibold text-[#2070A0] hover:underline cursor-pointer"
                                             >
                                               {isItemExpanded
                                                 ? 'Ocultar Valores'
@@ -6204,17 +6204,17 @@ export default function PropostaForm() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => toggleSection(4)}
-                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
-                    aria-label={collapsedSections[4] ? 'MAXIMIZAR SEÇÃO 4' : 'MINIMIZAR SEÇÃO 4'}
+                    onClick={() => toggleSection(6)}
+                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                    title={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
+                    aria-label={collapsedSections[6] ? 'Maximizar Seção 6' : 'Minimizar Seção 6'}
                   >
-                    {collapsedSections[4] ? (
-                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                    {collapsedSections[6] ? (
+                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                     ) : (
-                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                     )}
-                  </Button>
+                  </Button>{' '}
                 </div>
 
                 {!collapsedSections[4] && (
@@ -6431,7 +6431,7 @@ export default function PropostaForm() {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setQuickTransportadoraModalOpen(true)}
-                                className="h-7 px-2.5 rounded-lg border-[#5B8C51] text-[#3F6B37] hover:bg-[#EDF4E9] text-[11px] font-semibold flex items-center gap-1 uppercase"
+                                className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-[11px] font-semibold flex items-center gap-1 uppercase"
                                 title="Cadastrar rapidamente uma transportadora/motorista e preencher os campos"
                               >
                                 <Plus className="h-3 w-3" />
@@ -6614,17 +6614,17 @@ export default function PropostaForm() {
                     type="button"
                     variant="outline"
                     size="icon"
-                    onClick={() => toggleSection(5)}
-                    className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
-                    title={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
-                    aria-label={collapsedSections[5] ? 'MAXIMIZAR SEÇÃO 5' : 'MINIMIZAR SEÇÃO 5'}
+                    onClick={() => toggleSection(7)}
+                    className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
+                    title={collapsedSections[7] ? 'Maximizar Seção 7' : 'Minimizar Seção 7'}
+                    aria-label={collapsedSections[7] ? 'Maximizar Seção 7' : 'Minimizar Seção 7'}
                   >
-                    {collapsedSections[5] ? (
-                      <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                    {collapsedSections[7] ? (
+                      <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                     ) : (
-                      <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                      <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                     )}
-                  </Button>
+                  </Button>{' '}
                 </div>
 
                 {!collapsedSections[5] && (
@@ -6769,9 +6769,9 @@ export default function PropostaForm() {
                                       }}
                                       className={`px-3.5 py-2.5 text-xs cursor-pointer flex items-center justify-between gap-3 transition-colors select-none border-b border-[#F7FAF5] last:border-b-0 ${
                                         isHighlighted
-                                          ? 'bg-[#EDF4E9] text-[#22301E]'
+                                          ? 'bg-[#EFF6FA] text-[#22301E]'
                                           : isSelected
-                                            ? 'bg-[#F4F8F2] text-[#3F6B37]'
+                                            ? 'bg-[#EFF6FA] text-[#2070A0]'
                                             : 'text-[#22301E] hover:bg-[#F9FCF8]'
                                       }`}
                                     >
@@ -6779,8 +6779,8 @@ export default function PropostaForm() {
                                         <div
                                           className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 border font-mono text-[10px] font-bold ${
                                             isSelected
-                                              ? 'bg-[#5B8C51] text-white border-[#5B8C51]'
-                                              : 'bg-[#EDF4E9] text-[#3F6B37] border-[#DCE8D6]'
+                                              ? 'bg-[#2070A0] text-white border-[#2070A0]'
+                                              : 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
                                           }`}
                                         >
                                           {pm.installments && pm.installments > 1
@@ -6791,7 +6791,7 @@ export default function PropostaForm() {
                                           <div className="flex items-center gap-2 flex-wrap">
                                             <span
                                               className={`font-bold uppercase truncate ${
-                                                isSelected ? 'text-[#2E7D32]' : 'text-[#22301E]'
+                                                isSelected ? 'text-[#2070A0]' : 'text-[#22301E]'
                                               }`}
                                             >
                                               {pmUpper}
@@ -6811,7 +6811,7 @@ export default function PropostaForm() {
                                               )}
                                           </div>
                                           {pm.permite_dividir && (
-                                            <div className="text-[10px] text-[#2E7D32] font-semibold uppercase mt-0.5">
+                                            <div className="text-[10px] text-[#2070A0] font-semibold uppercase mt-0.5">
                                               DIVISÃO SINAL + RETIRADA
                                             </div>
                                           )}
@@ -6822,13 +6822,13 @@ export default function PropostaForm() {
                                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                             isCash
                                               ? 'bg-[#FFF7ED] text-[#B85D19] border-[#FED7AA]'
-                                              : 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                              : 'bg-[#EFF6FA] text-[#2070A0] border-[#A5CBE3]'
                                           }`}
                                         >
                                           {parcelasLabel}
                                         </span>
                                         {isSelected && (
-                                          <Check className="h-4 w-4 text-[#2E7D32] stroke-[3]" />
+                                          <Check className="h-4 w-4 text-[#2070A0] stroke-[3]" />
                                         )}
                                       </div>
                                     </div>
@@ -6883,7 +6883,7 @@ export default function PropostaForm() {
                             variant="outline"
                             size="sm"
                             onClick={handleInsertInstallment}
-                            className="h-8 px-2.5 text-[11px] font-semibold border-[#8FB887] text-[#2E7D32] hover:bg-[#EDF4E9] rounded-lg uppercase inline-flex items-center gap-1"
+                            className="h-8 px-2.5 text-[11px] font-semibold border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] rounded-lg uppercase inline-flex items-center gap-1"
                             title="INSERIR NOVA PARCELA"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -7155,14 +7155,14 @@ export default function PropostaForm() {
                       variant="outline"
                       size="icon"
                       onClick={() => toggleSection(6)}
-                      className="h-8 w-8 rounded-xl border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] inline-flex items-center justify-center shadow-2xs"
+                      className="h-8 w-8 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs"
                       title={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
                       aria-label={collapsedSections[6] ? 'MAXIMIZAR SEÇÃO 6' : 'MINIMIZAR SEÇÃO 6'}
                     >
                       {collapsedSections[6] ? (
-                        <ChevronDown className="h-4 w-4 text-[#5B8C51]" />
+                        <ChevronDown className="h-4 w-4 text-[#2070A0]" />
                       ) : (
-                        <ChevronUp className="h-4 w-4 text-[#5B8C51]" />
+                        <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                       )}
                     </Button>
                   </div>
@@ -7208,7 +7208,7 @@ export default function PropostaForm() {
                                     <button
                                       type="button"
                                       onClick={() => downloadProposalAttachment(att)}
-                                      className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
                                       <Download className="h-3.5 w-3.5" />
@@ -7242,7 +7242,7 @@ export default function PropostaForm() {
                             type="button"
                             variant="outline"
                             onClick={() => drawingsInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                           >
                             <Plus className="h-4 w-4" /> Anexar Desenhos
                           </Button>
@@ -7288,7 +7288,7 @@ export default function PropostaForm() {
                                     <button
                                       type="button"
                                       onClick={() => downloadProposalAttachment(att)}
-                                      className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
                                       <Download className="h-3.5 w-3.5" />
@@ -7324,7 +7324,7 @@ export default function PropostaForm() {
                             type="button"
                             variant="outline"
                             onClick={() => fiscalInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                           >
                             <Plus className="h-4 w-4" /> Anexar Nota
                           </Button>
@@ -7370,7 +7370,7 @@ export default function PropostaForm() {
                                     <button
                                       type="button"
                                       onClick={() => downloadProposalAttachment(att)}
-                                      className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar comprovante"
                                     >
                                       <Download className="h-3.5 w-3.5" />
@@ -7406,7 +7406,7 @@ export default function PropostaForm() {
                             type="button"
                             variant="outline"
                             onClick={() => receiptsInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                           >
                             <Plus className="h-4 w-4" /> Anexar Comprovante
                           </Button>
@@ -7452,7 +7452,7 @@ export default function PropostaForm() {
                                     <button
                                       type="button"
                                       onClick={() => downloadProposalAttachment(att)}
-                                      className="text-[#3F6B37] hover:text-[#2E5028] hover:bg-[#EDF4E9] p-1 rounded-md transition-colors"
+                                      className="text-[#2070A0] hover:text-[#185880] hover:bg-[#EFF6FA] p-1 rounded-md transition-colors"
                                       title="Baixar anexo"
                                     >
                                       <Download className="h-3.5 w-3.5" />
@@ -7488,7 +7488,7 @@ export default function PropostaForm() {
                             type="button"
                             variant="outline"
                             onClick={() => clientDocsInputRef.current?.click()}
-                            className="w-full h-9 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center justify-center gap-1.5"
+                            className="w-full h-9 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center justify-center gap-1.5"
                           >
                             <Plus className="h-4 w-4" /> Anexar Documentos
                           </Button>
@@ -7615,7 +7615,7 @@ export default function PropostaForm() {
                                           variant="ghost"
                                           size="sm"
                                           onClick={() => handleStartEditComment(comm)}
-                                          className="h-7 px-2 text-[11px] text-[#3F6B37] hover:bg-[#EDF4E9] rounded-lg"
+                                          className="h-7 px-2 text-[11px] text-[#2070A0] hover:bg-[#EFF6FA] rounded-lg"
                                           title="Editar comentário"
                                         >
                                           <Edit className="h-3 w-3 mr-1" />
@@ -7707,7 +7707,7 @@ export default function PropostaForm() {
                                             }
                                             editCommentFileInputRef.current?.click()
                                           }}
-                                          className="h-7 px-2.5 rounded-lg border-[#DCE8D6] text-xs text-[#3F6B37] hover:bg-[#EDF4E9]"
+                                          className="h-7 px-2.5 rounded-lg border-[#A5CBE3] text-xs text-[#2070A0] hover:bg-[#EFF6FA]"
                                           title="Anexar arquivo ao comentário (máx. 5)"
                                         >
                                           <Paperclip className="h-3 w-3 mr-1" />
@@ -7729,10 +7729,11 @@ export default function PropostaForm() {
                                         <Button
                                           type="button"
                                           size="sm"
-                                          onClick={() => handleSaveEditComment(comm.id)}
-                                          disabled={updatingComment || !editingCommentText.trim()}
-                                          className="h-7 px-3 rounded-lg bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+                                          onClick={handleAddComment}
+                                          disabled={submittingComment || !newCommentText.trim()}
+                                          className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
                                         >
+                                          {' '}
                                           {updatingComment ? (
                                             <>
                                               <Loader2 className="h-3 w-3 animate-spin mr-1" />
@@ -7866,7 +7867,7 @@ export default function PropostaForm() {
                                   }
                                   newCommentFileInputRef.current?.click()
                                 }}
-                                className="h-8 px-2.5 rounded-lg border-[#DCE8D6] text-xs text-[#3F6B37] hover:bg-[#EDF4E9]"
+                                className="h-8 px-2.5 rounded-lg border-[#A5CBE3] text-xs text-[#2070A0] hover:bg-[#EFF6FA]"
                                 title="Anexar arquivo ao comentário (máx. 5)"
                               >
                                 <Paperclip className="h-3.5 w-3.5 mr-1" />
@@ -7878,7 +7879,7 @@ export default function PropostaForm() {
                               type="button"
                               disabled={!newCommentText.trim() || savingComment}
                               onClick={handleAddInternalComment}
-                              className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5"
+                              className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
                             >
                               {savingComment ? (
                                 <>
@@ -7926,7 +7927,7 @@ export default function PropostaForm() {
                 size="sm"
                 onClick={() => id && loadHistory(id)}
                 disabled={loadingHistory || !id || id === 'nova' || id === 'novo'}
-                className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-bold uppercase self-start sm:self-auto"
+                className="h-8 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase self-start sm:self-auto"
               >
                 {loadingHistory ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
@@ -8061,7 +8062,7 @@ export default function PropostaForm() {
             type="button"
             variant="outline"
             onClick={handleSendWhatsApp}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
             title="Enviar Proposta via Linha Vendas (wa.me)"
           >
             <MessageCircle className="h-4 w-4 text-[#25D366]" />
@@ -8075,7 +8076,7 @@ export default function PropostaForm() {
             type="button"
             variant="outline"
             onClick={handleSendEmail}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
             title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
           >
             <Mail className="h-4 w-4 text-[#245D9E]" />
@@ -8089,13 +8090,13 @@ export default function PropostaForm() {
               variant="outline"
               disabled={duplicating || saving}
               onClick={handleDuplicateProposal}
-              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
               title="Duplicar esta proposta gerando um novo número sequencial do ano corrente"
             >
               {duplicating ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
               ) : (
-                <Copy className="h-4 w-4 text-[#3F6B37]" />
+                <Copy className="h-4 w-4 text-[#2070A0]" />
               )}
               <span>Duplicar</span>
             </Button>
@@ -8107,10 +8108,10 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               onClick={() => handlePrint(false)}
-              className="h-10 px-3.5 rounded-xl border-[#DCE8D6] text-[#22301E] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
               title="Imprimir Proposta"
             >
-              <Printer className="h-4 w-4 text-[#5B8C51]" />
+              <Printer className="h-4 w-4 text-[#2070A0]" />
               <span>Imprimir</span>
             </Button>
           )}
@@ -8122,17 +8123,17 @@ export default function PropostaForm() {
               variant="outline"
               disabled={generatingOrder || saving || duplicating}
               onClick={handleGenerateOrder}
-              className="h-10 px-3.5 rounded-xl border-[#8FB887] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
               title="GERAR ORDEM DE SERVIÇO — CÓPIA FIEL DA PROPOSTA"
             >
               {generatingOrder ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-[#3F6B37]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                   <span>GERANDO OS...</span>
                 </>
               ) : (
                 <>
-                  <ClipboardList className="h-4 w-4 text-[#3F6B37]" />
+                  <ClipboardList className="h-4 w-4 text-[#2070A0]" />
                   <span>GERAR OS</span>
                 </>
               )}
@@ -8145,7 +8146,7 @@ export default function PropostaForm() {
               type="button"
               disabled={saving}
               onClick={handleSaveProposal}
-              className="h-10 px-5 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] inline-flex items-center gap-1.5 shrink-0"
+              className="h-10 px-5 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(32,112,160,0.25)] inline-flex items-center gap-1.5 shrink-0"
             >
               {saving ? (
                 <>
@@ -8311,7 +8312,7 @@ export default function PropostaForm() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-8 px-3 rounded-xl border-[#8FB887] text-[#3F6B37] group-hover:bg-[#5B8C51] group-hover:text-white shrink-0 font-semibold text-xs"
+                      className="h-8 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] group-hover:bg-[#2070A0] group-hover:text-white shrink-0 font-semibold text-xs"
                     >
                       Selecionar
                     </Button>
@@ -8423,7 +8424,7 @@ export default function PropostaForm() {
                 type="button"
                 disabled={validatingBilling}
                 onClick={handleConfirmBillingValidation}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4 shadow-[0_2px_8px_rgba(91,140,81,0.25)] flex items-center gap-1.5"
+                className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold h-10 px-4 shadow-[0_2px_8px_rgba(32,112,160,0.25)] flex items-center gap-1.5"
               >
                 {validatingBilling ? (
                   <>
@@ -8544,7 +8545,7 @@ export default function PropostaForm() {
                 !limitIncreaseJustification.trim()
               }
               onClick={handleConfirmRequestLimitIncrease}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-5 flex items-center gap-2 shadow-xs"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold h-10 px-5 flex items-center gap-2 shadow-xs"
             >
               {sendingLimitIncrease ? (
                 <>
@@ -8592,7 +8593,7 @@ export default function PropostaForm() {
                   handlePrint(true)
                 }, 150)
               }}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
               Sim, Imprimir Sem Valor
             </Button>
@@ -8782,7 +8783,7 @@ export default function PropostaForm() {
                   await executeSendEmail()
                 }
               }}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold"
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white font-semibold"
             >
               Sim, Enviar Mesmo Assim
             </Button>
@@ -8967,7 +8968,7 @@ export default function PropostaForm() {
                 setPostSaveModalOpen(false)
                 promptAttachAndSend('whatsapp')
               }}
-              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#E8F5E9] text-xs font-semibold text-[#2E7D32] flex items-center gap-2.5"
+              className="h-11 justify-start px-4 rounded-xl border-[#A5CBE3] hover:bg-[#EFF6FA] text-xs font-semibold text-[#2070A0] flex items-center gap-2.5"
             >
               <MessageCircle className="h-4 w-4 text-[#25D366] shrink-0" />
               <span>Enviar via WhatsApp</span>
@@ -8982,7 +8983,7 @@ export default function PropostaForm() {
                 setPostSaveModalOpen(false)
                 promptAttachAndSend('email')
               }}
-              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EFF5FC] text-xs font-semibold text-[#245D9E] flex items-center gap-2.5"
+              className="h-11 justify-start px-4 rounded-xl border-[#A5CBE3] hover:bg-[#EFF5FC] text-xs font-semibold text-[#245D9E] flex items-center gap-2.5"
             >
               <Mail className="h-4 w-4 text-[#245D9E] shrink-0" />
               <span>Enviar via E-mail</span>
@@ -8997,7 +8998,7 @@ export default function PropostaForm() {
                 setPostSaveModalOpen(false)
                 promptAttachAndSend('both')
               }}
-              className="h-11 justify-start px-4 rounded-xl border-[#8FB887] hover:bg-[#EDF4E9] text-xs font-semibold text-[#3F6B37] flex items-center gap-2.5"
+              className="h-11 justify-start px-4 rounded-xl border-[#A5CBE3] hover:bg-[#EFF6FA] text-xs font-semibold text-[#2070A0] flex items-center gap-2.5"
             >
               <div className="flex items-center -space-x-1 shrink-0">
                 <MessageCircle className="h-4 w-4 text-[#25D366]" />
@@ -9070,7 +9071,7 @@ export default function PropostaForm() {
               type="button"
               variant="outline"
               onClick={() => sendFilesInputRef.current?.click()}
-              className="w-full h-11 rounded-xl border-dashed border-2 border-[#8FB887] hover:bg-[#F4F9F2] text-xs font-semibold text-[#3F6B37] flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl border-dashed border-2 border-[#A5CBE3] hover:bg-[#EFF6FA] text-xs font-semibold text-[#2070A0] flex items-center justify-center gap-2"
             >
               <Upload className="h-4 w-4" />
               <span>Escolher Arquivos para Anexar</span>
@@ -9117,10 +9118,11 @@ export default function PropostaForm() {
             </Button>
             <Button
               type="button"
-              disabled={uploadingSendFiles || selectedLocalFilesForSend.length === 0}
-              onClick={() => handleProceedSend(true)}
-              className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold h-10 px-4"
+              disabled={sendingCreditRequest}
+              onClick={handleConfirmSendCreditRequest}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold h-10 px-4"
             >
+              {' '}
               {uploadingSendFiles ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />

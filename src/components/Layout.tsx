@@ -294,7 +294,7 @@ export default function Layout() {
     },
     {
       key: 'producao',
-      name: 'PRODUÇÃO',
+      name: 'Produção',
       path: '/producao/distribuicao',
       icon: Factory,
       visible:
@@ -304,7 +304,7 @@ export default function Layout() {
     },
     {
       key: 'fornecedores',
-      name: 'FORNECEDORES',
+      name: 'Fornecedores',
       path: '/fornecedores',
       icon: Store,
       visible: isMenuVisible('fornecedores'),
@@ -344,7 +344,7 @@ export default function Layout() {
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
     {
       key: 'ponto_quiosque',
-      name: 'PONTO DA PRODUÇÃO (QUIOSQUE)',
+      name: 'Ponto da Produção',
       path: '/ponto',
       icon: Clock,
     },
@@ -991,7 +991,7 @@ export default function Layout() {
                       }`}
                     >
                       {renderWithTooltip(
-                        'MÓDULO PRODUÇÃO',
+                        'Produção',
                         <div
                           className={`flex items-center ${
                             !isVisuallyExpanded
@@ -1018,7 +1018,7 @@ export default function Layout() {
                               <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
-                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>PRODUÇÃO</span>
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>Produção</span>
                           </div>
                           {isVisuallyExpanded && (
                             <div className="flex items-center gap-1">
@@ -1108,7 +1108,7 @@ export default function Layout() {
                       }`}
                     >
                       {renderWithTooltip(
-                        'FORNECEDORES',
+                        'Fornecedores',
                         <div
                           className={`flex items-center ${
                             !isVisuallyExpanded
@@ -1136,7 +1136,7 @@ export default function Layout() {
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>
-                              FORNECEDORES
+                              Fornecedores
                             </span>
                           </div>
                           {isVisuallyExpanded && (
