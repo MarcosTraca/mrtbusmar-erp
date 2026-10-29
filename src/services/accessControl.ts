@@ -427,16 +427,33 @@ export function checkCollaboratorSchedule(
   }
 
   // 5. Cálculo do tempo restante até a saída (para emitir aviso 5 minutos antes)
+  // Calcula em milissegundos precisos até effectiveExitMin (fim de horário + tolerância de 4 min)
   let minutesUntilExit: number | null = null
   let shouldWarnExitSoon = false
 
   if (effective.effectiveExitMin !== undefined) {
-    const diff = effective.effectiveExitMin - currentMinutes
-    if (diff >= 0 && diff <= WARNING_BEFORE_LOGOUT_MINUTES) {
-      minutesUntilExit = diff
+    const exitHour = Math.floor(effective.effectiveExitMin / 60)
+    const exitMin = effective.effectiveExitMin % 60
+    const exitDate = new Date(now)
+    exitDate.setHours(exitHour, exitMin, 0, 0)
+    const diffMs = exitDate.getTime() - now.getTime()
+    const diffMinutesFloat = diffMs / (60 * 1000)
+
+    if (diffMs <= 0) {
+      // Já passou do limite de saída tolerado
+      const exitFormatted = minutesToTime(effective.effectiveExitMin)
+      const confFormatted = effective.configuredEnd || exitFormatted
+      return {
+        allowed: false,
+        reason: `ACESSO FORA DO HORÁRIO PERMITIDO. EXPEDIENTE ENCERRADO ÀS ${confFormatted}. LIMITE MÁXIMO PERMITIDO ERA ATÉ ÀS ${exitFormatted} (COM TOLERÂNCIA DE 4 MINUTOS).`,
+      }
+    }
+
+    if (diffMinutesFloat <= WARNING_BEFORE_LOGOUT_MINUTES) {
+      minutesUntilExit = Math.ceil(diffMinutesFloat)
       shouldWarnExitSoon = true
-    } else if (diff > WARNING_BEFORE_LOGOUT_MINUTES) {
-      minutesUntilExit = diff
+    } else {
+      minutesUntilExit = Math.ceil(diffMinutesFloat)
     }
   }
 

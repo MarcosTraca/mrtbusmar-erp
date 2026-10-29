@@ -249,8 +249,8 @@ export default function Login() {
           })
           return
         }
-        // Incrementa o contador de erros no dispositivo para este e-mail
-        const updated = recordFailedLoginAttempt(cleanEmail)
+        // Incrementa o contador de erros (dispositivo + servidor PocketBase)
+        const updated = await recordFailedLoginAttempt(cleanEmail)
         setAttemptsState(updated)
 
         // Busca dados adicionais do colaborador
@@ -260,12 +260,19 @@ export default function Login() {
           }
         })
 
-        // Mensagens conforme regra de negócio:
-        // 1º e 2º erros: mensagem genérica de credenciais inválidas.
-        // 3º erro: "Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha."
-        // 4º erro: credenciais inválidas + contador restante ("Resta apenas 1 tentativa").
-        // 5º erro (ou posterior): bloqueio obrigatório com instrução de recuperação.
-        if (updated.isLocked) {
+        // Se o usuário for administrador e enviou reset automático no 5º erro
+        if (updated.isAdmin && updated.adminResetEmailSent) {
+          setResetEmailSent(true)
+          setErrors({
+            general:
+              'VOCÊ ERROU A SENHA DESTE ADMINISTRADOR 5 VEZES CONSECUTIVAS. UM E-MAIL COM O LINK DE REDEFINIÇÃO DE SENHA FOI ENVIADO AUTOMATICAMENTE PARA A SUA CAIXA DE ENTRADA.',
+          })
+          toast({
+            title: 'E-MAIL DE REDEFINIÇÃO ENVIADO!',
+            description:
+              'LIMITE DE 5 ERROS DO ADMINISTRADOR ATINGIDO. E-MAIL DE REDEFINIÇÃO ENVIADO AUTOMATICAMENTE.',
+          })
+        } else if (updated.isLocked) {
           setErrors({
             general:
               'VOCÊ ERROU A SENHA 5 VEZES. POR SEGURANÇA, É OBRIGATÓRIO SOLICITAR A RECUPERAÇÃO DA SENHA ABAIXO.',
@@ -278,29 +285,29 @@ export default function Login() {
         } else if (updated.attempts === 3) {
           setErrors({
             general:
-              'Credenciais inválidas. Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.',
+              'CREDENCIAS INVÁLIDAS. FALTAM MAIS DUAS TENTATIVAS. APÓS A 5ª, SERÁ NECESSÁRIO RECUPERAR A SENHA.',
           })
           toast({
-            title: 'Atenção às tentativas',
+            title: 'ATENÇÃO ÀS TENTATIVAS',
             description:
-              'Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.',
+              'FALTAM MAIS DUAS TENTATIVAS. APÓS A 5ª, SERÁ NECESSÁRIO RECUPERAR A SENHA.',
             variant: 'destructive',
           })
         } else if (updated.attempts === 4) {
           setErrors({
             general:
-              'Credenciais inválidas. Resta apenas 1 tentativa antes do bloqueio para recuperação.',
+              'CREDENCIAS INVÁLIDAS. RESTA APENAS 1 TENTATIVA ANTES DO BLOQUEIO PARA RECUPERAÇÃO.',
           })
           toast({
-            title: 'Última tentativa!',
-            description: 'Resta apenas mais 1 tentativa antes da recuperação obrigatória.',
+            title: 'ÚLTIMA TENTATIVA!',
+            description: 'RESTA APENAS MAIS 1 TENTATIVA ANTES DA RECUPERAÇÃO OBRIGATÓRIA.',
             variant: 'destructive',
           })
         } else {
-          setErrors({ general: 'E-mail ou senha incorretos' })
+          setErrors({ general: 'E-MAIL OU SENHA INCORRETOS.' })
           toast({
-            title: 'Falha no login',
-            description: 'E-mail ou senha incorretos. Verifique suas credenciais.',
+            title: 'FALHA NO LOGIN',
+            description: 'E-MAIL OU SENHA INCORRETOS. VERIFIQUE SUAS CREDENCIAIS.',
             variant: 'destructive',
           })
         }
@@ -473,24 +480,24 @@ export default function Login() {
             <div className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-900 space-y-1">
               <div className="flex items-center gap-2 font-bold text-amber-950">
                 <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
+                <span className="uppercase">
                   {attemptsState.attempts === 3
-                    ? 'Faltam mais duas tentativas!'
-                    : 'Atenção: Resta apenas 1 tentativa!'}
+                    ? 'FALTAM MAIS DUAS TENTATIVAS!'
+                    : 'ATENÇÃO: RESTA APENAS 1 TENTATIVA!'}
                 </span>
               </div>
-              <p className="text-[11px] text-amber-800 leading-relaxed">
+              <p className="text-[11px] text-amber-800 leading-relaxed uppercase">
                 {attemptsState.attempts === 3
-                  ? 'Você realizou 3 tentativas incorretas. Faltam mais duas tentativas. Após a 5ª, será necessário recuperar a senha.'
-                  : 'Restam apenas 1 tentativa. Na próxima tentativa incorreta, a tela exigirá a recuperação de senha.'}
+                  ? 'VOCÊ REALIZOU 3 TENTATIVAS INCORRETAS. FALTAM MAIS DUAS TENTATIVAS. APÓS A 5ª, SERÁ NECESSÁRIO RECUPERAR A SENHA.'
+                  : 'RESTA APENAS 1 TENTATIVA. NA PRÓXIMA TENTATIVA INCORRETA, A TELA EXIGIRÁ A RECUPERAÇÃO DE SENHA.'}
               </p>
-              <div className="pt-1 flex items-center justify-between text-[10px] font-semibold text-amber-900">
+              <div className="pt-1 flex items-center justify-between text-[10px] font-semibold text-amber-900 uppercase">
                 <span>
-                  Tentativas: {attemptsState.attempts} de {MAX_ALLOWED_ATTEMPTS}
+                  TENTATIVAS: {attemptsState.attempts} DE {MAX_ALLOWED_ATTEMPTS}
                 </span>
                 <span className="text-[#5B8C51] font-bold">
-                  Restam {attemptsState.remainingAttempts}{' '}
-                  {attemptsState.remainingAttempts === 1 ? 'tentativa' : 'tentativas'}
+                  RESTAM {attemptsState.remainingAttempts}{' '}
+                  {attemptsState.remainingAttempts === 1 ? 'TENTATIVA' : 'TENTATIVAS'}
                 </span>
               </div>
             </div>

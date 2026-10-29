@@ -804,19 +804,27 @@ export default function CredenciaisColaboradores() {
                     </Button>
                   )}
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      openCredentialsModal(collab)
-                    }}
-                    className="h-8 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold uppercase flex items-center gap-1.5 ml-auto shadow-2xs"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    <span>GERENCIAR</span>
-                  </Button>
+                  {/* Se o colaborador for ADMINISTRADOR e o usuário logado for FINANCEIRO (não admin), não permite edição */}
+                  {isCollaboratorAdmin(collab) && !isAdmin ? (
+                    <div className="inline-flex items-center gap-1 text-[11px] font-bold text-gray-500 uppercase ml-auto py-1 px-2 rounded-lg bg-gray-100 border border-gray-200">
+                      <Lock className="h-3.5 w-3.5 text-gray-400" />
+                      <span>GERENCIAMENTO RESTRITO AO ADMINISTRADOR</span>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openCredentialsModal(collab)
+                      }}
+                      className="h-8 px-3.5 rounded-xl border-[#BCD4B4] bg-[#EDF4E9] text-[#2D5A27] hover:bg-[#DCE8D6] text-xs font-bold uppercase flex items-center gap-1.5 ml-auto shadow-2xs"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      <span>GERENCIAR</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             )
@@ -843,19 +851,30 @@ export default function CredenciaisColaboradores() {
             <div className="space-y-4 py-2">
               {/* Status de Acesso e Permissão */}
               {isCollaboratorAdmin(selectedCollab) ? (
-                <div className="p-3 rounded-2xl bg-[#EDF4E9] border border-[#BCD4B4] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-bold text-[#3F6B37] uppercase block">
-                      PERFIL ADMINISTRATIVO:
+                <div className="p-3.5 rounded-2xl bg-[#EDF4E9] border border-[#BCD4B4] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold text-[#3F6B37] uppercase block">
+                        PERFIL ADMINISTRATIVO:
+                      </span>
+                      <strong className="text-xs uppercase font-bold text-[#2D5A27] flex items-center gap-1.5">
+                        <ShieldCheck className="h-4 w-4 text-[#3F6B37]" />
+                        ADMINISTRADOR — ACESSO TOTAL PERMANENTE (NÃO BLOQUEÁVEL)
+                      </strong>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-xl bg-[#2D5A27] text-white text-[10.5px] font-bold uppercase shadow-2xs">
+                      ACESSO IRRESTRITO
                     </span>
-                    <strong className="text-xs uppercase font-bold text-[#2D5A27] flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4 text-[#3F6B37]" />
-                      ADMINISTRADOR — ACESSO TOTAL PERMANENTE (NÃO BLOQUEÁVEL)
-                    </strong>
                   </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-[#2D5A27] text-white text-[10.5px] font-bold uppercase shadow-2xs">
-                    ACESSO IRRESTRITO
-                  </span>
+                  {!isAdmin && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs uppercase font-bold flex items-center gap-2">
+                      <Lock className="h-4 w-4 text-amber-700 shrink-0" />
+                      <span>
+                        ESTA É A CREDENCIAL DO ADMINISTRADOR. USUÁRIOS DO FINANCEIRO NÃO TÊM
+                        PERMISSÃO PARA MEXER NESTA CONTA.
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-3 rounded-2xl bg-[#F7FAF5] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2">
@@ -1075,7 +1094,15 @@ export default function CredenciaisColaboradores() {
               </div>
 
               {/* DEFINIÇÃO / REDEFINIÇÃO DE SENHA */}
-              {canManagePasswords ? (
+              {isCollaboratorAdmin(selectedCollab) && !isAdmin ? (
+                <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-gray-700 uppercase font-semibold flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-gray-500 shrink-0" />
+                  <span>
+                    A SENHA E DADOS DE ACESSO DO ADMINISTRADOR SÓ PODEM SER ALTERADOS PELO PRÓPRIO
+                    ADMINISTRADOR.
+                  </span>
+                </div>
+              ) : canManagePasswords ? (
                 <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="text-xs font-bold text-[#22301E] uppercase">

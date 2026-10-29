@@ -3,6 +3,7 @@ import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
 import {
   checkCollaboratorSchedule,
+  resolveEffectiveSchedule,
   type CollaboratorAccessRules,
   WARNING_BEFORE_LOGOUT_MINUTES,
 } from '@/services/accessControl'
@@ -246,15 +247,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let inactivityTimeoutMinutes = 90
     let isMounted = true
 
-    // Timers de inatividade
+    // Timers de inatividade e encerramento de horário
     let inactivityWarnTimer: ReturnType<typeof setTimeout> | null = null
     let inactivityLogoutTimer: ReturnType<typeof setTimeout> | null = null
+    let scheduleLogoutTimer: ReturnType<typeof setTimeout> | null = null
 
     const handleInactivityLogout = () => {
       if (!isMounted) return
       console.warn('Sessão encerrada por inatividade.')
       signOut()
       window.location.href = '/login?reason=inactivity'
+    }
+
+    const handleScheduleLogout = () => {
+      if (!isMounted) return
+      console.warn('Sessão encerrada por término do expediente.')
+      signOut()
+      window.location.href = '/login?reason=schedule_time'
     }
 
     const handleInactivityWarn = () => {
@@ -298,8 +307,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const now = new Date()
       const res = checkCollaboratorSchedule(collaboratorRules, userEmail, now)
 
-      // Se não for permitido, derruba a sessão
+      // Se não for permitido, derruba a sessão imediatamente
       if (!res.allowed) {
+        if (scheduleLogoutTimer) {
+          clearTimeout(scheduleLogoutTimer)
+          scheduleLogoutTimer = null
+        }
         signOut()
         if (res.isLunchBlock) {
           window.location.href = '/login?reason=lunch'
@@ -309,22 +322,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      // Se estiver a 5 minutos ou menos de ser derrubado por fim de horário
+      // Se estiver a 5 minutos ou menos de ser derrubado por fim de horário (com a tolerância de 4 min já embutida)
       if (res.shouldWarnExitSoon) {
-        const remainingMins = Math.max(1, res.minutesUntilExit ?? WARNING_BEFORE_LOGOUT_MINUTES)
-        const deadline = Date.now() + remainingMins * 60 * 1000
+        // Calcula o timestamp exato do fim do horário permitido com a tolerância de 4 min
+        const effective = resolveEffectiveSchedule(collaboratorRules, now)
+        let exactDeadlineMs =
+          Date.now() + (res.minutesUntilExit ?? WARNING_BEFORE_LOGOUT_MINUTES) * 60 * 1000
+        if (effective.effectiveExitMin !== undefined) {
+          const exitH = Math.floor(effective.effectiveExitMin / 60)
+          const exitM = effective.effectiveExitMin % 60
+          const exitD = new Date(now)
+          exitD.setHours(exitH, exitM, 0, 0)
+          exactDeadlineMs = exitD.getTime()
+        }
+
+        const remainingMs = Math.max(0, exactDeadlineMs - Date.now())
+        const remainingMins = Math.max(1, Math.ceil(remainingMs / (60 * 1000)))
+
+        // Se o tempo restante até a saída com tolerância já for 0 ou negativo, derruba na hora
+        if (remainingMs <= 500) {
+          handleScheduleLogout()
+          return
+        }
+
+        // Agenda timeout pontual para derrubar a sessão no momento exato em que a contagem zera
+        if (scheduleLogoutTimer) clearTimeout(scheduleLogoutTimer)
+        scheduleLogoutTimer = setTimeout(() => {
+          handleScheduleLogout()
+        }, remainingMs)
+
         setSessionWarning((prev) => {
-          // Se já tem aviso ativo para o mesmo motivo, mantém deadline mais preciso
-          if (prev.active && prev.reason === 'schedule') return prev
+          // Se já tem aviso ativo para o mesmo motivo e mesmo deadline próximo, não sobrescreve
+          if (
+            prev.active &&
+            prev.reason === 'schedule' &&
+            prev.deadlineMs &&
+            Math.abs(prev.deadlineMs - exactDeadlineMs) < 2000
+          ) {
+            return prev
+          }
           return {
             active: true,
             reason: 'schedule',
             message: `ATENÇÃO: SUA SESSÃO SERÁ ENCERRADA EM ${remainingMins} MINUTO${remainingMins > 1 ? 'S' : ''}.`,
-            deadlineMs: deadline,
+            deadlineMs: exactDeadlineMs,
           }
         })
       } else {
-        // Se saiu da janela de aviso de horário e não é inatividade, limpa
+        // Se saiu da janela de aviso de horário e não é inatividade, limpa timer e banner
+        if (scheduleLogoutTimer) {
+          clearTimeout(scheduleLogoutTimer)
+          scheduleLogoutTimer = null
+        }
         setSessionWarning((prev) => {
           if (prev.active && prev.reason === 'schedule') {
             return { active: false }
@@ -386,6 +435,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearInterval(scheduleInterval)
       if (inactivityWarnTimer) clearTimeout(inactivityWarnTimer)
       if (inactivityLogoutTimer) clearTimeout(inactivityLogoutTimer)
+      if (scheduleLogoutTimer) clearTimeout(scheduleLogoutTimer)
       activityEvents.forEach((evt) => {
         window.removeEventListener(evt, resetInactivityTimers)
       })

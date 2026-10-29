@@ -22,12 +22,26 @@ export function SessionWarningBanner() {
     return () => clearInterval(timer)
   }, [sessionWarning.active])
 
+  // Garantia extra defensiva: se o deadline estiver ativo e a contagem zerar,
+  // força logout pontual imediatamente se o timeout do hook ainda não tiver completado
+  useEffect(() => {
+    if (!sessionWarning.active || !sessionWarning.deadlineMs) return
+    if (sessionWarning.deadlineMs <= now) {
+      console.warn('Contagem zerou no banner. Executando encerramento da sessão...')
+      if (sessionWarning.reason === 'schedule') {
+        window.location.href = '/login?reason=schedule_time'
+      } else {
+        window.location.href = '/login?reason=inactivity'
+      }
+    }
+  }, [sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
+
   if (!sessionWarning.active) return null
 
   // Calcula minutos e segundos restantes
   let remainingSeconds = 300 // fallback 5 min
   if (sessionWarning.deadlineMs) {
-    remainingSeconds = Math.max(0, Math.ceil((sessionWarning.deadlineMs - now) / 1000))
+    remainingSeconds = Math.max(0, Math.round((sessionWarning.deadlineMs - now) / 1000))
   }
   const mins = Math.floor(remainingSeconds / 60)
   const secs = remainingSeconds % 60
@@ -36,42 +50,45 @@ export function SessionWarningBanner() {
   const isSchedule = sessionWarning.reason === 'schedule'
 
   return (
-    <div
+    <aside
       role="alert"
-      className="fixed top-0 left-0 right-0 z-50 bg-[#8B2515] text-white shadow-2xl border-b-2 border-red-400 px-4 py-3 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300"
+      aria-live="assertive"
+      className="sticky top-0 left-0 right-0 z-[60] bg-[#8B2515] text-white shadow-2xl border-b-2 border-red-400 px-4 py-2.5 sm:py-3 transition-all animate-in fade-in slide-in-from-top-2 duration-300 print:hidden"
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 border border-white/25">
-          <AlertTriangle className="h-5 w-5 text-amber-300 animate-pulse" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-xs sm:text-sm tracking-wide uppercase text-white">
+      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-center text-center gap-2 sm:gap-4 relative px-2">
+        <div className="flex items-center justify-center gap-2.5 flex-wrap text-center">
+          <div className="h-7 w-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 border border-white/25">
+            <AlertTriangle className="h-4 w-4 text-amber-300 animate-pulse" />
+          </div>
+
+          <div className="flex items-center justify-center gap-2 flex-wrap text-center">
+            <span className="font-bold text-xs sm:text-sm tracking-wide uppercase text-white drop-shadow-xs">
               {sessionWarning.message || 'ATENÇÃO: SUA SESSÃO SERÁ ENCERRADA EM 5 MINUTOS.'}
             </span>
-            <span className="inline-flex items-center gap-1 font-mono font-extrabold text-xs bg-black/30 border border-white/20 px-2 py-0.5 rounded-md text-amber-200">
-              <Clock className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 font-mono font-extrabold text-xs sm:text-sm bg-black/40 border border-white/30 px-2 py-0.5 rounded-md text-amber-200 shadow-inner">
+              <Clock className="h-3.5 w-3.5 text-amber-300" />
               {timeFormatted}
             </span>
           </div>
-          <p className="text-[11px] text-white/90 uppercase font-medium mt-0.5">
-            {isSchedule
-              ? 'SEU EXPEDIENTE ESTÁ CHEGANDO AO FIM (COM A TOLERÂNCIA DE 4 MINUTOS). SALVE SUAS TAREFAS.'
-              : 'NENHUMA ATIVIDADE RECENTE DETECTADA. MOVA O MOUSE OU CLIQUE PARA CONTINUAR.'}
-          </p>
-        </div>
-      </div>
 
-      {!isSchedule && (
-        <button
-          type="button"
-          onClick={clearInactivityWarning}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#8B2515] hover:bg-amber-100 font-bold text-xs uppercase shadow-sm transition-all shrink-0 cursor-pointer"
-        >
-          <MousePointerClick className="h-3.5 w-3.5" />
-          ESTOU AQUI (CONTINUAR)
-        </button>
-      )}
-    </div>
+          <span className="text-[11px] text-white/95 uppercase font-medium block sm:inline">
+            {isSchedule
+              ? '— SEU EXPEDIENTE ESTÁ CHEGANDO AO FIM (COM A TOLERÂNCIA DE 4 MINUTOS). SALVE SUAS TAREFAS.'
+              : '— NENHUMA ATIVIDADE RECENTE DETECTADA. MOVA O MOUSE OU CLIQUE PARA CONTINUAR.'}
+          </span>
+        </div>
+
+        {!isSchedule && (
+          <button
+            type="button"
+            onClick={clearInactivityWarning}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-[#8B2515] hover:bg-amber-100 font-bold text-xs uppercase shadow-sm transition-all shrink-0 cursor-pointer"
+          >
+            <MousePointerClick className="h-3.5 w-3.5" />
+            ESTOU AQUI (CONTINUAR)
+          </button>
+        )}
+      </div>
+    </aside>
   )
 }

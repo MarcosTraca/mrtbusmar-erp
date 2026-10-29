@@ -588,3 +588,258 @@ routerAdd('POST', '/backend/v1/mrt/generate-reset-link', (e) => {
     message: 'LINK DE REDEFINIÇÃO GERADO COM SUCESSO!',
   })
 })
+
+/**
+ * 3. Endpoint para registrar falha de autenticação do administrador no servidor
+ * e disparar automaticamente o e-mail nativo de redefinição de senha após 5 erros consecutivos.
+ * Rota: POST /backend/v1/mrt/admin-failed-attempt
+ *
+ * Parâmetros esperados no body (JSON):
+ *   { email }
+ *
+ * Gotcha Goja: Converter todos os campos com String() antes de .trim().
+ * Persistido na coleção login_failed_attempts para suportar o pool de VMs sem variáveis no top-level.
+ */
+routerAdd('POST', '/backend/v1/mrt/admin-failed-attempt', (e) => {
+  const toSafeStr = (v) => {
+    if (v === undefined || v === null) return ''
+    const s = String(v)
+    if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) {
+      return ''
+    }
+    return s
+  }
+
+  const extractBody = () => {
+    let b = {}
+    try {
+      if (e.requestInfo && typeof e.requestInfo === 'function') {
+        const info = e.requestInfo()
+        if (info && info.body) {
+          b = info.body
+        }
+      }
+    } catch (_) {}
+
+    if (!b || Object.keys(b).length === 0) {
+      try {
+        const raw = toString(e.request.body)
+        if (raw) {
+          b = JSON.parse(raw)
+        }
+      } catch (_) {}
+    }
+    return b || {}
+  }
+
+  const body = extractBody()
+  const email = toSafeStr(body.email).trim().toLowerCase()
+
+  if (!email) {
+    return e.json(400, {
+      success: false,
+      message: 'E-MAIL É OBRIGATÓRIO.',
+    })
+  }
+
+  // Verifica se o e-mail pertence a um administrador
+  let isAdmin = false
+  if (
+    email === 'marcostraca@icloud.com' ||
+    email === 'marcos@mrtbusmar.com.br' ||
+    email.indexOf('admin') !== -1
+  ) {
+    isAdmin = true
+  }
+
+  if (!isAdmin) {
+    try {
+      const uRec = $app.findFirstRecordByFilter('users', `email = '${email}'`)
+      if (uRec) {
+        const role = toSafeStr(uRec.getString('role')).toLowerCase()
+        if (role === 'admin' || role === 'administrador') {
+          isAdmin = true
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!isAdmin) {
+    try {
+      const sRec = $app.findFirstRecordByFilter('sellers', `email = '${email}'`)
+      if (sRec) {
+        const role = toSafeStr(sRec.getString('role')).toLowerCase()
+        const deptId = toSafeStr(sRec.getString('department')).trim()
+        let deptName = ''
+        if (deptId) {
+          try {
+            const d = $app.findRecordById('departments', deptId)
+            if (d) deptName = toSafeStr(d.getString('name')).toLowerCase()
+          } catch (_) {}
+        }
+        if (
+          role.indexOf('admin') !== -1 ||
+          deptName.indexOf('admin') !== -1 ||
+          role.indexOf('diretor') !== -1 ||
+          deptName.indexOf('diretoria') !== -1
+        ) {
+          isAdmin = true
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!isAdmin) {
+    // Não é admin, não rastreia no servidor para reset automático de admin
+    return e.json(200, {
+      success: true,
+      isAdmin: false,
+      attempts: 0,
+      resetEmailSent: false,
+      message: 'USUÁRIO NÃO É ADMINISTRADOR.',
+    })
+  }
+
+  // Busca ou cria o registro de tentativas na coleção login_failed_attempts
+  let attemptRec = null
+  try {
+    attemptRec = $app.findFirstRecordByFilter('login_failed_attempts', `email = '${email}'`)
+  } catch (_) {
+    attemptRec = null
+  }
+
+  const nowMs = Date.now()
+  let currentCount = 0
+
+  if (attemptRec) {
+    const lastAttemptIso = toSafeStr(attemptRec.getString('last_attempt_at'))
+    const lastAttemptMs = lastAttemptIso ? new Date(lastAttemptIso).getTime() : 0
+    // Janela de retenção: 30 minutos (reset se última tentativa foi há mais de 30 min)
+    if (nowMs - lastAttemptMs > 30 * 60 * 1000) {
+      currentCount = 0
+    } else {
+      currentCount = Number(attemptRec.getInt('attempts')) || 0
+    }
+  } else {
+    try {
+      const col = $app.findCollectionByNameOrId('login_failed_attempts')
+      attemptRec = new Record(col)
+      attemptRec.set('email', email)
+    } catch (colErr) {
+      console.log('[ADMIN_FAILED_ATTEMPT] ERRO AO CRIAR RECORD DE TENTATIVAS:', colErr)
+    }
+  }
+
+  currentCount += 1
+  let resetEmailSent = false
+  let resetError = null
+
+  // Se atingir 5 erros consecutivos (ou múltiplos de 5)
+  if (currentCount >= 5 && currentCount % 5 === 0) {
+    try {
+      let userRecord = null
+      try {
+        userRecord = $app.findFirstRecordByFilter('users', `email = '${email}'`)
+      } catch (_) {
+        userRecord = null
+      }
+
+      if (userRecord) {
+        try {
+          const usersCol = $app.findCollectionByNameOrId('users')
+          // Envia o e-mail nativo de redefinição de senha do PocketBase
+          $app.sendAuthResetPassword(usersCol, userRecord)
+          resetEmailSent = true
+          console.log(
+            '[ADMIN_FAILED_ATTEMPT] E-MAIL DE REDEFINIÇÃO ENVIADO NATIVAMENTE PARA O ADMIN:',
+            email,
+          )
+        } catch (sendErr) {
+          console.log('[ADMIN_FAILED_ATTEMPT] AVISO AO ENVIAR EMAIL DE REDEFINIÇÃO:', sendErr)
+          resetError = toSafeStr(sendErr)
+        }
+      }
+    } catch (err) {
+      console.log('[ADMIN_FAILED_ATTEMPT] ERRO AO PROCESSAR RESET DO ADMIN:', err)
+      resetError = toSafeStr(err)
+    }
+  }
+
+  if (attemptRec) {
+    try {
+      attemptRec.set('attempts', currentCount)
+      attemptRec.set('last_attempt_at', new Date(nowMs).toISOString())
+      if (resetEmailSent) {
+        attemptRec.set('reset_email_sent', true)
+      }
+      $app.save(attemptRec)
+    } catch (saveErr) {
+      console.log('[ADMIN_FAILED_ATTEMPT] AVISO AO SALVAR TENTATIVAS:', saveErr)
+    }
+  }
+
+  return e.json(200, {
+    success: true,
+    isAdmin: true,
+    attempts: currentCount,
+    resetEmailSent: resetEmailSent,
+    resetError: resetError,
+    message: resetEmailSent
+      ? 'LIMITE DE 5 ERROS CONSECUTIVOS ATINGIDO. E-MAIL DE REDEFINIÇÃO DE SENHA ENVIADO AUTOMATICAMENTE PARA O ADMINISTRADOR.'
+      : `TENTATIVA INCORRETA REGISTRADA NO SERVIDOR (${currentCount}/5).`,
+  })
+})
+
+/**
+ * 4. Endpoint para zerar tentativas do administrador ao realizar login com sucesso
+ * Rota: POST /backend/v1/mrt/admin-reset-attempts
+ */
+routerAdd('POST', '/backend/v1/mrt/admin-reset-attempts', (e) => {
+  const toSafeStr = (v) => {
+    if (v === undefined || v === null) return ''
+    const s = String(v)
+    if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) {
+      return ''
+    }
+    return s
+  }
+
+  const extractBody = () => {
+    let b = {}
+    try {
+      if (e.requestInfo && typeof e.requestInfo === 'function') {
+        const info = e.requestInfo()
+        if (info && info.body) {
+          b = info.body
+        }
+      }
+    } catch (_) {}
+
+    if (!b || Object.keys(b).length === 0) {
+      try {
+        const raw = toString(e.request.body)
+        if (raw) {
+          b = JSON.parse(raw)
+        }
+      } catch (_) {}
+    }
+    return b || {}
+  }
+
+  const body = extractBody()
+  const email = toSafeStr(body.email).trim().toLowerCase()
+
+  if (email) {
+    try {
+      const rec = $app.findFirstRecordByFilter('login_failed_attempts', `email = '${email}'`)
+      if (rec) {
+        $app.delete(rec)
+      }
+    } catch (_) {}
+  }
+
+  return e.json(200, {
+    success: true,
+    message: 'TENTATIVAS ZERADAS COM SUCESSO.',
+  })
+})

@@ -22,6 +22,9 @@ export interface LoginAttemptsState {
   isLocked: boolean
   remainingAttempts: number
   lastAttemptAt?: string
+  isAdmin?: boolean
+  adminResetEmailSent?: boolean
+  serverMessage?: string
 }
 
 /**
@@ -85,8 +88,10 @@ export function getLoginAttempts(email: string): LoginAttemptsState {
 
 /**
  * Registra uma tentativa de login falha e retorna o estado atualizado
+ * Notifica também o backend para contagem de servidor e envio automático
+ * de e-mail de redefinição após 5 erros de administrador.
  */
-export function recordFailedLoginAttempt(email: string): LoginAttemptsState {
+export async function recordFailedLoginAttempt(email: string): Promise<LoginAttemptsState> {
   const cleanEmail = normalizeEmail(email)
   if (!cleanEmail) {
     return {
@@ -102,12 +107,45 @@ export function recordFailedLoginAttempt(email: string): LoginAttemptsState {
   const isLocked = newAttempts >= MAX_ALLOWED_ATTEMPTS
   const remaining = Math.max(0, MAX_ALLOWED_ATTEMPTS - newAttempts)
 
+  let isAdmin = false
+  let adminResetEmailSent = false
+  let serverMessage = ''
+
+  // Notifica o endpoint server-side
+  try {
+    const res = await pb.send<{
+      success: boolean
+      isAdmin?: boolean
+      attempts?: number
+      resetEmailSent?: boolean
+      message?: string
+    }>('/backend/v1/mrt/admin-failed-attempt', {
+      method: 'POST',
+      body: { email: cleanEmail },
+      requestKey: null,
+    })
+    if (res?.isAdmin) {
+      isAdmin = true
+    }
+    if (res?.resetEmailSent) {
+      adminResetEmailSent = true
+    }
+    if (res?.message) {
+      serverMessage = res.message
+    }
+  } catch (serverErr) {
+    console.warn('Aviso ao registrar tentativa falha no servidor:', serverErr)
+  }
+
   const newState: LoginAttemptsState = {
     email: cleanEmail,
     attempts: newAttempts,
     isLocked,
     remainingAttempts: remaining,
     lastAttemptAt: new Date().toISOString(),
+    isAdmin,
+    adminResetEmailSent,
+    serverMessage,
   }
 
   try {
@@ -121,6 +159,7 @@ export function recordFailedLoginAttempt(email: string): LoginAttemptsState {
 
 /**
  * Zera o contador de tentativas quando o login for bem-sucedido
+ * (tanto no localStorage quanto no servidor via backend hook)
  */
 export function resetLoginAttempts(email: string): void {
   const cleanEmail = normalizeEmail(email)
@@ -129,6 +168,17 @@ export function resetLoginAttempts(email: string): void {
     localStorage.removeItem(getStorageKey(cleanEmail))
   } catch (err) {
     console.warn('Erro ao limpar tentativas de login do localStorage:', err)
+  }
+
+  // Notifica o backend para zerar contagem do servidor
+  try {
+    pb.send('/backend/v1/mrt/admin-reset-attempts', {
+      method: 'POST',
+      body: { email: cleanEmail },
+      requestKey: null,
+    }).catch(() => {})
+  } catch {
+    /* intentionally ignored */
   }
 }
 
