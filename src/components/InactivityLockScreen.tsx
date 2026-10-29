@@ -114,41 +114,46 @@ export function InactivityLockScreen() {
       role="dialog"
       aria-modal="true"
       aria-label="TELA DE BLOQUEIO POR INATIVIDADE"
-      className="fixed inset-0 z-[100000] flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#1A2218] via-[#121811] to-[#0A0E0A] text-white overflow-y-auto select-none backdrop-blur-md"
+      className="fixed inset-0 z-[100000] flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#0B1824] via-[#0E1F2E] to-[#060D14] text-white overflow-y-auto select-none backdrop-blur-md"
     >
-      {/* Luz ambiente de fundo verde esmeralda institucional */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#5B8C51]/15 rounded-full blur-3xl pointer-events-none" />
+      {/* Luz ambiente de fundo azul institucional harmonizado (#2070A0) */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-[#2070A0]/20 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-md bg-[#1B231A]/95 border-2 border-[#5B8C51]/40 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.8)] relative z-10 my-auto animate-in fade-in zoom-in-95 duration-200">
-        {/* Identidade Visual da Empresa */}
-        <div className="flex flex-col items-center text-center pb-5 border-b border-[#2C382A]">
+      <div className="w-full max-w-md bg-[#112233]/95 border-2 border-[#2070A0]/45 rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.85)] relative z-10 my-auto animate-in fade-in zoom-in-95 duration-200">
+        {/* Identidade Visual da Empresa: Logo de MINHA EMPRESA no topo do cartão */}
+        <div className="flex flex-col items-center text-center pb-5 border-b border-[#1E364C]">
           {(() => {
             const logoUrl = getCompanyLogoUrl(companyProfile)
             if (logoUrl && !logoFailed) {
               return (
-                <div className="h-12 max-w-[160px] rounded-2xl overflow-hidden bg-white/95 p-1.5 flex items-center justify-center shadow-md mb-2.5">
+                <div className="w-full max-w-[280px] h-[120px] max-h-[140px] rounded-2xl bg-white/95 p-3 flex items-center justify-center shadow-lg mb-3 border border-[#2070A0]/30 transition-all">
                   <img
                     src={logoUrl}
-                    alt={companyProfile?.legal_name || 'MRT BUSMAR'}
+                    alt={companyProfile?.legal_name || 'LOGO MRT BUSMAR'}
                     onError={() => setLogoFailed(true)}
-                    className="max-h-9 max-w-full object-contain"
+                    className="max-h-[110px] w-auto max-w-full object-contain drop-shadow-xs"
                   />
                 </div>
               )
             }
             return (
-              <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-md mb-2.5 border border-[#8FB887]/40">
-                <span className="font-serif italic font-bold text-xl tracking-tight">MB</span>
+              <div className="flex flex-col items-center justify-center mb-3">
+                <div className="h-16 w-16 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-lg border-2 border-[#4A9FD1]/40 mb-2">
+                  <span className="font-serif italic font-bold text-2xl tracking-tight">MB</span>
+                </div>
+                <span className="font-serif italic font-bold text-xl sm:text-2xl text-white tracking-wider uppercase">
+                  MRT BUSMAR
+                </span>
               </div>
             )
           })()}
 
-          <h1 className="font-serif italic font-bold text-lg sm:text-xl text-white tracking-tight uppercase">
+          <h1 className="font-serif italic font-bold text-base sm:text-lg text-white tracking-tight uppercase">
             {companyProfile?.legal_name?.trim() ||
               companyProfile?.trade_name?.trim() ||
               'MRT BUSMAR'}
           </h1>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8FC982] mt-0.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6DB8E8] mt-0.5">
             SISTEMA DE GESTÃO INTEGRADA · CORTE & DOBRA
           </p>
         </div>
@@ -161,15 +166,15 @@ export function InactivityLockScreen() {
               <img
                 src={userAvatarUrl}
                 alt={displayName}
-                className="h-20 w-20 rounded-full object-cover border-3 border-[#5B8C51] shadow-lg ring-4 ring-[#5B8C51]/20"
+                className="h-20 w-20 rounded-full object-cover border-3 border-[#2070A0] shadow-lg ring-4 ring-[#2070A0]/25"
               />
             ) : (
-              <div className="h-20 w-20 rounded-full bg-[#5B8C51]/30 text-[#A2E297] flex items-center justify-center font-serif italic font-black text-3xl border-2 border-[#8FB887]/60 shadow-lg ring-4 ring-[#5B8C51]/20">
+              <div className="h-20 w-20 rounded-full bg-[#2070A0]/30 text-[#8EC5E8] flex items-center justify-center font-serif italic font-black text-3xl border-2 border-[#4A9FD1]/60 shadow-lg ring-4 ring-[#2070A0]/25">
                 {userInitial}
               </div>
             )}
             <div
-              className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-amber-500 text-neutral-950 flex items-center justify-center shadow-md border-2 border-[#1B231A]"
+              className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-amber-500 text-neutral-950 flex items-center justify-center shadow-md border-2 border-[#112233]"
               title="TELA BLOQUEADA"
             >
               <Lock className="h-3.5 w-3.5 stroke-[2.5]" />
@@ -190,7 +195,7 @@ export function InactivityLockScreen() {
             </h2>
 
             {user.email && (
-              <p className="text-xs text-[#9EAD9A] font-mono lowercase truncate max-w-xs mx-auto">
+              <p className="text-xs text-[#8BA4BA] font-mono lowercase truncate max-w-xs mx-auto">
                 {user.email}
               </p>
             )}
@@ -198,7 +203,7 @@ export function InactivityLockScreen() {
         </div>
 
         {/* Mensagem explicativa */}
-        <p className="text-[11px] text-center text-[#B5C4B2] uppercase leading-relaxed mb-4 px-1">
+        <p className="text-[11px] text-center text-[#A2B9CD] uppercase leading-relaxed mb-4 px-1">
           SUA SESSÃO CONTINUA PRESERVADA. DIGITE SUA SENHA PESSOAL PARA DESBLOQUEAR A TELA E
           CONTINUAR DE ONDE PAROU.
         </p>
@@ -222,11 +227,11 @@ export function InactivityLockScreen() {
               className="text-xs font-bold text-neutral-200 uppercase tracking-wide flex items-center justify-between"
             >
               <span className="flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5 text-[#8FC982]" />
+                <KeyRound className="h-3.5 w-3.5 text-[#6DB8E8]" />
                 SENHA DO USUÁRIO
               </span>
-              <span className="text-[10px] text-[#8FC982] font-semibold lowercase">
-                autenticação segura
+              <span className="text-[10px] text-[#6DB8E8] font-bold uppercase">
+                AUTENTICAÇÃO SEGURA
               </span>
             </Label>
             <div className="relative">
@@ -237,7 +242,7 @@ export function InactivityLockScreen() {
                 autoFocus
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 rounded-xl bg-[#131912] border-[#384835] text-white pr-10 text-xs placeholder:text-neutral-500 placeholder:uppercase focus-visible:ring-[#5B8C51] focus-visible:border-[#5B8C51]"
+                className="h-11 rounded-xl bg-[#0D1824] border-[#1E364C] text-white pr-10 text-xs placeholder:text-neutral-500 placeholder:uppercase focus-visible:ring-[#2070A0] focus-visible:border-[#2070A0]"
               />
               <button
                 type="button"
@@ -254,7 +259,7 @@ export function InactivityLockScreen() {
           <Button
             type="submit"
             disabled={unlocking}
-            className="w-full h-11 rounded-xl bg-[#5B8C51] hover:bg-[#4D7644] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-[0_4px_16px_rgba(91,140,81,0.35)] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#2070A0] hover:bg-[#1A5C84] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-[0_4px_16px_rgba(32,112,160,0.4)] flex items-center justify-center gap-2 cursor-pointer"
           >
             {unlocking ? (
               <>
@@ -271,9 +276,9 @@ export function InactivityLockScreen() {
         </form>
 
         {/* Rodapé: Opção de SAIR / ENCERRAR para outro usuário */}
-        <div className="mt-5 pt-4 border-t border-[#2C382A] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-[#8A9A86]">
+        <div className="mt-5 pt-4 border-t border-[#1E364C] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-[#8BA4BA]">
           <div className="flex items-center gap-1.5 text-[11px] uppercase">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#8FC982]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#6DB8E8]" />
             <span>PROTEÇÃO DE TELA ATIVA</span>
           </div>
 
