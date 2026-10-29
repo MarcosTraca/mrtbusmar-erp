@@ -69,18 +69,31 @@ export default function Login() {
     const expired = params.get('expired')
 
     if (reason === 'inactivity' || expired === '1') {
-      setErrors({ general: 'Sessão encerrada por inatividade. Faça login novamente.' })
+      setErrors({
+        general: 'SUA SESSÃO FOI ENCERRADA POR TEMPO DE INATIVIDADE. FAÇA LOGIN NOVAMENTE.',
+      })
       toast({
-        title: 'Sessão encerrada por inatividade',
-        description: 'Sua sessão foi encerrada por tempo de inatividade. Entre novamente.',
+        title: 'SESSÃO ENCERRADA POR INATIVIDADE',
+        description: 'SUA SESSÃO FOI ENCERRADA POR TEMPO DE INATIVIDADE. ENTRE NOVAMENTE.',
+        variant: 'destructive',
+      })
+    } else if (reason === 'lunch') {
+      setErrors({
+        general:
+          'HORÁRIO DE ALMOÇO: O ACESSO AO SISTEMA ESTÁ PAUSADO E RETORNARÁ QUANDO COMPLETAR OS 60 MINUTOS OBRIGATÓRIOS.',
+      })
+      toast({
+        title: 'HORÁRIO DE ALMOÇO',
+        description:
+          'O ACESSO AO SISTEMA ESTÁ PAUSADO E RETORNARÁ QUANDO COMPLETAR OS 60 MINUTOS OBRIGATÓRIOS.',
         variant: 'destructive',
       })
     } else if (reason === 'schedule_day' || reason === 'schedule_time') {
-      setErrors({ general: 'Acesso fora do horário permitido para este colaborador.' })
+      setErrors({ general: 'ACESSO FORA DO HORÁRIO PERMITIDO PARA ESTE COLABORADOR.' })
       toast({
-        title: 'Acesso fora do horário permitido',
+        title: 'ACESSO FORA DO HORÁRIO PERMITIDO',
         description:
-          'Sua sessão foi encerrada pois você está fora do horário ou dia de acesso configurado.',
+          'SUA SESSÃO FOI ENCERRADA POIS VOCÊ ESTÁ FORA DO HORÁRIO OU DIA DE ACESSO CONFIGURADO.',
         variant: 'destructive',
       })
     }
@@ -204,11 +217,14 @@ export default function Login() {
             const scheduleCheck = checkCollaboratorSchedule(collab as any, cleanEmail)
             if (!scheduleCheck.allowed) {
               setLoading(false)
-              const msg =
-                scheduleCheck.reason || 'Acesso fora do horário permitido para este colaborador.'
+              const msg = (
+                scheduleCheck.reason || 'ACESSO FORA DO HORÁRIO PERMITIDO PARA ESTE COLABORADOR.'
+              ).toUpperCase()
               setErrors({ general: msg })
               toast({
-                title: 'Acesso fora do horário permitido',
+                title: scheduleCheck.isLunchBlock
+                  ? 'HORÁRIO DE ALMOÇO'
+                  : 'ACESSO FORA DO HORÁRIO PERMITIDO',
                 description: msg,
                 variant: 'destructive',
               })

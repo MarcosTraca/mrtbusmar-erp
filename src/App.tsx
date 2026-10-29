@@ -2,6 +2,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
+import { SessionWarningBanner } from '@/components/SessionWarningBanner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/hooks/use-auth'
 import { ThemeProvider } from '@/hooks/use-theme'
@@ -182,6 +183,7 @@ const App = () => (
       <SystemLockProvider>
         <ThemeProvider>
           <TooltipProvider>
+            <SessionWarningBanner />
             <Toaster />
             <Sonner />
             <AppRoutes />

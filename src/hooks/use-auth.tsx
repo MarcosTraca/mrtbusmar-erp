@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { RecordModel } from 'pocketbase'
 import pb from '@/lib/pocketbase/client'
+import {
+  checkCollaboratorSchedule,
+  type CollaboratorAccessRules,
+  WARNING_BEFORE_LOGOUT_MINUTES,
+} from '@/services/accessControl'
 
 export type UserUnidade = 'MATRIZ' | 'FILIAL'
 
@@ -48,10 +53,19 @@ function normalizeUserRecord(record: any): User | null {
   return u
 }
 
+export interface SessionWarningState {
+  active: boolean
+  reason?: 'schedule' | 'inactivity'
+  message?: string
+  deadlineMs?: number
+}
+
 export interface AuthContextType {
   user: User | null
   token: string | null
   isLoading: boolean
+  sessionWarning: SessionWarningState
+  clearInactivityWarning: () => void
   signIn: (email: string, password: string) => Promise<{ error: any; user?: User }>
   signUp: (
     email: string,
@@ -74,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(normalizeUserRecord(pb.authStore.record))
   const [token, setToken] = useState<string | null>(pb.authStore.token || null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [sessionWarning, setSessionWarning] = useState<SessionWarningState>({ active: false })
 
   useEffect(() => {
     // Escuta mudanças de autenticação
@@ -158,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     unidade: UserUnidade = 'MATRIZ',
   ) => {
     try {
-      const created = await pb.collection('users').create({
+      await pb.collection('users').create({
         email,
         password,
         passwordConfirm: password,
@@ -187,12 +202,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     pb.authStore.clear()
     setUser(null)
     setToken(null)
+    setSessionWarning({ active: false })
   }
 
-  // Controle de acesso por colaborador: checagem periódica (a cada minuto) e inatividade configurável
-  // Administrador é sempre isento de restrições de horário, dias e inatividade customizada.
+  // Função para limpar manualmente o aviso de inatividade caso o usuário clique
+  const clearInactivityWarning = () => {
+    setSessionWarning((prev) => {
+      if (prev.active && prev.reason === 'inactivity') {
+        return { active: false }
+      }
+      return prev
+    })
+  }
+
+  // =========================================================================
+  // CONTROLE DE ACESSO E HORÁRIO POR COLABORADOR:
+  // - Tolerância de ±4 min na entrada e na saída;
+  // - Horário de almoço assimétrico: até +5 min na saída e retorno estrito aos 60 min;
+  // - Aviso 5 minutos antes de derrubar (saída ou inatividade) em CAIXA ALTA;
+  // - Administrador é 100% isento de todas as checagens e avisos.
+  // =========================================================================
   useEffect(() => {
-    if (!user) return
+    if (!user) {
+      setSessionWarning({ active: false })
+      return
+    }
 
     const userEmail = (user.email || '').trim().toLowerCase()
     const isAdmin =
@@ -203,154 +237,134 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userEmail === 'marcostraca@icloud.com' ||
       (user as any).is_admin === true
 
-    let collaboratorConfig: {
-      allowedDays: number[]
-      allowedStart: string
-      allowedEnd: string
-      inactivityTimeoutMin: number
-      scheduleByDay?: string
-    } = {
-      allowedDays: [],
-      allowedStart: '',
-      allowedEnd: '',
-      inactivityTimeoutMin: 90,
-      scheduleByDay: '',
+    if (isAdmin) {
+      setSessionWarning({ active: false })
+      return
     }
 
+    let collaboratorRules: CollaboratorAccessRules | null = null
+    let inactivityTimeoutMinutes = 90
     let isMounted = true
 
-    // Carrega dados de controle de acesso do colaborador a partir do email
-    const fetchCollaboratorRules = async () => {
-      if (isAdmin) return
-      try {
-        const records = await pb.collection('sellers').getFullList({
-          filter: `email = "${userEmail}"`,
-        })
-        if (!isMounted || records.length === 0) return
-        const collab = records[0]
-
-        let parsedDays: number[] = []
-        if (collab.allowed_days) {
-          try {
-            const arr = JSON.parse(collab.allowed_days)
-            if (Array.isArray(arr)) parsedDays = arr.map(Number)
-          } catch {
-            parsedDays = []
-          }
-        }
-
-        const timeout =
-          collab.inactivity_timeout_min && Number(collab.inactivity_timeout_min) > 0
-            ? Number(collab.inactivity_timeout_min)
-            : 90
-
-        collaboratorConfig = {
-          allowedDays: parsedDays,
-          allowedStart: collab.allowed_start || '',
-          allowedEnd: collab.allowed_end || '',
-          inactivityTimeoutMin: timeout,
-          scheduleByDay: collab.schedule_by_day || '',
-        }
-
-        // Verifica imediatamente com as regras recém-carregadas
-        checkScheduleAccess()
-      } catch (e) {
-        console.warn('Falha ao carregar regras de acesso do colaborador:', e)
-      }
-    }
-
-    // 1. Verificação de dias da semana e horários permitidos (a cada minuto)
-    const checkScheduleAccess = () => {
-      if (isAdmin) return
-
-      const now = new Date()
-      const currentDay = now.getDay() // 0 = Domingo, 1 = Segunda, ..., 6 = Sábado
-
-      // Checa dia da semana permitido (se configurado)
-      if (
-        collaboratorConfig.allowedDays.length > 0 &&
-        !collaboratorConfig.allowedDays.includes(currentDay)
-      ) {
-        console.warn('Acesso fora do dia permitido para o colaborador.')
-        signOut()
-        window.location.href = '/login?reason=schedule_day'
-        return
-      }
-
-      // Checa horário permitido (se configurado)
-      const currentHours = String(now.getHours()).padStart(2, '0')
-      const currentMinutes = String(now.getMinutes()).padStart(2, '0')
-      const currentTimeStr = `${currentHours}:${currentMinutes}`
-
-      // Checa horário específico por dia da semana (se configurado)
-      if ((collaboratorConfig as any).scheduleByDay) {
-        try {
-          const map = JSON.parse((collaboratorConfig as any).scheduleByDay)
-          const dayCfg = map[String(currentDay)]
-          if (dayCfg) {
-            if (dayCfg.active === false) {
-              console.warn('Hoje é dia de folga para o colaborador.')
-              signOut()
-              window.location.href = '/login?reason=schedule_day'
-              return
-            }
-            if (dayCfg.start && currentTimeStr < dayCfg.start) {
-              console.warn('Acesso antes do horário diário individual permitido.')
-              signOut()
-              window.location.href = '/login?reason=schedule_time'
-              return
-            }
-            if (dayCfg.end && currentTimeStr > dayCfg.end) {
-              console.warn('Acesso após o horário diário individual permitido.')
-              signOut()
-              window.location.href = '/login?reason=schedule_time'
-              return
-            }
-            // Se o dia individual validou, passa
-            return
-          }
-        } catch {
-          // segue para a checagem padrão
-        }
-      }
-
-      if (collaboratorConfig.allowedStart && currentTimeStr < collaboratorConfig.allowedStart) {
-        console.warn('Acesso antes do horário inicial permitido.')
-        signOut()
-        window.location.href = '/login?reason=schedule_time'
-        return
-      }
-
-      if (collaboratorConfig.allowedEnd && currentTimeStr > collaboratorConfig.allowedEnd) {
-        console.warn('Acesso após o horário final permitido.')
-        signOut()
-        window.location.href = '/login?reason=schedule_time'
-        return
-      }
-    }
-
-    fetchCollaboratorRules()
-
-    // Executa verificação a cada 60 segundos
-    const scheduleInterval = setInterval(checkScheduleAccess, 60 * 1000)
-
-    // 2. Timer de inatividade (derruba a sessão após tempo configurado) — administradores isentos
-    let inactivityTimer: ReturnType<typeof setTimeout> | null = null
+    // Timers de inatividade
+    let inactivityWarnTimer: ReturnType<typeof setTimeout> | null = null
+    let inactivityLogoutTimer: ReturnType<typeof setTimeout> | null = null
 
     const handleInactivityLogout = () => {
-      if (isAdmin) return
+      if (!isMounted) return
       console.warn('Sessão encerrada por inatividade.')
       signOut()
       window.location.href = '/login?reason=inactivity'
     }
 
-    const resetInactivityTimer = () => {
-      if (isAdmin) return
-      if (inactivityTimer) clearTimeout(inactivityTimer)
-      const timeoutMs = (collaboratorConfig.inactivityTimeoutMin || 90) * 60 * 1000
-      inactivityTimer = setTimeout(handleInactivityLogout, timeoutMs)
+    const handleInactivityWarn = () => {
+      if (!isMounted) return
+      const deadline = Date.now() + WARNING_BEFORE_LOGOUT_MINUTES * 60 * 1000
+      setSessionWarning({
+        active: true,
+        reason: 'inactivity',
+        message: 'ATENÇÃO: SUA SESSÃO SERÁ ENCERRADA EM 5 MINUTOS POR INATIVIDADE.',
+        deadlineMs: deadline,
+      })
     }
 
+    const resetInactivityTimers = () => {
+      if (inactivityWarnTimer) clearTimeout(inactivityWarnTimer)
+      if (inactivityLogoutTimer) clearTimeout(inactivityLogoutTimer)
+
+      // Se havia aviso de inatividade aberto, fecha-o pois houve interação real
+      setSessionWarning((prev) => {
+        if (prev.active && prev.reason === 'inactivity') {
+          return { active: false }
+        }
+        return prev
+      })
+
+      const timeoutMin = inactivityTimeoutMinutes || 90
+      const totalMs = timeoutMin * 60 * 1000
+      const warnMin = Math.min(WARNING_BEFORE_LOGOUT_MINUTES, Math.max(1, timeoutMin - 1))
+      const warnOffsetMs = (timeoutMin - warnMin) * 60 * 1000
+
+      // Dispara o aviso 5 min antes (ou proporcional se timeout for muito curto)
+      inactivityWarnTimer = setTimeout(handleInactivityWarn, warnOffsetMs)
+      // Dispara o logout ao atingir o tempo limite
+      inactivityLogoutTimer = setTimeout(handleInactivityLogout, totalMs)
+    }
+
+    // Verificação periódica do horário e dia de acesso (a cada 30 segundos)
+    const checkSchedulePeriodically = () => {
+      if (!isMounted) return
+
+      const now = new Date()
+      const res = checkCollaboratorSchedule(collaboratorRules, userEmail, now)
+
+      // Se não for permitido, derruba a sessão
+      if (!res.allowed) {
+        signOut()
+        if (res.isLunchBlock) {
+          window.location.href = '/login?reason=lunch'
+        } else {
+          window.location.href = '/login?reason=schedule_time'
+        }
+        return
+      }
+
+      // Se estiver a 5 minutos ou menos de ser derrubado por fim de horário
+      if (res.shouldWarnExitSoon) {
+        const remainingMins = Math.max(1, res.minutesUntilExit ?? WARNING_BEFORE_LOGOUT_MINUTES)
+        const deadline = Date.now() + remainingMins * 60 * 1000
+        setSessionWarning((prev) => {
+          // Se já tem aviso ativo para o mesmo motivo, mantém deadline mais preciso
+          if (prev.active && prev.reason === 'schedule') return prev
+          return {
+            active: true,
+            reason: 'schedule',
+            message: `ATENÇÃO: SUA SESSÃO SERÁ ENCERRADA EM ${remainingMins} MINUTO${remainingMins > 1 ? 'S' : ''}.`,
+            deadlineMs: deadline,
+          }
+        })
+      } else {
+        // Se saiu da janela de aviso de horário e não é inatividade, limpa
+        setSessionWarning((prev) => {
+          if (prev.active && prev.reason === 'schedule') {
+            return { active: false }
+          }
+          return prev
+        })
+      }
+    }
+
+    // Carrega dados do colaborador
+    const fetchCollaboratorRules = async () => {
+      try {
+        const records = await pb.collection('sellers').getFullList<CollaboratorAccessRules>({
+          filter: `email = "${userEmail}"`,
+        })
+        if (!isMounted || records.length === 0) return
+        const collab = records[0]
+        collaboratorRules = collab
+
+        const timeout =
+          collab.inactivity_timeout_min && Number(collab.inactivity_timeout_min) > 0
+            ? Number(collab.inactivity_timeout_min)
+            : 90
+        inactivityTimeoutMinutes = timeout
+
+        // Reinicia timers com o tempo correto configurado
+        resetInactivityTimers()
+        // Executa checagem imediata
+        checkSchedulePeriodically()
+      } catch (e) {
+        console.warn('Falha ao carregar regras de acesso do colaborador:', e)
+      }
+    }
+
+    fetchCollaboratorRules()
+
+    // Checagem de horário a cada 30 segundos
+    const scheduleInterval = setInterval(checkSchedulePeriodically, 30 * 1000)
+
+    // Eventos de atividade real do usuário
     const activityEvents = [
       'mousedown',
       'mousemove',
@@ -361,20 +375,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'focus',
     ]
 
-    if (!isAdmin) {
-      activityEvents.forEach((evt) => {
-        window.addEventListener(evt, resetInactivityTimer, { passive: true })
-      })
-    }
+    activityEvents.forEach((evt) => {
+      window.addEventListener(evt, resetInactivityTimers, { passive: true })
+    })
 
-    resetInactivityTimer()
+    resetInactivityTimers()
 
     return () => {
       isMounted = false
       clearInterval(scheduleInterval)
-      if (inactivityTimer) clearTimeout(inactivityTimer)
+      if (inactivityWarnTimer) clearTimeout(inactivityWarnTimer)
+      if (inactivityLogoutTimer) clearTimeout(inactivityLogoutTimer)
       activityEvents.forEach((evt) => {
-        window.removeEventListener(evt, resetInactivityTimer)
+        window.removeEventListener(evt, resetInactivityTimers)
       })
     }
   }, [user])
@@ -442,6 +455,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         token,
         isLoading,
+        sessionWarning,
+        clearInactivityWarning,
         signIn,
         signUp,
         signOut,

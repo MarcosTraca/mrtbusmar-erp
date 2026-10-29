@@ -21,6 +21,28 @@ export const WEEK_DAYS = [
 ] as const
 
 /**
+ * Converte string "HH:MM" em minutos desde a meia-noite (0..1439).
+ */
+export function timeToMinutes(timeStr?: string | null): number | null {
+  if (!timeStr || typeof timeStr !== 'string') return null
+  const [hStr, mStr] = timeStr.trim().split(':')
+  const h = Number(hStr)
+  const m = Number(mStr)
+  if (isNaN(h) || isNaN(m)) return null
+  return h * 60 + m
+}
+
+/**
+ * Converte minutos desde a meia-noite (0..1439) em "HH:MM".
+ */
+export function minutesToTime(mins: number): string {
+  const normalized = ((mins % 1440) + 1440) % 1440
+  const h = Math.floor(normalized / 60)
+  const m = normalized % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+/**
  * Converte string JSON de dias da semana em array numérico ordenado [0..6].
  */
 export function parseAllowedDays(allowedDaysStr?: string | null): number[] {
@@ -48,7 +70,6 @@ export function formatDaysLabel(days: number[]): string {
     return 'Todos os dias'
   }
 
-  // Verifica intervalos comuns
   const sorted = [...days].sort((a, b) => a - b)
   const isMonToFri =
     sorted.length === 5 &&
@@ -111,7 +132,6 @@ export function formatAccessSummary(
       : null
   const inactivityLabel = timeoutMin ? `${timeoutMin} min` : '90 min (padrão)'
 
-  // Se tiver schedule_by_day configurado, analisa a grade semanal
   if (rules.schedule_by_day) {
     try {
       const scheduleMap = JSON.parse(rules.schedule_by_day)
@@ -134,7 +154,6 @@ export function formatAccessSummary(
 
         const daysLabel =
           activeDays.length > 0 ? formatDaysLabel(activeDays) : 'Nenhum dia (Folga integral)'
-        // Checa se todos os dias ativos têm o mesmo horário
         const uniqueHours = Array.from(new Set(hoursList))
         const hoursLabel =
           uniqueHours.length === 1
@@ -212,92 +231,218 @@ export function formatAccessSummary(
 }
 
 /**
- * Valida se um colaborador está atualmente autorizado a acessar o sistema.
- * Retorna { allowed: true } se dentro do horário ou se isento (ex: admin).
+ * Constantes de tolerância de acesso (em minutos):
+ * - Entrada: pode logar até 4 min antes do horário configurado
+ * - Saída: pode permanecer logado até 4 min depois do horário configurado
+ * - Almoço (saída): tolerância de até 5 min após o início do almoço
+ * - Almoço (retorno): SEM tolerância. Só pode acessar após completar os 60 minutos (horário final de almoço)
  */
-export function checkCollaboratorSchedule(
+export const SHIFT_TOLERANCE_MINUTES = 4
+export const LUNCH_EXIT_TOLERANCE_MINUTES = 5
+export const DEFAULT_LUNCH_DURATION_MINUTES = 60
+export const WARNING_BEFORE_LOGOUT_MINUTES = 5
+
+export interface EffectiveScheduleWindow {
+  dayOfWeek: number
+  isOffDay: boolean
+  configuredStart?: string
+  configuredEnd?: string
+  configuredLunchStart?: string
+  configuredLunchEnd?: string
+  effectiveEntryMin?: number // configuredStartMin - 4
+  effectiveExitMin?: number // configuredEndMin + 4
+  lunchStartMin?: number
+  lunchBlockedStartMin?: number // lunchStartMin + 5 (início do bloqueio com tolerância de até 5 min)
+  lunchBlockedEndMin?: number // horário em que o acesso é liberado (ao completar 60 min)
+  hasRestrictions: boolean
+}
+
+/**
+ * Resolve os horários efetivos e janelas de tolerância para o dia de hoje.
+ */
+export function resolveEffectiveSchedule(
   rules: CollaboratorAccessRules | null | undefined,
-  userEmail?: string,
   now = new Date(),
-): { allowed: boolean; reason?: string } {
-  // Administradores são sempre isentos
-  if (userEmail && isUserAdmin({ email: userEmail } as any)) {
-    return { allowed: true }
+): EffectiveScheduleWindow {
+  const currentDay = now.getDay()
+  const baseResult: EffectiveScheduleWindow = {
+    dayOfWeek: currentDay,
+    isOffDay: false,
+    hasRestrictions: false,
   }
 
-  if (!rules) return { allowed: true }
+  if (!rules) return baseResult
 
   const days = parseAllowedDays(rules.allowed_days)
-  const currentDay = now.getDay() // 0 = Dom, 1 = Seg...
-
   if (days.length > 0 && !days.includes(currentDay)) {
-    const dayLabel = WEEK_DAYS.find((w) => w.val === currentDay)?.label || 'hoje'
-    const allowedDaysStr = formatDaysLabel(days)
-    return {
-      allowed: false,
-      reason: `Acesso não autorizado aos ${dayLabel}s. Dias permitidos: ${allowedDaysStr}.`,
-    }
+    baseResult.isOffDay = true
+    baseResult.hasRestrictions = true
+    return baseResult
   }
 
-  const currentHours = String(now.getHours()).padStart(2, '0')
-  const currentMinutes = String(now.getMinutes()).padStart(2, '0')
-  const currentTimeStr = `${currentHours}:${currentMinutes}`
+  let startStr: string | undefined = rules.allowed_start?.trim() || undefined
+  let endStr: string | undefined = rules.allowed_end?.trim() || undefined
+  let lunchStartStr: string | undefined = rules.lunch_start?.trim() || undefined
+  let lunchEndStr: string | undefined = rules.lunch_end?.trim() || undefined
 
-  // 1. Verifica se há configuração individual por dia da semana
   if (rules.schedule_by_day) {
     try {
       const scheduleMap = JSON.parse(rules.schedule_by_day)
       const dayConfig = scheduleMap[String(currentDay)]
       if (dayConfig) {
         if (dayConfig.active === false) {
-          const dayLabel = WEEK_DAYS.find((w) => w.val === currentDay)?.label || 'hoje'
-          return {
-            allowed: false,
-            reason: `Acesso não autorizado: hoje (${dayLabel}) está configurado como folga para o seu usuário.`,
-          }
+          baseResult.isOffDay = true
+          baseResult.hasRestrictions = true
+          return baseResult
         }
-
-        const dStart = (dayConfig.start || '').trim()
-        const dEnd = (dayConfig.end || '').trim()
-
-        if (dStart && currentTimeStr < dStart) {
-          return {
-            allowed: false,
-            reason: `Acesso fora do horário individual de hoje. Início autorizado a partir das ${dStart}.`,
-          }
-        }
-        if (dEnd && currentTimeStr > dEnd) {
-          return {
-            allowed: false,
-            reason: `Acesso fora do horário individual de hoje. Término autorizado até as ${dEnd}.`,
-          }
-        }
-
-        // Se o dia individual tem regras válidas atendidas, está autorizado
-        return { allowed: true }
+        if (dayConfig.start) startStr = dayConfig.start.trim()
+        if (dayConfig.end) endStr = dayConfig.end.trim()
+        if (dayConfig.lunch_start) lunchStartStr = dayConfig.lunch_start.trim()
+        if (dayConfig.lunch_end) lunchEndStr = dayConfig.lunch_end.trim()
       }
     } catch {
-      // Ignora erro de parse e cai no fallback da faixa geral
+      // Ignora erro de JSON e cai nos valores gerais
     }
   }
 
-  // 2. Fallback: faixa geral única (allowed_start e allowed_end)
-  const start = (rules.allowed_start || '').trim()
-  const end = (rules.allowed_end || '').trim()
+  baseResult.configuredStart = startStr
+  baseResult.configuredEnd = endStr
+  baseResult.configuredLunchStart = lunchStartStr
+  baseResult.configuredLunchEnd = lunchEndStr
 
-  if (start && currentTimeStr < start) {
+  const startMin = timeToMinutes(startStr)
+  const endMin = timeToMinutes(endStr)
+
+  if (startMin !== null) {
+    baseResult.effectiveEntryMin = startMin - SHIFT_TOLERANCE_MINUTES
+    baseResult.hasRestrictions = true
+  }
+
+  if (endMin !== null) {
+    baseResult.effectiveExitMin = endMin + SHIFT_TOLERANCE_MINUTES
+    baseResult.hasRestrictions = true
+  }
+
+  const lStartMin = timeToMinutes(lunchStartStr)
+  if (lStartMin !== null) {
+    const configuredLEndMin = timeToMinutes(lunchEndStr)
+    // Duração do almoço: o configurado (mín 60 min conforme CLT e regra do usuário)
+    const durationMin =
+      configuredLEndMin !== null && configuredLEndMin > lStartMin
+        ? Math.max(DEFAULT_LUNCH_DURATION_MINUTES, configuredLEndMin - lStartMin)
+        : DEFAULT_LUNCH_DURATION_MINUTES
+
+    baseResult.lunchStartMin = lStartMin
+    // Regra 2: na saída para almoço, tolerância de até 5 minutos
+    baseResult.lunchBlockedStartMin = lStartMin + LUNCH_EXIT_TOLERANCE_MINUTES
+    // Regra 2: na volta, SEM tolerância — só quando completar os 60 minutos
+    baseResult.lunchBlockedEndMin = lStartMin + durationMin
+    baseResult.hasRestrictions = true
+  }
+
+  return baseResult
+}
+
+export interface CollaboratorScheduleCheckResult {
+  allowed: boolean
+  reason?: string
+  isLunchBlock?: boolean
+  lunchRemainingMinutes?: number
+  minutesUntilExit?: number | null // minutos restantes até o encerramento do expediente (com tolerância)
+  shouldWarnExitSoon?: boolean // se faltam <= 5 min para ser derrubado
+}
+
+/**
+ * Valida se um colaborador está atualmente autorizado a acessar o sistema.
+ * Retorna { allowed: true } se dentro do horário ampliado ou se isento (ex: admin).
+ * Aplica:
+ * 1. Tolerância de ±4 minutos na entrada e saída;
+ * 2. Bloqueio no intervalo de almoço: tolerância de até 5 minutos no início,
+ *    e retorno estrito apenas ao completar os 60 minutos (sem tolerância);
+ * 3. Indicação se faltam 5 minutos ou menos para a saída com tolerância.
+ */
+export function checkCollaboratorSchedule(
+  rules: CollaboratorAccessRules | null | undefined,
+  userEmail?: string,
+  now = new Date(),
+): CollaboratorScheduleCheckResult {
+  // Administradores são sempre isentos de todas as checagens
+  if (userEmail && isUserAdmin({ email: userEmail } as any)) {
+    return { allowed: true }
+  }
+
+  if (!rules) return { allowed: true }
+
+  const effective = resolveEffectiveSchedule(rules, now)
+  const currentMinutes = now.getHours() * 60 + now.getMinutes()
+
+  // 1. Checagem de dia de folga / não permitido
+  if (effective.isOffDay) {
+    const currentDay = now.getDay()
+    const dayLabel = (WEEK_DAYS.find((w) => w.val === currentDay)?.label || 'HOJE').toUpperCase()
     return {
       allowed: false,
-      reason: `Acesso fora do horário permitido. Início autorizado a partir das ${start}.`,
+      reason: `ACESSO NÃO AUTORIZADO: HOJE (${dayLabel}) ESTÁ CONFIGURADO COMO FOLGA PARA O SEU USUÁRIO.`,
     }
   }
 
-  if (end && currentTimeStr > end) {
+  // 2. Checagem de entrada antecipada (tolerância de até 4 min antes)
+  if (effective.effectiveEntryMin !== undefined && currentMinutes < effective.effectiveEntryMin) {
+    const entryFormatted = minutesToTime(effective.effectiveEntryMin)
+    const confFormatted = effective.configuredStart || entryFormatted
     return {
       allowed: false,
-      reason: `Acesso fora do horário permitido. Término autorizado até as ${end}.`,
+      reason: `ACESSO FORA DO HORÁRIO PERMITIDO. HORÁRIO CONFIGURADO: ${confFormatted}. ACESSO PERMITIDO A PARTIR DAS ${entryFormatted} (COM TOLERÂNCIA DE 4 MINUTOS).`,
     }
   }
 
-  return { allowed: true }
+  // 3. Checagem de saída prorrogada (tolerância de até 4 min depois)
+  if (effective.effectiveExitMin !== undefined && currentMinutes > effective.effectiveExitMin) {
+    const exitFormatted = minutesToTime(effective.effectiveExitMin)
+    const confFormatted = effective.configuredEnd || exitFormatted
+    return {
+      allowed: false,
+      reason: `ACESSO FORA DO HORÁRIO PERMITIDO. EXPEDIENTE ENCERRADO ÀS ${confFormatted}. LIMITE MÁXIMO PERMITIDO ERA ATÉ ÀS ${exitFormatted} (COM TOLERÂNCIA DE 4 MINUTOS).`,
+    }
+  }
+
+  // 4. Checagem de almoço:
+  // - Até início + 5 min: permitido (tolerância de até 5 min na saída)
+  // - De (início + 5 min) até (início + 60 min): BLOQUEADO com aviso de almoço
+  // - A partir de (início + 60 min): retorno estrito liberado
+  if (
+    effective.lunchBlockedStartMin !== undefined &&
+    effective.lunchBlockedEndMin !== undefined &&
+    currentMinutes >= effective.lunchBlockedStartMin &&
+    currentMinutes < effective.lunchBlockedEndMin
+  ) {
+    const remainingMins = Math.max(1, effective.lunchBlockedEndMin - currentMinutes)
+    const returnTime = minutesToTime(effective.lunchBlockedEndMin)
+    return {
+      allowed: false,
+      isLunchBlock: true,
+      lunchRemainingMinutes: remainingMins,
+      reason: `HORÁRIO DE ALMOÇO: O ACESSO AO SISTEMA ESTÁ PAUSADO E RETORNARÁ AUTOMATICAMENTE ÀS ${returnTime} (APÓS COMPLETAR OS 60 MINUTOS OBRIGATÓRIOS).`,
+    }
+  }
+
+  // 5. Cálculo do tempo restante até a saída (para emitir aviso 5 minutos antes)
+  let minutesUntilExit: number | null = null
+  let shouldWarnExitSoon = false
+
+  if (effective.effectiveExitMin !== undefined) {
+    const diff = effective.effectiveExitMin - currentMinutes
+    if (diff >= 0 && diff <= WARNING_BEFORE_LOGOUT_MINUTES) {
+      minutesUntilExit = diff
+      shouldWarnExitSoon = true
+    } else if (diff > WARNING_BEFORE_LOGOUT_MINUTES) {
+      minutesUntilExit = diff
+    }
+  }
+
+  return {
+    allowed: true,
+    minutesUntilExit,
+    shouldWarnExitSoon,
+  }
 }
