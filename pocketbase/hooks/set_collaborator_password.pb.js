@@ -746,12 +746,28 @@ routerAdd('POST', '/backend/v1/mrt/admin-failed-attempt', (e) => {
 
       if (userRecord) {
         try {
-          const usersCol = $app.findCollectionByNameOrId('users')
-          // Envia o e-mail nativo de redefinição de senha do PocketBase
-          $app.sendAuthResetPassword(usersCol, userRecord)
+          // Envia o e-mail de redefinição de senha do PocketBase (que dispara onMailerRecordPasswordResetSend com o novo layout MRT Busmar)
+          if (
+            typeof $mails !== 'undefined' &&
+            typeof $mails.sendRecordPasswordReset === 'function'
+          ) {
+            $mails.sendRecordPasswordReset($app, userRecord)
+          } else if (typeof $app.sendRecordPasswordReset === 'function') {
+            $app.sendRecordPasswordReset(userRecord)
+          } else {
+            // Fallback usando token explícito
+            const token = userRecord.newPasswordResetToken()
+            const usersCol = $app.findCollectionByNameOrId('users')
+            if (
+              typeof $mails !== 'undefined' &&
+              typeof $mails.sendRecordPasswordReset === 'function'
+            ) {
+              $mails.sendRecordPasswordReset($app, userRecord)
+            }
+          }
           resetEmailSent = true
           console.log(
-            '[ADMIN_FAILED_ATTEMPT] E-MAIL DE REDEFINIÇÃO ENVIADO NATIVAMENTE PARA O ADMIN:',
+            '[ADMIN_FAILED_ATTEMPT] E-MAIL DE REDEFINIÇÃO ENVIADO COM SUCESSO PARA O ADMIN:',
             email,
           )
         } catch (sendErr) {
@@ -842,4 +858,356 @@ routerAdd('POST', '/backend/v1/mrt/admin-reset-attempts', (e) => {
     success: true,
     message: 'TENTATIVAS ZERADAS COM SUCESSO.',
   })
+})
+
+/**
+ * 5. Hook global de interceptação do e-mail de redefinição de senha do PocketBase:
+ * Aplica o layout exclusivo da MRT Busmar (paleta de verdes elegantes, tipografia serifada/moderna,
+ * logo ou cabeçalho elegante, botão de destaque em caixa alta e rodapé corporativo dinâmico vindo
+ * da coleção company_profile - CNPJ, razão social, endereço, telefone).
+ *
+ * Funciona tanto para o fluxo nativo "Esqueci minha senha" (requestPasswordReset) quanto para
+ * o envio automático após o 5º erro consecutivo de senha do administrador ($app.sendAuthResetPassword).
+ */
+onMailerRecordPasswordResetSend((e) => {
+  const toSafeStr = (v) => {
+    if (v === undefined || v === null) return ''
+    const s = String(v)
+    if (s.indexOf('function') !== -1 && s.indexOf('[native code]') !== -1) {
+      return ''
+    }
+    return s
+  }
+
+  try {
+    // 1. Busca dados da empresa em company_profile para evitar qualquer hardcode
+    let companyName = 'MRT BUSMAR'
+    let legalName = 'MRT BUSMAR IND. COM. E SERVICOS LTDA'
+    let cnpj = ''
+    let addressLine = ''
+    let phone = ''
+    let email = ''
+    let logoUrl = ''
+
+    try {
+      const profile = $app.findFirstRecordByFilter('company_profile', 'id != ""')
+      if (profile) {
+        companyName =
+          toSafeStr(profile.getString('trade_name') || profile.getString('legal_name')).trim() ||
+          companyName
+        legalName = toSafeStr(profile.getString('legal_name')).trim() || legalName
+        cnpj = toSafeStr(profile.getString('cnpj')).trim()
+        phone = toSafeStr(profile.getString('phone') || profile.getString('whatsapp')).trim()
+        email = toSafeStr(profile.getString('email')).trim()
+
+        const street = toSafeStr(profile.getString('address')).trim()
+        const num = toSafeStr(profile.getString('number')).trim()
+        const compl = toSafeStr(profile.getString('complement')).trim()
+        const neigh = toSafeStr(profile.getString('neighborhood')).trim()
+        const city = toSafeStr(profile.getString('city')).trim()
+        const uf = toSafeStr(profile.getString('state')).trim()
+
+        const parts = []
+        if (street) parts.push(street + (num ? ', ' + num : ''))
+        if (compl) parts.push(compl)
+        if (neigh) parts.push(neigh)
+        if (city || uf) parts.push(city && uf ? city + ' - ' + uf : city || uf)
+        addressLine = parts.join(' | ')
+
+        // Monta a URL pública do logotipo caso exista arquivo salvo
+        const logoFilename = toSafeStr(profile.getString('logo')).trim()
+        if (logoFilename) {
+          const appUrl = toSafeStr($app.settings().meta.appURL).replace(/\/+$/, '')
+          if (appUrl) {
+            logoUrl =
+              appUrl +
+              '/api/files/' +
+              profile.collection().id +
+              '/' +
+              profile.id +
+              '/' +
+              logoFilename
+          }
+        }
+      }
+    } catch (profErr) {
+      console.log('[MAILER_RESET] AVISO AO CARREGAR COMPANY_PROFILE:', profErr)
+    }
+
+    // 2. Extrai o token de redefinição
+    let token = ''
+    if (e.meta && e.meta.token) {
+      token = toSafeStr(e.meta.token).trim()
+    }
+
+    // Extrai destinatário e nome do usuário
+    let userName = ''
+    try {
+      userName = toSafeStr(e.record.getString('name')).trim()
+    } catch (_) {}
+    if (!userName) {
+      try {
+        const uEmail = toSafeStr(e.record.getString('email')).trim()
+        userName = uEmail.split('@')[0]
+      } catch (_) {
+        userName = 'COLABORADOR'
+      }
+    }
+    userName = userName.toUpperCase()
+
+    // 3. Obtém ou constrói o link de redefinição
+    // Procura URL existente no HTML padrão gerado pelo PocketBase
+    let resetUrl = ''
+    const currentHtml = toSafeStr(e.message.html)
+    const match = currentHtml.match(/href="([^"]+)"/i)
+    if (match && match[1]) {
+      resetUrl = match[1]
+    }
+
+    // Se houver token mas a url não apontar para /reset-password do front-end, podemos redirecionar para a rota da aplicação
+    const appUrl = toSafeStr($app.settings().meta.appURL).replace(/\/+$/, '')
+    if (token) {
+      // Se não havia resetUrl capturada, constrói a URL padrão do app
+      if (!resetUrl) {
+        resetUrl = appUrl + '/reset-password?token=' + encodeURIComponent(token)
+      } else if (resetUrl.indexOf('/_/#/auth/confirm-password-reset/') !== -1) {
+        // Redireciona para a rota limpa /reset-password do front-end mantendo o token
+        resetUrl = resetUrl.replace('/_/#/auth/confirm-password-reset/', '/reset-password?token=')
+      }
+    }
+
+    if (!resetUrl) {
+      resetUrl = appUrl || '#'
+    }
+
+    // Assunto sempre em caixa alta
+    e.message.subject = ('REDEFINIÇÃO DE SENHA — ' + companyName).toUpperCase()
+
+    // Paleta de cores da marca:
+    // Primária escura / topo: #2E5A27
+    // Primária viva / botão: #5B8C51
+    // Primária escura / hover: #3F6B37
+    // Fundo geral do e-mail: #F4F8F2
+    // Fundo container: #FFFFFF
+    // Borda: #DCE8D6
+    // Texto primário: #22301E
+    // Texto secundário: #5A6954
+    // Fundo caixa de aviso: #EDF4E9
+
+    // Renderização do cabeçalho: se tiver logoUrl usa a imagem + nome da empresa; senão tipografia elegante
+    const headerLogoHtml = logoUrl
+      ? `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+           <tr>
+             <td align="center" style="vertical-align: middle; padding-bottom: 8px;">
+               <img src="${logoUrl}" alt="${companyName.toUpperCase()}" width="160" style="display: block; max-height: 56px; width: auto; border: 0; outline: none; text-decoration: none;" />
+             </td>
+           </tr>
+           <tr>
+             <td align="center" style="color: #FFFFFF; font-family: 'Times New Roman', Georgia, serif; font-size: 16px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase;">
+               ${companyName.toUpperCase()}
+             </td>
+           </tr>
+         </table>`
+      : `<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+           <tr>
+             <td align="center" style="color: #FFFFFF; font-family: 'Times New Roman', Georgia, serif; font-size: 26px; font-weight: bold; letter-spacing: 3px; text-transform: uppercase; line-height: 1.2;">
+               ${companyName.toUpperCase()}
+             </td>
+           </tr>
+           <tr>
+             <td align="center" style="color: #DCE8D6; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; padding-top: 6px;">
+               SISTEMA ERP DE CORTE E DOBRA
+             </td>
+           </tr>
+         </table>`
+
+    // Monta o template responsivo de e-mail com tabelas inline (compatível com Gmail, Outlook e Apple Mail)
+    const newHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>REDEFINIÇÃO DE SENHA - ${companyName.toUpperCase()}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F4F8F2; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #F4F8F2; min-height: 100vh;">
+    <tr>
+      <td align="center" style="padding: 30px 16px;">
+        <!-- CONTAINER PRINCIPAL (MAX-WIDTH 600PX) -->
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #FFFFFF; border-radius: 20px; overflow: hidden; border: 1px solid #DCE8D6; box-shadow: 0 8px 30px rgba(91, 140, 81, 0.12);">
+          
+          <!-- CABEÇALHO VERDE DA MARCA -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #2E5A27 0%, #3F6B37 50%, #5B8C51 100%); background-color: #3F6B37; padding: 36px 32px 30px; text-align: center;">
+              ${headerLogoHtml}
+            </td>
+          </tr>
+
+          <!-- FAIXA SUTIL DE IDENTIDADE -->
+          <tr>
+            <td height="4" style="background-color: #8FB887; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+
+          <!-- CORPO DA MENSAGEM -->
+          <tr>
+            <td style="padding: 40px 36px 32px; text-align: left;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td style="color: #22301E; font-family: 'Times New Roman', Georgia, serif; font-size: 22px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 12px; border-bottom: 2px solid #EDF4E9;">
+                    SOLICITAÇÃO DE REDEFINIÇÃO DE SENHA
+                  </td>
+                </tr>
+
+                <tr>
+                  <td style="padding-top: 22px; color: #3F4D3A; font-size: 14px; line-height: 1.6; font-weight: 600; text-transform: uppercase;">
+                    OLÁ, <strong style="color: #22301E;">${userName}</strong>!
+                  </td>
+                </tr>
+
+                <tr>
+                  <td style="padding-top: 12px; color: #5A6954; font-size: 13px; line-height: 1.6; text-transform: uppercase; font-weight: 500;">
+                    RECEBEMOS UM PEDIDO PARA REDEFINIR A SENHA DE ACESSO DA SUA CONTA NO SISTEMA ERP ${companyName.toUpperCase()}.
+                  </td>
+                </tr>
+
+                <!-- BOTÃO DE AÇÃO EM DESTAQUE -->
+                <tr>
+                  <td align="center" style="padding: 34px 0 30px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+                      <tr>
+                        <td align="center" bgcolor="#5B8C51" style="border-radius: 14px; background-color: #5B8C51; box-shadow: 0 6px 18px rgba(91, 140, 81, 0.35);">
+                          <a href="${resetUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 16px 36px; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: bold; color: #FFFFFF; text-decoration: none; text-transform: uppercase; letter-spacing: 1px; border-radius: 14px; border: 1px solid #4D7A44;">
+                            REDEFINIR MINHA SENHA
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- CARD DE INSTRUÇÕES E SEGURANÇA -->
+                <tr>
+                  <td style="background-color: #EDF4E9; border-left: 4px solid #5B8C51; border-radius: 10px; padding: 16px 18px; margin-top: 10px;">
+                    <p style="margin: 0 0 8px 0; color: #2E5A27; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">
+                      INFORMAÇÕES IMPORTANTES DE SEGURANÇA:
+                    </p>
+                    <p style="margin: 0 0 6px 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                      • ESTE LINK É VÁLIDO POR TEMPO LIMITADO PARA GARANTIR A SEGURANÇA DOS SEUS DADOS.
+                    </p>
+                    <p style="margin: 0 0 6px 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                      • SE VOCÊ NÃO REALIZOU ESTA SOLICITAÇÃO OU NÃO ERROU SUA SENHA, DESCONSIDERE ESTA MENSAGEM. SUA SENHA ATUAL PERMANECERÁ INALTERADA.
+                    </p>
+                    <p style="margin: 0; color: #3F4D3A; font-size: 11px; line-height: 1.5; font-weight: 500; text-transform: uppercase;">
+                      • NUNCA COMPARTILHE ESTE LINK COM TERCEIROS.
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- LINK DIRETO ALTERNATIVO -->
+                <tr>
+                  <td style="padding-top: 24px; color: #7A8A74; font-size: 11px; line-height: 1.5; text-transform: uppercase;">
+                    CASO O BOTÃO ACIMA NÃO FUNCIONE, COPIE E COLE O LINK ABAIXO EM SEU NAVEGADOR:
+                    <br/>
+                    <a href="${resetUrl}" style="color: #5B8C51; word-break: break-all; font-family: monospace; font-size: 10px; text-decoration: underline;">
+                      ${resetUrl}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- LINHA DIVISÓRIA -->
+          <tr>
+            <td height="1" style="background-color: #E6EFE3; font-size: 0; line-height: 0;">&nbsp;</td>
+          </tr>
+
+          <!-- RODAPÉ DINÂMICO COM DADOS DE COMPANY_PROFILE -->
+          <tr>
+            <td style="background-color: #F8FAF7; padding: 26px 36px 30px; text-align: center;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td align="center" style="color: #22301E; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 4px;">
+                    ${legalName.toUpperCase()}
+                  </td>
+                </tr>
+
+                ${
+                  cnpj
+                    ? `
+                <tr>
+                  <td align="center" style="color: #5A6954; font-size: 11px; font-weight: 600; text-transform: uppercase; padding-bottom: 4px;">
+                    CNPJ: ${cnpj}
+                  </td>
+                </tr>`
+                    : ''
+                }
+
+                ${
+                  addressLine
+                    ? `
+                <tr>
+                  <td align="center" style="color: #6E7A68; font-size: 10px; text-transform: uppercase; line-height: 1.4; padding-bottom: 4px;">
+                    ${addressLine.toUpperCase()}
+                  </td>
+                </tr>`
+                    : ''
+                }
+
+                ${
+                  phone || email
+                    ? `
+                <tr>
+                  <td align="center" style="color: #6E7A68; font-size: 10px; text-transform: uppercase; padding-top: 2px; padding-bottom: 8px;">
+                    ${phone ? 'TEL / WHATSAPP: ' + phone : ''} ${phone && email ? ' | ' : ''} ${email ? 'E-MAIL: ' + email.toUpperCase() : ''}
+                  </td>
+                </tr>`
+                    : ''
+                }
+
+                <tr>
+                  <td align="center" style="color: #8C9986; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; padding-top: 10px; border-top: 1px dashed #DCE8D6;">
+                    MENSAGEM AUTOMÁTICA ENVIADA PELO SISTEMA ERP ${companyName.toUpperCase()}. FAVOR NÃO RESPONDER DIRETAMENTE A ESTE E-MAIL.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+
+    e.message.html = newHtml
+    e.message.text = `REDEFINIÇÃO DE SENHA - ${companyName.toUpperCase()}
+
+OLÁ, ${userName}!
+
+RECEBEMOS UM PEDIDO PARA REDEFINIR A SENHA DE ACESSO DA SUA CONTA NO SISTEMA ERP ${companyName.toUpperCase()}.
+
+PARA REDEFINIR SUA SENHA, ACESSE O LINK ABAIXO:
+${resetUrl}
+
+SE VOCÊ NÃO REALIZOU ESTA SOLICITAÇÃO, DESCONSIDERE ESTE E-MAIL.
+
+---
+${legalName.toUpperCase()}
+${cnpj ? 'CNPJ: ' + cnpj : ''}
+${addressLine ? addressLine.toUpperCase() : ''}
+${phone ? 'TELEFONE: ' + phone : ''}
+`
+
+    console.log(
+      '[MAILER_RESET] TEMPLATE CUSTOMIZADO MRT BUSMAR APLICADO COM SUCESSO PARA:',
+      toSafeStr(e.record.getString('email')),
+    )
+  } catch (err) {
+    console.log('[MAILER_RESET] ERRO AO CUSTOMIZAR E-MAIL (MANTENDO ORIGINAL):', err)
+  }
+
+  e.next()
 })

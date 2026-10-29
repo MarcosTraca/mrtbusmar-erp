@@ -206,14 +206,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionWarning({ active: false })
   }
 
-  // Função para limpar manualmente o aviso de inatividade caso o usuário clique
+  // Função para limpar ou desmitir o aviso de sessão caso o usuário clique em "CONTINUAR SESSÃO"
   const clearInactivityWarning = () => {
-    setSessionWarning((prev) => {
-      if (prev.active && prev.reason === 'inactivity') {
-        return { active: false }
-      }
-      return prev
-    })
+    setSessionWarning({ active: false })
   }
 
   // =========================================================================
