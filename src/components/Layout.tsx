@@ -57,6 +57,7 @@ import {
   HeartHandshake,
   Store,
   FileCheck,
+  Clock,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -172,6 +173,7 @@ export default function Layout() {
 
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
+    if (key === 'ponto_quiosque') return true
     if (!userPermissions) return false
     const mod = userPermissions.modules[key]
     if (!mod) return false
@@ -315,6 +317,12 @@ export default function Layout() {
   const rawSistemaNavItems = [
     { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
+    {
+      key: 'ponto_quiosque',
+      name: 'Ponto da Produção (Quiosque)',
+      path: '/ponto',
+      icon: Clock,
+    },
     {
       key: 'credenciais_colaboradores',
       name: 'Credenciais de Colaboradores',
@@ -1540,6 +1548,17 @@ export default function Layout() {
                   <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
                   <span className="sr-only">Sugestões e Ideias</span>
                 </button>
+                {/* Botão de Atalho para o Terminal de PONTO DA PRODUÇÃO */}
+                <Link
+                  to="/ponto"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] transition-all font-bold text-xs uppercase shadow-xs shrink-0"
+                  title="Abrir Terminal de Ponto da Produção (Modo Quiosque / PIN)"
+                >
+                  <Clock className="h-4 w-4" />
+                  <span className="hidden sm:inline">PONTO</span>
+                </Link>
                 {/* Sino de Notificações */}
                 <NotificationBell />
                 {/* Avatar / Crachá de Perfil do Usuário "M" realocado para o topo direito, ao lado do sino */}

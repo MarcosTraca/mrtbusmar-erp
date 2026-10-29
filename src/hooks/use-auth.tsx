@@ -346,6 +346,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Ao atingir o limite de inatividade: BLOQUEIA A TELA em vez de derrubar a sessão
     const handleInactivityLock = () => {
       if (!isMounted) return
+      // Nunca bloqueia se estiver na tela do quiosque /ponto
+      if (typeof window !== 'undefined' && window.location.pathname === '/ponto') {
+        return
+      }
       console.warn('Inatividade expirada: bloqueando a tela do usuário.')
       lockScreen()
     }
@@ -359,6 +363,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const handleInactivityWarn = () => {
       if (!isMounted) return
+      // Nunca avisa se estiver no quiosque de ponto da produção
+      if (typeof window !== 'undefined' && window.location.pathname === '/ponto') {
+        return
+      }
       // Se a tela já estiver bloqueada, não precisa avisar
       if (isScreenLocked) return
       const deadline = Date.now() + WARNING_BEFORE_LOGOUT_MINUTES * 60 * 1000

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-29T11:13:30.631Z",
+  "generatedAt": "2026-10-29T12:33:54.046Z",
   "collections": [
     {
       "name": "users",
@@ -912,6 +912,25 @@
         },
         {
           "name": "can_reset_password",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pin_ponto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unidade",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
+        },
+        {
+          "name": "ponto_por_pin",
           "type": "bool",
           "required": false,
           "system": false
@@ -5001,6 +5020,31 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "unidade",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_event",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_event_time",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_time_tracking_seller_date ON time_tracking (seller, date)"]

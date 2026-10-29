@@ -5098,8 +5098,32 @@ export default function Vendedores() {
                   />
                   <p className="text-[10.5px] text-[#6E7A68] uppercase">
                     SE O COLABORADOR PASSAR ESTE TEMPO SEM MOVIMENTAR O MOUSE OU TECLADO, O SISTEMA
-                    BLOQUEARÁ A TELA E EXIGIRÁ A SENHA PESSOAL DELE PARA CONTINUAR.
+                    BLOQUEARÁ A TELA E EXIGIRÁ A SENHA PESSOAL DELE PARA CONTINUAR. (O MODO QUIOSQUE
+                    / PONTO DA PRODUÇÃO FICA SEMPRE ABERTO E NUNCA BLOQUEIA).
                   </p>
+                </div>
+
+                {/* Indicação de Ponto por PIN / Quiosque da Produção */}
+                <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200 flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-bold text-emerald-950 uppercase block">
+                      MARCAÇÃO DE PONTO POR PIN (COMPUTADOR DA PRODUÇÃO)
+                    </span>
+                    <span className="text-[10.5px] text-emerald-800 uppercase block">
+                      {editingCollaborator?.pin_ponto
+                        ? 'COLABORADOR COM PIN CADASTRADO. APTO A MARCAR NO COMPUTADOR COMPARTILHADO DA PRODUÇÃO.'
+                        : 'COLABORADOR SEM PIN CADASTRADO. O PIN DEVE SER DEFINIDO EM "CREDENCIAIS DE COLABORADORES".'}
+                    </span>
+                  </div>
+                  {editingCollaborator?.pin_ponto ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold text-[10.5px] uppercase shrink-0">
+                      PIN ATIVO
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[10.5px] uppercase shrink-0">
+                      SEM PIN
+                    </span>
+                  )}
                 </div>
               </div>
             </TabsContent>

@@ -31,6 +31,7 @@ import { getCollaborators, updateCollaborator, type CollaboratorModel } from '@/
 import {
   getCollaboratorAuthInfo,
   setCollaboratorPassword,
+  setCollaboratorPin,
   sendCollaboratorPasswordResetEmail,
   generateRandomPassword,
   updateCollaboratorUserUnidade,
@@ -144,6 +145,10 @@ export default function CredenciaisColaboradores() {
   const [generatingLink, setGeneratingLink] = useState(false)
   const [generatedLink, setGeneratedLink] = useState<string | null>(null)
   const [savingDelegation, setSavingDelegation] = useState(false)
+  const [credPin, setCredPin] = useState('')
+  const [showCredPin, setShowCredPin] = useState(false)
+  const [savingPin, setSavingPin] = useState(false)
+  const [pontoPorPin, setPontoPorPin] = useState(false)
 
   // Modal de bloqueio/desbloqueio
   const [blockModalOpen, setBlockModalOpen] = useState(false)
@@ -194,8 +199,11 @@ export default function CredenciaisColaboradores() {
     setCredPasswordMode('manual')
     setCredNewPassword('')
     setShowCredPassword(false)
+    setCredPin('')
+    setShowCredPin(false)
+    setPontoPorPin(Boolean(collab.ponto_por_pin))
     setGeneratedLink(null)
-    const existingUnidade = authStatusMap[collab.id]?.unidade || 'MATRIZ'
+    const existingUnidade = authStatusMap[collab.id]?.unidade || collab.unidade || 'MATRIZ'
     setUnidade(existingUnidade)
     setModalOpen(true)
   }
@@ -324,6 +332,44 @@ export default function CredenciaisColaboradores() {
       })
     } finally {
       setSavingPassword(false)
+    }
+  }
+
+  // Salvar PIN DO PONTO do Colaborador (Exclusivo para Administrador / Gestor)
+  const handleSavePin = async () => {
+    if (!selectedCollab) return
+    const pinClean = credPin.trim()
+    if (pinClean && !/^\d{4,6}$/.test(pinClean)) {
+      toast({
+        title: 'PIN INVÁLIDO',
+        description: 'O PIN DO PONTO DEVE CONTER ENTRE 4 E 6 DÍGITOS NUMÉRICOS.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSavingPin(true)
+    try {
+      const res = await setCollaboratorPin({
+        sellerId: selectedCollab.id,
+        pin: pinClean || undefined,
+        pontoPorPin,
+        unidade,
+      })
+      toast({
+        title: 'PIN DO PONTO ATUALIZADO',
+        description: res.message,
+      })
+      setCredPin('')
+      loadData(search)
+    } catch (err: any) {
+      toast({
+        title: 'ERRO AO ATUALIZAR PIN',
+        description: (err?.message || 'FALHA AO DEFINIR PIN DO PONTO.').toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingPin(false)
     }
   }
 
@@ -719,6 +765,18 @@ export default function CredenciaisColaboradores() {
                         </span>
                       )}
 
+                      {/* Badge de PIN do Ponto Cadastrado */}
+                      {collab.pin_ponto ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold text-[10.5px] border border-emerald-200 uppercase shrink-0">
+                          <KeyRound className="h-3 w-3 text-emerald-600" />
+                          PIN PONTO ATIVO
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gray-100 text-gray-600 font-medium text-[10.5px] border border-gray-200 uppercase shrink-0">
+                          SEM PIN PONTO
+                        </span>
+                      )}
+
                       {/* Badge da Unidade do Usuário */}
                       {isCollaboratorAdmin(collab) ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold text-[10.5px] uppercase shrink-0 bg-[#2D5A27] text-white">
@@ -1091,6 +1149,114 @@ export default function CredenciaisColaboradores() {
                   ESTE ENDEREÇO É O IDENTIFICADOR ÚNICO PARA ENTRADA NO MRT BUSMAR.
                   {!isAdmin && ' (SOMENTE O ADMINISTRADOR PODE VINCULAR OU ALTERAR O E-MAIL)'}
                 </p>
+              </div>
+
+              {/* BLOCO: PIN DO PONTO (MODO QUIOSQUE DA PRODUÇÃO) */}
+              <div className="p-4 rounded-2xl bg-white border border-[#DCE8D6] space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-lg bg-[#EDF4E9] text-[#2D5A27] flex items-center justify-center font-bold text-xs">
+                      PIN
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-[#22301E] uppercase block">
+                        PIN DO PONTO (COMPUTADOR DA PRODUÇÃO)
+                      </span>
+                      <span className="text-[10px] text-[#6E7A68] uppercase">
+                        MARCAÇÃO RÁPIDA DE 4 A 6 NÚMEROS NO COMPUTADOR COMPARTILHADO DA FÁBRICA
+                      </span>
+                    </div>
+                  </div>
+
+                  {selectedCollab.pin_ponto ? (
+                    <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10.5px] uppercase border border-emerald-300">
+                      PIN CONFIGURADO
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-[10.5px] uppercase border border-amber-300">
+                      SEM PIN DEFINIDO
+                    </span>
+                  )}
+                </div>
+
+                {isAdmin ? (
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Input
+                          type={showCredPin ? 'text' : 'password'}
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          placeholder={
+                            selectedCollab.pin_ponto
+                              ? 'DIGITE NOVO PIN DE 4 A 6 NÚMEROS...'
+                              : 'DEFINIR PIN PESSOAL (4 A 6 NÚMEROS)...'
+                          }
+                          value={credPin}
+                          onChange={(e) =>
+                            setCredPin(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          className="h-10 pr-10 rounded-xl border-[#DCE8D6] font-mono text-xs uppercase"
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowCredPin(!showCredPin)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                        >
+                          {showCredPin ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingPin || (!credPin && !selectedCollab.pin_ponto)}
+                        onClick={handleSavePin}
+                        className="h-10 px-4 rounded-xl bg-[#2D5A27] hover:bg-[#22441D] text-white text-xs font-bold uppercase shadow-2xs"
+                      >
+                        {savingPin ? 'SALVANDO...' : 'SALVAR PIN'}
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F7FAF5] border border-[#DCE8D6]">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase text-[#22301E]">
+                        <input
+                          type="checkbox"
+                          checked={pontoPorPin}
+                          onChange={(e) => setPontoPorPin(e.target.checked)}
+                          className="h-4 w-4 rounded text-[#2D5A27] focus:ring-[#2D5A27]"
+                        />
+                        <span>COLABORADOR DA PRODUÇÃO (MARCAÇÃO POR PIN NO QUIOSQUE)</span>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={savingPin}
+                        onClick={handleSavePin}
+                        className="h-6 px-2 text-[10px] uppercase font-bold text-[#2D5A27] hover:bg-[#EDF4E9]"
+                      >
+                        APLICAR REGRA
+                      </Button>
+                    </div>
+
+                    <p className="text-[10px] text-[#6E7A68] uppercase">
+                      O PIN É ARMAZENADO DE FORMA SEGURA COM CRIPTOGRAFIA HASH NO BANCO E NUNCA É
+                      EXIBIDO EM TEXTO PURO.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 uppercase font-medium">
+                    APENAS O ADMINISTRADOR PODE VISUALIZAR A SITUAÇÃO E DEFINIR O PIN DO PONTO DO
+                    COLABORADOR.
+                  </div>
+                )}
               </div>
 
               {/* DEFINIÇÃO / REDEFINIÇÃO DE SENHA */}

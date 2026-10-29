@@ -65,11 +65,18 @@ import Transportadoras from '@/pages/Transportadoras'
 import AvaliacaoProposta from '@/pages/AvaliacaoProposta'
 import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import Busca from '@/pages/Busca'
+import PontoKiosk from '@/pages/PontoKiosk'
 import NotFound from '@/pages/NotFound'
+import { useLocation } from 'react-router-dom'
 
 function AppRoutes() {
   const { isLocked } = useSystemLock()
   const { user, isScreenLocked } = useAuth()
+  const location = useLocation()
+
+  // O terminal de Ponto da Produção (/ponto) opera em modo quiosque contínuo:
+  // NUNCA bloqueia a tela por inatividade ou bloqueio de usuário logado
+  const isKioskRoute = location.pathname === '/ponto'
 
   // Checa se o colaborador logado foi bloqueado individualmente
   const isIndividualBlocked = Boolean(user && user.is_blocked)
@@ -77,7 +84,7 @@ function AppRoutes() {
   return (
     <>
       {/* 1. Tela de Bloqueio Individual do Colaborador (decisão do Administrador) */}
-      {isIndividualBlocked && (
+      {!isKioskRoute && isIndividualBlocked && (
         <CollaboratorBlockedScreen
           reason={user?.block_reason}
           blockedAt={user?.blocked_at}
@@ -85,11 +92,16 @@ function AppRoutes() {
         />
       )}
       {/* 2. Tela de Bloqueio Geral do Sistema (Manutenção/Emergência) */}
-      {isLocked && !isIndividualBlocked && <SystemLockScreen />}
+      {!isKioskRoute && isLocked && !isIndividualBlocked && <SystemLockScreen />}
 
       {/* 3. Tela de Bloqueio por Inatividade do Colaborador (destravamento com a própria senha) */}
-      {isScreenLocked && !isIndividualBlocked && !isLocked && <InactivityLockScreen />}
+      {!isKioskRoute && isScreenLocked && !isIndividualBlocked && !isLocked && (
+        <InactivityLockScreen />
+      )}
       <Routes>
+        {/* Rota pública do PONTO DA PRODUÇÃO (modo quiosque para computador compartilhado) */}
+        <Route path="/ponto" element={<PontoKiosk />} />
+
         {/* Rota pública de avaliação do atendimento do cliente */}
         <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />
 

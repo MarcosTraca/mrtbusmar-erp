@@ -1,0 +1,734 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Clock,
+  Building2,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  Delete,
+  Shield,
+  Coffee,
+  LogIn,
+  LogOut,
+  ChevronRight,
+  ArrowLeft,
+  Calendar,
+  Lock,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import {
+  getKioskColaboradores,
+  registrarPontoKiosk,
+  type KioskColaboradorItem,
+} from '@/services/timeTracking'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
+import { toast } from '@/hooks/use-toast'
+
+const STORAGE_KIOSK_UNIDADE_KEY = 'mrt_ponto_kiosk_unidade'
+
+export function PontoKiosk() {
+  const [unidade, setUnidade] = useState<'MATRIZ' | 'FILIAL'>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KIOSK_UNIDADE_KEY)
+      if (saved === 'FILIAL') return 'FILIAL'
+    } catch {
+      /* intentionally ignored */
+    }
+    return 'MATRIZ'
+  })
+
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [logoLoadFailed, setLogoLoadFailed] = useState(false)
+
+  const [colaboradores, setColaboradores] = useState<KioskColaboradorItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [nowClock, setNowClock] = useState<Date>(new Date())
+
+  // Modal de digitação de PIN
+  const [selectedCollab, setSelectedCollab] = useState<KioskColaboradorItem | null>(null)
+  const [pinDigits, setPinDigits] = useState<string>('')
+  const [submittingPin, setSubmittingPin] = useState(false)
+
+  // Feedback do último registro
+  const [lastFeedback, setLastFeedback] = useState<{
+    type: 'success' | 'error'
+    title: string
+    message: string
+    timestamp: string
+    exactReturnTime?: string
+    remainingMinutes?: number
+  } | null>(null)
+
+  // Salva unidade no localStorage
+  const handleSelectUnidade = (u: 'MATRIZ' | 'FILIAL') => {
+    setUnidade(u)
+    try {
+      localStorage.setItem(STORAGE_KIOSK_UNIDADE_KEY, u)
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  // Carrega logo e dados da empresa
+  useEffect(() => {
+    getCompanyProfile()
+      .then((p) => {
+        if (p) {
+          setCompanyProfile(p)
+          const url = getCompanyLogoUrl(p)
+          setLogoUrl(url)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  // Relógio do quiosque em tempo real
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowClock(new Date())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Carrega colaboradores da unidade selecionada
+  const loadKioskData = useCallback(
+    async (isManual = false) => {
+      if (isManual) setRefreshing(true)
+      try {
+        const res = await getKioskColaboradores(unidade)
+        if (res && res.colaboradores) {
+          setColaboradores(res.colaboradores)
+        }
+      } catch (err: any) {
+        toast({
+          title: 'ERRO AO ATUALIZAR LISTA',
+          description: (err?.message || 'FALHA DE CONEXÃO COM O SERVIDOR.').toUpperCase(),
+          variant: 'destructive',
+        })
+      } finally {
+        setLoading(false)
+        if (isManual) setRefreshing(false)
+      }
+    },
+    [unidade],
+  )
+
+  useEffect(() => {
+    loadKioskData()
+    // Auto-refresh suave a cada 30 segundos
+    const interval = setInterval(() => {
+      loadKioskData()
+    }, 30000)
+    return () => clearInterval(interval)
+  }, [loadKioskData])
+
+  // Abre modal de PIN
+  const handleOpenPin = (collab: KioskColaboradorItem) => {
+    setSelectedCollab(collab)
+    setPinDigits('')
+    setLastFeedback(null)
+  }
+
+  // Teclado numérico virtual
+  const handleKeyPress = (num: string) => {
+    if (pinDigits.length < 6) {
+      setPinDigits((prev) => prev + num)
+    }
+  }
+
+  const handleDeleteDigit = () => {
+    setPinDigits((prev) => prev.slice(0, -1))
+  }
+
+  const handleClearDigits = () => {
+    setPinDigits('')
+  }
+
+  // Confirmação de marcação com o PIN
+  const handleConfirmPin = async () => {
+    if (!selectedCollab) return
+    if (!pinDigits || pinDigits.length < 4) {
+      toast({
+        title: 'PIN INCOMPLETO',
+        description: 'DIGITE O PIN COMPLETO DE 4 A 6 NÚMEROS.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSubmittingPin(true)
+    try {
+      const res = await registrarPontoKiosk({
+        sellerId: selectedCollab.id,
+        pin: pinDigits,
+        kioskUnidade: unidade,
+      })
+
+      const nowTimeStr = nowClock.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      setLastFeedback({
+        type: 'success',
+        title: `${res.eventLabel} REGISTRADA COM SUCESSO!`,
+        message:
+          res.message || `${res.eventLabel} REGISTRADA ÀS ${res.time} PARA ${selectedCollab.name}.`,
+        timestamp: nowTimeStr,
+      })
+
+      toast({
+        title: `${res.eventLabel} CONFIRMADA`,
+        description: res.message,
+      })
+
+      // Limpa e fecha modal após curto feedback
+      setTimeout(() => {
+        setSelectedCollab(null)
+        setPinDigits('')
+        loadKioskData()
+      }, 1800)
+    } catch (err: any) {
+      const nowTimeStr = nowClock.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      const errorMsg = (err?.message || 'PIN INCORRETO OU FORA DA JANELA PERMITIDA.').toUpperCase()
+
+      setLastFeedback({
+        type: 'error',
+        title: 'MARCAÇÃO RECUSADA',
+        message: errorMsg,
+        timestamp: nowTimeStr,
+        exactReturnTime: err?.exactReturnTime,
+        remainingMinutes: err?.remainingMinutes,
+      })
+
+      toast({
+        title: 'MARCAÇÃO RECUSADA',
+        description: errorMsg,
+        variant: 'destructive',
+      })
+
+      setPinDigits('')
+    } finally {
+      setSubmittingPin(false)
+    }
+  }
+
+  // Suporte a teclado físico quando modal está aberto
+  useEffect(() => {
+    if (!selectedCollab) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault()
+        handleKeyPress(e.key)
+      } else if (e.key === 'Backspace') {
+        e.preventDefault()
+        handleDeleteDigit()
+      } else if (e.key === 'Enter') {
+        e.preventDefault()
+        if (pinDigits.length >= 4) {
+          handleConfirmPin()
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        setSelectedCollab(null)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selectedCollab, pinDigits])
+
+  const formattedDate = useMemo(() => {
+    return nowClock
+      .toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      })
+      .toUpperCase()
+  }, [nowClock])
+
+  const formattedTime = useMemo(() => {
+    return nowClock.toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  }, [nowClock])
+
+  return (
+    <div className="min-h-screen bg-[#F0F4EC] text-[#22301E] flex flex-col justify-between selection:bg-[#2D5A27] selection:text-white">
+      {/* ========================================================================= */}
+      {/* TOPO: LOGO DA EMPRESA, RELÓGIO OFICIAL E SELETOR DE UNIDADE DO COMPUTADOR  */}
+      {/* ========================================================================= */}
+      <header className="bg-white border-b border-[#DCE8D6] shadow-xs px-4 sm:px-8 py-3.5 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          {/* Logo da MRT Busmar ou Fallback Tipográfico */}
+          <div className="flex items-center gap-3">
+            {logoUrl && !logoLoadFailed ? (
+              <img
+                src={logoUrl}
+                alt="MRT BUSMAR"
+                onError={() => setLogoLoadFailed(true)}
+                className="h-10 sm:h-12 max-w-[180px] sm:max-w-[220px] object-contain"
+              />
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-[#2D5A27] text-white flex items-center justify-center font-serif italic font-bold text-lg sm:text-xl shadow-xs">
+                  MRT
+                </div>
+                <div>
+                  <h1 className="font-serif italic font-extrabold text-base sm:text-xl tracking-tight text-[#22301E] uppercase leading-tight">
+                    MRT BUSMAR
+                  </h1>
+                  <span className="text-[10px] sm:text-[11px] font-bold text-[#5B8C51] uppercase tracking-wider block">
+                    PONTO DA PRODUÇÃO
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="hidden md:block h-8 w-px bg-[#DCE8D6] ml-2" />
+            <div className="hidden md:block">
+              <span className="text-[10px] font-bold text-[#6E7A68] uppercase block">
+                COMPUTADOR COMPARTILHADO DA FÁBRICA
+              </span>
+              <span className="text-xs font-semibold text-[#2D5A27] uppercase">
+                MARCAÇÃO RÁPIDA POR PIN PESSOAL
+              </span>
+            </div>
+          </div>
+
+          {/* Relógio em Tempo Real e Data */}
+          <div className="flex items-center gap-3 bg-[#F7FAF5] px-4 py-2 rounded-2xl border border-[#DCE8D6]">
+            <Clock className="h-6 w-6 text-[#2D5A27] animate-pulse" />
+            <div>
+              <div className="font-mono text-xl sm:text-2xl font-black text-[#22301E] tracking-tight leading-none">
+                {formattedTime}
+              </div>
+              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#6E7A68] uppercase leading-tight mt-0.5">
+                {formattedDate}
+              </div>
+            </div>
+          </div>
+
+          {/* Seletor da Unidade do Computador (MATRIZ / FILIAL) */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold text-[#6E7A68] uppercase hidden sm:inline">
+              UNIDADE:
+            </span>
+            <div className="inline-flex rounded-2xl p-1 bg-[#EDF4E9] border border-[#BCD4B4]">
+              <button
+                type="button"
+                onClick={() => handleSelectUnidade('MATRIZ')}
+                className={`px-3 sm:px-4 py-1.5 rounded-xl font-bold text-xs uppercase transition-all flex items-center gap-1.5 ${
+                  unidade === 'MATRIZ'
+                    ? 'bg-[#2D5A27] text-white shadow-xs'
+                    : 'text-[#3F6B37] hover:text-[#22301E]'
+                }`}
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span>MATRIZ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectUnidade('FILIAL')}
+                className={`px-3 sm:px-4 py-1.5 rounded-xl font-bold text-xs uppercase transition-all flex items-center gap-1.5 ${
+                  unidade === 'FILIAL'
+                    ? 'bg-[#B45309] text-white shadow-xs'
+                    : 'text-[#B45309] hover:text-[#22301E]'
+                }`}
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span>FILIAL</span>
+              </button>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => loadKioskData(true)}
+              disabled={refreshing}
+              className="h-10 w-10 rounded-2xl border-[#DCE8D6] bg-white text-[#2D5A27] hover:bg-[#EDF4E9] shadow-2xs"
+              title="ATUALIZAR DADOS"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* ========================================================================= */}
+      {/* CORPO PRINCIPAL: LISTA DE COLABORADORES E RESUMO DO DIA                   */}
+      {/* ========================================================================= */}
+      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6 flex-1 space-y-6">
+        {/* Banner de Feedback Global */}
+        {lastFeedback && (
+          <div
+            className={`p-4 sm:p-5 rounded-3xl border shadow-sm transition-all flex items-start gap-3.5 ${
+              lastFeedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                : 'bg-red-50 border-red-300 text-red-950'
+            }`}
+          >
+            {lastFeedback.type === 'success' ? (
+              <CheckCircle2 className="h-7 w-7 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="h-7 w-7 text-red-600 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="font-bold text-sm sm:text-base uppercase tracking-tight">
+                  {lastFeedback.title}
+                </h3>
+                <span className="font-mono text-xs font-bold uppercase opacity-80">
+                  {lastFeedback.timestamp}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-semibold uppercase leading-snug">
+                {lastFeedback.message}
+              </p>
+              {lastFeedback.exactReturnTime && (
+                <div className="inline-block mt-1 px-3 py-1 rounded-xl bg-red-100 text-red-900 font-black text-xs uppercase border border-red-200">
+                  HORÁRIO DE RETORNO DO ALMOÇO LIBERADO: {lastFeedback.exactReturnTime}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Cabeçalho da Seção */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#DCE8D6]">
+          <div>
+            <h2 className="font-serif italic font-black text-lg sm:text-2xl text-[#22301E] uppercase">
+              SELECIONE SEU NOME PARA MARCAR O PONTO
+            </h2>
+            <p className="text-xs text-[#6E7A68] uppercase font-semibold">
+              UNIDADE ATUAL: {unidade} • TOQUE OU CLIQUE NO SEU NOME E DIGITE SEU PIN PESSOAL
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white text-[#2D5A27] font-bold text-xs uppercase border border-[#DCE8D6] shadow-2xs">
+            {colaboradores.length} COLABORADOR(ES) NA PRODUÇÃO
+          </span>
+        </div>
+
+        {/* Grade de Colaboradores (Cards Grandes para Toque Fácil) */}
+        {loading ? (
+          <div className="py-24 text-center">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#2D5A27] border-t-transparent mx-auto mb-3" />
+            <p className="text-xs font-bold text-[#6E7A68] uppercase">
+              CARREGANDO COLABORADORES DA PRODUÇÃO...
+            </p>
+          </div>
+        ) : colaboradores.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-[#DCE8D6] shadow-xs max-w-xl mx-auto space-y-3">
+            <Shield className="h-12 w-12 text-[#8FB887] mx-auto" />
+            <h3 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
+              NENHUM COLABORADOR DA PRODUÇÃO LOCALIZADO NA {unidade}
+            </h3>
+            <p className="text-xs text-[#6E7A68] uppercase">
+              CADASTRE OU CONFIGURE OS COLABORADORES COM UNIDADE {unidade} EM &quot;CREDENCIAIS DE
+              COLABORADORES&quot; NO SISTEMA ADMINISTRATIVO.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {colaboradores.map((collab) => {
+              const today = collab.today
+              const hasE1 = Boolean(today?.entry_1)
+              const hasS1 = Boolean(today?.exit_1)
+              const hasE2 = Boolean(today?.entry_2)
+              const hasS2 = Boolean(today?.exit_2)
+
+              // Próxima ação esperada
+              let nextActionLabel = 'MARCAR ENTRADA'
+              let nextActionColor = 'bg-emerald-600 text-white'
+              if (!hasE1) {
+                nextActionLabel = '1ª BATIDA — ENTRADA'
+                nextActionColor = 'bg-emerald-600 text-white'
+              } else if (!hasS1) {
+                nextActionLabel = '2ª BATIDA — SAÍDA ALMOÇO'
+                nextActionColor = 'bg-amber-600 text-white'
+              } else if (!hasE2) {
+                nextActionLabel = '3ª BATIDA — VOLTA ALMOÇO'
+                nextActionColor = 'bg-blue-600 text-white'
+              } else if (!hasS2) {
+                nextActionLabel = '4ª BATIDA — SAÍDA FINAL'
+                nextActionColor = 'bg-purple-700 text-white'
+              } else {
+                nextActionLabel = 'JORNADA CONCLUÍDA'
+                nextActionColor = 'bg-gray-400 text-white'
+              }
+
+              return (
+                <div
+                  key={collab.id}
+                  onClick={() => handleOpenPin(collab)}
+                  className="bg-white rounded-3xl p-5 border-2 border-[#DCE8D6] shadow-[0_4px_16px_rgba(91,140,81,0.06)] hover:shadow-[0_8px_26px_rgba(91,140,81,0.14)] hover:border-[#2D5A27] transition-all cursor-pointer flex flex-col justify-between active:scale-[0.99] select-none"
+                >
+                  <div className="space-y-3">
+                    {/* Cabeçalho do Card */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="h-12 w-12 rounded-2xl bg-[#EDF4E9] text-[#2D5A27] flex items-center justify-center font-serif italic font-black text-xl border border-[#BCD4B4] shrink-0">
+                          {collab.name.charAt(0)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            className="font-black text-base sm:text-lg text-[#22301E] uppercase break-words leading-tight"
+                            title={collab.name}
+                          >
+                            {collab.name}
+                          </h3>
+                          <span className="text-[11px] font-bold text-[#6E7A68] uppercase block truncate">
+                            {collab.role || collab.department || 'PRODUÇÃO'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-lg shrink-0 ${
+                          collab.unidade === 'MATRIZ'
+                            ? 'bg-[#2D5A27] text-white'
+                            : 'bg-[#B45309] text-white'
+                        }`}
+                      >
+                        {collab.unidade}
+                      </span>
+                    </div>
+
+                    {/* Resumo dos Horários Batidos Hoje */}
+                    <div className="p-2.5 rounded-2xl bg-[#F7FAF5] border border-[#EDF4E9] space-y-1.5">
+                      <div className="text-[10px] font-bold text-[#6E7A68] uppercase flex items-center justify-between">
+                        <span>REGISTROS DE HOJE:</span>
+                        <span className="font-mono text-[#2D5A27]">
+                          {collab.allowed_start && collab.allowed_end
+                            ? `${collab.allowed_start} ÀS ${collab.allowed_end}`
+                            : 'HORÁRIO GERAL'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5 text-center">
+                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                          <span className="text-[9px] font-bold text-gray-400 block uppercase">
+                            ENTR
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                            {today?.entry_1 || '—'}
+                          </span>
+                        </div>
+                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                          <span className="text-[9px] font-bold text-gray-400 block uppercase">
+                            ALM
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                            {today?.exit_1 || '—'}
+                          </span>
+                        </div>
+                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                          <span className="text-[9px] font-bold text-gray-400 block uppercase">
+                            VOLT
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                            {today?.entry_2 || '—'}
+                          </span>
+                        </div>
+                        <div className="p-1 rounded-xl bg-white border border-[#DCE8D6]">
+                          <span className="text-[9px] font-bold text-gray-400 block uppercase">
+                            SAÍD
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#22301E]">
+                            {today?.exit_2 || '—'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Próxima Ação */}
+                  <div className="mt-4 pt-3 border-t border-[#EDF4E9] flex items-center justify-between">
+                    <span
+                      className={`px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5 ${nextActionColor}`}
+                    >
+                      {hasS2 ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : !hasE1 ? (
+                        <LogIn className="h-3.5 w-3.5" />
+                      ) : !hasS1 ? (
+                        <Coffee className="h-3.5 w-3.5" />
+                      ) : !hasE2 ? (
+                        <LogIn className="h-3.5 w-3.5" />
+                      ) : (
+                        <LogOut className="h-3.5 w-3.5" />
+                      )}
+                      <span>{nextActionLabel}</span>
+                    </span>
+
+                    <span className="text-xs font-black text-[#2D5A27] uppercase flex items-center gap-0.5">
+                      <span>TOCAR</span>
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* ========================================================================= */}
+      {/* RODAPÉ: LINKS E INFORMAÇÕES DE QUIOSQUE                                   */}
+      {/* ========================================================================= */}
+      <footer className="bg-white border-t border-[#DCE8D6] py-3.5 px-4 sm:px-8 text-xs text-[#6E7A68]">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-[#22301E] uppercase">SISTEMA MRT BUSMAR:</span>
+            <span className="uppercase">
+              ESTE TERMINAL OPERA EM MODO QUIOSQUE E NUNCA BLOQUEIA POR INATIVIDADE.
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Link
+              to="/painel"
+              className="inline-flex items-center gap-1 text-[#2D5A27] hover:text-[#1F3D1A] font-bold uppercase"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>ACESSAR SISTEMA ADMINISTRATIVO</span>
+            </Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* ========================================================================= */}
+      {/* MODAL: TECLADO NUMÉRICO DE DIGITAÇÃO DE PIN DO COLABORADOR                */}
+      {/* ========================================================================= */}
+      <Dialog
+        open={Boolean(selectedCollab)}
+        onOpenChange={(open) => !open && setSelectedCollab(null)}
+      >
+        <DialogContent className="rounded-3xl border-2 border-[#2D5A27] w-[95vw] sm:max-w-md p-5 sm:p-6 bg-white shadow-2xl">
+          <DialogHeader className="text-center pb-2 border-b border-[#EDF4E9]">
+            <DialogTitle className="font-serif italic text-xl sm:text-2xl text-[#22301E] uppercase font-black">
+              MARCAÇÃO DE PONTO
+            </DialogTitle>
+            <DialogDescription className="text-xs uppercase font-bold text-[#2D5A27]">
+              {selectedCollab?.name} • UNIDADE: {selectedCollab?.unidade}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Display do PIN */}
+            <div className="text-center space-y-1.5">
+              <span className="text-[11px] font-bold text-[#6E7A68] uppercase">
+                DIGITE SEU PIN PESSOAL (4 A 6 DÍGITOS):
+              </span>
+              <div className="h-14 rounded-2xl bg-[#F7FAF5] border-2 border-[#BCD4B4] flex items-center justify-center gap-2 px-4 shadow-inner">
+                {Array.from({ length: Math.max(4, pinDigits.length) }).map((_, idx) => {
+                  const hasDigit = idx < pinDigits.length
+                  return (
+                    <div
+                      key={idx}
+                      className={`h-4 w-4 rounded-full transition-all ${
+                        hasDigit ? 'bg-[#2D5A27] scale-110' : 'bg-gray-300'
+                      }`}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Teclado Numérico Virtual Amigável para Toque */}
+            <div className="grid grid-cols-3 gap-2.5 max-w-[300px] mx-auto select-none">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => handleKeyPress(digit)}
+                  className="h-14 rounded-2xl bg-[#EDF4E9] hover:bg-[#DCE8D6] active:bg-[#BCD4B4] text-[#22301E] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#BCD4B4]"
+                >
+                  {digit}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={handleClearDigits}
+                className="h-14 rounded-2xl bg-gray-100 hover:bg-gray-200 active:bg-gray-300 text-gray-700 font-bold text-xs uppercase shadow-xs transition-all flex items-center justify-center border border-gray-300"
+                title="LIMPAR"
+              >
+                LIMPAR
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleKeyPress('0')}
+                className="h-14 rounded-2xl bg-[#EDF4E9] hover:bg-[#DCE8D6] active:bg-[#BCD4B4] text-[#22301E] font-mono text-2xl font-black shadow-xs transition-all flex items-center justify-center border border-[#BCD4B4]"
+              >
+                0
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteDigit}
+                className="h-14 rounded-2xl bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-800 font-bold text-sm uppercase shadow-xs transition-all flex items-center justify-center border border-amber-300"
+                title="APAGAR DÍGITO"
+              >
+                <Delete className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Botões de Ação */}
+            <div className="pt-2 flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSelectedCollab(null)}
+                className="h-12 flex-1 rounded-2xl border-gray-300 text-xs font-bold uppercase text-gray-700"
+              >
+                CANCELAR
+              </Button>
+
+              <Button
+                type="button"
+                disabled={submittingPin || pinDigits.length < 4}
+                onClick={handleConfirmPin}
+                className="h-12 flex-1 rounded-2xl bg-[#2D5A27] hover:bg-[#22441D] text-white text-xs font-black uppercase shadow-md flex items-center justify-center gap-2"
+              >
+                {submittingPin ? (
+                  <span>CONFIRMANDO...</span>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>CONFIRMAR PONTO</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+export default PontoKiosk

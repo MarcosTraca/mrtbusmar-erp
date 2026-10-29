@@ -33,6 +33,8 @@ export interface CollaboratorAuthInfo {
   name?: string
   unidade?: 'MATRIZ' | 'FILIAL'
   can_reset_password?: boolean
+  hasPin?: boolean
+  pontoPorPin?: boolean
 }
 
 export interface GenerateResetLinkResult {
@@ -114,8 +116,55 @@ export async function getCollaboratorAuthInfo(seller: SellerModel): Promise<Coll
     whatsapp: seller.whatsapp,
     phone: seller.phone,
     name: seller.name,
-    unidade: userUnidade || 'MATRIZ',
+    unidade: userUnidade || (seller.unidade as any) || 'MATRIZ',
     can_reset_password: Boolean((seller as any).can_reset_password),
+    hasPin: Boolean((seller as any).pin_ponto),
+    pontoPorPin: Boolean((seller as any).ponto_por_pin),
+  }
+}
+
+/**
+ * Define ou atualiza o PIN DO PONTO do colaborador (4 a 6 dígitos)
+ */
+export async function setCollaboratorPin(params: {
+  sellerId: string
+  pin?: string
+  pontoPorPin?: boolean
+  unidade?: 'MATRIZ' | 'FILIAL'
+}): Promise<{ success: boolean; hasPin: boolean; message: string }> {
+  const token = pb.authStore.token
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (token) {
+    headers['Authorization'] = token
+  }
+
+  const endpointUrl = `${pb.baseUrl}/backend/v1/mrt/set-collaborator-pin`
+  const response = await fetch(endpointUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(params),
+  })
+
+  let data: any = null
+  try {
+    data = await response.json()
+  } catch (_) {
+    data = null
+  }
+
+  if (!response.ok) {
+    const backendMessage =
+      (data && (data.message || data.error)) ||
+      `ERRO AO PROCESSAR DEFINIÇÃO DO PIN (STATUS ${response.status})`
+    throw new Error(String(backendMessage).toUpperCase())
+  }
+
+  return {
+    success: true,
+    hasPin: Boolean(data?.hasPin),
+    message: (data?.message || 'PIN DO PONTO DEFINIDO COM SUCESSO!').toUpperCase(),
   }
 }
 

@@ -16,6 +16,7 @@ import {
   Mail,
   ShieldAlert,
   RotateCcw,
+  Clock,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -746,6 +747,17 @@ export default function Login() {
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>Usar usuário de demonstração (marcostraca@icloud.com)</span>
           </button>
+
+          {/* Atalho para Terminal de PONTO DA PRODUÇÃO (Computador compartilhado) */}
+          <div className="mt-4 pt-3 border-t border-[#EDF4E9]">
+            <Link
+              to="/ponto"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2D5A27] text-white hover:bg-[#22441D] text-xs font-bold uppercase transition-all shadow-xs"
+            >
+              <Clock className="h-4 w-4" />
+              <span>TERMINAL DE PONTO DA PRODUÇÃO (PIN)</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

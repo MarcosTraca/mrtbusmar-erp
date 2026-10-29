@@ -17,6 +17,10 @@ export interface TimeTrackingModel extends RecordModel {
   is_absent?: boolean
   notes?: string
   lunch_extended_min?: number
+  unidade?: 'MATRIZ' | 'FILIAL'
+  source?: string
+  last_event?: string
+  last_event_time?: string
   expand?: {
     seller?: RecordModel
   }
@@ -149,6 +153,100 @@ export async function upsertTimeTracking(
 
 export async function deleteTimeTracking(id: string): Promise<boolean> {
   return await pb.collection('time_tracking').delete(id)
+}
+
+export interface KioskColaboradorItem {
+  id: string
+  name: string
+  role: string
+  department: string
+  unidade: 'MATRIZ' | 'FILIAL'
+  hasPin: boolean
+  pontoPorPin: boolean
+  allowed_start?: string
+  allowed_end?: string
+  lunch_start?: string
+  lunch_end?: string
+  today?: {
+    id: string
+    entry_1?: string
+    exit_1?: string
+    entry_2?: string
+    exit_2?: string
+    unidade?: string
+    last_event?: string
+    last_event_time?: string
+  } | null
+}
+
+export interface KioskColaboradoresResponse {
+  success: boolean
+  unidade: 'MATRIZ' | 'FILIAL'
+  date: string
+  serverTime: string
+  colaboradores: KioskColaboradorItem[]
+}
+
+export async function getKioskColaboradores(
+  unidade: 'MATRIZ' | 'FILIAL' = 'MATRIZ',
+): Promise<KioskColaboradoresResponse> {
+  const url = `${pb.baseUrl}/backend/v1/mrt/kiosk-colaboradores?unidade=${encodeURIComponent(unidade)}`
+  const res = await fetch(url)
+  if (!res.ok) {
+    throw new Error(`FALHA AO CARREGAR COLABORADORES DO QUIOSQUE (STATUS ${res.status})`)
+  }
+  return await res.json()
+}
+
+export interface KioskRegistrarPontoResult {
+  success: boolean
+  event: 'ENTRADA' | 'SAIDA_ALMOCO' | 'VOLTA_ALMOCO' | 'SAIDA'
+  eventLabel: string
+  time: string
+  collabName: string
+  unidade: 'MATRIZ' | 'FILIAL'
+  message: string
+  today: {
+    id: string
+    entry_1?: string
+    exit_1?: string
+    entry_2?: string
+    exit_2?: string
+    total_worked_minutes?: number
+    unidade?: string
+    last_event?: string
+    last_event_time?: string
+  }
+}
+
+export async function registrarPontoKiosk(params: {
+  sellerId: string
+  pin: string
+  kioskUnidade: 'MATRIZ' | 'FILIAL'
+}): Promise<KioskRegistrarPontoResult> {
+  const url = `${pb.baseUrl}/backend/v1/mrt/kiosk-registrar-ponto`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+
+  let data: any = null
+  try {
+    data = await res.json()
+  } catch (_) {
+    data = null
+  }
+
+  if (!res.ok) {
+    const errorMsg = data?.message || `FALHA AO REGISTRAR PONTO (STATUS ${res.status})`
+    const err: any = new Error(String(errorMsg).toUpperCase())
+    if (data?.remainingMinutes) err.remainingMinutes = data.remainingMinutes
+    if (data?.exactReturnTime) err.exactReturnTime = data.exactReturnTime
+    throw err
+  }
+
+  return data
 }
 
 // HORAS EXTRAS: Solicitação e Autorização (máx 60 min)

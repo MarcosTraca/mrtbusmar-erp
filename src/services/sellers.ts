@@ -61,6 +61,9 @@ export interface SellerModel extends RecordModel {
   advance_salary_pct?: number
   advance_salary_fixed?: number
   can_reset_password?: boolean
+  pin_ponto?: string
+  unidade?: 'MATRIZ' | 'FILIAL'
+  ponto_por_pin?: boolean
 
   expand?: {
     department?: DepartmentModel
