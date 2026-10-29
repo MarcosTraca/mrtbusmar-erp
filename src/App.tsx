@@ -68,6 +68,7 @@ import Busca from '@/pages/Busca'
 import PontoKiosk from '@/pages/PontoKiosk'
 import NotFound from '@/pages/NotFound'
 import { useLocation } from 'react-router-dom'
+import { RoleRouteGuard } from '@/components/RoleRouteGuard'
 
 function AppRoutes() {
   const { isLocked } = useSystemLock()
@@ -133,59 +134,400 @@ function AppRoutes() {
               </ErrorBoundary>
             }
           >
-            <Route path="/painel" element={<Painel />} />
+            <Route
+              path="/painel"
+              element={
+                <RoleRouteGuard moduleKey="painel" moduleName="PAINEL GERAL">
+                  <Painel />
+                </RoleRouteGuard>
+              }
+            />
             {/* CRM - Leads, Atividades & Pós-Venda */}
             <Route path="/crm" element={<Navigate to="/crm/leads" replace />} />
-            <Route path="/crm/leads" element={<CrmLeads />} />
-            <Route path="/crm/leads/novo" element={<CrmLeadsForm />} />
-            <Route path="/crm/leads/:id" element={<CrmLeadsForm />} />
-            <Route path="/crm/atividades" element={<CrmAtividades />} />
-            <Route path="/crm/pos-venda" element={<CrmPosVenda />} />
+            <Route
+              path="/crm/leads"
+              element={
+                <RoleRouteGuard moduleKey="crm_leads" moduleName="CRM — LEADS">
+                  <CrmLeads />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/crm/leads/novo"
+              element={
+                <RoleRouteGuard moduleKey="crm_leads" moduleName="CRM — NOVO LEAD">
+                  <CrmLeadsForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/crm/leads/:id"
+              element={
+                <RoleRouteGuard moduleKey="crm_leads" moduleName="CRM — EDITAR LEAD">
+                  <CrmLeadsForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/crm/atividades"
+              element={
+                <RoleRouteGuard moduleKey="crm_atividades" moduleName="CRM — ATIVIDADES">
+                  <CrmAtividades />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/crm/pos-venda"
+              element={
+                <RoleRouteGuard moduleKey="crm_pos_venda" moduleName="CRM — PÓS-VENDA">
+                  <CrmPosVenda />
+                </RoleRouteGuard>
+              }
+            />
             {/* Módulo Produção (Matriz & Filial) */}
             <Route path="/producao" element={<Navigate to="/producao/distribuicao" replace />} />
-            <Route path="/producao/unidades" element={<ProducaoUnidades />} />
-            <Route path="/producao/distribuicao" element={<ProducaoDistribuicao />} />
+            <Route
+              path="/producao/unidades"
+              element={
+                <RoleRouteGuard moduleKey="producao_unidades" moduleName="PRODUÇÃO — UNIDADES">
+                  <ProducaoUnidades />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/producao/distribuicao"
+              element={
+                <RoleRouteGuard
+                  moduleKey="producao_distribuicao"
+                  moduleName="PRODUÇÃO — DISTRIBUIÇÃO"
+                >
+                  <ProducaoDistribuicao />
+                </RoleRouteGuard>
+              }
+            />
             {/* Módulo Fornecedores */}
-            <Route path="/fornecedores" element={<Fornecedores />} />
-            <Route path="/fornecedores/novo" element={<FornecedorForm />} />
-            <Route path="/fornecedores/:id" element={<FornecedorForm />} />
-            <Route path="/clientes" element={<Clientes />} />
-            <Route path="/clientes/novo" element={<ClienteForm />} />
-            <Route path="/clientes/:id" element={<ClienteForm />} />{' '}
-            <Route path="/colaboradores" element={<Vendedores />} />
+            <Route
+              path="/fornecedores"
+              element={
+                <RoleRouteGuard moduleKey="fornecedores" moduleName="FORNECEDORES">
+                  <Fornecedores />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/fornecedores/novo"
+              element={
+                <RoleRouteGuard moduleKey="fornecedores" moduleName="NOVO FORNECEDOR">
+                  <FornecedorForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/fornecedores/:id"
+              element={
+                <RoleRouteGuard moduleKey="fornecedores" moduleName="EDITAR FORNECEDOR">
+                  <FornecedorForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/clientes"
+              element={
+                <RoleRouteGuard moduleKey="clientes" moduleName="CLIENTES">
+                  <Clientes />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/clientes/novo"
+              element={
+                <RoleRouteGuard moduleKey="clientes" moduleName="NOVO CLIENTE">
+                  <ClienteForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/clientes/:id"
+              element={
+                <RoleRouteGuard moduleKey="clientes" moduleName="EDITAR CLIENTE">
+                  <ClienteForm />
+                </RoleRouteGuard>
+              }
+            />{' '}
+            <Route
+              path="/colaboradores"
+              element={
+                <RoleRouteGuard moduleKey="colaboradores" moduleName="COLABORADORES & RH">
+                  <Vendedores />
+                </RoleRouteGuard>
+              }
+            />
             <Route path="/vendedores" element={<Navigate to="/colaboradores" replace />} />
-            <Route path="/departamentos" element={<Departamentos />} />
-            <Route path="/formas-pagamento" element={<FormasPagamento />} />
-            <Route path="/condicao-faturamento" element={<CondicaoFaturamento />} />
-            <Route path="/financeiro" element={<Financeiro />} />
-            <Route path="/financeiro/analise-credito" element={<AnaliseCredito />} />
-            <Route path="/ordens-servico" element={<OrdensServico />} />{' '}
-            <Route path="/ordens-servico/novo" element={<OrdemServicoForm />} />
-            <Route path="/ordens-servico/:id" element={<OrdemServicoForm />} />
-            <Route path="/propostas" element={<PropostasServico />} />
-            <Route path="/propostas/nova" element={<PropostaForm />} />
-            <Route path="/propostas/:id" element={<PropostaForm />} />
-            <Route path="/tipos-producao" element={<TiposProducao />} />
-            <Route path="/status-comercial" element={<StatusComercial />} />
-            <Route path="/transportadoras" element={<Transportadoras />} />
-            <Route path="/minha-empresa" element={<MinhaEmpresa />} />
-            <Route path="/bancos" element={<Bancos />} />
-            <Route path="/permissoes" element={<Permissoes />} />
-            <Route path="/dizeres" element={<Dizeres />} />
-            <Route path="/grupos" element={<Grupos />} />{' '}
-            <Route path="/credenciais-colaboradores" element={<CredenciaisColaboradores />} />
-            <Route path="/alteracoes-sistema" element={<AlteracoesSistema />} />
-            <Route path="/sugestoes-ideias" element={<SugestoesIdeias />} />
-            <Route path="/linhas-whatsapp" element={<LinhasWhatsApp />} />
-            <Route path="/webdesk" element={<Webdesk />} />
-            <Route path="/itens" element={<Itens />} />
-            <Route path="/itens/novo" element={<ItemForm />} />
-            <Route path="/itens/:id" element={<ItemForm />} />
-            <Route path="/etiquetas" element={<Etiquetas />} />
-            <Route path="/movimentacoes" element={<Movimentacoes />} />{' '}
-            <Route path="/movimentacoes/novo" element={<MovimentacaoForm />} />
-            <Route path="/movimentacoes/:id" element={<MovimentacaoForm />} />
-            <Route path="/busca" element={<Busca />} />
+            <Route
+              path="/departamentos"
+              element={
+                <RoleRouteGuard moduleKey="departamentos" moduleName="DEPARTAMENTOS">
+                  <Departamentos />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/formas-pagamento"
+              element={
+                <RoleRouteGuard moduleKey="formas_pagamento" moduleName="FORMAS DE PAGAMENTO">
+                  <FormasPagamento />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/condicao-faturamento"
+              element={
+                <RoleRouteGuard
+                  moduleKey="condicao_faturamento"
+                  moduleName="CONDIÇÃO DE FATURAMENTO"
+                >
+                  <CondicaoFaturamento />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/financeiro"
+              element={
+                <RoleRouteGuard moduleKey="financeiro" moduleName="FINANCEIRO">
+                  <Financeiro />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/financeiro/analise-credito"
+              element={
+                <RoleRouteGuard
+                  moduleKey="analise_credito"
+                  moduleName="FINANCEIRO — ANÁLISE DE CRÉDITO"
+                >
+                  <AnaliseCredito />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/ordens-servico"
+              element={
+                <RoleRouteGuard moduleKey="ordens_servico" moduleName="ORDENS DE SERVIÇO">
+                  <OrdensServico />
+                </RoleRouteGuard>
+              }
+            />{' '}
+            <Route
+              path="/ordens-servico/novo"
+              element={
+                <RoleRouteGuard moduleKey="ordens_servico" moduleName="NOVA ORDEM DE SERVIÇO">
+                  <OrdemServicoForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/ordens-servico/:id"
+              element={
+                <RoleRouteGuard moduleKey="ordens_servico" moduleName="EDITAR ORDEM DE SERVIÇO">
+                  <OrdemServicoForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/propostas"
+              element={
+                <RoleRouteGuard moduleKey="propostas" moduleName="PROPOSTAS DE SERVIÇO">
+                  <PropostasServico />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/propostas/nova"
+              element={
+                <RoleRouteGuard moduleKey="propostas" moduleName="NOVA PROPOSTA DE SERVIÇO">
+                  <PropostaForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/propostas/:id"
+              element={
+                <RoleRouteGuard moduleKey="propostas" moduleName="EDITAR PROPOSTA DE SERVIÇO">
+                  <PropostaForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/tipos-producao"
+              element={
+                <RoleRouteGuard moduleKey="tipos_producao" moduleName="TIPOS DE SERVIÇO">
+                  <TiposProducao />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/status-comercial"
+              element={
+                <RoleRouteGuard moduleKey="status_comercial" moduleName="STATUS COMERCIAL">
+                  <StatusComercial />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/transportadoras"
+              element={
+                <RoleRouteGuard moduleKey="transportadoras" moduleName="TRANSPORTADORAS">
+                  <Transportadoras />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/minha-empresa"
+              element={
+                <RoleRouteGuard moduleKey="minha_empresa" moduleName="MINHA EMPRESA">
+                  <MinhaEmpresa />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/bancos"
+              element={
+                <RoleRouteGuard moduleKey="bancos" moduleName="BANCOS E CONTAS">
+                  <Bancos />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/permissoes"
+              element={
+                <RoleRouteGuard moduleKey="permissoes" moduleName="PERMISSÕES DE ACESSO">
+                  <Permissoes />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/dizeres"
+              element={
+                <RoleRouteGuard moduleKey="dizeres" moduleName="NOTAS DO SISTEMA">
+                  <Dizeres />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/grupos"
+              element={
+                <RoleRouteGuard moduleKey="grupos" moduleName="GRUPOS">
+                  <Grupos />
+                </RoleRouteGuard>
+              }
+            />{' '}
+            <Route
+              path="/credenciais-colaboradores"
+              element={
+                <RoleRouteGuard
+                  moduleKey="credenciais_colaboradores"
+                  moduleName="CREDENCIAIS DE COLABORADORES"
+                >
+                  <CredenciaisColaboradores />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/alteracoes-sistema"
+              element={
+                <RoleRouteGuard moduleKey="alteracoes_sistema" moduleName="ALTERAÇÕES DO SISTEMA">
+                  <AlteracoesSistema />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/sugestoes-ideias"
+              element={
+                <RoleRouteGuard moduleKey="sugestoes_ideias" moduleName="SUGESTÕES E IDEIAS">
+                  <SugestoesIdeias />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/linhas-whatsapp"
+              element={
+                <RoleRouteGuard moduleKey="linhas_whatsapp" moduleName="LINHAS DE WHATSAPP">
+                  <LinhasWhatsApp />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/webdesk"
+              element={
+                <RoleRouteGuard moduleKey="webdesk" moduleName="WEBCHAT MRT">
+                  <Webdesk />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/itens"
+              element={
+                <RoleRouteGuard moduleKey="itens" moduleName="PRODUTOS & SERVIÇOS">
+                  <Itens />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/itens/novo"
+              element={
+                <RoleRouteGuard moduleKey="itens" moduleName="NOVO PRODUTO / SERVIÇO">
+                  <ItemForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/itens/:id"
+              element={
+                <RoleRouteGuard moduleKey="itens" moduleName="EDITAR PRODUTO / SERVIÇO">
+                  <ItemForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/etiquetas"
+              element={
+                <RoleRouteGuard moduleKey="etiquetas" moduleName="ETIQUETAS">
+                  <Etiquetas />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/movimentacoes"
+              element={
+                <RoleRouteGuard moduleKey="movimentacoes" moduleName="MOVIMENTAÇÕES DE ESTOQUE">
+                  <Movimentacoes />
+                </RoleRouteGuard>
+              }
+            />{' '}
+            <Route
+              path="/movimentacoes/novo"
+              element={
+                <RoleRouteGuard moduleKey="movimentacoes" moduleName="NOVA MOVIMENTAÇÃO">
+                  <MovimentacaoForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/movimentacoes/:id"
+              element={
+                <RoleRouteGuard moduleKey="movimentacoes" moduleName="EDITAR MOVIMENTAÇÃO">
+                  <MovimentacaoForm />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/busca"
+              element={
+                <RoleRouteGuard moduleKey="busca" moduleName="BUSCA GLOBAL">
+                  <Busca />
+                </RoleRouteGuard>
+              }
+            />
           </Route>
         </Route>
 

@@ -1,0 +1,144 @@
+import React, { useEffect, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
+import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
+import { ShieldAlert, ArrowRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+interface RouteGuardProps {
+  moduleKey: string
+  moduleName: string
+  children: React.ReactNode
+}
+
+export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardProps) {
+  const { user, isLoading } = useAuth()
+  const location = useLocation()
+  const [checking, setChecking] = useState(true)
+  const [isAllowed, setIsAllowed] = useState(true)
+  const [userRoleName, setUserRoleName] = useState<string>('')
+
+  useEffect(() => {
+    let active = true
+
+    async function checkPermission() {
+      if (!user) {
+        if (active) {
+          setIsAllowed(false)
+          setChecking(false)
+        }
+        return
+      }
+
+      // Administrador tem bypass total
+      if (isUserAdmin(user)) {
+        if (active) {
+          setIsAllowed(true)
+          setChecking(false)
+        }
+        return
+      }
+
+      try {
+        const canonicalRole = await getUserCanonicalRole(user)
+        if (!active) return
+        setUserRoleName(canonicalRole)
+
+        if (canonicalRole === 'ADMINISTRADOR') {
+          setIsAllowed(true)
+          setChecking(false)
+          return
+        }
+
+        // Regra permanente mandatória:
+        // PRODUÇÃO não pode acessar PAINEL GERAL (/painel) nem UNIDADES (/producao/unidades)
+        if (canonicalRole === 'PRODUÇÃO') {
+          if (moduleKey === 'painel' || moduleKey === 'producao_unidades') {
+            setIsAllowed(false)
+            setChecking(false)
+            return
+          }
+        }
+
+        // PERMISSÕES é exclusivo para administrador
+        if (moduleKey === 'permissoes') {
+          setIsAllowed(false)
+          setChecking(false)
+          return
+        }
+
+        const map = await getRolePermissionsMap(canonicalRole)
+        if (!active) return
+
+        if (map[moduleKey] !== undefined) {
+          setIsAllowed(Boolean(map[moduleKey]))
+        } else {
+          setIsAllowed(true)
+        }
+      } catch (err) {
+        console.warn('Erro ao verificar permissão da rota:', err)
+        if (active) setIsAllowed(true)
+      } finally {
+        if (active) setChecking(false)
+      }
+    }
+
+    if (!isLoading) {
+      checkPermission()
+    }
+
+    return () => {
+      active = false
+    }
+  }, [user, isLoading, moduleKey])
+
+  if (isLoading || checking) {
+    return (
+      <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
+        VERIFICANDO PERMISSÃO DE ACESSO...
+      </div>
+    )
+  }
+
+  if (!isAllowed) {
+    // Redireciona usuários da PRODUÇÃO para /producao/distribuicao, outros para /painel ou /login
+    const fallbackPath = userRoleName === 'PRODUÇÃO' ? '/producao/distribuicao' : '/painel'
+
+    return (
+      <div className="p-6 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-red-200 shadow-xl space-y-5 animate-in fade-in-50 text-center">
+        <div className="h-16 w-16 mx-auto rounded-2xl bg-red-50 text-red-600 flex items-center justify-center border border-red-200">
+          <ShieldAlert className="h-9 w-9" />
+        </div>
+
+        <div className="space-y-2">
+          <h2 className="text-xl font-serif italic font-bold text-red-700 uppercase">
+            ACESSO NÃO AUTORIZADO
+          </h2>
+          <p className="text-xs font-semibold text-[#22301E] uppercase">
+            O SEU CARGO ({userRoleName || 'COLABORADOR'}) NÃO POSSUI PERMISSÃO PARA ACESSAR O MÓDULO{' '}
+            <strong className="text-red-700">{moduleName.toUpperCase()}</strong>.
+          </p>
+          <p className="text-[11px] text-[#6E7A68] uppercase">
+            ESTA DIRETRIZ FOI DEFINIDA PELO ADMINISTRADOR DO SISTEMA NA MATRIZ DE PERMISSÕES.
+          </p>
+        </div>
+
+        <div className="pt-2 flex justify-center">
+          <Button
+            type="button"
+            onClick={() => {
+              window.location.href = fallbackPath
+            }}
+            className="h-10 px-5 rounded-xl bg-[#2D5A27] hover:bg-[#1E3B1A] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-md"
+          >
+            <span>IR PARA A SUA ÁREA PRINCIPAL</span>
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return <>{children}</>
+}

@@ -75,6 +75,7 @@ import {
   resolveUserPermissions,
   type ResolvedPermissions,
 } from '@/services/menuPermissions'
+import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
 import { useDragReorder } from '@/hooks/useDragReorder'
 import { DragGripHandle } from '@/components/DragGripHandle'
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
@@ -162,9 +163,18 @@ export default function Layout() {
 
   const isAdmin = isUserAdmin(user)
 
-  // Carrega permissões resolvidas por departamento do colaborador
+  // Permissões por cargo carregadas do banco (role_permissions)
+  const [rolePermissionsMap, setRolePermissionsMap] = useState<Record<string, boolean>>({})
+
+  // Carrega permissões resolvidas por cargo e departamento do colaborador
   useEffect(() => {
     if (!isAdmin && user) {
+      getUserCanonicalRole(user).then(async (userRole) => {
+        if (userRole !== 'ADMINISTRADOR') {
+          const map = await getRolePermissionsMap(userRole)
+          setRolePermissionsMap(map)
+        }
+      })
       resolveUserPermissions(user).then((res) => {
         setUserPermissions(res)
       })
@@ -174,6 +184,14 @@ export default function Layout() {
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
     if (key === 'ponto_quiosque') return true
+
+    // Checagem primária pela matriz de cargo
+    if (rolePermissionsMap && Object.keys(rolePermissionsMap).length > 0) {
+      if (rolePermissionsMap[key] !== undefined) {
+        return Boolean(rolePermissionsMap[key])
+      }
+    }
+
     if (!userPermissions) return false
     const mod = userPermissions.modules[key]
     if (!mod) return false
@@ -187,21 +205,21 @@ export default function Layout() {
       name: 'LEADS',
       path: '/crm/leads',
       icon: UserCheck2,
-      visible: isMenuVisible('crm'),
+      visible: isMenuVisible('crm_leads') || isMenuVisible('crm'),
     },
     {
       key: 'crm_atividades',
       name: 'ATIVIDADES',
       path: '/crm/atividades',
       icon: CalendarCheck2,
-      visible: isMenuVisible('crm'),
+      visible: isMenuVisible('crm_atividades') || isMenuVisible('crm'),
     },
     {
       key: 'crm_pos_venda',
       name: 'PÓS-VENDA',
       path: '/crm/pos-venda',
       icon: HeartHandshake,
-      visible: isMenuVisible('crm'),
+      visible: isMenuVisible('crm_pos_venda') || isMenuVisible('crm'),
     },
   ].filter((item) => item.visible)
 
@@ -212,14 +230,14 @@ export default function Layout() {
       name: 'UNIDADES',
       path: '/producao/unidades',
       icon: Factory,
-      visible: isMenuVisible('producao'),
+      visible: isMenuVisible('producao_unidades'),
     },
     {
       key: 'producao_distribuicao',
       name: 'DISTRIBUIÇÃO',
       path: '/producao/distribuicao',
       icon: Layers,
-      visible: isMenuVisible('producao'),
+      visible: isMenuVisible('producao_distribuicao') || isMenuVisible('producao'),
     },
   ].filter((item) => item.visible)
 
@@ -268,14 +286,21 @@ export default function Layout() {
       name: 'CRM',
       path: '/crm/leads',
       icon: Target,
-      visible: isMenuVisible('crm'),
+      visible:
+        isMenuVisible('crm') ||
+        isMenuVisible('crm_leads') ||
+        isMenuVisible('crm_atividades') ||
+        isMenuVisible('crm_pos_venda'),
     },
     {
       key: 'producao',
       name: 'PRODUÇÃO',
       path: '/producao/distribuicao',
       icon: Factory,
-      visible: isMenuVisible('producao'),
+      visible:
+        isMenuVisible('producao') ||
+        isMenuVisible('producao_distribuicao') ||
+        isMenuVisible('producao_unidades'),
     },
     {
       key: 'fornecedores',
@@ -369,8 +394,14 @@ export default function Layout() {
       path: '/sugestoes-ideias',
       icon: Lightbulb,
     },
-    { key: 'permissoes', name: 'Permissões', path: '/permissoes', icon: ShieldCheck },
-  ].filter((item) => isMenuVisible(item.key))
+    {
+      key: 'permissoes',
+      name: 'Permissões',
+      path: '/permissoes',
+      icon: ShieldCheck,
+      visible: isAdmin,
+    },
+  ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
   // Ordem personalizada salva pelo usuário no backend
   const [sidebarOrder, setSidebarOrder] = useState<SidebarOrderPreference>({})

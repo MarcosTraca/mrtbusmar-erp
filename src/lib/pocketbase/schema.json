@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-29T12:33:54.046Z",
+  "generatedAt": "2026-10-29T22:41:37.719Z",
   "collections": [
     {
       "name": "users",
@@ -6335,6 +6335,60 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_failed_attempts_email ON login_failed_attempts (email)"]
+    },
+    {
+      "name": "role_permissions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "role",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "module_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "module_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "can_view",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_role_perm_role_mod ON role_permissions (role, module_key)"
+      ]
     }
   ]
 }

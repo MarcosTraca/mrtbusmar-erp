@@ -16,31 +16,28 @@ export function SessionWarningBanner() {
   const { sessionWarning, clearInactivityWarning } = useAuth()
   const [now, setNow] = useState(Date.now())
 
-  // O quiosque /ponto nunca exibe aviso de sessão nem é afetado por inatividade
-  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')) {
-    return null
-  }
+  const isKiosk = typeof window !== 'undefined' && window.location.pathname.startsWith('/ponto')
 
   useEffect(() => {
-    if (!sessionWarning.active) return
+    if (isKiosk || !sessionWarning.active) return
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [sessionWarning.active])
+  }, [isKiosk, sessionWarning.active])
 
   // Garantia extra defensiva: se o deadline estiver ativo e a contagem zerar:
   // - Para fim de horário/expediente: derruba a sessão e vai para login
   // - Para inatividade: o hook useAuth aciona lockScreen() (bloqueio de tela sem deslogar)
   useEffect(() => {
-    if (!sessionWarning.active || !sessionWarning.deadlineMs) return
+    if (isKiosk || !sessionWarning.active || !sessionWarning.deadlineMs) return
     if (sessionWarning.deadlineMs <= now) {
       if (sessionWarning.reason === 'schedule') {
         console.warn('Contagem zerou no banner para fim de horário. Deslogando...')
         window.location.href = '/login?reason=schedule_time'
       }
     }
-  }, [sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
+  }, [isKiosk, sessionWarning.active, sessionWarning.deadlineMs, sessionWarning.reason, now])
 
-  if (!sessionWarning.active) return null
+  if (isKiosk || !sessionWarning.active) return null
 
   // Calcula minutos e segundos restantes
   let remainingSeconds = 300 // fallback 5 min

@@ -1,1160 +1,528 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   ShieldCheck,
+  ShieldAlert,
+  Search,
+  CheckCircle2,
+  XCircle,
+  RotateCcw,
   Save,
-  Check,
-  X,
   Loader2,
+  Lock,
   Building2,
-  DollarSign,
-  Printer,
-  CreditCard,
-  FileCheck2,
-  AlertCircle,
+  Briefcase,
+  Users2,
+  Sliders,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
-import { getDepartments, type DepartmentModel } from '@/services/departments'
-import { getCollaboratorGroups, type CollaboratorGroupModel } from '@/services/collaboratorGroups'
+import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
 import {
-  MODULE_MENUS,
-  getDepartmentPermissions,
-  saveDepartmentPermission,
-  getGroupPermissions,
-  saveGroupPermission,
-} from '@/services/menuPermissions'
-import { Users2 } from 'lucide-react'
-
-interface ModuleCardState {
-  module_key: string
-  module_name: string
-  description: string
-  can_view: boolean
-  can_add: boolean
-  can_update: boolean
-  can_delete: boolean
-  can_configure: boolean
-  visible_in_sidebar: boolean
-  can_view_values: boolean
-  can_print_with_value: boolean
-  can_print_without_value: boolean
-  can_settle_payable: boolean
-  can_settle_receivable: boolean
-  can_view_payment_terms: boolean
-  can_view_files: boolean
-  can_delete_files: boolean
-  hasChanged?: boolean
-}
-
-type PermissionActionKey =
-  | 'can_view'
-  | 'can_add'
-  | 'can_update'
-  | 'can_delete'
-  | 'can_configure'
-  | 'visible_in_sidebar'
-  | 'can_view_values'
-  | 'can_print_with_value'
-  | 'can_print_without_value'
-  | 'can_settle_payable'
-  | 'can_settle_receivable'
-  | 'can_view_payment_terms'
-  | 'can_view_files'
-  | 'can_delete_files'
-
-interface ActionRowDef {
-  key: PermissionActionKey
-  label: string
-  description: string
-}
-
-const BASE_ACTION_ROWS: ActionRowDef[] = [
-  {
-    key: 'can_view',
-    label: 'Permitir Visualizar',
-    description: 'Permite acessar e ver as listagens e dados do módulo',
-  },
-  {
-    key: 'can_add',
-    label: 'Permitir Incluir',
-    description: 'Permite criar novos registros no módulo',
-  },
-  {
-    key: 'can_update',
-    label: 'Permitir Alterar (Editar)',
-    description: 'Permite editar registros existentes',
-  },
-  {
-    key: 'can_delete',
-    label: 'Permitir Excluir',
-    description: 'Permite remover registros do módulo',
-  },
-  {
-    key: 'can_configure',
-    label: 'Permitir Configurar Permissão',
-    description: 'Permite alterar configurações avançadas deste módulo',
-  },
-  {
-    key: 'visible_in_sidebar',
-    label: 'Visível no menu lateral',
-    description: 'Exibe o atalho do módulo na barra de navegação',
-  },
-  {
-    key: 'can_view_files',
-    label: 'Visualizar arquivos / anexos',
-    description: 'Permite ver e baixar a lista de arquivos e documentos anexados',
-  },
-  {
-    key: 'can_delete_files',
-    label: 'Excluir arquivos / anexos',
-    description: 'Permite remover arquivos e anexos inseridos nos cadastros e ordens',
-  },
-]
+  CANONICAL_ROLES,
+  SYSTEM_MODULES,
+  DEFAULT_ROLE_PERMISSIONS,
+  getRolePermissionsMap,
+  saveRolePermission,
+  type CanonicalRole,
+  type SystemModuleItem,
+} from '@/services/rolePermissions'
 
 export function Permissoes() {
+  const { user } = useAuth()
   const { toast } = useToast()
+  const isAdmin = isUserAdmin(user)
 
-  const [departments, setDepartments] = useState<DepartmentModel[]>([])
-  const [groups, setGroups] = useState<CollaboratorGroupModel[]>([])
-  const [targetType, setTargetType] = useState<'department' | 'group'>('department')
-  const [selectedDeptId, setSelectedDeptId] = useState<string>('')
-  const [selectedGroupId, setSelectedGroupId] = useState<string>('')
-  const [loadingDepts, setLoadingDepts] = useState(true)
-  const [loadingPerms, setLoadingPerms] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [selectedRole, setSelectedRole] = useState<CanonicalRole>('PRODUÇÃO')
+  const [permissionsMap, setPermissionsMap] = useState<Record<string, Record<string, boolean>>>({})
+  const [loading, setLoading] = useState<boolean>(true)
+  const [savingKey, setSavingKey] = useState<string | null>(null)
+  const [filterQuery, setFilterQuery] = useState<string>('')
+  const [categoryFilter, setCategoryFilter] = useState<string>('TODOS')
 
-  const [modulesState, setModulesState] = useState<ModuleCardState[]>([])
-
-  // 1. Carrega departamentos e grupos
+  // Carrega as permissões de todos os cargos
   useEffect(() => {
-    async function loadInitialData() {
-      setLoadingDepts(true)
+    async function loadAllRolePermissions() {
+      setLoading(true)
       try {
-        const [deptList, groupList] = await Promise.all([getDepartments(), getCollaboratorGroups()])
-        setDepartments(deptList)
-        setGroups(groupList)
-        if (deptList.length > 0) {
-          const preferred =
-            deptList.find((d) => d.name.toLowerCase().includes('comerc')) ||
-            deptList.find((d) => d.name.toLowerCase().includes('financ')) ||
-            deptList[0]
-          setSelectedDeptId(preferred.id)
+        const fullMap: Record<string, Record<string, boolean>> = {}
+        for (const role of CANONICAL_ROLES) {
+          const map = await getRolePermissionsMap(role)
+          fullMap[role] = map
         }
-        if (groupList.length > 0) {
-          setSelectedGroupId(groupList[0].id)
-        }
-      } catch (err: any) {
-        console.error('Erro ao carregar dados:', err)
+        setPermissionsMap(fullMap)
+      } catch (err) {
+        console.error('Erro ao carregar matriz de permissões:', err)
         toast({
-          title: 'Erro ao carregar departamentos e grupos',
-          description: err?.message || 'Falha ao buscar cadastros.',
+          title: 'ERRO AO CARREGAR',
+          description: 'NÃO FOI POSSÍVEL CARREGAR A MATRIZ DE PERMISSÕES POR CARGO.',
           variant: 'destructive',
         })
       } finally {
-        setLoadingDepts(false)
+        setLoading(false)
       }
     }
-    loadInitialData()
-  }, [])
 
-  // 2. Carrega as permissões do departamento ou do grupo selecionado
-  const loadTargetPermissions = async () => {
-    if (targetType === 'department') {
-      if (!selectedDeptId) return
-      setLoadingPerms(true)
-      try {
-        const dbPerms = await getDepartmentPermissions(selectedDeptId)
-        const selectedDept = departments.find((d) => d.id === selectedDeptId)
-        const deptName = (selectedDept?.name || '').toLowerCase()
-        const isAdminDept = deptName.includes('admin')
-        const isFinanceDept = deptName.includes('financ')
-        const isProducaoDept = deptName.includes('prod')
+    if (isAdmin) {
+      loadAllRolePermissions()
+    }
+  }, [isAdmin, toast])
 
-        const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
-          const found = dbPerms.find((p) => p.module_key === mod.key)
-          if (found) {
-            return {
-              module_key: mod.key,
-              module_name: mod.name,
-              description: mod.description,
-              can_view: Boolean(found.can_view),
-              can_add: Boolean(found.can_add),
-              can_update: Boolean(found.can_update),
-              can_delete: Boolean(found.can_delete),
-              can_configure: Boolean(found.can_configure),
-              visible_in_sidebar: Boolean(found.visible_in_sidebar),
-              can_view_values:
-                found.can_view_values !== undefined
-                  ? Boolean(found.can_view_values)
-                  : !(isProducaoDept && (mod.key === 'ordens_servico' || mod.key === 'propostas')),
-              can_print_with_value:
-                found.can_print_with_value !== undefined
-                  ? Boolean(found.can_print_with_value)
-                  : !isProducaoDept,
-              can_print_without_value:
-                found.can_print_without_value !== undefined
-                  ? Boolean(found.can_print_without_value)
-                  : true,
-              can_settle_payable:
-                found.can_settle_payable !== undefined
-                  ? Boolean(found.can_settle_payable)
-                  : isAdminDept || isFinanceDept,
-              can_settle_receivable:
-                found.can_settle_receivable !== undefined
-                  ? Boolean(found.can_settle_receivable)
-                  : isAdminDept || isFinanceDept,
-              can_view_payment_terms:
-                found.can_view_payment_terms !== undefined
-                  ? Boolean(found.can_view_payment_terms)
-                  : !isProducaoDept,
-              can_view_files:
-                found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
-              can_delete_files:
-                found.can_delete_files !== undefined
-                  ? Boolean(found.can_delete_files)
-                  : isAdminDept || isFinanceDept,
-              hasChanged: false,
-            }
-          }
+  const currentRoleMap = permissionsMap[selectedRole] || {}
 
-          let canView = true
-          let canAdd = true
-          let canUpdate = true
-          let canDelete = false
-          let canConfigure = false
-          let visibleInSidebar = true
+  // Filtro de busca e categorias
+  const filteredModules = useMemo(() => {
+    return SYSTEM_MODULES.filter((m) => {
+      const matchCat = categoryFilter === 'TODOS' || m.category === categoryFilter
+      const q = filterQuery.trim().toUpperCase()
+      const matchText =
+        !q ||
+        m.name.toUpperCase().includes(q) ||
+        m.key.toUpperCase().includes(q) ||
+        m.description.toUpperCase().includes(q) ||
+        m.category.toUpperCase().includes(q)
+      return matchCat && matchText
+    })
+  }, [categoryFilter, filterQuery])
 
-          if (isAdminDept) {
-            canDelete = true
-            canConfigure = true
-          } else if (isFinanceDept) {
-            canDelete = mod.key === 'financeiro' || mod.key === 'clientes'
-          }
+  // Contadores
+  const allowedCount = useMemo(() => {
+    return SYSTEM_MODULES.filter((m) => currentRoleMap[m.key] === true).length
+  }, [currentRoleMap])
 
-          return {
-            module_key: mod.key,
-            module_name: mod.name,
-            description: mod.description,
-            can_view: canView,
-            can_add: canAdd,
-            can_update: canUpdate,
-            can_delete: canDelete,
-            can_configure: canConfigure,
-            visible_in_sidebar: visibleInSidebar,
-            can_view_values: !isProducaoDept,
-            can_print_with_value: !isProducaoDept,
-            can_print_without_value: true,
-            can_settle_payable: isAdminDept || isFinanceDept,
-            can_settle_receivable: isAdminDept || isFinanceDept,
-            can_view_payment_terms: !isProducaoDept,
-            can_view_files: true,
-            can_delete_files: isAdminDept || isFinanceDept,
-            hasChanged: false,
-          }
-        })
+  const blockedCount = SYSTEM_MODULES.length - allowedCount
 
-        setModulesState(mapped)
-      } catch (err: any) {
-        console.error(err)
-        toast({
-          title: 'Erro ao carregar permissões',
-          description: err?.message || 'Falha ao buscar matriz do departamento.',
-          variant: 'destructive',
-        })
-      } finally {
-        setLoadingPerms(false)
-      }
-    } else {
-      // Por Grupo
-      if (!selectedGroupId) return
-      setLoadingPerms(true)
-      try {
-        const groupPerms = await getGroupPermissions(selectedGroupId)
-        const mapped: ModuleCardState[] = MODULE_MENUS.map((mod) => {
-          const found = groupPerms.find((p) => p.module_key === mod.key)
-          if (found) {
-            return {
-              module_key: mod.key,
-              module_name: mod.name,
-              description: mod.description,
-              can_view: Boolean(found.can_view),
-              can_add: Boolean(found.can_add),
-              can_update: Boolean(found.can_update),
-              can_delete: Boolean(found.can_delete),
-              can_configure: Boolean(found.can_configure),
-              visible_in_sidebar: Boolean(found.visible_in_sidebar),
-              can_view_values:
-                found.can_view_values !== undefined ? Boolean(found.can_view_values) : true,
-              can_print_with_value:
-                found.can_print_with_value !== undefined
-                  ? Boolean(found.can_print_with_value)
-                  : true,
-              can_print_without_value:
-                found.can_print_without_value !== undefined
-                  ? Boolean(found.can_print_without_value)
-                  : true,
-              can_settle_payable:
-                found.can_settle_payable !== undefined ? Boolean(found.can_settle_payable) : false,
-              can_settle_receivable:
-                found.can_settle_receivable !== undefined
-                  ? Boolean(found.can_settle_receivable)
-                  : false,
-              can_view_payment_terms:
-                found.can_view_payment_terms !== undefined
-                  ? Boolean(found.can_view_payment_terms)
-                  : true,
-              can_view_files:
-                found.can_view_files !== undefined ? Boolean(found.can_view_files) : true,
-              can_delete_files:
-                found.can_delete_files !== undefined ? Boolean(found.can_delete_files) : false,
-              hasChanged: false,
-            }
-          }
-          return {
-            module_key: mod.key,
-            module_name: mod.name,
-            description: mod.description,
-            can_view: true,
-            can_add: true,
-            can_update: true,
-            can_delete: false,
-            can_configure: false,
-            visible_in_sidebar: true,
-            can_view_values: true,
-            can_print_with_value: true,
-            can_print_without_value: true,
-            can_settle_payable: false,
-            can_settle_receivable: false,
-            can_view_payment_terms: true,
-            can_view_files: true,
-            can_delete_files: false,
-            hasChanged: false,
-          }
-        })
-        setModulesState(mapped)
-      } catch (err: any) {
-        console.error(err)
-        toast({
-          title: 'Erro ao carregar permissões do grupo',
-          description: err?.message || 'Falha ao buscar matriz do grupo.',
-          variant: 'destructive',
-        })
-      } finally {
-        setLoadingPerms(false)
-      }
+  // Alterna permissão de um módulo para o cargo selecionado
+  const handleToggle = async (moduleItem: SystemModuleItem, currentValue: boolean) => {
+    const nextValue = !currentValue
+    const role = selectedRole
+    setSavingKey(moduleItem.key)
+
+    // Atualiza otimista no estado local
+    setPermissionsMap((prev) => ({
+      ...prev,
+      [role]: {
+        ...(prev[role] || {}),
+        [moduleItem.key]: nextValue,
+      },
+    }))
+
+    try {
+      await saveRolePermission(role, moduleItem.key, moduleItem.name, nextValue)
+      toast({
+        title: 'PERMISSÃO ATUALIZADA',
+        description: `O CARGO ${role} AGORA ${nextValue ? 'PODE VER' : 'NÃO PODE VER'} O MÓDULO ${moduleItem.name}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao salvar permissão:', err)
+      // Reverte
+      setPermissionsMap((prev) => ({
+        ...prev,
+        [role]: {
+          ...(prev[role] || {}),
+          [moduleItem.key]: currentValue,
+        },
+      }))
+      toast({
+        title: 'FALHA AO SALVAR',
+        description: 'OCORREU UM ERRO AO GRAVAR A PERMISSÃO NO BANCO DE DADOS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingKey(null)
     }
   }
 
-  useEffect(() => {
-    loadTargetPermissions()
-  }, [targetType, selectedDeptId, selectedGroupId])
-
-  // Alterna uma permissão específica de um módulo
-  const handleToggle = (moduleKey: string, field: PermissionActionKey, nextVal: boolean) => {
-    setModulesState((prev) =>
-      prev.map((mod) => {
-        if (mod.module_key !== moduleKey) return mod
-
-        const updated = { ...mod, [field]: nextVal, hasChanged: true }
-
-        // Se desativar "Permitir Visualizar", desativa em cascata as outras ações dependentes
-        if (field === 'can_view' && !nextVal) {
-          updated.can_add = false
-          updated.can_update = false
-          updated.can_delete = false
-          updated.can_configure = false
-          updated.visible_in_sidebar = false
-        }
-
-        // Se ativar alguma ação (adicionar/atualizar/remover), garante que visualizar esteja ativo
-        if (
-          (field === 'can_add' ||
-            field === 'can_update' ||
-            field === 'can_delete' ||
-            field === 'can_configure' ||
-            field === 'visible_in_sidebar') &&
-          nextVal
-        ) {
-          updated.can_view = true
-        }
-
-        return updated
-      }),
-    )
-  }
-
-  // Alterna uma permissão global para TODOS os módulos que possuem aquele controle
-  const handleToggleGlobal = (field: PermissionActionKey, nextVal: boolean) => {
-    setModulesState((prev) =>
-      prev.map((mod) => ({
-        ...mod,
-        [field]: nextVal,
-        hasChanged: true,
-      })),
-    )
-    toast({
-      title: 'Permissão atualizada em todos os módulos',
-      description: `Opção configurada como "${nextVal ? 'Sim' : 'Não'}" para o departamento. Clique em Salvar para persistir.`,
-    })
-  }
-
-  // Ativar todos os botões de todos os módulos para o departamento selecionado
-  const handleActivateAll = () => {
-    setModulesState((prev) =>
-      prev.map((mod) => ({
-        ...mod,
-        can_view: true,
-        can_add: true,
-        can_update: true,
-        can_delete: true,
-        can_configure: true,
-        visible_in_sidebar: true,
-        can_view_values: true,
-        can_print_with_value: true,
-        can_print_without_value: true,
-        can_settle_payable: true,
-        can_settle_receivable: true,
-        can_view_payment_terms: true,
-        can_view_files: true,
-        can_delete_files: true,
-        hasChanged: true,
-      })),
-    )
-    toast({
-      title: 'Todas as permissões ativadas',
-      description:
-        'Todos os módulos foram configurados como "Sim". Clique em Salvar para persistir.',
-    })
-  }
-
-  // Desativar todos os botões de todos os módulos para o departamento selecionado
-  const handleDeactivateAll = () => {
-    setModulesState((prev) =>
-      prev.map((mod) => ({
-        ...mod,
-        can_view: false,
-        can_add: false,
-        can_update: false,
-        can_delete: false,
-        can_configure: false,
-        visible_in_sidebar: false,
-        can_view_values: false,
-        can_print_with_value: false,
-        can_print_without_value: false,
-        can_settle_payable: false,
-        can_settle_receivable: false,
-        can_view_payment_terms: false,
-        can_view_files: false,
-        can_delete_files: false,
-        hasChanged: true,
-      })),
-    )
-    toast({
-      title: 'Todas as permissões desativadas',
-      description:
-        'Todos os módulos foram configurados como "Não". Clique em Salvar para persistir.',
-    })
-  }
-
-  // Salvar no backend
-  const handleSaveAll = async () => {
-    if (targetType === 'department') {
-      if (!selectedDeptId) {
-        toast({
-          title: 'Selecione um departamento',
-          description: 'É necessário escolher um departamento antes de salvar.',
-          variant: 'destructive',
-        })
-        return
+  // Libera todos os módulos visíveis para o cargo
+  const handleAllowAllVisible = async () => {
+    const role = selectedRole
+    setSavingKey('all')
+    try {
+      for (const m of filteredModules) {
+        await saveRolePermission(role, m.key, m.name, true)
       }
-
-      setSaving(true)
-      try {
-        for (const mod of modulesState) {
-          await saveDepartmentPermission({
-            department: selectedDeptId,
-            module_key: mod.module_key,
-            module_name: mod.module_name,
-            description: mod.description,
-            can_view: mod.can_view,
-            can_add: mod.can_add,
-            can_update: mod.can_update,
-            can_delete: mod.can_delete,
-            can_configure: mod.can_configure,
-            visible_in_sidebar: mod.visible_in_sidebar,
-            can_view_values: mod.can_view_values,
-            can_print_with_value: mod.can_print_with_value,
-            can_print_without_value: mod.can_print_without_value,
-            can_settle_payable: mod.can_settle_payable,
-            can_settle_receivable: mod.can_settle_receivable,
-            can_view_payment_terms: mod.can_view_payment_terms,
-            can_view_files: mod.can_view_files,
-            can_delete_files: mod.can_delete_files,
-          })
+      setPermissionsMap((prev) => {
+        const nextRoleMap = { ...(prev[role] || {}) }
+        for (const m of filteredModules) {
+          nextRoleMap[m.key] = true
         }
-
-        const deptName = departments.find((d) => d.id === selectedDeptId)?.name || 'departamento'
-
-        toast({
-          title: 'Permissões salvas com sucesso!',
-          description: `As regras de acesso para o departamento "${deptName}" foram atualizadas.`,
-        })
-
-        await loadTargetPermissions()
-      } catch (err: any) {
-        console.error(err)
-        toast({
-          title: 'Erro ao salvar permissões',
-          description: err?.message || 'Falha ao persistir permissões no banco de dados.',
-          variant: 'destructive',
-        })
-      } finally {
-        setSaving(false)
-      }
-    } else {
-      // Salvar permissões do grupo
-      if (!selectedGroupId) {
-        toast({
-          title: 'Selecione um grupo',
-          description: 'É necessário escolher um grupo antes de salvar.',
-          variant: 'destructive',
-        })
-        return
-      }
-
-      setSaving(true)
-      try {
-        for (const mod of modulesState) {
-          await saveGroupPermission({
-            group: selectedGroupId,
-            module_key: mod.module_key,
-            module_name: mod.module_name,
-            description: mod.description,
-            can_view: mod.can_view,
-            can_add: mod.can_add,
-            can_update: mod.can_update,
-            can_delete: mod.can_delete,
-            can_configure: mod.can_configure,
-            visible_in_sidebar: mod.visible_in_sidebar,
-            can_view_values: mod.can_view_values,
-            can_print_with_value: mod.can_print_with_value,
-            can_print_without_value: mod.can_print_without_value,
-            can_settle_payable: mod.can_settle_payable,
-            can_settle_receivable: mod.can_settle_receivable,
-            can_view_payment_terms: mod.can_view_payment_terms,
-            can_view_files: mod.can_view_files,
-            can_delete_files: mod.can_delete_files,
-          })
-        }
-
-        const grpName = groups.find((g) => g.id === selectedGroupId)?.name || 'grupo'
-
-        toast({
-          title: 'Permissões do grupo salvas!',
-          description: `As regras de acesso para o grupo "${grpName}" foram atualizadas.`,
-        })
-
-        await loadTargetPermissions()
-      } catch (err: any) {
-        console.error(err)
-        toast({
-          title: 'Erro ao salvar permissões do grupo',
-          description: err?.message || 'Falha ao persistir permissões do grupo no banco de dados.',
-          variant: 'destructive',
-        })
-      } finally {
-        setSaving(false)
-      }
+        return { ...prev, [role]: nextRoleMap }
+      })
+      toast({
+        title: 'TODOS LIBERADOS',
+        description: `TODOS OS MÓDULOS FILTRADOS FORAM LIBERADOS PARA O CARGO ${role}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao liberar todos:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'NÃO FOI POSSÍVEL ATUALIZAR TODOS OS MÓDULOS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingKey(null)
     }
   }
 
-  const selectedDepartment = departments.find((d) => d.id === selectedDeptId)
-  const selectedGroup = groups.find((g) => g.id === selectedGroupId)
-  const targetDisplayName =
-    targetType === 'department'
-      ? selectedDepartment?.name || 'o Departamento'
-      : selectedGroup?.name || 'o Grupo'
-  const hasPendingChanges = modulesState.some((m) => m.hasChanged)
+  // Bloqueia todos os módulos visíveis para o cargo
+  const handleRevokeAllVisible = async () => {
+    const role = selectedRole
+    setSavingKey('all')
+    try {
+      for (const m of filteredModules) {
+        await saveRolePermission(role, m.key, m.name, false)
+      }
+      setPermissionsMap((prev) => {
+        const nextRoleMap = { ...(prev[role] || {}) }
+        for (const m of filteredModules) {
+          nextRoleMap[m.key] = false
+        }
+        return { ...prev, [role]: nextRoleMap }
+      })
+      toast({
+        title: 'TODOS BLOQUEADOS',
+        description: `TODOS OS MÓDULOS FILTRADOS FORAM BLOQUEADOS PARA O CARGO ${role}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao bloquear todos:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'NÃO FOI POSSÍVEL ATUALIZAR TODOS OS MÓDULOS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingKey(null)
+    }
+  }
 
-  // Resumo dos controles globais para exibição rápida no painel de atalhos
-  const allCanViewValues = modulesState.every((m) => m.can_view_values)
-  const allCanPrintWithValue = modulesState.every((m) => m.can_print_with_value)
-  const allCanPrintWithoutValue = modulesState.every((m) => m.can_print_without_value)
-  const finModule = modulesState.find((m) => m.module_key === 'financeiro')
-  const allCanViewPaymentTerms = modulesState.every((m) => m.can_view_payment_terms)
+  // Restaura padrão do cargo
+  const handleResetToDefault = async () => {
+    const role = selectedRole
+    const def = DEFAULT_ROLE_PERMISSIONS[role]
+    if (!def) return
+    setSavingKey('reset')
+    try {
+      for (const m of SYSTEM_MODULES) {
+        const can = Boolean(def[m.key])
+        await saveRolePermission(role, m.key, m.name, can)
+      }
+      setPermissionsMap((prev) => ({
+        ...prev,
+        [role]: { ...def },
+      }))
+      toast({
+        title: 'PADRÃO RESTAURADO',
+        description: `AS PERMISSÕES PADRÃO DO CARGO ${role} FORAM RESTAURADAS COM SUCESSO.`,
+      })
+    } catch (err) {
+      console.error('Erro ao restaurar padrão:', err)
+      toast({
+        title: 'ERRO AO RESTAURAR',
+        description: 'NÃO FOI POSSÍVEL RESTAURAR O PADRÃO DO CARGO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
+  // Se não for administrador, exibe bloqueio imediato com aviso em caixa alta
+  if (!isAdmin) {
+    return (
+      <div className="p-8 max-w-xl mx-auto my-16 bg-white rounded-3xl border border-red-200 shadow-xl space-y-4 text-center">
+        <div className="h-16 w-16 mx-auto rounded-2xl bg-red-50 text-red-600 flex items-center justify-center border border-red-200">
+          <ShieldAlert className="h-8 w-8" />
+        </div>
+        <h2 className="text-xl font-serif italic font-bold text-red-700 uppercase">
+          ACESSO RESTRITO AO ADMINISTRADOR
+        </h2>
+        <p className="text-xs text-[#22301E] uppercase font-semibold">
+          ESTA TELA DE GERENCIAMENTO DA MATRIZ DE PERMISSÕES É EXCLUSIVA PARA O ADMINISTRADOR DO
+          SISTEMA.
+        </p>
+        <p className="text-[11px] text-[#6E7A68] uppercase">
+          CONTATE A ADMINISTRAÇÃO MRT BUSMAR CASO PRECISE DE ALTERAÇÕES EM SEU PERFIL DE ACESSO.
+        </p>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto animate-fade-in pb-16">
-      {/* Topo / Banner Principal */}
-      <div className="bg-white dark:bg-[#161D15] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_24px_rgba(91,140,81,0.06)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] border border-[#8FB887]/40">
-              Segurança & Governança
+    <div className="space-y-6 pb-16">
+      {/* Cabeçalho */}
+      <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#E2E8F0] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-[#2D5A27]/10 text-[#2D5A27]">
+              <ShieldCheck className="h-6 w-6" />
             </span>
-            <span className="text-xs font-semibold text-[#6E7A68] dark:text-[#9AAB96]">
-              Controle Granular por Departamento
-            </span>
+            <h1 className="text-2xl font-serif italic font-bold text-[#22301E] uppercase">
+              MATRIZ DE PERMISSÕES POR CARGO
+            </h1>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl lg:text-4xl text-[#22301E] dark:text-[#E2ECE0] tracking-tight">
-            Permissões de Acesso por Departamento
-          </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96] max-w-3xl leading-relaxed">
-            Configure as ações permitidas (visualizar, incluir, alterar/editar, excluir, configurar,
-            menu lateral) para todos os módulos, além das políticas de{' '}
-            <strong>Visualizar valores</strong>, <strong>Impressão com/sem valor</strong>,{' '}
-            <strong>Dar baixa em C.P./C.R.</strong> e <strong>Condição de pagamento</strong>.
+          <p className="text-xs text-[#6E7A68] uppercase">
+            CONTROLE EXCLUSIVO DO ADMINISTRADOR: DEFINA O QUE CADA CARGO PODE VER OU NÃO PODE VER NO
+            SISTEMA.
           </p>
         </div>
 
-        {/* Botão de Salvar no Topo */}
-        <div className="flex items-center gap-3 shrink-0">
-          <Button
-            type="button"
-            onClick={handleSaveAll}
-            disabled={saving || loadingPerms || !selectedDeptId}
-            className="h-12 px-7 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs sm:text-sm font-semibold shadow-[0_4px_16px_rgba(91,140,81,0.25)] flex items-center gap-2.5 transition-all"
+        <div className="flex items-center gap-2 bg-[#F4F6F0] p-1.5 rounded-2xl border border-[#E2E8F0]">
+          <Badge
+            variant="outline"
+            className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[11px] font-bold uppercase py-1 px-3"
           >
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                <span>Salvar Permissões</span>
-                {hasPendingChanges && (
-                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
-                )}
-              </>
-            )}
-          </Button>
+            ADMINISTRADOR: ACESSO TOTAL IRRESTRITO
+          </Badge>
         </div>
       </div>
 
-      {/* Barra de Ações: Seleção de Departamento + Botões Ativar/Desativar Todos */}
-      <div className="bg-white dark:bg-[#161D15] rounded-2xl p-4 sm:p-6 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Seletor de Tipo (Departamento vs Grupo) + Seletor de Entidade */}
-        <div className="flex items-center gap-3 flex-wrap">
-          {/* Alternador Departamento / Grupo */}
-          <div className="flex items-center p-1 rounded-xl bg-[#EDF4E9] dark:bg-[#1E251C] border border-[#8FB887]/40 shrink-0">
-            <button
-              type="button"
-              onClick={() => setTargetType('department')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                targetType === 'department'
-                  ? 'bg-[#5B8C51] text-white shadow-2xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Por Departamento</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTargetType('group')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                targetType === 'group'
-                  ? 'bg-[#5B8C51] text-white shadow-2xs'
-                  : 'text-[#6E7A68] hover:text-[#22301E]'
-              }`}
-            >
-              <Users2 className="h-3.5 w-3.5" />
-              <span>Por Grupo</span>
-            </button>
-          </div>
-
-          {targetType === 'department' ? (
-            <div className="flex items-center gap-2">
-              {loadingDepts ? (
-                <div className="flex items-center gap-2 text-xs text-[#6E7A68]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#5B8C51]" />
-                  <span>Carregando departamentos...</span>
-                </div>
-              ) : departments.length === 0 ? (
-                <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-                  Nenhum departamento cadastrado.
-                </span>
-              ) : (
-                <Select value={selectedDeptId} onValueChange={(val) => setSelectedDeptId(val)}>
-                  <SelectTrigger className="h-10 min-w-[220px] sm:w-64 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold bg-[#FAFCF9] dark:bg-[#1E251C]">
-                    <SelectValue placeholder="Selecione um departamento" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                    {departments.map((dept) => (
-                      <SelectItem key={dept.id} value={dept.id} className="text-xs">
-                        <span className="font-semibold">{dept.name}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              {groups.length === 0 ? (
-                <span className="text-xs text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
-                  Nenhum grupo cadastrado em Sistema &gt; Grupos.
-                </span>
-              ) : (
-                <Select value={selectedGroupId} onValueChange={(val) => setSelectedGroupId(val)}>
-                  <SelectTrigger className="h-10 min-w-[220px] sm:w-64 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold bg-[#FAFCF9] dark:bg-[#1E251C]">
-                    <SelectValue placeholder="Selecione um grupo" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
-                    {groups.map((grp) => (
-                      <SelectItem key={grp.id} value={grp.id} className="text-xs">
-                        <span className="font-semibold">{grp.name}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-          )}
-
-          {targetType === 'group' && (
-            <span className="text-[11px] text-[#5B8C51] bg-[#EDF4E9] px-2.5 py-1 rounded-lg font-medium">
-              Regra: O grupo concede permissão adicional aos seus colaboradores membros.
-            </span>
-          )}
-        </div>
-
-        {/* Botões Ativar todos e Desativar todos */}
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleActivateAll}
-            disabled={loadingPerms || !selectedDeptId}
-            className="h-10 px-3.5 rounded-xl border-[#8FB887] dark:border-[#3D5237] text-[#3F6B37] dark:text-[#9AD88F] hover:bg-[#EDF4E9] dark:hover:bg-[#202C1E] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
-          >
-            <Check className="h-4 w-4 text-[#5B8C51]" />
-            <span>Ativar todos</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleDeactivateAll}
-            disabled={loadingPerms || !selectedDeptId}
-            className="h-10 px-3.5 rounded-xl border-[#E2DDD6] dark:border-[#3D352E] text-[#8C5D55] dark:text-[#E89E94] hover:bg-[#FDF6F5] dark:hover:bg-[#2B1F1D] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
-          >
-            <X className="h-4 w-4 text-[#C76A5A]" />
-            <span>Desativar todos</span>
-          </Button>
+      {/* Alerta de diretriz de segurança */}
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-amber-900">
+        <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+        <div className="space-y-1 text-xs uppercase">
+          <p className="font-bold">DIRETRIZ ATIVA DO SISTEMA MRT BUSMAR:</p>
+          <p className="text-[11px] text-amber-800 leading-relaxed">
+            • USUÁRIOS DO CARGO PRODUÇÃO (MATRIZ OU FILIAL) NÃO POSSUEM ACESSO AO PAINEL GERAL NEM
+            AO MÓDULO UNIDADES.
+            <br />• AS ALTERAÇÕES REALIZADAS PELO ADMINISTRADOR NESTA TELA TÊM EFEITO IMEDIATO NAS
+            ROTAS E NO MENU LATERAL DOS COLABORADORES.
+            <br />• O CARGO ADMINISTRADOR MANTÉM ACESSO TOTAL A TUDO E NUNCA PODE SER BLOQUEADO.
+          </p>
         </div>
       </div>
 
-      {/* PAINEL DE CONTROLES ESPECIAIS & GLOBAIS DO DEPARTAMENTO */}
-      <div className="bg-[#FAFDF9] dark:bg-[#182017] rounded-3xl p-5 sm:p-6 border border-[#8FB887]/60 dark:border-[#3D5237] shadow-[0_4px_20px_rgba(91,140,81,0.05)] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE8D6] dark:border-[#2C3629]">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] dark:bg-[#202C1E] text-[#3F6B37] dark:text-[#9AD88F] flex items-center justify-center border border-[#8FB887]/40">
-              <DollarSign className="h-5 w-5" />
-            </div>
+      {/* Seleção de Cargo */}
+      <Card className="rounded-3xl border-[#E2E8F0] shadow-sm overflow-hidden">
+        <CardHeader className="bg-[#FAFBF9] border-b border-[#E2E8F0] py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-[#22301E] dark:text-[#E2ECE0]">
-                Controles Especiais para {targetDisplayName}
-              </h2>
-              <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-                Ajuste rápido das permissões de valores financeiros, impressões técnicas, condições
-                de pagamento e baixas.
-              </p>
+              <CardTitle className="text-sm font-bold text-[#22301E] uppercase flex items-center gap-2">
+                <Briefcase className="h-4 w-4 text-[#2D5A27]" />
+                <span>SELECIONE O CARGO PARA GERENCIAR</span>
+              </CardTitle>
+              <CardDescription className="text-[11px] text-[#6E7A68] uppercase">
+                A MATRIZ ABAIXO CONFIGURA OS ACESSOS DO CARGO SELECIONADO.
+              </CardDescription>
             </div>
-          </div>
-          {hasPendingChanges && (
-            <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-3 py-1 rounded-full border border-amber-300 dark:border-amber-700/50 self-start sm:self-auto">
-              Alterações pendentes de gravação
-            </span>
-          )}
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Card Especial 1: Visualizar Valores */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <DollarSign className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Visualizar Valores
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Se Não, oculta preços e totais monetários em todas as telas e impressões.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={allCanViewValues}
-              onChange={(val) => handleToggleGlobal('can_view_values', val)}
-            />
-          </div>
-
-          {/* Card Especial 2: Impressão com Valor */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <Printer className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Impressão c/ Valor
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Permite emitir via impressa comercial com preços das PS e OS.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={allCanPrintWithValue}
-              onChange={(val) => handleToggleGlobal('can_print_with_value', val)}
-            />
-          </div>
-
-          {/* Card Especial 3: Impressão sem Valor */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <Printer className="h-3.5 w-3.5 text-[#6E7A68]" />
-                Impressão s/ Valor
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Permite emitir via impressa técnica fabril para corte e dobra.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={allCanPrintWithoutValue}
-              onChange={(val) => handleToggleGlobal('can_print_without_value', val)}
-            />
-          </div>
-
-          {/* Card Especial 4: Dar Baixa em Contas a Pagar */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Dar Baixa em Contas a Pagar
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Permite liquidar despesas, fornecedores e folhas no módulo financeiro.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={Boolean(finModule?.can_settle_payable)}
-              onChange={(val) => handleToggle('financeiro', 'can_settle_payable', val)}
-            />
-          </div>
-
-          {/* Card Especial 5: Dar Baixa em Contas a Receber */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Dar Baixa em Contas a Receber
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Permite liquidar e registrar pagamentos de faturas de clientes/OS.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={Boolean(finModule?.can_settle_receivable)}
-              onChange={(val) => handleToggle('financeiro', 'can_settle_receivable', val)}
-            />
-          </div>
-
-          {/* Card Especial 6: Condição de Pagamento */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#151C14] border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0 pr-2">
-              <span className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1.5">
-                <CreditCard className="h-3.5 w-3.5 text-[#5B8C51]" />
-                Condição de Pagamento (Visualizar)
-              </span>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] leading-tight">
-                Se Não, oculta a forma/prazo de faturamento nas telas e impressos.
-              </p>
-            </div>
-            <SimNaoToggleButton
-              value={allCanViewPaymentTerms}
-              onChange={(val) => handleToggleGlobal('can_view_payment_terms', val)}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Grid de Cartões de Módulos */}
-      {loadingPerms ? (
-        <div className="bg-white dark:bg-[#161D15] rounded-3xl border border-[#DCE8D6] dark:border-[#2C3629] p-20 text-center shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
-          <Loader2 className="h-10 w-10 animate-spin text-[#5B8C51] mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-            Carregando permissões do departamento...
-          </p>
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] mt-1">
-            Buscando matriz de acesso para {selectedDepartment?.name || 'o departamento'}.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-5">
-          {modulesState.map((moduleItem) => (
-            <ModuleCard
-              key={moduleItem.module_key}
-              item={moduleItem}
-              onToggle={(field, val) => handleToggle(moduleItem.module_key, field, val)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Rodapé Informativo */}
-      <div className="bg-white dark:bg-[#161D15] rounded-2xl p-5 border border-[#DCE8D6] dark:border-[#2C3629] text-xs text-[#556350] dark:text-[#9AAB96] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_2px_10px_rgba(91,140,81,0.03)]">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[#5B8C51] shrink-0" />
-          <span>
-            <strong>Administradores</strong> mantêm acesso irrestrito a todos os módulos, valores,
-            impressões e configurações, independente das opções acima.
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-bold text-[#3F6B37] dark:text-[#9AD88F] bg-[#EDF4E9] dark:bg-[#202C1E] px-3 py-1 rounded-full border border-[#8FB887]/30">
-            Depto: {selectedDepartment?.name || 'Nenhum'}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleSaveAll}
-            disabled={saving || loadingPerms || !selectedDeptId}
-            className="h-8 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
-          >
-            {saving ? 'Salvando...' : 'Salvar Alterações'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Cartão de um Módulo Individual com conjunto completo de permissões
- */
-interface ModuleCardProps {
-  item: ModuleCardState
-  onToggle: (field: PermissionActionKey, nextVal: boolean) => void
-}
-
-function ModuleCard({ item, onToggle }: ModuleCardProps) {
-  const isFinance = item.module_key === 'financeiro'
-  const isOrders = item.module_key === 'ordens_servico'
-  const isProposals = item.module_key === 'propostas'
-
-  return (
-    <div
-      className={`bg-white dark:bg-[#161D15] rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-[0_2px_14px_rgba(91,140,81,0.04)] hover:shadow-[0_6px_22px_rgba(91,140,81,0.09)] ${
-        item.hasChanged
-          ? 'border-[#5B8C51] ring-1 ring-[#5B8C51]/30'
-          : 'border-[#DCE8D6] dark:border-[#2C3629]'
-      }`}
-    >
-      {/* Topo do Cartão: "Módulo:" + Nome + Descrição */}
-      <div className="p-5 border-b border-[#F0F5EE] dark:border-[#222B20] bg-linear-to-b from-[#FAFCF9] dark:from-[#1A2218] to-white dark:to-[#161D15]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold tracking-wider text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-            Módulo:
-          </span>
-          {item.hasChanged && (
-            <span className="text-[10px] font-bold bg-[#EDF4E9] text-[#3F6B37] dark:bg-[#202C1E] dark:text-[#9AD88F] px-2 py-0.5 rounded-full border border-[#8FB887]/30">
-              Modificado
-            </span>
-          )}
-        </div>
-
-        <h3 className="font-serif italic font-bold text-xl text-[#22301E] dark:text-[#E2ECE0] mt-0.5 tracking-tight">
-          {item.module_name}
-        </h3>
-
-        <div className="mt-2.5 pt-2.5 border-t border-[#F0F5EE] dark:border-[#222B20]">
-          <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wide block mb-0.5">
-            Descrição:
-          </span>
-          <p className="text-xs text-[#556350] dark:text-[#A7B6A4] leading-relaxed line-clamp-3">
-            {item.description}
-          </p>
-        </div>
-      </div>
-
-      {/* Lista de Ações / Permissões com Botão Sim / Não */}
-      <div className="p-4 sm:p-5 space-y-3 flex-1 bg-white dark:bg-[#161D15]">
-        {/* Bloco Geral: Visualizar, Incluir, Editar/Alterar, Excluir, Configurar, Menu Lateral */}
-        <div className="space-y-3">
-          {BASE_ACTION_ROWS.map((action) => {
-            const isEnabled = item[action.key]
-            const isActionDisabled = action.key !== 'can_view' && !item.can_view
-
-            return (
-              <div
-                key={action.key}
-                className={`flex items-center justify-between gap-2 transition-opacity ${
-                  isActionDisabled ? 'opacity-40 pointer-events-none' : ''
-                }`}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleResetToDefault}
+                disabled={Boolean(savingKey) || loading}
+                className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#CBD5E1] text-[#22301E] hover:bg-white"
               >
-                <div className="min-w-0 pr-2">
-                  <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                    {action.label}:
-                  </span>
-                </div>
+                <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                <span>RESTAURAR PADRÃO DO CARGO</span>
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
 
-                <SimNaoToggleButton
-                  value={isEnabled}
-                  disabled={isActionDisabled}
-                  onChange={(val) => onToggle(action.key, val)}
+        <CardContent className="p-4 sm:p-6 space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {CANONICAL_ROLES.map((role) => {
+              const isSelected = selectedRole === role
+              const roleAllowedCount = SYSTEM_MODULES.filter(
+                (m) => (permissionsMap[role] || {})[m.key] === true,
+              ).length
+
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => setSelectedRole(role)}
+                  className={`p-4 rounded-2xl border text-left transition-all ${
+                    isSelected
+                      ? 'bg-[#2D5A27] text-white border-[#2D5A27] shadow-md ring-2 ring-[#2D5A27]/20'
+                      : 'bg-[#FAFBF9] text-[#22301E] border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold uppercase">{role}</span>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                        isSelected
+                          ? 'bg-white/20 text-white border-white/30'
+                          : 'bg-[#E2E8F0] text-[#475569] border-[#CBD5E1]'
+                      }`}
+                    >
+                      {roleAllowedCount}/{SYSTEM_MODULES.length}
+                    </Badge>
+                  </div>
+                  <p
+                    className={`text-[11px] uppercase ${
+                      isSelected ? 'text-white/80' : 'text-[#6E7A68]'
+                    }`}
+                  >
+                    {role === 'PRODUÇÃO' && 'OPERACIONAL MATRIZ E FILIAL'}
+                    {role === 'FINANCEIRO' && 'CAIXA, CONTAS E CRÉDITO'}
+                    {role === 'ADMINISTRATIVO' && 'GESTÃO E CADASTROS'}
+                    {role === 'COMERCIAL' && 'VENDAS, PROPOSTAS E CRM'}
+                  </p>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Filtros e Controles Rápidos */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-t border-[#E2E8F0]">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="h-4 w-4 absolute left-3 top-2.5 text-[#6E7A68]" />
+                <Input
+                  value={filterQuery}
+                  onChange={(e) => setFilterQuery(e.target.value)}
+                  placeholder="FILTRAR MÓDULO POR NOME..."
+                  className="pl-9 h-9 rounded-xl text-xs uppercase"
                 />
               </div>
-            )
-          })}
-        </div>
 
-        {/* Toggles Específicos por Módulo quando aplicável */}
-        {(isFinance || isOrders || isProposals) && (
-          <div className="mt-3 pt-3 border-t border-[#F0F5EE] dark:border-[#222B20] space-y-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5B8C51] dark:text-[#8FC982] block">
-              Regras Financeiras & Impressões:
-            </span>
-
-            {/* Visualizar Valores */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 pr-2">
-                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                  Visualizar valores:
-                </span>
+              <div className="flex flex-wrap items-center gap-1">
+                {['TODOS', 'PRINCIPAL', 'CRM', 'PRODUÇÃO', 'FINANCEIRO', 'SISTEMA'].map((cat) => (
+                  <Button
+                    key={cat}
+                    type="button"
+                    variant={categoryFilter === cat ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`h-8 rounded-xl text-[10px] font-bold uppercase ${
+                      categoryFilter === cat
+                        ? 'bg-[#2D5A27] text-white hover:bg-[#1E3B1A]'
+                        : 'border-[#CBD5E1] text-[#22301E]'
+                    }`}
+                  >
+                    {cat}
+                  </Button>
+                ))}
               </div>
-              <SimNaoToggleButton
-                value={item.can_view_values}
-                onChange={(val) => onToggle('can_view_values', val)}
-              />
             </div>
 
-            {/* Impressões para OS e Propostas */}
-            {(isOrders || isProposals) && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 pr-2">
-                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                      Impressão com valor:
-                    </span>
-                  </div>
-                  <SimNaoToggleButton
-                    value={item.can_print_with_value}
-                    onChange={(val) => onToggle('can_print_with_value', val)}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 pr-2">
-                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                      Impressão sem valor:
-                    </span>
-                  </div>
-                  <SimNaoToggleButton
-                    value={item.can_print_without_value}
-                    onChange={(val) => onToggle('can_print_without_value', val)}
-                  />
-                </div>
-              </>
-            )}
-
-            {/* Baixas para Financeiro */}
-            {isFinance && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 pr-2">
-                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                      Dar baixa em contas a pagar:
-                    </span>
-                  </div>
-                  <SimNaoToggleButton
-                    value={item.can_settle_payable}
-                    onChange={(val) => onToggle('can_settle_payable', val)}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 pr-2">
-                    <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                      Dar baixa em contas a receber:
-                    </span>
-                  </div>
-                  <SimNaoToggleButton
-                    value={item.can_settle_receivable}
-                    onChange={(val) => onToggle('can_settle_receivable', val)}
-                  />
-                </div>
-              </>
-            )}
-
-            {/* Condição de Pagamento */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 pr-2">
-                <span className="text-xs font-semibold text-[#22301E] dark:text-[#E2ECE0] block leading-snug">
-                  Visualizar condição de pagamento:
-                </span>
-              </div>
-              <SimNaoToggleButton
-                value={item.can_view_payment_terms}
-                onChange={(val) => onToggle('can_view_payment_terms', val)}
-              />
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAllowAllVisible}
+                disabled={Boolean(savingKey) || loading}
+                className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                <span>LIBERAR TODOS VISÍVEIS</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRevokeAllVisible}
+                disabled={Boolean(savingKey) || loading}
+                className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+              >
+                <XCircle className="h-3.5 w-3.5 mr-1" />
+                <span>BLOQUEAR TODOS VISÍVEIS</span>
+              </Button>
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Tabela de Permissões */}
+          <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+            <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+              <span className="text-xs font-bold text-[#22301E] uppercase">
+                MÓDULOS E RECURSOS DO SISTEMA ({filteredModules.length})
+              </span>
+              <div className="flex items-center gap-3 text-xs uppercase font-mono">
+                <span className="text-emerald-700 font-bold">LIBERADOS: {allowedCount}</span>
+                <span className="text-red-600 font-bold">BLOQUEADOS: {blockedCount}</span>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#2D5A27]" />
+                <span>CARREGANDO MATRIZ DE PERMISSÕES...</span>
+              </div>
+            ) : filteredModules.length === 0 ? (
+              <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
+                NENHUM MÓDULO ENCONTRADO PARA O FILTRO SELECIONADO.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0]">
+                {filteredModules.map((item) => {
+                  const isAllowed = currentRoleMap[item.key] === true
+                  const isBusy = savingKey === item.key || savingKey === 'all'
+
+                  return (
+                    <div
+                      key={item.key}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                        isAllowed
+                          ? 'bg-white hover:bg-[#FAFBF9]'
+                          : 'bg-red-50/20 hover:bg-red-50/30'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] font-mono uppercase bg-[#F4F6F0] text-[#22301E] border-[#CBD5E1]"
+                          >
+                            {item.category}
+                          </Badge>
+                          <span className="text-xs font-bold text-[#22301E] uppercase">
+                            {item.name}
+                          </span>
+                          <span className="text-[10px] font-mono text-[#6E7A68]">
+                            ({item.path})
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#6E7A68] uppercase">{item.description}</p>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                        <div
+                          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                            isAllowed
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                              : 'bg-red-50 text-red-800 border-red-300'
+                          }`}
+                        >
+                          {isAllowed ? (
+                            <>
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                              <span>PODE VER</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="h-4 w-4 text-red-600" />
+                              <span>NÃO PODE VER</span>
+                            </>
+                          )}
+                        </div>
+
+                        <Switch
+                          checked={isAllowed}
+                          disabled={isBusy}
+                          onCheckedChange={() => handleToggle(item, isAllowed)}
+                          className="data-[state=checked]:bg-[#2D5A27]"
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
-
-/**
- * Componente do botão Sim / Não (toggle estilizado orgânico e moderno)
- */
-interface SimNaoToggleButtonProps {
-  value: boolean
-  disabled?: boolean
-  onChange: (val: boolean) => void
-}
-
-function SimNaoToggleButton({ value, disabled = false, onChange }: SimNaoToggleButtonProps) {
-  return (
-    <div
-      className={`inline-flex items-center p-0.5 rounded-xl border transition-all shrink-0 ${
-        value
-          ? 'bg-[#EDF4E9] dark:bg-[#1E291C] border-[#8FB887] dark:border-[#3D5237]'
-          : 'bg-[#F9F9F8] dark:bg-[#202020] border-[#E2DDD6] dark:border-[#333333]'
-      } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
-    >
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(true)}
-        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-          value
-            ? 'bg-[#5B8C51] text-white shadow-[0_2px_6px_rgba(91,140,81,0.3)]'
-            : 'text-[#6E7A68] dark:text-[#888888] hover:text-[#22301E] dark:hover:text-[#DDDDDD]'
-        }`}
-      >
-        {value && <Check className="h-3 w-3 stroke-[3]" />}
-        <span>Sim</span>
-      </button>
-
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(false)}
-        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-          !value
-            ? 'bg-[#C76A5A] text-white shadow-[0_2px_6px_rgba(199,106,90,0.3)]'
-            : 'text-[#6E7A68] dark:text-[#888888] hover:text-[#22301E] dark:hover:text-[#DDDDDD]'
-        }`}
-      >
-        {!value && <X className="h-3 w-3 stroke-[3]" />}
-        <span>Não</span>
-      </button>
-    </div>
-  )
-}
+export default Permissoes

@@ -1,0 +1,585 @@
+import { pb } from '@/lib/pocketbase/client'
+import type { User } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
+
+export interface RolePermissionModel {
+  id: string
+  role: string
+  module_key: string
+  module_name: string
+  can_view: boolean
+  created?: string
+  updated?: string
+}
+
+export interface SystemModuleItem {
+  key: string
+  name: string
+  path: string
+  category: 'PRINCIPAL' | 'CRM' | 'PRODUÇÃO' | 'FINANCEIRO' | 'SISTEMA'
+  description: string
+}
+
+export const CANONICAL_ROLES = ['PRODUÇÃO', 'FINANCEIRO', 'ADMINISTRATIVO', 'COMERCIAL'] as const
+
+export type CanonicalRole = (typeof CANONICAL_ROLES)[number]
+
+export const SYSTEM_MODULES: SystemModuleItem[] = [
+  {
+    key: 'painel',
+    name: 'PAINEL GERAL',
+    path: '/painel',
+    category: 'PRINCIPAL',
+    description: 'VISÃO GERAL, INDICADORES E RESUMO OPERACIONAL',
+  },
+  {
+    key: 'crm_leads',
+    name: 'CRM — LEADS COMERCIAIS',
+    path: '/crm/leads',
+    category: 'CRM',
+    description: 'GESTÃO E CADASTRO DE PROSPECTOS E LEADS',
+  },
+  {
+    key: 'crm_atividades',
+    name: 'CRM — ATIVIDADES & CONTATOS',
+    path: '/crm/atividades',
+    category: 'CRM',
+    description: 'AGENDAMENTOS E REGISTROS DE ATIVIDADES DO CRM',
+  },
+  {
+    key: 'crm_pos_venda',
+    name: 'CRM — PÓS-VENDA & SATISFAÇÃO',
+    path: '/crm/pos-venda',
+    category: 'CRM',
+    description: 'ACOMPANHAMENTO E AVALIAÇÕES DE CLIENTES APÓS ENTREGA',
+  },
+  {
+    key: 'producao_distribuicao',
+    name: 'PRODUÇÃO — DISTRIBUIÇÃO',
+    path: '/producao/distribuicao',
+    category: 'PRODUÇÃO',
+    description: 'DISTRIBUIÇÃO CENTRALIZADA DE ORDENS E SERVIÇOS',
+  },
+  {
+    key: 'producao_unidades',
+    name: 'PRODUÇÃO — UNIDADES (MATRIZ / FILIAL)',
+    path: '/producao/unidades',
+    category: 'PRODUÇÃO',
+    description: 'GERENCIAMENTO DAS UNIDADES OPERACIONAIS DE PRODUÇÃO',
+  },
+  {
+    key: 'fornecedores',
+    name: 'FORNECEDORES',
+    path: '/fornecedores',
+    category: 'PRINCIPAL',
+    description: 'CADASTRO DE FORNECEDORES E PARCEIROS',
+  },
+  {
+    key: 'clientes',
+    name: 'CLIENTES',
+    path: '/clientes',
+    category: 'PRINCIPAL',
+    description: 'BASE DE CLIENTES E CONTATOS COMERCIAIS',
+  },
+  {
+    key: 'financeiro',
+    name: 'FINANCEIRO — CONTAS & CAIXA',
+    path: '/financeiro',
+    category: 'FINANCEIRO',
+    description: 'CONTAS A PAGAR, RECEBER, EXTRATO E FLUXO DE CAIXA',
+  },
+  {
+    key: 'analise_credito',
+    name: 'FINANCEIRO — ANÁLISE DE CRÉDITO',
+    path: '/financeiro/analise-credito',
+    category: 'FINANCEIRO',
+    description: 'SOLICITAÇÕES E LIBERAÇÕES DE CRÉDITO E FATURAMENTO',
+  },
+  {
+    key: 'colaboradores',
+    name: 'COLABORADORES & RH',
+    path: '/colaboradores',
+    category: 'FINANCEIRO',
+    description: 'GESTÃO DA EQUIPE, PONTO, HOLERITES E FOLHA',
+  },
+  {
+    key: 'ordens_servico',
+    name: 'ORDENS DE SERVIÇO (OS)',
+    path: '/ordens-servico',
+    category: 'PRINCIPAL',
+    description: 'EMISSÃO, PROGRAMAÇÃO E CONTROLE DE EXECUÇÃO DE OS',
+  },
+  {
+    key: 'propostas',
+    name: 'PROPOSTAS DE SERVIÇO (PS)',
+    path: '/propostas',
+    category: 'PRINCIPAL',
+    description: 'ORÇAMENTOS, PROPOSTAS COMERCIAIS E NEGOCIAÇÕES',
+  },
+  {
+    key: 'itens',
+    name: 'PRODUTOS & SERVIÇOS (CATÁLOGO / ESTOQUE)',
+    path: '/itens',
+    category: 'PRINCIPAL',
+    description: 'MATÉRIAS-PRIMAS, SERVIÇOS E PRODUTOS CADASTRADOS',
+  },
+  {
+    key: 'etiquetas',
+    name: 'ETIQUETAS (IMPRESSÃO TÉRMICA)',
+    path: '/etiquetas',
+    category: 'PRINCIPAL',
+    description: 'IMPRESSÃO E CONFIGURAÇÃO DE ETIQUETAS TÉRMICAS',
+  },
+  {
+    key: 'transportadoras',
+    name: 'TRANSPORTADORAS',
+    path: '/transportadoras',
+    category: 'PRINCIPAL',
+    description: 'CADASTRO DE TRANSPORTADORAS E LOGÍSTICA',
+  },
+  {
+    key: 'movimentacoes',
+    name: 'MOVIMENTAÇÕES DE ESTOQUE',
+    path: '/movimentacoes',
+    category: 'PRINCIPAL',
+    description: 'ENTRADAS, SAÍDAS E CONSUMO DE MATERIAIS',
+  },
+  {
+    key: 'busca',
+    name: 'BUSCA GLOBAL',
+    path: '/busca',
+    category: 'PRINCIPAL',
+    description: 'LOCALIZAÇÃO RÁPIDA DE CLIENTES, PROPOSTAS E ITENS',
+  },
+  {
+    key: 'webdesk',
+    name: 'WEBCHAT MRT (CHAMADOS INTERNOS)',
+    path: '/webdesk',
+    category: 'PRINCIPAL',
+    description: 'COMUNICAÇÃO E SUPORTE INTERNO ENTRE EQUIPES',
+  },
+  {
+    key: 'tipos_producao',
+    name: 'TIPOS DE SERVIÇO',
+    path: '/tipos-producao',
+    category: 'SISTEMA',
+    description: 'CADASTRO DE TIPOS DE SERVIÇO E BENEFICIAMENTO',
+  },
+  {
+    key: 'status_comercial',
+    name: 'STATUS COMERCIAL',
+    path: '/status-comercial',
+    category: 'SISTEMA',
+    description: 'ESTÁGIOS E STATUS DO FUNIL DE PROPOSTAS',
+  },
+  {
+    key: 'credenciais_colaboradores',
+    name: 'CREDENCIAIS DE COLABORADORES',
+    path: '/credenciais-colaboradores',
+    category: 'SISTEMA',
+    description: 'GESTÃO DE ACESSO, PIN DO PONTO E SENHAS',
+  },
+  {
+    key: 'departamentos',
+    name: 'DEPARTAMENTOS',
+    path: '/departamentos',
+    category: 'SISTEMA',
+    description: 'ORGANOGRAMA E SETORES DA EMPRESA',
+  },
+  {
+    key: 'grupos',
+    name: 'GRUPOS',
+    path: '/grupos',
+    category: 'SISTEMA',
+    description: 'AGRUPAMENTOS DE COLABORADORES',
+  },
+  {
+    key: 'formas_pagamento',
+    name: 'FORMAS DE PAGAMENTO',
+    path: '/formas-pagamento',
+    category: 'SISTEMA',
+    description: 'CONDIÇÕES, PRAZOS E TIPOS DE COBRANÇA',
+  },
+  {
+    key: 'condicao_faturamento',
+    name: 'CONDIÇÃO DE FATURAMENTO',
+    path: '/condicao-faturamento',
+    category: 'SISTEMA',
+    description: 'REGRAS DE AUTORIZAÇÃO E LIBERAÇÃO FINANCEIRA',
+  },
+  {
+    key: 'bancos',
+    name: 'BANCOS E CONTAS',
+    path: '/bancos',
+    category: 'SISTEMA',
+    description: 'CONTAS BANCÁRIAS E CHAVES PIX DA EMPRESA',
+  },
+  {
+    key: 'linhas_whatsapp',
+    name: 'LINHAS DE WHATSAPP',
+    path: '/linhas-whatsapp',
+    category: 'SISTEMA',
+    description: 'NÚMEROS OFICIAIS DE ATENDIMENTO',
+  },
+  {
+    key: 'minha_empresa',
+    name: 'MINHA EMPRESA',
+    path: '/minha-empresa',
+    category: 'SISTEMA',
+    description: 'DADOS CADASTRAIS, CNPJ, LOGOTIPO E IDENTIDADE',
+  },
+  {
+    key: 'dizeres',
+    name: 'NOTAS DO SISTEMA',
+    path: '/dizeres',
+    category: 'SISTEMA',
+    description: 'TEXTOS PADRÃO DE E-MAIL, WHATSAPP E PROPOSTAS',
+  },
+  {
+    key: 'alteracoes_sistema',
+    name: 'ALTERAÇÕES DO SISTEMA',
+    path: '/alteracoes-sistema',
+    category: 'SISTEMA',
+    description: 'REGISTRO DE DEMANDAS E MELHORIAS DO SISTEMA',
+  },
+  {
+    key: 'sugestoes_ideias',
+    name: 'SUGESTÕES E IDEIAS',
+    path: '/sugestoes-ideias',
+    category: 'SISTEMA',
+    description: 'PAINEL DE SUGESTÕES ENVIADAS PELOS USUÁRIOS',
+  },
+  {
+    key: 'permissoes',
+    name: 'PERMISSÕES DE ACESSO',
+    path: '/permissoes',
+    category: 'SISTEMA',
+    description: 'MATRIZ DE ACESSO POR CARGO LIBERADA PELO ADMINISTRADOR',
+  },
+]
+
+/**
+ * Mapeamento padrão inicial da matriz por cargo:
+ * - PRODUÇÃO perde PAINEL GERAL e UNIDADES já na versão inicial
+ * - DEMAIS cargos preservam a visibilidade atual
+ */
+export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> = {
+  PRODUÇÃO: {
+    painel: false,
+    crm_leads: false,
+    crm_atividades: false,
+    crm_pos_venda: false,
+    producao_distribuicao: true,
+    producao_unidades: false, // BLOQUEADO PARA PRODUÇÃO
+    fornecedores: false,
+    clientes: false,
+    financeiro: false,
+    analise_credito: false,
+    colaboradores: false,
+    ordens_servico: true,
+    propostas: false,
+    itens: true,
+    etiquetas: true,
+    transportadoras: false,
+    movimentacoes: true,
+    busca: false,
+    webdesk: true,
+    tipos_producao: false,
+    status_comercial: false,
+    credenciais_colaboradores: false,
+    departamentos: false,
+    grupos: false,
+    formas_pagamento: false,
+    condicao_faturamento: false,
+    bancos: false,
+    linhas_whatsapp: false,
+    minha_empresa: false,
+    dizeres: false,
+    alteracoes_sistema: false,
+    sugestoes_ideias: true,
+    permissoes: false,
+  },
+  FINANCEIRO: {
+    painel: true,
+    crm_leads: false,
+    crm_atividades: false,
+    crm_pos_venda: false,
+    producao_distribuicao: false,
+    producao_unidades: false,
+    fornecedores: true,
+    clientes: true,
+    financeiro: true,
+    analise_credito: true,
+    colaboradores: true,
+    ordens_servico: true,
+    propostas: true,
+    itens: true,
+    etiquetas: false,
+    transportadoras: true,
+    movimentacoes: false,
+    busca: true,
+    webdesk: true,
+    tipos_producao: false,
+    status_comercial: false,
+    credenciais_colaboradores: true,
+    departamentos: false,
+    grupos: false,
+    formas_pagamento: true,
+    condicao_faturamento: true,
+    bancos: true,
+    linhas_whatsapp: false,
+    minha_empresa: false,
+    dizeres: false,
+    alteracoes_sistema: false,
+    sugestoes_ideias: true,
+    permissoes: false,
+  },
+  ADMINISTRATIVO: {
+    painel: true,
+    crm_leads: true,
+    crm_atividades: true,
+    crm_pos_venda: true,
+    producao_distribuicao: true,
+    producao_unidades: true,
+    fornecedores: true,
+    clientes: true,
+    financeiro: true,
+    analise_credito: true,
+    colaboradores: true,
+    ordens_servico: true,
+    propostas: true,
+    itens: true,
+    etiquetas: true,
+    transportadoras: true,
+    movimentacoes: true,
+    busca: true,
+    webdesk: true,
+    tipos_producao: true,
+    status_comercial: true,
+    credenciais_colaboradores: true,
+    departamentos: true,
+    grupos: true,
+    formas_pagamento: true,
+    condicao_faturamento: true,
+    bancos: true,
+    linhas_whatsapp: true,
+    minha_empresa: true,
+    dizeres: true,
+    alteracoes_sistema: true,
+    sugestoes_ideias: true,
+    permissoes: false,
+  },
+  COMERCIAL: {
+    painel: true,
+    crm_leads: true,
+    crm_atividades: true,
+    crm_pos_venda: true,
+    producao_distribuicao: false,
+    producao_unidades: false,
+    fornecedores: false,
+    clientes: true,
+    financeiro: false,
+    analise_credito: false,
+    colaboradores: false,
+    ordens_servico: true,
+    propostas: true,
+    itens: true,
+    etiquetas: true,
+    transportadoras: true,
+    movimentacoes: false,
+    busca: true,
+    webdesk: true,
+    tipos_producao: false,
+    status_comercial: true,
+    credenciais_colaboradores: false,
+    departamentos: false,
+    grupos: false,
+    formas_pagamento: false,
+    condicao_faturamento: false,
+    bancos: false,
+    linhas_whatsapp: false,
+    minha_empresa: false,
+    dizeres: false,
+    alteracoes_sistema: false,
+    sugestoes_ideias: true,
+    permissoes: false,
+  },
+}
+
+/**
+ * Normaliza o cargo do colaborador para um dos cargos canônicos do sistema
+ */
+export function normalizeCanonicalRole(rawRole?: string, deptName?: string): CanonicalRole {
+  const r = (rawRole || '').trim().toUpperCase()
+  const d = (deptName || '').trim().toUpperCase()
+
+  if (
+    r.includes('PRODU') ||
+    r.includes('OPERADOR') ||
+    r.includes('CORTE') ||
+    r.includes('DOBRA') ||
+    r.includes('MECANIC') ||
+    r.includes('TORNEIR') ||
+    r.includes('SOLDA') ||
+    d.includes('PRODU')
+  ) {
+    return 'PRODUÇÃO'
+  }
+
+  if (
+    r.includes('FINANC') ||
+    r.includes('FATUR') ||
+    r.includes('COBRAN') ||
+    r.includes('CONTAB') ||
+    d.includes('FINANC')
+  ) {
+    return 'FINANCEIRO'
+  }
+
+  if (
+    r.includes('COMERC') ||
+    r.includes('VEND') ||
+    r.includes('ORÇAMENT') ||
+    r.includes('ORCAMENT') ||
+    d.includes('COMERC') ||
+    d.includes('VEND')
+  ) {
+    return 'COMERCIAL'
+  }
+
+  return 'ADMINISTRATIVO'
+}
+
+/**
+ * Identifica o cargo de um usuário logado buscando no cadastro de colaboradores (sellers)
+ */
+export async function getUserCanonicalRole(
+  user: User | null | undefined,
+): Promise<CanonicalRole | 'ADMINISTRADOR'> {
+  if (!user) return 'PRODUÇÃO'
+  if (isUserAdmin(user)) return 'ADMINISTRADOR'
+
+  const email = (user.email || '').trim().toLowerCase()
+  try {
+    const list = await pb.collection('sellers').getFullList({
+      filter: `email = '${email}' || user_account = '${user.id}'`,
+      expand: 'department',
+      limit: 1,
+    })
+
+    if (list.length > 0) {
+      const s = list[0]
+      const roleStr = String(s.role || '')
+      const deptName = String(s.expand?.department?.name || '')
+      return normalizeCanonicalRole(roleStr, deptName)
+    }
+  } catch (err) {
+    console.warn('Erro ao identificar cargo do usuário:', err)
+  }
+
+  return 'ADMINISTRATIVO'
+}
+
+/**
+ * Carrega a matriz completa de permissões para um cargo específico
+ */
+export async function getRolePermissionsMap(role: string): Promise<Record<string, boolean>> {
+  const normRole = role.toUpperCase()
+  const defaultMap: Record<string, boolean> = {
+    ...(DEFAULT_ROLE_PERMISSIONS[normRole] || DEFAULT_ROLE_PERMISSIONS['ADMINISTRATIVO']),
+  }
+
+  try {
+    // Busca na coleção role_permissions se existir
+    const records = await pb.collection('role_permissions').getFullList<RolePermissionModel>({
+      filter: `role = '${normRole}'`,
+    })
+
+    if (records.length > 0) {
+      for (const rec of records) {
+        defaultMap[rec.module_key] = Boolean(rec.can_view)
+      }
+    }
+  } catch {
+    // Se a coleção ainda não tiver sido sincronizada, fallback para menu_permissions ou default
+    try {
+      const legacy = await pb.collection('menu_permissions').getFullList({
+        filter: `role = '${normRole.toLowerCase()}' || role = '${normRole}'`,
+      })
+      if (legacy.length > 0) {
+        for (const rec of legacy) {
+          defaultMap[rec.menu_key] = Boolean(rec.can_view)
+        }
+      }
+    } catch {
+      /* fallback silencioso para defaults */
+    }
+  }
+
+  // Garantia estrita de negócio solicitada pelo usuário:
+  // "PRODUÇÃO perde PAINEL GERAL e UNIDADES já na versão inicial"
+  if (normRole === 'PRODUÇÃO') {
+    // Se não for explicitamente gravado como true no banco
+    if (defaultMap['painel'] === undefined) defaultMap['painel'] = false
+    if (defaultMap['producao_unidades'] === undefined) defaultMap['producao_unidades'] = false
+  }
+
+  return defaultMap
+}
+
+/**
+ * Salva a permissão de um módulo para um cargo no banco (PocketBase)
+ */
+export async function saveRolePermission(
+  role: string,
+  moduleKey: string,
+  moduleName: string,
+  canView: boolean,
+): Promise<void> {
+  const normRole = role.toUpperCase()
+  try {
+    const existing = await pb.collection('role_permissions').getFullList<RolePermissionModel>({
+      filter: `role = '${normRole}' && module_key = '${moduleKey}'`,
+      limit: 1,
+    })
+
+    if (existing.length > 0) {
+      await pb.collection('role_permissions').update(existing[0].id, {
+        can_view: canView,
+      })
+    } else {
+      await pb.collection('role_permissions').create({
+        role: normRole,
+        module_key: moduleKey,
+        module_name: moduleName,
+        can_view: canView,
+      })
+    }
+  } catch (err) {
+    // Tenta fallback em menu_permissions para garantir persistência mesmo antes de migration
+    try {
+      const legacy = await pb.collection('menu_permissions').getFullList({
+        filter: `role = '${normRole}' && menu_key = '${moduleKey}'`,
+        limit: 1,
+      })
+      if (legacy.length > 0) {
+        await pb.collection('menu_permissions').update(legacy[0].id, {
+          can_view: canView,
+          visible_in_sidebar: canView,
+        })
+      } else {
+        await pb.collection('menu_permissions').create({
+          role: normRole,
+          menu_key: moduleKey,
+          menu_name: moduleName,
+          can_view: canView,
+          can_edit: canView,
+          visible_in_sidebar: canView,
+        })
+      }
+    } catch (legacyErr) {
+      console.error('Erro ao salvar permissão por cargo:', err, legacyErr)
+      throw err
+    }
+  }
+}
