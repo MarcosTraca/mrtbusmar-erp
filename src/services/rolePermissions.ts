@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import type { User } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
 

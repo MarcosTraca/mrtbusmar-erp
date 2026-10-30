@@ -202,21 +202,21 @@ export default function Layout() {
   const rawCrmSubItems = [
     {
       key: 'crm_leads',
-      name: 'LEADS',
+      name: 'Leads',
       path: '/crm/leads',
       icon: UserCheck2,
       visible: isMenuVisible('crm_leads') || isMenuVisible('crm'),
     },
     {
       key: 'crm_atividades',
-      name: 'ATIVIDADES',
+      name: 'Atividades',
       path: '/crm/atividades',
       icon: CalendarCheck2,
       visible: isMenuVisible('crm_atividades') || isMenuVisible('crm'),
     },
     {
       key: 'crm_pos_venda',
-      name: 'PÓS-VENDA',
+      name: 'Pós-Venda',
       path: '/crm/pos-venda',
       icon: HeartHandshake,
       visible: isMenuVisible('crm_pos_venda') || isMenuVisible('crm'),
@@ -227,14 +227,14 @@ export default function Layout() {
   const rawProducaoSubItems = [
     {
       key: 'producao_unidades',
-      name: 'UNIDADES',
+      name: 'Unidades',
       path: '/producao/unidades',
       icon: Factory,
       visible: isMenuVisible('producao_unidades'),
     },
     {
       key: 'producao_distribuicao',
-      name: 'DISTRIBUIÇÃO',
+      name: 'Distribuição',
       path: '/producao/distribuicao',
       icon: Layers,
       visible: isMenuVisible('producao_distribuicao') || isMenuVisible('producao'),
@@ -245,7 +245,7 @@ export default function Layout() {
   const rawFornecedoresSubItems = [
     {
       key: 'fornecedores_cadastro',
-      name: 'CADASTRO',
+      name: 'Cadastro',
       path: '/fornecedores',
       icon: FileCheck,
       visible: isMenuVisible('fornecedores'),
@@ -281,6 +281,13 @@ export default function Layout() {
   // Itens principais (fora da pasta Sistema)
   const rawMainNavItems = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
+    {
+      key: 'ponto_quiosque',
+      name: 'Ponto da Produção',
+      path: '/ponto',
+      icon: Clock,
+      visible: isMenuVisible('ponto_quiosque'),
+    },
     {
       key: 'crm',
       name: 'CRM',
@@ -342,12 +349,6 @@ export default function Layout() {
   const rawSistemaNavItems = [
     { key: 'tipos_producao', name: 'Tipo de Serviço', path: '/tipos-producao', icon: Wrench },
     { key: 'status_comercial', name: 'Status Comercial', path: '/status-comercial', icon: Tag },
-    {
-      key: 'ponto_quiosque',
-      name: 'Ponto da Produção',
-      path: '/ponto',
-      icon: Clock,
-    },
     {
       key: 'credenciais_colaboradores',
       name: 'Credenciais de Colaboradores',
@@ -411,7 +412,11 @@ export default function Layout() {
     let active = true
     getUserPreference<SidebarOrderPreference>(SIDEBAR_ORDER_PREF_KEY, {}).then((pref) => {
       if (active && pref && typeof pref === 'object') {
-        setSidebarOrder(pref)
+        const cleanedPref = { ...pref }
+        if (cleanedPref.sistema && cleanedPref.sistema.includes('ponto_quiosque')) {
+          cleanedPref.sistema = cleanedPref.sistema.filter((k) => k !== 'ponto_quiosque')
+        }
+        setSidebarOrder(cleanedPref)
       }
     })
     return () => {
@@ -842,7 +847,7 @@ export default function Layout() {
               className={`${!isVisuallyExpanded ? 'p-2' : 'p-4'} space-y-1.5 flex-1 transition-all`}
             >
               {isVisuallyExpanded && (
-                <div className="px-3 py-2 text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase tracking-wider">
+                <div className="px-3 py-2 text-[10px] font-semibold text-[#5A6D80] dark:text-[#8EABC0] tracking-wider">
                   Navegação Principal
                 </div>
               )}
@@ -898,7 +903,7 @@ export default function Layout() {
                             className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                           >
                             {isVisuallyExpanded && (
-                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                              <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>CRM</span>
@@ -954,7 +959,7 @@ export default function Layout() {
                                     setCrmFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                       isActive
                                         ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
                                         : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
@@ -964,7 +969,7 @@ export default function Layout() {
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
                                       className="opacity-0 group-hover/sub:opacity-80"
-                                      title="ARRASTAR PARA REORDENAR"
+                                      title="Arrastar para reordenar"
                                     />
                                     <SubIcon className="h-3.5 w-3.5 shrink-0" />
                                     <span className="truncate">{subItem.name}</span>
@@ -1015,7 +1020,7 @@ export default function Layout() {
                             className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                           >
                             {isVisuallyExpanded && (
-                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                              <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>Produção</span>
@@ -1071,7 +1076,7 @@ export default function Layout() {
                                     setProducaoFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                       isActive
                                         ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
                                         : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
@@ -1081,7 +1086,7 @@ export default function Layout() {
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
                                       className="opacity-0 group-hover/sub:opacity-80"
-                                      title="ARRASTAR PARA REORDENAR"
+                                      title="Arrastar para reordenar"
                                     />
                                     <SubIcon className="h-3.5 w-3.5 shrink-0" />
                                     <span className="truncate">{subItem.name}</span>
@@ -1132,7 +1137,7 @@ export default function Layout() {
                             className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                           >
                             {isVisuallyExpanded && (
-                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                              <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>
@@ -1190,7 +1195,7 @@ export default function Layout() {
                                     setFornecedoresFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
-                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                                       isActive
                                         ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
                                         : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
@@ -1200,7 +1205,7 @@ export default function Layout() {
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
                                       className="opacity-0 group-hover/sub:opacity-80"
-                                      title="ARRASTAR PARA REORDENAR"
+                                      title="Arrastar para reordenar"
                                     />
                                     <SubIcon className="h-3.5 w-3.5 shrink-0" />
                                     <span className="truncate">{subItem.name}</span>
@@ -1251,7 +1256,7 @@ export default function Layout() {
                             className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                           >
                             {isVisuallyExpanded && (
-                              <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                              <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
                             <span className={!isVisuallyExpanded ? 'hidden' : ''}>Financeiro</span>
@@ -1318,7 +1323,7 @@ export default function Layout() {
                                   <div className="flex items-center gap-2 min-w-0 truncate">
                                     <DragGripHandle
                                       className="opacity-0 group-hover/sub:opacity-80"
-                                      title="ARRASTAR PARA REORDENAR"
+                                      title="Arrastar para reordenar"
                                     />
                                     <SubIcon className="h-3.5 w-3.5 shrink-0" />
                                     <span className="truncate">{subItem.name}</span>
@@ -1360,7 +1365,7 @@ export default function Layout() {
                         className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
                       >
                         {isVisuallyExpanded && (
-                          <DragGripHandle title="ARRASTAR PARA REORDENAR MENU" />
+                          <DragGripHandle title="Arrastar para reordenar menu" />
                         )}
                         <Icon className="h-4 w-4 shrink-0" />
                         <span className={!isVisuallyExpanded ? 'hidden' : ''}>{item.name}</span>
@@ -1400,7 +1405,7 @@ export default function Layout() {
                       }}
                       className={`w-full flex items-center ${
                         !isVisuallyExpanded ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                      } text-[11px] font-bold text-[#1B5E86] dark:text-[#6DB8E8] uppercase tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
+                      } text-[11px] font-semibold text-[#1B5E86] dark:text-[#6DB8E8] tracking-wider hover:bg-[#D6E3EE]/60 dark:hover:bg-[#1B2838] rounded-xl transition-colors`}
                     >
                       <div
                         className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2'}`}
@@ -1456,7 +1461,7 @@ export default function Layout() {
                               <div className="flex items-center gap-2 min-w-0 truncate">
                                 <DragGripHandle
                                   className="opacity-0 group-hover/sis:opacity-80"
-                                  title="ARRASTAR PARA REORDENAR"
+                                  title="Arrastar para reordenar"
                                 />
                                 <Icon className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate">{item.name}</span>
