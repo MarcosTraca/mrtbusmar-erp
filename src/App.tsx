@@ -50,6 +50,7 @@ import Grupos from '@/pages/Grupos'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
+import ZerarDados from '@/pages/ZerarDados'
 import CrmLeads from '@/pages/CrmLeads'
 import CrmLeadsForm from '@/pages/CrmLeadsForm'
 import CrmAtividades from '@/pages/CrmAtividades'
@@ -402,6 +403,14 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="permissoes" moduleName="PERMISSÕES DE ACESSO">
                   <Permissoes />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/zerar-dados"
+              element={
+                <RoleRouteGuard moduleKey="zerar_dados" moduleName="ZERAGEM DE DADOS">
+                  <ZerarDados />
                 </RoleRouteGuard>
               }
             />

@@ -58,6 +58,7 @@ import {
   Store,
   FileCheck,
   Clock,
+  Database,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -402,6 +403,13 @@ export default function Layout() {
       icon: ShieldCheck,
       visible: isAdmin,
     },
+    {
+      key: 'zerar_dados',
+      name: 'Zeragem de Dados',
+      path: '/zerar-dados',
+      icon: Database,
+      visible: isAdmin,
+    },
   ].filter((item) => (item.visible !== undefined ? item.visible : isMenuVisible(item.key)))
 
   // Ordem personalizada salva pelo usuário no backend
@@ -580,6 +588,7 @@ export default function Layout() {
     if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
     if (path.startsWith('/sugestoes-ideias')) return 'Sugestões e Ideias — Painel da Administração'
     if (path.startsWith('/permissoes')) return 'Permissões de Acesso'
+    if (path.startsWith('/zerar-dados')) return 'ZONA DE ZERAGEM DE DADOS'
     return 'MRT Busmar'
   }
 

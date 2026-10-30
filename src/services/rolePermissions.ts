@@ -256,6 +256,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     category: 'SISTEMA',
     description: 'MATRIZ DE ACESSO POR CARGO LIBERADA PELO ADMINISTRADOR',
   },
+  {
+    key: 'zerar_dados',
+    name: 'ZERAGEM DE DADOS',
+    path: '/zerar-dados',
+    category: 'SISTEMA',
+    description: 'ÁREA EXCLUSIVA DO ADMINISTRADOR PARA LIMPEZA E ZERAGEM DE DADOS',
+  },
 ]
 
 /**
@@ -298,6 +305,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     alteracoes_sistema: false,
     sugestoes_ideias: true,
     permissoes: false,
+    zerar_dados: false,
   },
   FINANCEIRO: {
     painel: true,
@@ -333,6 +341,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     alteracoes_sistema: false,
     sugestoes_ideias: true,
     permissoes: false,
+    zerar_dados: false,
   },
   ADMINISTRATIVO: {
     painel: true,
@@ -368,6 +377,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     alteracoes_sistema: true,
     sugestoes_ideias: true,
     permissoes: false,
+    zerar_dados: false,
   },
   COMERCIAL: {
     painel: true,
@@ -403,6 +413,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     alteracoes_sistema: false,
     sugestoes_ideias: true,
     permissoes: false,
+    zerar_dados: false,
   },
 }
 

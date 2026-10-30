@@ -246,6 +246,7 @@ export const APP_MENUS = [
   { key: 'bancos', name: 'Cadastro de Bancos (Sistema)', path: '/bancos' },
   { key: 'minha_empresa', name: 'Minha Empresa (Sistema)', path: '/minha-empresa' },
   { key: 'permissoes', name: 'Permissões de Acesso (Sistema)', path: '/permissoes' },
+  { key: 'zerar_dados', name: 'Zeragem de Dados (Sistema)', path: '/zerar-dados' },
 ] as const
 
 /**
