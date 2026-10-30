@@ -112,6 +112,12 @@ export function TransferenciaMateriais() {
   const [freeFormRows, setFreeFormRows] = useState<FreeFormItemRow[]>([])
   const [submittingCreate, setSubmittingCreate] = useState(false)
 
+  // Total de itens válidos na nova solicitação (catálogo + linhas livres com descrição)
+  const validFreeRowsCount = useMemo(() => {
+    return freeFormRows.filter((r) => (r.descricao || '').trim().length > 0).length
+  }, [freeFormRows])
+  const totalValidItemsCount = formItems.length + validFreeRowsCount
+
   // Campos temporários para adicionar item do catálogo à solicitação
   const [selectedCatalogId, setSelectedCatalogId] = useState('')
   const [catalogQty, setCatalogQty] = useState<number>(1)
@@ -323,14 +329,14 @@ export function TransferenciaMateriais() {
   // Submete nova solicitação (itens do catálogo + linhas livres)
   const handleCreateTransfer = async () => {
     // Valida e consolida itens de catálogo + linhas livres preenchidas
-    const validFreeRows = freeFormRows.filter((r) => r.descricao.trim().length > 0)
+    const validFreeRows = freeFormRows.filter((r) => (r.descricao || '').trim().length > 0)
 
-    // Se usuário digitou linha livre mas não preencheu descrição
+    // Se usuário adicionou linhas livres mas deixou alguma em branco sem descrição
     if (freeFormRows.length > 0 && validFreeRows.length < freeFormRows.length) {
       const emptyCount = freeFormRows.length - validFreeRows.length
       toast({
         title: 'LINHA LIVRE EM BRANCO',
-        description: `EXISTE(M) ${emptyCount} LINHA(S) LIVRE(S) SEM A DESCRIÇÃO DO MATERIAL SOLICITADO. PREENCHA OU EXCLUA A LINHA.`,
+        description: `EXISTE(M) ${emptyCount} LINHA(S) LIVRE(S) SEM A DESCRIÇÃO DO MATERIAL SOLICITADO. PREENCHA A DESCRIÇÃO OU REMOVA A LINHA NO ÍCONE DA LIXEIRA.`,
         variant: 'destructive',
       })
       return
@@ -338,20 +344,20 @@ export function TransferenciaMateriais() {
 
     const consolidatedItems = [
       ...formItems.map((it) => ({
-        item: it.itemId || undefined,
-        item_nome: it.itemNome.trim().toUpperCase(),
-        unidade_medida: (it.unidadeMedida || 'UN').trim().toUpperCase(),
-        quantidade: Number(it.quantidade) || 1,
+        item: (it.itemId || '').trim() || undefined,
+        item_nome: (it.itemNome || '').trim().toUpperCase(),
+        unidade_medida: ((it.unidadeMedida || 'UN').trim() || 'UN').toUpperCase(),
+        quantidade: Number(it.quantidade) > 0 ? Number(it.quantidade) : 1,
         observacao: (it.observacao || '').trim().toUpperCase(),
       })),
       ...validFreeRows.map((fr) => ({
         item: undefined,
-        item_nome: fr.descricao.trim().toUpperCase(),
-        unidade_medida: (fr.unidadeMedida || 'UN').trim().toUpperCase(),
+        item_nome: (fr.descricao || '').trim().toUpperCase(),
+        unidade_medida: ((fr.unidadeMedida || 'UN').trim() || 'UN').toUpperCase(),
         quantidade: Number(fr.quantidade) > 0 ? Number(fr.quantidade) : 1,
         observacao: (fr.observacao || '').trim().toUpperCase(),
       })),
-    ]
+    ].filter((it) => it.item_nome.length > 0)
 
     if (consolidatedItems.length === 0) {
       toast({
@@ -374,7 +380,7 @@ export function TransferenciaMateriais() {
 
     setSubmittingCreate(true)
     try {
-      await createMaterialTransfer(
+      const created = await createMaterialTransfer(
         {
           unidade_origem: formOrigem,
           unidade_destino: formDestino,
@@ -390,15 +396,16 @@ export function TransferenciaMateriais() {
 
       toast({
         title: 'SOLICITAÇÃO REGISTRADA COM SUCESSO',
-        description: `TRANSFERÊNCIA CRIADA DA ${formOrigem} PARA A ${formDestino}.`,
+        description: `TRANSFERÊNCIA ${created.numero} CRIADA DA ${formOrigem} PARA A ${formDestino} COM ${created.items?.length || consolidatedItems.length} ITEM(NS).`,
       })
       setIsNewModalOpen(false)
       fetchTransfersList()
     } catch (err: any) {
       console.error('Erro ao criar transferência:', err)
+      const rawMsg = err?.message || 'NÃO FOI POSSÍVEL CRIAR A TRANSFERÊNCIA DE MATERIAIS.'
       toast({
         title: 'FALHA AO SOLICITAR',
-        description: err?.message || 'NÃO FOI POSSÍVEL CRIAR A TRANSFERÊNCIA DE MATERIAIS.',
+        description: String(rawMsg).toUpperCase(),
         variant: 'destructive',
       })
     } finally {
@@ -1275,10 +1282,14 @@ export function TransferenciaMateriais() {
             {/* Resumo Consolidado de Itens a Gravar */}
             <div className="p-3 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] flex items-center justify-between text-xs uppercase font-bold text-[#1B2A38]">
               <span>TOTAL DE ITENS NA SOLICITAÇÃO:</span>
-              <Badge variant="outline" className="font-mono text-xs font-bold uppercase bg-white">
-                {formItems.length + freeFormRows.filter((r) => r.descricao.trim()).length}{' '}
-                ITEM/ITENS (CATÁLOGO: {formItems.length} • LIVRES:{' '}
-                {freeFormRows.filter((r) => r.descricao.trim()).length})
+              <Badge
+                variant="outline"
+                className={`font-mono text-xs font-bold uppercase bg-white ${
+                  totalValidItemsCount > 0 ? 'text-[#2070A0] border-[#2070A0]/30' : 'text-[#5A6D80]'
+                }`}
+              >
+                {totalValidItemsCount} ITEM/ITENS (CATÁLOGO: {formItems.length} • LIVRES:{' '}
+                {validFreeRowsCount})
               </Badge>
             </div>
 
@@ -1309,8 +1320,8 @@ export function TransferenciaMateriais() {
             <Button
               type="button"
               onClick={handleCreateTransfer}
-              disabled={submittingCreate || formItems.length === 0}
-              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-md flex items-center gap-2"
+              disabled={submittingCreate || totalValidItemsCount === 0}
+              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-md flex items-center gap-2 disabled:opacity-50"
             >
               {submittingCreate ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

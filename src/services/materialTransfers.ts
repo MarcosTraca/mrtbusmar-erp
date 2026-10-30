@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { ItemModel } from './items'
 import { createNotification } from './notifications'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
 
 export type MaterialTransferStatus = 'SOLICITADA' | 'ENVIADA' | 'RECEBIDA' | 'CANCELADA'
 
@@ -137,6 +138,7 @@ export async function getNextTransferNumber(): Promise<string> {
     const latest = await pb.collection('material_transfers').getList<MaterialTransferModel>(1, 1, {
       filter: `numero ~ '${prefix}'`,
       sort: '-numero',
+      requestKey: null,
     })
     if (latest.items.length > 0) {
       const match = latest.items[0].numero.match(new RegExp(`^TRF-${currentYear}-(\\d+)$`))
@@ -197,6 +199,7 @@ export async function getMaterialTransfers(
   const transfers = await pb.collection('material_transfers').getFullList<MaterialTransferModel>({
     filter: filterString,
     sort: '-created',
+    requestKey: null,
   })
 
   // Carrega itens de cada transferência
@@ -216,6 +219,7 @@ export async function getMaterialTransfers(
           filter: itemFilter,
           sort: 'created',
           expand: 'item',
+          requestKey: null,
         })
       allItems.push(...items)
     } catch (err) {
@@ -260,13 +264,16 @@ export async function getMaterialTransfers(
  * Busca transferência por ID com todos os itens
  */
 export async function getMaterialTransferById(id: string): Promise<MaterialTransferModel> {
-  const transfer = await pb.collection('material_transfers').getOne<MaterialTransferModel>(id)
+  const transfer = await pb.collection('material_transfers').getOne<MaterialTransferModel>(id, {
+    requestKey: null,
+  })
   const items = await pb
     .collection('material_transfer_items')
     .getFullList<MaterialTransferItemModel>({
       filter: `transfer = '${id}'`,
       sort: 'created',
       expand: 'item',
+      requestKey: null,
     })
   return {
     ...transfer,
@@ -299,31 +306,51 @@ export async function createMaterialTransfer(
     'USUÁRIO'
   const userId = currentUser?.id || pb.authStore.record?.id || undefined
 
-  const transferRecord = await pb.collection('material_transfers').create<MaterialTransferModel>({
-    numero,
-    unidade_origem: input.unidade_origem,
-    unidade_destino: input.unidade_destino,
-    status: 'SOLICITADA',
-    solicitado_por: userId,
-    solicitado_por_nome: userName.toUpperCase().trim(),
-    data_solicitacao: dataSolicitacao,
-    observacao_solicitacao: (input.observacao_solicitacao || '').toUpperCase().trim(),
-  })
+  let transferRecord: MaterialTransferModel
+  try {
+    transferRecord = await pb.collection('material_transfers').create<MaterialTransferModel>(
+      {
+        numero,
+        unidade_origem: input.unidade_origem,
+        unidade_destino: input.unidade_destino,
+        status: 'SOLICITADA',
+        solicitado_por: userId,
+        solicitado_por_nome: userName.toUpperCase().trim(),
+        data_solicitacao: dataSolicitacao,
+        observacao_solicitacao: (input.observacao_solicitacao || '').toUpperCase().trim(),
+      },
+      { requestKey: null },
+    )
+  } catch (err: any) {
+    const detail = getErrorMessage(err)
+    throw new Error(`FALHA AO GRAVAR CABEÇALHO DA TRANSFERÊNCIA: ${detail.toUpperCase()}`)
+  }
 
-  // Cria itens da transferência
+  // Cria itens da transferência (com requestKey: null para não cancelar chamadas paralelas)
   const createdItems: MaterialTransferItemModel[] = []
   for (const it of input.items) {
-    const itemRecord = await pb
-      .collection('material_transfer_items')
-      .create<MaterialTransferItemModel>({
-        transfer: transferRecord.id,
-        item: it.item || undefined,
-        item_nome: it.item_nome.toUpperCase().trim(),
-        unidade_medida: (it.unidade_medida || 'UN').toUpperCase().trim(),
-        quantidade: Number(it.quantidade) || 1,
-        observacao: (it.observacao || '').toUpperCase().trim(),
-      })
-    createdItems.push(itemRecord)
+    try {
+      const itemRecord = await pb
+        .collection('material_transfer_items')
+        .create<MaterialTransferItemModel>(
+          {
+            transfer: transferRecord.id,
+            item: it.item || undefined,
+            item_nome: it.item_nome.toUpperCase().trim(),
+            unidade_medida: (it.unidade_medida || 'UN').toUpperCase().trim(),
+            quantidade: Number(it.quantidade) > 0 ? Number(it.quantidade) : 1,
+            observacao: (it.observacao || '').toUpperCase().trim(),
+          },
+          { requestKey: null },
+        )
+      createdItems.push(itemRecord)
+    } catch (itemErr: any) {
+      console.warn(`Erro ao criar item "${it.item_nome}" da transferência:`, itemErr)
+      const detail = getErrorMessage(itemErr)
+      throw new Error(
+        `FALHA AO GRAVAR O ITEM "${it.item_nome}" NA TRANSFERÊNCIA ${numero}: ${detail.toUpperCase()}`,
+      )
+    }
   }
 
   // Notificação no sino para os colaboradores da unidade de origem/destino
