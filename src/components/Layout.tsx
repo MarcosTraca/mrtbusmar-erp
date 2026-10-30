@@ -21,7 +21,6 @@ import {
   LogOut,
   Menu,
   X,
-  Plus,
   Building2,
   UserCheck,
   FolderTree,
@@ -61,7 +60,6 @@ import {
   Database,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
@@ -591,54 +589,6 @@ export default function Layout() {
     if (path.startsWith('/zerar-dados')) return 'ZONA DE ZERAGEM DE DADOS'
     return 'MRT Busmar'
   }
-
-  // Verifica se a rota atual é de formulário de proposta (/propostas/:id ou /propostas/nova)
-  const isPropostaFormPage =
-    location.pathname === '/propostas/nova' ||
-    location.pathname === '/propostas/novo' ||
-    (location.pathname.startsWith('/propostas/') && location.pathname !== '/propostas')
-
-  // Verifica se a rota atual é de formulário de cliente ou OS em tela cheia (mantém cabeçalhos internos)
-  const isClienteFormPage =
-    location.pathname === '/clientes/novo' ||
-    (location.pathname.startsWith('/clientes/') && location.pathname !== '/clientes') ||
-    isPropostaFormPage ||
-    location.pathname === '/ordens-servico/novo' ||
-    (location.pathname.startsWith('/ordens-servico/') && location.pathname !== '/ordens-servico')
-
-  // Telas onde os atalhos de cabeçalho (+cliente, +novo produto/serviço) não devem aparecer:
-  // - Painel
-  // - Clientes (listagem e formulários já têm seus próprios botões)
-  // - Propostas (já tem botão próprio na tela)
-  // - Ordens de Serviço (já tem botão próprio na tela)
-  // - Financeiro (todo o módulo financeiro)
-  // - Produtos e Serviços (/itens)
-  // - Movimentações (/movimentacoes)
-  // - Webchat MRT
-  const isClientesListPage = location.pathname === '/clientes'
-  const isPropostasListPage = location.pathname === '/propostas'
-  const isOrdensListPage = location.pathname === '/ordens-servico'
-  const isPainelPage = location.pathname === '/' || location.pathname.startsWith('/painel')
-  const isFinanceiroPage = location.pathname.startsWith('/financeiro')
-  const isItensPage = location.pathname.startsWith('/itens')
-  const isEtiquetasPage = location.pathname.startsWith('/etiquetas')
-  const isMovimentacoesPage = location.pathname.startsWith('/movimentacoes')
-  const isWebdeskPage = location.pathname.startsWith('/webdesk')
-  const isColaboradoresPage =
-    location.pathname.startsWith('/colaboradores') || location.pathname.startsWith('/vendedores')
-
-  const hideGlobalHeaderActions =
-    isClienteFormPage ||
-    isClientesListPage ||
-    isPropostasListPage ||
-    isOrdensListPage ||
-    isPainelPage ||
-    isFinanceiroPage ||
-    isItensPage ||
-    isEtiquetasPage ||
-    isMovimentacoesPage ||
-    isWebdeskPage ||
-    isColaboradoresPage
 
   const { layoutStyle } = useTheme()
   const isTopNav = layoutStyle === 'top-navigation'
@@ -1546,26 +1496,19 @@ export default function Layout() {
                 ) : null}
 
                 {/* Título exibido no cabeçalho superior (alinhado ao menu hambúrguer, ideia e sino). */}
-                {/* Para a tela de PropostaForm, o título 'Cadastro de proposta' é exibido no cabeçalho conforme solicitado pelo usuário. */}
-                {((!isClienteFormPage &&
-                  !isClientesListPage &&
-                  !isPropostasListPage &&
-                  !isOrdensListPage) ||
-                  isPropostaFormPage) && (
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
-                    <h2 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#1B2A38] dark:text-[#E1EAF2] truncate max-w-[200px] sm:max-w-[340px] md:max-w-none">
-                      {getPageTitle()}
-                    </h2>
-                    {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
-                    <div
-                      id="mrt-header-extra"
-                      className="flex items-center gap-2 empty:hidden flex-wrap"
-                    />
-                  </div>
-                )}
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
+                  <h2 className="font-serif italic font-bold text-base sm:text-lg md:text-xl text-[#1B2A38] dark:text-[#E1EAF2] truncate max-w-[200px] sm:max-w-[340px] md:max-w-none">
+                    {getPageTitle()}
+                  </h2>
+                  {/* Container para badges dinâmicos injetados pela página (ex.: crachá PS nº X/26 da proposta) */}
+                  <div
+                    id="mrt-header-extra"
+                    className="flex items-center gap-2 empty:hidden flex-wrap"
+                  />
+                </div>
               </div>
 
-              {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Atalhos Rápidos */}
+              {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Avatar do Usuário */}
               <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                 {/* Botão de personalização rápido visível no topo caso esteja em Top Navigation */}
                 {isTopNav && (
@@ -1593,15 +1536,6 @@ export default function Layout() {
                   <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
                   <span className="sr-only">Sugestões e Ideias</span>
                 </button>
-                {/* Botão de Atalho para o Terminal de PONTO DA PRODUÇÃO */}
-                <Link
-                  to="/ponto"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2070A0] text-white hover:bg-[#1B5E86] transition-all font-bold text-xs uppercase shadow-xs shrink-0 cursor-pointer"
-                  title="ABRIR TERMINAL DE PONTO DA PRODUÇÃO (MODO QUIOSQUE / PIN)"
-                >
-                  <Clock className="h-4 w-4" />
-                  <span>PONTO</span>
-                </Link>
                 {/* Sino de Notificações */}
                 <NotificationBell />
                 {/* Avatar / Crachá de Perfil do Usuário "M" realocado para o topo direito, ao lado do sino */}
@@ -1665,34 +1599,6 @@ export default function Layout() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                {!hideGlobalHeaderActions && (
-                  <>
-                    {(isAdmin || userPermissions?.modules['clientes']?.can_add !== false) && (
-                      <Link to="/clientes/novo">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-9 px-3 rounded-xl bg-white dark:bg-[#141E2B] border-[#2070A0]/50 dark:border-[#2070A0]/60 text-[#1B5E86] dark:text-[#6DB8E8] hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Novo</span> Cliente
-                        </Button>
-                      </Link>
-                    )}
-
-                    {(isAdmin || userPermissions?.modules['itens']?.can_add !== false) && (
-                      <Link to="/itens/novo">
-                        <Button
-                          size="sm"
-                          className="h-9 px-3 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(32,112,160,0.25)]"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Novo</span> Produto/Serviço
-                        </Button>
-                      </Link>
-                    )}
-                  </>
-                )}
               </div>
             </div>
 

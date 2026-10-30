@@ -473,21 +473,23 @@ export function Bancos() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto animate-fade-in pb-12">
-      {/* Cabeçalho */}
-      <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Cabeçalho / Banner Superior */}
+      <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 sm:p-8 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] border border-[#8FB887]/40">
-              Módulo Financeiro & Contas
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5EFF6] dark:bg-[#1B2838] text-[#1B5E86] dark:text-[#6DB8E8] border border-[#2070A0]/30 uppercase">
+              MÓDULO FINANCEIRO & CONTAS
             </span>
-            <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">MRT Busmar RJ</span>
+            <span className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+              MRT BUSMAR RJ
+            </span>
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] dark:text-white mt-1">
-            Cadastro de Bancos
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-white mt-1 uppercase">
+            CADASTRO DE BANCOS
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] dark:text-[#9AAB96] mt-1 max-w-2xl">
-            Gerencie as contas bancárias oficiais, agências, contas correntes e chaves Pix da
-            empresa para recebimentos, emissão de boletos e dados de faturamento.
+          <p className="text-xs sm:text-sm text-[#5A6D80] dark:text-[#8EABC0] mt-1 max-w-2xl uppercase">
+            GERENCIE AS CONTAS BANCÁRIAS OFICIAIS, AGÊNCIAS, CONTAS CORRENTES E CHAVES PIX DA
+            EMPRESA PARA RECEBIMENTOS, EMISSÃO DE BOLETOS E DADOS DE FATURAMENTO.
           </p>
         </div>
 
@@ -496,44 +498,46 @@ export function Bancos() {
             <Button
               type="button"
               onClick={openCreateModal}
-              className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm uppercase"
             >
-              <Plus className="h-4 w-4" /> Novo Banco
+              <Plus className="h-4 w-4" /> NOVO BANCO
             </Button>
           )}
         </div>
       </div>
 
       {/* Barra de Busca e Filtros */}
-      <div className="bg-white dark:bg-[#1C211A] rounded-2xl p-4 border border-[#DCE8D6] dark:border-[#2C3629] flex items-center gap-3">
+      <div className="bg-white dark:bg-[#141E2B] rounded-2xl p-4 border border-[#D6E3EE] dark:border-[#203144] flex items-center gap-3">
         <div className="relative flex-1">
-          <Search className="h-4 w-4 text-[#8FB887] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[#2070A0] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <Input
             type="text"
-            placeholder="Buscar por nome do banco, número, agência, conta ou chave Pix..."
+            placeholder="BUSCAR POR NOME DO BANCO, NÚMERO, AGÊNCIA, CONTA OU CHAVE PIX..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-10 pl-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs bg-[#F8FAF7] dark:bg-[#161B14]"
+            className="h-10 pl-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] text-xs bg-[#F2F7FA] dark:bg-[#111A24] uppercase"
           />
         </div>
-        <span className="text-xs text-[#6E7A68] dark:text-[#9AAB96] whitespace-nowrap hidden sm:inline">
-          {banks.length} {banks.length === 1 ? 'banco cadastrado' : 'bancos cadastrados'}
+        <span className="text-xs text-[#5A6D80] dark:text-[#8EABC0] whitespace-nowrap hidden sm:inline uppercase">
+          {banks.length} {banks.length === 1 ? 'BANCO CADASTRADO' : 'BANCOS CADASTRADOS'}
         </span>
       </div>
 
       {/* Grid de Bancos */}
       {loading ? (
         <div className="py-24 text-center">
-          <Loader2 className="h-8 w-8 animate-spin rounded-full text-[#5B8C51] mx-auto mb-2" />
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">Carregando bancos...</p>
+          <Loader2 className="h-8 w-8 animate-spin rounded-full text-[#2070A0] mx-auto mb-2" />
+          <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+            CARREGANDO BANCOS...
+          </p>
         </div>
       ) : banks.length === 0 ? (
-        <div className="bg-white dark:bg-[#1C211A] rounded-3xl p-12 text-center border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
-          <Landmark className="h-12 w-12 text-[#A0ACA0] mx-auto stroke-[1.5]" />
-          <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white">
-            Nenhum banco encontrado
+        <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-12 text-center border border-[#D6E3EE] dark:border-[#203144] space-y-3">
+          <Landmark className="h-12 w-12 text-[#8EABC0] mx-auto stroke-[1.5]" />
+          <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-white uppercase">
+            NENHUM BANCO ENCONTRADO
           </h3>
-          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] max-w-md mx-auto">
+          <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] max-w-md mx-auto uppercase">
             {search
               ? 'Nenhum registro coincide com sua pesquisa. Tente outros termos.'
               : 'Nenhuma conta bancária foi cadastrada ainda. Clique no botão acima para adicionar a primeira conta da empresa.'}
@@ -542,9 +546,9 @@ export function Bancos() {
             <Button
               type="button"
               onClick={openCreateModal}
-              className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold"
+              className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-semibold uppercase"
             >
-              <Plus className="h-4 w-4 mr-1.5" /> Cadastrar Primeiro Banco
+              <Plus className="h-4 w-4 mr-1.5" /> CADASTRAR PRIMEIRO BANCO
             </Button>
           )}
         </div>
@@ -556,17 +560,17 @@ export function Bancos() {
             return (
               <div
                 key={bank.id}
-                className={`bg-white dark:bg-[#1C211A] rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 relative ${
+                className={`bg-white dark:bg-[#141E2B] rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 relative ${
                   isThisDefault
-                    ? 'border-[#5B8C51] dark:border-[#7AA670] shadow-[0_6px_24px_rgba(91,140,81,0.18)] ring-1 ring-[#5B8C51]/20'
-                    : 'border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.05)] hover:shadow-md'
+                    ? 'border-[#2070A0] dark:border-[#6DB8E8] shadow-[0_6px_24px_rgba(32,112,160,0.18)] ring-2 ring-[#2070A0]/30'
+                    : 'border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.05)] hover:shadow-md'
                 }`}
               >
                 <div className="space-y-4">
-                  {/* Topo do Card com Logo, Destaque Padrão e Ações */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="h-14 w-14 rounded-2xl bg-[#F8FAF7] dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#354332] flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-2xs">
+                  {/* Banner interno do Card com Logo, Dados e Barra de Ações Bem Posicionada */}
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-[#D6E3EE]/70 dark:border-[#203144]">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="h-14 w-14 rounded-2xl bg-[#F2F7FA] dark:bg-[#1B2838] border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-2xs">
                         {logoUrl ? (
                           <img
                             src={logoUrl}
@@ -574,29 +578,30 @@ export function Bancos() {
                             className="max-h-full max-w-full object-contain"
                           />
                         ) : (
-                          <Landmark className="h-6 w-6 text-[#5B8C51]" />
+                          <Landmark className="h-6 w-6 text-[#2070A0]" />
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="font-serif italic font-bold text-lg text-[#22301E] dark:text-white leading-tight">
+                          <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-white leading-tight uppercase truncate">
                             {bank.name}
                           </h3>
                         </div>
                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                          <span className="text-[11px] font-mono font-semibold text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded inline-block">
+                          <span className="text-[11px] font-mono font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#1B2838] px-2 py-0.5 rounded inline-block uppercase">
                             Nº {bank.bank_number || '000'}
                           </span>
                           {isThisDefault && (
-                            <Badge className="bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-                              <Star className="h-2.5 w-2.5 fill-current" /> Padrão
+                            <Badge className="bg-[#2070A0] hover:bg-[#1B5E86] text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs uppercase">
+                              <Star className="h-2.5 w-2.5 fill-current" /> PADRÃO
                             </Badge>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    {/* Barra de Ações dentro do banner do card: Favoritar, Editar e Excluir */}
+                    <div className="flex items-center gap-1.5 self-end sm:self-start shrink-0 bg-[#F2F7FA] dark:bg-[#1B2838] p-1 rounded-xl border border-[#D6E3EE] dark:border-[#203144]">
                       {(canUpdate || isAdmin) && (
                         <>
                           <Button
@@ -605,34 +610,46 @@ export function Bancos() {
                             size="sm"
                             disabled={settingDefaultId === bank.id}
                             onClick={() => handleSetDefaultFromCard(bank)}
-                            className={`h-8 w-8 p-0 rounded-lg transition-colors ${
+                            className={`h-8 px-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 uppercase ${
                               isThisDefault
-                                ? 'text-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D]'
-                                : 'text-[#6E7A68] hover:text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]'
+                                ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 shadow-2xs'
+                                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-white dark:hover:bg-[#141E2B]'
                             }`}
                             title={
-                              isThisDefault ? 'Banco padrão da empresa' : 'Marcar como banco padrão'
+                              isThisDefault
+                                ? 'CONTA BANCÁRIA PADRÃO (FAVORITA)'
+                                : 'DEFINIR COMO BANCO PADRÃO (FAVORITAR)'
+                            }
+                            aria-label={
+                              isThisDefault
+                                ? 'CONTA BANCÁRIA PADRÃO (FAVORITA)'
+                                : 'DEFINIR COMO BANCO PADRÃO (FAVORITAR)'
                             }
                           >
                             {settingDefaultId === bank.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#5B8C51]" />
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
                             ) : (
                               <Star
                                 className={`h-3.5 w-3.5 ${
-                                  isThisDefault ? 'fill-[#5B8C51] text-[#5B8C51]' : 'text-current'
+                                  isThisDefault ? 'fill-amber-500 text-amber-500' : 'text-current'
                                 }`}
                               />
                             )}
+                            <span className="text-[10px]">
+                              {isThisDefault ? 'FAVORITO' : 'FAVORITAR'}
+                            </span>
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditModal(bank)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
-                            title="Editar banco"
+                            className="h-8 px-2 rounded-lg text-xs font-bold text-[#1B5E86] dark:text-[#6DB8E8] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center gap-1 uppercase"
+                            title="EDITAR CADASTRO DO BANCO"
+                            aria-label="EDITAR CADASTRO DO BANCO"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
+                            <span className="text-[10px]">EDITAR</span>
                           </Button>
                         </>
                       )}
@@ -642,26 +659,32 @@ export function Bancos() {
                           variant="ghost"
                           size="sm"
                           onClick={() => confirmDelete(bank)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C]"
-                          title="Excluir banco"
+                          className="h-8 px-2 rounded-lg text-xs font-bold text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D] transition-colors flex items-center gap-1 uppercase"
+                          title="EXCLUIR BANCO"
+                          aria-label="EXCLUIR BANCO"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
+                          <span className="text-[10px]">EXCLUIR</span>
                         </Button>
                       )}
                     </div>
                   </div>
 
                   {/* Informações Bancárias */}
-                  <div className="p-3.5 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6]/80 dark:border-[#2C3629] space-y-2 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE]/80 dark:border-[#203144] space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#6E7A68] dark:text-[#9AAB96]">Agência:</span>
-                      <strong className="text-[#22301E] dark:text-white font-mono">
+                      <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase font-semibold">
+                        AGÊNCIA:
+                      </span>
+                      <strong className="text-[#1B2A38] dark:text-white font-mono">
                         {bank.agency || '0000'}
                       </strong>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#6E7A68] dark:text-[#9AAB96]">Conta Bancária:</span>
-                      <strong className="text-[#22301E] dark:text-white font-mono">
+                      <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase font-semibold">
+                        CONTA BANCÁRIA:
+                      </span>
+                      <strong className="text-[#1B2A38] dark:text-white font-mono">
                         {bank.account || '00000-0'}
                       </strong>
                     </div>
@@ -669,14 +692,16 @@ export function Bancos() {
 
                   {/* Chave Pix */}
                   {bank.pix_key && (
-                    <div className="p-3 rounded-2xl bg-[#EDF4E9]/60 dark:bg-[#1E261B] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                    <div className="p-3 rounded-2xl bg-[#E5EFF6]/60 dark:bg-[#1B2838]/60 border border-[#D6E3EE] dark:border-[#203144] space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider flex items-center gap-1">
-                          <QrCode className="h-3 w-3" /> Chave Pix ({bank.pix_key_type || 'CNPJ'})
+                        <span className="text-[10px] font-bold text-[#1B5E86] dark:text-[#6DB8E8] uppercase tracking-wider flex items-center gap-1">
+                          <QrCode className="h-3 w-3" /> CHAVE PIX ({bank.pix_key_type || 'CNPJ'})
                         </span>
                       </div>
-                      <p className="text-xs font-mono font-bold text-[#22301E] dark:text-white break-all select-all">
-                        <span className={bank.pix_key_type === 'E-mail' ? 'normal-case' : ''}>
+                      <p className="text-xs font-mono font-bold text-[#1B2A38] dark:text-white break-all select-all">
+                        <span
+                          className={bank.pix_key_type === 'E-mail' ? 'normal-case' : 'uppercase'}
+                        >
                           {bank.pix_key}
                         </span>
                       </p>
@@ -684,14 +709,14 @@ export function Bancos() {
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-[#EDF4E9] dark:border-[#2C3629] text-[10px] text-[#8FB887] flex items-center justify-between">
+                <div className="pt-2 border-t border-[#D6E3EE] dark:border-[#203144] text-[10px] text-[#5A6D80] dark:text-[#8EABC0] flex items-center justify-between uppercase">
                   <span className="flex items-center gap-1 font-medium">
                     {isThisDefault ? (
-                      <span className="text-[#3F6B37] dark:text-[#8FC982] font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Conta principal da empresa
+                      <span className="text-[#1B5E86] dark:text-[#6DB8E8] font-semibold flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> CONTA PRINCIPAL DA EMPRESA
                       </span>
                     ) : (
-                      'MRT Busmar Faturamento'
+                      'MRT BUSMAR FATURAMENTO'
                     )}
                   </span>
                   <span className="font-mono">{bank.created ? bank.created.slice(0, 10) : ''}</span>
@@ -704,23 +729,23 @@ export function Bancos() {
 
       {/* MODAL CRIAR / EDITAR BANCO */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C211A]">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border-[#D6E3EE] dark:border-[#203144] dark:bg-[#141E2B]">
           <form onSubmit={handleSave} className="space-y-4">
             <DialogHeader>
-              <DialogTitle className="font-serif italic font-bold text-xl text-[#22301E] dark:text-white flex items-center gap-2">
-                <Landmark className="h-5 w-5 text-[#5B8C51]" />
-                {editingBank ? 'Editar Cadastro de Banco' : 'Novo Cadastro de Banco'}
+              <DialogTitle className="font-serif italic font-bold text-xl text-[#1B2A38] dark:text-white flex items-center gap-2 uppercase">
+                <Landmark className="h-5 w-5 text-[#2070A0]" />
+                {editingBank ? 'EDITAR CADASTRO DE BANCO' : 'NOVO CADASTRO DE BANCO'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-                Informe o logotipo da instituição, agência, conta e chave Pix da empresa.
+              <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                INFORME O LOGOTIPO DA INSTITUIÇÃO, AGÊNCIA, CONTA E CHAVE PIX DA EMPRESA.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 text-xs">
               {/* UPLOAD DO LOGOTIPO COM ARRASTAR E SOLTAR (Mesmo padrão de Minha Empresa) */}
               <div className="space-y-1.5">
-                <Label className="font-semibold text-[#22301E] dark:text-[#E2ECE0]">
-                  Logotipo do Banco (Arrastar e Soltar ou Procurar)
+                <Label className="font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                  LOGOTIPO DO BANCO (ARRASTAR E SOLTAR OU PROCURAR)
                 </Label>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                   <div
@@ -730,8 +755,8 @@ export function Bancos() {
                     onClick={() => fileInputRef.current?.click()}
                     className={`sm:col-span-8 border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer transition-colors ${
                       isDragging
-                        ? 'border-[#5B8C51] bg-[#EDF4E9] dark:bg-[#20291D]'
-                        : 'border-[#C8DBC0] dark:border-[#354332] bg-[#F8FAF7] dark:bg-[#161B14] hover:bg-[#F2F7F0] dark:hover:bg-[#1E251B]'
+                        ? 'border-[#2070A0] bg-[#E5EFF6] dark:bg-[#1B2838]'
+                        : 'border-[#D6E3EE] dark:border-[#203144] bg-[#F2F7FA] dark:bg-[#111A24] hover:bg-[#E5EFF6]/50 dark:hover:bg-[#1B2838]'
                     }`}
                   >
                     <input
@@ -746,29 +771,29 @@ export function Bancos() {
                       }}
                     />
                     <div className="flex flex-col items-center justify-center space-y-1.5">
-                      <div className="h-9 w-9 rounded-xl bg-white dark:bg-[#242D21] border border-[#DCE8D6] dark:border-[#354332] flex items-center justify-center text-[#5B8C51] shadow-2xs">
+                      <div className="h-9 w-9 rounded-xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-center text-[#2070A0] shadow-2xs">
                         <Upload className="h-4 w-4" />
                       </div>
-                      <p className="font-semibold text-xs text-[#22301E] dark:text-[#E2ECE0]">
-                        Arraste a logo aqui, ou{' '}
-                        <span className="text-[#3F6B37] dark:text-[#8FC982] underline">
-                          clique para procurar
+                      <p className="font-semibold text-xs text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        ARRASTE A LOGO AQUI, OU{' '}
+                        <span className="text-[#1B5E86] dark:text-[#6DB8E8] underline">
+                          CLIQUE PARA PROCURAR
                         </span>
                       </p>
-                      <p className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                        Formatos: PNG, JPG, WEBP ou SVG (máx. 5MB)
+                      <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                        FORMATOS: PNG, JPG, WEBP OU SVG (MÁX. 5MB)
                       </p>
                     </div>
                   </div>
 
                   {/* Pré-visualização da Logo */}
-                  <div className="sm:col-span-4 flex flex-col items-center justify-center p-3 bg-[#F8FAF7] dark:bg-[#161B14] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] min-h-[110px]">
-                    <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider mb-1">
-                      Pré-visualização
+                  <div className="sm:col-span-4 flex flex-col items-center justify-center p-3 bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144] min-h-[110px]">
+                    <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase tracking-wider mb-1">
+                      PRÉ-VISUALIZAÇÃO
                     </span>
                     {logoPreview ? (
                       <div className="flex flex-col items-center">
-                        <div className="h-14 w-28 flex items-center justify-center p-1.5 bg-white dark:bg-[#242D21] rounded-xl border border-[#DCE8D6] dark:border-[#354332] shadow-2xs overflow-hidden">
+                        <div className="h-14 w-28 flex items-center justify-center p-1.5 bg-white dark:bg-[#141E2B] rounded-xl border border-[#D6E3EE] dark:border-[#203144] shadow-2xs overflow-hidden">
                           <img
                             src={logoPreview}
                             alt="Logo banco"
@@ -780,15 +805,15 @@ export function Bancos() {
                           variant="ghost"
                           size="sm"
                           onClick={handleRemoveLogo}
-                          className="h-6 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#341F1C] rounded-lg mt-1"
+                          className="h-6 px-2 text-[10px] text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D] rounded-lg mt-1 uppercase"
                         >
-                          <Trash2 className="h-3 w-3 mr-1" /> Remover
+                          <Trash2 className="h-3 w-3 mr-1" /> REMOVER
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center text-[#A0ACA0]">
+                      <div className="flex flex-col items-center text-[#8EABC0]">
                         <ImageIcon className="h-7 w-7 stroke-[1.5] mb-0.5" />
-                        <span className="text-[10px]">Sem logo</span>
+                        <span className="text-[10px] uppercase">SEM LOGO</span>
                       </div>
                     )}
                   </div>
@@ -799,11 +824,11 @@ export function Bancos() {
               <div className="space-y-1.5 relative" ref={autocompleteRef}>
                 <Label
                   htmlFor="bank_name"
-                  className="font-semibold text-[#22301E] dark:text-white flex items-center justify-between"
+                  className="font-semibold text-[#1B2A38] dark:text-white flex items-center justify-between uppercase"
                 >
-                  <span>Nome do Banco *</span>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] font-normal">
-                    Sugestões automáticas por nome ou código
+                  <span>NOME DO BANCO *</span>
+                  <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] font-normal uppercase">
+                    SUGESTÕES AUTOMÁTICAS POR NOME OU CÓDIGO
                   </span>
                 </Label>
                 <div className="relative">
@@ -811,7 +836,7 @@ export function Bancos() {
                     id="bank_name"
                     type="text"
                     autoComplete="off"
-                    placeholder="Ex: Banco Itaú, Bradesco, Banco do Brasil, Santander, Nubank, Caixa..."
+                    placeholder="EX: BANCO ITAÚ, BRADESCO, BANCO DO BRASIL, SANTANDER, NUBANK, CAIXA..."
                     value={name}
                     onChange={(e) => handleNameChange(e.target.value)}
                     onFocus={() => {
@@ -821,7 +846,7 @@ export function Bancos() {
                         setShowSuggestions(found.length > 0)
                       }
                     }}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-medium"
+                    className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] font-medium uppercase"
                     required
                   />
                   {name && (
@@ -832,7 +857,7 @@ export function Bancos() {
                         setSuggestions([])
                         setShowSuggestions(false)
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A0ACA0] hover:text-[#5B8C51] p-1"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8EABC0] hover:text-[#2070A0] p-1"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -841,28 +866,28 @@ export function Bancos() {
 
                 {/* Dropdown de sugestões do Autocomplete */}
                 {showSuggestions && suggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#1E251B] border border-[#DCE8D6] dark:border-[#2C3629] rounded-2xl shadow-xl max-h-56 overflow-y-auto divide-y divide-[#EDF4E9] dark:divide-[#2C3629]">
-                    <div className="p-2 text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase tracking-wider bg-[#F8FAF7] dark:bg-[#161B14]">
-                      Bancos Brasileiros (Preenche o Nº Banco automaticamente)
+                  <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] rounded-2xl shadow-xl max-h-56 overflow-y-auto divide-y divide-[#D6E3EE] dark:divide-[#203144]">
+                    <div className="p-2 text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase tracking-wider bg-[#F2F7FA] dark:bg-[#111A24]">
+                      BANCOS BRASILEIROS (PREENCHE O Nº BANCO AUTOMATICAMENTE)
                     </div>
                     {suggestions.map((item) => (
                       <button
                         key={item.code + item.name}
                         type="button"
                         onClick={() => handleSelectBankSuggestion(item)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#EDF4E9] dark:hover:bg-[#242D21] transition-colors flex items-center justify-between gap-3 text-xs"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#E5EFF6] dark:hover:bg-[#1B2838] transition-colors flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="flex flex-col">
-                          <span className="font-semibold text-[#22301E] dark:text-[#E2ECE0]">
+                          <span className="font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
                             {item.shortName || item.name}
                           </span>
                           {item.shortName && item.name !== item.shortName && (
-                            <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96] truncate max-w-sm">
+                            <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] truncate max-w-sm uppercase">
                               {item.name}
                             </span>
                           )}
                         </div>
-                        <span className="font-mono font-bold text-[#3F6B37] dark:text-[#8FC982] bg-[#EDF4E9] dark:bg-[#20291D] px-2 py-0.5 rounded text-[11px] shrink-0 border border-[#8FB887]/30">
+                        <span className="font-mono font-bold text-[#1B5E86] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#1B2838] px-2 py-0.5 rounded text-[11px] shrink-0 border border-[#2070A0]/30">
                           {item.code}
                         </span>
                       </button>
@@ -877,11 +902,13 @@ export function Bancos() {
                   <div className="flex items-center justify-between">
                     <Label
                       htmlFor="bank_number"
-                      className="font-semibold text-[#22301E] dark:text-white"
+                      className="font-semibold text-[#1B2A38] dark:text-white uppercase"
                     >
-                      Nº Banco (FEBRABAN)
+                      Nº BANCO (FEBRABAN)
                     </Label>
-                    <span className="text-[10px] text-[#5B8C51] font-mono">auto / livre</span>
+                    <span className="text-[10px] text-[#2070A0] font-mono uppercase">
+                      AUTO / LIVRE
+                    </span>
                   </div>
                   <Input
                     id="bank_number"
@@ -889,13 +916,16 @@ export function Bancos() {
                     placeholder="000"
                     value={bankNumber}
                     onChange={(e) => setBankNumber(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-mono"
+                    className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="agency" className="font-semibold text-[#22301E] dark:text-white">
-                    Nº Agência
+                  <Label
+                    htmlFor="agency"
+                    className="font-semibold text-[#1B2A38] dark:text-white uppercase"
+                  >
+                    Nº AGÊNCIA
                   </Label>
                   <Input
                     id="agency"
@@ -903,13 +933,16 @@ export function Bancos() {
                     placeholder="0000"
                     value={agency}
                     onChange={(e) => setAgency(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-mono"
+                    className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] font-mono uppercase"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="account" className="font-semibold text-[#22301E] dark:text-white">
-                    Nº Conta Bancária
+                  <Label
+                    htmlFor="account"
+                    className="font-semibold text-[#1B2A38] dark:text-white uppercase"
+                  >
+                    Nº CONTA BANCÁRIA
                   </Label>
                   <Input
                     id="account"
@@ -917,38 +950,38 @@ export function Bancos() {
                     placeholder="00000-0"
                     value={account}
                     onChange={(e) => setAccount(e.target.value)}
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] font-mono"
+                    className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] font-mono uppercase"
                   />
                 </div>
               </div>
 
               {/* BLOCO PIX: TIPO E CHAVE COM VALIDAÇÃO INLINE */}
-              <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] space-y-3">
+              <div className="p-4 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-[#3F6B37] dark:text-[#8FC982] uppercase tracking-wider flex items-center gap-1.5">
-                    <QrCode className="h-3.5 w-3.5" /> Informações de Recebimento Pix
+                  <span className="text-[11px] font-bold text-[#1B5E86] dark:text-[#6DB8E8] uppercase tracking-wider flex items-center gap-1.5">
+                    <QrCode className="h-3.5 w-3.5" /> INFORMAÇÕES DE RECEBIMENTO PIX
                   </span>
-                  <span className="text-[10px] text-[#6E7A68] dark:text-[#9AAB96]">
-                    Validação algorítmica ativa
+                  <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    VALIDAÇÃO ALGORÍTMICA ATIVA
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-5 space-y-1.5">
-                    <Label className="font-semibold text-[#22301E] dark:text-white">
-                      Tipo de Chave Pix
+                    <Label className="font-semibold text-[#1B2A38] dark:text-white uppercase">
+                      TIPO DE CHAVE PIX
                     </Label>
                     <Select
                       value={pixKeyType}
                       onValueChange={(val: PixKeyType) => handlePixKeyTypeChange(val)}
                     >
-                      <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#20271E] text-xs">
+                      <SelectTrigger className="h-10 rounded-xl border-[#D6E3EE] dark:border-[#203144] bg-white dark:bg-[#111A24] text-xs uppercase">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                      <SelectContent className="rounded-xl border-[#D6E3EE] dark:border-[#203144]">
                         {PIX_KEY_TYPES.map((t) => (
-                          <SelectItem key={t} value={t} className="text-xs">
-                            {t}
+                          <SelectItem key={t} value={t} className="text-xs uppercase">
+                            {t.toUpperCase()}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -958,12 +991,12 @@ export function Bancos() {
                   <div className="sm:col-span-7 space-y-1.5">
                     <Label
                       htmlFor="pix_key"
-                      className="font-semibold text-[#22301E] dark:text-white flex items-center justify-between"
+                      className="font-semibold text-[#1B2A38] dark:text-white flex items-center justify-between uppercase"
                     >
-                      <span>Chave Pix</span>
+                      <span>CHAVE PIX</span>
                       {pixKey.trim() && !pixError && (
-                        <span className="text-[10px] text-[#5B8C51] font-medium flex items-center gap-0.5">
-                          <CheckCircle2 className="h-3 w-3" /> Válida
+                        <span className="text-[10px] text-[#2070A0] font-medium flex items-center gap-0.5 uppercase">
+                          <CheckCircle2 className="h-3 w-3" /> VÁLIDA
                         </span>
                       )}
                     </Label>
@@ -974,10 +1007,10 @@ export function Bancos() {
                       value={pixKey}
                       onChange={(e) => handlePixKeyChange(e.target.value)}
                       onBlur={() => setPixTouched(true)}
-                      className={`h-10 rounded-xl bg-white dark:bg-[#20271E] font-mono text-xs transition-colors ${pixKeyType === 'E-mail' ? 'normal-case' : ''} ${
+                      className={`h-10 rounded-xl bg-white dark:bg-[#111A24] font-mono text-xs transition-colors ${pixKeyType === 'E-mail' ? 'normal-case' : 'uppercase'} ${
                         pixTouched && pixError
                           ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]'
-                          : 'border-[#DCE8D6] dark:border-[#2C3629]'
+                          : 'border-[#D6E3EE] dark:border-[#203144]'
                       }`}
                     />
                   </div>
@@ -985,7 +1018,7 @@ export function Bancos() {
 
                 {/* Mensagem de erro inline da validação Pix */}
                 {pixTouched && pixError && (
-                  <div className="p-2.5 rounded-xl bg-[#FDF0EE] dark:bg-[#341F1C] border border-[#F5C2BC] dark:border-[#522923] flex items-start gap-2 text-xs text-[#C76A5A]">
+                  <div className="p-2.5 rounded-xl bg-[#FDF0EE] dark:bg-[#2F1F1D] border border-[#F5C2BC] dark:border-[#522923] flex items-start gap-2 text-xs text-[#C76A5A] uppercase">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{pixError}</span>
                   </div>
@@ -993,55 +1026,57 @@ export function Bancos() {
               </div>
 
               {/* OPÇÃO DE MARCAR COMO BANCO PADRÃO */}
-              <div className="p-3.5 rounded-2xl bg-[#EDF4E9]/50 dark:bg-[#20291D]/60 border border-[#DCE8D6] dark:border-[#2C3629] flex items-center justify-between gap-3">
+              <div className="p-3.5 rounded-2xl bg-[#E5EFF6]/50 dark:bg-[#1B2838]/60 border border-[#D6E3EE] dark:border-[#203144] flex items-center justify-between gap-3">
                 <div className="flex items-center space-x-3">
                   <Checkbox
                     id="is_default"
                     checked={isDefault}
                     onCheckedChange={(checked) => setIsDefault(Boolean(checked))}
-                    className="border-[#8FB887] data-[state=checked]:bg-[#5B8C51] data-[state=checked]:border-[#5B8C51]"
+                    className="border-[#2070A0]/60 data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0]"
                   />
                   <div className="space-y-0.5">
                     <Label
                       htmlFor="is_default"
-                      className="font-bold text-xs text-[#22301E] dark:text-white cursor-pointer flex items-center gap-1.5"
+                      className="font-bold text-xs text-[#1B2A38] dark:text-white cursor-pointer flex items-center gap-1.5 uppercase"
                     >
-                      <Star className="h-3.5 w-3.5 text-[#5B8C51] fill-[#5B8C51]" />
-                      Definir como Banco Padrão da Empresa
+                      <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                      DEFINIR COMO BANCO PADRÃO DA EMPRESA
                     </Label>
-                    <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
-                      Apenas um banco pode ser padrão. Ao marcar este, o banco padrão anterior perde
-                      o destaque automaticamente.
+                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                      APENAS UM BANCO PODE SER PADRÃO. AO MARCAR ESTE, O ANTERIOR PERDE O DESTAQUE
+                      AUTOMATICAMENTE.
                     </p>
                   </div>
                 </div>
                 {isDefault && (
-                  <Badge className="bg-[#5B8C51] text-white text-[10px] shrink-0">Padrão</Badge>
+                  <Badge className="bg-[#2070A0] text-white text-[10px] shrink-0 uppercase">
+                    PADRÃO
+                  </Badge>
                 )}
               </div>
             </div>
 
-            <DialogFooter className="pt-3 border-t border-[#EDF4E9] dark:border-[#2C3629] gap-2">
+            <DialogFooter className="pt-3 border-t border-[#D6E3EE] dark:border-[#203144] gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setModalOpen(false)}
-                className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
+                className="h-9 rounded-xl border-[#D6E3EE] dark:border-[#203144] uppercase"
               >
-                Cancelar
+                CANCELAR
               </Button>
               <Button
                 type="submit"
                 disabled={saving}
-                className="h-9 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-semibold flex items-center gap-1.5 shadow-sm"
+                className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white font-semibold flex items-center gap-1.5 shadow-sm uppercase"
               >
                 {saving ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Salvando...
+                    <Loader2 className="h-4 w-4 animate-spin" /> SALVANDO...
                   </>
                 ) : (
                   <>
-                    <Check className="h-4 w-4" /> Salvar Banco
+                    <Check className="h-4 w-4" /> SALVAR BANCO
                   </>
                 )}
               </Button>
@@ -1052,29 +1087,33 @@ export function Bancos() {
 
       {/* MODAL CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="sm:max-w-md rounded-3xl border-[#DCE8D6] dark:border-[#2C3629] dark:bg-[#1C211A]">
+        <DialogContent className="sm:max-w-md rounded-3xl border-[#D6E3EE] dark:border-[#203144] dark:bg-[#141E2B]">
           <DialogHeader>
-            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2 uppercase">
               <Trash2 className="h-5 w-5" />
-              Excluir Cadastro de Banco
+              EXCLUIR CADASTRO DE BANCO
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68] dark:text-[#9AAB96]">
-              Tem certeza que deseja remover o banco{' '}
-              <strong className="text-[#22301E] dark:text-white">{bankToDelete?.name}</strong>? Esta
-              ação é restrita ao administrador.
+            <DialogDescription className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+              TEM CERTEZA QUE DESEJA REMOVER O BANCO{' '}
+              <strong className="text-[#1B2A38] dark:text-white">{bankToDelete?.name}</strong>? ESTA
+              AÇÃO É RESTRITA AO ADMINISTRADOR.
             </DialogDescription>
           </DialogHeader>
 
           {bankToDelete && (
-            <div className="p-3 rounded-xl bg-[#F8FAF7] dark:bg-[#161B14] border border-[#DCE8D6] dark:border-[#2C3629] text-xs space-y-1">
+            <div className="p-3 rounded-xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] text-xs space-y-1">
               <div className="flex justify-between">
-                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Instituição:</span>
-                <strong className="text-[#22301E] dark:text-white">{bankToDelete.name}</strong>
+                <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase">INSTITUIÇÃO:</span>
+                <strong className="text-[#1B2A38] dark:text-white uppercase">
+                  {bankToDelete.name}
+                </strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#6E7A68] dark:text-[#9AAB96]">Agência / Conta:</span>
-                <span className="text-[#22301E] dark:text-white font-mono">
-                  Ag. {bankToDelete.agency || '—'} / Cc. {bankToDelete.account || '—'}
+                <span className="text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                  AGÊNCIA / CONTA:
+                </span>
+                <span className="text-[#1B2A38] dark:text-white font-mono uppercase">
+                  AG. {bankToDelete.agency || '—'} / CC. {bankToDelete.account || '—'}
                 </span>
               </div>
             </div>
@@ -1085,18 +1124,18 @@ export function Bancos() {
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="h-9 rounded-xl border-[#DCE8D6] dark:border-[#2C3629]"
+              className="h-9 rounded-xl border-[#D6E3EE] dark:border-[#203144] uppercase"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               type="button"
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
+              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244] uppercase"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir Banco'}
+              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR BANCO'}
             </Button>
           </DialogFooter>
         </DialogContent>
