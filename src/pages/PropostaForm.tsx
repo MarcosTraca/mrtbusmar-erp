@@ -7729,11 +7729,10 @@ export default function PropostaForm() {
                                         <Button
                                           type="button"
                                           size="sm"
-                                          onClick={handleAddComment}
-                                          disabled={submittingComment || !newCommentText.trim()}
+                                          onClick={() => handleSaveEditComment(comm.id)}
+                                          disabled={updatingComment || !editingCommentText.trim()}
                                           className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
                                         >
-                                          {' '}
                                           {updatingComment ? (
                                             <>
                                               <Loader2 className="h-3 w-3 animate-spin mr-1" />
@@ -9118,11 +9117,10 @@ export default function PropostaForm() {
             </Button>
             <Button
               type="button"
-              disabled={sendingCreditRequest}
-              onClick={handleConfirmSendCreditRequest}
+              disabled={uploadingSendFiles}
+              onClick={() => handleProceedSend(true)}
               className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold h-10 px-4"
             >
-              {' '}
               {uploadingSendFiles ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />

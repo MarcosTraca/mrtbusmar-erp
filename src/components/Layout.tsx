@@ -874,7 +874,7 @@ export default function Layout() {
                       }`}
                     >
                       {renderWithTooltip(
-                        'MÓDULO CRM',
+                        'CRM',
                         <div
                           className={`flex items-center ${
                             !isVisuallyExpanded
