@@ -562,9 +562,27 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
             <h3 className="font-bold text-[11px] text-[#22301E] uppercase tracking-wider mb-1">
               Condições Comerciais e Pagamento
             </h3>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-700 mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-700 mb-1.5 uppercase">
               <p>
-                <strong>Condição Acordada:</strong> {proposal.payment_term || 'À Vista'}
+                <strong>CONDIÇÃO ACORDADA:</strong>{' '}
+                {(proposal.payment_term || 'À VISTA').toUpperCase()}
+                {proposal.payment_modality && (
+                  <span className="ml-1 font-semibold text-[#2070A0]">
+                    · MODALIDADE:{' '}
+                    {proposal.payment_modality === 'CREDITO'
+                      ? 'CRÉDITO'
+                      : proposal.payment_modality === 'DEBITO'
+                        ? 'DÉBITO'
+                        : proposal.payment_modality === 'TRANSFERENCIA'
+                          ? 'TRANSFERÊNCIA BANCÁRIA'
+                          : proposal.payment_modality}
+                  </span>
+                )}
+                {proposal.card_brand && (
+                  <span className="ml-1 font-semibold text-[#2070A0]">
+                    · BANDEIRA: {proposal.card_brand.toUpperCase()}
+                  </span>
+                )}
               </p>
               {/* Semáforo da Condição de Faturamento visível no documento impresso */}
               {(() => {

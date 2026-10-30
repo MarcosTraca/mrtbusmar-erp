@@ -816,6 +816,8 @@ export default function PropostaForm() {
 
   // 4. Condição de Pagamento (alimentada pelo módulo Formas de Pagamento)
   const [paymentTerm, setPaymentTerm] = useState('')
+  const [paymentModality, setPaymentModality] = useState('')
+  const [cardBrand, setCardBrand] = useState('')
   const [paymentTermDropdownOpen, setPaymentTermDropdownOpen] = useState(false)
   const [paymentTermHighlightedIndex, setPaymentTermHighlightedIndex] = useState(0)
   const paymentTermContainerRef = useRef<HTMLDivElement>(null)
@@ -983,6 +985,8 @@ export default function PropostaForm() {
             const loadedPayment = prop.payment_term || (deps?.pms[0]?.name ?? 'À vista')
             setCommercialStatus(loadedCommercial)
             setPaymentTerm(loadedPayment)
+            setPaymentModality(prop.payment_modality || '')
+            setCardBrand(prop.card_brand || '')
 
             // Se ao carregar já for Aprovada + À Vista, garante autoReleasedRef marcado se já vier liberado
             const initialAuth = prop.authorization_status || 'Autorizado à Vista'
@@ -2009,6 +2013,27 @@ export default function PropostaForm() {
   // Manipulador de mudança na Condição de Pagamento
   const handlePaymentTermChange = (newTerm: string) => {
     setPaymentTerm(newTerm)
+    // Se a forma mudou para uma categoria incompatível, limpa os campos extras
+    const upper = (newTerm || '').trim().toUpperCase()
+    const isCard = upper.includes('CARTÃO') || upper.includes('CARTAO') || upper.includes('LINK')
+    const isCash = upper.includes('VISTA')
+    if (!isCard && !isCash) {
+      setPaymentModality('')
+      setCardBrand('')
+    } else if (isCard) {
+      if (paymentModality !== 'CREDITO' && paymentModality !== 'DEBITO') {
+        setPaymentModality('')
+      }
+    } else if (isCash) {
+      if (
+        paymentModality !== 'DINHEIRO' &&
+        paymentModality !== 'PIX' &&
+        paymentModality !== 'TRANSFERENCIA'
+      ) {
+        setPaymentModality('')
+      }
+      setCardBrand('')
+    }
     const res = resolveAutomaticAuthorization(commercialStatus, newTerm, authorizationStatus)
     if (res.targetAuth !== authorizationStatus) {
       setAuthorizationStatus(res.targetAuth)
@@ -2453,6 +2478,8 @@ export default function PropostaForm() {
         issue_date: new Date().toISOString(),
         valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
         payment_term: paymentTerm,
+        payment_modality: paymentModality,
+        card_brand: cardBrand,
         authorization_status: authorizationStatus,
         order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
         purchase_order_number: purchaseOrderNumber,
@@ -3035,6 +3062,8 @@ export default function PropostaForm() {
         issue_date: issueDate ? new Date(issueDate).toISOString() : undefined,
         valid_until: validUntil ? new Date(validUntil).toISOString() : undefined,
         payment_term: paymentTerm.trim(),
+        payment_modality: paymentModality,
+        card_brand: cardBrand,
         authorization_status: effectiveAuthStatus,
         show_installments_on_print: true,
         showInstallmentsOnPrint: true,
@@ -3231,6 +3260,8 @@ export default function PropostaForm() {
             frete,
             frete_incluso_mercadoria: freteInclusoMercadoria,
             payment_term: paymentTerm.trim(),
+            payment_modality: paymentModality,
+            card_brand: cardBrand,
             authorization_status: effectiveAuthStatus,
             installments_data: installments,
           })
@@ -3380,11 +3411,18 @@ export default function PropostaForm() {
         throw new Error('NÃO FOI POSSÍVEL CARREGAR OS DADOS DA PROPOSTA.')
       }
 
+      const proposalWithCurrentPayment: ServiceProposalModel = {
+        ...targetProposal,
+        payment_term: paymentTerm || targetProposal.payment_term,
+        payment_modality: paymentModality || targetProposal.payment_modality,
+        card_brand: cardBrand || targetProposal.card_brand,
+      }
+
       const responsibleName = (user?.name || user?.email || orderResponsible || 'COMERCIAL')
         .toUpperCase()
         .trim()
       const { orderId, orderNumber } = await createMirrorServiceOrder(
-        targetProposal,
+        proposalWithCurrentPayment,
         responsibleName,
       )
 
@@ -3758,6 +3796,8 @@ export default function PropostaForm() {
       valid_until: validUntil,
       execution_deadline: executionDeadline,
       payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
@@ -3845,6 +3885,8 @@ export default function PropostaForm() {
       valid_until: validUntil,
       execution_deadline: executionDeadline,
       payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
       service_type: serviceType,
       order_responsible: orderResponsible,
       purchase_order_number: purchaseOrderNumber,
@@ -4074,6 +4116,9 @@ export default function PropostaForm() {
             issue_date: issueDate,
             execution_deadline: executionDeadline,
             service_type: serviceType,
+            payment_term: paymentTerm,
+            payment_modality: paymentModality,
+            card_brand: cardBrand,
             ref_order_number: refOrderNumber,
             purchase_order_number: purchaseOrderNumber,
             order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
@@ -6843,17 +6888,156 @@ export default function PropostaForm() {
                       {/* Valor Total da Proposta dentro do cartão (layout idêntico à OS) */}
                       <div className="md:col-span-6 space-y-1.5">
                         <Label className="text-xs font-semibold text-[#22301E]">
-                          Valor Total da Proposta
+                          VALOR TOTAL DA PROPOSTA
                         </Label>
                         <div className="h-11 px-4 rounded-xl bg-[#F4F8F2] border border-[#DCE8D6] flex items-center justify-between shadow-inner">
-                          <span className="text-xs text-[#6E7A68] font-medium">
-                            Total Calculado
+                          <span className="text-xs text-[#6E7A68] font-medium uppercase">
+                            TOTAL CALCULADO
                           </span>
                           <span className="font-bold text-lg text-[#2E7D32] font-mono">
                             {formatCurrencyBRL(totalAmount)}
                           </span>
                         </div>
                       </div>
+
+                      {/* PERGUNTAS CONDICIONAIS DE PAGAMENTO (BLOCO A) */}
+                      {(() => {
+                        const termUpper = (paymentTerm || '').trim().toUpperCase()
+                        const isCardOrLink =
+                          termUpper.includes('CARTÃO') ||
+                          termUpper.includes('CARTAO') ||
+                          termUpper.includes('LINK')
+                        const isCash = termUpper.includes('VISTA')
+
+                        if (isCardOrLink) {
+                          return (
+                            <>
+                              <div className="md:col-span-6 space-y-1.5">
+                                <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                  MODALIDADE *
+                                </Label>
+                                <Select
+                                  disabled={effectiveReadOnly}
+                                  value={paymentModality}
+                                  onValueChange={(val) => setPaymentModality(val)}
+                                >
+                                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#2070A0]">
+                                    <SelectValue placeholder="SELECIONE SE SERÁ CRÉDITO OU DÉBITO" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem
+                                      value="CREDITO"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      CRÉDITO
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="DEBITO"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      DÉBITO
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="md:col-span-6 space-y-1.5">
+                                <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                  BANDEIRA DO CARTÃO *
+                                </Label>
+                                <Select
+                                  disabled={effectiveReadOnly}
+                                  value={cardBrand}
+                                  onValueChange={(val) => setCardBrand(val)}
+                                >
+                                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#2070A0]">
+                                    <SelectValue placeholder="SELECIONE A BANDEIRA DO CARTÃO" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem
+                                      value="VISA"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      VISA
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="MASTERCARD"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      MASTERCARD
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="ELO"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      ELO
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="AMEX"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      AMEX
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="HIPERCARD"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      HIPERCARD
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="OUTRA"
+                                      className="uppercase font-semibold text-xs"
+                                    >
+                                      OUTRA
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </>
+                          )
+                        }
+
+                        if (isCash) {
+                          return (
+                            <div className="md:col-span-6 space-y-1.5">
+                              <Label className="text-xs font-semibold text-[#22301E] uppercase">
+                                FORMA DE QUITAÇÃO À VISTA *
+                              </Label>
+                              <Select
+                                disabled={effectiveReadOnly}
+                                value={paymentModality}
+                                onValueChange={(val) => setPaymentModality(val)}
+                              >
+                                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold text-[#22301E] uppercase shadow-xs focus:ring-2 focus:ring-[#2070A0]">
+                                  <SelectValue placeholder="SELECIONE A FORMA DE QUITAÇÃO" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem
+                                    value="DINHEIRO"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    DINHEIRO
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="PIX"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    PIX
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="TRANSFERENCIA"
+                                    className="uppercase font-semibold text-xs"
+                                  >
+                                    TRANSFERÊNCIA BANCÁRIA
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )
+                        }
+
+                        return null
+                      })()}
                     </div>
 
                     {/* Tabela de Parcelas 100% manual (inserir, excluir, editar valores e vencimentos) */}

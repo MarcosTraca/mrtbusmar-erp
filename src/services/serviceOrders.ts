@@ -59,6 +59,8 @@ export interface ServiceOrderModel extends RecordModel {
   service_type?: string
   execution_deadline?: string
   payment_term?: string
+  payment_modality?: string
+  card_brand?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
   authorization_status?: string

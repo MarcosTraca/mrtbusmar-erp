@@ -242,9 +242,26 @@ export const OrderPrintView = forwardRef<HTMLDivElement, OrderPrintViewProps>(
                 {order.execution_deadline || order.due_date || 'A combinar'}
               </p>
               {!hidePaymentTerms && (
-                <p className="text-gray-700">
-                  <span className="font-semibold">Condição de Pagamento:</span>{' '}
-                  {order.payment_term || 'À vista'}
+                <p className="text-gray-700 uppercase">
+                  <span className="font-semibold">CONDIÇÃO DE PAGAMENTO:</span>{' '}
+                  {(order.payment_term || 'À VISTA').toUpperCase()}
+                  {order.payment_modality && (
+                    <span className="ml-1 font-semibold text-[#2070A0]">
+                      · MODALIDADE:{' '}
+                      {order.payment_modality === 'CREDITO'
+                        ? 'CRÉDITO'
+                        : order.payment_modality === 'DEBITO'
+                          ? 'DÉBITO'
+                          : order.payment_modality === 'TRANSFERENCIA'
+                            ? 'TRANSFERÊNCIA BANCÁRIA'
+                            : order.payment_modality}
+                    </span>
+                  )}
+                  {order.card_brand && (
+                    <span className="ml-1 font-semibold text-[#2070A0]">
+                      · BANDEIRA: {order.card_brand.toUpperCase()}
+                    </span>
+                  )}
                 </p>
               )}
               {order.invoice_number && (

@@ -132,6 +132,8 @@ export interface ServiceProposalModel extends RecordModel {
   service_type?: string
   ref_order_number?: string
   payment_term?: string
+  payment_modality?: string
+  card_brand?: string
   installments_data?: ProposalInstallment[] | string
   attachments_data?: ProposalAttachmentItem[] | string
   authorization_status?: string
@@ -941,6 +943,9 @@ export async function approveProposalByClient(
         attachments_data: attachments,
         value_composition: proposal.value_composition || undefined,
         notes: proposal.notes || '',
+        payment_term: proposal.payment_term || 'À vista',
+        payment_modality: proposal.payment_modality || '',
+        card_brand: proposal.card_brand || '',
         responsible: proposal.order_responsible || proposal.responsible || 'Comercial',
       })
 
@@ -1252,6 +1257,9 @@ export async function createMirrorServiceOrder(
     installments_data: installments,
     attachments_data: attachments,
     value_composition: valueComp,
+    payment_term: proposal.payment_term,
+    payment_modality: proposal.payment_modality,
+    card_brand: proposal.card_brand,
     notes: proposal.notes,
     responsible: responsibleName || proposal.order_responsible || proposal.responsible,
   })
@@ -1302,6 +1310,8 @@ export async function duplicateServiceProposal(
     issue_date: new Date().toISOString(),
     valid_until: new Date(Date.now() + 10 * 86400000).toISOString(),
     payment_term: sourceProposal.payment_term || 'À vista',
+    payment_modality: sourceProposal.payment_modality || '',
+    card_brand: sourceProposal.card_brand || '',
     authorization_status: sourceProposal.authorization_status || 'Pendente',
     order_responsible: sourceProposal.order_responsible || '',
     purchase_order_number: sourceProposal.purchase_order_number || '',
@@ -1717,6 +1727,20 @@ export async function syncProposalToLinkedOrder(
     }
 
     if (
+      sourceProposal.payment_modality !== undefined &&
+      sourceProposal.payment_modality !== orderRec.payment_modality
+    ) {
+      updatePayload.payment_modality = sourceProposal.payment_modality
+    }
+
+    if (
+      sourceProposal.card_brand !== undefined &&
+      sourceProposal.card_brand !== orderRec.card_brand
+    ) {
+      updatePayload.card_brand = sourceProposal.card_brand
+    }
+
+    if (
       sourceProposal.authorization_status !== undefined &&
       sourceProposal.authorization_status !== (orderRec as any).authorization_status
     ) {
@@ -2107,6 +2131,17 @@ export async function syncOrderToLinkedProposal(
       sourceOrder.payment_term !== propRec.payment_term
     ) {
       updatePayload.payment_term = sourceOrder.payment_term
+    }
+
+    if (
+      sourceOrder.payment_modality !== undefined &&
+      sourceOrder.payment_modality !== propRec.payment_modality
+    ) {
+      updatePayload.payment_modality = sourceOrder.payment_modality
+    }
+
+    if (sourceOrder.card_brand !== undefined && sourceOrder.card_brand !== propRec.card_brand) {
+      updatePayload.card_brand = sourceOrder.card_brand
     }
 
     if (sourceOrder.installments_data !== undefined) {

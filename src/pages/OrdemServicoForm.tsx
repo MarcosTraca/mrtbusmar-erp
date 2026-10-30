@@ -355,6 +355,8 @@ export function OrdemServicoForm() {
   const [volumeItems, setVolumeItems] = useState<VolumeItemRow[]>([])
 
   const [paymentTerm, setPaymentTerm] = useState<string>('À Vista')
+  const [paymentModality, setPaymentModality] = useState<string>('')
+  const [cardBrand, setCardBrand] = useState<string>('')
   const [notes, setNotes] = useState<string>('')
 
   // 3. Itens discriminados da OS
@@ -942,6 +944,8 @@ export function OrdemServicoForm() {
         }
 
         setPaymentTerm(ord.payment_term || 'À Vista')
+        setPaymentModality(ord.payment_modality || '')
+        setCardBrand(ord.card_brand || '')
         setNotes(ord.notes || '')
 
         // Composição de custos (padronizado com parseValueComposition)
@@ -2028,6 +2032,8 @@ export function OrdemServicoForm() {
         volume_items: volumeItems,
 
         payment_term: paymentTerm.trim(),
+        payment_modality: paymentModality,
+        card_brand: cardBrand,
         notes: notes.trim(),
         items: items.map((it) => ({
           ...it,
@@ -2261,6 +2267,8 @@ export function OrdemServicoForm() {
               }, 0),
               volume_items: volumeItems,
               payment_term: paymentTerm.trim(),
+              payment_modality: paymentModality,
+              card_brand: cardBrand,
               installments_data: installments,
               ref_proposal_number: refProposalNumber.trim(),
             })
@@ -2372,6 +2380,8 @@ export function OrdemServicoForm() {
         }, 0),
         volume_items: volumeItems,
         payment_term: paymentTerm.trim(),
+        payment_modality: paymentModality,
+        card_brand: cardBrand,
         notes: notes.trim(),
         items: items.map((it, idx) => ({
           ...it,
@@ -2529,6 +2539,9 @@ export function OrdemServicoForm() {
             order_responsible: orderResponsible,
             invoice_number: invoiceNumber,
             invoice_type: invoiceType,
+            payment_term: paymentTerm,
+            payment_modality: paymentModality,
+            card_brand: cardBrand,
             frete,
             frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
             frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome : '',
@@ -4448,14 +4461,42 @@ export function OrdemServicoForm() {
                     htmlFor="payment_term"
                     className="text-xs font-semibold uppercase text-[#22301E]"
                   >
-                    Condição de Pagamento
+                    CONDIÇÃO DE PAGAMENTO
                   </Label>
-                  <Select value={paymentTerm} onValueChange={setPaymentTerm}>
+                  <Select
+                    value={paymentTerm}
+                    onValueChange={(val) => {
+                      setPaymentTerm(val)
+                      const upper = (val || '').trim().toUpperCase()
+                      const isCard =
+                        upper.includes('CARTÃO') ||
+                        upper.includes('CARTAO') ||
+                        upper.includes('LINK')
+                      const isCash = upper.includes('VISTA')
+                      if (!isCard && !isCash) {
+                        setPaymentModality('')
+                        setCardBrand('')
+                      } else if (isCard) {
+                        if (paymentModality !== 'CREDITO' && paymentModality !== 'DEBITO') {
+                          setPaymentModality('')
+                        }
+                      } else if (isCash) {
+                        if (
+                          paymentModality !== 'DINHEIRO' &&
+                          paymentModality !== 'PIX' &&
+                          paymentModality !== 'TRANSFERENCIA'
+                        ) {
+                          setPaymentModality('')
+                        }
+                        setCardBrand('')
+                      }
+                    }}
+                  >
                     <SelectTrigger
                       id="payment_term"
                       className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
                     >
-                      <SelectValue placeholder="Selecione a condição..." />
+                      <SelectValue placeholder="SELECIONE A CONDIÇÃO..." />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-[#DCE8D6]">
                       {paymentMethodsList.map((pm) => (
@@ -4466,22 +4507,175 @@ export function OrdemServicoForm() {
                       {paymentMethodsList.length === 0 && (
                         <>
                           <SelectItem value="À Vista" className="text-xs uppercase">
-                            À Vista
+                            À VISTA
                           </SelectItem>
                           <SelectItem value="30 Dias" className="text-xs uppercase">
-                            30 Dias
+                            30 DIAS
                           </SelectItem>
                           <SelectItem value="30 / 60 Dias" className="text-xs uppercase">
-                            30 / 60 Dias
+                            30 / 60 DIAS
                           </SelectItem>
                           <SelectItem value="Entrada + 30 / 60" className="text-xs uppercase">
-                            Entrada + 30 / 60
+                            ENTRADA + 30 / 60
                           </SelectItem>
                         </>
                       )}
                     </SelectContent>
                   </Select>
                 </div>
+
+                {/* MODALIDADE E BANDEIRA: SE FOR GERADA POR PROPOSTA (SOMENTE LEITURA), SE INDEPENDENTE (SELECTS) */}
+                {(() => {
+                  const upper = (paymentTerm || '').trim().toUpperCase()
+                  const isCard =
+                    upper.includes('CARTÃO') || upper.includes('CARTAO') || upper.includes('LINK')
+                  const isCash = upper.includes('VISTA')
+
+                  const isLinkedProposal = Boolean(refProposalNumber && refProposalNumber.trim())
+
+                  if (isCard) {
+                    if (isLinkedProposal) {
+                      return (
+                        <div className="space-y-1.5 flex flex-col justify-end">
+                          <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                            MODALIDADE / BANDEIRA
+                          </Label>
+                          <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
+                            MODALIDADE:{' '}
+                            {paymentModality === 'DEBITO'
+                              ? 'DÉBITO'
+                              : paymentModality === 'CREDITO'
+                                ? 'CRÉDITO'
+                                : paymentModality || 'NÃO INFORMADA'}
+                            {cardBrand ? ` — BANDEIRA: ${cardBrand}` : ''}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                            MODALIDADE *
+                          </Label>
+                          <Select
+                            value={paymentModality}
+                            onValueChange={(val) => setPaymentModality(val)}
+                          >
+                            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                              <SelectValue placeholder="SELECIONE CRÉDITO OU DÉBITO" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              <SelectItem
+                                value="CREDITO"
+                                className="text-xs uppercase font-semibold"
+                              >
+                                CRÉDITO
+                              </SelectItem>
+                              <SelectItem
+                                value="DEBITO"
+                                className="text-xs uppercase font-semibold"
+                              >
+                                DÉBITO
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                            BANDEIRA DO CARTÃO *
+                          </Label>
+                          <Select value={cardBrand} onValueChange={(val) => setCardBrand(val)}>
+                            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                              <SelectValue placeholder="SELECIONE A BANDEIRA" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border-[#DCE8D6]">
+                              <SelectItem value="VISA" className="text-xs uppercase font-semibold">
+                                VISA
+                              </SelectItem>
+                              <SelectItem
+                                value="MASTERCARD"
+                                className="text-xs uppercase font-semibold"
+                              >
+                                MASTERCARD
+                              </SelectItem>
+                              <SelectItem value="ELO" className="text-xs uppercase font-semibold">
+                                ELO
+                              </SelectItem>
+                              <SelectItem value="AMEX" className="text-xs uppercase font-semibold">
+                                AMEX
+                              </SelectItem>
+                              <SelectItem
+                                value="HIPERCARD"
+                                className="text-xs uppercase font-semibold"
+                              >
+                                HIPERCARD
+                              </SelectItem>
+                              <SelectItem value="OUTRA" className="text-xs uppercase font-semibold">
+                                OUTRA
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    )
+                  }
+
+                  if (isCash) {
+                    if (isLinkedProposal) {
+                      return (
+                        <div className="space-y-1.5 flex flex-col justify-end">
+                          <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                            FORMA DE QUITAÇÃO À VISTA
+                          </Label>
+                          <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
+                            MODALIDADE:{' '}
+                            {paymentModality === 'TRANSFERENCIA'
+                              ? 'TRANSFERÊNCIA BANCÁRIA'
+                              : paymentModality || 'NÃO INFORMADA'}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                          FORMA DE QUITAÇÃO À VISTA *
+                        </Label>
+                        <Select
+                          value={paymentModality}
+                          onValueChange={(val) => setPaymentModality(val)}
+                        >
+                          <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                            <SelectValue placeholder="SELECIONE A FORMA" />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6]">
+                            <SelectItem
+                              value="DINHEIRO"
+                              className="text-xs uppercase font-semibold"
+                            >
+                              DINHEIRO
+                            </SelectItem>
+                            <SelectItem value="PIX" className="text-xs uppercase font-semibold">
+                              PIX
+                            </SelectItem>
+                            <SelectItem
+                              value="TRANSFERENCIA"
+                              className="text-xs uppercase font-semibold"
+                            >
+                              TRANSFERÊNCIA BANCÁRIA
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )
+                  }
+
+                  return null
+                })()}
               </div>
 
               {/* Banner verde CONFERE ou banner vermelho DIVERGENTE */}
