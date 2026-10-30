@@ -8,6 +8,8 @@ import {
   type TimeTrackingModel,
 } from '@/services/timeTracking'
 import { CONVENCAO_CARGA_HORARIA_MENSAL } from '@/services/payrollCalculations'
+import { useAuth } from '@/hooks/use-auth'
+import { isUserAdmin } from '@/services/menuPermissions'
 import type { CollaboratorModel } from '@/services/sellers'
 
 interface RelatorioGeralBancoHorasProps {
@@ -19,8 +21,9 @@ interface RelatorioGeralBancoHorasProps {
 export function RelatorioGeralBancoHoras({
   collaborators,
   monthStr,
-  companyName = 'MRT BUSMAR METALÚRGICA LTDA',
+  companyName: _companyName = 'MRT BUSMAR METALÚRGICA LTDA',
 }: RelatorioGeralBancoHorasProps) {
+  const { user } = useAuth()
   const [entries, setEntries] = useState<TimeTrackingModel[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -29,7 +32,12 @@ export function RelatorioGeralBancoHoras({
     const load = async () => {
       try {
         setLoading(true)
-        const data = await getAllTimeTrackingForMonth(monthStr)
+        const isAdm = isUserAdmin(user)
+        const userUnidade = user?.unidade || 'MATRIZ'
+        const data = await getAllTimeTrackingForMonth(monthStr, {
+          userUnidade,
+          isAdmin: isAdm,
+        })
         if (isMounted) setEntries(data)
       } catch (err) {
         console.error('Erro ao buscar lançamentos gerais de ponto:', err)
@@ -41,7 +49,7 @@ export function RelatorioGeralBancoHoras({
     return () => {
       isMounted = false
     }
-  }, [monthStr])
+  }, [monthStr, user])
 
   const [year, month] = monthStr.split('-')
   const monthNames = [

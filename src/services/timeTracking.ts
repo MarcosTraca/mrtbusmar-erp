@@ -102,6 +102,8 @@ export async function getTimeTrackingEntries(params: {
   sellerId: string
   startDate?: string // "YYYY-MM-01"
   endDate?: string // "YYYY-MM-31"
+  userUnidade?: string // MATRIZ | FILIAL | null (se fornecido ou se não admin, filtra por unidade)
+  isAdmin?: boolean
 }): Promise<TimeTrackingModel[]> {
   const filters: string[] = [`seller = "${params.sellerId}"`]
   if (params.startDate) {
@@ -111,18 +113,60 @@ export async function getTimeTrackingEntries(params: {
     filters.push(`date <= "${params.endDate} 23:59:59"`)
   }
 
+  // Isolamento de unidade: admin vê ambas; não-admin filtra pela sua unidade (fallback MATRIZ)
+  if (!params.isAdmin) {
+    let targetUnidade = (params.userUnidade || '').toUpperCase()
+    if (!targetUnidade && pb.authStore.model) {
+      targetUnidade = String((pb.authStore.model as any).unidade || '').toUpperCase()
+    }
+    const isGlobalAdmin =
+      pb.authStore.model &&
+      (String((pb.authStore.model as any).role || '').toUpperCase() === 'ADMINISTRADOR' ||
+        String((pb.authStore.model as any).email || '').toLowerCase() ===
+          'admin@mrtbusmar.com.br' ||
+        (pb.authStore.model as any).is_admin === true)
+
+    if (!isGlobalAdmin) {
+      const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+      filters.push(`unidade = "${u}"`)
+    }
+  }
+
   return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
     filter: filters.join(' && '),
     sort: 'date',
   })
 }
 
-export async function getAllTimeTrackingForMonth(monthStr: string): Promise<TimeTrackingModel[]> {
+export async function getAllTimeTrackingForMonth(
+  monthStr: string,
+  options?: { userUnidade?: string; isAdmin?: boolean },
+): Promise<TimeTrackingModel[]> {
   // monthStr: "YYYY-MM"
   const start = `${monthStr}-01 00:00:00`
   const end = `${monthStr}-31 23:59:59`
+  const filters: string[] = [`date >= "${start}" && date <= "${end}"`]
+
+  if (!options?.isAdmin) {
+    let targetUnidade = (options?.userUnidade || '').toUpperCase()
+    if (!targetUnidade && pb.authStore.model) {
+      targetUnidade = String((pb.authStore.model as any).unidade || '').toUpperCase()
+    }
+    const isGlobalAdmin =
+      pb.authStore.model &&
+      (String((pb.authStore.model as any).role || '').toUpperCase() === 'ADMINISTRADOR' ||
+        String((pb.authStore.model as any).email || '').toLowerCase() ===
+          'admin@mrtbusmar.com.br' ||
+        (pb.authStore.model as any).is_admin === true)
+
+    if (!isGlobalAdmin) {
+      const u = targetUnidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+      filters.push(`unidade = "${u}"`)
+    }
+  }
+
   return await pb.collection('time_tracking').getFullList<TimeTrackingModel>({
-    filter: `date >= "${start}" && date <= "${end}"`,
+    filter: filters.join(' && '),
     sort: 'date',
     expand: 'seller,seller.department',
   })

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-30T22:03:06.630Z",
+  "generatedAt": "2026-10-30T22:32:51.361Z",
   "collections": [
     {
       "name": "users",
@@ -6408,6 +6408,36 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "can_add",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_delete",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_edit",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_save",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "only_user",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

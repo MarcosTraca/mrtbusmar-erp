@@ -101,8 +101,15 @@ function AppRoutes() {
         <InactivityLockScreen />
       )}
       <Routes>
-        {/* Rota pública do PONTO DA PRODUÇÃO (modo quiosque para computador compartilhado) */}
-        <Route path="/ponto" element={<PontoKiosk />} />
+        {/* Rota do PONTO DA PRODUÇÃO (controlada por permissão de acesso por cargo quando logado) */}
+        <Route
+          path="/ponto"
+          element={
+            <RoleRouteGuard moduleKey="ponto_quiosque" moduleName="PONTO DA PRODUÇÃO">
+              <PontoKiosk />
+            </RoleRouteGuard>
+          }
+        />
 
         {/* Rota pública de avaliação do atendimento do cliente */}
         <Route path="/avaliacao/:id" element={<AvaliacaoProposta />} />

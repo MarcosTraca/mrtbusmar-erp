@@ -28,10 +28,11 @@ import {
   CANONICAL_ROLES,
   SYSTEM_MODULES,
   DEFAULT_ROLE_PERMISSIONS,
-  getRolePermissionsMap,
+  getRoleDetailedPermissionsMap,
   saveRolePermission,
   type CanonicalRole,
   type SystemModuleItem,
+  type RoleModulePermissionRules,
 } from '@/services/rolePermissions'
 
 export function Permissoes() {
@@ -40,20 +41,22 @@ export function Permissoes() {
   const isAdmin = isUserAdmin(user)
 
   const [selectedRole, setSelectedRole] = useState<CanonicalRole>('PRODUÇÃO')
-  const [permissionsMap, setPermissionsMap] = useState<Record<string, Record<string, boolean>>>({})
+  const [permissionsMap, setPermissionsMap] = useState<
+    Record<string, Record<string, RoleModulePermissionRules>>
+  >({})
   const [loading, setLoading] = useState<boolean>(true)
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [filterQuery, setFilterQuery] = useState<string>('')
   const [categoryFilter, setCategoryFilter] = useState<string>('TODOS')
 
-  // Carrega as permissões de todos os cargos
+  // Carrega as permissões de todos os cargos com todas as ações detalhadas
   useEffect(() => {
     async function loadAllRolePermissions() {
       setLoading(true)
       try {
-        const fullMap: Record<string, Record<string, boolean>> = {}
+        const fullMap: Record<string, Record<string, RoleModulePermissionRules>> = {}
         for (const role of CANONICAL_ROLES) {
-          const map = await getRolePermissionsMap(role)
+          const map = await getRoleDetailedPermissionsMap(role)
           fullMap[role] = map
         }
         setPermissionsMap(fullMap)
@@ -93,40 +96,71 @@ export function Permissoes() {
 
   // Contadores
   const allowedCount = useMemo(() => {
-    return SYSTEM_MODULES.filter((m) => currentRoleMap[m.key] === true).length
+    return SYSTEM_MODULES.filter((m) => currentRoleMap[m.key]?.can_view === true).length
   }, [currentRoleMap])
 
   const blockedCount = SYSTEM_MODULES.length - allowedCount
 
-  // Alterna permissão de um módulo para o cargo selecionado
-  const handleToggle = async (moduleItem: SystemModuleItem, currentValue: boolean) => {
-    const nextValue = !currentValue
+  // Atualiza uma regra específica do módulo para o cargo
+  const handleUpdateRule = async (
+    moduleItem: SystemModuleItem,
+    ruleKey: keyof RoleModulePermissionRules,
+    nextValue: boolean,
+  ) => {
     const role = selectedRole
-    setSavingKey(moduleItem.key)
+    const existingRules = currentRoleMap[moduleItem.key] || {
+      can_view: false,
+      can_add: false,
+      can_delete: false,
+      can_edit: false,
+      can_save: false,
+      only_user: false,
+    }
 
-    // Atualiza otimista no estado local
+    const updatedRules: RoleModulePermissionRules = {
+      ...existingRules,
+      [ruleKey]: nextValue,
+    }
+
+    // Se desativar VISUALIZAR, desativa também as operações que dependem de ver
+    if (ruleKey === 'can_view' && !nextValue) {
+      updatedRules.can_add = false
+      updatedRules.can_delete = false
+      updatedRules.can_edit = false
+      updatedRules.can_save = false
+    }
+
+    setSavingKey(`${moduleItem.key}-${ruleKey}`)
+
+    // Atualização otimista
     setPermissionsMap((prev) => ({
       ...prev,
       [role]: {
         ...(prev[role] || {}),
-        [moduleItem.key]: nextValue,
+        [moduleItem.key]: updatedRules,
       },
     }))
 
     try {
-      await saveRolePermission(role, moduleItem.key, moduleItem.name, nextValue)
+      await saveRolePermission(
+        role,
+        moduleItem.key,
+        moduleItem.name,
+        updatedRules.can_view,
+        updatedRules,
+      )
       toast({
         title: 'PERMISSÃO ATUALIZADA',
-        description: `O CARGO ${role} AGORA ${nextValue ? 'PODE VER' : 'NÃO PODE VER'} O MÓDULO ${moduleItem.name}.`,
+        description: `O CARGO ${role} TEVE AS PERMISSÕES DO MÓDULO ${moduleItem.name} ATUALIZADAS COM SUCESSO.`,
       })
     } catch (err) {
-      console.error('Erro ao salvar permissão:', err)
+      console.error('Erro ao salvar regra:', err)
       // Reverte
       setPermissionsMap((prev) => ({
         ...prev,
         [role]: {
           ...(prev[role] || {}),
-          [moduleItem.key]: currentValue,
+          [moduleItem.key]: existingRules,
         },
       }))
       toast({
@@ -145,12 +179,27 @@ export function Permissoes() {
     setSavingKey('all')
     try {
       for (const m of filteredModules) {
-        await saveRolePermission(role, m.key, m.name, true)
+        const fullRules: RoleModulePermissionRules = {
+          can_view: true,
+          can_add: true,
+          can_delete: true,
+          can_edit: true,
+          can_save: true,
+          only_user: false,
+        }
+        await saveRolePermission(role, m.key, m.name, true, fullRules)
       }
       setPermissionsMap((prev) => {
         const nextRoleMap = { ...(prev[role] || {}) }
         for (const m of filteredModules) {
-          nextRoleMap[m.key] = true
+          nextRoleMap[m.key] = {
+            can_view: true,
+            can_add: true,
+            can_delete: true,
+            can_edit: true,
+            can_save: true,
+            only_user: false,
+          }
         }
         return { ...prev, [role]: nextRoleMap }
       })
@@ -176,12 +225,27 @@ export function Permissoes() {
     setSavingKey('all')
     try {
       for (const m of filteredModules) {
-        await saveRolePermission(role, m.key, m.name, false)
+        const fullRules: RoleModulePermissionRules = {
+          can_view: false,
+          can_add: false,
+          can_delete: false,
+          can_edit: false,
+          can_save: false,
+          only_user: false,
+        }
+        await saveRolePermission(role, m.key, m.name, false, fullRules)
       }
       setPermissionsMap((prev) => {
         const nextRoleMap = { ...(prev[role] || {}) }
         for (const m of filteredModules) {
-          nextRoleMap[m.key] = false
+          nextRoleMap[m.key] = {
+            can_view: false,
+            can_add: false,
+            can_delete: false,
+            can_edit: false,
+            can_save: false,
+            only_user: false,
+          }
         }
         return { ...prev, [role]: nextRoleMap }
       })
@@ -208,13 +272,23 @@ export function Permissoes() {
     if (!def) return
     setSavingKey('reset')
     try {
+      const restoredMap: Record<string, RoleModulePermissionRules> = {}
       for (const m of SYSTEM_MODULES) {
         const can = Boolean(def[m.key])
-        await saveRolePermission(role, m.key, m.name, can)
+        const rules: RoleModulePermissionRules = {
+          can_view: can,
+          can_add: can,
+          can_delete: can,
+          can_edit: can,
+          can_save: can,
+          only_user: false,
+        }
+        await saveRolePermission(role, m.key, m.name, can, rules)
+        restoredMap[m.key] = rules
       }
       setPermissionsMap((prev) => ({
         ...prev,
-        [role]: { ...def },
+        [role]: restoredMap,
       }))
       toast({
         title: 'PADRÃO RESTAURADO',
@@ -331,7 +405,7 @@ export function Permissoes() {
             {CANONICAL_ROLES.map((role) => {
               const isSelected = selectedRole === role
               const roleAllowedCount = SYSTEM_MODULES.filter(
-                (m) => (permissionsMap[role] || {})[m.key] === true,
+                (m) => (permissionsMap[role] || {})[m.key]?.can_view === true,
               ).length
 
               return (
@@ -456,63 +530,174 @@ export function Permissoes() {
             ) : (
               <div className="divide-y divide-[#E2E8F0]">
                 {filteredModules.map((item) => {
-                  const isAllowed = currentRoleMap[item.key] === true
-                  const isBusy = savingKey === item.key || savingKey === 'all'
+                  const rules = currentRoleMap[item.key] || {
+                    can_view: false,
+                    can_add: false,
+                    can_delete: false,
+                    can_edit: false,
+                    can_save: false,
+                    only_user: false,
+                  }
+                  const isVisible = rules.can_view === true
+                  const isBusyView = savingKey === `${item.key}-can_view` || savingKey === 'all'
+                  const isBusyAdd = savingKey === `${item.key}-can_add` || savingKey === 'all'
+                  const isBusyDelete = savingKey === `${item.key}-can_delete` || savingKey === 'all'
+                  const isBusyEdit = savingKey === `${item.key}-can_edit` || savingKey === 'all'
+                  const isBusySave = savingKey === `${item.key}-can_save` || savingKey === 'all'
+                  const isBusyOnlyUser =
+                    savingKey === `${item.key}-only_user` || savingKey === 'all'
 
                   return (
                     <div
                       key={item.key}
-                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                        isAllowed
+                      className={`p-4 flex flex-col gap-3 transition-colors ${
+                        isVisible
                           ? 'bg-white hover:bg-[#FAFBF9]'
                           : 'bg-red-50/20 hover:bg-red-50/30'
                       }`}
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
-                          >
-                            {item.category}
-                          </Badge>
-                          <span className="text-xs font-bold text-[#1B2A38] uppercase">
-                            {item.name}
-                          </span>
-                          <span className="text-[10px] font-mono text-[#6E7A68]">
-                            ({item.path})
-                          </span>
+                      {/* Linha Principal: Identificação do Módulo + Toggle VISUALIZAR / NÃO PODE VER */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant="outline"
+                              className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
+                            >
+                              {item.category}
+                            </Badge>
+                            <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                              {item.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#6E7A68]">
+                              ({item.path})
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#6E7A68] uppercase">{item.description}</p>
                         </div>
-                        <p className="text-[11px] text-[#6E7A68] uppercase">{item.description}</p>
+
+                        <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                          <div
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                              isVisible
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                : 'bg-red-50 text-red-800 border-red-300'
+                            }`}
+                          >
+                            {isVisible ? (
+                              <>
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                <span>VISUALIZAR</span>
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="h-4 w-4 text-red-600" />
+                                <span>NÃO PODE VER</span>
+                              </>
+                            )}
+                          </div>
+
+                          <Switch
+                            checked={isVisible}
+                            disabled={isBusyView}
+                            onCheckedChange={(checked) =>
+                              handleUpdateRule(item, 'can_view', checked)
+                            }
+                            className="data-[state=checked]:bg-[#2070A0]"
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                      {/* Grade de Subpermissões Detalhadas: ADICIONAR, REMOVER, EDITAR, SALVAR e VISUALIZAR APENAS DO USUÁRIO */}
+                      <div className="pt-2 border-t border-[#F0F4F8] flex flex-wrap items-center gap-2.5">
+                        <span className="text-[10px] font-extrabold uppercase text-[#2070A0] tracking-wider pr-1">
+                          AÇÕES ESPECÍFICAS:
+                        </span>
+
+                        {/* ADICIONAR */}
                         <div
-                          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
-                            isAllowed
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                              : 'bg-red-50 text-red-800 border-red-300'
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                            rules.can_add
+                              ? 'bg-sky-50 text-sky-900 border-sky-200'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
                           }`}
                         >
-                          {isAllowed ? (
-                            <>
-                              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                              <span>PODE VER</span>
-                            </>
-                          ) : (
-                            <>
-                              <XCircle className="h-4 w-4 text-red-600" />
-                              <span>NÃO PODE VER</span>
-                            </>
-                          )}
+                          <span>ADICIONAR</span>
+                          <Switch
+                            checked={rules.can_add}
+                            disabled={isBusyAdd || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'can_add', c)}
+                            className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                          />
                         </div>
 
-                        <Switch
-                          checked={isAllowed}
-                          disabled={isBusy}
-                          onCheckedChange={() => handleToggle(item, isAllowed)}
-                          className="data-[state=checked]:bg-[#2070A0]"
-                        />
+                        {/* REMOVER */}
+                        <div
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                            rules.can_delete
+                              ? 'bg-rose-50 text-rose-900 border-rose-200'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                          }`}
+                        >
+                          <span>REMOVER</span>
+                          <Switch
+                            checked={rules.can_delete}
+                            disabled={isBusyDelete || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'can_delete', c)}
+                            className="data-[state=checked]:bg-[#C76A5A] scale-75 origin-right"
+                          />
+                        </div>
+
+                        {/* EDITAR */}
+                        <div
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                            rules.can_edit
+                              ? 'bg-amber-50 text-amber-900 border-amber-200'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                          }`}
+                        >
+                          <span>EDITAR</span>
+                          <Switch
+                            checked={rules.can_edit}
+                            disabled={isBusyEdit || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'can_edit', c)}
+                            className="data-[state=checked]:bg-amber-600 scale-75 origin-right"
+                          />
+                        </div>
+
+                        {/* SALVAR */}
+                        <div
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                            rules.can_save
+                              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                          }`}
+                        >
+                          <span>SALVAR</span>
+                          <Switch
+                            checked={rules.can_save}
+                            disabled={isBusySave || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'can_save', c)}
+                            className="data-[state=checked]:bg-emerald-600 scale-75 origin-right"
+                          />
+                        </div>
+
+                        {/* VISUALIZAR APENAS DO USUÁRIO */}
+                        <div
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ml-auto ${
+                            rules.only_user
+                              ? 'bg-purple-100 text-purple-950 border-purple-300 shadow-xs'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-70'
+                          }`}
+                        >
+                          <span>VISUALIZAR APENAS DO USUÁRIO</span>
+                          <Switch
+                            checked={rules.only_user}
+                            disabled={isBusyOnlyUser || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'only_user', c)}
+                            className="data-[state=checked]:bg-purple-700 scale-75 origin-right"
+                          />
+                        </div>
                       </div>
                     </div>
                   )

@@ -182,13 +182,17 @@ export default function Layout() {
 
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
-    if (key === 'ponto_quiosque') return true
 
     // Checagem primária pela matriz de cargo
     if (rolePermissionsMap && Object.keys(rolePermissionsMap).length > 0) {
       if (rolePermissionsMap[key] !== undefined) {
         return Boolean(rolePermissionsMap[key])
       }
+    }
+
+    if (key === 'ponto_quiosque') {
+      // Padrão do ponto: visível apenas para PRODUÇÃO e ADMINISTRADOR
+      return false
     }
 
     if (!userPermissions) return false

@@ -5,12 +5,20 @@ import {
   isUserAdmin,
   type ResolvedPermissions,
 } from '@/services/menuPermissions'
+import {
+  getUserCanonicalRole,
+  getRoleDetailedPermissionsMap,
+  type RoleModulePermissionRules,
+} from '@/services/rolePermissions'
 
 export interface ModulePermissionCheck {
   canView: boolean
   canAdd: boolean
   canUpdate: boolean
   canDelete: boolean
+  canSave: boolean
+  canEdit: boolean
+  onlyUser: boolean
   canCancel: boolean
   canConfigure: boolean
   visibleInSidebar: boolean
@@ -31,17 +39,31 @@ export interface ModulePermissionCheck {
  */
 export function useModulePermission(moduleKey?: string): ModulePermissionCheck & {
   permissions: ResolvedPermissions | null
+  roleRules: RoleModulePermissionRules | null
   refetch: () => Promise<void>
 } {
   const { user } = useAuth()
   const [permissions, setPermissions] = useState<ResolvedPermissions | null>(null)
+  const [roleRulesMap, setRoleRulesMap] = useState<Record<
+    string,
+    RoleModulePermissionRules
+  > | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   const fetchPerms = async () => {
     setIsLoading(true)
     try {
-      const res = await resolveUserPermissions(user)
+      const [res, role] = await Promise.all([
+        resolveUserPermissions(user),
+        getUserCanonicalRole(user),
+      ])
       setPermissions(res)
+      if (role && role !== 'ADMINISTRADOR') {
+        const rules = await getRoleDetailedPermissionsMap(role)
+        setRoleRulesMap(rules)
+      } else {
+        setRoleRulesMap(null)
+      }
     } catch (e) {
       console.warn('Erro ao carregar permissões do usuário:', e)
     } finally {
@@ -61,6 +83,9 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canAdd: true,
       canUpdate: true,
       canDelete: true,
+      canSave: true,
+      canEdit: true,
+      onlyUser: false,
       canCancel: true,
       canConfigure: true,
       visibleInSidebar: true,
@@ -75,24 +100,68 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       isAdmin: true,
       isLoading: false,
       permissions,
+      roleRules: null,
       refetch: fetchPerms,
     }
   }
 
   const mod = moduleKey && permissions?.modules ? permissions.modules[moduleKey] : null
+  const currentRoleRules = moduleKey && roleRulesMap ? roleRulesMap[moduleKey] : null
+
+  // Prioriza regras detalhadas da matriz de cargo (role_permissions)
+  const canView =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_view)
+      : mod
+        ? Boolean(mod.can_view)
+        : true
+
+  const canEdit =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_edit)
+      : mod
+        ? Boolean(mod.can_update)
+        : true
+
+  const canAdd =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_add)
+      : mod
+        ? Boolean(mod.can_add)
+        : true
+
+  const canDelete =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_delete)
+      : mod
+        ? Boolean(mod.can_delete)
+        : false
+
+  const canSave =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_save)
+      : canEdit
+
+  const onlyUser =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.only_user)
+      : false
 
   return {
-    canView: mod ? Boolean(mod.can_view) : true,
-    canAdd: mod ? Boolean(mod.can_add) : true,
-    canUpdate: mod ? Boolean(mod.can_update) : true,
-    canDelete: mod ? Boolean(mod.can_delete) : false,
+    canView,
+    canAdd,
+    canUpdate: canEdit,
+    canDelete,
+    canSave,
+    canEdit,
+    onlyUser,
     canCancel: mod
       ? mod.can_cancel !== undefined
         ? Boolean(mod.can_cancel)
-        : Boolean(mod.can_update || mod.can_delete)
+        : Boolean(canEdit || canDelete)
       : true,
     canConfigure: mod ? Boolean(mod.can_configure) : false,
-    visibleInSidebar: mod ? Boolean(mod.visible_in_sidebar) : true,
+    visibleInSidebar: mod ? Boolean(mod.visible_in_sidebar) : canView,
     canViewValues: mod ? Boolean(mod.can_view_values) : (permissions?.canViewValues ?? true),
     canPrintWithValue: mod
       ? Boolean(mod.can_print_with_value)
@@ -122,6 +191,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     isAdmin: false,
     isLoading,
     permissions,
+    roleRules: currentRoleRules || null,
     refetch: fetchPerms,
   }
 }

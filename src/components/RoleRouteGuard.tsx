@@ -24,6 +24,15 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
 
     async function checkPermission() {
       if (!user) {
+        if (moduleKey === 'ponto_quiosque') {
+          // Terminal físico de ponto opera sem usuário logado (modo quiosque compartilhado via PIN)
+          if (active) {
+            setIsAllowed(true)
+            setChecking(false)
+          }
+          return
+        }
+
         if (active) {
           setIsAllowed(false)
           setChecking(false)
@@ -73,6 +82,9 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
 
         if (map[moduleKey] !== undefined) {
           setIsAllowed(Boolean(map[moduleKey]))
+        } else if (moduleKey === 'ponto_quiosque') {
+          // Padrão do ponto: liberado apenas para PRODUÇÃO e ADMINISTRADOR
+          setIsAllowed(canonicalRole === 'PRODUÇÃO')
         } else {
           setIsAllowed(true)
         }

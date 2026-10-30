@@ -1053,11 +1053,15 @@ export default function Vendedores() {
   const loadPontoData = async (collabId: string, month: string) => {
     try {
       setLoadingPonto(true)
+      const userUnidade = user?.unidade || 'MATRIZ'
+      const isAdm = isUserAdmin(user)
       const [entries, requests] = await Promise.all([
         getTimeTrackingEntries({
           sellerId: collabId,
           startDate: `${month}-01`,
           endDate: `${month}-31`,
+          userUnidade,
+          isAdmin: isAdm,
         }),
         getOvertimeRequests({ sellerId: collabId }),
       ])

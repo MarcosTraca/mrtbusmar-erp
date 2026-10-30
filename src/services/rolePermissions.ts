@@ -8,8 +8,22 @@ export interface RolePermissionModel {
   module_key: string
   module_name: string
   can_view: boolean
+  can_add?: boolean
+  can_delete?: boolean
+  can_edit?: boolean
+  can_save?: boolean
+  only_user?: boolean
   created?: string
   updated?: string
+}
+
+export interface RoleModulePermissionRules {
+  can_view: boolean
+  can_add: boolean
+  can_delete: boolean
+  can_edit: boolean
+  can_save: boolean
+  only_user: boolean
 }
 
 export interface SystemModuleItem {
@@ -31,6 +45,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     path: '/painel',
     category: 'PRINCIPAL',
     description: 'VISÃO GERAL, INDICADORES E RESUMO OPERACIONAL',
+  },
+  {
+    key: 'ponto_quiosque',
+    name: 'PONTO DA PRODUÇÃO',
+    path: '/ponto',
+    category: 'PRINCIPAL',
+    description: 'TERMINAL DE MARCAÇÃO DE PONTO POR PIN DA PRODUÇÃO',
   },
   {
     key: 'crm_leads',
@@ -273,6 +294,7 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> = {
   PRODUÇÃO: {
     painel: false,
+    ponto_quiosque: true,
     crm_leads: false,
     crm_atividades: false,
     crm_pos_venda: false,
@@ -309,6 +331,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
   },
   FINANCEIRO: {
     painel: true,
+    ponto_quiosque: false,
     crm_leads: false,
     crm_atividades: false,
     crm_pos_venda: false,
@@ -345,6 +368,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
   },
   ADMINISTRATIVO: {
     painel: true,
+    ponto_quiosque: false,
     crm_leads: true,
     crm_atividades: true,
     crm_pos_venda: true,
@@ -381,6 +405,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
   },
   COMERCIAL: {
     painel: true,
+    ponto_quiosque: false,
     crm_leads: true,
     crm_atividades: true,
     crm_pos_venda: true,
@@ -496,58 +521,87 @@ export async function getUserCanonicalRole(
  */
 export async function getRolePermissionsMap(role: string): Promise<Record<string, boolean>> {
   const normRole = role.toUpperCase()
-  const defaultMap: Record<string, boolean> = {
+  const detailedMap = await getRoleDetailedPermissionsMap(normRole)
+  const simpleMap: Record<string, boolean> = {}
+  for (const [key, rules] of Object.entries(detailedMap)) {
+    simpleMap[key] = rules.can_view
+  }
+  return simpleMap
+}
+
+/**
+ * Carrega a matriz detalhada com todas as ações (visualizar, adicionar, remover, editar, salvar, apenas do usuário)
+ */
+export async function getRoleDetailedPermissionsMap(
+  role: string,
+): Promise<Record<string, RoleModulePermissionRules>> {
+  const normRole = role.toUpperCase()
+  const defaultViews: Record<string, boolean> = {
     ...(DEFAULT_ROLE_PERMISSIONS[normRole] || DEFAULT_ROLE_PERMISSIONS['ADMINISTRATIVO']),
   }
 
+  const result: Record<string, RoleModulePermissionRules> = {}
+  SYSTEM_MODULES.forEach((mod) => {
+    const canViewDefault = defaultViews[mod.key] ?? false
+    result[mod.key] = {
+      can_view: canViewDefault,
+      can_add: canViewDefault,
+      can_delete: canViewDefault,
+      can_edit: canViewDefault,
+      can_save: canViewDefault,
+      only_user: false,
+    }
+  })
+
   try {
-    // Busca na coleção role_permissions se existir
     const records = await pb.collection('role_permissions').getFullList<RolePermissionModel>({
       filter: `role = '${normRole}'`,
     })
 
     if (records.length > 0) {
       for (const rec of records) {
-        defaultMap[rec.module_key] = Boolean(rec.can_view)
-      }
-    }
-  } catch {
-    // Se a coleção ainda não tiver sido sincronizada, fallback para menu_permissions ou default
-    try {
-      const legacy = await pb.collection('menu_permissions').getFullList({
-        filter: `role = '${normRole.toLowerCase()}' || role = '${normRole}'`,
-      })
-      if (legacy.length > 0) {
-        for (const rec of legacy) {
-          defaultMap[rec.menu_key] = Boolean(rec.can_view)
+        const canView = Boolean(rec.can_view)
+        result[rec.module_key] = {
+          can_view: canView,
+          can_add: rec.can_add !== undefined ? Boolean(rec.can_add) : canView,
+          can_delete: rec.can_delete !== undefined ? Boolean(rec.can_delete) : canView,
+          can_edit: rec.can_edit !== undefined ? Boolean(rec.can_edit) : canView,
+          can_save: rec.can_save !== undefined ? Boolean(rec.can_save) : canView,
+          only_user: Boolean(rec.only_user),
         }
       }
-    } catch {
-      /* fallback silencioso para defaults */
     }
+  } catch (err) {
+    console.warn('Erro ao ler role_permissions detalhadas:', err)
   }
 
-  // Garantia estrita de negócio solicitada pelo usuário:
-  // "PRODUÇÃO perde PAINEL GERAL e UNIDADES já na versão inicial"
-  if (normRole === 'PRODUÇÃO') {
-    // Se não for explicitamente gravado como true no banco
-    if (defaultMap['painel'] === undefined) defaultMap['painel'] = false
-    if (defaultMap['producao_unidades'] === undefined) defaultMap['producao_unidades'] = false
-  }
-
-  return defaultMap
+  return result
 }
 
 /**
- * Salva a permissão de um módulo para um cargo no banco (PocketBase)
+ * Salva a permissão de um módulo para um cargo no banco (PocketBase) com suporte a todas as regras
  */
 export async function saveRolePermission(
   role: string,
   moduleKey: string,
   moduleName: string,
   canView: boolean,
+  extraRules?: Partial<RoleModulePermissionRules>,
 ): Promise<void> {
   const normRole = role.toUpperCase()
+  const payload: Record<string, any> = {
+    role: normRole,
+    module_key: moduleKey,
+    module_name: moduleName,
+    can_view: canView,
+  }
+
+  if (extraRules?.can_add !== undefined) payload.can_add = extraRules.can_add
+  if (extraRules?.can_delete !== undefined) payload.can_delete = extraRules.can_delete
+  if (extraRules?.can_edit !== undefined) payload.can_edit = extraRules.can_edit
+  if (extraRules?.can_save !== undefined) payload.can_save = extraRules.can_save
+  if (extraRules?.only_user !== undefined) payload.only_user = extraRules.only_user
+
   try {
     const existing = await pb.collection('role_permissions').getFullList<RolePermissionModel>({
       filter: `role = '${normRole}' && module_key = '${moduleKey}'`,
@@ -555,42 +609,12 @@ export async function saveRolePermission(
     })
 
     if (existing.length > 0) {
-      await pb.collection('role_permissions').update(existing[0].id, {
-        can_view: canView,
-      })
+      await pb.collection('role_permissions').update(existing[0].id, payload)
     } else {
-      await pb.collection('role_permissions').create({
-        role: normRole,
-        module_key: moduleKey,
-        module_name: moduleName,
-        can_view: canView,
-      })
+      await pb.collection('role_permissions').create(payload)
     }
   } catch (err) {
-    // Tenta fallback em menu_permissions para garantir persistência mesmo antes de migration
-    try {
-      const legacy = await pb.collection('menu_permissions').getFullList({
-        filter: `role = '${normRole}' && menu_key = '${moduleKey}'`,
-        limit: 1,
-      })
-      if (legacy.length > 0) {
-        await pb.collection('menu_permissions').update(legacy[0].id, {
-          can_view: canView,
-          visible_in_sidebar: canView,
-        })
-      } else {
-        await pb.collection('menu_permissions').create({
-          role: normRole,
-          menu_key: moduleKey,
-          menu_name: moduleName,
-          can_view: canView,
-          can_edit: canView,
-          visible_in_sidebar: canView,
-        })
-      }
-    } catch (legacyErr) {
-      console.error('Erro ao salvar permissão por cargo:', err, legacyErr)
-      throw err
-    }
+    console.error('Erro ao salvar permissão por cargo:', err)
+    throw err
   }
 }
