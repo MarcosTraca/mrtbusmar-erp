@@ -293,8 +293,8 @@ export async function createMaterialTransfer(
 
   const userName =
     currentUser?.name ||
-    currentUser?.email ||
     (pb.authStore.record as any)?.name ||
+    currentUser?.email ||
     (pb.authStore.record as any)?.email ||
     'USUÁRIO'
   const userId = currentUser?.id || pb.authStore.record?.id || undefined
@@ -361,8 +361,8 @@ export async function markTransferAsSent(params: {
 }): Promise<MaterialTransferModel> {
   const userName =
     params.currentUser?.name ||
-    params.currentUser?.email ||
     (pb.authStore.record as any)?.name ||
+    params.currentUser?.email ||
     (pb.authStore.record as any)?.email ||
     'USUÁRIO'
   const userId = params.currentUser?.id || pb.authStore.record?.id || undefined
@@ -409,8 +409,8 @@ export async function markTransferAsReceived(params: {
 }): Promise<MaterialTransferModel> {
   const userName =
     params.currentUser?.name ||
-    params.currentUser?.email ||
     (pb.authStore.record as any)?.name ||
+    params.currentUser?.email ||
     (pb.authStore.record as any)?.email ||
     'USUÁRIO'
   const userId = params.currentUser?.id || pb.authStore.record?.id || undefined
