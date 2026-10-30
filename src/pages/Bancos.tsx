@@ -600,8 +600,8 @@ export function Bancos() {
                       </div>
                     </div>
 
-                    {/* Barra de Ações dentro do banner do card: Favoritar, Editar e Excluir */}
-                    <div className="flex items-center gap-1.5 self-end sm:self-start shrink-0 bg-[#F2F7FA] dark:bg-[#1B2838] p-1 rounded-xl border border-[#D6E3EE] dark:border-[#203144]">
+                    {/* Barra de Ações dentro do banner do card: Favoritar, Editar e Excluir (somente ícones) */}
+                    <div className="flex items-center gap-1 self-end sm:self-start shrink-0 bg-[#F2F7FA] dark:bg-[#1B2838] p-1 rounded-xl border border-[#D6E3EE] dark:border-[#203144]">
                       {(canUpdate || isAdmin) && (
                         <>
                           <Button
@@ -610,10 +610,10 @@ export function Bancos() {
                             size="sm"
                             disabled={settingDefaultId === bank.id}
                             onClick={() => handleSetDefaultFromCard(bank)}
-                            className={`h-8 px-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 uppercase ${
+                            className={`h-8 w-8 p-0 rounded-lg transition-colors flex items-center justify-center ${
                               isThisDefault
-                                ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 shadow-2xs'
-                                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-white dark:hover:bg-[#141E2B]'
+                                ? 'text-white bg-[#2070A0] hover:bg-[#1B5E86] border border-[#2070A0] shadow-2xs'
+                                : 'text-[#5A6D80] dark:text-[#8EABC0] hover:text-[#2070A0] dark:hover:text-[#6DB8E8] hover:bg-white dark:hover:bg-[#141E2B]'
                             }`}
                             title={
                               isThisDefault
@@ -627,29 +627,27 @@ export function Bancos() {
                             }
                           >
                             {settingDefaultId === bank.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                              <Loader2 className="h-4 w-4 animate-spin text-current" />
                             ) : (
                               <Star
-                                className={`h-3.5 w-3.5 ${
-                                  isThisDefault ? 'fill-amber-500 text-amber-500' : 'text-current'
+                                className={`h-4 w-4 ${
+                                  isThisDefault
+                                    ? 'fill-white text-white drop-shadow-xs'
+                                    : 'text-current'
                                 }`}
                               />
                             )}
-                            <span className="text-[10px]">
-                              {isThisDefault ? 'FAVORITO' : 'FAVORITAR'}
-                            </span>
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditModal(bank)}
-                            className="h-8 px-2 rounded-lg text-xs font-bold text-[#1B5E86] dark:text-[#6DB8E8] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center gap-1 uppercase"
+                            className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] dark:text-[#6DB8E8] hover:text-[#2070A0] hover:bg-white dark:hover:bg-[#141E2B] transition-colors flex items-center justify-center"
                             title="EDITAR CADASTRO DO BANCO"
                             aria-label="EDITAR CADASTRO DO BANCO"
                           >
-                            <Edit2 className="h-3.5 w-3.5" />
-                            <span className="text-[10px]">EDITAR</span>
+                            <Edit2 className="h-4 w-4" />
                           </Button>
                         </>
                       )}
@@ -659,12 +657,11 @@ export function Bancos() {
                           variant="ghost"
                           size="sm"
                           onClick={() => confirmDelete(bank)}
-                          className="h-8 px-2 rounded-lg text-xs font-bold text-[#C76A5A] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D] transition-colors flex items-center gap-1 uppercase"
+                          className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] dark:hover:bg-[#2F1F1D] transition-colors flex items-center justify-center"
                           title="EXCLUIR BANCO"
                           aria-label="EXCLUIR BANCO"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span className="text-[10px]">EXCLUIR</span>
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
                     </div>
