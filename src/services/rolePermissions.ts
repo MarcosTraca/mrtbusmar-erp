@@ -89,6 +89,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'GERENCIAMENTO DAS UNIDADES OPERACIONAIS DE PRODUÇÃO',
   },
   {
+    key: 'transferencia_materiais',
+    name: 'PRODUÇÃO — TRANSFERÊNCIA DE MATERIAIS',
+    path: '/producao/transferencia',
+    category: 'PRODUÇÃO',
+    description: 'SOLICITAÇÕES, ENVIOS E RECEBIMENTO DE MATERIAIS ENTRE MATRIZ E FILIAL',
+  },
+  {
     key: 'fornecedores',
     name: 'FORNECEDORES',
     path: '/fornecedores',
@@ -300,6 +307,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_pos_venda: false,
     producao_distribuicao: true,
     producao_unidades: false, // BLOQUEADO PARA PRODUÇÃO
+    transferencia_materiais: true, // VISÍVEL POR PADRÃO PARA PRODUÇÃO
     fornecedores: false,
     clientes: false,
     financeiro: false,
@@ -337,6 +345,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_pos_venda: false,
     producao_distribuicao: false,
     producao_unidades: false,
+    transferencia_materiais: false,
     fornecedores: true,
     clientes: true,
     financeiro: true,
@@ -374,6 +383,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_pos_venda: true,
     producao_distribuicao: true,
     producao_unidades: true,
+    transferencia_materiais: false,
     fornecedores: true,
     clientes: true,
     financeiro: true,
@@ -411,6 +421,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     crm_pos_venda: true,
     producao_distribuicao: false,
     producao_unidades: false,
+    transferencia_materiais: false,
     fornecedores: false,
     clientes: true,
     financeiro: false,

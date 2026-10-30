@@ -57,6 +57,7 @@ import CrmAtividades from '@/pages/CrmAtividades'
 import CrmPosVenda from '@/pages/CrmPosVenda'
 import ProducaoUnidades from '@/pages/ProducaoUnidades'
 import ProducaoDistribuicao from '@/pages/ProducaoDistribuicao'
+import TransferenciaMateriais from '@/pages/TransferenciaMateriais'
 import Fornecedores from '@/pages/Fornecedores'
 import FornecedorForm from '@/pages/FornecedorForm'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
@@ -210,6 +211,17 @@ function AppRoutes() {
                   moduleName="PRODUÇÃO — DISTRIBUIÇÃO"
                 >
                   <ProducaoDistribuicao />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/producao/transferencia"
+              element={
+                <RoleRouteGuard
+                  moduleKey="transferencia_materiais"
+                  moduleName="PRODUÇÃO — TRANSFERÊNCIA DE MATERIAIS"
+                >
+                  <TransferenciaMateriais />
                 </RoleRouteGuard>
               }
             />

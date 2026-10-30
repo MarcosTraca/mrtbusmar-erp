@@ -1,0 +1,1552 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import {
+  ArrowLeftRight,
+  Plus,
+  Search,
+  Filter,
+  Truck,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Send,
+  Building2,
+  Calendar,
+  User,
+  FileText,
+  AlertTriangle,
+  RotateCcw,
+  Loader2,
+  Eye,
+  Trash2,
+  Package,
+  Layers,
+  ChevronRight,
+  Info,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import { getItems, type ItemModel } from '@/services/items'
+import {
+  getMaterialTransfers,
+  getMaterialTransferById,
+  createMaterialTransfer,
+  markTransferAsSent,
+  markTransferAsReceived,
+  cancelMaterialTransfer,
+  formatBrasiliaDateTime,
+  formatBrasiliaDate,
+  type MaterialTransferModel,
+  type MaterialTransferStatus,
+} from '@/services/materialTransfers'
+
+interface FormItemRow {
+  itemId: string
+  itemNome: string
+  unidadeMedida: string
+  quantidade: number
+  observacao: string
+}
+
+export function TransferenciaMateriais() {
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const perm = useModulePermission('transferencia_materiais')
+
+  // Unidade do usuário logado (padrão MATRIZ se não definida)
+  const userUnidade = (user?.unidade || 'MATRIZ').toUpperCase() as 'MATRIZ' | 'FILIAL'
+  const isAdmin = Boolean(perm.isAdmin)
+
+  // Estado da listagem e filtros
+  const [transfers, setTransfers] = useState<MaterialTransferModel[]>([])
+  const [loading, setLoading] = useState(true)
+  const [statusFilter, setStatusFilter] = useState<MaterialTransferStatus | 'TODOS'>('TODOS')
+  const [unidadeFilter, setUnidadeFilter] = useState<'TODOS' | 'MATRIZ' | 'FILIAL'>('TODOS')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+
+  // Catálogo de itens para seleção
+  const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
+
+  // Modal: Nova Solicitação
+  const [isNewModalOpen, setIsNewModalOpen] = useState(false)
+  const [formOrigem, setFormOrigem] = useState<'MATRIZ' | 'FILIAL'>(userUnidade)
+  const [formDestino, setFormDestino] = useState<'MATRIZ' | 'FILIAL'>(
+    userUnidade === 'MATRIZ' ? 'FILIAL' : 'MATRIZ',
+  )
+  const [formObs, setFormObs] = useState('')
+  const [formItems, setFormItems] = useState<FormItemRow[]>([])
+  const [submittingCreate, setSubmittingCreate] = useState(false)
+
+  // Campos temporários para adicionar item à solicitação
+  const [selectedCatalogId, setSelectedCatalogId] = useState('')
+  const [manualItemName, setManualItemName] = useState('')
+  const [itemQty, setItemQty] = useState<number>(1)
+  const [itemUnit, setItemUnit] = useState('UN')
+  const [itemObs, setItemObs] = useState('')
+
+  // Modal: Detalhes e Rastro
+  const [selectedTransfer, setSelectedTransfer] = useState<MaterialTransferModel | null>(null)
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
+  const [loadingDetail, setLoadingDetail] = useState(false)
+
+  // Modal: Marcar Envio
+  const [isSendModalOpen, setIsSendModalOpen] = useState(false)
+  const [sendDate, setSendDate] = useState<string>(() => {
+    return new Date().toISOString().substring(0, 10)
+  })
+  const [sendObs, setSendObs] = useState('')
+  const [submittingSend, setSubmittingSend] = useState(false)
+
+  // Modal: Marcar Recebimento
+  const [isReceiveModalOpen, setIsReceiveModalOpen] = useState(false)
+  const [receiveObs, setReceiveObs] = useState('')
+  const [submittingReceive, setSubmittingReceive] = useState(false)
+
+  // Modal: Cancelar
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [submittingCancel, setSubmittingCancel] = useState(false)
+
+  // Carrega catálogo de itens
+  useEffect(() => {
+    async function loadCatalog() {
+      try {
+        const list = await getItems()
+        setCatalogItems(list)
+      } catch (err) {
+        console.warn('Erro ao carregar catálogo de itens:', err)
+      }
+    }
+    loadCatalog()
+  }, [])
+
+  // Carrega lista de transferências com isolamento aplicado
+  const fetchTransfersList = async () => {
+    setLoading(true)
+    try {
+      const list = await getMaterialTransfers({
+        userUnidade: isAdmin ? null : userUnidade,
+        isAdmin,
+        status: statusFilter === 'TODOS' ? '' : statusFilter,
+        unidadeOrigemOuDestino: unidadeFilter === 'TODOS' ? '' : unidadeFilter,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        searchItem: searchQuery || undefined,
+      })
+      setTransfers(list)
+    } catch (err) {
+      console.error('Erro ao buscar transferências:', err)
+      toast({
+        title: 'ERRO AO CARREGAR',
+        description: 'NÃO FOI POSSÍVEL CARREGAR AS TRANSFERÊNCIAS DE MATERIAIS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchTransfersList()
+  }, [userUnidade, isAdmin, statusFilter, unidadeFilter, startDate, endDate])
+
+  // Busca rápida na listagem
+  const filteredTransfers = useMemo(() => {
+    if (!searchQuery.trim()) return transfers
+    const q = searchQuery.trim().toUpperCase()
+    return transfers.filter((t) => {
+      const matchNum = t.numero.toUpperCase().includes(q)
+      const matchReq = (t.solicitado_por_nome || '').toUpperCase().includes(q)
+      const matchObs = (t.observacao_solicitacao || '').toUpperCase().includes(q)
+      const matchItems = (t.items || []).some((it) => it.item_nome.toUpperCase().includes(q))
+      return matchNum || matchReq || matchObs || matchItems
+    })
+  }, [transfers, searchQuery])
+
+  // Contadores por status
+  const counts = useMemo(() => {
+    const total = transfers.length
+    const solicitadas = transfers.filter((t) => t.status === 'SOLICITADA').length
+    const enviadas = transfers.filter((t) => t.status === 'ENVIADA').length
+    const recebidas = transfers.filter((t) => t.status === 'RECEBIDA').length
+    const canceladas = transfers.filter((t) => t.status === 'CANCELADA').length
+    return { total, solicitadas, enviadas, recebidas, canceladas }
+  }, [transfers])
+
+  // Abre modal de nova solicitação
+  const handleOpenNewModal = () => {
+    // Para não-admin: origem é obrigatoriamente a sua unidade, destino é a outra
+    const defaultOrigem = isAdmin ? 'MATRIZ' : userUnidade
+    const defaultDestino = defaultOrigem === 'MATRIZ' ? 'FILIAL' : 'MATRIZ'
+
+    setFormOrigem(defaultOrigem)
+    setFormDestino(defaultDestino)
+    setFormObs('')
+    setFormItems([])
+    setSelectedCatalogId('')
+    setManualItemName('')
+    setItemQty(1)
+    setItemUnit('UN')
+    setItemObs('')
+    setIsNewModalOpen(true)
+  }
+
+  // Adiciona item temporário à solicitação
+  const handleAddFormItem = () => {
+    let finalName = manualItemName.trim().toUpperCase()
+    let finalUnit = itemUnit.trim().toUpperCase()
+
+    if (selectedCatalogId) {
+      const found = catalogItems.find((ci) => ci.id === selectedCatalogId)
+      if (found) {
+        finalName = found.name.toUpperCase()
+        if (found.unit) finalUnit = found.unit.toUpperCase()
+      }
+    }
+
+    if (!finalName) {
+      toast({
+        title: 'NOME DO ITEM OBRIGATÓRIO',
+        description: 'SELECIONE UM ITEM DO CATÁLOGO OU DIGITE O NOME DO MATERIAL.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!itemQty || itemQty <= 0) {
+      toast({
+        title: 'QUANTIDADE INVÁLIDA',
+        description: 'INFORME UMA QUANTIDADE MAIOR QUE ZERO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const newItem: FormItemRow = {
+      itemId: selectedCatalogId || '',
+      itemNome: finalName,
+      unidadeMedida: finalUnit || 'UN',
+      quantidade: Number(itemQty),
+      observacao: itemObs.trim().toUpperCase(),
+    }
+
+    setFormItems((prev) => [...prev, newItem])
+    // Limpa campos
+    setSelectedCatalogId('')
+    setManualItemName('')
+    setItemQty(1)
+    setItemUnit('UN')
+    setItemObs('')
+  }
+
+  // Remove item temporário
+  const handleRemoveFormItem = (index: number) => {
+    setFormItems((prev) => prev.filter((_, idx) => idx !== index))
+  }
+
+  // Submete nova solicitação
+  const handleCreateTransfer = async () => {
+    if (formItems.length === 0) {
+      toast({
+        title: 'NENHUM ITEM ADICIONADO',
+        description: 'ADICIONE AO MENOS UM ITEM PARA CRIAR A TRANSFERÊNCIA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (formOrigem === formDestino) {
+      toast({
+        title: 'UNIDADES IGUAIS',
+        description: 'A UNIDADE DE ORIGEM E DESTINO NÃO PODEM SER A MESMA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSubmittingCreate(true)
+    try {
+      await createMaterialTransfer(
+        {
+          unidade_origem: formOrigem,
+          unidade_destino: formDestino,
+          observacao_solicitacao: formObs,
+          items: formItems.map((it) => ({
+            item: it.itemId || undefined,
+            item_nome: it.itemNome,
+            unidade_medida: it.unidadeMedida,
+            quantidade: it.quantidade,
+            observacao: it.observacao,
+          })),
+        },
+        {
+          id: user?.id,
+          name: user?.name,
+          email: user?.email,
+        },
+      )
+
+      toast({
+        title: 'SOLICITAÇÃO REGISTRADA COM SUCESSO',
+        description: `TRANSFERÊNCIA CRIADA DA ${formOrigem} PARA A ${formDestino}.`,
+      })
+      setIsNewModalOpen(false)
+      fetchTransfersList()
+    } catch (err: any) {
+      console.error('Erro ao criar transferência:', err)
+      toast({
+        title: 'FALHA AO SOLICITAR',
+        description: err?.message || 'NÃO FOI POSSÍVEL CRIAR A TRANSFERÊNCIA DE MATERIAIS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingCreate(false)
+    }
+  }
+
+  // Abre detalhes e rastro
+  const handleOpenDetail = async (transfer: MaterialTransferModel) => {
+    setSelectedTransfer(transfer)
+    setIsDetailModalOpen(true)
+    setLoadingDetail(true)
+    try {
+      const fresh = await getMaterialTransferById(transfer.id)
+      setSelectedTransfer(fresh)
+    } catch (err) {
+      console.warn('Erro ao atualizar detalhes da transferência:', err)
+    } finally {
+      setLoadingDetail(false)
+    }
+  }
+
+  // Submete envio
+  const handleConfirmSend = async () => {
+    if (!selectedTransfer) return
+    if (!sendDate) {
+      toast({
+        title: 'DATA DE ENVIO OBRIGATÓRIA',
+        description: 'SELECIONE A DATA DO ENVIO DO MATERIAL.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSubmittingSend(true)
+    try {
+      const updated = await markTransferAsSent({
+        transferId: selectedTransfer.id,
+        dataEnvio: sendDate,
+        observacaoEnvio: sendObs,
+        currentUser: { id: user?.id, name: user?.name, email: user?.email },
+      })
+      setSelectedTransfer(updated)
+      setIsSendModalOpen(false)
+      toast({
+        title: 'ENVIO REGISTRADO COM SUCESSO',
+        description: `A TRANSFERÊNCIA ${updated.numero} FOI MARCADA COMO ENVIADA.`,
+      })
+      fetchTransfersList()
+    } catch (err: any) {
+      console.error('Erro ao marcar envio:', err)
+      toast({
+        title: 'FALHA AO REGISTRAR ENVIO',
+        description: err?.message || 'ERRO AO GRAVAR A DATA DE ENVIO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingSend(false)
+    }
+  }
+
+  // Submete recebimento
+  const handleConfirmReceive = async () => {
+    if (!selectedTransfer) return
+
+    setSubmittingReceive(true)
+    try {
+      const updated = await markTransferAsReceived({
+        transferId: selectedTransfer.id,
+        observacaoRecebimento: receiveObs,
+        currentUser: { id: user?.id, name: user?.name, email: user?.email },
+      })
+      setSelectedTransfer(updated)
+      setIsReceiveModalOpen(false)
+      toast({
+        title: 'RECEBIMENTO CONFIRMADO',
+        description: `A TRANSFERÊNCIA ${updated.numero} FOI CONFERIDA E MARCADA COMO RECEBIDA.`,
+      })
+      fetchTransfersList()
+    } catch (err: any) {
+      console.error('Erro ao registrar recebimento:', err)
+      toast({
+        title: 'FALHA AO REGISTRAR RECEBIMENTO',
+        description: err?.message || 'ERRO AO GRAVAR RECEBIMENTO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingReceive(false)
+    }
+  }
+
+  // Submete cancelamento
+  const handleConfirmCancel = async () => {
+    if (!selectedTransfer) return
+    if (!cancelReason.trim()) {
+      toast({
+        title: 'MOTIVO OBRIGATÓRIO',
+        description: 'INFORME O MOTIVO DO CANCELAMENTO DA TRANSFERÊNCIA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setSubmittingCancel(true)
+    try {
+      const updated = await cancelMaterialTransfer({
+        transferId: selectedTransfer.id,
+        motivoCancelamento: cancelReason,
+        currentUser: { id: user?.id, name: user?.name, email: user?.email },
+      })
+      setSelectedTransfer(updated)
+      setIsCancelModalOpen(false)
+      toast({
+        title: 'TRANSFERÊNCIA CANCELADA',
+        description: `A TRANSFERÊNCIA ${updated.numero} FOI CANCELADA COM SUCESSO.`,
+      })
+      fetchTransfersList()
+    } catch (err: any) {
+      console.error('Erro ao cancelar transferência:', err)
+      toast({
+        title: 'FALHA AO CANCELAR',
+        description: err?.message || 'ERRO AO CANCELAR TRANSFERÊNCIA.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingCancel(false)
+    }
+  }
+
+  // Estilo de badge do status
+  const getStatusBadge = (status: MaterialTransferStatus) => {
+    switch (status) {
+      case 'SOLICITADA':
+        return (
+          <Badge
+            variant="outline"
+            className="bg-amber-50 text-amber-900 border-amber-300 text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
+          >
+            <Clock className="h-3 w-3 text-amber-600" />
+            <span>SOLICITADA</span>
+          </Badge>
+        )
+      case 'ENVIADA':
+        return (
+          <Badge
+            variant="outline"
+            className="bg-sky-50 text-sky-900 border-sky-300 text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
+          >
+            <Truck className="h-3 w-3 text-sky-600" />
+            <span>ENVIADA</span>
+          </Badge>
+        )
+      case 'RECEBIDA':
+        return (
+          <Badge
+            variant="outline"
+            className="bg-emerald-50 text-emerald-900 border-emerald-300 text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
+          >
+            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+            <span>RECEBIDA</span>
+          </Badge>
+        )
+      case 'CANCELADA':
+        return (
+          <Badge
+            variant="outline"
+            className="bg-rose-50 text-rose-900 border-rose-300 text-[10px] font-bold uppercase py-0.5 px-2.5 flex items-center gap-1"
+          >
+            <XCircle className="h-3 w-3 text-rose-600" />
+            <span>CANCELADA</span>
+          </Badge>
+        )
+      default:
+        return (
+          <Badge variant="outline" className="text-[10px] font-bold uppercase">
+            {status}
+          </Badge>
+        )
+    }
+  }
+
+  // Permissões de ação sobre a transferência selecionada
+  const canSend = useMemo(() => {
+    if (!selectedTransfer) return false
+    if (selectedTransfer.status !== 'SOLICITADA') return false
+    // A unidade de origem marca o envio (ou admin)
+    if (isAdmin) return true
+    return selectedTransfer.unidade_origem === userUnidade
+  }, [selectedTransfer, isAdmin, userUnidade])
+
+  const canReceive = useMemo(() => {
+    if (!selectedTransfer) return false
+    if (selectedTransfer.status !== 'ENVIADA') return false
+    // A unidade de destino confere e marca o recebimento (ou admin)
+    if (isAdmin) return true
+    return selectedTransfer.unidade_destino === userUnidade
+  }, [selectedTransfer, isAdmin, userUnidade])
+
+  const canCancel = useMemo(() => {
+    if (!selectedTransfer) return false
+    // Qualquer das partes pode cancelar enquanto não estiver recebida nem cancelada
+    if (selectedTransfer.status === 'RECEBIDA' || selectedTransfer.status === 'CANCELADA')
+      return false
+    if (isAdmin) return true
+    return (
+      selectedTransfer.unidade_origem === userUnidade ||
+      selectedTransfer.unidade_destino === userUnidade
+    )
+  }, [selectedTransfer, isAdmin, userUnidade])
+
+  return (
+    <div className="space-y-6 pb-16">
+      {/* Banner de cabeçalho */}
+      <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#D6E3EE] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2.5 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
+              <ArrowLeftRight className="h-6 w-6" />
+            </span>
+            <div>
+              <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
+                TRANSFERÊNCIA DE MATERIAIS
+              </h1>
+              <p className="text-xs text-[#5A6D80] uppercase">
+                SOLICITAÇÕES, ENVIOS E RECEBIMENTO DE MATERIAIS ENTRE MATRIZ E FILIAL
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant="outline"
+            className="bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] text-xs font-bold uppercase py-1.5 px-3 flex items-center gap-1.5"
+          >
+            <Building2 className="h-3.5 w-3.5 text-[#2070A0]" />
+            <span>
+              UNIDADE DO USUÁRIO:{' '}
+              <strong className="text-[#2070A0]">
+                {isAdmin ? 'ADMINISTRADOR (TODAS)' : userUnidade}
+              </strong>
+            </span>
+          </Badge>
+
+          {perm.canAdd && (
+            <Button
+              type="button"
+              onClick={handleOpenNewModal}
+              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-md transition-all"
+            >
+              <Plus className="h-4 w-4" />
+              <span>NOVA TRANSFERÊNCIA</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Cards de Resumo */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-xs">
+          <div className="flex items-center justify-between text-xs text-[#5A6D80] uppercase font-bold">
+            <span>SOLICITADAS</span>
+            <Clock className="h-4 w-4 text-amber-600" />
+          </div>
+          <p className="text-2xl font-bold font-mono text-amber-700 mt-2">{counts.solicitadas}</p>
+          <span className="text-[10px] text-[#5A6D80] uppercase">AGUARDANDO ENVIO</span>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-xs">
+          <div className="flex items-center justify-between text-xs text-[#5A6D80] uppercase font-bold">
+            <span>ENVIADAS</span>
+            <Truck className="h-4 w-4 text-sky-600" />
+          </div>
+          <p className="text-2xl font-bold font-mono text-sky-700 mt-2">{counts.enviadas}</p>
+          <span className="text-[10px] text-[#5A6D80] uppercase">EM TRÂNSITO</span>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-xs">
+          <div className="flex items-center justify-between text-xs text-[#5A6D80] uppercase font-bold">
+            <span>RECEBIDAS</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          </div>
+          <p className="text-2xl font-bold font-mono text-emerald-700 mt-2">{counts.recebidas}</p>
+          <span className="text-[10px] text-[#5A6D80] uppercase">CONCLUÍDAS</span>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 border border-[#D6E3EE] shadow-xs">
+          <div className="flex items-center justify-between text-xs text-[#5A6D80] uppercase font-bold">
+            <span>CANCELADAS</span>
+            <XCircle className="h-4 w-4 text-rose-600" />
+          </div>
+          <p className="text-2xl font-bold font-mono text-rose-700 mt-2">{counts.canceladas}</p>
+          <span className="text-[10px] text-[#5A6D80] uppercase">ENCERRADAS</span>
+        </div>
+      </div>
+
+      {/* Painel de Filtros e Busca */}
+      <Card className="rounded-3xl border-[#D6E3EE] shadow-xs overflow-hidden">
+        <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-3.5 px-6">
+          <CardTitle className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+            <Filter className="h-4 w-4 text-[#2070A0]" />
+            <span>FILTROS E PESQUISA DE TRANSFERÊNCIAS</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Busca por texto/item */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                BUSCA POR NÚMERO OU ITEM
+              </label>
+              <div className="relative">
+                <Search className="h-4 w-4 absolute left-3 top-2.5 text-[#5A6D80]" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="EX: TRF-2025, CHAPA, TUBO..."
+                  className="pl-9 h-9 rounded-xl text-xs uppercase"
+                />
+              </div>
+            </div>
+
+            {/* Status */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                STATUS DA TRANSFERÊNCIA
+              </label>
+              <Select value={statusFilter} onValueChange={(val: any) => setStatusFilter(val)}>
+                <SelectTrigger className="h-9 rounded-xl text-xs uppercase">
+                  <SelectValue placeholder="TODOS OS STATUS" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TODOS" className="text-xs uppercase">
+                    TODOS OS STATUS
+                  </SelectItem>
+                  <SelectItem value="SOLICITADA" className="text-xs uppercase">
+                    SOLICITADA
+                  </SelectItem>
+                  <SelectItem value="ENVIADA" className="text-xs uppercase">
+                    ENVIADA
+                  </SelectItem>
+                  <SelectItem value="RECEBIDA" className="text-xs uppercase">
+                    RECEBIDA
+                  </SelectItem>
+                  <SelectItem value="CANCELADA" className="text-xs uppercase">
+                    CANCELADA
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Período De */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                SOLICITADO A PARTIR DE
+              </label>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9 rounded-xl text-xs uppercase"
+              />
+            </div>
+
+            {/* Período Até */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                SOLICITADO ATÉ
+              </label>
+              <Input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9 rounded-xl text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0]">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-[#5A6D80] uppercase">
+                TOTAL ENCONTRADO:
+              </span>
+              <Badge variant="outline" className="font-mono text-xs font-bold uppercase">
+                {filteredTransfers.length} REGISTRO(S)
+              </Badge>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('')
+                  setStatusFilter('TODOS')
+                  setUnidadeFilter('TODOS')
+                  setStartDate('')
+                  setEndDate('')
+                }}
+                className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#D6E3EE] text-[#1B2A38]"
+              >
+                <RotateCcw className="h-3 w-3 mr-1" />
+                <span>LIMPAR FILTROS</span>
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Listagem de Transferências */}
+      <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden">
+        <div className="bg-[#FAFBF9] px-6 py-4 border-b border-[#D6E3EE] flex items-center justify-between">
+          <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+            <Package className="h-4 w-4 text-[#2070A0]" />
+            <span>SOLICITAÇÕES DE TRANSFERÊNCIA DE MATERIAIS</span>
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="p-12 text-center text-xs font-mono text-[#5A6D80] uppercase flex items-center justify-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+            <span>CARREGANDO TRANSFERÊNCIAS...</span>
+          </div>
+        ) : filteredTransfers.length === 0 ? (
+          <div className="p-12 text-center text-xs font-mono text-[#5A6D80] uppercase space-y-2">
+            <ArrowLeftRight className="h-8 w-8 mx-auto opacity-30 text-[#2070A0]" />
+            <p className="font-bold">NENHUMA TRANSFERÊNCIA ENCONTRADA</p>
+            <p className="text-[11px] text-[#5A6D80]/80">
+              UTILIZE O BOTÃO &quot;NOVA TRANSFERÊNCIA&quot; ACIMA PARA REGISTRAR UMA SOLICITAÇÃO.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E2E8F0] overflow-x-auto">
+            {filteredTransfers.map((item) => (
+              <div
+                key={item.id}
+                className="p-4 sm:p-5 hover:bg-[#FAFBF9] transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-[#1B2A38] uppercase">
+                      {item.numero}
+                    </span>
+                    {getStatusBadge(item.status)}
+                    <Badge
+                      variant="outline"
+                      className="bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] text-[10px] font-bold uppercase py-0.5 px-2"
+                    >
+                      {item.unidade_origem} ➜ {item.unidade_destino}
+                    </Badge>
+                  </div>
+
+                  {/* Resumo de itens */}
+                  <div className="text-xs text-[#1B2A38] uppercase font-semibold">
+                    <span>ITENS ({item.items?.length || 0}): </span>
+                    <span className="text-[#5A6D80]">
+                      {item.items && item.items.length > 0
+                        ? item.items
+                            .map(
+                              (it) =>
+                                `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.item_nome}`,
+                            )
+                            .join(' • ')
+                        : 'NENHUM ITEM'}
+                    </span>
+                  </div>
+
+                  {/* Rastro resumido */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5A6D80] uppercase font-mono">
+                    <span className="flex items-center gap-1">
+                      <User className="h-3 w-3 text-[#2070A0]" />
+                      SOLICITADO POR:{' '}
+                      <strong className="text-[#1B2A38]">{item.solicitado_por_nome || '-'}</strong>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Calendar className="h-3 w-3 text-[#2070A0]" />
+                      EM: {formatBrasiliaDateTime(item.data_solicitacao)}
+                    </span>
+                    {item.data_envio && (
+                      <span className="flex items-center gap-1 text-sky-800">
+                        <Truck className="h-3 w-3 text-sky-600" />
+                        ENVIADO EM: {formatBrasiliaDate(item.data_envio)}
+                      </span>
+                    )}
+                    {item.data_recebimento && (
+                      <span className="flex items-center gap-1 text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                        RECEBIDO POR: {item.recebido_por_nome || '-'} (
+                        {formatBrasiliaDateTime(item.data_recebimento)})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenDetail(item)}
+                    className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#1B2A38] hover:bg-white text-xs font-bold uppercase flex items-center gap-1.5"
+                  >
+                    <Eye className="h-4 w-4 text-[#2070A0]" />
+                    <span>DETALHES / RASTRO</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* ========================================================================= */}
+      {/* MODAL: NOVA SOLICITAÇÃO DE TRANSFERÊNCIA */}
+      {/* ========================================================================= */}
+      <Dialog open={isNewModalOpen} onOpenChange={setIsNewModalOpen}>
+        <DialogContent className="max-w-2xl rounded-3xl p-6 border-[#D6E3EE] max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+            <DialogTitle className="text-base font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+              <ArrowLeftRight className="h-5 w-5 text-[#2070A0]" />
+              <span>NOVA SOLICITAÇÃO DE TRANSFERÊNCIA</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+              SELECIONE A UNIDADE DESTINO, OS ITENS DO ESTOQUE E AS QUANTIDADES DESEJADAS.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-3">
+            {/* Unidades de Origem e Destino */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                  UNIDADE DE ORIGEM (SOLICITANTE)
+                </label>
+                {isAdmin ? (
+                  <Select
+                    value={formOrigem}
+                    onValueChange={(val: 'MATRIZ' | 'FILIAL') => {
+                      setFormOrigem(val)
+                      setFormDestino(val === 'MATRIZ' ? 'FILIAL' : 'MATRIZ')
+                    }}
+                  >
+                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MATRIZ" className="text-xs uppercase">
+                        MATRIZ
+                      </SelectItem>
+                      <SelectItem value="FILIAL" className="text-xs uppercase">
+                        FILIAL
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    value={formOrigem}
+                    disabled
+                    className="h-9 rounded-xl text-xs uppercase bg-white font-bold"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                  UNIDADE DE DESTINO (SOLICITADA)
+                </label>
+                {isAdmin ? (
+                  <Select
+                    value={formDestino}
+                    onValueChange={(val: 'MATRIZ' | 'FILIAL') => setFormDestino(val)}
+                  >
+                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MATRIZ" className="text-xs uppercase">
+                        MATRIZ
+                      </SelectItem>
+                      <SelectItem value="FILIAL" className="text-xs uppercase">
+                        FILIAL
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    value={formDestino}
+                    disabled
+                    className="h-9 rounded-xl text-xs uppercase bg-white font-bold text-[#2070A0]"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Adicionar Itens à Solicitação */}
+            <div className="p-4 rounded-2xl border border-[#D6E3EE] space-y-3 bg-white">
+              <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
+                <Plus className="h-4 w-4 text-[#2070A0]" />
+                <span>ADICIONAR MATERIAL / PRODUTO</span>
+              </span>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    SELECIONAR DO CATÁLOGO DE ITENS / PRODUTOS CADASTRADOS
+                  </label>
+                  <Select
+                    value={selectedCatalogId}
+                    onValueChange={(val) => {
+                      setSelectedCatalogId(val)
+                      const item = catalogItems.find((ci) => ci.id === val)
+                      if (item) {
+                        setManualItemName(item.name.toUpperCase())
+                        if (item.unit) setItemUnit(item.unit.toUpperCase())
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase">
+                      <SelectValue placeholder="SELECIONE UM ITEM DO CATÁLOGO..." />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {catalogItems.map((ci) => (
+                        <SelectItem key={ci.id} value={ci.id} className="text-xs uppercase">
+                          {ci.name} ({ci.unit || 'UN'}) - CATEGORIA: {ci.category || 'GERAL'}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    OU DESCREVA O MATERIAL / ESPECIFICAÇÃO
+                  </label>
+                  <Input
+                    value={manualItemName}
+                    onChange={(e) => setManualItemName(e.target.value.toUpperCase())}
+                    placeholder="EX: CHAPA INOX 304 2MM, PARAFUSO SEXTAVADO M8..."
+                    className="h-9 rounded-xl text-xs uppercase"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    QUANTIDADE SOLICITADA
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={itemQty}
+                    onChange={(e) => setItemQty(Number(e.target.value) || 1)}
+                    className="h-9 rounded-xl text-xs uppercase font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    UNIDADE DE MEDIDA
+                  </label>
+                  <Input
+                    value={itemUnit}
+                    onChange={(e) => setItemUnit(e.target.value.toUpperCase())}
+                    placeholder="EX: UN, KG, PÇ, M, M²..."
+                    className="h-9 rounded-xl text-xs uppercase"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    OBSERVAÇÃO DO ITEM (OPCIONAL)
+                  </label>
+                  <Input
+                    value={itemObs}
+                    onChange={(e) => setItemObs(e.target.value.toUpperCase())}
+                    placeholder="EX: CORTE RETALHO, PARA OS #1234, URGENTE..."
+                    className="h-9 rounded-xl text-xs uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <Button
+                  type="button"
+                  onClick={handleAddFormItem}
+                  className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>INCLUIR ITEM NA LISTA</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Lista de Itens Adicionados */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                ITENS DA TRANSFERÊNCIA ({formItems.length})
+              </span>
+
+              {formItems.length === 0 ? (
+                <div className="p-4 rounded-2xl border border-dashed border-[#D6E3EE] text-center text-xs text-[#5A6D80] uppercase">
+                  NENHUM ITEM ADICIONADO AINDA. ADICIONE AO MENOS UM ITEM ACIMA.
+                </div>
+              ) : (
+                <div className="border border-[#D6E3EE] rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
+                  {formItems.map((it, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 flex items-center justify-between gap-3 text-xs uppercase bg-[#FAFBF9]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-[#1B2A38]">{it.itemNome}</p>
+                        <p className="text-[11px] text-[#5A6D80] font-mono">
+                          QUANTIDADE:{' '}
+                          <strong className="text-[#2070A0]">
+                            {it.quantidade} {it.unidadeMedida}
+                          </strong>
+                          {it.observacao && ` • OBS: ${it.observacao}`}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveFormItem(idx)}
+                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Observação Geral da Solicitação */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                OBSERVAÇÕES GERAIS DA SOLICITAÇÃO (OPCIONAL)
+              </label>
+              <Textarea
+                rows={2}
+                value={formObs}
+                onChange={(e) => setFormObs(e.target.value.toUpperCase())}
+                placeholder="EX: SOLICITADO PARA ATENDER PRODUÇÃO DA FILIAL NESTA SEMANA..."
+                className="rounded-xl text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-between sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsNewModalOpen(false)}
+              className="h-10 rounded-2xl text-xs font-bold uppercase border-[#D6E3EE]"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleCreateTransfer}
+              disabled={submittingCreate || formItems.length === 0}
+              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-md flex items-center gap-2"
+            >
+              {submittingCreate ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              <span>GRAVAR SOLICITAÇÃO</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: DETALHES E RASTRO COMPLETO DA TRANSFERÊNCIA */}
+      {/* ========================================================================= */}
+      <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
+        <DialogContent className="max-w-2xl rounded-3xl p-6 border-[#D6E3EE] max-h-[90vh] overflow-y-auto">
+          {selectedTransfer && (
+            <>
+              <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <DialogTitle className="text-base font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+                    <FileText className="h-5 w-5 text-[#2070A0]" />
+                    <span>TRANSFERÊNCIA {selectedTransfer.numero}</span>
+                  </DialogTitle>
+                  {getStatusBadge(selectedTransfer.status)}
+                </div>
+                <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+                  HISTÓRICO DE RASTREABILIDADE, ITENS E EVENTOS DE ENVIO E RECEBIMENTO.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-5 py-3">
+                {/* Rota */}
+                <div className="p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] flex items-center justify-between text-xs uppercase font-bold">
+                  <div>
+                    <span className="text-[10px] text-[#5A6D80] block">UNIDADE ORIGEM:</span>
+                    <span className="text-sm text-[#1B2A38]">
+                      {selectedTransfer.unidade_origem}
+                    </span>
+                  </div>
+                  <ArrowLeftRight className="h-5 w-5 text-[#2070A0]" />
+                  <div className="text-right">
+                    <span className="text-[10px] text-[#5A6D80] block">UNIDADE DESTINO:</span>
+                    <span className="text-sm text-[#2070A0]">
+                      {selectedTransfer.unidade_destino}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Linha do Tempo / Rastro de Eventos */}
+                <div className="space-y-3">
+                  <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-[#2070A0]" />
+                    <span>RASTRO COMPLETO DA TRANSFERÊNCIA</span>
+                  </span>
+
+                  <div className="space-y-2 font-mono text-xs uppercase">
+                    {/* Evento 1: Solicitação */}
+                    <div className="p-3 rounded-2xl border border-amber-200 bg-amber-50/50 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-amber-900 flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-amber-600" />
+                          <span>1. SOLICITAÇÃO REGISTRADA</span>
+                        </span>
+                        <span className="text-[10px] text-amber-800">
+                          {formatBrasiliaDateTime(selectedTransfer.data_solicitacao)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#1B2A38]">
+                        SOLICITADO POR:{' '}
+                        <strong>{selectedTransfer.solicitado_por_nome || '-'}</strong>
+                      </p>
+                      {selectedTransfer.observacao_solicitacao && (
+                        <p className="text-[10px] text-[#5A6D80]">
+                          OBS: {selectedTransfer.observacao_solicitacao}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Evento 2: Envio */}
+                    <div
+                      className={`p-3 rounded-2xl border space-y-1 ${
+                        selectedTransfer.data_envio
+                          ? 'border-sky-200 bg-sky-50/50 text-sky-950'
+                          : 'border-dashed border-gray-200 bg-gray-50/50 text-gray-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold flex items-center gap-1.5">
+                          <Truck className="h-3.5 w-3.5 text-sky-600" />
+                          <span>2. ENVIO DO MATERIAL</span>
+                        </span>
+                        <span className="text-[10px]">
+                          {selectedTransfer.data_envio
+                            ? formatBrasiliaDate(selectedTransfer.data_envio)
+                            : 'PENDENTE'}
+                        </span>
+                      </div>
+                      {selectedTransfer.data_envio ? (
+                        <>
+                          <p className="text-[11px] text-[#1B2A38]">
+                            ENVIADO POR: <strong>{selectedTransfer.enviado_por_nome || '-'}</strong>
+                          </p>
+                          {selectedTransfer.observacao_envio && (
+                            <p className="text-[10px] text-[#5A6D80]">
+                              OBS DE ENVIO: {selectedTransfer.observacao_envio}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-[10px]">
+                          AGUARDANDO A UNIDADE DE ORIGEM MARCAR O ENVIO.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Evento 3: Recebimento */}
+                    <div
+                      className={`p-3 rounded-2xl border space-y-1 ${
+                        selectedTransfer.data_recebimento
+                          ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
+                          : 'border-dashed border-gray-200 bg-gray-50/50 text-gray-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold flex items-center gap-1.5">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>3. CONFERÊNCIA E RECEBIMENTO</span>
+                        </span>
+                        <span className="text-[10px]">
+                          {selectedTransfer.data_recebimento
+                            ? formatBrasiliaDateTime(selectedTransfer.data_recebimento)
+                            : 'PENDENTE'}
+                        </span>
+                      </div>
+                      {selectedTransfer.data_recebimento ? (
+                        <>
+                          <p className="text-[11px] text-[#1B2A38]">
+                            RECEBIDO POR:{' '}
+                            <strong>{selectedTransfer.recebido_por_nome || '-'}</strong>
+                          </p>
+                          {selectedTransfer.observacao_recebimento && (
+                            <p className="text-[10px] text-[#5A6D80]">
+                              OBS DE RECEBIMENTO: {selectedTransfer.observacao_recebimento}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-[10px]">
+                          AGUARDANDO A UNIDADE DE DESTINO CONFERIR E REGISTRAR O RECEBIMENTO.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Evento de Cancelamento se houver */}
+                    {selectedTransfer.status === 'CANCELADA' && (
+                      <div className="p-3 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-1 text-rose-950">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold flex items-center gap-1.5 text-rose-700">
+                            <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                            <span>CANCELADA</span>
+                          </span>
+                          <span className="text-[10px]">
+                            {formatBrasiliaDateTime(selectedTransfer.data_cancelamento)}
+                          </span>
+                        </div>
+                        <p className="text-[11px]">
+                          CANCELADO POR:{' '}
+                          <strong>{selectedTransfer.cancelado_por_nome || '-'}</strong>
+                        </p>
+                        {selectedTransfer.motivo_cancelamento && (
+                          <p className="text-[10px] text-rose-800">
+                            MOTIVO: {selectedTransfer.motivo_cancelamento}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Itens da Transferência */}
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                    ITENS DA TRANSFERÊNCIA ({selectedTransfer.items?.length || 0})
+                  </span>
+
+                  <div className="border border-[#D6E3EE] rounded-2xl divide-y divide-[#E2E8F0] overflow-hidden">
+                    {(selectedTransfer.items || []).map((it) => (
+                      <div
+                        key={it.id}
+                        className="p-3 flex items-center justify-between gap-3 text-xs uppercase bg-[#FAFBF9]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-[#1B2A38]">{it.item_nome}</p>
+                          {it.observacao && (
+                            <p className="text-[11px] text-[#5A6D80]">OBS: {it.observacao}</p>
+                          )}
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-xs font-bold uppercase bg-white border-[#D6E3EE]"
+                        >
+                          {it.quantidade} {it.unidade_medida || 'UN'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Ações disponíveis conforme o status */}
+              <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {canCancel && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setCancelReason('')
+                        setIsCancelModalOpen(true)
+                      }}
+                      className="h-9 rounded-xl text-xs font-bold uppercase border-rose-300 text-rose-700 hover:bg-rose-50"
+                    >
+                      <XCircle className="h-4 w-4 mr-1 text-rose-600" />
+                      <span>CANCELAR TRANSFERÊNCIA</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {canSend && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setSendDate(new Date().toISOString().substring(0, 10))
+                        setSendObs('')
+                        setIsSendModalOpen(true)
+                      }}
+                      className="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold uppercase shadow-sm flex items-center gap-1.5"
+                    >
+                      <Truck className="h-4 w-4" />
+                      <span>REGISTRAR ENVIO</span>
+                    </Button>
+                  )}
+
+                  {canReceive && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setReceiveObs('')
+                        setIsReceiveModalOpen(true)
+                      }}
+                      className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase shadow-sm flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>CONFIRMAR RECEBIMENTO</span>
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsDetailModalOpen(false)}
+                    className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+                  >
+                    FECHAR
+                  </Button>
+                </div>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: MARCAR ENVIO */}
+      {/* ========================================================================= */}
+      <Dialog open={isSendModalOpen} onOpenChange={setIsSendModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 border-[#D6E3EE]">
+          <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+            <DialogTitle className="text-base font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+              <Truck className="h-5 w-5 text-sky-600" />
+              <span>REGISTRAR ENVIO DE MATERIAL</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+              A UNIDADE DE ORIGEM REGISTRA A DATA EM QUE O MATERIAL FOI DESPACHADO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                DATA DO ENVIO *
+              </label>
+              <Input
+                type="date"
+                value={sendDate}
+                onChange={(e) => setSendDate(e.target.value)}
+                className="h-9 rounded-xl text-xs uppercase"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                OBSERVAÇÃO DO ENVIO (OPCIONAL)
+              </label>
+              <Textarea
+                rows={2}
+                value={sendObs}
+                onChange={(e) => setSendObs(e.target.value.toUpperCase())}
+                placeholder="EX: ENVIADO PELO MOTORISTA JOÃO, CARRO DA EMPRESA..."
+                className="rounded-xl text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsSendModalOpen(false)}
+              className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+            >
+              VOLTAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmSend}
+              disabled={submittingSend || !sendDate}
+              className="h-9 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold uppercase flex items-center gap-2"
+            >
+              {submittingSend ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              <span>CONFIRMAR ENVIO</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: MARCAR RECEBIMENTO */}
+      {/* ========================================================================= */}
+      <Dialog open={isReceiveModalOpen} onOpenChange={setIsReceiveModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 border-[#D6E3EE]">
+          <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+            <DialogTitle className="text-base font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <span>CONFIRMAR RECEBIMENTO DE MATERIAL</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+              A UNIDADE DE DESTINO CONFERE E CONFIRMA A CHEGADA DOS ITENS.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 uppercase">
+              <p className="font-bold">CONFERÊNCIA DE DESTINO:</p>
+              <p className="text-[11px] text-emerald-800 mt-0.5">
+                SERÁ GRAVADO O SEU USUÁRIO E A DATA/HORA OFICIAL DO SERVIDOR (HORÁRIO DE BRASÍLIA).
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                OBSERVAÇÃO DO RECEBIMENTO (OPCIONAL)
+              </label>
+              <Textarea
+                rows={2}
+                value={receiveObs}
+                onChange={(e) => setReceiveObs(e.target.value.toUpperCase())}
+                placeholder="EX: ITENS CONFERIDOS CONFORME SOLICITAÇÃO, TUDO OK..."
+                className="rounded-xl text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsReceiveModalOpen(false)}
+              className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+            >
+              VOLTAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmReceive}
+              disabled={submittingReceive}
+              className="h-9 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase flex items-center gap-2"
+            >
+              {submittingReceive ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              <span>CONFERIDO & RECEBIDO</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========================================================================= */}
+      {/* MODAL: CANCELAR */}
+      {/* ========================================================================= */}
+      <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 border-[#D6E3EE]">
+          <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+            <DialogTitle className="text-base font-bold text-rose-700 uppercase flex items-center gap-2">
+              <XCircle className="h-5 w-5 text-rose-600" />
+              <span>CANCELAR TRANSFERÊNCIA</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+              INFORME O MOTIVO DO CANCELAMENTO.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                MOTIVO DO CANCELAMENTO *
+              </label>
+              <Textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value.toUpperCase())}
+                placeholder="EX: MATERIAL NÃO MAIS NECESSÁRIO, PEDIDO DUPLICADO..."
+                className="rounded-xl text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsCancelModalOpen(false)}
+              className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+            >
+              VOLTAR
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmCancel}
+              disabled={submittingCancel || !cancelReason.trim()}
+              className="h-9 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold uppercase flex items-center gap-2"
+            >
+              {submittingCancel ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <XCircle className="h-4 w-4" />
+              )}
+              <span>CONFIRMAR CANCELAMENTO</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+export default TransferenciaMateriais

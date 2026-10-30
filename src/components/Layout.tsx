@@ -226,7 +226,7 @@ export default function Layout() {
     },
   ].filter((item) => item.visible)
 
-  // Subitens da pasta Produção (Unidades e Distribuição)
+  // Subitens da pasta Produção (Unidades, Distribuição e Transferência de Materiais)
   const rawProducaoSubItems = [
     {
       key: 'producao_unidades',
@@ -241,6 +241,13 @@ export default function Layout() {
       path: '/producao/distribuicao',
       icon: Layers,
       visible: isMenuVisible('producao_distribuicao') || isMenuVisible('producao'),
+    },
+    {
+      key: 'transferencia_materiais',
+      name: 'Transferência de Materiais',
+      path: '/producao/transferencia',
+      icon: ArrowLeftRight,
+      visible: isMenuVisible('transferencia_materiais'),
     },
   ].filter((item) => item.visible)
 
@@ -310,7 +317,8 @@ export default function Layout() {
       visible:
         isMenuVisible('producao') ||
         isMenuVisible('producao_distribuicao') ||
-        isMenuVisible('producao_unidades'),
+        isMenuVisible('producao_unidades') ||
+        isMenuVisible('transferencia_materiais'),
     },
     {
       key: 'fornecedores',
@@ -547,6 +555,8 @@ export default function Layout() {
     if (path.startsWith('/producao/unidades')) return 'UNIDADES DE PRODUÇÃO — MATRIZ & FILIAL'
     if (path.startsWith('/producao/distribuicao'))
       return 'DISTRIBUIÇÃO DE PRODUÇÃO — DEFINIDA PELA MATRIZ'
+    if (path.startsWith('/producao/transferencia'))
+      return 'TRANSFERÊNCIA DE MATERIAIS — MATRIZ & FILIAL'
     if (path.startsWith('/producao')) return 'MÓDULO PRODUÇÃO'
     if (path.startsWith('/fornecedores/novo')) return 'NOVO FORNECEDOR'
     if (path.startsWith('/fornecedores/')) return 'FICHA DO FORNECEDOR'

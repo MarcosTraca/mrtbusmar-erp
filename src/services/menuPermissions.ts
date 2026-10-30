@@ -188,6 +188,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
       'Gestão de unidades de produção (matriz e filiais) e distribuição centralizada de serviços.',
   },
   {
+    key: 'transferencia_materiais',
+    name: 'Transferência de Materiais',
+    path: '/producao/transferencia',
+    description:
+      'Transferência e solicitação de insumos e matérias-primas entre unidades Matriz e Filial.',
+  },
+  {
     key: 'fornecedores',
     name: 'Fornecedores',
     path: '/fornecedores',
@@ -200,6 +207,11 @@ export const APP_MENUS = [
   { key: 'painel', name: 'Painel Geral', path: '/' },
   { key: 'crm', name: 'Módulo CRM (Leads, Atividades e Pós-Venda)', path: '/crm/leads' },
   { key: 'producao', name: 'Módulo Produção (Matriz e Filial)', path: '/producao/distribuicao' },
+  {
+    key: 'transferencia_materiais',
+    name: 'Transferência de Materiais (Produção)',
+    path: '/producao/transferencia',
+  },
   { key: 'fornecedores', name: 'Fornecedores', path: '/fornecedores' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
