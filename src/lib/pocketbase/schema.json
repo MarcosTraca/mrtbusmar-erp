@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-30T21:08:40.825Z",
+  "generatedAt": "2026-10-30T22:03:06.630Z",
   "collections": [
     {
       "name": "users",
@@ -1783,6 +1783,18 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "payment_modality",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "card_brand",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -2343,6 +2355,18 @@
         },
         {
           "name": "frete_motorista_telefone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_modality",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "card_brand",
           "type": "text",
           "required": false,
           "system": false

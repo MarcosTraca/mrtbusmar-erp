@@ -10,6 +10,7 @@ export const AVAILABLE_PAYMENT_TYPES = [
   'Link de Pagamento',
   'Transferência Bancária',
   'Pix',
+  'Boleto',
 ] as const
 
 export type PaymentSubtype = (typeof AVAILABLE_PAYMENT_TYPES)[number]
