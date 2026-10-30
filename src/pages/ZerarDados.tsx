@@ -3,7 +3,6 @@ import {
   Trash2,
   AlertTriangle,
   ShieldAlert,
-  ShieldCheck,
   CheckCircle2,
   RefreshCw,
   FileSpreadsheet,
@@ -13,6 +12,8 @@ import {
   ArrowRight,
   Database,
   Lock,
+  Calendar,
+  Layers,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,6 +34,7 @@ import {
   executeResetData,
   getResetSummaryStats,
   type ResetTarget,
+  type ResetMode,
   type ResetDataResult,
   type ResetSummaryStats,
 } from '@/services/resetData'
@@ -44,6 +46,7 @@ interface ActionCardConfig {
   title: string
   subtitle: string
   description: string
+  dateReferenceDescription: string
   affectedItems: string[]
   unaffectedItems: string[]
   icon: React.ComponentType<{ className?: string }>
@@ -56,14 +59,15 @@ const ACTION_CONFIGS: ActionCardConfig[] = [
     title: 'ZERAR CLIENTES',
     subtitle: 'BASE DE CLIENTES E VÍNCULOS COMERCIAIS / HISTÓRICO',
     description:
-      'APAGA PERMANENTEMENTE TODOS OS CLIENTES CADASTRADOS, INCLUINDO SEUS HISTÓRICOS DE LIBERAÇÃO, NOTAS, ANÁLISES DE CRÉDITO E VÍNCULOS COMERCIAIS.',
+      'APAGA OS CLIENTES CADASTRADOS (TUDO OU APENAS DO PERÍODO ESCOLHIDO), INCLUINDO SEUS HISTÓRICOS DE LIBERAÇÃO, NOTAS, ANÁLISES DE CRÉDITO E VÍNCULOS COMERCIAIS.',
+    dateReferenceDescription: 'DATA DE CADASTRO DO CLIENTE (DATA DE CRIAÇÃO NO BANCO)',
     affectedItems: [
-      'TODOS OS REGISTROS DA TABELA DE CLIENTES (CLIENTS)',
-      'HISTÓRICO DE ANÁLISE DE CRÉDITO (CREDIT_ANALYSIS_HISTORY)',
-      'HISTÓRICO DE LIBERAÇÃO DE FATURAMENTO (BILLING_RELEASE_HISTORY)',
-      'NOTAS E OBSERVAÇÕES DOS CLIENTES (CLIENT_NOTES)',
+      'REGISTROS DA TABELA DE CLIENTES (CLIENTS) DO ESCOPO SELECIONADO',
+      'HISTÓRICO DE ANÁLISE DE CRÉDITO (CREDIT_ANALYSIS_HISTORY) DOS CLIENTES',
+      'HISTÓRICO DE LIBERAÇÃO DE FATURAMENTO (BILLING_RELEASE_HISTORY) DOS CLIENTES',
+      'NOTAS E OBSERVAÇÕES DOS CLIENTES (CLIENT_NOTES) DO ESCOPO',
       'HISTÓRICO DE MOVIMENTAÇÕES DE ESTOQUE VINCULADAS AOS CLIENTES',
-      'ATIVIDADES E HISTÓRICO DE PÓS-VENDA DO CRM VINCULADOS',
+      'ATIVIDADES E HISTÓRICO DE PÓS-VENDA DO CRM VINCULADOS AOS CLIENTES',
       'DESVINCULAÇÃO DE CLIENTES CONVERTIDOS NOS LEADS DO CRM',
     ],
     unaffectedItems: [
@@ -80,15 +84,16 @@ const ACTION_CONFIGS: ActionCardConfig[] = [
     title: 'ZERAR ORDENS DE SERVIÇO',
     subtitle: 'ORDENS DE SERVIÇO, DISTRIBUIÇÃO E FINANCEIRO ORIGINADO',
     description:
-      'APAGA TODAS AS ORDENS DE SERVIÇO (OS) CADASTRADAS NO SISTEMA, INCLUINDO DISTRIBUIÇÃO DE PRODUÇÃO, HISTÓRICO DE ETAPAS E LANÇAMENTOS FINANCEIROS GERADOS PELA OS.',
+      'APAGA AS ORDENS DE SERVIÇO (OS) CADASTRADAS (TUDO OU APENAS DO PERÍODO ESCOLHIDO), INCLUINDO DISTRIBUIÇÃO DE PRODUÇÃO, HISTÓRICO DE ETAPAS E LANÇAMENTOS FINANCEIROS GERADOS PELA OS.',
+    dateReferenceDescription: 'DATA DA ORDEM DE SERVIÇO (DATA DE EMISSÃO DA OS)',
     affectedItems: [
-      'TODAS AS ORDENS DE SERVIÇO (SERVICE_ORDERS)',
-      'DISTRIBUIÇÃO DA PRODUÇÃO E UNIDADES (PRODUCTION_ALLOCATIONS)',
-      'HISTÓRICO COMPLETO DAS ORDENS DE SERVIÇO (ORDER_HISTORY)',
-      'LANÇAMENTOS FINANCEIROS A RECEBER/PAGAR ORIGINADOS DA OS',
-      'HISTÓRICO DE TRANSAÇÕES FINANCEIRAS DA OS (FINANCE_HISTORY)',
-      'REGISTROS DE PÓS-VENDA E NOTIFICAÇÕES VINCULADOS À OS',
-      'COMISSÕES VINCULADAS ÀS ORDENS DE SERVIÇO',
+      'ORDENS DE SERVIÇO (SERVICE_ORDERS) DO ESCOPO SELECIONADO',
+      'DISTRIBUIÇÃO DA PRODUÇÃO E UNIDADES (PRODUCTION_ALLOCATIONS) DA OS',
+      'HISTÓRICO COMPLETO DAS ORDENS DE SERVIÇO (ORDER_HISTORY) DA OS',
+      'LANÇAMENTOS FINANCEIROS A RECEBER/PAGAR ORIGINADOS DAS OS DO ESCOPO',
+      'HISTÓRICO DE TRANSAÇÕES FINANCEIRAS (FINANCE_HISTORY) DAS OS DO ESCOPO',
+      'REGISTROS DE PÓS-VENDA E NOTIFICAÇÕES VINCULADOS ÀS OS',
+      'COMISSÕES VINCULADAS ÀS ORDENS DE SERVIÇO DO ESCOPO',
     ],
     unaffectedItems: [
       'CADASTRO DE CLIENTES (SEUS DADOS PERMANECEM SALVOS)',
@@ -104,14 +109,15 @@ const ACTION_CONFIGS: ActionCardConfig[] = [
     title: 'ZERAR PROPOSTAS',
     subtitle: 'ORÇAMENTOS, PROPOSTAS COMERCIAIS E HISTÓRICO',
     description:
-      'APAGA TODAS AS PROPOSTAS DE SERVIÇO (PS) CADASTRADAS, INCLUINDO DETALHAMENTO DE ITENS, PARCELAS, VOLUMES DE TRANSPORTE, ANEXOS E COMENTÁRIOS INTERNOS.',
+      'APAGA AS PROPOSTAS DE SERVIÇO (PS) CADASTRADAS (TUDO OU APENAS DO PERÍODO ESCOLHIDO), INCLUINDO DETALHAMENTO DE ITENS, PARCELAS, VOLUMES DE TRANSPORTE, ANEXOS E COMENTÁRIOS INTERNOS.',
+    dateReferenceDescription: 'DATA DA PROPOSTA DE SERVIÇO (DATA DE EMISSÃO DA PS)',
     affectedItems: [
-      'TODAS AS PROPOSTAS DE SERVIÇO (SERVICE_PROPOSALS)',
-      'HISTÓRICO DE AUDITORIA DE PROPOSTAS (PROPOSAL_HISTORY)',
-      'ITENS, COMPOSIÇÃO DE VALOR E PARCELAS DAS PROPOSTAS',
-      'VOLUMES DE TRANSPORTE E PEDIDOS DE COLETA DAS PROPOSTAS',
-      'NOTIFICAÇÕES DE ENVIO E APROVAÇÃO DAS PROPOSTAS',
-      'COMENTÁRIOS INTERNOS E AVALIAÇÕES DAS PROPOSTAS',
+      'PROPOSTAS DE SERVIÇO (SERVICE_PROPOSALS) DO ESCOPO SELECIONADO',
+      'HISTÓRICO DE AUDITORIA DE PROPOSTAS (PROPOSAL_HISTORY) DAS PROPOSTAS',
+      'ITENS, COMPOSIÇÃO DE VALOR E PARCELAS DAS PROPOSTAS DO ESCOPO',
+      'VOLUMES DE TRANSPORTE E PEDIDOS DE COLETA DAS PROPOSTAS DO ESCOPO',
+      'NOTIFICAÇÕES DE ENVIO E APROVAÇÃO DAS PROPOSTAS DO ESCOPO',
+      'COMENTÁRIOS INTERNOS E AVALIAÇÕES DAS PROPOSTAS DO ESCOPO',
     ],
     unaffectedItems: [
       'CADASTRO DE CLIENTES (SEUS DADOS PERMANECEM SALVOS)',
@@ -135,6 +141,9 @@ export default function ZerarDados() {
 
   // Modal de Confirmação em 2 etapas
   const [activeModalTarget, setActiveModalTarget] = useState<ResetTarget | null>(null)
+  const [selectedMode, setSelectedMode] = useState<ResetMode>('tudo')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
   const [typedConfirmation, setTypedConfirmation] = useState('')
   const [isExecuting, setIsExecuting] = useState(false)
 
@@ -160,7 +169,7 @@ export default function ZerarDados() {
     }
   }, [isAdmin])
 
-  // Se não for administrador, exibe a tela de bloqueio com aviso mandatória em CAIXA ALTA
+  // Se não for administrador, exibe a tela de bloqueio com aviso mandatório em CAIXA ALTA
   if (!isAdmin) {
     return (
       <div className="p-8 max-w-xl mx-auto my-16 bg-white rounded-3xl border border-red-200 shadow-xl space-y-4 text-center">
@@ -197,17 +206,51 @@ export default function ZerarDados() {
 
   const handleOpenConfirm = (target: ResetTarget) => {
     setActiveModalTarget(target)
+    setSelectedMode('tudo')
+    setStartDate('')
+    setEndDate('')
     setTypedConfirmation('')
   }
 
   const handleCloseConfirm = () => {
     if (isExecuting) return
     setActiveModalTarget(null)
+    setSelectedMode('tudo')
+    setStartDate('')
+    setEndDate('')
     setTypedConfirmation('')
   }
 
+  // Validação se o botão de apagar deve ser habilitado
+  const isPeriodValid =
+    selectedMode === 'tudo' || (Boolean(startDate) && Boolean(endDate) && startDate <= endDate)
+
+  const isConfirmationValid = typedConfirmation.trim().toUpperCase() === CONFIRMATION_KEYWORD
+
+  const canSubmit = isConfirmationValid && isPeriodValid && !isExecuting
+
   const handleExecute = async () => {
     if (!activeModalTarget) return
+
+    if (selectedMode === 'periodo') {
+      if (!startDate || !endDate) {
+        toast({
+          title: 'PERÍODO INCOMPLETO',
+          description: 'PREENCHA A DATA INICIAL E A DATA FINAL EM CAIXA ALTA ANTES DE PROSSEGUIR.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (startDate > endDate) {
+        toast({
+          title: 'PERÍODO INVÁLIDO',
+          description: 'A DATA INICIAL NÃO PODE SER POSTERIOR À DATA FINAL.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
+
     if (typedConfirmation.trim().toUpperCase() !== CONFIRMATION_KEYWORD) {
       toast({
         title: 'CONFIRMAÇÃO INVÁLIDA',
@@ -219,13 +262,22 @@ export default function ZerarDados() {
 
     try {
       setIsExecuting(true)
-      const res = await executeResetData(activeModalTarget, typedConfirmation.trim().toUpperCase())
+      const res = await executeResetData({
+        target: activeModalTarget,
+        confirmationPhrase: typedConfirmation.trim().toUpperCase(),
+        mode: selectedMode,
+        startDate: selectedMode === 'periodo' ? startDate : undefined,
+        endDate: selectedMode === 'periodo' ? endDate : undefined,
+      })
 
       // Fecha o modal de confirmação
       setActiveModalTarget(null)
+      setSelectedMode('tudo')
+      setStartDate('')
+      setEndDate('')
       setTypedConfirmation('')
 
-      // Abre o modal com os totais apagados por coleção
+      // Abre o modal com os totais apagados por coleção e período
       setResultData(res)
       setIsResultModalOpen(true)
 
@@ -248,6 +300,14 @@ export default function ZerarDados() {
     }
   }
 
+  // Formatação amigável das datas em DD/MM/AAAA para exibição
+  const formatIsoDateToBr = (dStr?: string) => {
+    if (!dStr) return ''
+    const parts = dStr.split('-')
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
+    return dStr
+  }
+
   return (
     <div className="space-y-6 pb-20">
       {/* Cabeçalho da Área */}
@@ -268,8 +328,9 @@ export default function ZerarDados() {
           </div>
           <p className="text-xs text-[#5A6D80] uppercase pt-1 max-w-3xl leading-relaxed">
             UTILIZE OS BOTÕES ABAIXO PARA ZERAR INDEPENDENTEMENTE A BASE DE CLIENTES, ORDENS DE
-            SERVIÇO OU PROPOSTAS. CADA BOTÃO POSSUI EXCLUSÃO EM CASCATA DE TODOS OS REGISTROS
-            VINCULADOS, SEM TOCAR EM COLABORADORES, SENHAS OU DADOS DA EMPRESA.
+            SERVIÇO OU PROPOSTAS. CADA OPÇÃO PERMITE APAGAR TUDO OU APENAS OS REGISTROS DE UM
+            PERÍODO ESCOLHIDO, COM EXCLUSÃO EM CASCATA DOS REGISTROS VINCULADOS, SEM TOCAR EM
+            COLABORADORES, SENHAS OU DADOS DA EMPRESA.
           </p>
         </div>
 
@@ -302,6 +363,11 @@ export default function ZerarDados() {
           <p className="text-[11px] text-amber-900 leading-relaxed font-medium">
             • A EXECUÇÃO DE QUALQUER ZERAGEM É{' '}
             <strong className="text-red-700">IRREVERSÍVEL</strong> E NÃO PODE SER DESFEITA.
+            <br />• É POSSÍVEL ESCOLHER ENTRE APAGAR <strong className="text-red-700">
+              TUDO
+            </strong>{' '}
+            OU <strong className="text-[#2070A0]">ZERAR POR PERÍODO</strong> (COM DATA INICIAL E
+            FINAL).
             <br />• TODOS OS COLABORADORES, CONTAS DE ACESSO, CREDENCIAIS, PERMISSÕES, REGISTROS DE
             PONTO E DADOS DA EMPRESA (COMPANY_PROFILE) PERMANECEM TOTALMENTE INTACTOS.
             <br />• É OBRIGATÓRIO DIGITAR A FRASE EXATA{' '}
@@ -410,6 +476,16 @@ export default function ZerarDados() {
                     {cfg.description}
                   </p>
 
+                  <div className="p-3 bg-[#F2F7FA] border border-[#D6E3EE] rounded-2xl space-y-1">
+                    <span className="text-[10px] font-bold text-[#2070A0] uppercase block flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      <span>CAMPO DE DATA UTILIZADO NO PERÍODO:</span>
+                    </span>
+                    <p className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                      {cfg.dateReferenceDescription}
+                    </p>
+                  </div>
+
                   <div className="space-y-1.5 pt-2 border-t border-[#EDF4E9]">
                     <span className="text-[11px] font-bold text-red-800 uppercase block">
                       O QUE SERÁ APAGADO EM CASCATA:
@@ -456,7 +532,7 @@ export default function ZerarDados() {
         })}
       </div>
 
-      {/* Modal 1: Confirmação em 2 etapas com digitação obrigatória */}
+      {/* Modal 1: Confirmação com escolha de modo (TUDO ou POR PERÍODO) e digitação obrigatória */}
       <Dialog
         open={Boolean(activeModalTarget)}
         onOpenChange={(open) => !open && handleCloseConfirm()}
@@ -470,26 +546,160 @@ export default function ZerarDados() {
               CONFIRMAÇÃO DE ZERAGEM — {selectedConfig?.title}
             </DialogTitle>
             <DialogDescription className="text-xs text-[#1B2A38] uppercase font-semibold leading-relaxed">
-              ATENÇÃO: VOCÊ ESTÁ PRESTES A APAGAR PERMANENTEMENTE TODOS OS DADOS DE{' '}
+              ATENÇÃO: VOCÊ ESTÁ PRESTES A APAGAR REGISTROS DE{' '}
               <strong className="text-red-700">{selectedConfig?.title}</strong> E SEUS VÍNCULOS EM
               CASCATA.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-xs uppercase">
-            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-1.5">
-              <span className="font-bold block">
-                ESTA AÇÃO É DEFINITIVA E NÃO PODERÁ SER DESFEITA:
+            {/* ETAPA 1: ESCOLHA DO MODO DE ZERAGEM */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
+                <Layers className="h-4 w-4 text-[#2070A0]" />
+                <span>1. SELECIONE O MODO DE ZERAGEM:</span>
+              </label>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMode('tudo')}
+                  className={`p-3 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-1.5 ${
+                    selectedMode === 'tudo'
+                      ? 'border-red-500 bg-red-50/70 text-red-900 shadow-xs'
+                      : 'border-[#D6E3EE] bg-[#F8FAFD] text-[#5A6D80] hover:border-gray-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase">APAGAR TUDO</span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        selectedMode === 'tudo'
+                          ? 'border-red-600 bg-red-600 text-white'
+                          : 'border-gray-400'
+                      }`}
+                    >
+                      {selectedMode === 'tudo' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[10px] leading-tight font-medium uppercase">
+                    LIMPA TODA A BASE DE REGISTROS DO MÓDULO
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedMode('periodo')}
+                  className={`p-3 rounded-2xl border-2 text-left transition-all flex flex-col justify-between gap-1.5 ${
+                    selectedMode === 'periodo'
+                      ? 'border-[#2070A0] bg-[#F2F7FA] text-[#1B2A38] shadow-xs'
+                      : 'border-[#D6E3EE] bg-[#F8FAFD] text-[#5A6D80] hover:border-gray-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase">ZERAR POR PERÍODO</span>
+                    <span
+                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        selectedMode === 'periodo'
+                          ? 'border-[#2070A0] bg-[#2070A0] text-white'
+                          : 'border-gray-400'
+                      }`}
+                    >
+                      {selectedMode === 'periodo' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[10px] leading-tight font-medium uppercase">
+                    APAGA APENAS REGISTROS CRIADOS NO INTERVALO
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* CAMPOS DE DATA INICIAL E DATA FINAL (QUANDO NO MODO POR PERÍODO) */}
+            {selectedMode === 'periodo' && (
+              <div className="p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#2070A0]/30 space-y-3">
+                <div className="flex items-center gap-1.5 text-[#2070A0]">
+                  <Calendar className="h-4 w-4" />
+                  <span className="font-bold text-xs uppercase">
+                    DEFINA O INTERVALO DE DATAS (EM CAIXA ALTA):
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase block">
+                      DATA INICIAL:
+                    </label>
+                    <Input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      disabled={isExecuting}
+                      className="h-10 rounded-xl bg-white border-[#D6E3EE] text-xs font-mono font-bold uppercase text-[#1B2A38]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase block">
+                      DATA FINAL:
+                    </label>
+                    <Input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      disabled={isExecuting}
+                      className="h-10 rounded-xl bg-white border-[#D6E3EE] text-xs font-mono font-bold uppercase text-[#1B2A38]"
+                    />
+                  </div>
+                </div>
+
+                {startDate && endDate && startDate > endDate && (
+                  <p className="text-[11px] font-bold text-red-600 uppercase">
+                    A DATA INICIAL NÃO PODE SER POSTERIOR À DATA FINAL.
+                  </p>
+                )}
+
+                <p className="text-[10px] text-[#5A6D80] uppercase leading-tight font-medium">
+                  • REFERÊNCIA DE DATA:{' '}
+                  <strong className="text-[#1B2A38]">
+                    {selectedConfig?.dateReferenceDescription}
+                  </strong>
+                  .<br />• APENAS OS REGISTROS CRIADOS NESTE INTERVALO E SEUS RESPECTIVOS VÍNCULOS
+                  SERÃO APAGADOS.
+                </p>
+              </div>
+            )}
+
+            {/* AVISO DO IMPACTO */}
+            <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-1">
+              <span className="font-bold block text-[11px]">
+                {selectedMode === 'periodo'
+                  ? 'A ZERAGEM NO PERÍODO É DEFINITIVA E IRREVERSÍVEL:'
+                  : 'A ZERAGEM TOTAL É DEFINITIVA E IRREVERSÍVEL:'}
               </span>
               <p className="text-[11px] text-red-800 leading-relaxed font-medium">
-                • TODOS OS REGISTROS RELACIONADOS SERÃO REMOVIDOS DO BANCO DE FORMA IMEDIATA.
-                <br />• CADASTROS DE COLABORADORES, SENHAS E EMPRESA NÃO SERÃO ALTERADOS.
+                {selectedMode === 'periodo' ? (
+                  <>
+                    • OS REGISTROS DENTRO DO INTERVALO E SEUS VÍNCULOS EM CASCATA SERÃO DELETADOS.
+                    <br />• DEMAIS PERÍODOS E CADASTROS DE COLABORADORES/EMPRESA FICAM PRESERVADOS.
+                  </>
+                ) : (
+                  <>
+                    • TODOS OS REGISTROS RELACIONADOS SERÃO REMOVIDOS DO BANCO DE FORMA IMEDIATA.
+                    <br />• CADASTROS DE COLABORADORES, SENHAS E EMPRESA NÃO SERÃO ALTERADOS.
+                  </>
+                )}
               </p>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-[#1B2A38] block">
-                DIGITE EXATAMENTE A FRASE{' '}
+            {/* ETAPA 2: DIGITAÇÃO OBRIGATÓRIA DA FRASE */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#1B2A38] block uppercase">
+                2. DIGITE EXATAMENTE A FRASE{' '}
                 <span className="text-red-700 font-mono underline select-all">
                   "{CONFIRMATION_KEYWORD}"
                 </span>{' '}
@@ -501,7 +711,6 @@ export default function ZerarDados() {
                 placeholder={CONFIRMATION_KEYWORD}
                 disabled={isExecuting}
                 className="h-11 rounded-xl text-center font-mono font-bold tracking-wider text-sm border-2 border-red-300 uppercase focus-visible:ring-red-400"
-                autoFocus
               />
             </div>
           </div>
@@ -519,9 +728,7 @@ export default function ZerarDados() {
             <Button
               type="button"
               variant="destructive"
-              disabled={
-                typedConfirmation.trim().toUpperCase() !== CONFIRMATION_KEYWORD || isExecuting
-              }
+              disabled={!canSubmit}
               onClick={handleExecute}
               className="h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase flex items-center justify-center gap-2 shadow-md"
             >
@@ -533,7 +740,11 @@ export default function ZerarDados() {
               ) : (
                 <>
                   <Trash2 className="h-4 w-4" />
-                  <span>CONFIRMAR E APAGAR AGORA</span>
+                  <span>
+                    {selectedMode === 'periodo'
+                      ? 'CONFIRMAR E APAGAR PERÍODO'
+                      : 'CONFIRMAR E APAGAR TUDO'}
+                  </span>
                 </>
               )}
             </Button>
@@ -541,7 +752,7 @@ export default function ZerarDados() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 2: Resultado detalhado pós-execução por coleção */}
+      {/* Modal 2: Resultado detalhado pós-execução por coleção com período informado */}
       <Dialog open={isResultModalOpen} onOpenChange={setIsResultModalOpen}>
         <DialogContent className="max-w-lg rounded-3xl p-6 border-emerald-300">
           <DialogHeader className="space-y-2 text-left">
@@ -552,11 +763,41 @@ export default function ZerarDados() {
               ZERAGEM CONCLUÍDA COM SUCESSO!
             </DialogTitle>
             <DialogDescription className="text-xs text-[#1B2A38] uppercase font-semibold">
-              {resultData?.message || 'TODOS OS REGISTROS FORAM APAGADOS DO BANCO DE DADOS.'}
+              {resultData?.message || 'OS REGISTROS FORAM APAGADOS DO BANCO DE DADOS.'}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs uppercase">
+            {/* INFORMAÇÃO DO MODO E PERÍODO */}
+            <div className="p-3 bg-[#F2F7FA] border border-[#2070A0]/30 rounded-2xl flex items-center justify-between">
+              <div>
+                <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">
+                  MODO DE EXECUÇÃO:
+                </span>
+                <span className="text-xs font-bold text-[#2070A0] uppercase">
+                  {resultData?.mode === 'periodo'
+                    ? 'ZERAGEM POR PERÍODO'
+                    : 'ZERAGEM COMPLETA (TUDO)'}
+                </span>
+              </div>
+
+              {resultData?.mode === 'periodo' && (
+                <div className="text-right">
+                  <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">
+                    INTERVALO:
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="font-mono font-bold text-xs bg-white text-[#2070A0] border-[#2070A0]/40 px-2 py-0.5"
+                  >
+                    NO PERÍODO DE{' '}
+                    {resultData?.periodLabel ||
+                      `${formatIsoDateToBr(resultData?.startDate)} A ${formatIsoDateToBr(resultData?.endDate)}`}
+                  </Badge>
+                </div>
+              )}
+            </div>
+
             <span className="text-[11px] font-bold text-[#1B2A38] block">
               TOTAL DE REGISTROS APAGADOS POR COLEÇÃO:
             </span>

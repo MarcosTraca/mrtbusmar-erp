@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 
 export type ResetTarget = 'clientes' | 'ordens_servico' | 'propostas'
+export type ResetMode = 'tudo' | 'periodo'
 
 export interface ResetCollectionCounts {
   [collectionName: string]: number
@@ -10,6 +11,10 @@ export interface ResetDataResult {
   success: boolean
   target: ResetTarget
   targetLabel: string
+  mode: ResetMode
+  periodLabel?: string | null
+  startDate?: string
+  endDate?: string
   deletedCounts: ResetCollectionCounts
   message: string
 }
@@ -30,6 +35,14 @@ export interface ResetSummaryStats {
   serviceProposals: number
   proposalHistory: number
   financeEntries: number
+}
+
+export interface ExecuteResetDataOptions {
+  target: ResetTarget
+  confirmationPhrase: string
+  mode?: ResetMode
+  startDate?: string
+  endDate?: string
 }
 
 /**
@@ -116,10 +129,14 @@ export async function getResetSummaryStats(): Promise<ResetSummaryStats> {
 
 /**
  * Executa a zeragem controlada no backend via pb_hooks.
+ * Suporta o modo "tudo" ou "periodo" (com startDate e endDate).
  */
 export async function executeResetData(
-  target: ResetTarget,
-  confirmationPhrase: string,
+  targetOrOptions: ResetTarget | ExecuteResetDataOptions,
+  confirmationPhraseParam?: string,
+  modeParam: ResetMode = 'tudo',
+  startDateParam?: string,
+  endDateParam?: string,
 ): Promise<ResetDataResult> {
   const baseUrl = import.meta.env.VITE_POCKETBASE_URL || ''
   const token = pb.authStore.token
@@ -130,6 +147,26 @@ export async function executeResetData(
 
   const endpoint = `${baseUrl.replace(/\/+$/, '')}/backend/v1/mrt/zerar-dados`
 
+  let target: ResetTarget
+  let confirmationPhrase: string
+  let mode: ResetMode = 'tudo'
+  let startDate: string | undefined
+  let endDate: string | undefined
+
+  if (typeof targetOrOptions === 'object') {
+    target = targetOrOptions.target
+    confirmationPhrase = targetOrOptions.confirmationPhrase
+    mode = targetOrOptions.mode || 'tudo'
+    startDate = targetOrOptions.startDate
+    endDate = targetOrOptions.endDate
+  } else {
+    target = targetOrOptions
+    confirmationPhrase = confirmationPhraseParam || ''
+    mode = modeParam || 'tudo'
+    startDate = startDateParam
+    endDate = endDateParam
+  }
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -139,6 +176,9 @@ export async function executeResetData(
     body: JSON.stringify({
       target,
       confirmationPhrase,
+      mode,
+      startDate,
+      endDate,
     }),
   })
 
