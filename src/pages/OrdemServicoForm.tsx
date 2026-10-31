@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import {
   Save,
   Printer,
+  FileDown,
   Trash2,
   Plus,
   X,
@@ -105,6 +106,7 @@ import {
   parseValueComposition,
 } from '@/services/serviceProposals'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
 import { ClienteAutocomplete } from '@/components/ClienteAutocomplete'
 import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
@@ -2537,6 +2539,67 @@ export function OrdemServicoForm() {
     }
   }
 
+  const [exportingPdf, setExportingPdf] = useState(false)
+
+  const handleExportPdf = async () => {
+    const currentOrder: ServiceOrderModel = {
+      ...(orderRecord || ({} as any)),
+      number: officialNumber,
+      order_seq: orderSeq,
+      order_year: orderYear,
+      client: clientId,
+      status: status as any,
+      commercial_status: commercialStatus,
+      authorization_status: authorizationStatus,
+      service_type: serviceType,
+      execution_deadline: executionDeadline,
+      ref_proposal_number: refProposalNumber,
+      purchase_order_number: purchaseOrderNumber,
+      order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+      invoice_number: invoiceNumber,
+      invoice_type: invoiceType,
+      payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
+      frete,
+      frete_tipo_terceirizado: frete === 'TERCEIRIZADO' ? freteTipoTerceirizado : '',
+      frete_terceirizado_nome: frete === 'TERCEIRIZADO' ? freteTerceirizadoNome : '',
+      frete_terceirizado_placa: frete === 'TERCEIRIZADO' ? freteTerceirizadoPlaca : '',
+      frete_terceirizado_cpf: frete === 'TERCEIRIZADO' ? freteTerceirizadoCpf : '',
+      frete_terceirizado_telefone: frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone : '',
+      frete_incluso_mercadoria: freteInclusoMercadoria,
+      valor_transporte: valorTransporte,
+      total: totalAmount,
+      issue_date: issueDate,
+      notes,
+      items,
+      installments_data: installments,
+      id: id || 'nova',
+      created: orderRecord?.created || new Date().toISOString(),
+      updated: new Date().toISOString(),
+      expand: {
+        client: selectedClient || orderRecord?.expand?.client,
+      },
+    }
+    setExportingPdf(true)
+    try {
+      await exportOrderToPdf(currentOrder)
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `O ARQUIVO OS-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar OS para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   // Disparo de Impressão (com e sem valor) + diálogo pós-impressão seguro
   const handlePrint = (hidePrices: boolean) => {
     setPrintHidePrices(hidePrices)
@@ -2708,6 +2771,26 @@ export function OrdemServicoForm() {
                 ) : (
                   <Copy className="h-4 w-4 text-[#2070A0]" />
                 )}
+              </Button>
+            )}
+
+            {/* EXPORTAR PDF (Topo) */}
+            {(isAdmin || canPrint) && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportingPdf}
+                onClick={handleExportPdf}
+                className="h-9 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
+                aria-label="EXPORTAR PDF"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                ) : (
+                  <FileDown className="h-4 w-4 text-[#2070A0]" />
+                )}
+                <span className="hidden sm:inline">EXPORTAR PDF</span>
               </Button>
             )}
 
@@ -5607,6 +5690,24 @@ export function OrdemServicoForm() {
                     <Tag className="h-3.5 w-3.5 text-[#2070A0]" />
                     Imprimir Etiqueta
                   </Button>
+
+                  {(isAdmin || canPrint) && canViewValues && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={exportingPdf}
+                      onClick={handleExportPdf}
+                      className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase flex items-center gap-1.5"
+                      title="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
+                    >
+                      {exportingPdf ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FileDown className="h-3.5 w-3.5" />
+                      )}
+                      EXPORTAR PDF
+                    </Button>
+                  )}
 
                   <Button
                     type="button"

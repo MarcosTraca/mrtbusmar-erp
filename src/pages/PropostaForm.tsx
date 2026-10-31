@@ -11,6 +11,7 @@ import {
   UserPlus,
   Trash2,
   Printer,
+  FileDown,
   Copy,
   ClipboardList,
   MessageCircle,
@@ -194,6 +195,7 @@ import {
   recordProposalHistory,
   type ProposalHistoryModel,
 } from '@/services/proposalHistory'
+import { exportProposalToPdf } from '@/lib/pdfExport'
 import { History as HistoryIcon, Layers } from 'lucide-react'
 
 // Helper para extrair tipos de serviço de descrições legadas separadas por ponto e vírgula
@@ -3761,6 +3763,56 @@ export default function PropostaForm() {
     }
   }
 
+  const [exportingPdf, setExportingPdf] = useState(false)
+
+  const handleExportPdf = async () => {
+    const currentProp: ServiceProposalModel = {
+      ...(proposalRecord || ({} as any)),
+      number: officialNumber,
+      proposal_seq: proposalSeq,
+      proposal_year: proposalYear,
+      client: clientId,
+      total: totalAmount,
+      valid_until: validUntil,
+      issue_date: issueDate,
+      execution_deadline: executionDeadline,
+      payment_term: paymentTerm,
+      payment_modality: paymentModality,
+      card_brand: cardBrand,
+      service_type: serviceType,
+      order_responsible: orderResponsible || user?.name || user?.email?.split('@')[0] || '',
+      purchase_order_number: purchaseOrderNumber,
+      frete,
+      notes,
+      items,
+      installments_data: installments,
+      id: id || 'nova',
+      created: proposalRecord?.created || new Date().toISOString(),
+      updated: new Date().toISOString(),
+      status,
+      expand: {
+        client: selectedClient || proposalRecord?.expand?.client,
+      },
+    }
+    setExportingPdf(true)
+    try {
+      await exportProposalToPdf(currentProp)
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `O ARQUIVO PROPOSTA-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar proposta para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingPdf(false)
+    }
+  }
+
   // Disparo de Impressão: sempre com valores na tela da proposta
   const handlePrint = (hidePrices: boolean = false) => {
     setPrintHidePrices(hidePrices)
@@ -4324,6 +4376,26 @@ export default function PropostaForm() {
                 </button>
               )}
             </div>
+
+            {/* Botão EXPORTAR PDF e Botão Imprimir */}
+            {(isAdmin || canPrint) && canViewValues && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportingPdf}
+                onClick={handleExportPdf}
+                className="h-9 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                title="EXPORTAR PROPOSTA PARA PDF"
+                aria-label="EXPORTAR PDF"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                ) : (
+                  <FileDown className="h-4 w-4 text-[#2070A0]" />
+                )}
+                <span className="hidden sm:inline">EXPORTAR PDF</span>
+              </Button>
+            )}
 
             {/* Único botão de impressão: "Imprimir" (apenas ícone) */}
             {canPrint && canPrintWithValue && canViewValues && (
@@ -7978,14 +8050,16 @@ export default function PropostaForm() {
                                                 {att.name}
                                               </span>
                                               {att.file_data && (
-                                                <a
-                                                  href={att.file_data}
-                                                  download={att.name}
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    downloadProposalAttachment(att as any)
+                                                  }
                                                   className="text-[#3F6B37] hover:text-[#2E5028] p-0.5 rounded ml-0.5"
                                                   title="Baixar anexo"
                                                 >
                                                   <Download className="h-3 w-3" />
-                                                </a>
+                                                </button>
                                               )}
                                             </div>
                                           ))}
@@ -8308,6 +8382,25 @@ export default function PropostaForm() {
                 <Copy className="h-4 w-4 text-[#2070A0]" />
               )}
               <span>Duplicar</span>
+            </Button>
+          )}
+
+          {/* Botão EXPORTAR PDF no rodapé ao lado de Imprimir */}
+          {(isAdmin || canPrint) && canViewValues && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportingPdf}
+              onClick={handleExportPdf}
+              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              title="EXPORTAR PROPOSTA PARA PDF"
+            >
+              {exportingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+              ) : (
+                <FileDown className="h-4 w-4 text-[#2070A0]" />
+              )}
+              <span>EXPORTAR PDF</span>
             </Button>
           )}
 

@@ -14,6 +14,7 @@ import {
   MessageCircle,
   XCircle,
   Printer,
+  FileDown,
   Mail,
   AlertTriangle,
   RotateCw,
@@ -88,6 +89,7 @@ import {
   getExecScopeBadgeStyle,
 } from '@/services/production'
 import { OrderPrintView } from '@/components/OrderPrintView'
+import { exportOrderToPdf } from '@/lib/pdfExport'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -103,9 +105,11 @@ export default function OrdensServico() {
     canDelete,
     canCancel,
     canViewValues,
+    canPrint,
     canPrintWithValue,
     canPrintWithoutValue,
     canViewPaymentTerms,
+    isAdmin,
   } = useModulePermission('ordens_servico')
 
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
@@ -126,6 +130,28 @@ export default function OrdensServico() {
   const [printingOrder, setPrintingOrder] = useState<ServiceOrderModel | null>(null)
   const [printHidePrices, setPrintHidePrices] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
+  const [exportingPdfId, setExportingPdfId] = useState<string | null>(null)
+
+  const handleExportOrderPdfFromList = async (ord: ServiceOrderModel) => {
+    setExportingPdfId(ord.id)
+    try {
+      await exportOrderToPdf(ord)
+      const officialNum = formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year)
+      toast({
+        title: 'PDF EXPORTADO COM SUCESSO',
+        description: `O ARQUIVO OS-${officialNum.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+      })
+    } catch (err: any) {
+      console.error('Erro ao exportar OS da lista para PDF:', err)
+      toast({
+        title: 'ERRO AO EXPORTAR PDF',
+        description: err?.message || 'NÃO FOI POSSÍVEL GERAR O ARQUIVO PDF.',
+        variant: 'destructive',
+      })
+    } finally {
+      setExportingPdfId(null)
+    }
+  }
 
   // Modal Exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -1021,6 +1047,26 @@ export default function OrdensServico() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-end gap-1.5">
+                        {/* Botão EXPORTAR PDF */}
+                        {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={exportingPdfId === ord.id}
+                            onClick={() => handleExportOrderPdfFromList(ord)}
+                            className="h-8 px-2 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-bold text-[11px] uppercase flex items-center gap-1 shadow-2xs"
+                            title="EXPORTAR PDF"
+                            aria-label="EXPORTAR PDF"
+                          >
+                            {exportingPdfId === ord.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2070A0]" />
+                            ) : (
+                              <FileDown className="h-3.5 w-3.5 text-[#2070A0]" />
+                            )}
+                            <span className="hidden xl:inline">EXPORTAR PDF</span>
+                          </Button>
+                        )}
+
                         {/* Botão Ver */}
                         <Button
                           variant="outline"

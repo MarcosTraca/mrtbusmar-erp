@@ -10,7 +10,13 @@ import {
   parseProposalInstallments,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
-import { formatOrderOfficialNumber, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  formatOrderOfficialNumber,
+  parseOrderItems,
+  parseOrderInstallments,
+  type ServiceOrderModel,
+  type ServiceOrderItem,
+} from '@/services/serviceOrders'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
@@ -45,7 +51,7 @@ function formatAddress(profile?: CompanyProfileModel | null): string {
 }
 
 function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
-  const blob = new Blob([pdfBytes], { type: 'application/pdf' })
+  const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -663,7 +669,7 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
       ).toUpperCase()
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valStr = formatCurrencyBRL(inst.amount)
+      const valStr = formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)
 
       doc.drawText({
         text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,
@@ -1163,8 +1169,8 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
 
   currentY += rowHeight
 
-  const items = parseProposalItems(order.items)
-  if (items.length === 0) {
+  const rawItems = parseOrderItems(order.items)
+  if (rawItems.length === 0) {
     doc.drawRect({
       x: marginX,
       y: currentY,
@@ -1184,8 +1190,10 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
     })
     currentY += rowHeight
   } else {
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i]
+    for (let i = 0; i < rawItems.length; i++) {
+      const it: ServiceOrderItem = rawItems[i]
+      const unitVal = it.unit_price ?? it.unitPrice ?? 0
+      const totalVal = it.total_price ?? it.subtotal ?? unitVal * (it.quantity || 1)
       const itH = it.description ? 24 : 18
 
       if (currentY + itH > doc.pageHeight - 80) {
@@ -1247,7 +1255,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         color: COLOR_DARK,
       })
       doc.drawText({
-        text: formatCurrencyBRL(it.unitPrice),
+        text: formatCurrencyBRL(unitVal),
         x: colX.unit,
         y: currentY + 11,
         fontSize: 7.5,
@@ -1255,7 +1263,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         color: COLOR_DARK,
       })
       doc.drawText({
-        text: formatCurrencyBRL(it.subtotal),
+        text: formatCurrencyBRL(totalVal),
         x: colX.total,
         y: currentY + 11,
         fontSize: 7.5,
@@ -1310,7 +1318,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   const brand = order.card_brand ? ` · BANDEIRA: ${order.card_brand}` : ''
   const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()
 
-  const installments = parseProposalInstallments(order.installments_data)
+  const installments = parseOrderInstallments(order.installments_data)
   const payBoxH = installments.length > 0 ? 32 + installments.length * 14 : 32
 
   doc.drawRect({
