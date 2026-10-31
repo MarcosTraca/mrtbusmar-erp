@@ -1216,23 +1216,28 @@ export async function createMirrorServiceOrder(
     total_volume: (proposal as any).total_volume,
     total_peso: (proposal as any).total_peso,
     items: rawItems.map((it: any) => ({
-      ...it,
-      itemId: it.itemId,
-      name: it.name,
-      unit: it.unit,
-      quantity: it.quantity,
-      unitPrice: it.unitPrice,
-      subtotal: it.subtotal,
-      description: it.description,
-      serviceTypes:
-        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
-          ? it.serviceTypes
-          : typeof it.description === 'string'
-            ? it.description
-                .split(';')
-                .map((s: string) => s.trim())
-                .filter(Boolean)
-            : [],
+      itemId: it.itemId || undefined,
+      code: it.code || undefined,
+      name: it.name || '',
+      description: it.description !== undefined ? it.description : it.name || '',
+      quantity: Number(it.quantity) || 1,
+      unit: it.unit || 'UN',
+      unitPrice: Number(it.unitPrice) || 0,
+      unit_price: Number(it.unitPrice) || 0,
+      unitPriceBase:
+        it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
+      originalUnitPrice:
+        it.originalUnitPrice !== undefined
+          ? Number(it.originalUnitPrice)
+          : Number(it.unitPrice) || 0,
+      freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
+      subtotal: Number(it.subtotal) || 0,
+      total_price: Number(it.subtotal) || 0,
+      serviceTypes: Array.isArray(it.serviceTypes)
+        ? [...it.serviceTypes]
+        : Array.isArray(it.service_types)
+          ? [...it.service_types]
+          : [],
     })),
     total: proposal.total,
     installments_data: installments,
@@ -1460,14 +1465,26 @@ export async function syncProposalToLinkedOrder(
     }
 
     if (sourceProposal.items !== undefined) {
-      const srcItemsJson =
+      const parsedSrc =
         typeof sourceProposal.items === 'string'
-          ? sourceProposal.items
-          : JSON.stringify(sourceProposal.items)
-      const currentItemsJson =
-        typeof orderRec.items === 'string' ? orderRec.items : JSON.stringify(orderRec.items)
-      if (srcItemsJson !== currentItemsJson) {
-        updatePayload.items = srcItemsJson
+          ? (() => {
+              try {
+                return JSON.parse(sourceProposal.items)
+              } catch {
+                return []
+              }
+            })()
+          : sourceProposal.items
+      if (Array.isArray(parsedSrc) && parsedSrc.length > 0) {
+        const srcItemsJson =
+          typeof sourceProposal.items === 'string'
+            ? sourceProposal.items
+            : JSON.stringify(sourceProposal.items)
+        const currentItemsJson =
+          typeof orderRec.items === 'string' ? orderRec.items : JSON.stringify(orderRec.items)
+        if (srcItemsJson !== currentItemsJson) {
+          updatePayload.items = srcItemsJson
+        }
       }
     }
 
@@ -1867,14 +1884,71 @@ export async function syncOrderToLinkedProposal(
     }
 
     if (sourceOrder.items !== undefined) {
-      const srcItemsJson =
+      const parsedSrcOrderItems =
         typeof sourceOrder.items === 'string'
-          ? sourceOrder.items
-          : JSON.stringify(sourceOrder.items)
-      const currentItemsJson =
-        typeof propRec.items === 'string' ? propRec.items : JSON.stringify(propRec.items)
-      if (srcItemsJson !== currentItemsJson) {
-        updatePayload.items = srcItemsJson
+          ? (() => {
+              try {
+                return JSON.parse(sourceOrder.items)
+              } catch {
+                return []
+              }
+            })()
+          : sourceOrder.items
+      if (Array.isArray(parsedSrcOrderItems) && parsedSrcOrderItems.length > 0) {
+        // Preserva propriedades de estoque e serviceTypes pré-existentes na proposta
+        const existingPropItems = parseProposalItems(propRec.items)
+        const mergedItems = parsedSrcOrderItems.map((osIt: any, idx: number) => {
+          const matchingProp =
+            existingPropItems.find(
+              (p: any) =>
+                (osIt.itemId && p.itemId && p.itemId === osIt.itemId) ||
+                (osIt.name &&
+                  p.name &&
+                  p.name.trim().toUpperCase() === osIt.name.trim().toUpperCase()),
+            ) || existingPropItems[idx]
+
+          const serviceTypes =
+            Array.isArray(osIt.serviceTypes) && osIt.serviceTypes.length > 0
+              ? osIt.serviceTypes
+              : Array.isArray(matchingProp?.serviceTypes)
+                ? matchingProp.serviceTypes
+                : []
+
+          return {
+            ...osIt,
+            itemId: osIt.itemId || matchingProp?.itemId || undefined,
+            code: osIt.code || matchingProp?.code || undefined,
+            name: osIt.name || matchingProp?.name || '',
+            description: osIt.description || matchingProp?.description || '',
+            quantity: Number(osIt.quantity) || 1,
+            unit: osIt.unit || matchingProp?.unit || 'UN',
+            unitPrice: osIt.unitPrice !== undefined ? osIt.unitPrice : matchingProp?.unitPrice || 0,
+            unitPriceBase:
+              osIt.unitPriceBase !== undefined ? osIt.unitPriceBase : matchingProp?.unitPriceBase,
+            originalUnitPrice:
+              osIt.originalUnitPrice !== undefined
+                ? osIt.originalUnitPrice
+                : matchingProp?.originalUnitPrice,
+            freteRateadoUnitario:
+              osIt.freteRateadoUnitario !== undefined
+                ? osIt.freteRateadoUnitario
+                : matchingProp?.freteRateadoUnitario || 0,
+            subtotal:
+              osIt.subtotal !== undefined
+                ? osIt.subtotal
+                : osIt.total_price !== undefined
+                  ? osIt.total_price
+                  : matchingProp?.subtotal || 0,
+            serviceTypes,
+          }
+        })
+
+        const srcItemsJson = JSON.stringify(mergedItems)
+        const currentItemsJson =
+          typeof propRec.items === 'string' ? propRec.items : JSON.stringify(propRec.items)
+        if (srcItemsJson !== currentItemsJson) {
+          updatePayload.items = srcItemsJson
+        }
       }
     }
 

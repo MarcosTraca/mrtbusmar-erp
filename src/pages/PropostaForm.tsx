@@ -198,13 +198,9 @@ import {
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { History as HistoryIcon, Layers } from 'lucide-react'
 
-// Helper para extrair tipos de serviço de descrições legadas separadas por ponto e vírgula
-function parseLegacyServices(desc?: string): string[] {
-  if (!desc || typeof desc !== 'string') return []
-  return desc
-    .split(';')
-    .map((s) => s.trim())
-    .filter(Boolean)
+// Desacoplamento estrito: serviceTypes não é extraído de description
+function parseLegacyServices(_desc?: string): string[] {
+  return []
 }
 
 export default function PropostaForm() {
@@ -483,14 +479,11 @@ export default function PropostaForm() {
     })
   }
 
-  // Lista agregada de todos os serviços presentes nos itens (serviceTypes com fallback legado para descrição)
+  // Lista agregada de todos os serviços presentes nos itens (considera estritamente it.serviceTypes)
   const selectedDistinctServices = useMemo(() => {
     const list: string[] = []
     items.forEach((it) => {
-      const types =
-        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
-          ? it.serviceTypes
-          : parseLegacyServices(it.description)
+      const types = Array.isArray(it.serviceTypes) ? it.serviceTypes : []
       types.forEach((p) => {
         if (!list.some((existing) => existing.toLowerCase() === p.toLowerCase())) {
           list.push(p)
@@ -590,10 +583,7 @@ export default function PropostaForm() {
       const copy = [...prev]
       const cur = { ...copy[itemIdx] }
       const comp = itemsCostComposition[itemIdx] || {}
-      const descTypes =
-        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
-          ? cur.serviceTypes
-          : parseLegacyServices(cur.description)
+      const descTypes = Array.isArray(cur.serviceTypes) ? cur.serviceTypes : []
       const svcVals = comp.serviceValues || {}
       const svcQtys = comp.serviceQuantities || {}
       const itSvcTotal = descTypes.reduce((acc, sName) => {
@@ -664,10 +654,7 @@ export default function PropostaForm() {
       const copy = [...prev]
       const cur = { ...copy[itemIdx] }
       const comp = itemsCostComposition[itemIdx]
-      const descTypes =
-        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
-          ? cur.serviceTypes
-          : parseLegacyServices(cur.description)
+      const descTypes = Array.isArray(cur.serviceTypes) ? cur.serviceTypes : []
       const svcVals = { ...(comp?.serviceValues || {}), [serviceName]: val }
       const svcQtys = comp?.serviceQuantities || {}
       const itSvcTotal = descTypes.reduce((acc, sName) => {
@@ -728,10 +715,7 @@ export default function PropostaForm() {
       const copy = [...prev]
       const cur = { ...copy[itemIdx] }
       const comp = itemsCostComposition[itemIdx]
-      const descTypes =
-        Array.isArray(cur.serviceTypes) && cur.serviceTypes.length > 0
-          ? cur.serviceTypes
-          : parseLegacyServices(cur.description)
+      const descTypes = Array.isArray(cur.serviceTypes) ? cur.serviceTypes : []
       const svcVals = comp?.serviceValues || {}
       const svcQtys = { ...(comp?.serviceQuantities || {}), [serviceName]: validQty }
       const itSvcTotal = descTypes.reduce((acc, sName) => {
@@ -766,10 +750,7 @@ export default function PropostaForm() {
   const itemCompositionTotals = useMemo(() => {
     return items.map((it, idx) => {
       const comp = itemsCostComposition[idx] || {}
-      const descTypes =
-        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
-          ? it.serviceTypes
-          : parseLegacyServices(it.description)
+      const descTypes = Array.isArray(it.serviceTypes) ? it.serviceTypes : []
 
       const svcVals = comp.serviceValues || {}
       const svcQtys = comp.serviceQuantities || {}
@@ -1123,10 +1104,8 @@ export default function PropostaForm() {
                   : it.originalUnitPrice !== undefined && it.originalUnitPrice !== null
                     ? Number(it.originalUnitPrice)
                     : currentUnitPrice
-              const svcs =
-                Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
-                  ? it.serviceTypes
-                  : parseLegacyServices(it.description)
+              const rawSvcs = (it as any).serviceTypes || (it as any).service_types
+              const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
               return {
                 ...it,
                 unitPriceBase: basePrice,
@@ -2110,9 +2089,7 @@ export default function PropostaForm() {
       freteRateadoUnitario: sourceItem.freteRateadoUnitario || 0,
       unit: sourceItem.unit,
       itemId: sourceItem.itemId,
-      serviceTypes: Array.isArray(sourceItem.serviceTypes)
-        ? [...sourceItem.serviceTypes]
-        : parseLegacyServices(sourceItem.description),
+      serviceTypes: Array.isArray(sourceItem.serviceTypes) ? [...sourceItem.serviceTypes] : [],
     }
 
     const targetIdx = itemIndex + 1
@@ -2518,10 +2495,24 @@ export default function PropostaForm() {
         valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
         volume_items: volumeItems,
         items: items.map((it) => ({
-          ...it,
-          serviceTypes: Array.isArray(it.serviceTypes)
-            ? it.serviceTypes
-            : parseLegacyServices(it.description),
+          itemId: it.itemId || undefined,
+          code: it.code || undefined,
+          name: it.name || '',
+          description: it.description !== undefined ? it.description : it.name || '',
+          quantity: Number(it.quantity) || 1,
+          unit: it.unit || 'UN',
+          unitPrice: Number(it.unitPrice) || 0,
+          unit_price: Number(it.unitPrice) || 0,
+          unitPriceBase:
+            it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
+          originalUnitPrice:
+            it.originalUnitPrice !== undefined
+              ? Number(it.originalUnitPrice)
+              : Number(it.unitPrice) || 0,
+          freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
+          subtotal: Number(it.subtotal) || 0,
+          total_price: Number(it.subtotal) || 0,
+          serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
         })),
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
@@ -3018,9 +3009,7 @@ export default function PropostaForm() {
               unitPriceBase: it.unitPriceBase,
               originalUnitPrice: it.originalUnitPrice,
               freteRateadoUnitario: it.freteRateadoUnitario,
-              serviceTypes: Array.isArray(it.serviceTypes)
-                ? it.serviceTypes
-                : parseLegacyServices(it.description),
+              serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : [],
               description: it.description || it.name,
             })),
             total: totalAmount,
@@ -3125,10 +3114,24 @@ export default function PropostaForm() {
         }, 0),
         volume_items: volumeItems,
         items: items.map((it) => ({
-          ...it,
-          serviceTypes: Array.isArray(it.serviceTypes)
-            ? it.serviceTypes
-            : parseLegacyServices(it.description),
+          itemId: it.itemId || undefined,
+          code: it.code || undefined,
+          name: it.name || '',
+          description: it.description !== undefined ? it.description : it.name || '',
+          quantity: Number(it.quantity) || 1,
+          unit: it.unit || 'UN',
+          unitPrice: Number(it.unitPrice) || 0,
+          unit_price: Number(it.unitPrice) || 0,
+          unitPriceBase:
+            it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
+          originalUnitPrice:
+            it.originalUnitPrice !== undefined
+              ? Number(it.originalUnitPrice)
+              : Number(it.unitPrice) || 0,
+          freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
+          subtotal: Number(it.subtotal) || 0,
+          total_price: Number(it.subtotal) || 0,
+          serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
         })),
         total: totalAmount,
         installments_data: installments,
@@ -3393,6 +3396,17 @@ export default function PropostaForm() {
       return
     }
 
+    // Blindagem de estado local: preserva items e composição antes da geração da OS
+    const preservedItems = items.map((it) => ({
+      ...it,
+      serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
+    }))
+    const preservedComposition = itemsCostComposition.map((c) => ({
+      ...c,
+      serviceValues: { ...(c.serviceValues || {}) },
+      serviceQuantities: { ...(c.serviceQuantities || {}) },
+    }))
+
     setGeneratingOrder(true)
     try {
       let targetProposal: ServiceProposalModel | null = null
@@ -3414,16 +3428,17 @@ export default function PropostaForm() {
           description: 'A PROPOSTA FOI SALVA COM SUCESSO E A ORDEM DE SERVIÇO ESTÁ SENDO CRIADA.',
         })
       } else {
-        // Proposta em edição: utiliza proposalRecord atualizado ou recarrega do banco
-        if (proposalRecord && proposalRecord.id) {
+        // Salva as alterações correntes da proposta antes de gerar a OS para garantir sincronia fiel
+        const saved = await handleSaveProposal(undefined, true)
+        if (saved && saved.id) {
+          targetProposal = saved
+        } else if (proposalRecord && proposalRecord.id) {
           targetProposal = proposalRecord
         } else {
           try {
             targetProposal = await getServiceProposalById(id)
           } catch {
-            const saved = await handleSaveProposal()
-            if (!saved || !saved.id) return
-            targetProposal = saved
+            // fallback
           }
         }
       }
@@ -3432,8 +3447,11 @@ export default function PropostaForm() {
         throw new Error('NÃO FOI POSSÍVEL CARREGAR OS DADOS DA PROPOSTA.')
       }
 
+      // Garante que o payload espelho leve os itens locais correntes com todos os atributos
       const proposalWithCurrentPayment: ServiceProposalModel = {
         ...targetProposal,
+        items: preservedItems.length > 0 ? preservedItems : targetProposal.items,
+        total: totalAmount || targetProposal.total,
         payment_term: paymentTerm || targetProposal.payment_term,
         payment_modality: paymentModality || targetProposal.payment_modality,
         card_brand: cardBrand || targetProposal.card_brand,
@@ -3449,6 +3467,14 @@ export default function PropostaForm() {
 
       setRefOrderNumber(orderNumber)
 
+      // Garante que o estado local continue íntegro após createMirrorServiceOrder
+      if (preservedItems.length > 0) {
+        setItems(preservedItems)
+      }
+      if (preservedComposition.length > 0) {
+        setItemsCostComposition(preservedComposition)
+      }
+
       toast({
         title: 'OS GERADA — CÓPIA FIEL DA PROPOSTA',
         description: `ORDEM DE SERVIÇO ${orderNumber} GERADA COM SUCESSO.`,
@@ -3457,6 +3483,13 @@ export default function PropostaForm() {
       navigate(`/ordens-servico/${orderId}`)
     } catch (err: any) {
       console.error('Erro ao gerar Ordem de Serviço espelho:', err)
+      // Restaura o estado local preservado em caso de erro
+      if (preservedItems.length > 0) {
+        setItems(preservedItems)
+      }
+      if (preservedComposition.length > 0) {
+        setItemsCostComposition(preservedComposition)
+      }
       toast({
         title: 'ERRO AO GERAR OS',
         description: err?.message || 'FALHA AO GERAR A ORDEM DE SERVIÇO ESPELHO.',
@@ -5556,10 +5589,9 @@ export default function PropostaForm() {
                             </tr>
                           ) : (
                             items.map((item, index) => {
-                              const itemServices =
-                                Array.isArray(item.serviceTypes) && item.serviceTypes.length > 0
-                                  ? item.serviceTypes
-                                  : parseLegacyServices(item.description)
+                              const itemServices = Array.isArray(item.serviceTypes)
+                                ? item.serviceTypes
+                                : []
 
                               const comp = itemsCostComposition[index] || {
                                 materialValue: 0,
@@ -5963,11 +5995,11 @@ export default function PropostaForm() {
                                               return (
                                                 <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
                                                   {filteredTypes.map((svcName) => {
-                                                    const currentItemTypes =
-                                                      Array.isArray(item.serviceTypes) &&
-                                                      item.serviceTypes.length > 0
-                                                        ? item.serviceTypes
-                                                        : parseLegacyServices(item.description)
+                                                    const currentItemTypes = Array.isArray(
+                                                      item.serviceTypes,
+                                                    )
+                                                      ? item.serviceTypes
+                                                      : []
                                                     const descTypes = currentItemTypes.map((s) =>
                                                       s.trim().toLowerCase(),
                                                     )
