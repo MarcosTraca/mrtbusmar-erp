@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, useParams, Link } from 'react-router-dom'
+import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Save,
@@ -1300,6 +1300,14 @@ export default function ClienteForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isReadOnly) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO PARA SALVAR OU EDITAR ESTE CLIENTE.',
+        variant: 'destructive',
+      })
+      return
+    }
     if (!validate()) {
       const desc = !name.trim()
         ? personType === 'PJ'

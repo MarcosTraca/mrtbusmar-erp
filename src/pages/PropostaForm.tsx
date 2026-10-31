@@ -219,6 +219,8 @@ export default function PropostaForm() {
     canAdd,
     canUpdate: rawCanUpdate,
     canDelete: rawCanDelete,
+    canEdit,
+    canSave,
     canCancel,
     canPrint,
     canViewValues,
@@ -359,10 +361,13 @@ export default function PropostaForm() {
   const [authorizationStatus, setAuthorizationStatus] = useState('Autorizado à Vista')
 
   // Se a proposta estiver cancelada, ela é estritamente somente-leitura
-  // Se estiver em modo somente-leitura (botão "Ver" da lista ou proposta cancelada), nenhum campo é editável nem ação de salvar/deletar
+  // Se estiver em modo somente-leitura (botão "Ver" da lista ou proposta cancelada), ou sem permissão de escrita/salvamento
   const isCancelled = status === 'cancelada' || proposalRecord?.status === 'cancelada'
-  const effectiveReadOnly = isReadOnly || isCancelled
-  const canUpdate = effectiveReadOnly ? false : rawCanUpdate
+  const isAllowedToSave = isEditing
+    ? rawCanUpdate && canEdit && canSave
+    : canAdd && canEdit && canSave
+  const effectiveReadOnly = isReadOnly || isCancelled || !isAllowedToSave
+  const canUpdate = effectiveReadOnly ? false : (rawCanUpdate && canEdit && canSave)
   const canDelete = effectiveReadOnly ? false : rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
@@ -2845,6 +2850,15 @@ export default function PropostaForm() {
       return
     }
 
+    if (effectiveReadOnly || !isAllowedToSave) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO PARA SALVAR OU EDITAR ESTA PROPOSTA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     if (!clientId) {
       toast({
         title: 'CLIENTE OBRIGATÓRIO',
@@ -4481,9 +4495,16 @@ export default function PropostaForm() {
           value="dados"
           className="mt-0 space-y-4 sm:space-y-5 focus-visible:outline-none"
         >
+          {effectiveReadOnly && (
+            <div className="p-3.5 rounded-2xl bg-[#FFF9E6] border border-[#FFE082] text-xs font-bold text-[#7A5800] flex items-center gap-2 uppercase">
+              <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0" />
+              <span>MODO SOMENTE LEITURA — SEU CARGO POSSUI APENAS PERMISSÃO DE VISUALIZAÇÃO.</span>
+            </div>
+          )}
+
           {/* FORMULÁRIO COMPLETO */}
           <form onSubmit={handleSaveProposal} className="space-y-4 sm:space-y-5 print:hidden">
-            <fieldset disabled={isReadOnly} className="space-y-4 sm:space-y-5 contents">
+            <fieldset disabled={effectiveReadOnly} className="space-y-4 sm:space-y-5 contents">
               {/* CARD 1: DADOS GERAIS DO DOCUMENTO */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">

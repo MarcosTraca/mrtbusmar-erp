@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Save, Trash2, Tag, Printer } from 'lucide-react'
+import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Save, Trash2, Tag, Printer, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useModulePermission } from '@/hooks/use-module-permission'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import { Input } from '@/components/ui/input'
@@ -36,8 +37,15 @@ import { useToast } from '@/hooks/use-toast'
 export default function ItemForm() {
   const { id } = useParams<{ id: string }>()
   const isEditing = Boolean(id && id !== 'novo')
+  const [searchParams] = useSearchParams()
+  const isUrlView = searchParams.get('view') === '1' || searchParams.get('readonly') === '1'
   const navigate = useNavigate()
   const { toast } = useToast()
+  const { canAdd, canUpdate, canEdit, canSave, canDelete } = useModulePermission('itens')
+
+  // Modo somente leitura: URL ou sem permissão de escrita/salvamento
+  const isAllowedToSave = isEditing ? canUpdate && canEdit && canSave : canAdd && canEdit && canSave
+  const isReadOnly = isUrlView || !isAllowedToSave
 
   const [loading, setLoading] = useState(isEditing)
   const [saving, setSaving] = useState(false)
@@ -96,6 +104,14 @@ export default function ItemForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isReadOnly) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO PARA SALVAR OU EDITAR ESTE ITEM.',
+        variant: 'destructive',
+      })
+      return
+    }
     if (!validate()) return
 
     setSaving(true)
@@ -190,19 +206,26 @@ export default function ItemForm() {
             <span>Imprimir Etiqueta</span>
           </Button>
 
-          {isEditing && (
+          {isEditing && !isReadOnly && canDelete && (
             <Button
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(true)}
-              className="h-9 px-3 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
+              className="h-9 px-3 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5 uppercase"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Excluir Produto/Serviço
+              EXCLUIR PRODUTO/SERVIÇO
             </Button>
           )}
         </div>
       </div>
+
+      {isReadOnly && (
+        <div className="p-3.5 rounded-2xl bg-[#FFF9E6] border border-[#FFE082] text-xs font-bold text-[#7A5800] flex items-center gap-2 uppercase">
+          <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0" />
+          <span>MODO SOMENTE LEITURA — SEU CARGO POSSUI APENAS PERMISSÃO DE VISUALIZAÇÃO.</span>
+        </div>
+      )}
 
       <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)]">
         <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E]">
@@ -215,113 +238,117 @@ export default function ItemForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
-              Nome / Descrição do Produto/Serviço *
-            </Label>
-            <Input
-              id="name"
-              type="text"
-              placeholder="Ex.: Chapa de aço carbono 3mm, Tubo 40x40, Serviço de Corte Laser..."
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={`h-11 rounded-xl border-[#DCE8D6] ${
-                errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
-              }`}
-            />
-            {errors.name && <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <fieldset disabled={isReadOnly} className="contents space-y-6">
+          <div className="bg-white rounded-3xl p-6 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.04)] space-y-5">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Categoria</Label>
-              <Select value={category} onValueChange={(val) => setCategory(val as ItemCategory)}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6]">
-                  <SelectValue placeholder="Selecione a categoria" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {categories.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#22301E]">Unidade de Medida</Label>
-              <Select value={unit} onValueChange={(val) => setUnit(val as ItemUnit)}>
-                <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6]">
-                  <SelectValue placeholder="Selecione a unidade" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6]">
-                  {units.map((u) => (
-                    <SelectItem key={u} value={u}>
-                      {u}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="quantity" className="text-xs font-semibold text-[#22301E]">
-                Quantidade em Estoque ({unit})
+              <Label htmlFor="name" className="text-xs font-semibold text-[#22301E]">
+                Nome / Descrição do Produto/Serviço *
               </Label>
               <Input
-                id="quantity"
-                type="number"
-                step="any"
-                placeholder="0"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
+                id="name"
+                type="text"
+                placeholder="Ex.: Chapa de aço carbono 3mm, Tubo 40x40, Serviço de Corte Laser..."
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={`h-11 rounded-xl border-[#DCE8D6] ${
+                  errors.name ? 'border-[#C76A5A] focus-visible:ring-[#C76A5A]' : ''
+                }`}
               />
-              <p className="text-[11px] text-[#6E7A68]">
-                {category === 'Serviço'
-                  ? 'Serviços sob demanda podem manter 0.'
-                  : 'Saldo físico disponível no almoxarifado/galpão.'}
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="price" className="text-xs font-semibold text-[#22301E]">
-                Preço Unitário (R$)
-              </Label>
-              <Input
-                id="price"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0,00"
-                value={price}
-                onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
-                className="h-11 rounded-xl border-[#DCE8D6]"
-              />
-              {errors.price && (
-                <p className="text-[11px] text-[#C76A5A] font-medium">{errors.price}</p>
+              {errors.name && (
+                <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
               )}
             </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="notes" className="text-xs font-semibold text-[#22301E]">
-              Observações e Especificações Técnicas
-            </Label>
-            <Textarea
-              id="notes"
-              rows={3}
-              placeholder="Ex.: Norma ASTM A36, acabamento escovado, tipo de furação, tolerâncias ou tempo de ciclo de máquina."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="rounded-2xl border-[#DCE8D6]"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">Categoria</Label>
+                <Select value={category} onValueChange={(val) => setCategory(val as ItemCategory)}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6]">
+                    <SelectValue placeholder="Selecione a categoria" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {categories.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-[#22301E]">Unidade de Medida</Label>
+                <Select value={unit} onValueChange={(val) => setUnit(val as ItemUnit)}>
+                  <SelectTrigger className="h-11 rounded-xl border-[#DCE8D6]">
+                    <SelectValue placeholder="Selecione a unidade" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                    {units.map((u) => (
+                      <SelectItem key={u} value={u}>
+                        {u}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="quantity" className="text-xs font-semibold text-[#22301E]">
+                  Quantidade em Estoque ({unit})
+                </Label>
+                <Input
+                  id="quantity"
+                  type="number"
+                  step="any"
+                  placeholder="0"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="h-11 rounded-xl border-[#DCE8D6]"
+                />
+                <p className="text-[11px] text-[#6E7A68]">
+                  {category === 'Serviço'
+                    ? 'Serviços sob demanda podem manter 0.'
+                    : 'Saldo físico disponível no almoxarifado/galpão.'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="price" className="text-xs font-semibold text-[#22301E]">
+                  Preço Unitário (R$)
+                </Label>
+                <Input
+                  id="price"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0,00"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="h-11 rounded-xl border-[#DCE8D6]"
+                />
+                {errors.price && (
+                  <p className="text-[11px] text-[#C76A5A] font-medium">{errors.price}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="notes" className="text-xs font-semibold text-[#22301E]">
+                Observações e Especificações Técnicas
+              </Label>
+              <Textarea
+                id="notes"
+                rows={3}
+                placeholder="Ex.: Norma ASTM A36, acabamento escovado, tipo de furação, tolerâncias ou tempo de ciclo de máquina."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="rounded-2xl border-[#DCE8D6]"
+              />
+            </div>
           </div>
-        </div>
+        </fieldset>
 
         {/* Botões de Ação */}
         <div className="flex items-center justify-end gap-3 pt-2">
@@ -329,19 +356,25 @@ export default function ItemForm() {
             type="button"
             variant="outline"
             onClick={() => navigate('/itens')}
-            className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold"
+            className="h-11 px-6 rounded-2xl border-[#DCE8D6] text-[#6E7A68] hover:bg-[#F4F8F2] text-xs font-semibold uppercase"
           >
-            Cancelar
+            {isReadOnly ? 'VOLTAR' : 'CANCELAR'}
           </Button>
 
-          <Button
-            type="submit"
-            disabled={saving}
-            className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? 'Salvando...' : isEditing ? 'Salvar Alterações' : 'Cadastrar Produto/Serviço'}
-          </Button>
+          {!isReadOnly && (
+            <Button
+              type="submit"
+              disabled={saving}
+              className="h-11 px-8 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 uppercase"
+            >
+              <Save className="h-4 w-4" />
+              {saving
+                ? 'SALVANDO...'
+                : isEditing
+                  ? 'SALVAR ALTERAÇÕES'
+                  : 'CADASTRAR PRODUTO/SERVIÇO'}
+            </Button>
+          )}
         </div>
       </form>
 
