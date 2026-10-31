@@ -13,43 +13,60 @@ import {
 
 interface MaterialTransferPrintViewProps {
   transfer: MaterialTransferModel
+  initialProfile?: CompanyProfileModel | null
   usePortal?: boolean
 }
 
 export const MaterialTransferPrintView = React.forwardRef<
   HTMLDivElement,
   MaterialTransferPrintViewProps
->(({ transfer, usePortal = true }, ref) => {
-  const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
+>(({ transfer, initialProfile, usePortal = true }, ref) => {
+  const [profile, setProfile] = useState<CompanyProfileModel | null>(initialProfile || null)
   const [logoFailed, setLogoFailed] = useState(false)
 
   useEffect(() => {
     let isMounted = true
     getCompanyProfile().then((p) => {
-      if (isMounted && p) setProfile(p)
+      if (isMounted && p) {
+        setProfile(p)
+        setLogoFailed(false)
+      }
     })
     return () => {
       isMounted = false
     }
   }, [])
 
+  // Atualiza quando a prop initialProfile muda
+  useEffect(() => {
+    if (initialProfile) {
+      setProfile(initialProfile)
+      setLogoFailed(false)
+    }
+  }, [initialProfile])
+
   const logoUrl = getCompanyLogoUrl(profile)
   const companyName = (
+    profile?.legal_name ||
     profile?.trade_name ||
     profile?.company_name ||
-    profile?.legal_name ||
     'MRT BUSMAR'
-  ).toUpperCase()
-  const tradeName = (profile?.trade_name || profile?.legal_name || '').toUpperCase()
-  const cnpj = profile?.cnpj || ''
-  const phone = profile?.phone || profile?.whatsapp || ''
+  )
+    .trim()
+    .toUpperCase()
+  const tradeName = (profile?.trade_name || profile?.legal_name || '').trim().toUpperCase()
+  const cnpj = (profile?.cnpj || '').trim()
+  const phone = (profile?.phone || profile?.whatsapp || '').trim()
   const addressLine = [
     profile?.address,
     profile?.number,
+    profile?.complement,
     profile?.neighborhood,
-    profile?.city && profile?.state ? `${profile.city} - ${profile.state}` : '',
+    profile?.city && profile?.state ? `${profile.city} - ${profile.state}` : profile?.city || '',
   ]
     .filter(Boolean)
+    .map((s) => String(s).trim())
+    .filter((s) => s.length > 0)
     .join(', ')
     .toUpperCase()
 
@@ -64,7 +81,7 @@ export const MaterialTransferPrintView = React.forwardRef<
       {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página — alinhado à identidade #2070A0 */}
       <div className="report-print-header border-b-2 border-[#2070A0] pb-2 mb-2">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {logoUrl && !logoFailed ? (
               <div className="h-14 w-auto max-w-[170px] flex items-center justify-start shrink-0">
                 <img
@@ -80,8 +97,8 @@ export const MaterialTransferPrintView = React.forwardRef<
               </div>
             )}
 
-            <div className="space-y-0.5">
-              <h1 className="font-bold text-sm tracking-wide uppercase text-gray-900 leading-tight">
+            <div className="space-y-0.5 min-w-0">
+              <h1 className="font-bold text-sm tracking-wide uppercase text-gray-900 leading-tight truncate">
                 {companyName}
               </h1>
               {cnpj && (
@@ -341,7 +358,7 @@ export const MaterialTransferPrintView = React.forwardRef<
 
       {/* Rodapé de Emissão */}
       <div className="mt-2 pt-1 border-t border-gray-300 flex items-center justify-between text-[8px] text-gray-500 uppercase font-mono">
-        <span>MRT BUSMAR - SISTEMA DE GESTÃO INTEGRADO</span>
+        <span>{companyName} - SISTEMA DE GESTÃO INTEGRADO</span>
         <span>
           IMPRESSO EM: {new Date().toLocaleDateString('pt-BR')} ÀS{' '}
           {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}

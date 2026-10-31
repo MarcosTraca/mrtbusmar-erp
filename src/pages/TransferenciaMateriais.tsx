@@ -65,6 +65,11 @@ import {
   type MaterialTransferStatus,
 } from '@/services/materialTransfers'
 import { MaterialTransferPrintView } from '@/components/MaterialTransferPrintView'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 
 interface FormItemRow {
   itemId: string
@@ -133,6 +138,9 @@ export function TransferenciaMateriais() {
   const [catalogUnit, setCatalogUnit] = useState('UN')
   const [catalogObs, setCatalogObs] = useState('')
 
+  // Perfil da empresa carregado da coleção company_profile
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+
   // Impressão da transferência
   const [printingTransfer, setPrintingTransfer] = useState<MaterialTransferModel | null>(null)
   const canPrint = Boolean(perm.canPrint)
@@ -166,7 +174,7 @@ export function TransferenciaMateriais() {
   const [cancelReason, setCancelReason] = useState('')
   const [submittingCancel, setSubmittingCancel] = useState(false)
 
-  // Carrega catálogo de itens
+  // Carrega catálogo de itens e dados da empresa
   useEffect(() => {
     async function loadCatalog() {
       try {
@@ -177,6 +185,16 @@ export function TransferenciaMateriais() {
       }
     }
     loadCatalog()
+
+    let isMounted = true
+    getCompanyProfile().then((p) => {
+      if (isMounted && p) {
+        setCompanyProfile(p)
+      }
+    })
+    return () => {
+      isMounted = false
+    }
   }, [])
 
   // Carrega lista de transferências com isolamento aplicado
@@ -387,7 +405,17 @@ export function TransferenciaMateriais() {
   }
 
   // Ação de Impressão da transferência com classe de controle no body e limpeza automática
-  const handlePrintTransfer = (transfer: MaterialTransferModel) => {
+  const handlePrintTransfer = async (transfer: MaterialTransferModel) => {
+    // Garante perfil da empresa antes de disparar o print
+    if (!companyProfile) {
+      try {
+        const p = await getCompanyProfile()
+        if (p) setCompanyProfile(p)
+      } catch (err) {
+        console.warn('Erro ao carregar perfil para impressão:', err)
+      }
+    }
+
     setPrintingTransfer(transfer)
     document.body.classList.add('printing-material-transfer')
     const originalTitle = document.title
@@ -793,17 +821,41 @@ export function TransferenciaMateriais() {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* Banner de cabeçalho */}
+      {/* Banner de cabeçalho institucional integrado com Minha Empresa (company_profile) */}
       <div className="bg-white rounded-3xl p-6 lg:p-8 border border-[#D6E3EE] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="p-2.5 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
-              <ArrowLeftRight className="h-6 w-6" />
-            </span>
+          <div className="flex items-center gap-3">
+            {getCompanyLogoUrl(companyProfile) ? (
+              <div className="h-12 w-auto max-w-[120px] flex items-center justify-center p-1 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] shrink-0">
+                <img
+                  src={getCompanyLogoUrl(companyProfile)!}
+                  alt={(
+                    companyProfile?.legal_name ||
+                    companyProfile?.trade_name ||
+                    'EMPRESA'
+                  ).toUpperCase()}
+                  className="max-h-10 max-w-[110px] object-contain"
+                />
+              </div>
+            ) : (
+              <span className="p-2.5 rounded-2xl bg-[#2070A0]/10 text-[#2070A0]">
+                <ArrowLeftRight className="h-6 w-6" />
+              </span>
+            )}
             <div>
-              <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
-                TRANSFERÊNCIA DE MATERIAIS
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
+                  TRANSFERÊNCIA DE MATERIAIS
+                </h1>
+                {companyProfile?.legal_name && (
+                  <Badge
+                    variant="outline"
+                    className="hidden sm:inline-flex bg-[#F2F7FA] text-[#2070A0] border-[#D6E3EE] text-[10px] font-bold uppercase py-0.5 px-2"
+                  >
+                    {companyProfile.legal_name}
+                  </Badge>
+                )}
+              </div>
               <p className="text-xs text-[#5A6D80] uppercase">
                 SOLICITAÇÕES, ENVIOS E RECEBIMENTO DE MATERIAIS ENTRE MATRIZ E FILIAL
               </p>
@@ -2251,7 +2303,9 @@ export function TransferenciaMateriais() {
       </Dialog>
 
       {/* Visualização de Impressão da Transferência (renderizado via createPortal para document.body, fora de #root) */}
-      {printingTransfer && <MaterialTransferPrintView transfer={printingTransfer} />}
+      {printingTransfer && (
+        <MaterialTransferPrintView transfer={printingTransfer} initialProfile={companyProfile} />
+      )}
     </div>
   )
 }

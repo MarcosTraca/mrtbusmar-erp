@@ -4,6 +4,7 @@ import type { RecordModel } from 'pocketbase'
 export interface CompanyProfileModel extends RecordModel {
   trade_name?: string
   legal_name: string
+  company_name?: string
   cnpj?: string
   state_registration?: string
   municipal_registration?: string
@@ -25,16 +26,26 @@ export interface CompanyProfileModel extends RecordModel {
   color_source?: string
 }
 
-export async function getCompanyProfile(): Promise<CompanyProfileModel | null> {
+let cachedCompanyProfile: CompanyProfileModel | null = null
+
+export async function getCompanyProfile(forceRefresh = false): Promise<CompanyProfileModel | null> {
+  if (cachedCompanyProfile && !forceRefresh) {
+    return cachedCompanyProfile
+  }
   try {
     const list = await pb.collection('company_profile').getList<CompanyProfileModel>(1, 1, {
       sort: '-created',
     })
-    return list.items[0] || null
+    cachedCompanyProfile = list.items[0] || null
+    return cachedCompanyProfile
   } catch (err) {
     console.error('Erro ao buscar perfil da empresa:', err)
-    return null
+    return cachedCompanyProfile
   }
+}
+
+export function clearCompanyProfileCache(): void {
+  cachedCompanyProfile = null
 }
 
 export async function saveCompanyProfile(
@@ -42,6 +53,7 @@ export async function saveCompanyProfile(
   logoFile?: File | null,
 ): Promise<CompanyProfileModel> {
   const existing = await getCompanyProfile()
+  let saved: CompanyProfileModel
 
   if (logoFile) {
     const formData = new FormData()
@@ -53,22 +65,28 @@ export async function saveCompanyProfile(
     formData.append('logo', logoFile)
 
     if (existing) {
-      return await pb
+      saved = await pb
         .collection('company_profile')
         .update<CompanyProfileModel>(existing.id, formData)
     } else {
-      return await pb.collection('company_profile').create<CompanyProfileModel>(formData)
+      saved = await pb.collection('company_profile').create<CompanyProfileModel>(formData)
     }
+  } else if (existing) {
+    saved = await pb.collection('company_profile').update<CompanyProfileModel>(existing.id, data)
+  } else {
+    saved = await pb.collection('company_profile').create<CompanyProfileModel>(data)
   }
 
-  if (existing) {
-    return await pb.collection('company_profile').update<CompanyProfileModel>(existing.id, data)
-  } else {
-    return await pb.collection('company_profile').create<CompanyProfileModel>(data)
-  }
+  cachedCompanyProfile = saved
+  return saved
 }
 
 export function getCompanyLogoUrl(profile?: CompanyProfileModel | null): string | null {
   if (!profile || !profile.logo || !profile.id) return null
-  return pb.files.getURL(profile, profile.logo)
+  const rec = {
+    ...profile,
+    collectionName: profile.collectionName || 'company_profile',
+    collectionId: profile.collectionId || 'pbc_3477691722',
+  }
+  return pb.files.getURL(rec as any, profile.logo)
 }

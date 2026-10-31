@@ -514,7 +514,7 @@ export default function ProducaoUnidades() {
                 {editingUnit ? 'EDITAR UNIDADE DE PRODUÇÃO' : 'NOVA UNIDADE DE PRODUÇÃO'}
               </DialogTitle>
               <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-                CADASTRO E CONFIGURAÇÃO DE UNIDADES OPERACIONAIS DA MRT BUSMAR
+                CADASTRO E CONFIGURAÇÃO DE UNIDADES OPERACIONAIS DA EMPRESA
               </DialogDescription>
             </DialogHeader>
 

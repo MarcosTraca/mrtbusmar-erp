@@ -4,6 +4,7 @@ import {
   getCompanyLogoUrl,
   type CompanyProfileModel,
 } from '@/services/companyProfile'
+import pb from '@/lib/pocketbase/client'
 
 interface ReportHeaderLogoProps {
   title: string
@@ -29,10 +30,10 @@ export function ReportHeaderLogo({
 
   const logoUrl = getCompanyLogoUrl(profile)
   const companyName = (
+    profile?.legal_name ||
     profile?.trade_name ||
     profile?.company_name ||
-    profile?.legal_name ||
-    ''
+    'MRT BUSMAR'
   ).toUpperCase()
   const tradeName = (profile?.trade_name || profile?.legal_name || '').toUpperCase()
   const cnpj = profile?.cnpj || ''
