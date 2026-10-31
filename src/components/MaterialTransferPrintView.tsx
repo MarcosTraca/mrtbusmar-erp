@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   formatBrasiliaDateTime,
   formatBrasiliaDate,
@@ -12,12 +13,13 @@ import {
 
 interface MaterialTransferPrintViewProps {
   transfer: MaterialTransferModel
+  usePortal?: boolean
 }
 
 export const MaterialTransferPrintView = React.forwardRef<
   HTMLDivElement,
   MaterialTransferPrintViewProps
->(({ transfer }, ref) => {
+>(({ transfer, usePortal = true }, ref) => {
   const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
 
@@ -53,7 +55,7 @@ export const MaterialTransferPrintView = React.forwardRef<
 
   const items = transfer.items || []
 
-  return (
+  const content = (
     <div
       ref={ref}
       id="material-transfer-print-area"
@@ -320,6 +322,12 @@ export const MaterialTransferPrintView = React.forwardRef<
       </div>
     </div>
   )
+
+  if (usePortal && typeof document !== 'undefined') {
+    return createPortal(content, document.body)
+  }
+
+  return content
 })
 
 MaterialTransferPrintView.displayName = 'MaterialTransferPrintView'

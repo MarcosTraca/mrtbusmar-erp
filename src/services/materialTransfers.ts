@@ -506,3 +506,37 @@ export async function cancelMaterialTransfer(params: {
 
   return await getMaterialTransferById(updated.id)
 }
+
+/**
+ * Exclui permanentemente a transferência e seus itens associados (material_transfer_items)
+ * sem deixar registros órfãos.
+ */
+export async function deleteMaterialTransfer(id: string): Promise<void> {
+  // 1. Localiza e exclui todos os itens vinculados à transferência
+  try {
+    const items = await pb
+      .collection('material_transfer_items')
+      .getFullList<MaterialTransferItemModel>({
+        filter: `transfer = '${id}'`,
+        requestKey: null,
+      })
+
+    for (const it of items) {
+      try {
+        await pb.collection('material_transfer_items').delete(it.id, { requestKey: null })
+      } catch (itemErr) {
+        console.warn(`Erro ao excluir item ${it.id} da transferência ${id}:`, itemErr)
+      }
+    }
+  } catch (findErr) {
+    console.warn(`Erro ao listar itens da transferência ${id} para exclusão:`, findErr)
+  }
+
+  // 2. Exclui o cabeçalho da transferência
+  try {
+    await pb.collection('material_transfers').delete(id, { requestKey: null })
+  } catch (err: any) {
+    const detail = getErrorMessage(err)
+    throw new Error(`FALHA AO EXCLUIR TRANSFERÊNCIA: ${detail.toUpperCase()}`)
+  }
+}

@@ -319,10 +319,11 @@
      de várias páginas, pois segue o fluxo natural do documento).
      ========================================================================== */
 
-  /* Fundo da página por trás do modal não entra na impressão:
-     o portal do Dialog fica fora de #root, então basta ocultar #root
-     quando existe um diálogo aberto. */
-  body:has([role='dialog']) #root {
+  /* Fundo da página por trás do modal ou do documento de impressão não entra na impressão:
+     oculta #root quando houver diálogo aberto, impressão de transferência ou elementos isolados */
+  body:has([role='dialog']) #root,
+  body:has(.material-transfer-print-root) #root,
+  body:has(#material-transfer-print-area) #root {
     display: none !important;
   }
 

@@ -56,6 +56,7 @@ import {
   markTransferAsSent,
   markTransferAsReceived,
   cancelMaterialTransfer,
+  deleteMaterialTransfer,
   formatBrasiliaDateTime,
   formatBrasiliaDate,
   type MaterialTransferModel,
@@ -127,6 +128,12 @@ export function TransferenciaMateriais() {
   // Impressão da transferência
   const [printingTransfer, setPrintingTransfer] = useState<MaterialTransferModel | null>(null)
   const canPrint = Boolean(perm.canPrint)
+  const canDelete = Boolean(perm.canDelete)
+
+  // Modal: Exclusão
+  const [transferToDelete, setTransferToDelete] = useState<MaterialTransferModel | null>(null)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [submittingDelete, setSubmittingDelete] = useState(false)
 
   // Modal: Detalhes e Rastro
   const [selectedTransfer, setSelectedTransfer] = useState<MaterialTransferModel | null>(null)
@@ -536,6 +543,63 @@ export function TransferenciaMateriais() {
     }
   }
 
+  // Abre modal de exclusão
+  const handleOpenDelete = (transfer: MaterialTransferModel) => {
+    if (!canDelete) {
+      toast({
+        title: 'ACESSO NÃO AUTORIZADO',
+        description: 'SEU PERFIL NÃO POSSUI PERMISSÃO PARA EXCLUIR TRANSFERÊNCIAS.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setTransferToDelete(transfer)
+    setIsDeleteModalOpen(true)
+  }
+
+  // Confirma exclusão da transferência e seus itens
+  const handleConfirmDelete = async () => {
+    if (!transferToDelete) return
+    if (!canDelete) {
+      toast({
+        title: 'ACESSO NÃO AUTORIZADO',
+        description: 'SEU PERFIL NÃO POSSUI PERMISSÃO PARA EXCLUIR TRANSFERÊNCIAS.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const num = transferToDelete.numero
+    setSubmittingDelete(true)
+    try {
+      await deleteMaterialTransfer(transferToDelete.id)
+
+      toast({
+        title: 'TRANSFERÊNCIA EXCLUÍDA',
+        description: `TRANSFERÊNCIA ${num} E SEUS ITENS VINCULADOS FORAM REMOVIDOS COM SUCESSO.`,
+      })
+
+      // Se o modal de detalhes estava aberto para essa transferência, fecha-o
+      if (selectedTransfer?.id === transferToDelete.id) {
+        setIsDetailModalOpen(false)
+        setSelectedTransfer(null)
+      }
+
+      setIsDeleteModalOpen(false)
+      setTransferToDelete(null)
+      fetchTransfersList()
+    } catch (err: any) {
+      console.error('Erro ao excluir transferência:', err)
+      toast({
+        title: 'FALHA AO EXCLUIR',
+        description: (err?.message || 'NÃO FOI POSSÍVEL EXCLUIR A TRANSFERÊNCIA.').toUpperCase(),
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmittingDelete(false)
+    }
+  }
+
   // Estilo de badge do status
   const getStatusBadge = (status: MaterialTransferStatus) => {
     switch (status) {
@@ -934,6 +998,20 @@ export function TransferenciaMateriais() {
                     <Eye className="h-4 w-4 text-[#2070A0]" />
                     <span>DETALHES / RASTRO</span>
                   </Button>
+
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenDelete(item)}
+                      title="EXCLUIR TRANSFERÊNCIA"
+                      className="h-9 px-3 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 text-xs font-bold uppercase flex items-center gap-1.5"
+                    >
+                      <Trash2 className="h-4 w-4 text-rose-600" />
+                      <span>EXCLUIR</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -1548,10 +1626,22 @@ export function TransferenciaMateriais() {
                         setCancelReason('')
                         setIsCancelModalOpen(true)
                       }}
+                      className="h-9 rounded-xl text-xs font-bold uppercase border-amber-300 text-amber-800 hover:bg-amber-50"
+                    >
+                      <XCircle className="h-4 w-4 mr-1 text-amber-600" />
+                      <span>CANCELAR TRANSFERÊNCIA</span>
+                    </Button>
+                  )}
+
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleOpenDelete(selectedTransfer)}
                       className="h-9 rounded-xl text-xs font-bold uppercase border-rose-300 text-rose-700 hover:bg-rose-50"
                     >
-                      <XCircle className="h-4 w-4 mr-1 text-rose-600" />
-                      <span>CANCELAR TRANSFERÊNCIA</span>
+                      <Trash2 className="h-4 w-4 mr-1 text-rose-600" />
+                      <span>EXCLUIR</span>
                     </Button>
                   )}
                 </div>
@@ -1800,10 +1890,90 @@ export function TransferenciaMateriais() {
         </DialogContent>
       </Dialog>
 
-      {/* Visualização de Impressão da Transferência (oculta em tela, ativada no window.print) */}
-      <div className="hidden print:block">
-        {printingTransfer && <MaterialTransferPrintView transfer={printingTransfer} />}
-      </div>
+      {/* ========================================================================= */}
+      {/* MODAL: CONFIRMAÇÃO DE EXCLUSÃO DA TRANSFERÊNCIA */}
+      {/* ========================================================================= */}
+      <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 border-[#D6E3EE]">
+          <DialogHeader className="border-b border-[#D6E3EE] pb-3">
+            <DialogTitle className="text-base font-bold text-rose-700 uppercase flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-rose-600" />
+              <span>EXCLUIR TRANSFERÊNCIA DE MATERIAIS</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#5A6D80] uppercase">
+              CONFIRMAÇÃO DE EXCLUSÃO PERMANENTE DA TRANSFERÊNCIA E DOS ITENS VINCULADOS.
+            </DialogDescription>
+          </DialogHeader>
+
+          {transferToDelete && (
+            <div className="space-y-3 py-3">
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-950 uppercase space-y-1.5">
+                <p className="font-bold flex items-center gap-1.5 text-rose-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>ATENÇÃO: ESTA OPERAÇÃO NÃO PODERÁ SER DESFEITA!</span>
+                </p>
+                <p className="text-[11px] text-rose-900 leading-relaxed">
+                  A TRANSFERÊNCIA <strong>{transferToDelete.numero}</strong> E TODOS OS SEUS{' '}
+                  <strong>{transferToDelete.items?.length || 0} ITEM(NS) VINCULADOS</strong> SERÃO
+                  REMOVIDOS DEFINITIVAMENTE DO BANCO DE DADOS, SEM DEIXAR ÓRFÃOS.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] text-xs space-y-1 uppercase font-mono">
+                <div className="flex justify-between">
+                  <span className="text-[#5A6D80]">NÚMERO:</span>
+                  <strong className="text-[#1B2A38]">{transferToDelete.numero}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5A6D80]">ROTA:</span>
+                  <strong className="text-[#2070A0]">
+                    {transferToDelete.unidade_origem} ➜ {transferToDelete.unidade_destino}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5A6D80]">STATUS:</span>
+                  <strong className="text-[#1B2A38]">{transferToDelete.status}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#5A6D80]">TOTAL DE ITENS:</span>
+                  <strong className="text-[#1B2A38]">
+                    {transferToDelete.items?.length || 0} ITEM(NS)
+                  </strong>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submittingDelete}
+              onClick={() => setIsDeleteModalOpen(false)}
+              className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={submittingDelete}
+              onClick={handleConfirmDelete}
+              className="h-9 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold uppercase flex items-center gap-2"
+            >
+              {submittingDelete ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              <span>{submittingDelete ? 'EXCLUINDO...' : 'SIM, EXCLUIR TRANSFERÊNCIA'}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Visualização de Impressão da Transferência (renderizado via createPortal para document.body, fora de #root) */}
+      {printingTransfer && <MaterialTransferPrintView transfer={printingTransfer} />}
     </div>
   )
 }
