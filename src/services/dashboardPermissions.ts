@@ -120,13 +120,13 @@ export const DASHBOARD_CARDS: DashboardCardDefinition[] = [
   },
   {
     key: 'widget_atencao_estoque',
-    name: 'TABELA: ATENÇÃO AO ESTOQUE',
+    name: 'ATENÇÃO AO ESTOQUE (TABELA)',
     description: 'LISTA DETALHADA DE ITENS CRÍTICOS QUE NECESSITAM REPOSIÇÃO IMEDIATA',
     category: 'RESUMO',
   },
   {
     key: 'widget_ultimas_mov',
-    name: 'TABELA: ÚLTIMAS MOVIMENTAÇÕES',
+    name: 'ÚLTIMAS MOVIMENTAÇÕES (TABELA)',
     description: 'EXTRATO DAS ÚLTIMAS ENTRADAS, SAÍDAS E ATENDIMENTOS (SOMENTE LEITURA)',
     category: 'RESUMO',
   },

@@ -316,7 +316,7 @@ export function DraggableWidget({
         isDragging
           ? 'z-50 select-none cursor-grabbing shadow-2xl scale-[1.01]'
           : isResizing
-            ? 'z-50 select-none shadow-2xl ring-2 ring-[#5B8C51]/50'
+            ? 'z-50 select-none shadow-2xl ring-2 ring-[#2070A0]/50'
             : 'z-10'
       } ${className}`}
     >
@@ -325,13 +325,13 @@ export function DraggableWidget({
         <div
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}
-          title="Clique e arraste para reposicionar livremente este módulo no painel"
-          className={`hidden md:flex items-center justify-between px-3.5 py-1.5 mb-1.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing text-xs select-none shrink-0 ${
+          title="CLIQUE E ARRASTE PARA REPOSICIONAR LIVREMENTE ESTE MÓDULO NO PAINEL"
+          className={`hidden md:flex items-center justify-between px-3.5 py-1.5 mb-1.5 rounded-2xl border transition-all cursor-grab active:cursor-grabbing text-xs select-none shrink-0 uppercase ${
             isDragging
-              ? 'bg-[#5B8C51] text-white border-[#5B8C51] shadow-md'
+              ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md'
               : isCustomized
-                ? 'bg-[#EDF4E9] dark:bg-[#1C251B] border-[#8FB887]/60 text-[#3F6B37] dark:text-[#9AD88F]'
-                : 'bg-white/80 dark:bg-[#1A2218]/80 border-[#DCE8D6] dark:border-[#2C3629] text-[#6E7A68] dark:text-[#9AAB96] hover:bg-[#F4F8F2] dark:hover:bg-[#20291D] hover:text-[#22301E]'
+                ? 'bg-[#E5EFF6] dark:bg-[#182838] border-[#2070A0]/40 text-[#1B5E86] dark:text-[#6DB8E8]'
+                : 'bg-white/80 dark:bg-[#141E2B]/80 border-[#D6E3EE] dark:border-[#203144] text-[#5A6D80] dark:text-[#8EABC0] hover:bg-[#F2F7FA] dark:hover:bg-[#182332] hover:text-[#1B2A38]'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -349,14 +349,14 @@ export function DraggableWidget({
               <circle cx="8" cy="18" r="2" />
               <circle cx="16" cy="18" r="2" />
             </svg>
-            <span className="font-semibold text-[11px] truncate">{title}</span>
+            <span className="font-semibold text-[11px] truncate uppercase">{title}</span>
             {badgeText && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10">
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/5 dark:bg-white/10 uppercase">
                 {badgeText}
               </span>
             )}
             {isResized && (
-              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#5B8C51]/10 text-[#3F6B37] dark:text-[#9AD88F] font-mono">
+              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-[#2070A0]/10 text-[#1B5E86] dark:text-[#6DB8E8] font-mono">
                 {position.width ? `${position.width}px` : 'auto'} ×{' '}
                 {position.height ? `${position.height}px` : 'auto'}
               </span>
@@ -370,14 +370,14 @@ export function DraggableWidget({
                   e.stopPropagation()
                   handleReset()
                 }}
-                className="hover:underline px-1 py-0.5 rounded text-[10px] font-semibold text-[#B83E2C] dark:text-[#FF8A80]"
-                title="Voltar este módulo à posição e tamanho originais"
+                className="hover:underline px-1 py-0.5 rounded text-[10px] font-semibold text-[#B83E2C] dark:text-[#FF8A80] uppercase"
+                title="VOLTAR ESTE MÓDULO À POSIÇÃO E TAMANHO ORIGINAIS"
               >
-                Resetar módulo
+                RESETAR POSIÇÃO
               </button>
             )}
-            <span className="text-[10px] hidden lg:inline">Mover / Redimensionar</span>
-            <span className="text-[10px] lg:hidden">Arrastar</span>
+            <span className="text-[10px] hidden lg:inline uppercase">MOVER / REDIMENSIONAR</span>
+            <span className="text-[10px] lg:hidden uppercase">ARRASTAR</span>
           </div>
         </div>
       )}
@@ -391,12 +391,12 @@ export function DraggableWidget({
           onMouseDown={handleResizeMouseDown}
           role="separator"
           tabIndex={0}
-          aria-label={`Redimensionar módulo ${title}`}
-          title="Clique e arraste para redimensionar (largura e altura)"
+          aria-label={`REDIMENSIONAR MÓDULO ${title}`}
+          title="CLIQUE E ARRASTE PARA REDIMENSIONAR (LARGURA E ALTURA)"
           className={`hidden md:flex absolute bottom-1 right-1 z-20 w-5 h-5 items-center justify-center cursor-nwse-resize select-none rounded-br-2xl transition-all group ${
             isResizing
-              ? 'text-[#5B8C51] scale-110'
-              : 'text-[#6E7A68]/40 hover:text-[#5B8C51] dark:text-[#9AAB96]/40 dark:hover:text-[#9AD88F]'
+              ? 'text-[#2070A0] scale-110'
+              : 'text-[#5A6D80]/40 hover:text-[#2070A0] dark:text-[#8EABC0]/40 dark:hover:text-[#6DB8E8]'
           }`}
         >
           {/* Alça diagonal clássica (3 traços em ângulo) */}

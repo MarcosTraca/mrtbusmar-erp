@@ -128,10 +128,11 @@ export default function Painel() {
   const showAtencaoEstoque = isCardVisible('widget_atencao_estoque')
   const showUltimasMov = isCardVisible('widget_ultimas_mov')
 
-  // Agrupamentos de layout fluido
+  // Agrupamentos de layout fluido (sem buracos, reflui perfeitamente)
   const hasAnySummaryCard = showClientes || showProdutos || showFaltaEstoque || showMovHoje
   const hasAnyFinOrOsCard = showFinReceber || showFinVencidos || showOrdensAbertas
   const hasCentralBlock = showAtencaoEstoque || showUltimasMov
+  const hasCrmOrProducaoBlock = showCrm || showProducao
   const hasCommercialDeliveryBlock =
     showPropostasAprovadas || showPropostasRejeitadas || showOsEntrega
   const hasOperationsBlock = showTransferencias || showAnaliseCredito
@@ -141,18 +142,19 @@ export default function Painel() {
   const loadData = async () => {
     try {
       // Otimização de segurança e performance: NÃO busca coleções do banco se as seções estiverem desligadas
-      const needClients =
-        showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito
-      const needCollabs = showBirthdays
-      const needItems = showProdutos || showFaltaEstoque || showAtencaoEstoque
-      const needMovements = showMovHoje || showUltimasMov
-      const needFinance = showFinReceber || showFinVencidos
-      const needOrders = showOrdensAbertas || showOsEntrega
-      const needProposals = showPropostasAprovadas || showPropostasRejeitadas
-      const needCrm = showCrm
-      const needProduction = showProducao
-      const needTransfers = showTransferencias
-      const needCreditAnalysis = showAnaliseCredito
+      const needClients = Boolean(
+        showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito,
+      )
+      const needCollabs = Boolean(showBirthdays)
+      const needItems = Boolean(showProdutos || showFaltaEstoque || showAtencaoEstoque)
+      const needMovements = Boolean(showMovHoje || showUltimasMov)
+      const needFinance = Boolean(showFinReceber || showFinVencidos)
+      const needOrders = Boolean(showOrdensAbertas || showOsEntrega)
+      const needProposals = Boolean(showPropostasAprovadas || showPropostasRejeitadas)
+      const needCrm = Boolean(showCrm)
+      const needProduction = Boolean(showProducao)
+      const needTransfers = Boolean(showTransferencias)
+      const needCreditAnalysis = Boolean(showAnaliseCredito)
 
       const [
         allClients,
@@ -282,20 +284,46 @@ export default function Painel() {
     }
   }, [permissionsLoading])
 
-  // Atualização em tempo real para as coleções
-  useRealtime('clients', () => loadData())
-  useRealtime('sellers', () => loadData())
-  useRealtime('items', () => loadData())
-  useRealtime('movements', () => loadData())
-  useRealtime('finance_entries', () => loadData())
-  useRealtime('service_orders', () => loadData())
-  useRealtime('service_proposals', () => loadData())
-  useRealtime('crm_leads', () => loadData())
-  useRealtime('crm_atividades', () => loadData())
-  useRealtime('production_allocations', () => loadData())
-  useRealtime('production_units', () => loadData())
-  useRealtime('material_transfers', () => loadData())
-  useRealtime('credit_analysis_history', () => loadData())
+  // Atualização em tempo real somente se a seção estiver ativa
+  useRealtime('clients', () => {
+    if (showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito) loadData()
+  })
+  useRealtime('sellers', () => {
+    if (showBirthdays) loadData()
+  })
+  useRealtime('items', () => {
+    if (showProdutos || showFaltaEstoque || showAtencaoEstoque) loadData()
+  })
+  useRealtime('movements', () => {
+    if (showMovHoje || showUltimasMov) loadData()
+  })
+  useRealtime('finance_entries', () => {
+    if (showFinReceber || showFinVencidos) loadData()
+  })
+  useRealtime('service_orders', () => {
+    if (showOrdensAbertas || showOsEntrega) loadData()
+  })
+  useRealtime('service_proposals', () => {
+    if (showPropostasAprovadas || showPropostasRejeitadas) loadData()
+  })
+  useRealtime('crm_leads', () => {
+    if (showCrm) loadData()
+  })
+  useRealtime('crm_atividades', () => {
+    if (showCrm) loadData()
+  })
+  useRealtime('production_allocations', () => {
+    if (showProducao) loadData()
+  })
+  useRealtime('production_units', () => {
+    if (showProducao) loadData()
+  })
+  useRealtime('material_transfers', () => {
+    if (showTransferencias) loadData()
+  })
+  useRealtime('credit_analysis_history', () => {
+    if (showAnaliseCredito) loadData()
+  })
 
   // Aniversariantes do dia (dia + mês = hoje)
   const today = new Date()
@@ -557,12 +585,12 @@ export default function Painel() {
                           <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate uppercase">
                             {b.type === 'collaborator' ? (
                               <span className="font-medium text-[#1B5E86] dark:text-[#6DB8E8]">
-                                {b.sectorOrRole}
+                                {b.sectorOrRole.toUpperCase()}
                               </span>
                             ) : (
                               <>
-                                <span>{b.sectorOrRole}</span>
-                                {b.companyName && <span> · {b.companyName}</span>}
+                                <span>{b.sectorOrRole.toUpperCase()}</span>
+                                {b.companyName && <span> · {b.companyName.toUpperCase()}</span>}
                               </>
                             )}
                           </p>
@@ -581,7 +609,7 @@ export default function Painel() {
       )}
 
       {/* BLOCO: CRM & PRODUÇÃO CONSOLIDADOS */}
-      {(showCrm || showProducao) && (
+      {hasCrmOrProducaoBlock && (
         <div
           className={`grid grid-cols-1 ${showCrm && showProducao ? 'lg:grid-cols-2' : ''} gap-4 sm:gap-5`}
         >
@@ -785,7 +813,19 @@ export default function Painel() {
 
       {/* Cards de Resumo — Módulos Flutuantes */}
       {hasAnySummaryCard && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div
+          className={`grid grid-cols-1 ${
+            [showClientes, showProdutos, showFaltaEstoque, showMovHoje].filter(Boolean).length === 1
+              ? 'sm:grid-cols-1 lg:grid-cols-1'
+              : [showClientes, showProdutos, showFaltaEstoque, showMovHoje].filter(Boolean)
+                    .length === 2
+                ? 'sm:grid-cols-2 lg:grid-cols-2'
+                : [showClientes, showProdutos, showFaltaEstoque, showMovHoje].filter(Boolean)
+                      .length === 3
+                  ? 'sm:grid-cols-2 lg:grid-cols-3'
+                  : 'sm:grid-cols-2 lg:grid-cols-4'
+          } gap-4 sm:gap-5`}
+        >
           {/* Card 1: Total Clientes */}
           {showClientes && (
             <DraggableWidget
@@ -946,7 +986,15 @@ export default function Painel() {
 
       {/* BLOCO: Resumo Financeiro & Ordens de Produção */}
       {hasAnyFinOrOsCard && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <div
+          className={`grid grid-cols-1 ${
+            [showFinReceber, showFinVencidos, showOrdensAbertas].filter(Boolean).length === 1
+              ? 'md:grid-cols-1'
+              : [showFinReceber, showFinVencidos, showOrdensAbertas].filter(Boolean).length === 2
+                ? 'md:grid-cols-2'
+                : 'md:grid-cols-3'
+          } gap-4 sm:gap-5`}
+        >
           {/* Financeiro: A Receber em Aberto */}
           {showFinReceber && (
             <DraggableWidget
@@ -1209,7 +1257,9 @@ export default function Painel() {
                             <tr
                               key={mov.id}
                               className="hover:bg-[#F2F7FA] dark:hover:bg-[#182332] transition-colors group cursor-pointer"
-                              onClick={() => window.location.assign(`/movimentacoes/${mov.id}`)}
+                              onClick={() => {
+                                window.location.href = `/movimentacoes/${mov.id}`
+                              }}
                             >
                               <td className="py-3 text-[#5A6D80] dark:text-[#8EABC0] whitespace-nowrap">
                                 {formatDateTime(mov.date)}
