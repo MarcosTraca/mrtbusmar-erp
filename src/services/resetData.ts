@@ -1,6 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 
-export type ResetTarget = 'clientes' | 'ordens_servico' | 'propostas'
+export type ResetTarget = 'clientes' | 'ordens_servico' | 'propostas' | 'transferencias_materiais'
 export type ResetMode = 'tudo' | 'periodo'
 
 export interface ResetCollectionCounts {
@@ -35,6 +35,8 @@ export interface ResetSummaryStats {
   serviceProposals: number
   proposalHistory: number
   financeEntries: number
+  materialTransfers: number
+  materialTransferItems: number
 }
 
 export interface ExecuteResetDataOptions {
@@ -60,6 +62,8 @@ export async function getResetSummaryStats(): Promise<ResetSummaryStats> {
     serviceProposals,
     proposalHistory,
     financeEntries,
+    materialTransfers,
+    materialTransferItems,
   ] = await Promise.all([
     pb
       .collection('clients')
@@ -111,6 +115,16 @@ export async function getResetSummaryStats(): Promise<ResetSummaryStats> {
       .getList(1, 1, { filter: "service_order != '' || order_number != ''" })
       .then((r) => r.totalItems)
       .catch(() => 0),
+    pb
+      .collection('material_transfers')
+      .getList(1, 1)
+      .then((r) => r.totalItems)
+      .catch(() => 0),
+    pb
+      .collection('material_transfer_items')
+      .getList(1, 1)
+      .then((r) => r.totalItems)
+      .catch(() => 0),
   ])
 
   return {
@@ -124,6 +138,8 @@ export async function getResetSummaryStats(): Promise<ResetSummaryStats> {
     serviceProposals,
     proposalHistory,
     financeEntries,
+    materialTransfers,
+    materialTransferItems,
   }
 }
 

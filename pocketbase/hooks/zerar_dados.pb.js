@@ -9,6 +9,7 @@
  * 1. "clientes"
  * 2. "ordens_servico"
  * 3. "propostas"
+ * 4. "transferencias_materiais"
  *
  * Modos suportados:
  * - "tudo": apaga todos os registros do alvo e sua cascata completa.
@@ -815,11 +816,98 @@ routerAdd('POST', '/backend/v1/mrt/zerar-dados', (e) => {
           message: `PROPOSTAS DE SERVIÇO E VÍNCULOS REGISTRADOS NO PERÍODO DE ${displayPeriodStr} FORAM APAGADOS COM SUCESSO.`,
         })
       }
+    } else if (target === 'transferencias_materiais' || target === 'transferencia_materiais') {
+      // =========================================================================
+      // 4. ZERAR TRANSFERÊNCIAS DE MATERIAIS
+      // =========================================================================
+      if (mode === 'tudo') {
+        deletedCounts['material_transfer_items'] = truncateFullCollection('material_transfer_items')
+        deletedCounts['material_transfers'] = truncateFullCollection('material_transfers')
+
+        console.log(
+          '[ZERAR_DADOS] TRANSFERÊNCIAS DE MATERIAIS ZERADAS (TUDO) COM SUCESSO PELO ADMIN:',
+          callerEmail,
+          JSON.stringify(deletedCounts),
+        )
+
+        return e.json(200, {
+          success: true,
+          target: 'transferencias_materiais',
+          targetLabel: 'TRANSFERÊNCIAS DE MATERIAIS E ITENS',
+          mode: 'tudo',
+          periodLabel: null,
+          deletedCounts: deletedCounts,
+          message:
+            'TODAS AS TRANSFERÊNCIAS DE MATERIAIS E ITENS VINCULADOS FORAM APAGADOS COM SUCESSO.',
+        })
+      } else {
+        // MODO PERÍODO: transferências solicitadas/criadas no período
+        const transferFilter = `(data_solicitacao >= '${periodStartUtc}' && data_solicitacao <= '${periodEndUtc}') || ((data_solicitacao = '' || data_solicitacao = null) && created >= '${periodStartUtc}' && created <= '${periodEndUtc}')`
+        const targetTransfers = fetchAllByFilter('material_transfers', transferFilter)
+        const targetTransferIds = targetTransfers.map((t) => t.id)
+
+        if (targetTransferIds.length === 0) {
+          return e.json(200, {
+            success: true,
+            target: 'transferencias_materiais',
+            targetLabel: 'TRANSFERÊNCIAS DE MATERIAIS E ITENS',
+            mode: 'periodo',
+            periodLabel: displayPeriodStr,
+            startDate: rawStartDate,
+            endDate: rawEndDate,
+            deletedCounts: {
+              material_transfers: 0,
+              material_transfer_items: 0,
+            },
+            message: `NENHUMA TRANSFERÊNCIA DE MATERIAIS ENCONTRADA NO PERÍODO DE ${displayPeriodStr}. NENHUM REGISTRO FOI APAGADO.`,
+          })
+        }
+
+        // 1. Apagar itens vinculados às transferências do período (em cascata)
+        deletedCounts['material_transfer_items'] = deleteByFieldInList(
+          'material_transfer_items',
+          'transfer',
+          targetTransferIds,
+        )
+
+        // 2. Apagar as transferências de materiais do período
+        let transfersDeleted = 0
+        for (let i = 0; i < targetTransfers.length; i++) {
+          try {
+            $app.delete(targetTransfers[i])
+            transfersDeleted++
+          } catch (delErr) {
+            console.log(
+              `[ZERAR_DADOS] ERRO AO APAGAR TRANSFERÊNCIA ${targetTransfers[i].id}:`,
+              delErr,
+            )
+          }
+        }
+        deletedCounts['material_transfers'] = transfersDeleted
+
+        console.log(
+          `[ZERAR_DADOS] TRANSFERÊNCIAS DE MATERIAIS ZERADAS NO PERÍODO ${displayPeriodStr} PELO ADMIN:`,
+          callerEmail,
+          JSON.stringify(deletedCounts),
+        )
+
+        return e.json(200, {
+          success: true,
+          target: 'transferencias_materiais',
+          targetLabel: 'TRANSFERÊNCIAS DE MATERIAIS E ITENS',
+          mode: 'periodo',
+          periodLabel: displayPeriodStr,
+          startDate: rawStartDate,
+          endDate: rawEndDate,
+          deletedCounts: deletedCounts,
+          message: `TRANSFERÊNCIAS DE MATERIAIS E ITENS VINCULADOS REGISTRADOS NO PERÍODO DE ${displayPeriodStr} FORAM APAGADOS COM SUCESSO.`,
+        })
+      }
     } else {
       return e.json(400, {
         success: false,
         message:
-          'ALVO DE ZERAGEM INVÁLIDO. ESCOLHA ENTRE "CLIENTES", "ORDENS_SERVICO" OU "PROPOSTAS".',
+          'ALVO DE ZERAGEM INVÁLIDO. ESCOLHA ENTRE "CLIENTES", "ORDENS_SERVICO", "PROPOSTAS" OU "TRANSFERENCIAS_MATERIAIS".',
       })
     }
   } catch (err) {

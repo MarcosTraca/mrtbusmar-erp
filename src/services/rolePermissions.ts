@@ -12,6 +12,7 @@ export interface RolePermissionModel {
   can_delete?: boolean
   can_edit?: boolean
   can_save?: boolean
+  can_print?: boolean
   only_user?: boolean
   created?: string
   updated?: string
@@ -23,6 +24,7 @@ export interface RoleModulePermissionRules {
   can_delete: boolean
   can_edit: boolean
   can_save: boolean
+  can_print: boolean
   only_user: boolean
 }
 
@@ -560,6 +562,7 @@ export async function getRoleDetailedPermissionsMap(
       can_delete: canViewDefault,
       can_edit: canViewDefault,
       can_save: canViewDefault,
+      can_print: canViewDefault,
       only_user: false,
     }
   })
@@ -578,6 +581,7 @@ export async function getRoleDetailedPermissionsMap(
           can_delete: rec.can_delete !== undefined ? Boolean(rec.can_delete) : canView,
           can_edit: rec.can_edit !== undefined ? Boolean(rec.can_edit) : canView,
           can_save: rec.can_save !== undefined ? Boolean(rec.can_save) : canView,
+          can_print: rec.can_print !== undefined ? Boolean(rec.can_print) : canView,
           only_user: Boolean(rec.only_user),
         }
       }
@@ -611,6 +615,7 @@ export async function saveRolePermission(
   if (extraRules?.can_delete !== undefined) payload.can_delete = extraRules.can_delete
   if (extraRules?.can_edit !== undefined) payload.can_edit = extraRules.can_edit
   if (extraRules?.can_save !== undefined) payload.can_save = extraRules.can_save
+  if (extraRules?.can_print !== undefined) payload.can_print = extraRules.can_print
   if (extraRules?.only_user !== undefined) payload.only_user = extraRules.only_user
 
   try {

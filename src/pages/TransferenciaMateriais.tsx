@@ -126,6 +126,7 @@ export function TransferenciaMateriais() {
 
   // Impressão da transferência
   const [printingTransfer, setPrintingTransfer] = useState<MaterialTransferModel | null>(null)
+  const canPrint = Boolean(perm.canPrint)
 
   // Modal: Detalhes e Rastro
   const [selectedTransfer, setSelectedTransfer] = useState<MaterialTransferModel | null>(null)
@@ -909,17 +910,19 @@ export function TransferenciaMateriais() {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePrintTransfer(item)}
-                    title="IMPRIMIR TRANSFERÊNCIA (SEM R$)"
-                    className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
-                  >
-                    <Printer className="h-4 w-4 text-[#2070A0]" />
-                    <span>IMPRIMIR</span>
-                  </Button>
+                  {canPrint && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePrintTransfer(item)}
+                      title="IMPRIMIR TRANSFERÊNCIA (SEM R$)"
+                      className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
+                    >
+                      <Printer className="h-4 w-4 text-[#2070A0]" />
+                      <span>IMPRIMIR</span>
+                    </Button>
+                  )}
 
                   <Button
                     type="button"
@@ -1554,15 +1557,17 @@ export function TransferenciaMateriais() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => handlePrintTransfer(selectedTransfer)}
-                    className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
-                  >
-                    <Printer className="h-4 w-4 text-[#2070A0]" />
-                    <span>IMPRIMIR</span>
-                  </Button>
+                  {canPrint && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handlePrintTransfer(selectedTransfer)}
+                      className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
+                    >
+                      <Printer className="h-4 w-4 text-[#2070A0]" />
+                      <span>IMPRIMIR</span>
+                    </Button>
+                  )}
 
                   {canSend && (
                     <Button

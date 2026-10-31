@@ -223,6 +223,7 @@ export function OrdemServicoForm() {
     canDelete,
     canView,
     canCancel,
+    canPrint,
     canViewFiles,
     canDeleteFiles,
     canViewValues,
@@ -2670,17 +2671,19 @@ export function OrdemServicoForm() {
             )}
 
             {/* Imprimir */}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => handlePrint(false)}
-              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] shadow-2xs"
-              title="Imprimir Ordem de Serviço"
-              aria-label="Imprimir Ordem de Serviço"
-            >
-              <Printer className="h-4 w-4 text-[#2070A0]" />
-            </Button>
+            {canPrint && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => handlePrint(false)}
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] shadow-2xs"
+                title="Imprimir Ordem de Serviço"
+                aria-label="Imprimir Ordem de Serviço"
+              >
+                <Printer className="h-4 w-4 text-[#2070A0]" />
+              </Button>
+            )}
 
             {/* Imprimir Etiqueta */}
             <Button

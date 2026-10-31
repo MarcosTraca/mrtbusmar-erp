@@ -388,7 +388,8 @@
 
   /* Raiz do relatório impresso ocupa exatamente os 194mm úteis da folha A4 */
   .report-print-root,
-  .ficha-colaborador-print {
+  .ficha-colaborador-print,
+  .material-transfer-print-root {
     display: block !important;
     position: static !important;
     width: 100% !important;

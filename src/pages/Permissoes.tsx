@@ -108,12 +108,13 @@ export function Permissoes() {
     nextValue: boolean,
   ) => {
     const role = selectedRole
-    const existingRules = currentRoleMap[moduleItem.key] || {
+    const existingRules: RoleModulePermissionRules = currentRoleMap[moduleItem.key] || {
       can_view: false,
       can_add: false,
       can_delete: false,
       can_edit: false,
       can_save: false,
+      can_print: false,
       only_user: false,
     }
 
@@ -128,6 +129,7 @@ export function Permissoes() {
       updatedRules.can_delete = false
       updatedRules.can_edit = false
       updatedRules.can_save = false
+      updatedRules.can_print = false
     }
 
     setSavingKey(`${moduleItem.key}-${ruleKey}`)
@@ -185,6 +187,7 @@ export function Permissoes() {
           can_delete: true,
           can_edit: true,
           can_save: true,
+          can_print: true,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, true, fullRules)
@@ -198,6 +201,7 @@ export function Permissoes() {
             can_delete: true,
             can_edit: true,
             can_save: true,
+            can_print: true,
             only_user: false,
           }
         }
@@ -231,6 +235,7 @@ export function Permissoes() {
           can_delete: false,
           can_edit: false,
           can_save: false,
+          can_print: false,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, false, fullRules)
@@ -244,6 +249,7 @@ export function Permissoes() {
             can_delete: false,
             can_edit: false,
             can_save: false,
+            can_print: false,
             only_user: false,
           }
         }
@@ -281,6 +287,7 @@ export function Permissoes() {
           can_delete: can,
           can_edit: can,
           can_save: can,
+          can_print: can,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, can, rules)
@@ -536,6 +543,7 @@ export function Permissoes() {
                     can_delete: false,
                     can_edit: false,
                     can_save: false,
+                    can_print: false,
                     only_user: false,
                   }
                   const isVisible = rules.can_view === true
@@ -544,6 +552,7 @@ export function Permissoes() {
                   const isBusyDelete = savingKey === `${item.key}-can_delete` || savingKey === 'all'
                   const isBusyEdit = savingKey === `${item.key}-can_edit` || savingKey === 'all'
                   const isBusySave = savingKey === `${item.key}-can_save` || savingKey === 'all'
+                  const isBusyPrint = savingKey === `${item.key}-can_print` || savingKey === 'all'
                   const isBusyOnlyUser =
                     savingKey === `${item.key}-only_user` || savingKey === 'all'
 
@@ -679,6 +688,23 @@ export function Permissoes() {
                             disabled={isBusySave || !isVisible}
                             onCheckedChange={(c) => handleUpdateRule(item, 'can_save', c)}
                             className="data-[state=checked]:bg-emerald-600 scale-75 origin-right"
+                          />
+                        </div>
+
+                        {/* IMPRIMIR */}
+                        <div
+                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                            rules.can_print
+                              ? 'bg-blue-50 text-[#2070A0] border-blue-200'
+                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                          }`}
+                        >
+                          <span>IMPRIMIR</span>
+                          <Switch
+                            checked={rules.can_print}
+                            disabled={isBusyPrint || !isVisible}
+                            onCheckedChange={(c) => handleUpdateRule(item, 'can_print', c)}
+                            className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
                           />
                         </div>
 

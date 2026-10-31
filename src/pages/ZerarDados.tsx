@@ -14,6 +14,7 @@ import {
   Lock,
   Calendar,
   Layers,
+  ArrowLeftRight,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -126,6 +127,28 @@ const ACTION_CONFIGS: ActionCardConfig[] = [
       'TABELA DE PREÇOS E CATÁLOGO DE PRODUTOS',
     ],
     icon: FileCheck2,
+    badgeText: 'AÇÃO DESTRUTIVA IRREVERSÍVEL',
+  },
+  {
+    target: 'transferencias_materiais',
+    title: 'ZERAR TRANSFERÊNCIAS DE MATERIAIS',
+    subtitle: 'TRANSFERÊNCIAS ENTRE UNIDADES E ITENS VINCULADOS',
+    description:
+      'APAGA AS TRANSFERÊNCIAS DE MATERIAIS CADASTRADAS (TUDO OU APENAS DO PERÍODO ESCOLHIDO), INCLUINDO SEUS RESPECTIVOS ITENS VINCULADOS EM CASCATA (MATERIAL_TRANSFER_ITEMS).',
+    dateReferenceDescription:
+      'DATA DA SOLICITAÇÃO DA TRANSFERÊNCIA (OU DATA DE CRIAÇÃO DO REGISTRO)',
+    affectedItems: [
+      'TRANSFERÊNCIAS DE MATERIAIS (MATERIAL_TRANSFERS) DO ESCOPO SELECIONADO',
+      'ITENS VINCULADOS ÀS TRANSFERÊNCIAS (MATERIAL_TRANSFER_ITEMS) EM CASCATA',
+      'HISTÓRICO E RASTREABILIDADE DE ENVIO E RECEBIMENTO DAS TRANSFERÊNCIAS DO ESCOPO',
+    ],
+    unaffectedItems: [
+      'CATÁLOGO DE PRODUTOS E MATÉRIAS-PRIMAS DO ESTOQUE',
+      'UNIDADES DE PRODUÇÃO (MATRIZ E FILIAIS PERMANECEM ATIVAS)',
+      'ORDENS DE SERVIÇO E PROPOSTAS COMERCIAIS',
+      'CADASTRO DE CLIENTES, COLABORADORES E DADOS DA EMPRESA',
+    ],
+    icon: ArrowLeftRight,
     badgeText: 'AÇÃO DESTRUTIVA IRREVERSÍVEL',
   },
 ]
@@ -328,9 +351,9 @@ export default function ZerarDados() {
           </div>
           <p className="text-xs text-[#5A6D80] uppercase pt-1 max-w-3xl leading-relaxed">
             UTILIZE OS BOTÕES ABAIXO PARA ZERAR INDEPENDENTEMENTE A BASE DE CLIENTES, ORDENS DE
-            SERVIÇO OU PROPOSTAS. CADA OPÇÃO PERMITE APAGAR TUDO OU APENAS OS REGISTROS DE UM
-            PERÍODO ESCOLHIDO, COM EXCLUSÃO EM CASCATA DOS REGISTROS VINCULADOS, SEM TOCAR EM
-            COLABORADORES, SENHAS OU DADOS DA EMPRESA.
+            SERVIÇO, PROPOSTAS OU TRANSFERÊNCIAS DE MATERIAIS. CADA OPÇÃO PERMITE APAGAR TUDO OU
+            APENAS OS REGISTROS DE UM PERÍODO ESCOLHIDO, COM EXCLUSÃO EM CASCATA DOS REGISTROS
+            VINCULADOS, SEM TOCAR EM COLABORADORES, SENHAS OU DADOS DA EMPRESA.
           </p>
         </div>
 
@@ -390,7 +413,7 @@ export default function ZerarDados() {
           </CardDescription>
         </CardHeader>
         <CardContent className="p-4 sm:p-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="bg-[#F8FAFD] border border-[#D6E3EE] p-3 rounded-2xl">
               <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">CLIENTES</span>
               <span className="text-xl font-bold font-mono text-[#1B2A38]">
@@ -404,15 +427,6 @@ export default function ZerarDados() {
               </span>
               <span className="text-xl font-bold font-mono text-[#1B2A38]">
                 {loadingStats ? '...' : (stats?.clientNotes ?? 0)}
-              </span>
-            </div>
-
-            <div className="bg-[#F8FAFD] border border-[#D6E3EE] p-3 rounded-2xl">
-              <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">
-                HISTÓRICOS CRÉDITO
-              </span>
-              <span className="text-xl font-bold font-mono text-[#1B2A38]">
-                {loadingStats ? '...' : (stats?.creditAnalysis ?? 0) + (stats?.billingHistory ?? 0)}
               </span>
             </div>
 
@@ -433,12 +447,30 @@ export default function ZerarDados() {
                 {loadingStats ? '...' : (stats?.serviceProposals ?? 0)}
               </span>
             </div>
+
+            <div className="bg-[#F8FAFD] border border-[#D6E3EE] p-3 rounded-2xl">
+              <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">
+                TRANSFERÊNCIAS
+              </span>
+              <span className="text-xl font-bold font-mono text-[#2070A0]">
+                {loadingStats ? '...' : (stats?.materialTransfers ?? 0)}
+              </span>
+            </div>
+
+            <div className="bg-[#F8FAFD] border border-[#D6E3EE] p-3 rounded-2xl">
+              <span className="text-[10px] text-[#5A6D80] font-bold uppercase block">
+                ITENS TRANSFERIDOS
+              </span>
+              <span className="text-xl font-bold font-mono text-[#1B2A38]">
+                {loadingStats ? '...' : (stats?.materialTransferItems ?? 0)}
+              </span>
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Três Botões / Cards Independentes */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Quatro Botões / Cards Independentes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {ACTION_CONFIGS.map((cfg) => {
           const IconComp = cfg.icon
 

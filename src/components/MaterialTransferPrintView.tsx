@@ -57,10 +57,10 @@ export const MaterialTransferPrintView = React.forwardRef<
     <div
       ref={ref}
       id="material-transfer-print-area"
-      className="bg-white text-black p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
+      className="material-transfer-print-root bg-white text-black p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
     >
-      {/* Cabeçalho Institucional com Logo da Empresa */}
-      <div className="border-b-2 border-black pb-4 mb-4 flex items-center justify-between gap-4">
+      {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página */}
+      <div className="report-print-header border-b-2 border-black pb-4 mb-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {logoUrl && !logoFailed ? (
             <div className="h-16 w-auto max-w-[170px] flex items-center justify-center p-1 bg-white border border-gray-300 rounded shrink-0">

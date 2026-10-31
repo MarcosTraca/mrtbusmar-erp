@@ -220,6 +220,7 @@ export default function PropostaForm() {
     canUpdate: rawCanUpdate,
     canDelete: rawCanDelete,
     canCancel,
+    canPrint,
     canViewValues,
     canPrintWithValue,
     canPrintWithoutValue,
@@ -4307,7 +4308,7 @@ export default function PropostaForm() {
             </div>
 
             {/* Único botão de impressão: "Imprimir" (apenas ícone) */}
-            {canPrintWithValue && canViewValues && (
+            {canPrint && canPrintWithValue && canViewValues && (
               <Button
                 type="button"
                 variant="outline"
