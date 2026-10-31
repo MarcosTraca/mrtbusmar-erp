@@ -71,6 +71,7 @@ import PontoKiosk from '@/pages/PontoKiosk'
 import NotFound from '@/pages/NotFound'
 import { useLocation } from 'react-router-dom'
 import { RoleRouteGuard } from '@/components/RoleRouteGuard'
+import { SmartModuleRedirect } from '@/components/SmartModuleRedirect'
 
 function AppRoutes() {
   const { isLocked } = useSystemLock()
@@ -152,7 +153,7 @@ function AppRoutes() {
               }
             />
             {/* CRM - Leads, Atividades & Pós-Venda */}
-            <Route path="/crm" element={<Navigate to="/crm/leads" replace />} />
+            <Route path="/crm" element={<SmartModuleRedirect module="crm" />} />
             <Route
               path="/crm/leads"
               element={
@@ -194,7 +195,7 @@ function AppRoutes() {
               }
             />
             {/* Módulo Produção (Matriz & Filial) */}
-            <Route path="/producao" element={<Navigate to="/producao/distribuicao" replace />} />
+            <Route path="/producao" element={<SmartModuleRedirect module="producao" />} />
             <Route
               path="/producao/unidades"
               element={
@@ -317,6 +318,10 @@ function AppRoutes() {
                   <Financeiro />
                 </RoleRouteGuard>
               }
+            />
+            <Route
+              path="/financeiro/inicio"
+              element={<SmartModuleRedirect module="financeiro" />}
             />
             <Route
               path="/financeiro/analise-credito"

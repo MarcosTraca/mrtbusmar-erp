@@ -74,6 +74,10 @@ import {
   resolveUserPermissions,
   type ResolvedPermissions,
 } from '@/services/menuPermissions'
+import {
+  resolveFirstAllowedSubroute,
+  type ModuleWithSubroutes,
+} from '@/services/smartModuleRedirect'
 import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePermissions'
 import { useDragReorder } from '@/hooks/useDragReorder'
 import { DragGripHandle } from '@/components/DragGripHandle'
@@ -294,6 +298,12 @@ export default function Layout() {
     },
   ].filter((item) => item.visible)
 
+  // Navegação inteligente para pastas com subitens
+  const handleSmartNavigate = async (module: ModuleWithSubroutes) => {
+    const target = await resolveFirstAllowedSubroute(user, module)
+    navigate(target)
+  }
+
   // Itens principais (fora da pasta Sistema)
   const rawMainNavItems = [
     { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
@@ -307,7 +317,7 @@ export default function Layout() {
     {
       key: 'crm',
       name: 'CRM',
-      path: '/crm/leads',
+      path: '/crm',
       icon: Target,
       visible:
         isMenuVisible('crm') ||
@@ -318,7 +328,7 @@ export default function Layout() {
     {
       key: 'producao',
       name: 'Produção',
-      path: '/producao/distribuicao',
+      path: '/producao',
       icon: Factory,
       visible:
         isMenuVisible('producao') ||
@@ -871,7 +881,7 @@ export default function Layout() {
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
-                              navigate('/crm/leads')
+                              handleSmartNavigate('crm')
                               setMobileMenuOpen(false)
                             } else {
                               setCrmFolderOpen(!crmFolderOpen)
@@ -988,7 +998,7 @@ export default function Layout() {
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
-                              navigate('/producao/distribuicao')
+                              handleSmartNavigate('producao')
                               setMobileMenuOpen(false)
                             } else {
                               setProducaoFolderOpen(!producaoFolderOpen)
@@ -1224,7 +1234,7 @@ export default function Layout() {
                           }`}
                           onClick={() => {
                             if (!isVisuallyExpanded) {
-                              navigate('/financeiro')
+                              handleSmartNavigate('financeiro')
                               setMobileMenuOpen(false)
                             } else {
                               setFinanceiroFolderOpen(!financeiroFolderOpen)
