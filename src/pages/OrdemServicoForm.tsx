@@ -1681,22 +1681,46 @@ export function OrdemServicoForm() {
     const files = e.target.files
     if (!files || files.length === 0) return
 
-    const newAttachments: OrderAttachmentItem[] = Array.from(files).map((f) => ({
-      id: `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      name: f.name,
-      size: f.size,
-      category,
-      created: new Date().toISOString(),
-      file_url: URL.createObjectURL(f),
-    }))
-
-    if (category === 'drawings') {
-      setDrawingsAttachments((prev) => [...prev, ...newAttachments])
-    } else if (category === 'fiscal_orders') {
-      setFiscalAttachments((prev) => [...prev, ...newAttachments])
-    } else {
-      setOtherAttachments((prev) => [...prev, ...newAttachments])
-    }
+    const fileList = Array.from(files)
+    // Ler cada arquivo como DataURL base64 para persistência correta byte-a-byte no payload
+    Promise.all(
+      fileList.map(
+        (f) =>
+          new Promise<OrderAttachmentItem>((resolve) => {
+            const reader = new FileReader()
+            reader.onload = () => {
+              resolve({
+                id: `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                name: f.name,
+                size: f.size,
+                category,
+                created: new Date().toISOString(),
+                file_url: URL.createObjectURL(f),
+                file_data: typeof reader.result === 'string' ? reader.result : undefined,
+              })
+            }
+            reader.onerror = () => {
+              resolve({
+                id: `att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                name: f.name,
+                size: f.size,
+                category,
+                created: new Date().toISOString(),
+                file_url: URL.createObjectURL(f),
+              })
+            }
+            reader.readAsDataURL(f)
+          }),
+      ),
+    ).then((newAttachments) => {
+      if (category === 'drawings') {
+        setDrawingsAttachments((prev) => [...prev, ...newAttachments])
+      } else if (category === 'fiscal_orders') {
+        setFiscalAttachments((prev) => [...prev, ...newAttachments])
+      } else {
+        setOtherAttachments((prev) => [...prev, ...newAttachments])
+      }
+    })
 
     toast({
       title: 'Anexo adicionado',

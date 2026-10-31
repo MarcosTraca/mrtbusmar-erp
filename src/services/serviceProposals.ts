@@ -294,28 +294,9 @@ export function parseProposalAttachments(data: any): ProposalAttachmentItem[] {
   return []
 }
 
-export function downloadProposalAttachment(att: ProposalAttachmentItem) {
-  if (att.file_data) {
-    const a = document.createElement('a')
-    a.href = att.file_data
-    a.download = att.name
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    return
-  }
-  const blob = new Blob(
-    [`Arquivo: ${att.name}\nCategoria: ${att.category}\nData de envio: ${att.uploadedAt}`],
-    { type: 'text/plain;charset=utf-8' },
-  )
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = att.name.includes('.') ? att.name : `${att.name}.txt`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+export async function downloadProposalAttachment(att: ProposalAttachmentItem): Promise<void> {
+  const { downloadAttachmentSafely } = await import('@/lib/attachmentDownload')
+  await downloadAttachmentSafely(att)
 }
 
 export function parseProposalInternalComments(data: any): ProposalInternalComment[] {

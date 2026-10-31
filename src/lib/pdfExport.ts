@@ -1,0 +1,1443 @@
+import { SimplePdfDocument, loadImageAsRgbBytes } from './simplePdfEngine'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
+import {
+  formatProposalOfficialNumber,
+  parseProposalItems,
+  parseProposalInstallments,
+  type ServiceProposalModel,
+} from '@/services/serviceProposals'
+import { formatOrderOfficialNumber, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  formatCurrencyBRL,
+  formatDate2Digits,
+  formatZeroPad,
+  formatInstallmentLabel,
+} from '@/lib/formatters'
+
+// Cores canônicas em RGB 0..1
+const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
+const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
+const COLOR_MUTED: [number, number, number] = [0x6e / 255, 0x7a / 255, 0x68 / 255]
+const COLOR_BORDER: [number, number, number] = [0xdc / 255, 0xe8 / 255, 0xd6 / 255]
+const COLOR_BG_LIGHT: [number, number, number] = [0xf8 / 255, 0xfa / 255, 0xf7 / 255]
+const COLOR_GREEN: [number, number, number] = [0x2e / 255, 0x7d / 255, 0x32 / 255]
+
+function formatAddress(profile?: CompanyProfileModel | null): string {
+  if (!profile) return ''
+  const parts: string[] = []
+  let street = profile.address?.trim() || ''
+  if (profile.number?.trim()) {
+    street = street ? `${street}, ${profile.number.trim()}` : profile.number.trim()
+  }
+  if (profile.complement?.trim()) {
+    street = street ? `${street} - ${profile.complement.trim()}` : profile.complement.trim()
+  }
+  if (street) parts.push(street)
+  if (profile.neighborhood?.trim()) parts.push(profile.neighborhood.trim())
+  const cityState = [profile.city?.trim(), profile.state?.trim()].filter(Boolean).join(' - ')
+  if (cityState) parts.push(cityState)
+  if (profile.postal_code?.trim()) parts.push(`CEP ${profile.postal_code.trim()}`)
+  return parts.join(' · ').toUpperCase()
+}
+
+function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 3000)
+}
+
+/**
+ * EXPORTAR PROPOSTA PARA PDF
+ * Nome do arquivo: PROPOSTA-<numero>.pdf
+ */
+export async function exportProposalToPdf(proposal: ServiceProposalModel): Promise<void> {
+  const doc = new SimplePdfDocument()
+  const marginX = 36 // ~12.7 mm
+  const contentWidth = doc.pageWidth - marginX * 2
+  let currentY = 36
+
+  // Dados da empresa sempre de company_profile
+  let companyProfile: CompanyProfileModel | null = null
+  try {
+    companyProfile = await getCompanyProfile()
+  } catch (err) {
+    console.warn('Não foi possível carregar company_profile:', err)
+  }
+
+  // Tenta carregar logo da empresa
+  let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+  const logoUrl = getCompanyLogoUrl(companyProfile)
+  if (logoUrl) {
+    try {
+      logoObj = await loadImageAsRgbBytes(logoUrl, 160)
+    } catch {
+      logoObj = null
+    }
+  }
+
+  const officialNum = formatProposalOfficialNumber(
+    proposal.number,
+    proposal.proposal_seq,
+    proposal.proposal_year,
+  ).toUpperCase()
+
+  const safeNumber = (officialNum.replace(/[^a-zA-Z0-9_-]/g, '_') || 'PROPOSTA').toUpperCase()
+  const filename = `PROPOSTA-${safeNumber}.pdf`
+
+  // 1. CABEÇALHO COM LOGO, DADOS DA EMPRESA E NÚMERO
+  const headerHeight = 65
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: headerHeight,
+    fillColor: [1, 1, 1],
+  })
+
+  // Desenha logo ou badge MRT
+  if (logoObj) {
+    const targetW = 60
+    const targetH = (logoObj.height / logoObj.width) * targetW
+    doc.drawImage({
+      x: marginX,
+      y: currentY + 2,
+      width: targetW,
+      height: Math.min(targetH, 48),
+      imgWidth: logoObj.width,
+      imgHeight: logoObj.height,
+      rgbBytes: logoObj.rgbBytes,
+    })
+  } else {
+    doc.drawRect({
+      x: marginX,
+      y: currentY + 2,
+      width: 44,
+      height: 44,
+      fillColor: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: 'MB',
+      x: marginX + 11,
+      y: currentY + 30,
+      fontSize: 16,
+      font: 'F2',
+      color: [1, 1, 1],
+    })
+  }
+
+  const textStartX = marginX + (logoObj ? 68 : 52)
+
+  // Nome da empresa
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+  doc.drawText({
+    text: legalName,
+    x: textStartX,
+    y: currentY + 14,
+    fontSize: 13,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  // Slogan
+  doc.drawText({
+    text: 'SOLUÇÃO EM CORTE E DOBRA',
+    x: textStartX,
+    y: currentY + 26,
+    fontSize: 8.5,
+    font: 'F1',
+    color: COLOR_BLUE,
+  })
+
+  // Endereço e contatos da empresa
+  const addr = formatAddress(companyProfile)
+  if (addr) {
+    doc.drawText({
+      text: addr.slice(0, 85),
+      x: textStartX,
+      y: currentY + 38,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  const companyPhone = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+  const companyEmail = companyProfile?.email?.trim() || ''
+  const contactLine = [
+    companyPhone ? `WHATSAPP: ${companyPhone}` : '',
+    companyEmail ? `E-MAIL: ${companyEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .toUpperCase()
+
+  if (contactLine) {
+    doc.drawText({
+      text: contactLine.slice(0, 85),
+      x: textStartX,
+      y: currentY + 48,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  // Bloco lateral direito: Número e Emissão
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+  doc.drawRect({
+    x: rightBoxX,
+    y: currentY + 2,
+    width: rightBoxW,
+    height: 44,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'PROPOSTA COMERCIAL',
+    x: rightBoxX + 10,
+    y: currentY + 16,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  doc.drawText({
+    text: officialNum,
+    x: rightBoxX + 10,
+    y: currentY + 30,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  const issueDateStr = formatDate2Digits(proposal.issue_date || proposal.created)
+  doc.drawText({
+    text: `EMISSÃO: ${issueDateStr}`,
+    x: rightBoxX + 10,
+    y: currentY + 41,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_MUTED,
+  })
+
+  // Linha azul divisória do cabeçalho
+  currentY += headerHeight
+  doc.drawLine({
+    x1: marginX,
+    y1: currentY,
+    x2: marginX + contentWidth,
+    y2: currentY,
+    color: COLOR_BLUE,
+    lineWidth: 1.5,
+  })
+  currentY += 8
+
+  // 2. DADOS DO CLIENTE & PARÂMETROS DA PROPOSTA
+  const clientBoxH = 70
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: clientBoxH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  const client = proposal.expand?.client
+  const halfW = contentWidth / 2
+
+  // Coluna Esquerda: Cliente
+  doc.drawText({
+    text: 'DADOS DO CLIENTE',
+    x: marginX + 8,
+    y: currentY + 13,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  const clientName = (client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
+  doc.drawText({
+    text: clientName.slice(0, 48),
+    x: marginX + 8,
+    y: currentY + 25,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
+  if (clientDoc) {
+    doc.drawText({
+      text: clientDoc.toUpperCase(),
+      x: marginX + 8,
+      y: currentY + 36,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
+
+  const clientAddress = [
+    client?.address,
+    client?.number ? `Nº ${client.number}` : '',
+    client?.neighborhood,
+    client?.city ? `${client.city}/${client?.state || 'RJ'}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .toUpperCase()
+
+  if (clientAddress) {
+    doc.drawText({
+      text: clientAddress.slice(0, 52),
+      x: marginX + 8,
+      y: currentY + 47,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  const clientContact = [client?.phone || client?.whatsapp, client?.email]
+    .filter(Boolean)
+    .join(' · ')
+    .toUpperCase()
+  if (clientContact) {
+    doc.drawText({
+      text: clientContact.slice(0, 52),
+      x: marginX + 8,
+      y: currentY + 58,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  // Coluna Direita: Parâmetros
+  const colRightX = marginX + halfW + 8
+  doc.drawText({
+    text: 'PARÂMETROS DA PROPOSTA',
+    x: colRightX,
+    y: currentY + 13,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  const prazoStr = (proposal.execution_deadline || '02 A 04 DIAS ÚTEIS').toUpperCase()
+  doc.drawText({
+    text: `PRAZO DE EXECUÇÃO: ${prazoStr}`.slice(0, 48),
+    x: colRightX,
+    y: currentY + 25,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  const validUntilStr = proposal.valid_until ? formatDate2Digits(proposal.valid_until) : '15 DIAS'
+  doc.drawText({
+    text: `VALIDADE DA PROPOSTA: ${validUntilStr}`.toUpperCase(),
+    x: colRightX,
+    y: currentY + 36,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  const respStr = (proposal.order_responsible || 'MRT BUSMAR').toUpperCase()
+  doc.drawText({
+    text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
+    x: colRightX,
+    y: currentY + 47,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  const freteStr = (proposal.frete || 'FOB').toUpperCase()
+  doc.drawText({
+    text: `TRANSPORTE / FRETE: ${freteStr}`,
+    x: colRightX,
+    y: currentY + 58,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  currentY += clientBoxH + 10
+
+  // 3. TABELA DE PRODUTOS E SERVIÇOS
+  doc.drawText({
+    text: '3. PRODUTOS E SERVIÇOS',
+    x: marginX,
+    y: currentY + 8,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  currentY += 12
+
+  // Cabeçalho da tabela
+  const tableY = currentY
+  const rowHeight = 16
+  doc.drawRect({
+    x: marginX,
+    y: tableY,
+    width: contentWidth,
+    height: rowHeight,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  // Colunas: Item(30), Código(50), Descrição(240), Qtd(55), Unitário(70), Total(70)
+  const colX = {
+    item: marginX + 4,
+    codigo: marginX + 32,
+    desc: marginX + 85,
+    qtd: marginX + 315,
+    unit: marginX + 375,
+    total: marginX + 445,
+  }
+
+  doc.drawText({
+    text: 'ITEM',
+    x: colX.item,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'CÓDIGO',
+    x: colX.codigo,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
+    x: colX.desc,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'QTD',
+    x: colX.qtd,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'VALOR UNIT.',
+    x: colX.unit,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'SUBTOTAL',
+    x: colX.total,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  currentY += rowHeight
+
+  const items = parseProposalItems(proposal.items)
+
+  if (items.length === 0) {
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: rowHeight,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'NENHUM ITEM DISCRIMINADO NA PROPOSTA.',
+      x: marginX + 10,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+    currentY += rowHeight
+  } else {
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i]
+      const itH = it.description ? 24 : 18
+
+      // Quebra de página se passar da margem inferior
+      if (currentY + itH > doc.pageHeight - 80) {
+        doc.addPage()
+        currentY = 36
+      }
+
+      doc.drawRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: itH,
+        fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
+        strokeColor: COLOR_BORDER,
+        lineWidth: 0.5,
+      })
+
+      // Número
+      doc.drawText({
+        text: formatZeroPad(i + 1, 2),
+        x: colX.item,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      // Código
+      doc.drawText({
+        text: (it.code || '-').toUpperCase().slice(0, 10),
+        x: colX.codigo,
+        y: currentY + 11,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_MUTED,
+      })
+      // Descrição
+      doc.drawText({
+        text: (it.name || 'ITEM').toUpperCase().slice(0, 45),
+        x: colX.desc,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      if (it.description && itH > 18) {
+        doc.drawText({
+          text: it.description.toUpperCase().slice(0, 52),
+          x: colX.desc,
+          y: currentY + 20,
+          fontSize: 6.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+      }
+      // Qtd
+      const qtdStr = `${it.quantity || 1} ${it.unit || 'UN'}`.toUpperCase()
+      doc.drawText({
+        text: qtdStr,
+        x: colX.qtd,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      // Unitário
+      doc.drawText({
+        text: formatCurrencyBRL(it.unitPrice),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      // Subtotal
+      doc.drawText({
+        text: formatCurrencyBRL(it.subtotal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+
+      currentY += itH
+    }
+  }
+
+  // TOTAL DA PROPOSTA
+  const totalBarH = 22
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: totalBarH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'VALOR TOTAL DA PROPOSTA:',
+    x: marginX + contentWidth - 240,
+    y: currentY + 14,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  doc.drawText({
+    text: formatCurrencyBRL(proposal.total || 0),
+    x: marginX + contentWidth - 85,
+    y: currentY + 15,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_GREEN,
+  })
+
+  currentY += totalBarH + 10
+
+  // 4. CONDIÇÕES COMERCIAIS E PAGAMENTO & PARCELAS
+  if (currentY + 90 > doc.pageHeight - 60) {
+    doc.addPage()
+    currentY = 36
+  }
+
+  const payTerm = (proposal.payment_term || 'À VISTA').toUpperCase()
+  const modality = proposal.payment_modality ? ` · MODALIDADE: ${proposal.payment_modality}` : ''
+  const brand = proposal.card_brand ? ` · BANDEIRA: ${proposal.card_brand}` : ''
+  const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()
+
+  const installments = parseProposalInstallments(proposal.installments_data)
+  const payBoxH = installments.length > 0 ? 32 + installments.length * 14 : 32
+
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: payBoxH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  doc.drawText({
+    text: 'CONDIÇÕES COMERCIAIS & PAGAMENTO',
+    x: marginX + 8,
+    y: currentY + 12,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  doc.drawText({
+    text: `CONDIÇÃO ACORDADA: ${fullPayDesc}`.slice(0, 95),
+    x: marginX + 8,
+    y: currentY + 23,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  if (installments.length > 0) {
+    let instY = currentY + 34
+    for (let idx = 0; idx < installments.length; idx++) {
+      const inst = installments[idx]
+      const lbl = (
+        inst.label && inst.label.includes('Parcela') && installments.length > 1
+          ? formatInstallmentLabel(idx, installments.length)
+          : inst.label || `PARCELA ${formatZeroPad(idx + 1, 2)}`
+      ).toUpperCase()
+      const rawDue = inst.dueDate || inst.vencimento
+      const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
+      const valStr = formatCurrencyBRL(inst.amount)
+
+      doc.drawText({
+        text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,
+        x: marginX + 16,
+        y: instY,
+        fontSize: 7,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      instY += 14
+    }
+  }
+
+  currentY += payBoxH + 10
+
+  // 5. OBSERVAÇÕES
+  if (proposal.notes && proposal.notes.trim()) {
+    if (currentY + 45 > doc.pageHeight - 60) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: 38,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'OBSERVAÇÕES',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: proposal.notes.trim().toUpperCase().slice(0, 100),
+      x: marginX + 8,
+      y: currentY + 25,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+    currentY += 46
+  }
+
+  // 6. CAMPO DE ASSINATURA
+  if (currentY + 45 > doc.pageHeight - 40) {
+    doc.addPage()
+    currentY = 36
+  }
+
+  const signLineY = currentY + 28
+  const signStartX = marginX + contentWidth / 2 - 100
+  const signEndX = marginX + contentWidth / 2 + 100
+
+  doc.drawLine({
+    x1: signStartX,
+    y1: signLineY,
+    x2: signEndX,
+    y2: signLineY,
+    color: COLOR_DARK,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'ASSINATURA DO RESPONSÁVEL / DE ACORDO',
+    x: signStartX + 12,
+    y: signLineY + 12,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: '(DOCUMENTO VÁLIDO COM ASSINATURA FÍSICA OU ELETRÔNICA)',
+    x: signStartX + 2,
+    y: signLineY + 22,
+    fontSize: 6.5,
+    font: 'F1',
+    color: COLOR_MUTED,
+  })
+
+  const pdfBytes = doc.buildPdf()
+  triggerDownload(pdfBytes, filename)
+}
+
+/**
+ * EXPORTAR ORDEM DE SERVIÇO PARA PDF
+ * Nome do arquivo: OS-<numero>.pdf
+ */
+export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> {
+  const doc = new SimplePdfDocument()
+  const marginX = 36
+  const contentWidth = doc.pageWidth - marginX * 2
+  let currentY = 36
+
+  let companyProfile: CompanyProfileModel | null = null
+  try {
+    companyProfile = await getCompanyProfile()
+  } catch (err) {
+    console.warn('Não foi possível carregar company_profile:', err)
+  }
+
+  let logoObj: { rgbBytes: Uint8Array; width: number; height: number } | null = null
+  const logoUrl = getCompanyLogoUrl(companyProfile)
+  if (logoUrl) {
+    try {
+      logoObj = await loadImageAsRgbBytes(logoUrl, 160)
+    } catch {
+      logoObj = null
+    }
+  }
+
+  const officialNum = formatOrderOfficialNumber(
+    order.number,
+    order.order_seq,
+    order.order_year,
+  ).toUpperCase()
+
+  const safeNumber = (officialNum.replace(/[^a-zA-Z0-9_-]/g, '_') || 'OS').toUpperCase()
+  const filename = `OS-${safeNumber}.pdf`
+
+  // 1. CABEÇALHO
+  const headerHeight = 65
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: headerHeight,
+    fillColor: [1, 1, 1],
+  })
+
+  if (logoObj) {
+    const targetW = 60
+    const targetH = (logoObj.height / logoObj.width) * targetW
+    doc.drawImage({
+      x: marginX,
+      y: currentY + 2,
+      width: targetW,
+      height: Math.min(targetH, 48),
+      imgWidth: logoObj.width,
+      imgHeight: logoObj.height,
+      rgbBytes: logoObj.rgbBytes,
+    })
+  } else {
+    doc.drawRect({
+      x: marginX,
+      y: currentY + 2,
+      width: 44,
+      height: 44,
+      fillColor: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: 'MB',
+      x: marginX + 11,
+      y: currentY + 30,
+      fontSize: 16,
+      font: 'F2',
+      color: [1, 1, 1],
+    })
+  }
+
+  const textStartX = marginX + (logoObj ? 68 : 52)
+  const legalName = (companyProfile?.legal_name || 'MRT BUSMAR').toUpperCase()
+
+  doc.drawText({
+    text: legalName,
+    x: textStartX,
+    y: currentY + 14,
+    fontSize: 13,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  doc.drawText({
+    text: 'SOLUÇÃO EM CORTE E DOBRA',
+    x: textStartX,
+    y: currentY + 26,
+    fontSize: 8.5,
+    font: 'F1',
+    color: COLOR_BLUE,
+  })
+
+  const addr = formatAddress(companyProfile)
+  if (addr) {
+    doc.drawText({
+      text: addr.slice(0, 85),
+      x: textStartX,
+      y: currentY + 38,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  const companyPhone = companyProfile?.whatsapp?.trim() || companyProfile?.phone?.trim() || ''
+  const companyEmail = companyProfile?.email?.trim() || ''
+  const contactLine = [
+    companyPhone ? `WHATSAPP: ${companyPhone}` : '',
+    companyEmail ? `E-MAIL: ${companyEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .toUpperCase()
+
+  if (contactLine) {
+    doc.drawText({
+      text: contactLine.slice(0, 85),
+      x: textStartX,
+      y: currentY + 48,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  // Caixa lateral: OS e Data
+  const rightBoxW = 145
+  const rightBoxX = marginX + contentWidth - rightBoxW
+  doc.drawRect({
+    x: rightBoxX,
+    y: currentY + 2,
+    width: rightBoxW,
+    height: 44,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'ORDEM DE SERVIÇO',
+    x: rightBoxX + 10,
+    y: currentY + 16,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  doc.drawText({
+    text: officialNum,
+    x: rightBoxX + 10,
+    y: currentY + 30,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  const issueDateStr = formatDate2Digits(order.issue_date || order.created)
+  doc.drawText({
+    text: `DATA: ${issueDateStr}`,
+    x: rightBoxX + 10,
+    y: currentY + 41,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_MUTED,
+  })
+
+  currentY += headerHeight
+  doc.drawLine({
+    x1: marginX,
+    y1: currentY,
+    x2: marginX + contentWidth,
+    y2: currentY,
+    color: COLOR_BLUE,
+    lineWidth: 1.5,
+  })
+  currentY += 8
+
+  // 2. DADOS DO CLIENTE & CONDIÇÕES DA OS
+  const clientBoxH = 70
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: clientBoxH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  const client = order.expand?.client
+  const halfW = contentWidth / 2
+
+  doc.drawText({
+    text: 'DADOS DO CLIENTE',
+    x: marginX + 8,
+    y: currentY + 13,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  const clientName = (client?.trade_name || client?.name || 'CLIENTE NÃO INFORMADO').toUpperCase()
+  doc.drawText({
+    text: clientName.slice(0, 48),
+    x: marginX + 8,
+    y: currentY + 25,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  const clientDoc = client?.cnpj ? `CNPJ: ${client.cnpj}` : client?.cpf ? `CPF: ${client.cpf}` : ''
+  if (clientDoc) {
+    doc.drawText({
+      text: clientDoc.toUpperCase(),
+      x: marginX + 8,
+      y: currentY + 36,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
+
+  const clientAddress = [
+    client?.address,
+    client?.number ? `Nº ${client.number}` : '',
+    client?.neighborhood,
+    client?.city ? `${client.city}/${client?.state || 'RJ'}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .toUpperCase()
+
+  if (clientAddress) {
+    doc.drawText({
+      text: clientAddress.slice(0, 52),
+      x: marginX + 8,
+      y: currentY + 47,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  const clientContact = [client?.phone || client?.whatsapp, client?.email]
+    .filter(Boolean)
+    .join(' · ')
+    .toUpperCase()
+  if (clientContact) {
+    doc.drawText({
+      text: clientContact.slice(0, 52),
+      x: marginX + 8,
+      y: currentY + 58,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+  }
+
+  // Coluna Direita: Condições da OS
+  const colRightX = marginX + halfW + 8
+  doc.drawText({
+    text: 'CONDIÇÕES & PRAZOS DA OS',
+    x: colRightX,
+    y: currentY + 13,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  if (order.ref_proposal_number) {
+    doc.drawText({
+      text: `REF. PROPOSTA: ${order.ref_proposal_number}`.toUpperCase().slice(0, 48),
+      x: colRightX,
+      y: currentY + 25,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  } else {
+    const prazoStr = (order.execution_deadline || '02 A 04 DIAS ÚTEIS').toUpperCase()
+    doc.drawText({
+      text: `PRAZO DE EXECUÇÃO: ${prazoStr}`.slice(0, 48),
+      x: colRightX,
+      y: currentY + 25,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+  }
+
+  const orderPrazo = (order.execution_deadline || 'A COMBINAR').toUpperCase()
+  doc.drawText({
+    text: `PRAZO: ${orderPrazo}`.slice(0, 48),
+    x: colRightX,
+    y: currentY + 36,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  const respStr = (order.order_responsible || order.responsible || 'MRT BUSMAR').toUpperCase()
+  doc.drawText({
+    text: `RESPONSÁVEL: ${respStr}`.slice(0, 48),
+    x: colRightX,
+    y: currentY + 47,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  const freteStr = (order.frete || 'FOB').toUpperCase()
+  doc.drawText({
+    text: `TRANSPORTE / FRETE: ${freteStr}`,
+    x: colRightX,
+    y: currentY + 58,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  currentY += clientBoxH + 10
+
+  // 3. TABELA DE ITENS DA OS
+  doc.drawText({
+    text: '3. ITENS E SERVIÇOS DISCRIMINADOS',
+    x: marginX,
+    y: currentY + 8,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+  currentY += 12
+
+  const rowHeight = 16
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: rowHeight,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  const colX = {
+    item: marginX + 4,
+    codigo: marginX + 32,
+    desc: marginX + 85,
+    qtd: marginX + 315,
+    unit: marginX + 375,
+    total: marginX + 445,
+  }
+
+  doc.drawText({
+    text: 'ITEM',
+    x: colX.item,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'CÓDIGO',
+    x: colX.codigo,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'DESCRIÇÃO DOS SERVIÇOS / PEÇAS',
+    x: colX.desc,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'QTD',
+    x: colX.qtd,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'VALOR UNIT.',
+    x: colX.unit,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'SUBTOTAL',
+    x: colX.total,
+    y: currentY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  currentY += rowHeight
+
+  const items = parseProposalItems(order.items)
+  if (items.length === 0) {
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: rowHeight,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'NENHUM ITEM DISCRIMINADO NA OS.',
+      x: marginX + 10,
+      y: currentY + 11,
+      fontSize: 7.5,
+      font: 'F1',
+      color: COLOR_MUTED,
+    })
+    currentY += rowHeight
+  } else {
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i]
+      const itH = it.description ? 24 : 18
+
+      if (currentY + itH > doc.pageHeight - 80) {
+        doc.addPage()
+        currentY = 36
+      }
+
+      doc.drawRect({
+        x: marginX,
+        y: currentY,
+        width: contentWidth,
+        height: itH,
+        fillColor: i % 2 === 0 ? [1, 1, 1] : [0.98, 0.99, 0.98],
+        strokeColor: COLOR_BORDER,
+        lineWidth: 0.5,
+      })
+
+      doc.drawText({
+        text: formatZeroPad(i + 1, 2),
+        x: colX.item,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: (it.code || '-').toUpperCase().slice(0, 10),
+        x: colX.codigo,
+        y: currentY + 11,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_MUTED,
+      })
+      doc.drawText({
+        text: (it.name || 'ITEM').toUpperCase().slice(0, 45),
+        x: colX.desc,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      if (it.description && itH > 18) {
+        doc.drawText({
+          text: it.description.toUpperCase().slice(0, 52),
+          x: colX.desc,
+          y: currentY + 20,
+          fontSize: 6.5,
+          font: 'F1',
+          color: COLOR_MUTED,
+        })
+      }
+      const qtdStr = `${it.quantity || 1} ${it.unit || 'UN'}`.toUpperCase()
+      doc.drawText({
+        text: qtdStr,
+        x: colX.qtd,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: formatCurrencyBRL(it.unitPrice),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      doc.drawText({
+        text: formatCurrencyBRL(it.subtotal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+
+      currentY += itH
+    }
+  }
+
+  // TOTAL DA OS
+  const totalBarH = 22
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: totalBarH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'VALOR TOTAL DA OS:',
+    x: marginX + contentWidth - 210,
+    y: currentY + 14,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+
+  doc.drawText({
+    text: formatCurrencyBRL(order.total || 0),
+    x: marginX + contentWidth - 85,
+    y: currentY + 15,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_GREEN,
+  })
+
+  currentY += totalBarH + 10
+
+  // 4. CONDIÇÕES & PARCELAS
+  if (currentY + 90 > doc.pageHeight - 60) {
+    doc.addPage()
+    currentY = 36
+  }
+
+  const payTerm = (order.payment_term || 'À VISTA').toUpperCase()
+  const modality = order.payment_modality ? ` · MODALIDADE: ${order.payment_modality}` : ''
+  const brand = order.card_brand ? ` · BANDEIRA: ${order.card_brand}` : ''
+  const fullPayDesc = `${payTerm}${modality}${brand}`.toUpperCase()
+
+  const installments = parseProposalInstallments(order.installments_data)
+  const payBoxH = installments.length > 0 ? 32 + installments.length * 14 : 32
+
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: payBoxH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BORDER,
+    lineWidth: 0.5,
+  })
+
+  doc.drawText({
+    text: 'CONDIÇÃO DE PAGAMENTO & PARCELAS',
+    x: marginX + 8,
+    y: currentY + 12,
+    fontSize: 8,
+    font: 'F2',
+    color: COLOR_BLUE,
+  })
+
+  doc.drawText({
+    text: `CONDIÇÃO ACORDADA: ${fullPayDesc}`.slice(0, 95),
+    x: marginX + 8,
+    y: currentY + 23,
+    fontSize: 7.5,
+    font: 'F1',
+    color: COLOR_DARK,
+  })
+
+  if (installments.length > 0) {
+    let instY = currentY + 34
+    for (let idx = 0; idx < installments.length; idx++) {
+      const inst = installments[idx]
+      const lbl = (
+        inst.label && inst.label.includes('Parcela') && installments.length > 1
+          ? formatInstallmentLabel(idx, installments.length)
+          : inst.label || `PARCELA ${formatZeroPad(idx + 1, 2)}`
+      ).toUpperCase()
+      const rawDue = inst.dueDate || inst.vencimento
+      const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
+      const valStr = formatCurrencyBRL(inst.amount)
+
+      doc.drawText({
+        text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,
+        x: marginX + 16,
+        y: instY,
+        fontSize: 7,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
+      instY += 14
+    }
+  }
+
+  currentY += payBoxH + 10
+
+  // 5. OBSERVAÇÕES
+  if (order.notes && order.notes.trim()) {
+    if (currentY + 45 > doc.pageHeight - 60) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: 38,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    doc.drawText({
+      text: order.notes.trim().toUpperCase().slice(0, 100),
+      x: marginX + 8,
+      y: currentY + 25,
+      fontSize: 7,
+      font: 'F1',
+      color: COLOR_DARK,
+    })
+    currentY += 46
+  }
+
+  // 6. ASSINATURA
+  if (currentY + 45 > doc.pageHeight - 40) {
+    doc.addPage()
+    currentY = 36
+  }
+
+  const signLineY = currentY + 28
+  const signStartX = marginX + contentWidth / 2 - 100
+  const signEndX = marginX + contentWidth / 2 + 100
+
+  doc.drawLine({
+    x1: signStartX,
+    y1: signLineY,
+    x2: signEndX,
+    y2: signLineY,
+    color: COLOR_DARK,
+    lineWidth: 1,
+  })
+
+  doc.drawText({
+    text: 'ASSINATURA DO RESPONSÁVEL / DE ACORDO',
+    x: signStartX + 12,
+    y: signLineY + 12,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: '(DOCUMENTO VÁLIDO COM ASSINATURA FÍSICA OU ELETRÔNICA)',
+    x: signStartX + 2,
+    y: signLineY + 22,
+    fontSize: 6.5,
+    font: 'F1',
+    color: COLOR_MUTED,
+  })
+
+  const pdfBytes = doc.buildPdf()
+  triggerDownload(pdfBytes, filename)
+}

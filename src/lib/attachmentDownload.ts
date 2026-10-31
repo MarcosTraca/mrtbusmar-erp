@@ -1,0 +1,167 @@
+import pb from '@/lib/pocketbase/client'
+
+/**
+ * Mapeia extensão do arquivo para MIME type adequado
+ */
+function getMimeType(filename: string, fallback?: string): string {
+  const ext = (filename.split('.').pop() || '').toLowerCase()
+  switch (ext) {
+    case 'dwg':
+    case 'dxf':
+      return 'application/octet-stream'
+    case 'pdf':
+      return 'application/pdf'
+    case 'png':
+      return 'image/png'
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg'
+    case 'webp':
+      return 'image/webp'
+    case 'zip':
+      return 'application/zip'
+    case 'rar':
+      return 'application/x-rar-compressed'
+    case 'doc':
+      return 'application/msword'
+    case 'docx':
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    case 'xls':
+      return 'application/vnd.ms-excel'
+    case 'xlsx':
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    case 'txt':
+    case 'csv':
+      return 'text/plain;charset=utf-8'
+    default:
+      return fallback || 'application/octet-stream'
+  }
+}
+
+/**
+ * Dispara o download de um Blob binário diretamente no navegador
+ */
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = blobUrl
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 3000)
+}
+
+/**
+ * Converte DataURL em Blob binário com integridade byte-a-byte (Uint8Array via atob)
+ */
+function dataUrlToBinaryBlob(dataUrl: string, filename: string): Blob {
+  const commaIdx = dataUrl.indexOf(',')
+  if (commaIdx === -1) {
+    throw new Error('DataURL inválida')
+  }
+
+  const header = dataUrl.slice(0, commaIdx)
+  const rawData = dataUrl.slice(commaIdx + 1)
+  const isBase64 = header.includes(';base64')
+  const headerMime = header.split(';')[0]?.replace('data:', '') || ''
+  const mimeType = getMimeType(filename, headerMime)
+
+  if (isBase64) {
+    const binaryStr = atob(rawData)
+    const len = binaryStr.length
+    const bytes = new Uint8Array(len)
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i)
+    }
+    return new Blob([bytes], { type: mimeType })
+  }
+
+  // URL encoded não base64
+  const decoded = decodeURIComponent(rawData)
+  return new Blob([decoded], { type: mimeType })
+}
+
+/**
+ * Faz download de anexo (DWG, DXF, PDF, imagens etc) com integridade byte a byte:
+ * - Para DataURL: decodifica base64 pura para Uint8Array antes de criar o Blob.
+ * - Para URL do PocketBase: executa fetch com header Authorization (pb.authStore.token) e extrai como blob().
+ * - Preserva rigorosamente o nome e a extensão originais do arquivo.
+ */
+export async function downloadAttachmentSafely(att: {
+  name: string
+  file_data?: string
+  file_url?: string
+  category?: string
+  uploadedAt?: string
+}): Promise<void> {
+  const filename = att.name?.trim() || 'anexo'
+  const source = (att.file_data || att.file_url || '').trim()
+
+  // Caso 1: DataURL (base64)
+  if (source.startsWith('data:')) {
+    try {
+      const blob = dataUrlToBinaryBlob(source, filename)
+      triggerBlobDownload(blob, filename)
+      return
+    } catch (err) {
+      console.warn('Falha ao decodificar DataURL binária:', err)
+    }
+  }
+
+  // Caso 2: URL HTTP/HTTPS ou rota PocketBase (/api/files/...)
+  if (
+    source.startsWith('http://') ||
+    source.startsWith('https://') ||
+    source.startsWith('/api/') ||
+    source.startsWith('api/')
+  ) {
+    try {
+      const headers: Record<string, string> = {}
+      if (pb.authStore.token) {
+        headers['Authorization'] = pb.authStore.token
+      }
+
+      const response = await fetch(source, {
+        method: 'GET',
+        headers,
+      })
+
+      if (!response.ok) {
+        throw new Error(`Falha HTTP ${response.status} ao obter anexo`)
+      }
+
+      const fetchedBlob = await response.blob()
+      const targetMime = getMimeType(filename, fetchedBlob.type)
+      const finalBlob =
+        fetchedBlob.type === targetMime
+          ? fetchedBlob
+          : new Blob([fetchedBlob], { type: targetMime })
+
+      triggerBlobDownload(finalBlob, filename)
+      return
+    } catch (err) {
+      console.warn('Falha ao baixar anexo com token via fetch, tentando link direto:', err)
+      // Fallback em caso de erro de rede ou CORS
+      const a = document.createElement('a')
+      a.href = source
+      a.download = filename
+      a.target = '_blank'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      return
+    }
+  }
+
+  // Caso 3: Fallback caso não haja conteúdo binário associado
+  const fallbackBlob = new Blob(
+    [
+      `ARQUIVO: ${filename}\nCATEGORIA: ${att.category || 'GERAL'}\nDATA DE ENVIO: ${
+        att.uploadedAt || new Date().toISOString()
+      }\nSTATUS: Conteúdo binário não disponível no registro.`,
+    ],
+    { type: 'text/plain;charset=utf-8' },
+  )
+  triggerBlobDownload(fallbackBlob, filename.includes('.') ? filename : `${filename}.txt`)
+}
