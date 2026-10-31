@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T01:02:04.696Z",
+  "generatedAt": "2026-10-31T01:22:02.523Z",
   "collections": [
     {
       "name": "users",
@@ -6690,6 +6690,90 @@
       "indexes": [
         "CREATE INDEX idx_mat_trans_item_transfer ON material_transfer_items (transfer)",
         "CREATE INDEX idx_mat_trans_item_item ON material_transfer_items (item)"
+      ]
+    },
+    {
+      "name": "dashboard_permissions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != \"\"",
+        "view": "@request.auth.id != \"\"",
+        "create": "@request.auth.id != \"\"",
+        "update": "@request.auth.id != \"\"",
+        "delete": "@request.auth.id != \"\""
+      },
+      "fields": [
+        {
+          "name": "target_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["role", "user"]
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "collaborator_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "collaborator_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "widget_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "widget_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "can_view",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_dash_perm_target ON dashboard_permissions (target_type)",
+        "CREATE INDEX idx_dash_perm_role ON dashboard_permissions (role)",
+        "CREATE INDEX idx_dash_perm_user ON dashboard_permissions (user_id)",
+        "CREATE INDEX idx_dash_perm_collab ON dashboard_permissions (collaborator_id)",
+        "CREATE INDEX idx_dash_perm_widget ON dashboard_permissions (widget_key)"
       ]
     }
   ]

@@ -14,6 +14,11 @@ import {
   Users2,
   Sliders,
   AlertTriangle,
+  LayoutDashboard,
+  User,
+  Trash2,
+  Sparkles,
+  Info,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,12 +39,30 @@ import {
   type SystemModuleItem,
   type RoleModulePermissionRules,
 } from '@/services/rolePermissions'
+import {
+  DASHBOARD_CARDS,
+  getRoleDashboardPermissions,
+  getUserDashboardPermissions,
+  saveRoleDashboardPermission,
+  saveBulkRoleDashboardPermissions,
+  saveUserDashboardPermission,
+  saveBulkUserDashboardPermissions,
+  removeUserCustomDashboardConfig,
+  listCollaboratorsWithCustomDashboardConfig,
+  getDefaultRoleDashboardPermissions,
+  type DashboardCardDefinition,
+} from '@/services/dashboardPermissions'
+import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
 
 export function Permissoes() {
   const { user } = useAuth()
   const { toast } = useToast()
   const isAdmin = isUserAdmin(user)
 
+  // Sub-abas principais: MATRIZ DE MÓDULOS ou PAINEL GERAL
+  const [mainTab, setMainTab] = useState<'modulos' | 'painel_geral'>('modulos')
+
+  // Estado da matriz de módulos (existente)
   const [selectedRole, setSelectedRole] = useState<CanonicalRole>('PRODUÇÃO')
   const [permissionsMap, setPermissionsMap] = useState<
     Record<string, Record<string, RoleModulePermissionRules>>
@@ -48,6 +71,24 @@ export function Permissoes() {
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [filterQuery, setFilterQuery] = useState<string>('')
   const [categoryFilter, setCategoryFilter] = useState<string>('TODOS')
+
+  // Estado do controle do PAINEL GERAL
+  const [dashboardMode, setDashboardMode] = useState<'cargo' | 'colaborador'>('cargo')
+  const [dashboardRole, setDashboardRole] = useState<string>('PRODUÇÃO')
+  const [dashRolePerms, setDashRolePerms] = useState<Record<string, Record<string, boolean>>>({})
+
+  // Colaboradores para configuração individual
+  const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
+  const [selectedCollabId, setSelectedCollabId] = useState<string>('')
+  const [collabSearchQuery, setCollabSearchQuery] = useState<string>('')
+  const [customizedCollabs, setCustomizedCollabs] = useState<{
+    collaboratorIds: Set<string>
+    userIds: Set<string>
+  }>({ collaboratorIds: new Set(), userIds: new Set() })
+  const [userCustomPerms, setUserCustomPerms] = useState<Record<string, boolean>>({})
+  const [userHasCustomConfig, setUserHasCustomConfig] = useState<boolean>(false)
+  const [dashLoading, setDashLoading] = useState<boolean>(false)
+  const [dashSavingKey, setDashSavingKey] = useState<string | null>(null)
 
   // Carrega as permissões de todos os cargos com todas as ações detalhadas
   useEffect(() => {
@@ -77,9 +118,88 @@ export function Permissoes() {
     }
   }, [isAdmin, toast])
 
+  // Carrega dados iniciais do Painel Geral (permissões por cargo e colaboradores)
+  useEffect(() => {
+    async function loadDashboardConfig() {
+      if (!isAdmin) return
+      setDashLoading(true)
+      try {
+        const [collabs, customMap] = await Promise.all([
+          getCollaborators().catch(() => []),
+          listCollaboratorsWithCustomDashboardConfig().catch(() => ({
+            collaboratorIds: new Set<string>(),
+            userIds: new Set<string>(),
+          })),
+        ])
+        setCollaborators(collabs)
+        setCustomizedCollabs(customMap)
+
+        // Carrega permissões dos 5 cargos (PRODUÇÃO, FINANCEIRO, ADMINISTRATIVO, COMERCIAL, ADMINISTRADOR)
+        const allRoles = [...CANONICAL_ROLES, 'ADMINISTRADOR']
+        const rolePermsObj: Record<string, Record<string, boolean>> = {}
+        for (const r of allRoles) {
+          const p = await getRoleDashboardPermissions(r)
+          rolePermsObj[r] = p
+        }
+        setDashRolePerms(rolePermsObj)
+
+        // Se houver colaboradores, seleciona o primeiro por padrão
+        if (collabs.length > 0 && !selectedCollabId) {
+          setSelectedCollabId(collabs[0].id)
+        }
+      } catch (err) {
+        console.error('Erro ao carregar permissões do painel:', err)
+      } finally {
+        setDashLoading(false)
+      }
+    }
+
+    if (isAdmin) {
+      loadDashboardConfig()
+    }
+  }, [isAdmin])
+
+  // Quando seleciona um colaborador, carrega a configuração dele
+  useEffect(() => {
+    async function loadSelectedCollabPermissions() {
+      if (!selectedCollabId) return
+      const targetCollab = collaborators.find((c) => c.id === selectedCollabId)
+      if (!targetCollab) return
+
+      try {
+        const uId = targetCollab.user_account || ''
+        const res = await getUserDashboardPermissions(uId, targetCollab.id)
+        setUserHasCustomConfig(res.hasCustomConfig)
+
+        if (res.hasCustomConfig) {
+          setUserCustomPerms(res.permissions)
+        } else {
+          // Herda do cargo do colaborador
+          const collabRole = (targetCollab.role || 'ADMINISTRATIVO').toUpperCase()
+          // Normaliza se for um dos conhecidos
+          let resolvedRole: string = 'ADMINISTRATIVO'
+          if (collabRole.includes('PRODU')) resolvedRole = 'PRODUÇÃO'
+          else if (collabRole.includes('FINANC')) resolvedRole = 'FINANCEIRO'
+          else if (collabRole.includes('COMERC') || collabRole.includes('VEND'))
+            resolvedRole = 'COMERCIAL'
+          else if (collabRole.includes('ADMIN')) resolvedRole = 'ADMINISTRADOR'
+
+          const inherited = dashRolePerms[resolvedRole] || getDefaultRoleDashboardPermissions()
+          setUserCustomPerms({ ...inherited })
+        }
+      } catch (err) {
+        console.warn('Erro ao carregar permissões do colaborador:', err)
+      }
+    }
+
+    if (selectedCollabId && dashboardMode === 'colaborador') {
+      loadSelectedCollabPermissions()
+    }
+  }, [selectedCollabId, dashboardMode, collaborators, dashRolePerms])
+
   const currentRoleMap = permissionsMap[selectedRole] || {}
 
-  // Filtro de busca e categorias
+  // Filtro de busca e categorias da matriz de módulos
   const filteredModules = useMemo(() => {
     return SYSTEM_MODULES.filter((m) => {
       const matchCat = categoryFilter === 'TODOS' || m.category === categoryFilter
@@ -94,7 +214,7 @@ export function Permissoes() {
     })
   }, [categoryFilter, filterQuery])
 
-  // Contadores
+  // Contadores de módulos
   const allowedCount = useMemo(() => {
     return SYSTEM_MODULES.filter((m) => currentRoleMap[m.key]?.can_view === true).length
   }, [currentRoleMap])
@@ -123,7 +243,6 @@ export function Permissoes() {
       [ruleKey]: nextValue,
     }
 
-    // Se desativar VISUALIZAR, desativa também as operações que dependem de ver
     if (ruleKey === 'can_view' && !nextValue) {
       updatedRules.can_add = false
       updatedRules.can_delete = false
@@ -134,7 +253,6 @@ export function Permissoes() {
 
     setSavingKey(`${moduleItem.key}-${ruleKey}`)
 
-    // Atualização otimista
     setPermissionsMap((prev) => ({
       ...prev,
       [role]: {
@@ -157,7 +275,6 @@ export function Permissoes() {
       })
     } catch (err) {
       console.error('Erro ao salvar regra:', err)
-      // Reverte
       setPermissionsMap((prev) => ({
         ...prev,
         [role]: {
@@ -313,6 +430,319 @@ export function Permissoes() {
     }
   }
 
+  // ==============================================================
+  // CONTROLES DO PAINEL GERAL (POR DEPARTAMENTO E POR COLABORADOR)
+  // ==============================================================
+
+  const currentDashRolePermissions = useMemo(() => {
+    if (dashboardRole === 'ADMINISTRADOR') {
+      return getDefaultRoleDashboardPermissions()
+    }
+    return dashRolePerms[dashboardRole] || getDefaultRoleDashboardPermissions()
+  }, [dashRolePerms, dashboardRole])
+
+  // Toggle do cartão no modo POR CARGO
+  const handleToggleDashRoleCard = async (cardKey: string, nextValue: boolean) => {
+    if (dashboardRole === 'ADMINISTRADOR') {
+      toast({
+        title: 'ACESSO TOTAL IMUTÁVEL',
+        description: 'O CARGO ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES.',
+      })
+      return
+    }
+
+    setDashSavingKey(cardKey)
+    const prevPerms = { ...currentDashRolePermissions }
+    const updated = { ...prevPerms, [cardKey]: nextValue }
+
+    setDashRolePerms((prev) => ({
+      ...prev,
+      [dashboardRole]: updated,
+    }))
+
+    try {
+      await saveRoleDashboardPermission(dashboardRole, cardKey, nextValue)
+      toast({
+        title: 'CARTÃO ATUALIZADO',
+        description: `O CARTÃO FOI ${nextValue ? 'LIGADO' : 'DESLIGADO'} PARA O CARGO ${dashboardRole}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao salvar permissão do cartão:', err)
+      setDashRolePerms((prev) => ({
+        ...prev,
+        [dashboardRole]: prevPerms,
+      }))
+      toast({
+        title: 'ERRO AO SALVAR',
+        description: 'NÃO FOI POSSÍVEL ATUALIZAR A PERMISSÃO DO CARTÃO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Libera todos os cartões do cargo selecionado
+  const handleAllowAllDashRole = async () => {
+    if (dashboardRole === 'ADMINISTRADOR') return
+    setDashSavingKey('all_role')
+    const allActive: Record<string, boolean> = {}
+    DASHBOARD_CARDS.forEach((c) => {
+      allActive[c.key] = true
+    })
+
+    setDashRolePerms((prev) => ({
+      ...prev,
+      [dashboardRole]: allActive,
+    }))
+
+    try {
+      await saveBulkRoleDashboardPermissions(dashboardRole, allActive)
+      toast({
+        title: 'TODOS OS CARTÕES LIGADOS',
+        description: `TODOS OS CARTÕES FORAM LIGADOS PARA O CARGO ${dashboardRole}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao ligar todos os cartões:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Desliga todos os cartões do cargo selecionado
+  const handleBlockAllDashRole = async () => {
+    if (dashboardRole === 'ADMINISTRADOR') return
+    setDashSavingKey('all_role')
+    const allInactive: Record<string, boolean> = {}
+    DASHBOARD_CARDS.forEach((c) => {
+      allInactive[c.key] = false
+    })
+
+    setDashRolePerms((prev) => ({
+      ...prev,
+      [dashboardRole]: allInactive,
+    }))
+
+    try {
+      await saveBulkRoleDashboardPermissions(dashboardRole, allInactive)
+      toast({
+        title: 'TODOS OS CARTÕES DESLIGADOS',
+        description: `TODOS OS CARTÕES FORAM DESLIGADOS PARA O CARGO ${dashboardRole}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao desligar todos os cartões:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Colaborador atualmente selecionado
+  const selectedCollab = useMemo(() => {
+    return collaborators.find((c) => c.id === selectedCollabId)
+  }, [collaborators, selectedCollabId])
+
+  // Lista de colaboradores filtrada pela busca
+  const filteredCollaborators = useMemo(() => {
+    const q = collabSearchQuery.trim().toUpperCase()
+    if (!q) return collaborators
+    return collaborators.filter((c) => {
+      const name = (c.name || '').toUpperCase()
+      const role = (c.role || '').toUpperCase()
+      const email = (c.email || '').toUpperCase()
+      return name.includes(q) || role.includes(q) || email.includes(q)
+    })
+  }, [collaborators, collabSearchQuery])
+
+  // Toggle do cartão no modo POR COLABORADOR
+  const handleToggleDashUserCard = async (cardKey: string, nextValue: boolean) => {
+    if (!selectedCollab) return
+
+    // Se o colaborador for administrador
+    const isTargetAdmin =
+      (selectedCollab.role || '').toUpperCase().includes('ADMIN') ||
+      (selectedCollab.role || '').toUpperCase().includes('DIRETOR')
+    if (isTargetAdmin) {
+      toast({
+        title: 'ACESSO TOTAL IMUTÁVEL',
+        description: 'O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES.',
+      })
+      return
+    }
+
+    setDashSavingKey(cardKey)
+    const prevPerms = { ...userCustomPerms }
+    const updated = { ...prevPerms, [cardKey]: nextValue }
+
+    setUserCustomPerms(updated)
+    setUserHasCustomConfig(true)
+
+    // Atualiza o Set de customizados localmente
+    setCustomizedCollabs((prev) => {
+      const nextSet = new Set(prev.collaboratorIds)
+      nextSet.add(selectedCollab.id)
+      return { ...prev, collaboratorIds: nextSet }
+    })
+
+    try {
+      await saveUserDashboardPermission(
+        selectedCollab.user_account || '',
+        selectedCollab.id,
+        selectedCollab.name,
+        cardKey,
+        nextValue,
+      )
+      toast({
+        title: 'CONFIGURAÇÃO INDIVIDUAL ATUALIZADA',
+        description: `O CARTÃO FOI ${nextValue ? 'LIGADO' : 'DESLIGADO'} PARA ${selectedCollab.name.toUpperCase()}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao salvar permissão individual:', err)
+      setUserCustomPerms(prevPerms)
+      toast({
+        title: 'ERRO AO SALVAR',
+        description: 'NÃO FOI POSSÍVEL ATUALIZAR A PERMISSÃO INDIVIDUAL.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Remover configuração individual e voltar a herdar do cargo
+  const handleRemoveUserCustomConfig = async () => {
+    if (!selectedCollab) return
+    setDashSavingKey('remove_custom')
+
+    try {
+      await removeUserCustomDashboardConfig(selectedCollab.user_account, selectedCollab.id)
+
+      // Remove do Set de customizados
+      setCustomizedCollabs((prev) => {
+        const nextSet = new Set(prev.collaboratorIds)
+        nextSet.delete(selectedCollab.id)
+        return { ...prev, collaboratorIds: nextSet }
+      })
+
+      setUserHasCustomConfig(false)
+
+      // Recarrega permissões herdadas do cargo
+      const collabRole = (selectedCollab.role || 'ADMINISTRATIVO').toUpperCase()
+      let resolvedRole: string = 'ADMINISTRATIVO'
+      if (collabRole.includes('PRODU')) resolvedRole = 'PRODUÇÃO'
+      else if (collabRole.includes('FINANC')) resolvedRole = 'FINANCEIRO'
+      else if (collabRole.includes('COMERC') || collabRole.includes('VEND'))
+        resolvedRole = 'COMERCIAL'
+      else if (collabRole.includes('ADMIN')) resolvedRole = 'ADMINISTRADOR'
+
+      const inherited = dashRolePerms[resolvedRole] || getDefaultRoleDashboardPermissions()
+      setUserCustomPerms({ ...inherited })
+
+      toast({
+        title: 'CONFIGURAÇÃO INDIVIDUAL REMOVIDA',
+        description: `${selectedCollab.name.toUpperCase()} VOLTOU A HERDAR AS CONFIGURAÇÕES DO CARGO (${resolvedRole}).`,
+      })
+    } catch (err) {
+      console.error('Erro ao remover customização do colaborador:', err)
+      toast({
+        title: 'ERRO AO REMOVER',
+        description: 'NÃO FOI POSSÍVEL REMOVER A CONFIGURAÇÃO INDIVIDUAL.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Libera todos os cartões para o colaborador selecionado
+  const handleAllowAllDashUser = async () => {
+    if (!selectedCollab) return
+    setDashSavingKey('all_user')
+    const allActive: Record<string, boolean> = {}
+    DASHBOARD_CARDS.forEach((c) => {
+      allActive[c.key] = true
+    })
+
+    setUserCustomPerms(allActive)
+    setUserHasCustomConfig(true)
+    setCustomizedCollabs((prev) => {
+      const nextSet = new Set(prev.collaboratorIds)
+      nextSet.add(selectedCollab.id)
+      return { ...prev, collaboratorIds: nextSet }
+    })
+
+    try {
+      await saveBulkUserDashboardPermissions(
+        selectedCollab.user_account || '',
+        selectedCollab.id,
+        selectedCollab.name,
+        allActive,
+      )
+      toast({
+        title: 'TODOS OS CARTÕES LIGADOS',
+        description: `TODOS OS CARTÕES FORAM LIGADOS PARA ${selectedCollab.name.toUpperCase()}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao ligar todos:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Desliga todos os cartões para o colaborador selecionado
+  const handleBlockAllDashUser = async () => {
+    if (!selectedCollab) return
+    setDashSavingKey('all_user')
+    const allInactive: Record<string, boolean> = {}
+    DASHBOARD_CARDS.forEach((c) => {
+      allInactive[c.key] = false
+    })
+
+    setUserCustomPerms(allInactive)
+    setUserHasCustomConfig(true)
+    setCustomizedCollabs((prev) => {
+      const nextSet = new Set(prev.collaboratorIds)
+      nextSet.add(selectedCollab.id)
+      return { ...prev, collaboratorIds: nextSet }
+    })
+
+    try {
+      await saveBulkUserDashboardPermissions(
+        selectedCollab.user_account || '',
+        selectedCollab.id,
+        selectedCollab.name,
+        allInactive,
+      )
+      toast({
+        title: 'TODOS OS CARTÕES DESLIGADOS',
+        description: `TODOS OS CARTÕES FORAM DESLIGADOS PARA ${selectedCollab.name.toUpperCase()}.`,
+      })
+    } catch (err) {
+      console.error('Erro ao desligar todos:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
   // Se não for administrador, exibe bloqueio imediato com aviso em caixa alta
   if (!isAdmin) {
     return (
@@ -344,12 +774,12 @@ export function Permissoes() {
               <ShieldCheck className="h-6 w-6" />
             </span>
             <h1 className="text-2xl font-serif italic font-bold text-[#1B2A38] uppercase">
-              MATRIZ DE PERMISSÕES POR CARGO
+              CENTRAL DE PERMISSÕES & ACESSO
             </h1>
           </div>
           <p className="text-xs text-[#5A6D80] uppercase">
-            CONTROLE EXCLUSIVO DO ADMINISTRADOR: DEFINA O QUE CADA CARGO PODE VER OU NÃO PODE VER NO
-            SISTEMA.
+            CONTROLE EXCLUSIVO DO ADMINISTRADOR: DEFINA O ACESSO AOS MÓDULOS E A VISIBILIDADE DE
+            CARTÕES DO PAINEL GERAL.
           </p>
         </div>
 
@@ -363,377 +793,941 @@ export function Permissoes() {
         </div>
       </div>
 
-      {/* Alerta de diretriz de segurança */}
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-amber-900">
-        <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-        <div className="space-y-1 text-xs uppercase">
-          <p className="font-bold">DIRETRIZ ATIVA DO SISTEMA MRT BUSMAR:</p>
-          <p className="text-[11px] text-amber-800 leading-relaxed">
-            • USUÁRIOS DO CARGO PRODUÇÃO (MATRIZ OU FILIAL) NÃO POSSUEM ACESSO AO PAINEL GERAL NEM
-            AO MÓDULO UNIDADES.
-            <br />• AS ALTERAÇÕES REALIZADAS PELO ADMINISTRADOR NESTA TELA TÊM EFEITO IMEDIATO NAS
-            ROTAS E NO MENU LATERAL DOS COLABORADORES.
-            <br />• O CARGO ADMINISTRADOR MANTÉM ACESSO TOTAL A TUDO E NUNCA PODE SER BLOQUEADO.
-          </p>
-        </div>
+      {/* Seletor de Seções Principais: MÓDULOS DO SISTEMA ou PAINEL GERAL */}
+      <div className="flex items-center gap-2 bg-[#E5EFF6] p-1.5 rounded-2xl border border-[#2070A0]/30 w-full sm:w-auto self-start">
+        <button
+          type="button"
+          onClick={() => setMainTab('modulos')}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase transition-all ${
+            mainTab === 'modulos'
+              ? 'bg-[#2070A0] text-white shadow-md'
+              : 'text-[#1B5E86] hover:bg-white/60'
+          }`}
+        >
+          <Sliders className="h-4 w-4" />
+          <span>MÓDULOS DO SISTEMA</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMainTab('painel_geral')}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase transition-all ${
+            mainTab === 'painel_geral'
+              ? 'bg-[#2070A0] text-white shadow-md'
+              : 'text-[#1B5E86] hover:bg-white/60'
+          }`}
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          <span>PAINEL GERAL (CARTÕES & INDICADORES)</span>
+          <Badge className="bg-amber-400 text-amber-950 font-bold text-[9px] px-1.5 py-0">
+            NOVO
+          </Badge>
+        </button>
       </div>
 
-      {/* Seleção de Cargo */}
-      <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden">
-        <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-[#2070A0]" />
-                <span>SELECIONE O CARGO PARA GERENCIAR</span>
-              </CardTitle>
-              <CardDescription className="text-[11px] text-[#5A6D80] uppercase">
-                A MATRIZ ABAIXO CONFIGURA OS ACESSOS DO CARGO SELECIONADO.
-              </CardDescription>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleResetToDefault}
-                disabled={Boolean(savingKey) || loading}
-                className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#D6E3EE] text-[#1B2A38] hover:bg-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                <span>RESTAURAR PADRÃO DO CARGO</span>
-              </Button>
+      {/* ============================================================== */}
+      {/* ABA 1: MATRIZ DE MÓDULOS POR CARGO (EXISTENTE)                  */}
+      {/* ============================================================== */}
+      {mainTab === 'modulos' && (
+        <div className="space-y-6 animate-fade-in">
+          {/* Alerta de diretriz de segurança */}
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 text-amber-900">
+            <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+            <div className="space-y-1 text-xs uppercase">
+              <p className="font-bold">DIRETRIZ ATIVA DO SISTEMA MRT BUSMAR:</p>
+              <p className="text-[11px] text-amber-800 leading-relaxed">
+                • USUÁRIOS DO CARGO PRODUÇÃO (MATRIZ OU FILIAL) NÃO POSSUEM ACESSO AO PAINEL GERAL
+                NEM AO MÓDULO UNIDADES.
+                <br />• AS ALTERAÇÕES REALIZADAS PELO ADMINISTRADOR NESTA TELA TÊM EFEITO IMEDIATO
+                NAS ROTAS E NO MENU LATERAL DOS COLABORADORES.
+                <br />• O CARGO ADMINISTRADOR MANTÉM ACESSO TOTAL A TUDO E NUNCA PODE SER BLOQUEADO.
+              </p>
             </div>
           </div>
-        </CardHeader>
 
-        <CardContent className="p-4 sm:p-6 space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {CANONICAL_ROLES.map((role) => {
-              const isSelected = selectedRole === role
-              const roleAllowedCount = SYSTEM_MODULES.filter(
-                (m) => (permissionsMap[role] || {})[m.key]?.can_view === true,
-              ).length
+          {/* Seleção de Cargo */}
+          <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden">
+            <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+                    <Briefcase className="h-4 w-4 text-[#2070A0]" />
+                    <span>SELECIONE O CARGO PARA GERENCIAR</span>
+                  </CardTitle>
+                  <CardDescription className="text-[11px] text-[#5A6D80] uppercase">
+                    A MATRIZ ABAIXO CONFIGURA OS ACESSOS DO CARGO SELECIONADO.
+                  </CardDescription>
+                </div>
 
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => setSelectedRole(role)}
-                  className={`p-4 rounded-2xl border text-left transition-all ${
-                    isSelected
-                      ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md ring-2 ring-[#2070A0]/20'
-                      : 'bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] hover:border-[#2070A0] hover:bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase">{role}</span>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                        isSelected
-                          ? 'bg-white/20 text-white border-white/30'
-                          : 'bg-[#E2E8F0] text-[#475569] border-[#CBD5E1]'
-                      }`}
-                    >
-                      {roleAllowedCount}/{SYSTEM_MODULES.length}
-                    </Badge>
-                  </div>
-                  <p
-                    className={`text-[11px] uppercase ${
-                      isSelected ? 'text-white/80' : 'text-[#5A6D80]'
-                    }`}
-                  >
-                    {role === 'PRODUÇÃO' && 'OPERACIONAL MATRIZ E FILIAL'}
-                    {role === 'FINANCEIRO' && 'CAIXA, CONTAS E CRÉDITO'}
-                    {role === 'ADMINISTRATIVO' && 'GESTÃO E CADASTROS'}
-                    {role === 'COMERCIAL' && 'VENDAS, PROPOSTAS E CRM'}
-                  </p>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Filtros e Controles Rápidos */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-t border-[#E2E8F0]">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-64">
-                <Search className="h-4 w-4 absolute left-3 top-2.5 text-[#6E7A68]" />
-                <Input
-                  value={filterQuery}
-                  onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder="FILTRAR MÓDULO POR NOME..."
-                  className="pl-9 h-9 rounded-xl text-xs uppercase"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1">
-                {['TODOS', 'PRINCIPAL', 'CRM', 'PRODUÇÃO', 'FINANCEIRO', 'SISTEMA'].map((cat) => (
+                <div className="flex items-center gap-2">
                   <Button
-                    key={cat}
-                    type="button"
-                    variant={categoryFilter === cat ? 'default' : 'outline'}
+                    variant="outline"
                     size="sm"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`h-8 rounded-xl text-[10px] font-bold uppercase ${
-                      categoryFilter === cat
-                        ? 'bg-[#2070A0] text-white hover:bg-[#1B5E86]'
-                        : 'border-[#D6E3EE] text-[#1B2A38]'
-                    }`}
+                    onClick={handleResetToDefault}
+                    disabled={Boolean(savingKey) || loading}
+                    className="h-8 rounded-xl text-[11px] uppercase font-bold border-[#D6E3EE] text-[#1B2A38] hover:bg-white"
                   >
-                    {cat}
+                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                    <span>RESTAURAR PADRÃO DO CARGO</span>
                   </Button>
-                ))}
+                </div>
               </div>
-            </div>
+            </CardHeader>
 
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleAllowAllVisible}
-                disabled={Boolean(savingKey) || loading}
-                className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                <span>LIBERAR TODOS VISÍVEIS</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleRevokeAllVisible}
-                disabled={Boolean(savingKey) || loading}
-                className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
-              >
-                <XCircle className="h-3.5 w-3.5 mr-1" />
-                <span>BLOQUEAR TODOS VISÍVEIS</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Tabela de Permissões */}
-          <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
-            <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
-              <span className="text-xs font-bold text-[#22301E] uppercase">
-                MÓDULOS E RECURSOS DO SISTEMA ({filteredModules.length})
-              </span>
-              <div className="flex items-center gap-3 text-xs uppercase font-mono">
-                <span className="text-emerald-700 font-bold">LIBERADOS: {allowedCount}</span>
-                <span className="text-red-600 font-bold">BLOQUEADOS: {blockedCount}</span>
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-[#2D5A27]" />
-                <span>CARREGANDO MATRIZ DE PERMISSÕES...</span>
-              </div>
-            ) : filteredModules.length === 0 ? (
-              <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
-                NENHUM MÓDULO ENCONTRADO PARA O FILTRO SELECIONADO.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#E2E8F0]">
-                {filteredModules.map((item) => {
-                  const rules = currentRoleMap[item.key] || {
-                    can_view: false,
-                    can_add: false,
-                    can_delete: false,
-                    can_edit: false,
-                    can_save: false,
-                    can_print: false,
-                    only_user: false,
-                  }
-                  const isVisible = rules.can_view === true
-                  const isBusyView = savingKey === `${item.key}-can_view` || savingKey === 'all'
-                  const isBusyAdd = savingKey === `${item.key}-can_add` || savingKey === 'all'
-                  const isBusyDelete = savingKey === `${item.key}-can_delete` || savingKey === 'all'
-                  const isBusyEdit = savingKey === `${item.key}-can_edit` || savingKey === 'all'
-                  const isBusySave = savingKey === `${item.key}-can_save` || savingKey === 'all'
-                  const isBusyPrint = savingKey === `${item.key}-can_print` || savingKey === 'all'
-                  const isBusyOnlyUser =
-                    savingKey === `${item.key}-only_user` || savingKey === 'all'
+            <CardContent className="p-4 sm:p-6 space-y-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {CANONICAL_ROLES.map((role) => {
+                  const isSelected = selectedRole === role
+                  const roleAllowedCount = SYSTEM_MODULES.filter(
+                    (m) => (permissionsMap[role] || {})[m.key]?.can_view === true,
+                  ).length
 
                   return (
-                    <div
-                      key={item.key}
-                      className={`p-4 flex flex-col gap-3 transition-colors ${
-                        isVisible
-                          ? 'bg-white hover:bg-[#FAFBF9]'
-                          : 'bg-red-50/20 hover:bg-red-50/30'
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setSelectedRole(role)}
+                      className={`p-4 rounded-2xl border text-left transition-all ${
+                        isSelected
+                          ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md ring-2 ring-[#2070A0]/20'
+                          : 'bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] hover:border-[#2070A0] hover:bg-white'
                       }`}
                     >
-                      {/* Linha Principal: Identificação do Módulo + Toggle VISUALIZAR / NÃO PODE VER */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
-                            >
-                              {item.category}
-                            </Badge>
-                            <span className="text-xs font-bold text-[#1B2A38] uppercase">
-                              {item.name}
-                            </span>
-                            <span className="text-[10px] font-mono text-[#6E7A68]">
-                              ({item.path})
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#6E7A68] uppercase">{item.description}</p>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                          <div
-                            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
-                              isVisible
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                : 'bg-red-50 text-red-800 border-red-300'
-                            }`}
-                          >
-                            {isVisible ? (
-                              <>
-                                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                                <span>VISUALIZAR</span>
-                              </>
-                            ) : (
-                              <>
-                                <XCircle className="h-4 w-4 text-red-600" />
-                                <span>NÃO PODE VER</span>
-                              </>
-                            )}
-                          </div>
-
-                          <Switch
-                            checked={isVisible}
-                            disabled={isBusyView}
-                            onCheckedChange={(checked) =>
-                              handleUpdateRule(item, 'can_view', checked)
-                            }
-                            className="data-[state=checked]:bg-[#2070A0]"
-                          />
-                        </div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold uppercase">{role}</span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                            isSelected
+                              ? 'bg-white/20 text-white border-white/30'
+                              : 'bg-[#E2E8F0] text-[#475569] border-[#CBD5E1]'
+                          }`}
+                        >
+                          {roleAllowedCount}/{SYSTEM_MODULES.length}
+                        </Badge>
                       </div>
-
-                      {/* Grade de Subpermissões Detalhadas: ADICIONAR, REMOVER, EDITAR, SALVAR e VISUALIZAR APENAS DO USUÁRIO */}
-                      <div className="pt-2 border-t border-[#F0F4F8] flex flex-wrap items-center gap-2.5">
-                        <span className="text-[10px] font-extrabold uppercase text-[#2070A0] tracking-wider pr-1">
-                          AÇÕES ESPECÍFICAS:
-                        </span>
-
-                        {/* ADICIONAR */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
-                            rules.can_add
-                              ? 'bg-sky-50 text-sky-900 border-sky-200'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
-                          }`}
-                        >
-                          <span>ADICIONAR</span>
-                          <Switch
-                            checked={rules.can_add}
-                            disabled={isBusyAdd || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'can_add', c)}
-                            className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
-                          />
-                        </div>
-
-                        {/* REMOVER */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
-                            rules.can_delete
-                              ? 'bg-rose-50 text-rose-900 border-rose-200'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
-                          }`}
-                        >
-                          <span>REMOVER</span>
-                          <Switch
-                            checked={rules.can_delete}
-                            disabled={isBusyDelete || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'can_delete', c)}
-                            className="data-[state=checked]:bg-[#C76A5A] scale-75 origin-right"
-                          />
-                        </div>
-
-                        {/* EDITAR */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
-                            rules.can_edit
-                              ? 'bg-amber-50 text-amber-900 border-amber-200'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
-                          }`}
-                        >
-                          <span>EDITAR</span>
-                          <Switch
-                            checked={rules.can_edit}
-                            disabled={isBusyEdit || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'can_edit', c)}
-                            className="data-[state=checked]:bg-amber-600 scale-75 origin-right"
-                          />
-                        </div>
-
-                        {/* SALVAR */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
-                            rules.can_save
-                              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
-                          }`}
-                        >
-                          <span>SALVAR</span>
-                          <Switch
-                            checked={rules.can_save}
-                            disabled={isBusySave || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'can_save', c)}
-                            className="data-[state=checked]:bg-emerald-600 scale-75 origin-right"
-                          />
-                        </div>
-
-                        {/* IMPRIMIR */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
-                            rules.can_print
-                              ? 'bg-blue-50 text-[#2070A0] border-blue-200'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
-                          }`}
-                        >
-                          <span>IMPRIMIR</span>
-                          <Switch
-                            checked={rules.can_print}
-                            disabled={isBusyPrint || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'can_print', c)}
-                            className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
-                          />
-                        </div>
-
-                        {/* VISUALIZAR APENAS DO USUÁRIO */}
-                        <div
-                          className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ml-auto ${
-                            rules.only_user
-                              ? 'bg-purple-100 text-purple-950 border-purple-300 shadow-xs'
-                              : 'bg-gray-50 text-gray-500 border-gray-200 opacity-70'
-                          }`}
-                        >
-                          <span>VISUALIZAR APENAS DO USUÁRIO</span>
-                          <Switch
-                            checked={rules.only_user}
-                            disabled={isBusyOnlyUser || !isVisible}
-                            onCheckedChange={(c) => handleUpdateRule(item, 'only_user', c)}
-                            className="data-[state=checked]:bg-purple-700 scale-75 origin-right"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                      <p
+                        className={`text-[11px] uppercase ${
+                          isSelected ? 'text-white/80' : 'text-[#5A6D80]'
+                        }`}
+                      >
+                        {role === 'PRODUÇÃO' && 'OPERACIONAL MATRIZ E FILIAL'}
+                        {role === 'FINANCEIRO' && 'CAIXA, CONTAS E CRÉDITO'}
+                        {role === 'ADMINISTRATIVO' && 'GESTÃO E CADASTROS'}
+                        {role === 'COMERCIAL' && 'VENDAS, PROPOSTAS E CRM'}
+                      </p>
+                    </button>
                   )
                 })}
               </div>
-            )}
+
+              {/* Filtros e Controles Rápidos */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-t border-[#E2E8F0]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-[#6E7A68]" />
+                    <Input
+                      value={filterQuery}
+                      onChange={(e) => setFilterQuery(e.target.value)}
+                      placeholder="FILTRAR MÓDULO POR NOME..."
+                      className="pl-9 h-9 rounded-xl text-xs uppercase"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    {['TODOS', 'PRINCIPAL', 'CRM', 'PRODUÇÃO', 'FINANCEIRO', 'SISTEMA'].map(
+                      (cat) => (
+                        <Button
+                          key={cat}
+                          type="button"
+                          variant={categoryFilter === cat ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => setCategoryFilter(cat)}
+                          className={`h-8 rounded-xl text-[10px] font-bold uppercase ${
+                            categoryFilter === cat
+                              ? 'bg-[#2070A0] text-white hover:bg-[#1B5E86]'
+                              : 'border-[#D6E3EE] text-[#1B2A38]'
+                          }`}
+                        >
+                          {cat}
+                        </Button>
+                      ),
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAllowAllVisible}
+                    disabled={Boolean(savingKey) || loading}
+                    className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                    <span>LIBERAR TODOS VISÍVEIS</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRevokeAllVisible}
+                    disabled={Boolean(savingKey) || loading}
+                    className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+                  >
+                    <XCircle className="h-3.5 w-3.5 mr-1" />
+                    <span>BLOQUEAR TODOS VISÍVEIS</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Tabela de Permissões */}
+              <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+                <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#22301E] uppercase">
+                    MÓDULOS E RECURSOS DO SISTEMA ({filteredModules.length})
+                  </span>
+                  <div className="flex items-center gap-3 text-xs uppercase font-mono">
+                    <span className="text-emerald-700 font-bold">LIBERADOS: {allowedCount}</span>
+                    <span className="text-red-600 font-bold">BLOQUEADOS: {blockedCount}</span>
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#2D5A27]" />
+                    <span>CARREGANDO MATRIZ DE PERMISSÕES...</span>
+                  </div>
+                ) : filteredModules.length === 0 ? (
+                  <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase">
+                    NENHUM MÓDULO ENCONTRADO PARA O FILTRO SELECIONADO.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {filteredModules.map((item) => {
+                      const rules = currentRoleMap[item.key] || {
+                        can_view: false,
+                        can_add: false,
+                        can_delete: false,
+                        can_edit: false,
+                        can_save: false,
+                        can_print: false,
+                        only_user: false,
+                      }
+                      const isVisible = rules.can_view === true
+                      const isBusyView = savingKey === `${item.key}-can_view` || savingKey === 'all'
+                      const isBusyAdd = savingKey === `${item.key}-can_add` || savingKey === 'all'
+                      const isBusyDelete =
+                        savingKey === `${item.key}-can_delete` || savingKey === 'all'
+                      const isBusyEdit = savingKey === `${item.key}-can_edit` || savingKey === 'all'
+                      const isBusySave = savingKey === `${item.key}-can_save` || savingKey === 'all'
+                      const isBusyPrint =
+                        savingKey === `${item.key}-can_print` || savingKey === 'all'
+                      const isBusyOnlyUser =
+                        savingKey === `${item.key}-only_user` || savingKey === 'all'
+
+                      return (
+                        <div
+                          key={item.key}
+                          className={`p-4 flex flex-col gap-3 transition-colors ${
+                            isVisible
+                              ? 'bg-white hover:bg-[#FAFBF9]'
+                              : 'bg-red-50/20 hover:bg-red-50/30'
+                          }`}
+                        >
+                          {/* Linha Principal: Identificação do Módulo + Toggle VISUALIZAR / NÃO PODE VER */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
+                                >
+                                  {item.category}
+                                </Badge>
+                                <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                                  {item.name}
+                                </span>
+                                <span className="text-[10px] font-mono text-[#6E7A68]">
+                                  ({item.path})
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#6E7A68] uppercase">
+                                {item.description}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                              <div
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                                  isVisible
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    : 'bg-red-50 text-red-800 border-red-300'
+                                }`}
+                              >
+                                {isVisible ? (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                    <span>VISUALIZAR</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <XCircle className="h-4 w-4 text-red-600" />
+                                    <span>NÃO PODE VER</span>
+                                  </>
+                                )}
+                              </div>
+
+                              <Switch
+                                checked={isVisible}
+                                disabled={isBusyView}
+                                onCheckedChange={(checked) =>
+                                  handleUpdateRule(item, 'can_view', checked)
+                                }
+                                className="data-[state=checked]:bg-[#2070A0]"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Grade de Subpermissões Detalhadas */}
+                          <div className="pt-2 border-t border-[#F0F4F8] flex flex-wrap items-center gap-2.5">
+                            <span className="text-[10px] font-extrabold uppercase text-[#2070A0] tracking-wider pr-1">
+                              AÇÕES ESPECÍFICAS:
+                            </span>
+
+                            {/* ADICIONAR */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                                rules.can_add
+                                  ? 'bg-sky-50 text-sky-900 border-sky-200'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>ADICIONAR</span>
+                              <Switch
+                                checked={rules.can_add}
+                                disabled={isBusyAdd || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_add', c)}
+                                className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* REMOVER */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                                rules.can_delete
+                                  ? 'bg-rose-50 text-rose-900 border-rose-200'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>REMOVER</span>
+                              <Switch
+                                checked={rules.can_delete}
+                                disabled={isBusyDelete || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_delete', c)}
+                                className="data-[state=checked]:bg-[#C76A5A] scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* EDITAR */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                                rules.can_edit
+                                  ? 'bg-amber-50 text-amber-900 border-amber-200'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>EDITAR</span>
+                              <Switch
+                                checked={rules.can_edit}
+                                disabled={isBusyEdit || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_edit', c)}
+                                className="data-[state=checked]:bg-amber-600 scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* SALVAR */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                                rules.can_save
+                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>SALVAR</span>
+                              <Switch
+                                checked={rules.can_save}
+                                disabled={isBusySave || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_save', c)}
+                                className="data-[state=checked]:bg-emerald-600 scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* IMPRIMIR */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-semibold transition-all ${
+                                rules.can_print
+                                  ? 'bg-blue-50 text-[#2070A0] border-blue-200'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>IMPRIMIR</span>
+                              <Switch
+                                checked={rules.can_print}
+                                disabled={isBusyPrint || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_print', c)}
+                                className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* VISUALIZAR APENAS DO USUÁRIO */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ml-auto ${
+                                rules.only_user
+                                  ? 'bg-purple-100 text-purple-950 border-purple-300 shadow-xs'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-70'
+                              }`}
+                            >
+                              <span>VISUALIZAR APENAS DO USUÁRIO</span>
+                              <Switch
+                                checked={rules.only_user}
+                                disabled={isBusyOnlyUser || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'only_user', c)}
+                                className="data-[state=checked]:bg-purple-700 scale-75 origin-right"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* ABA 2: PAINEL GERAL (POR DEPARTAMENTO OU POR COLABORADOR)       */}
+      {/* ============================================================== */}
+      {mainTab === 'painel_geral' && (
+        <div className="space-y-6 animate-fade-in">
+          {/* Alerta de funcionamento do Painel Geral */}
+          <div className="bg-[#E5EFF6] border border-[#2070A0]/30 rounded-2xl p-4 flex items-start gap-3 text-[#1B5E86]">
+            <Info className="h-5 w-5 text-[#2070A0] mt-0.5 shrink-0" />
+            <div className="space-y-1 text-xs uppercase">
+              <p className="font-bold text-[#1B2A38]">
+                CONTROLE DE VISIBILIDADE DO PAINEL GERAL (/PAINEL):
+              </p>
+              <p className="text-[11px] text-[#2070A0] leading-relaxed">
+                • DEFINA QUAIS CARTÕES E INDICADORES APARECEM PARA CADA DEPARTAMENTO (CARGO) OU PARA
+                UM COLABORADOR ESPECÍFICO.
+                <br />• A CONFIGURAÇÃO POR COLABORADOR TEM PRIORIDADE MÁXIMA E SOBREPÕE A DO CARGO.
+                <br />• CASO O COLABORADOR NÃO TENHA CONFIGURAÇÃO INDIVIDUAL, ELE HERDA AS REGRAS DO
+                CARGO DELE.
+                <br />• CARGOS SEM PERMISSÃO DE VISUALIZAR O MÓDULO PAINEL (EX.: PRODUÇÃO) CONTINUAM
+                BLOQUEADOS NA ENTRADA DO PAINEL.
+                <br />• O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES DE FORMA TOTAL E
+                IRRESTRITA.
+              </p>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+
+          {/* Seletor de Modo: POR DEPARTAMENTO (CARGO) ou POR COLABORADOR */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-3xl border border-[#D6E3EE] shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                MODO DE CONFIGURAÇÃO DO PAINEL:
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#F2F7FA] p-1.5 rounded-2xl border border-[#D6E3EE]">
+              <button
+                type="button"
+                onClick={() => setDashboardMode('cargo')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all ${
+                  dashboardMode === 'cargo'
+                    ? 'bg-[#2070A0] text-white shadow-sm'
+                    : 'text-[#5A6D80] hover:text-[#1B2A38]'
+                }`}
+              >
+                <Briefcase className="h-4 w-4" />
+                <span>POR DEPARTAMENTO (CARGO)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDashboardMode('colaborador')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all ${
+                  dashboardMode === 'colaborador'
+                    ? 'bg-[#2070A0] text-white shadow-sm'
+                    : 'text-[#5A6D80] hover:text-[#1B2A38]'
+                }`}
+              >
+                <User className="h-4 w-4" />
+                <span>POR COLABORADOR (SOBREPOSIÇÃO)</span>
+                {customizedCollabs.collaboratorIds.size > 0 && (
+                  <Badge className="bg-[#2070A0] text-white text-[9px] px-1.5 py-0">
+                    {customizedCollabs.collaboratorIds.size}
+                  </Badge>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* MODO A: POR DEPARTAMENTO (CARGO) */}
+          {dashboardMode === 'cargo' && (
+            <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden">
+              <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+                      <Briefcase className="h-4 w-4 text-[#2070A0]" />
+                      <span>CONFIGURAÇÃO DE CARTÕES POR DEPARTAMENTO / CARGO</span>
+                    </CardTitle>
+                    <CardDescription className="text-[11px] text-[#5A6D80] uppercase">
+                      LIGUE OU DESLIGUE OS CARTÕES QUE OS COLABORADORES DESTE CARGO VISUALIZAM NO
+                      PAINEL.
+                    </CardDescription>
+                  </div>
+
+                  {dashboardRole !== 'ADMINISTRADOR' && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAllowAllDashRole}
+                        disabled={Boolean(dashSavingKey) || dashLoading}
+                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                        <span>LIGAR TODOS</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleBlockAllDashRole}
+                        disabled={Boolean(dashSavingKey) || dashLoading}
+                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                        <span>DESLIGAR TODOS</span>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-4 sm:p-6 space-y-6">
+                {/* Seletor dos 5 cargos */}
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {[...CANONICAL_ROLES, 'ADMINISTRADOR'].map((role) => {
+                    const isSelected = dashboardRole === role
+                    const rolePerms =
+                      role === 'ADMINISTRADOR'
+                        ? getDefaultRoleDashboardPermissions()
+                        : dashRolePerms[role] || getDefaultRoleDashboardPermissions()
+                    const activeCount = DASHBOARD_CARDS.filter(
+                      (c) => rolePerms[c.key] === true,
+                    ).length
+
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => setDashboardRole(role)}
+                        className={`p-4 rounded-2xl border text-left transition-all ${
+                          isSelected
+                            ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md ring-2 ring-[#2070A0]/20'
+                            : 'bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] hover:border-[#2070A0] hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs font-bold uppercase truncate">{role}</span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
+                              isSelected
+                                ? 'bg-white/20 text-white border-white/30'
+                                : 'bg-[#E2E8F0] text-[#475569] border-[#CBD5E1]'
+                            }`}
+                          >
+                            {activeCount}/{DASHBOARD_CARDS.length}
+                          </Badge>
+                        </div>
+                        <p
+                          className={`text-[10px] uppercase ${
+                            isSelected ? 'text-white/80' : 'text-[#5A6D80]'
+                          }`}
+                        >
+                          {role === 'PRODUÇÃO' && 'OPERACIONAL'}
+                          {role === 'FINANCEIRO' && 'CAIXA E CRÉDITO'}
+                          {role === 'ADMINISTRATIVO' && 'GESTÃO GERAL'}
+                          {role === 'COMERCIAL' && 'VENDAS E CRM'}
+                          {role === 'ADMINISTRADOR' && 'ACESSO TOTAL'}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {dashboardRole === 'PRODUÇÃO' && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 uppercase">
+                    <strong>OBSERVAÇÃO IMPORTANTE:</strong> O CARGO PRODUÇÃO NÃO POSSUI ACESSO À
+                    ROTA DO PAINEL GERAL (/PAINEL) PELA REGRA MATRIZ. AS PERMISSÕES DESTA ABA
+                    ENTRARÃO EM VIGOR CASO O ACESSO AO MÓDULO PAINEL SEJA LIBERADO PARA A PRODUÇÃO
+                    NA MATRIZ DE MÓDULOS.
+                  </div>
+                )}
+
+                {dashboardRole === 'ADMINISTRADOR' && (
+                  <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900 uppercase">
+                    <strong>ACESSO IMUTÁVEL:</strong> O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS
+                    CARTÕES E INDICADORES DO PAINEL GERAL (TODOS OS TOGGLES LIGADOS
+                    PERMANENTEMENTE).
+                  </div>
+                )}
+
+                {/* Grid de Cartões do Painel Geral */}
+                <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+                  <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#22301E] uppercase">
+                      CARTÕES E INDICADORES DO PAINEL GERAL ({DASHBOARD_CARDS.length})
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#2070A0] uppercase">
+                      CARGO SELECIONADO: {dashboardRole}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {DASHBOARD_CARDS.map((card) => {
+                      const isChecked =
+                        dashboardRole === 'ADMINISTRADOR'
+                          ? true
+                          : currentDashRolePermissions[card.key] === true
+                      const isBusy =
+                        dashSavingKey === card.key || dashSavingKey === 'all_role' || dashLoading
+
+                      return (
+                        <div
+                          key={card.key}
+                          className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                            isChecked
+                              ? 'bg-white hover:bg-[#FAFBF9]'
+                              : 'bg-red-50/20 hover:bg-red-50/30'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
+                              >
+                                {card.category}
+                              </Badge>
+                              <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                                {card.name}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#5A6D80] uppercase">
+                              {card.description}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                            <div
+                              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                                isChecked
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                  : 'bg-red-50 text-red-800 border-red-300'
+                              }`}
+                            >
+                              {isChecked ? (
+                                <>
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                  <span>LIGADO</span>
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle className="h-4 w-4 text-red-600" />
+                                  <span>DESLIGADO</span>
+                                </>
+                              )}
+                            </div>
+
+                            <Switch
+                              checked={isChecked}
+                              disabled={isBusy || dashboardRole === 'ADMINISTRADOR'}
+                              onCheckedChange={(val) => handleToggleDashRoleCard(card.key, val)}
+                              className="data-[state=checked]:bg-[#2070A0]"
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* MODO B: POR COLABORADOR (SOBREPOSIÇÃO INDIVIDUAL) */}
+          {dashboardMode === 'colaborador' && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Coluna 1: Lista de Colaboradores das Credenciais */}
+              <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden lg:col-span-1">
+                <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
+                  <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase flex items-center gap-2">
+                    <Users2 className="h-4 w-4 text-[#2070A0]" />
+                    <span>SELECIONE O COLABORADOR</span>
+                  </CardTitle>
+                  <CardDescription className="text-[11px] text-[#5A6D80] uppercase">
+                    CREDENCIAIS CADASTRADAS NO SISTEMA
+                  </CardDescription>
+                  <div className="mt-2 relative">
+                    <Search className="h-4 w-4 absolute left-3 top-2.5 text-[#6E7A68]" />
+                    <Input
+                      value={collabSearchQuery}
+                      onChange={(e) => setCollabSearchQuery(e.target.value)}
+                      placeholder="BUSCAR COLABORADOR..."
+                      className="pl-9 h-8 rounded-xl text-xs uppercase"
+                    />
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-3 max-h-[600px] overflow-y-auto space-y-2">
+                  {filteredCollaborators.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-[#5A6D80] uppercase">
+                      NENHUM COLABORADOR ENCONTRADO.
+                    </div>
+                  ) : (
+                    filteredCollaborators.map((collab) => {
+                      const isSelected = selectedCollabId === collab.id
+                      const hasCustom = customizedCollabs.collaboratorIds.has(collab.id)
+
+                      return (
+                        <button
+                          key={collab.id}
+                          type="button"
+                          onClick={() => setSelectedCollabId(collab.id)}
+                          className={`w-full p-3 rounded-2xl border text-left transition-all flex flex-col gap-1.5 ${
+                            isSelected
+                              ? 'bg-[#2070A0] text-white border-[#2070A0] shadow-md ring-2 ring-[#2070A0]/20'
+                              : 'bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE] hover:border-[#2070A0] hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold uppercase truncate">
+                              {collab.name}
+                            </span>
+                            {hasCustom && (
+                              <Badge
+                                className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                                  isSelected
+                                    ? 'bg-amber-300 text-amber-950'
+                                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                }`}
+                              >
+                                CONFIGURAÇÃO PRÓPRIA
+                              </Badge>
+                            )}
+                          </div>
+                          <div
+                            className={`flex items-center justify-between text-[11px] uppercase ${
+                              isSelected ? 'text-white/80' : 'text-[#5A6D80]'
+                            }`}
+                          >
+                            <span>{collab.role || 'SEM CARGO'}</span>
+                            <span className="font-mono text-[10px]">
+                              {collab.unidade || 'MATRIZ'}
+                            </span>
+                          </div>
+                        </button>
+                      )
+                    })
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Coluna 2 e 3: Cartões do Colaborador Selecionado */}
+              <Card className="rounded-3xl border-[#D6E3EE] shadow-sm overflow-hidden lg:col-span-2">
+                <CardHeader className="bg-[#F2F7FA] border-b border-[#D6E3EE] py-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-sm font-bold text-[#1B2A38] uppercase">
+                          CARTÕES DE: {selectedCollab?.name.toUpperCase() || 'COLABORADOR'}
+                        </CardTitle>
+                        {userHasCustomConfig ? (
+                          <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase px-2.5 py-0.5">
+                            ★ CONFIGURAÇÃO PRÓPRIA ATIVA
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="bg-blue-50 text-[#1B5E86] border-blue-200 text-[10px] font-bold uppercase px-2.5 py-0.5"
+                          >
+                            HERDANDO DO CARGO (
+                            {(selectedCollab?.role || 'ADMINISTRATIVO').toUpperCase()})
+                          </Badge>
+                        )}
+                      </div>
+                      <CardDescription className="text-[11px] text-[#5A6D80] uppercase mt-0.5">
+                        {userHasCustomConfig
+                          ? 'ESTE COLABORADOR POSSUI SOBREPOSIÇÃO PERSONALIZADA QUE SUBSTITUI A DO CARGO.'
+                          : 'ESTE COLABORADOR ESTÁ SEGUINDO AS CONFIGURAÇÕES DO CARGO DELE.'}
+                      </CardDescription>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {userHasCustomConfig && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleRemoveUserCustomConfig}
+                          disabled={Boolean(dashSavingKey) || dashLoading}
+                          className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" />
+                          <span>REMOVER CONFIGURAÇÃO INDIVIDUAL (VOLTAR AO CARGO)</span>
+                        </Button>
+                      )}
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAllowAllDashUser}
+                        disabled={Boolean(dashSavingKey) || dashLoading}
+                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                        <span>LIGAR TODOS</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleBlockAllDashUser}
+                        disabled={Boolean(dashSavingKey) || dashLoading}
+                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5 mr-1" />
+                        <span>DESLIGAR TODOS</span>
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-4 sm:p-6 space-y-4">
+                  {selectedCollab &&
+                    ((selectedCollab.role || '').toUpperCase().includes('ADMIN') ||
+                      (selectedCollab.role || '').toUpperCase().includes('DIRETOR')) && (
+                      <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900 uppercase">
+                        <strong>PERFIL ADMINISTRADOR:</strong> ESTE COLABORADOR É ADMINISTRADOR E
+                        VISUALIZA TODOS OS CARTÕES DE FORMA TOTAL E IRRESTRITA.
+                      </div>
+                    )}
+
+                  <div className="border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-sm">
+                    <div className="bg-[#FAFBF9] px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#22301E] uppercase">
+                        CARTÕES E INDICADORES DO PAINEL GERAL ({DASHBOARD_CARDS.length})
+                      </span>
+                      <span className="text-xs font-mono font-bold text-[#2070A0] uppercase">
+                        STATUS: {userHasCustomConfig ? 'CONFIGURAÇÃO PRÓPRIA' : 'HERDANDO DO CARGO'}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-[#E2E8F0]">
+                      {DASHBOARD_CARDS.map((card) => {
+                        const isChecked =
+                          (selectedCollab?.role || '').toUpperCase().includes('ADMIN') ||
+                          (selectedCollab?.role || '').toUpperCase().includes('DIRETOR')
+                            ? true
+                            : userCustomPerms[card.key] === true
+                        const isBusy =
+                          dashSavingKey === card.key ||
+                          dashSavingKey === 'all_user' ||
+                          dashSavingKey === 'remove_custom' ||
+                          dashLoading
+
+                        return (
+                          <div
+                            key={card.key}
+                            className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                              isChecked
+                                ? 'bg-white hover:bg-[#FAFBF9]'
+                                : 'bg-red-50/20 hover:bg-red-50/30'
+                            }`}
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] font-mono uppercase bg-[#F2F7FA] text-[#1B2A38] border-[#D6E3EE]"
+                                >
+                                  {card.category}
+                                </Badge>
+                                <span className="text-xs font-bold text-[#1B2A38] uppercase">
+                                  {card.name}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#5A6D80] uppercase">
+                                {card.description}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                              <div
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold uppercase transition-all ${
+                                  isChecked
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    : 'bg-red-50 text-red-800 border-red-300'
+                                }`}
+                              >
+                                {isChecked ? (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                    <span>LIGADO</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <XCircle className="h-4 w-4 text-red-600" />
+                                    <span>DESLIGADO</span>
+                                  </>
+                                )}
+                              </div>
+
+                              <Switch
+                                checked={isChecked}
+                                disabled={
+                                  isBusy ||
+                                  (selectedCollab?.role || '').toUpperCase().includes('ADMIN') ||
+                                  (selectedCollab?.role || '').toUpperCase().includes('DIRETOR')
+                                }
+                                onCheckedChange={(val) => handleToggleDashUserCard(card.key, val)}
+                                className="data-[state=checked]:bg-[#2070A0]"
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
+
 export default Permissoes
