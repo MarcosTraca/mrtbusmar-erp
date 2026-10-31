@@ -167,6 +167,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
       'Permite criar, personalizar modelos, gerar códigos de barra/QR e imprimir etiquetas de produtos e clientes.',
   },
   {
+    key: 'agenda',
+    name: 'Agenda Corporativa',
+    path: '/agenda',
+    description:
+      'Agenda corporativa de compromissos, reuniões online, visitas e videoconferências.',
+  },
+  {
     key: 'webdesk',
     name: 'Webchat MRT',
     path: '/webdesk',
@@ -221,6 +228,7 @@ export const APP_MENUS = [
   { key: 'movimentacoes', name: 'Movimentações de Estoque', path: '/movimentacoes' },
   { key: 'busca', name: 'Busca Global', path: '/busca' },
   { key: 'etiquetas', name: 'Etiquetas (Impressão Térmica)', path: '/etiquetas' },
+  { key: 'agenda', name: 'Agenda Corporativa', path: '/agenda' },
   { key: 'dizeres', name: 'Notas do Sistema', path: '/dizeres' },
   { key: 'webdesk', name: 'Webchat MRT (Chamadas Internas)', path: '/webdesk' },
   { key: 'tipos_producao', name: 'Tipo de Serviço (Sistema)', path: '/tipos-producao' },

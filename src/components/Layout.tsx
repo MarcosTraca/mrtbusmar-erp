@@ -49,6 +49,7 @@ import {
   Timer,
   KeyRound,
   UserCheck2,
+  Calendar,
   CalendarCheck2,
   Target,
   Factory,
@@ -363,6 +364,13 @@ export default function Layout() {
     { key: 'movimentacoes', name: 'Movimentações', path: '/movimentacoes', icon: ArrowLeftRight },
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
+      key: 'agenda',
+      name: 'AGENDA',
+      path: '/agenda',
+      icon: Calendar,
+      visible: isMenuVisible('agenda'),
+    },
+    {
       key: 'webdesk',
       name: 'Webchat MRT',
       path: '/webdesk',
@@ -612,6 +620,7 @@ export default function Layout() {
     if (path.startsWith('/minha-empresa')) return 'Minha Empresa'
     if (path.startsWith('/dizeres')) return 'Notas do Sistema'
     if (path.startsWith('/grupos')) return 'Grupos de Colaboradores'
+    if (path.startsWith('/agenda')) return 'AGENDA CORPORATIVA'
     if (path.startsWith('/webdesk')) return 'Webchat MRT — Central de Chamadas Internas'
     if (path.startsWith('/alteracoes-sistema')) return 'Alterações do Sistema — Demandas'
     if (path.startsWith('/sugestoes-ideias')) return 'Sugestões e Ideias — Painel da Administração'
@@ -1694,7 +1703,7 @@ export default function Layout() {
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.441
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.442
             </p>
           </footer>
         </div>

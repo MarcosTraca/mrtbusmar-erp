@@ -47,6 +47,7 @@ import { MinhaEmpresa } from '@/pages/MinhaEmpresa'
 import { Permissoes } from '@/pages/Permissoes'
 import { Dizeres } from '@/pages/Dizeres'
 import Grupos from '@/pages/Grupos'
+import Agenda from '@/pages/Agenda'
 import Webdesk from '@/pages/Webdesk'
 import AlteracoesSistema from '@/pages/AlteracoesSistema'
 import SugestoesIdeias from '@/pages/SugestoesIdeias'
@@ -486,6 +487,14 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="linhas_whatsapp" moduleName="LINHAS DE WHATSAPP">
                   <LinhasWhatsApp />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/agenda"
+              element={
+                <RoleRouteGuard moduleKey="agenda" moduleName="AGENDA CORPORATIVA">
+                  <Agenda />
                 </RoleRouteGuard>
               }
             />
