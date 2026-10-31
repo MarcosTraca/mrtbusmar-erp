@@ -229,6 +229,7 @@ export default function PropostaForm() {
     canViewPaymentTerms,
     canViewFiles,
     canDeleteFiles,
+    isAdmin,
   } = useModulePermission('propostas')
 
   const [loading, setLoading] = useState(isEditing)
@@ -362,13 +363,16 @@ export default function PropostaForm() {
 
   // Se a proposta estiver cancelada, ela é estritamente somente-leitura
   // Se estiver em modo somente-leitura (botão "Ver" da lista ou proposta cancelada), ou sem permissão de escrita/salvamento
+  // Administrador NUNCA é bloqueado por permissões de cargo
   const isCancelled = status === 'cancelada' || proposalRecord?.status === 'cancelada'
-  const isAllowedToSave = isEditing
-    ? rawCanUpdate && canEdit && canSave
-    : canAdd && canEdit && canSave
+  const isAllowedToSave = isAdmin
+    ? true
+    : isEditing
+      ? rawCanUpdate && canEdit && canSave
+      : canAdd && canEdit && canSave
   const effectiveReadOnly = isReadOnly || isCancelled || !isAllowedToSave
-  const canUpdate = effectiveReadOnly ? false : (rawCanUpdate && canEdit && canSave)
-  const canDelete = effectiveReadOnly ? false : rawCanDelete
+  const canUpdate = effectiveReadOnly ? false : isAdmin || (rawCanUpdate && canEdit && canSave)
+  const canDelete = effectiveReadOnly ? false : isAdmin || rawCanDelete
 
   // 2. Novos campos solicitados pelo Marcos
   const [orderResponsible, setOrderResponsible] = useState(

@@ -141,10 +141,19 @@ export function TransferenciaMateriais() {
   // Perfil da empresa carregado da coleção company_profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
 
+  // Controle de permissão de escrita/edição (bloqueio REAL por cargo)
+  // Administrador NUNCA é bloqueado por permissões de cargo
+  const isReadOnly = !isAdmin && (!perm.canEdit || !perm.canSave)
+  const isAllowedToCreate =
+    isAdmin || (Boolean(perm.canAdd) && Boolean(perm.canEdit) && Boolean(perm.canSave))
+  const isAllowedToEdit =
+    isAdmin || (Boolean(perm.canUpdate) && Boolean(perm.canEdit) && Boolean(perm.canSave))
+  const isAllowedToDelete = isAdmin || Boolean(perm.canDelete)
+
   // Impressão da transferência
   const [printingTransfer, setPrintingTransfer] = useState<MaterialTransferModel | null>(null)
   const canPrint = Boolean(perm.canPrint)
-  const canDelete = Boolean(perm.canDelete)
+  const canDelete = isAllowedToDelete
 
   // Modal: Exclusão
   const [transferToDelete, setTransferToDelete] = useState<MaterialTransferModel | null>(null)
@@ -444,6 +453,14 @@ export function TransferenciaMateriais() {
 
   // Submete nova solicitação (itens do catálogo + linhas livres)
   const handleCreateTransfer = async () => {
+    if (isReadOnly) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO DE ESCRITA NESTE MÓDULO.',
+        variant: 'destructive',
+      })
+      return
+    }
     // Valida e consolida itens de catálogo + linhas livres preenchidas
     const validFreeRows = freeFormRows.filter((r) => (r.descricao || '').trim().length > 0)
 
@@ -877,7 +894,7 @@ export function TransferenciaMateriais() {
             </span>
           </Badge>
 
-          {perm.canAdd && (
+          {isAllowedToCreate && (
             <Button
               type="button"
               onClick={handleOpenNewModal}
@@ -889,6 +906,16 @@ export function TransferenciaMateriais() {
           )}
         </div>
       </div>
+
+      {/* AVISO DE MODO SOMENTE LEITURA */}
+      {isReadOnly && (
+        <div className="p-3.5 rounded-2xl bg-[#FFF9E6] border border-[#FFE082] text-xs font-bold text-[#7A5800] flex items-center gap-2 uppercase">
+          <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0" />
+          <span>
+            MODO SOMENTE LEITURA — SEU CARGO POSSUI APENAS PERMISSÃO DE VISUALIZAÇÃO NESTE MÓDULO.
+          </span>
+        </div>
+      )}
 
       {/* Cards de Resumo */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1185,7 +1212,7 @@ export function TransferenciaMateriais() {
                     </Button>
                   )}
 
-                  {perm.canEdit && (
+                  {isAllowedToEdit && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -1249,451 +1276,464 @@ export function TransferenciaMateriais() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5 py-3">
-            {/* Unidades de Origem e Destino */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                  UNIDADE DE ORIGEM (SOLICITANTE)
-                </label>
-                {isAdmin ? (
-                  <Select
-                    value={formOrigem}
-                    onValueChange={(val: 'MATRIZ' | 'FILIAL') => {
-                      setFormOrigem(val)
-                      setFormDestino(val === 'MATRIZ' ? 'FILIAL' : 'MATRIZ')
-                    }}
-                  >
-                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MATRIZ" className="text-xs uppercase">
-                        MATRIZ
-                      </SelectItem>
-                      <SelectItem value="FILIAL" className="text-xs uppercase">
-                        FILIAL
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    value={formOrigem}
-                    disabled
-                    className="h-9 rounded-xl text-xs uppercase bg-white font-bold"
-                  />
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                  UNIDADE DE DESTINO (SOLICITADA)
-                </label>
-                {isAdmin ? (
-                  <Select
-                    value={formDestino}
-                    onValueChange={(val: 'MATRIZ' | 'FILIAL') => setFormDestino(val)}
-                  >
-                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MATRIZ" className="text-xs uppercase">
-                        MATRIZ
-                      </SelectItem>
-                      <SelectItem value="FILIAL" className="text-xs uppercase">
-                        FILIAL
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    value={formDestino}
-                    disabled
-                    className="h-9 rounded-xl text-xs uppercase bg-white font-bold text-[#2070A0]"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* CAMPOS NOVOS: Nº OS E ITEM DA OS */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                  Nº OS (OPCIONAL)
-                </label>
-                <Input
-                  value={formNumeroOs}
-                  onChange={(e) => setFormNumeroOs(e.target.value.toUpperCase())}
-                  placeholder="EX: OS-2025-0123"
-                  className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                  ITEM DA OS (OPCIONAL)
-                </label>
-                <Input
-                  value={formItemOs}
-                  onChange={(e) => setFormItemOs(e.target.value.toUpperCase())}
-                  placeholder="EX: 01, ITEM 02, CHAPA..."
-                  className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
-                />
-              </div>
-            </div>
-
-            {/* FONTE (A): ADICIONAR ITEM DO CATÁLOGO DE PRODUTOS CADASTRADOS */}
-            <div className="p-4 rounded-2xl border border-[#D6E3EE] space-y-3 bg-white">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
-                  <Plus className="h-4 w-4 text-[#2070A0]" />
-                  <span>FONTE 1: ADICIONAR ITEM DO CATÁLOGO</span>
-                </span>
-                <span className="text-[10px] text-[#5A6D80] uppercase font-mono">
-                  PRODUTO CADASTRADO NO ESTOQUE
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="space-y-1 sm:col-span-12">
+          <fieldset disabled={isReadOnly} className="contents">
+            <div className="space-y-5 py-3">
+              {/* Unidades de Origem e Destino */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
+                <div className="space-y-1">
                   <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                    PRODUTO DO CADASTRO *
+                    UNIDADE DE ORIGEM (SOLICITANTE)
                   </label>
-                  <Select
-                    value={selectedCatalogId}
-                    onValueChange={(val) => {
-                      setSelectedCatalogId(val)
-                      const item = catalogItems.find((ci) => ci.id === val)
-                      if (item && item.unit) {
-                        setCatalogUnit(item.unit.toUpperCase())
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
-                      <SelectValue placeholder="SELECIONE UM ITEM DO CATÁLOGO..." />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-64">
-                      {catalogItems.map((ci) => (
-                        <SelectItem key={ci.id} value={ci.id} className="text-xs uppercase">
-                          {ci.name} ({ci.unit || 'UN'}) - CATEGORIA: {ci.category || 'GERAL'}
+                  {isAdmin ? (
+                    <Select
+                      value={formOrigem}
+                      onValueChange={(val: 'MATRIZ' | 'FILIAL') => {
+                        setFormOrigem(val)
+                        setFormDestino(val === 'MATRIZ' ? 'FILIAL' : 'MATRIZ')
+                      }}
+                    >
+                      <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MATRIZ" className="text-xs uppercase">
+                          MATRIZ
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        <SelectItem value="FILIAL" className="text-xs uppercase">
+                          FILIAL
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={formOrigem}
+                      disabled
+                      className="h-9 rounded-xl text-xs uppercase bg-white font-bold"
+                    />
+                  )}
                 </div>
 
-                <div className="space-y-1 sm:col-span-4">
+                <div className="space-y-1">
                   <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                    QUANTIDADE *
+                    UNIDADE DE DESTINO (SOLICITADA)
                   </label>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={catalogQty}
-                    onChange={(e) => setCatalogQty(Number(e.target.value) || 1)}
-                    className="h-9 rounded-xl text-xs uppercase font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1 sm:col-span-3">
-                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">UNIDADE</label>
-                  <Input
-                    value={catalogUnit}
-                    onChange={(e) => setCatalogUnit(e.target.value.toUpperCase())}
-                    placeholder="UN"
-                    className="h-9 rounded-xl text-xs uppercase"
-                  />
-                </div>
-
-                <div className="space-y-1 sm:col-span-5">
-                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                    OBSERVAÇÃO DO ITEM (OPCIONAL)
-                  </label>
-                  <Input
-                    value={catalogObs}
-                    onChange={(e) => setCatalogObs(e.target.value.toUpperCase())}
-                    placeholder="EX: CORTE RETALHO, PARA OS #1234..."
-                    className="h-9 rounded-xl text-xs uppercase"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <Button
-                  type="button"
-                  onClick={handleAddCatalogItem}
-                  disabled={!selectedCatalogId}
-                  className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>INCLUIR ITEM DO CATÁLOGO (+)</span>
-                </Button>
-              </div>
-
-              {/* Lista dos Itens do Catálogo já adicionados */}
-              {formItems.length > 0 && (
-                <div className="mt-2 border border-[#D6E3EE] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
-                  <div className="bg-[#F2F7FA] px-3 py-1.5 text-[10px] font-bold uppercase text-[#1B2A38] flex items-center justify-between">
-                    <span>ITENS DO CATÁLOGO ADICIONADOS ({formItems.length})</span>
-                  </div>
-                  {formItems.map((it, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2.5 flex items-center justify-between gap-3 text-xs uppercase bg-[#FAFBF9]"
+                  {isAdmin ? (
+                    <Select
+                      value={formDestino}
+                      onValueChange={(val: 'MATRIZ' | 'FILIAL') => setFormDestino(val)}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-[#1B2A38]">{it.itemNome}</p>
-                        <p className="text-[11px] text-[#5A6D80] font-mono">
-                          QUANTIDADE:{' '}
-                          <strong className="text-[#2070A0]">
-                            {it.quantidade} {it.unidadeMedida}
-                          </strong>
-                          {it.observacao && ` • OBS: ${it.observacao}`}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveFormItem(idx)}
-                        className="h-7 w-7 p-0 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
+                      <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MATRIZ" className="text-xs uppercase">
+                          MATRIZ
+                        </SelectItem>
+                        <SelectItem value="FILIAL" className="text-xs uppercase">
+                          FILIAL
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={formDestino}
+                      disabled
+                      className="h-9 rounded-xl text-xs uppercase bg-white font-bold text-[#2070A0]"
+                    />
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
 
-            {/* FONTE (B): LINHAS LIVRES REPETÍVEIS (DESCREVA O MATERIAL SOLICITADO + OBSERVAÇÃO) */}
-            <div className="p-4 rounded-2xl border border-[#D6E3EE] space-y-3 bg-[#FAFBF9]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+              {/* CAMPOS NOVOS: Nº OS E ITEM DA OS */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    Nº OS (OPCIONAL)
+                  </label>
+                  <Input
+                    value={formNumeroOs}
+                    onChange={(e) => setFormNumeroOs(e.target.value.toUpperCase())}
+                    placeholder="EX: OS-2025-0123"
+                    className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                    ITEM DA OS (OPCIONAL)
+                  </label>
+                  <Input
+                    value={formItemOs}
+                    onChange={(e) => setFormItemOs(e.target.value.toUpperCase())}
+                    placeholder="EX: 01, ITEM 02, CHAPA..."
+                    className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* FONTE (A): ADICIONAR ITEM DO CATÁLOGO DE PRODUTOS CADASTRADOS */}
+              <div className="p-4 rounded-2xl border border-[#D6E3EE] space-y-3 bg-white">
+                <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
-                    <Layers className="h-4 w-4 text-[#2070A0]" />
-                    <span>FONTE 2: LINHAS LIVRES DE MATERIAL SOLICITADO</span>
+                    <Plus className="h-4 w-4 text-[#2070A0]" />
+                    <span>FONTE 1: ADICIONAR ITEM DO CATÁLOGO</span>
                   </span>
-                  <p className="text-[10px] text-[#5A6D80] uppercase mt-0.5">
-                    DIGITE LIVREMENTE A DESCRIÇÃO DO MATERIAL E OBSERVAÇÕES (QUANTAS LINHAS QUISER)
-                  </p>
+                  <span className="text-[10px] text-[#5A6D80] uppercase font-mono">
+                    PRODUTO CADASTRADO NO ESTOQUE
+                  </span>
                 </div>
 
-                <Button
-                  type="button"
-                  onClick={handleAddFreeRow}
-                  className="h-8 px-3 rounded-xl bg-white hover:bg-[#F2F7FA] border border-[#2070A0] text-[#2070A0] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
-                >
-                  <PlusCircle className="h-3.5 w-3.5 text-[#2070A0]" />
-                  <span>ADICIONAR NOVA LINHA</span>
-                </Button>
-              </div>
-
-              {freeFormRows.length === 0 ? (
-                <div className="p-4 rounded-xl border border-dashed border-[#D6E3EE] text-center bg-white">
-                  <p className="text-xs text-[#5A6D80] uppercase">
-                    NENHUMA LINHA LIVRE ADICIONADA.
-                  </p>
-                  <p className="text-[10px] text-[#5A6D80]/80 uppercase mt-0.5">
-                    CLIQUE EM &quot;ADICIONAR NOVA LINHA&quot; ACIMA PARA DESCREVER MATERIAIS
-                    LIVREMENTE.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {freeFormRows.map((row, index) => (
-                    <div
-                      key={row.id}
-                      className="p-3 rounded-xl border border-[#D6E3EE] bg-white space-y-2.5 shadow-2xs"
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="space-y-1 sm:col-span-12">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                      PRODUTO DO CADASTRO *
+                    </label>
+                    <Select
+                      value={selectedCatalogId}
+                      onValueChange={(val) => {
+                        setSelectedCatalogId(val)
+                        const item = catalogItems.find((ci) => ci.id === val)
+                        if (item && item.unit) {
+                          setCatalogUnit(item.unit.toUpperCase())
+                        }
+                      }}
                     >
-                      <div className="flex items-center justify-between border-b border-[#F0F5EE] pb-1.5">
-                        <span className="text-[10px] font-bold text-[#2070A0] uppercase font-mono">
-                          LINHA LIVRE #{String(index + 1).padStart(2, '0')}
-                        </span>
+                      <SelectTrigger className="h-9 rounded-xl text-xs uppercase bg-white">
+                        <SelectValue placeholder="SELECIONE UM ITEM DO CATÁLOGO..." />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-64">
+                        {catalogItems.map((ci) => (
+                          <SelectItem key={ci.id} value={ci.id} className="text-xs uppercase">
+                            {ci.name} ({ci.unit || 'UN'}) - CATEGORIA: {ci.category || 'GERAL'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-4">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                      QUANTIDADE *
+                    </label>
+                    <Input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={catalogQty}
+                      onChange={(e) => setCatalogQty(Number(e.target.value) || 1)}
+                      className="h-9 rounded-xl text-xs uppercase font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-3">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                      UNIDADE
+                    </label>
+                    <Input
+                      value={catalogUnit}
+                      onChange={(e) => setCatalogUnit(e.target.value.toUpperCase())}
+                      placeholder="UN"
+                      className="h-9 rounded-xl text-xs uppercase"
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-5">
+                    <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                      OBSERVAÇÃO DO ITEM (OPCIONAL)
+                    </label>
+                    <Input
+                      value={catalogObs}
+                      onChange={(e) => setCatalogObs(e.target.value.toUpperCase())}
+                      placeholder="EX: CORTE RETALHO, PARA OS #1234..."
+                      className="h-9 rounded-xl text-xs uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <Button
+                    type="button"
+                    onClick={handleAddCatalogItem}
+                    disabled={!selectedCatalogId}
+                    className="h-8 px-4 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>INCLUIR ITEM DO CATÁLOGO (+)</span>
+                  </Button>
+                </div>
+
+                {/* Lista dos Itens do Catálogo já adicionados */}
+                {formItems.length > 0 && (
+                  <div className="mt-2 border border-[#D6E3EE] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
+                    <div className="bg-[#F2F7FA] px-3 py-1.5 text-[10px] font-bold uppercase text-[#1B2A38] flex items-center justify-between">
+                      <span>ITENS DO CATÁLOGO ADICIONADOS ({formItems.length})</span>
+                    </div>
+                    {formItems.map((it, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 flex items-center justify-between gap-3 text-xs uppercase bg-[#FAFBF9]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-[#1B2A38]">{it.itemNome}</p>
+                          <p className="text-[11px] text-[#5A6D80] font-mono">
+                            QUANTIDADE:{' '}
+                            <strong className="text-[#2070A0]">
+                              {it.quantidade} {it.unidadeMedida}
+                            </strong>
+                            {it.observacao && ` • OBS: ${it.observacao}`}
+                          </p>
+                        </div>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleRemoveFreeRow(row.id)}
-                          className="h-6 w-6 p-0 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
-                          title="EXCLUIR LINHA LIVRE"
+                          onClick={() => handleRemoveFormItem(idx)}
+                          className="h-7 w-7 p-0 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <div className="space-y-1 sm:col-span-6">
-                          <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                            DESCREVA O MATERIAL SOLICITADO *
-                          </label>
-                          <Input
-                            value={row.descricao}
-                            onChange={(e) =>
-                              handleUpdateFreeRow(row.id, 'descricao', e.target.value)
-                            }
-                            placeholder="EX: CHAPA INOX 304 2MM, PARAFUSO SEXTAVADO M8..."
-                            className="h-8 rounded-lg text-xs uppercase"
-                          />
+              {/* FONTE (B): LINHAS LIVRES REPETÍVEIS (DESCREVA O MATERIAL SOLICITADO + OBSERVAÇÃO) */}
+              <div className="p-4 rounded-2xl border border-[#D6E3EE] space-y-3 bg-[#FAFBF9]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#1B2A38] uppercase flex items-center gap-1.5">
+                      <Layers className="h-4 w-4 text-[#2070A0]" />
+                      <span>FONTE 2: LINHAS LIVRES DE MATERIAL SOLICITADO</span>
+                    </span>
+                    <p className="text-[10px] text-[#5A6D80] uppercase mt-0.5">
+                      DIGITE LIVREMENTE A DESCRIÇÃO DO MATERIAL E OBSERVAÇÕES (QUANTAS LINHAS
+                      QUISER)
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleAddFreeRow}
+                    className="h-8 px-3 rounded-xl bg-white hover:bg-[#F2F7FA] border border-[#2070A0] text-[#2070A0] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <PlusCircle className="h-3.5 w-3.5 text-[#2070A0]" />
+                    <span>ADICIONAR NOVA LINHA</span>
+                  </Button>
+                </div>
+
+                {freeFormRows.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-[#D6E3EE] text-center bg-white">
+                    <p className="text-xs text-[#5A6D80] uppercase">
+                      NENHUMA LINHA LIVRE ADICIONADA.
+                    </p>
+                    <p className="text-[10px] text-[#5A6D80]/80 uppercase mt-0.5">
+                      CLIQUE EM &quot;ADICIONAR NOVA LINHA&quot; ACIMA PARA DESCREVER MATERIAIS
+                      LIVREMENTE.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {freeFormRows.map((row, index) => (
+                      <div
+                        key={row.id}
+                        className="p-3 rounded-xl border border-[#D6E3EE] bg-white space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-[#F0F5EE] pb-1.5">
+                          <span className="text-[10px] font-bold text-[#2070A0] uppercase font-mono">
+                            LINHA LIVRE #{String(index + 1).padStart(2, '0')}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveFreeRow(row.id)}
+                            className="h-6 w-6 p-0 text-rose-600 hover:text-rose-800 hover:bg-rose-50"
+                            title="EXCLUIR LINHA LIVRE"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
 
-                        <div className="space-y-1 sm:col-span-3">
-                          <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                            QUANTIDADE
-                          </label>
-                          <Input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={row.quantidade}
-                            onChange={(e) =>
-                              handleUpdateFreeRow(row.id, 'quantidade', Number(e.target.value) || 1)
-                            }
-                            className="h-8 rounded-lg text-xs uppercase font-mono"
-                          />
-                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                          <div className="space-y-1 sm:col-span-6">
+                            <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                              DESCREVA O MATERIAL SOLICITADO *
+                            </label>
+                            <Input
+                              value={row.descricao}
+                              onChange={(e) =>
+                                handleUpdateFreeRow(row.id, 'descricao', e.target.value)
+                              }
+                              placeholder="EX: CHAPA INOX 304 2MM, PARAFUSO SEXTAVADO M8..."
+                              className="h-8 rounded-lg text-xs uppercase"
+                            />
+                          </div>
 
-                        <div className="space-y-1 sm:col-span-3">
-                          <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                            UNIDADE
-                          </label>
-                          <Input
-                            value={row.unidadeMedida}
-                            onChange={(e) =>
-                              handleUpdateFreeRow(row.id, 'unidadeMedida', e.target.value)
-                            }
-                            placeholder="UN"
-                            className="h-8 rounded-lg text-xs uppercase"
-                          />
-                        </div>
+                          <div className="space-y-1 sm:col-span-3">
+                            <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                              QUANTIDADE
+                            </label>
+                            <Input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={row.quantidade}
+                              onChange={(e) =>
+                                handleUpdateFreeRow(
+                                  row.id,
+                                  'quantidade',
+                                  Number(e.target.value) || 1,
+                                )
+                              }
+                              className="h-8 rounded-lg text-xs uppercase font-mono"
+                            />
+                          </div>
 
-                        <div className="space-y-1 sm:col-span-12">
-                          <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                            OBSERVAÇÃO DO ITEM (OPCIONAL)
-                          </label>
-                          <Input
-                            value={row.observacao}
-                            onChange={(e) =>
-                              handleUpdateFreeRow(row.id, 'observacao', e.target.value)
-                            }
-                            placeholder="EX: CORTE RETALHO, PARA OS #1234, URGENTE..."
-                            className="h-8 rounded-lg text-xs uppercase"
-                          />
+                          <div className="space-y-1 sm:col-span-3">
+                            <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                              UNIDADE
+                            </label>
+                            <Input
+                              value={row.unidadeMedida}
+                              onChange={(e) =>
+                                handleUpdateFreeRow(row.id, 'unidadeMedida', e.target.value)
+                              }
+                              placeholder="UN"
+                              className="h-8 rounded-lg text-xs uppercase"
+                            />
+                          </div>
+
+                          <div className="space-y-1 sm:col-span-12">
+                            <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                              OBSERVAÇÃO DO ITEM (OPCIONAL)
+                            </label>
+                            <Input
+                              value={row.observacao}
+                              onChange={(e) =>
+                                handleUpdateFreeRow(row.id, 'observacao', e.target.value)
+                              }
+                              placeholder="EX: CORTE RETALHO, PARA OS #1234, URGENTE..."
+                              className="h-8 rounded-lg text-xs uppercase"
+                            />
+                          </div>
                         </div>
                       </div>
+                    ))}
+
+                    <div className="flex justify-start pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddFreeRow}
+                        className="h-7 px-3 rounded-lg text-[10px] uppercase font-bold border-[#2070A0] text-[#2070A0] hover:bg-white flex items-center gap-1"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>CRIAR / ADICIONAR NOVA LINHA</span>
+                      </Button>
                     </div>
-                  ))}
-
-                  <div className="flex justify-start pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddFreeRow}
-                      className="h-7 px-3 rounded-lg text-[10px] uppercase font-bold border-[#2070A0] text-[#2070A0] hover:bg-white flex items-center gap-1"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>CRIAR / ADICIONAR NOVA LINHA</span>
-                    </Button>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Resumo Consolidado de Itens a Gravar */}
-            <div className="p-3 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] flex items-center justify-between text-xs uppercase font-bold text-[#1B2A38]">
-              <span>TOTAL DE ITENS NA SOLICITAÇÃO:</span>
-              <Badge
-                variant="outline"
-                className={`font-mono text-xs font-bold uppercase bg-white ${
-                  totalValidItemsCount > 0 ? 'text-[#2070A0] border-[#2070A0]/30' : 'text-[#5A6D80]'
-                }`}
-              >
-                {totalValidItemsCount} ITEM/ITENS (CATÁLOGO: {formItems.length} • LIVRES:{' '}
-                {validFreeRowsCount})
-              </Badge>
-            </div>
-
-            {/* Observação Geral da Solicitação */}
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
-                OBSERVAÇÕES GERAIS DA SOLICITAÇÃO (OPCIONAL)
-              </label>
-              <Textarea
-                rows={2}
-                value={formObs}
-                onChange={(e) => setFormObs(e.target.value.toUpperCase())}
-                placeholder="EX: SOLICITADO PARA ATENDER PRODUÇÃO DA FILIAL NESTA SEMANA..."
-                className="rounded-xl text-xs uppercase"
-              />
-            </div>
-
-            {/* Campos de Envio em modo Edição (se já estiver enviada ou para ajustar envio) */}
-            {editingTransferId && (
-              <div className="p-3.5 rounded-2xl bg-[#FAFBF9] border border-[#D6E3EE] space-y-3">
-                <span className="text-[11px] font-bold text-sky-900 uppercase flex items-center gap-1.5">
-                  <Truck className="h-3.5 w-3.5 text-sky-600" />
-                  <span>DADOS DO ENVIO (DATA E OBSERVAÇÃO)</span>
-                </span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1 sm:col-span-1">
-                    <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                      DATA DE ENVIO
-                    </label>
-                    <Input
-                      type="date"
-                      value={formSendDate}
-                      onChange={(e) => setFormSendDate(e.target.value)}
-                      className="h-9 rounded-xl text-xs uppercase bg-white"
-                    />
-                  </div>
-
-                  <div className="space-y-1 sm:col-span-2">
-                    <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
-                      OBSERVAÇÃO DO ENVIO
-                    </label>
-                    <Input
-                      value={formSendObs}
-                      onChange={(e) => setFormSendObs(e.target.value.toUpperCase())}
-                      placeholder="EX: ENVIADO PELO MOTORISTA JOÃO..."
-                      className="h-9 rounded-xl text-xs uppercase bg-white"
-                    />
-                  </div>
-                </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-between sm:justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setIsNewModalOpen(false)
-                setEditingTransferId(null)
-                setEditingTransferNumero('')
-              }}
-              className="h-10 rounded-2xl text-xs font-bold uppercase border-[#D6E3EE]"
-            >
-              CANCELAR
-            </Button>
-            <Button
-              type="button"
-              onClick={handleCreateTransfer}
-              disabled={submittingCreate || totalValidItemsCount === 0}
-              className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-md flex items-center gap-2 disabled:opacity-50"
-            >
-              {submittingCreate ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
+              {/* Resumo Consolidado de Itens a Gravar */}
+              <div className="p-3 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE] flex items-center justify-between text-xs uppercase font-bold text-[#1B2A38]">
+                <span>TOTAL DE ITENS NA SOLICITAÇÃO:</span>
+                <Badge
+                  variant="outline"
+                  className={`font-mono text-xs font-bold uppercase bg-white ${
+                    totalValidItemsCount > 0
+                      ? 'text-[#2070A0] border-[#2070A0]/30'
+                      : 'text-[#5A6D80]'
+                  }`}
+                >
+                  {totalValidItemsCount} ITEM/ITENS (CATÁLOGO: {formItems.length} • LIVRES:{' '}
+                  {validFreeRowsCount})
+                </Badge>
+              </div>
+
+              {/* Observação Geral da Solicitação */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                  OBSERVAÇÕES GERAIS DA SOLICITAÇÃO (OPCIONAL)
+                </label>
+                <Textarea
+                  rows={2}
+                  value={formObs}
+                  onChange={(e) => setFormObs(e.target.value.toUpperCase())}
+                  placeholder="EX: SOLICITADO PARA ATENDER PRODUÇÃO DA FILIAL NESTA SEMANA..."
+                  className="rounded-xl text-xs uppercase"
+                />
+              </div>
+
+              {/* Campos de Envio em modo Edição (se já estiver enviada ou para ajustar envio) */}
+              {editingTransferId && (
+                <div className="p-3.5 rounded-2xl bg-[#FAFBF9] border border-[#D6E3EE] space-y-3">
+                  <span className="text-[11px] font-bold text-sky-900 uppercase flex items-center gap-1.5">
+                    <Truck className="h-3.5 w-3.5 text-sky-600" />
+                    <span>DADOS DO ENVIO (DATA E OBSERVAÇÃO)</span>
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1 sm:col-span-1">
+                      <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                        DATA DE ENVIO
+                      </label>
+                      <Input
+                        type="date"
+                        value={formSendDate}
+                        onChange={(e) => setFormSendDate(e.target.value)}
+                        className="h-9 rounded-xl text-xs uppercase bg-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                        OBSERVAÇÃO DO ENVIO
+                      </label>
+                      <Input
+                        value={formSendObs}
+                        onChange={(e) => setFormSendObs(e.target.value.toUpperCase())}
+                        placeholder="EX: ENVIADO PELO MOTORISTA JOÃO..."
+                        className="h-9 rounded-xl text-xs uppercase bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
               )}
-              <span>{editingTransferId ? 'SALVAR ALTERAÇÕES' : 'GRAVAR SOLICITAÇÃO'}</span>
-            </Button>
-          </DialogFooter>
+            </div>
+
+            <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-between sm:justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsNewModalOpen(false)
+                  setEditingTransferId(null)
+                  setEditingTransferNumero('')
+                }}
+                className="h-10 rounded-2xl text-xs font-bold uppercase border-[#D6E3EE]"
+              >
+                CANCELAR
+              </Button>
+              {!isReadOnly && (
+                <Button
+                  type="button"
+                  onClick={handleCreateTransfer}
+                  disabled={submittingCreate || totalValidItemsCount === 0}
+                  className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase shadow-md flex items-center gap-2 disabled:opacity-50"
+                >
+                  {submittingCreate ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>{editingTransferId ? 'SALVAR ALTERAÇÕES' : 'GRAVAR SOLICITAÇÃO'}</span>
+                </Button>
+              )}
+            </DialogFooter>
+          </fieldset>
         </DialogContent>
       </Dialog>
 
@@ -1996,7 +2036,7 @@ export function TransferenciaMateriais() {
                     </Button>
                   )}
 
-                  {perm.canEdit && (
+                  {isAllowedToEdit && (
                     <Button
                       type="button"
                       variant="ghost"

@@ -8,6 +8,7 @@ import {
   Layers,
   ArrowUpDown,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,9 +30,19 @@ import {
   type ProductionTypeModel,
 } from '@/services/productionTypes'
 import { useToast } from '@/hooks/use-toast'
+import { useModulePermission } from '@/hooks/use-module-permission'
 
 export default function TiposProducao() {
   const { toast } = useToast()
+  const { canAdd, canUpdate, canDelete, canEdit, canSave, isAdmin } =
+    useModulePermission('tipos_producao')
+
+  // Se o cargo não tiver permissão de editar/salvar e não for admin, fica em modo somente leitura
+  const isReadOnly = !isAdmin && (!canEdit || !canSave)
+  const isAllowedToCreate = isAdmin || (canAdd && canEdit && canSave)
+  const isAllowedToEdit = isAdmin || (canUpdate && canEdit && canSave)
+  const isAllowedToDelete = isAdmin || canDelete
+
   const [items, setItems] = useState<ProductionTypeModel[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -99,6 +110,14 @@ export default function TiposProducao() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isReadOnly) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO PARA GRAVAR NESTE MÓDULO.',
+        variant: 'destructive',
+      })
+      return
+    }
     if (!validate()) return
 
     setSaving(true)
@@ -143,6 +162,14 @@ export default function TiposProducao() {
 
   const handleDelete = async () => {
     if (!itemToDelete) return
+    if (!isAllowedToDelete) {
+      toast({
+        title: 'MODO SOMENTE LEITURA',
+        description: 'SEU CARGO NÃO POSSUI PERMISSÃO PARA EXCLUIR REGISTROS.',
+        variant: 'destructive',
+      })
+      return
+    }
     setDeleting(true)
     try {
       await deleteProductionType(itemToDelete.id)
@@ -167,31 +194,43 @@ export default function TiposProducao() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
       {/* Top Banner */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#5B8C51]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2070A0]">
             <Wrench className="h-4 w-4" />
             Engenharia & Fábrica
           </div>
-          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1">
-            Tipos de Serviço
+          <h1 className="font-serif italic font-bold text-2xl sm:text-3xl text-[#22301E] mt-1 uppercase">
+            TIPOS DE SERVIÇO
           </h1>
-          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl">
-            Gerencie os processos fabris e serviços executados pela MRT Busmar (Corte a Laser,
-            Plasma, Hidrojato, Guilhotina, Dobra de Chapa, Dobra de Tubo, Calandra, Calhas e Rufos,
-            Solda Laser, Solda TIG, Solda MAG...). Esta lista alimenta a seleção de Tipo de Serviço
-            nas Propostas de Serviço (PS).
+          <p className="text-xs sm:text-sm text-[#6E7A68] mt-1 max-w-2xl uppercase">
+            GERENCIE OS PROCESSOS FABRIS E SERVIÇOS EXECUTADOS PELA MRT BUSMAR (CORTE A LASER,
+            PLASMA, HIDROJATO, GUILHOTINA, DOBRA DE CHAPA, DOBRA DE TUBO, CALANDRA, CALHAS E RUFOS,
+            SOLDA LASER, SOLDA TIG, SOLDA MAG...). ESTA LISTA ALIMENTA A SELEÇÃO DE TIPO DE SERVIÇO
+            NAS PROPOSTAS DE SERVIÇO (PS).
           </p>
         </div>
 
-        <Button
-          onClick={openCreateModal}
-          className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Tipo de Serviço
-        </Button>
+        {isAllowedToCreate && (
+          <Button
+            onClick={openCreateModal}
+            className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold uppercase shadow-[0_4px_14px_rgba(32,112,160,0.25)] flex items-center gap-2 self-start sm:self-auto shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            NOVO TIPO DE SERVIÇO
+          </Button>
+        )}
       </div>
+
+      {/* AVISO DE MODO SOMENTE LEITURA */}
+      {isReadOnly && (
+        <div className="p-3.5 rounded-2xl bg-[#FFF9E6] border border-[#FFE082] text-xs font-bold text-[#7A5800] flex items-center gap-2 uppercase">
+          <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0" />
+          <span>
+            MODO SOMENTE LEITURA — SEU CARGO POSSUI APENAS PERMISSÃO DE VISUALIZAÇÃO NESTE MÓDULO.
+          </span>
+        </div>
+      )}
 
       {/* Barra de Filtro / Busca */}
       <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_2px_12px_rgba(91,140,81,0.04)] flex items-center gap-3">
@@ -276,26 +315,35 @@ export default function TiposProducao() {
               </div>
 
               <div className="pt-3 border-t border-[#EDF4E9] flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openEditModal(it)}
-                  className="h-8 px-2.5 rounded-xl border-[#DCE8D6] text-[#3F6B37] hover:bg-[#EDF4E9] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Edit2 className="h-3.5 w-3.5" />
-                  Editar
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => confirmDelete(it)}
-                  className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Excluir
-                </Button>
+                {isAllowedToEdit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditModal(it)}
+                    className="h-8 px-2.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase flex items-center gap-1.5"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                    EDITAR
+                  </Button>
+                )}
+                {isAllowedToDelete && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => confirmDelete(it)}
+                    className="h-8 px-2.5 rounded-xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-bold uppercase flex items-center gap-1.5"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    EXCLUIR
+                  </Button>
+                )}
+                {!isAllowedToEdit && !isAllowedToDelete && (
+                  <span className="text-[11px] font-bold text-[#6E7A68] uppercase">
+                    MODO SOMENTE LEITURA
+                  </span>
+                )}
               </div>
             </div>
           ))}
@@ -306,84 +354,99 @@ export default function TiposProducao() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md">
           <form onSubmit={handleSubmit}>
-            <DialogHeader>
-              <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                {editingItem ? 'Editar Tipo de Serviço' : 'Novo Tipo de Serviço'}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#6E7A68]">
-                Informe o nome do processo e a descrição que aparecerá nos menus de seleção.
-              </DialogDescription>
-            </DialogHeader>
+            <fieldset disabled={isReadOnly} className="contents">
+              <DialogHeader>
+                <DialogTitle className="font-serif italic text-xl text-[#22301E] uppercase">
+                  {editingItem ? 'EDITAR TIPO DE SERVIÇO' : 'NOVO TIPO DE SERVIÇO'}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+                  INFORME O NOME DO PROCESSO E A DESCRIÇÃO QUE APARECERÁ NOS MENUS DE SELEÇÃO.
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="prodName" className="text-xs font-semibold text-[#22301E]">
-                  Nome do Tipo de Serviço *
-                </Label>
-                <Input
-                  id="prodName"
-                  type="text"
-                  placeholder="Ex.: Corte a Laser, Guilhotina, Calandra..."
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={`h-11 rounded-xl border-[#DCE8D6] ${
-                    errors.name ? 'border-[#C76A5A]' : ''
-                  }`}
-                  autoFocus
-                />
-                {errors.name && (
-                  <p className="text-[11px] text-[#C76A5A] font-medium">{errors.name}</p>
+              <div className="space-y-4 py-4">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="prodName"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    NOME DO TIPO DE SERVIÇO *
+                  </Label>
+                  <Input
+                    id="prodName"
+                    type="text"
+                    placeholder="EX.: CORTE A LASER, GUILHOTINA, CALANDRA..."
+                    value={name}
+                    onChange={(e) => setName(e.target.value.toUpperCase())}
+                    className={`h-11 rounded-xl border-[#DCE8D6] uppercase ${
+                      errors.name ? 'border-[#C76A5A]' : ''
+                    }`}
+                    autoFocus
+                  />
+                  {errors.name && (
+                    <p className="text-[11px] text-[#C76A5A] font-medium uppercase">
+                      {errors.name}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="prodOrder"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    ORDEM DE EXIBIÇÃO
+                  </Label>
+                  <Input
+                    id="prodOrder"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="0"
+                    value={order}
+                    onChange={(e) => setOrder(e.target.value)}
+                    className="h-11 rounded-xl border-[#DCE8D6] font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="prodDesc"
+                    className="text-xs font-semibold text-[#22301E] uppercase"
+                  >
+                    DESCRIÇÃO / OBSERVAÇÕES TÉCNICAS
+                  </Label>
+                  <Textarea
+                    id="prodDesc"
+                    rows={3}
+                    placeholder="INFORMAÇÕES SOBRE MAQUINÁRIO, CAPACIDADES DE ESPESSURA..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value.toUpperCase())}
+                    className="rounded-xl border-[#DCE8D6] text-xs uppercase"
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setFormOpen(false)}
+                  className="rounded-xl border-[#DCE8D6] uppercase text-xs"
+                >
+                  CANCELAR
+                </Button>
+                {!isReadOnly && (
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    className="rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white uppercase text-xs font-bold"
+                  >
+                    {saving ? 'SALVANDO...' : editingItem ? 'SALVAR ALTERAÇÕES' : 'CADASTRAR'}
+                  </Button>
                 )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="prodOrder" className="text-xs font-semibold text-[#22301E]">
-                  Ordem de Exibição
-                </Label>
-                <Input
-                  id="prodOrder"
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder="0"
-                  value={order}
-                  onChange={(e) => setOrder(e.target.value)}
-                  className="h-11 rounded-xl border-[#DCE8D6]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="prodDesc" className="text-xs font-semibold text-[#22301E]">
-                  Descrição / Observações Técnicas
-                </Label>
-                <Textarea
-                  id="prodDesc"
-                  rows={3}
-                  placeholder="Informações sobre maquinário, capacidades de espessura..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="rounded-xl border-[#DCE8D6] text-xs"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-                className="rounded-xl border-[#DCE8D6]"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={saving}
-                className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white"
-              >
-                {saving ? 'Salvando...' : editingItem ? 'Salvar Alterações' : 'Cadastrar'}
-              </Button>
-            </DialogFooter>
+              </DialogFooter>
+            </fieldset>
           </form>
         </DialogContent>
       </Dialog>
