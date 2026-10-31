@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T04:41:12.411Z",
+  "generatedAt": "2026-10-31T05:08:39.086Z",
   "collections": [
     {
       "name": "users",
@@ -1793,6 +1793,12 @@
         {
           "name": "card_brand",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "files",
+          "type": "file",
           "required": false,
           "system": false
         }
