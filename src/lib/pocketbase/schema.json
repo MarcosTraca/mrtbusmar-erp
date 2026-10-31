@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T00:18:40.131Z",
+  "generatedAt": "2026-10-31T00:35:13.881Z",
   "collections": [
     {
       "name": "users",
@@ -6601,6 +6601,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "numero_os",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "item_os",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

@@ -27,6 +27,10 @@ export interface MaterialTransferModel {
   unidade_destino: 'MATRIZ' | 'FILIAL'
   status: MaterialTransferStatus
 
+  // Vínculo com Ordem de Serviço
+  numero_os?: string
+  item_os?: string
+
   // Solicitação
   solicitado_por?: string
   solicitado_por_nome?: string
@@ -60,8 +64,29 @@ export interface MaterialTransferModel {
 export interface CreateMaterialTransferInput {
   unidade_origem: 'MATRIZ' | 'FILIAL'
   unidade_destino: 'MATRIZ' | 'FILIAL'
+  numero_os?: string
+  item_os?: string
   observacao_solicitacao?: string
   items: Array<{
+    item?: string
+    item_nome: string
+    unidade_medida?: string
+    quantidade: number
+    observacao?: string
+  }>
+}
+
+export interface UpdateMaterialTransferInput {
+  id: string
+  unidade_origem?: 'MATRIZ' | 'FILIAL'
+  unidade_destino?: 'MATRIZ' | 'FILIAL'
+  numero_os?: string
+  item_os?: string
+  observacao_solicitacao?: string
+  data_envio?: string | null
+  observacao_envio?: string
+  items: Array<{
+    id?: string
     item?: string
     item_nome: string
     unidade_medida?: string
@@ -246,6 +271,8 @@ export async function getMaterialTransfers(
     result = result.filter((t) => {
       const matchHeader =
         t.numero.toUpperCase().includes(q) ||
+        (t.numero_os && t.numero_os.toUpperCase().includes(q)) ||
+        (t.item_os && t.item_os.toUpperCase().includes(q)) ||
         (t.observacao_solicitacao && t.observacao_solicitacao.toUpperCase().includes(q)) ||
         (t.solicitado_por_nome && t.solicitado_por_nome.toUpperCase().includes(q))
       const matchItems = (t.items || []).some(
@@ -313,6 +340,8 @@ export async function createMaterialTransfer(
         numero,
         unidade_origem: input.unidade_origem,
         unidade_destino: input.unidade_destino,
+        numero_os: (input.numero_os || '').toUpperCase().trim(),
+        item_os: (input.item_os || '').toUpperCase().trim(),
         status: 'SOLICITADA',
         solicitado_por: userId,
         solicitado_por_nome: userName.toUpperCase().trim(),
@@ -375,6 +404,117 @@ export async function createMaterialTransfer(
     ...transferRecord,
     items: createdItems,
   }
+}
+
+/**
+ * Atualiza os dados de uma transferência existente, preservando o rastro de auditoria
+ * (solicitante, data de solicitação e usuário que enviou não se perdem).
+ */
+export async function updateMaterialTransfer(
+  input: UpdateMaterialTransferInput,
+): Promise<MaterialTransferModel> {
+  if (input.items.length === 0) {
+    throw new Error('ADICIONE AO MENOS UM ITEM PARA A TRANSFERÊNCIA.')
+  }
+  if (
+    input.unidade_origem &&
+    input.unidade_destino &&
+    input.unidade_origem === input.unidade_destino
+  ) {
+    throw new Error('A UNIDADE DE ORIGEM E DESTINO NÃO PODEM SER IGUAIS.')
+  }
+
+  // 1. Busca registro atual para garantir rastro
+  const current = await getMaterialTransferById(input.id)
+
+  const updatePayload: Record<string, any> = {
+    numero_os: (input.numero_os ?? current.numero_os ?? '').toUpperCase().trim(),
+    item_os: (input.item_os ?? current.item_os ?? '').toUpperCase().trim(),
+    observacao_solicitacao: (input.observacao_solicitacao ?? current.observacao_solicitacao ?? '')
+      .toUpperCase()
+      .trim(),
+  }
+
+  if (input.unidade_origem) updatePayload.unidade_origem = input.unidade_origem
+  if (input.unidade_destino) updatePayload.unidade_destino = input.unidade_destino
+
+  // Permite ajustar data de envio se informada no formulário de edição
+  if (input.data_envio !== undefined) {
+    if (input.data_envio && input.data_envio.trim()) {
+      // Formato YYYY-MM-DD -> grava YYYY-MM-DD 12:00:00
+      const cleanDate = input.data_envio.includes(' ')
+        ? input.data_envio
+        : `${input.data_envio.substring(0, 10)} 12:00:00`
+      updatePayload.data_envio = cleanDate
+      // Se estava solicitada e informou data de envio, ajusta status para ENVIADA
+      if (current.status === 'SOLICITADA') {
+        updatePayload.status = 'ENVIADA'
+      }
+    } else {
+      updatePayload.data_envio = ''
+      // Se voltou data de envio para vazio e estava enviada, volta para SOLICITADA
+      if (current.status === 'ENVIADA') {
+        updatePayload.status = 'SOLICITADA'
+      }
+    }
+  }
+
+  if (input.observacao_envio !== undefined) {
+    updatePayload.observacao_envio = (input.observacao_envio || '').toUpperCase().trim()
+  }
+
+  try {
+    await pb.collection('material_transfers').update(input.id, updatePayload, { requestKey: null })
+  } catch (err: any) {
+    const detail = getErrorMessage(err)
+    throw new Error(`FALHA AO ATUALIZAR CABEÇALHO DA TRANSFERÊNCIA: ${detail.toUpperCase()}`)
+  }
+
+  // 2. Atualiza itens: remove itens antigos vinculados e recria os consolidados
+  try {
+    const existingItems = await pb
+      .collection('material_transfer_items')
+      .getFullList<MaterialTransferItemModel>({
+        filter: `transfer = '${input.id}'`,
+        requestKey: null,
+      })
+
+    for (const it of existingItems) {
+      try {
+        await pb.collection('material_transfer_items').delete(it.id, { requestKey: null })
+      } catch (delErr) {
+        console.warn(`Erro ao remover item antigo ${it.id}:`, delErr)
+      }
+    }
+  } catch (findErr) {
+    console.warn(`Erro ao buscar itens existentes para atualização:`, findErr)
+  }
+
+  const createdItems: MaterialTransferItemModel[] = []
+  for (const it of input.items) {
+    try {
+      const itemRecord = await pb
+        .collection('material_transfer_items')
+        .create<MaterialTransferItemModel>(
+          {
+            transfer: input.id,
+            item: it.item || undefined,
+            item_nome: it.item_nome.toUpperCase().trim(),
+            unidade_medida: (it.unidade_medida || 'UN').toUpperCase().trim(),
+            quantidade: Number(it.quantidade) > 0 ? Number(it.quantidade) : 1,
+            observacao: (it.observacao || '').toUpperCase().trim(),
+          },
+          { requestKey: null },
+        )
+      createdItems.push(itemRecord)
+    } catch (itemErr: any) {
+      console.warn(`Erro ao recriar item "${it.item_nome}":`, itemErr)
+      const detail = getErrorMessage(itemErr)
+      throw new Error(`FALHA AO GRAVAR ITEM "${it.item_nome}": ${detail.toUpperCase()}`)
+    }
+  }
+
+  return await getMaterialTransferById(input.id)
 }
 
 /**

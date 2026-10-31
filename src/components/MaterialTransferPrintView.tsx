@@ -61,85 +61,108 @@ export const MaterialTransferPrintView = React.forwardRef<
       id="material-transfer-print-area"
       className="material-transfer-print-root bg-white text-black p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
     >
-      {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página */}
-      <div className="report-print-header border-b-2 border-black pb-4 mb-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          {logoUrl && !logoFailed ? (
-            <div className="h-16 w-auto max-w-[170px] flex items-center justify-center p-1 bg-white border border-gray-300 rounded shrink-0">
-              <img
-                src={logoUrl}
-                alt={companyName}
-                onError={() => setLogoFailed(true)}
-                className="max-h-14 max-w-full object-contain"
-              />
-            </div>
-          ) : (
-            <div className="h-14 w-14 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-xl border border-black shrink-0">
-              MB
-            </div>
-          )}
+      {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página — SEM NENHUM TRAÇO VERTICAL SOBREPOSTO */}
+      <div className="report-print-header border-b-2 border-black pb-4 mb-4">
+        {/* Topo: Logo limpa à esquerda e identificação da empresa */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            {logoUrl && !logoFailed ? (
+              <div className="h-20 w-auto max-w-[220px] flex items-center justify-start shrink-0">
+                <img
+                  src={logoUrl}
+                  alt={companyName}
+                  onError={() => setLogoFailed(true)}
+                  className="max-h-20 max-w-[220px] object-contain"
+                />
+              </div>
+            ) : (
+              <div className="h-14 w-14 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-xl border border-black shrink-0">
+                MB
+              </div>
+            )}
 
-          <div>
-            <h1 className="font-bold text-base tracking-wide uppercase text-gray-900">
-              {companyName}
-            </h1>
-            {cnpj && (
-              <p className="text-[11px] text-gray-700 uppercase font-mono">
-                CNPJ: {cnpj}
-                {tradeName && tradeName !== companyName ? ` · ${tradeName}` : ''}
-              </p>
-            )}
-            {addressLine && (
-              <p className="text-[10px] text-gray-600 uppercase mt-0.5">{addressLine}</p>
-            )}
-            {phone && (
-              <p className="text-[10px] text-gray-600 uppercase font-mono">FONE: {phone}</p>
-            )}
+            <div className="space-y-0.5">
+              <h1 className="font-bold text-base tracking-wide uppercase text-gray-900 leading-tight">
+                {companyName}
+              </h1>
+              {cnpj && (
+                <p className="text-[11px] text-gray-700 uppercase font-mono">
+                  CNPJ: {cnpj}
+                  {tradeName && tradeName !== companyName ? ` · ${tradeName}` : ''}
+                </p>
+              )}
+              {addressLine && <p className="text-[10px] text-gray-600 uppercase">{addressLine}</p>}
+              {phone && (
+                <p className="text-[10px] text-gray-600 uppercase font-mono">FONE: {phone}</p>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="text-right border-l-2 border-gray-300 pl-4 shrink-0">
-          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-            TRANSFERÊNCIA DE MATERIAIS
-          </p>
-          <p className="text-xl font-bold font-mono text-[#2070A0] uppercase">{transfer.numero}</p>
-          <p className="text-[11px] font-bold uppercase mt-1">
-            STATUS:{' '}
-            <span
-              className={`px-1.5 py-0.5 rounded text-[10px] border ${
-                transfer.status === 'RECEBIDA'
-                  ? 'border-emerald-600 text-emerald-900 bg-emerald-50'
-                  : transfer.status === 'ENVIADA'
-                    ? 'border-sky-600 text-sky-900 bg-sky-50'
-                    : transfer.status === 'CANCELADA'
-                      ? 'border-rose-600 text-rose-900 bg-rose-50'
-                      : 'border-amber-600 text-amber-900 bg-amber-50'
-              }`}
-            >
-              {transfer.status}
-            </span>
-          </p>
+          <div className="text-right shrink-0">
+            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+              TRANSFERÊNCIA DE MATERIAIS
+            </p>
+            <p className="text-2xl font-bold font-mono text-[#2070A0] uppercase leading-tight">
+              {transfer.numero}
+            </p>
+            <p className="text-[11px] font-bold uppercase mt-1">
+              STATUS:{' '}
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] border ${
+                  transfer.status === 'RECEBIDA'
+                    ? 'border-emerald-600 text-emerald-900 bg-emerald-50'
+                    : transfer.status === 'ENVIADA'
+                      ? 'border-sky-600 text-sky-900 bg-sky-50'
+                      : transfer.status === 'CANCELADA'
+                        ? 'border-rose-600 text-rose-900 bg-rose-50'
+                        : 'border-amber-600 text-amber-900 bg-amber-50'
+                }`}
+              >
+                {transfer.status}
+              </span>
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Bloco: ROTA (ORIGEM E DESTINO) */}
-      <div className="mb-4 grid grid-cols-2 gap-3 border border-black p-3 bg-gray-50">
-        <div>
-          <span className="text-[10px] font-bold text-gray-600 block uppercase">
-            UNIDADE DE ORIGEM (SOLICITANTE):
-          </span>
-          <span className="text-sm font-bold text-black uppercase font-mono">
-            {transfer.unidade_origem}
-          </span>
+      {/* Bloco: ROTA (ORIGEM E DESTINO) E VÍNCULO COM A ORDEM DE SERVIÇO */}
+      <div className="mb-4 border border-black p-3 bg-gray-50 space-y-2.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <span className="text-[10px] font-bold text-gray-600 block uppercase">
+              UNIDADE DE ORIGEM (SOLICITANTE):
+            </span>
+            <span className="text-sm font-bold text-black uppercase font-mono">
+              {transfer.unidade_origem}
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-[10px] font-bold text-gray-600 block uppercase">
+              UNIDADE DE DESTINO (SOLICITADA):
+            </span>
+            <span className="text-sm font-bold text-[#2070A0] uppercase font-mono">
+              {transfer.unidade_destino}
+            </span>
+          </div>
         </div>
-        <div className="text-right">
-          <span className="text-[10px] font-bold text-gray-600 block uppercase">
-            UNIDADE DE DESTINO (SOLICITADA):
-          </span>
-          <span className="text-sm font-bold text-[#2070A0] uppercase font-mono">
-            {transfer.unidade_destino}
-          </span>
-        </div>
+
+        {/* Vínculo com a Ordem de Serviço (Nº OS e ITEM DA OS) */}
+        {(transfer.numero_os || transfer.item_os) && (
+          <div className="pt-2 border-t border-gray-300 grid grid-cols-2 gap-3 text-xs uppercase font-mono">
+            <div>
+              <span className="text-[10px] font-bold text-gray-600 block uppercase font-sans">
+                Nº ORDEM DE SERVIÇO (OS):
+              </span>
+              <strong className="text-black text-sm">{transfer.numero_os || '-'}</strong>
+            </div>
+            <div className="text-right">
+              <span className="text-[10px] font-bold text-gray-600 block uppercase font-sans">
+                ITEM DA ORDEM DE SERVIÇO (OS):
+              </span>
+              <strong className="text-black text-sm">{transfer.item_os || '-'}</strong>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bloco: RASTRO COMPLETO DE AUDITORIA */}

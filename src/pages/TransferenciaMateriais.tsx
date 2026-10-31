@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Loader2,
   Eye,
+  Edit2,
   Trash2,
   Package,
   Layers,
@@ -53,6 +54,7 @@ import {
   getMaterialTransfers,
   getMaterialTransferById,
   createMaterialTransfer,
+  updateMaterialTransfer,
   markTransferAsSent,
   markTransferAsReceived,
   cancelMaterialTransfer,
@@ -102,13 +104,19 @@ export function TransferenciaMateriais() {
   // Catálogo de itens para seleção
   const [catalogItems, setCatalogItems] = useState<ItemModel[]>([])
 
-  // Modal: Nova Solicitação
+  // Modal: Nova Solicitação / Edição de Transferência
   const [isNewModalOpen, setIsNewModalOpen] = useState(false)
+  const [editingTransferId, setEditingTransferId] = useState<string | null>(null)
+  const [editingTransferNumero, setEditingTransferNumero] = useState<string>('')
   const [formOrigem, setFormOrigem] = useState<'MATRIZ' | 'FILIAL'>(userUnidade)
   const [formDestino, setFormDestino] = useState<'MATRIZ' | 'FILIAL'>(
     userUnidade === 'MATRIZ' ? 'FILIAL' : 'MATRIZ',
   )
+  const [formNumeroOs, setFormNumeroOs] = useState('')
+  const [formItemOs, setFormItemOs] = useState('')
   const [formObs, setFormObs] = useState('')
+  const [formSendDate, setFormSendDate] = useState('')
+  const [formSendObs, setFormSendObs] = useState('')
   const [formItems, setFormItems] = useState<FormItemRow[]>([])
   const [freeFormRows, setFreeFormRows] = useState<FreeFormItemRow[]>([])
   const [submittingCreate, setSubmittingCreate] = useState(false)
@@ -230,11 +238,71 @@ export function TransferenciaMateriais() {
     const defaultOrigem = isAdmin ? 'MATRIZ' : userUnidade
     const defaultDestino = defaultOrigem === 'MATRIZ' ? 'FILIAL' : 'MATRIZ'
 
+    setEditingTransferId(null)
+    setEditingTransferNumero('')
     setFormOrigem(defaultOrigem)
     setFormDestino(defaultDestino)
+    setFormNumeroOs('')
+    setFormItemOs('')
     setFormObs('')
+    setFormSendDate('')
+    setFormSendObs('')
     setFormItems([])
     setFreeFormRows([])
+    setSelectedCatalogId('')
+    setCatalogQty(1)
+    setCatalogUnit('UN')
+    setCatalogObs('')
+    setIsNewModalOpen(true)
+  }
+
+  // Abre modal para EDIÇÃO de uma transferência existente
+  const handleOpenEditModal = async (transfer: MaterialTransferModel) => {
+    setEditingTransferId(transfer.id)
+    setEditingTransferNumero(transfer.numero)
+    setFormOrigem(transfer.unidade_origem)
+    setFormDestino(transfer.unidade_destino)
+    setFormNumeroOs(transfer.numero_os || '')
+    setFormItemOs(transfer.item_os || '')
+    setFormObs(transfer.observacao_solicitacao || '')
+    setFormSendDate(transfer.data_envio ? transfer.data_envio.substring(0, 10) : '')
+    setFormSendObs(transfer.observacao_envio || '')
+
+    // Carrega dados frescos incluindo itens
+    let fullTransfer = transfer
+    try {
+      fullTransfer = await getMaterialTransferById(transfer.id)
+    } catch (err) {
+      console.warn('Erro ao carregar transferência para edição:', err)
+    }
+
+    // Separa itens com catálogo e linhas livres
+    const loadedCatalogRows: FormItemRow[] = []
+    const loadedFreeRows: FreeFormItemRow[] = []
+
+    for (const it of fullTransfer.items || []) {
+      if (it.item) {
+        loadedCatalogRows.push({
+          itemId: it.item,
+          itemNome: it.item_nome,
+          unidadeMedida: it.unidade_medida || 'UN',
+          quantidade: it.quantidade,
+          observacao: it.observacao || '',
+          sourceType: 'CATALOGO',
+        })
+      } else {
+        loadedFreeRows.push({
+          id: it.id || `free_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          descricao: it.item_nome,
+          quantidade: it.quantidade,
+          unidadeMedida: it.unidade_medida || 'UN',
+          observacao: it.observacao || '',
+        })
+      }
+    }
+
+    setFormItems(loadedCatalogRows)
+    setFreeFormRows(loadedFreeRows)
     setSelectedCatalogId('')
     setCatalogQty(1)
     setCatalogUnit('UN')
@@ -388,31 +456,61 @@ export function TransferenciaMateriais() {
 
     setSubmittingCreate(true)
     try {
-      const created = await createMaterialTransfer(
-        {
+      if (editingTransferId) {
+        // Gravação em modo EDIÇÃO
+        const updated = await updateMaterialTransfer({
+          id: editingTransferId,
           unidade_origem: formOrigem,
           unidade_destino: formDestino,
+          numero_os: formNumeroOs,
+          item_os: formItemOs,
           observacao_solicitacao: formObs,
+          data_envio: formSendDate || null,
+          observacao_envio: formSendObs,
           items: consolidatedItems,
-        },
-        {
-          id: user?.id,
-          name: user?.name,
-          email: user?.email,
-        },
-      )
+        })
 
-      toast({
-        title: 'SOLICITAÇÃO REGISTRADA COM SUCESSO',
-        description: `TRANSFERÊNCIA ${created.numero} CRIADA DA ${formOrigem} PARA A ${formDestino} COM ${created.items?.length || consolidatedItems.length} ITEM(NS).`,
-      })
+        toast({
+          title: 'TRANSFERÊNCIA ATUALIZADA COM SUCESSO',
+          description: `ALTERAÇÕES GRAVADAS NA TRANSFERÊNCIA ${updated.numero}.`,
+        })
+
+        if (selectedTransfer?.id === editingTransferId) {
+          setSelectedTransfer(updated)
+        }
+      } else {
+        // Gravação em modo NOVA SOLICITAÇÃO
+        const created = await createMaterialTransfer(
+          {
+            unidade_origem: formOrigem,
+            unidade_destino: formDestino,
+            numero_os: formNumeroOs,
+            item_os: formItemOs,
+            observacao_solicitacao: formObs,
+            items: consolidatedItems,
+          },
+          {
+            id: user?.id,
+            name: user?.name,
+            email: user?.email,
+          },
+        )
+
+        toast({
+          title: 'SOLICITAÇÃO REGISTRADA COM SUCESSO',
+          description: `TRANSFERÊNCIA ${created.numero} CRIADA DA ${formOrigem} PARA A ${formDestino} COM ${created.items?.length || consolidatedItems.length} ITEM(NS).`,
+        })
+      }
+
       setIsNewModalOpen(false)
+      setEditingTransferId(null)
+      setEditingTransferNumero('')
       fetchTransfersList()
     } catch (err: any) {
-      console.error('Erro ao criar transferência:', err)
-      const rawMsg = err?.message || 'NÃO FOI POSSÍVEL CRIAR A TRANSFERÊNCIA DE MATERIAIS.'
+      console.error('Erro ao salvar transferência:', err)
+      const rawMsg = err?.message || 'NÃO FOI POSSÍVEL SALVAR A TRANSFERÊNCIA DE MATERIAIS.'
       toast({
-        title: 'FALHA AO SOLICITAR',
+        title: 'FALHA AO GRAVAR',
         description: String(rawMsg).toUpperCase(),
         variant: 'destructive',
       })
@@ -939,6 +1037,28 @@ export function TransferenciaMateriais() {
                     </span>
                   </div>
 
+                  {/* Vínculo com OS se houver */}
+                  {(item.numero_os || item.item_os) && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase">
+                      {item.numero_os && (
+                        <Badge
+                          variant="outline"
+                          className="bg-sky-50 text-sky-950 border-sky-300 text-[10px] font-bold uppercase py-0.5 px-2"
+                        >
+                          Nº OS: {item.numero_os}
+                        </Badge>
+                      )}
+                      {item.item_os && (
+                        <Badge
+                          variant="outline"
+                          className="bg-sky-50 text-sky-950 border-sky-300 text-[10px] font-bold uppercase py-0.5 px-2"
+                        >
+                          ITEM DA OS: {item.item_os}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
                   {/* Rastro resumido */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5A6D80] uppercase font-mono">
                     <span className="flex items-center gap-1">
@@ -973,43 +1093,59 @@ export function TransferenciaMateriais() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                {/* AÇÕES: APENAS ÍCONES NA ORDEM: DETALHES / IMPRIMIR / EDITAR / EXCLUIR COM TOOLTIP NATIVO */}
+                <div className="flex items-center gap-1 shrink-0 self-end md:self-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenDetail(item)}
+                    className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                    title="DETALHES / RASTRO DA TRANSFERÊNCIA"
+                    aria-label="DETALHES / RASTRO DA TRANSFERÊNCIA"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+
                   {canPrint && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       onClick={() => handlePrintTransfer(item)}
-                      title="IMPRIMIR TRANSFERÊNCIA (SEM R$)"
-                      className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
+                      title="IMPRIMIR TRANSFERÊNCIA"
+                      aria-label="IMPRIMIR TRANSFERÊNCIA"
+                      className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
                     >
-                      <Printer className="h-4 w-4 text-[#2070A0]" />
-                      <span>IMPRIMIR</span>
+                      <Printer className="h-4 w-4" />
                     </Button>
                   )}
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleOpenDetail(item)}
-                    className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#1B2A38] hover:bg-white text-xs font-bold uppercase flex items-center gap-1.5"
-                  >
-                    <Eye className="h-4 w-4 text-[#2070A0]" />
-                    <span>DETALHES / RASTRO</span>
-                  </Button>
+                  {perm.canEdit && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenEditModal(item)}
+                      title="EDITAR TRANSFERÊNCIA"
+                      aria-label="EDITAR TRANSFERÊNCIA"
+                      className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] hover:text-[#2070A0] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                  )}
 
                   {canDelete && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       onClick={() => handleOpenDelete(item)}
                       title="EXCLUIR TRANSFERÊNCIA"
-                      className="h-9 px-3 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 text-xs font-bold uppercase flex items-center gap-1.5"
+                      aria-label="EXCLUIR TRANSFERÊNCIA"
+                      className="h-8 w-8 p-0 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors flex items-center justify-center"
                     >
-                      <Trash2 className="h-4 w-4 text-rose-600" />
-                      <span>EXCLUIR</span>
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
                 </div>
@@ -1020,17 +1156,32 @@ export function TransferenciaMateriais() {
       </Card>
 
       {/* ========================================================================= */}
-      {/* MODAL: NOVA SOLICITAÇÃO DE TRANSFERÊNCIA */}
+      {/* MODAL: NOVA SOLICITAÇÃO / EDIÇÃO DE TRANSFERÊNCIA */}
       {/* ========================================================================= */}
-      <Dialog open={isNewModalOpen} onOpenChange={setIsNewModalOpen}>
+      <Dialog
+        open={isNewModalOpen}
+        onOpenChange={(open) => {
+          setIsNewModalOpen(open)
+          if (!open) {
+            setEditingTransferId(null)
+            setEditingTransferNumero('')
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl rounded-3xl p-6 border-[#D6E3EE] max-h-[90vh] overflow-y-auto">
           <DialogHeader className="border-b border-[#D6E3EE] pb-3">
             <DialogTitle className="text-base font-bold text-[#1B2A38] uppercase flex items-center gap-2">
               <ArrowLeftRight className="h-5 w-5 text-[#2070A0]" />
-              <span>NOVA SOLICITAÇÃO DE TRANSFERÊNCIA</span>
+              <span>
+                {editingTransferId
+                  ? `EDITAR SOLICITAÇÃO DE TRANSFERÊNCIA (${editingTransferNumero})`
+                  : 'NOVA SOLICITAÇÃO DE TRANSFERÊNCIA'}
+              </span>
             </DialogTitle>
             <DialogDescription className="text-xs text-[#5A6D80] uppercase">
-              SELECIONE A UNIDADE DESTINO, OS ITENS DO ESTOQUE E AS QUANTIDADES DESEJADAS.
+              {editingTransferId
+                ? 'ALTERE OS MATERIAIS, OBSERVAÇÕES E DADOS DA TRANSFERÊNCIA. O RASTRO ORIGINAL É MANTIDO.'
+                : 'SELECIONE A UNIDADE DESTINO, OS ITENS DO ESTOQUE E AS QUANTIDADES DESEJADAS.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -1098,6 +1249,33 @@ export function TransferenciaMateriais() {
                     className="h-9 rounded-xl text-xs uppercase bg-white font-bold text-[#2070A0]"
                   />
                 )}
+              </div>
+            </div>
+
+            {/* CAMPOS NOVOS: Nº OS E ITEM DA OS */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#F2F7FA] border border-[#D6E3EE]">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                  Nº OS (OPCIONAL)
+                </label>
+                <Input
+                  value={formNumeroOs}
+                  onChange={(e) => setFormNumeroOs(e.target.value.toUpperCase())}
+                  placeholder="EX: OS-2025-0123"
+                  className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[#1B2A38] uppercase">
+                  ITEM DA OS (OPCIONAL)
+                </label>
+                <Input
+                  value={formItemOs}
+                  onChange={(e) => setFormItemOs(e.target.value.toUpperCase())}
+                  placeholder="EX: 01, ITEM 02, CHAPA..."
+                  className="h-9 rounded-xl text-xs uppercase font-mono bg-white"
+                />
               </div>
             </div>
 
@@ -1387,13 +1565,53 @@ export function TransferenciaMateriais() {
                 className="rounded-xl text-xs uppercase"
               />
             </div>
+
+            {/* Campos de Envio em modo Edição (se já estiver enviada ou para ajustar envio) */}
+            {editingTransferId && (
+              <div className="p-3.5 rounded-2xl bg-[#FAFBF9] border border-[#D6E3EE] space-y-3">
+                <span className="text-[11px] font-bold text-sky-900 uppercase flex items-center gap-1.5">
+                  <Truck className="h-3.5 w-3.5 text-sky-600" />
+                  <span>DADOS DO ENVIO (DATA E OBSERVAÇÃO)</span>
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1 sm:col-span-1">
+                    <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                      DATA DE ENVIO
+                    </label>
+                    <Input
+                      type="date"
+                      value={formSendDate}
+                      onChange={(e) => setFormSendDate(e.target.value)}
+                      className="h-9 rounded-xl text-xs uppercase bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="text-[10px] font-bold text-[#1B2A38] uppercase">
+                      OBSERVAÇÃO DO ENVIO
+                    </label>
+                    <Input
+                      value={formSendObs}
+                      onChange={(e) => setFormSendObs(e.target.value.toUpperCase())}
+                      placeholder="EX: ENVIADO PELO MOTORISTA JOÃO..."
+                      className="h-9 rounded-xl text-xs uppercase bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex items-center justify-between sm:justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsNewModalOpen(false)}
+              onClick={() => {
+                setIsNewModalOpen(false)
+                setEditingTransferId(null)
+                setEditingTransferNumero('')
+              }}
               className="h-10 rounded-2xl text-xs font-bold uppercase border-[#D6E3EE]"
             >
               CANCELAR
@@ -1409,7 +1627,7 @@ export function TransferenciaMateriais() {
               ) : (
                 <Send className="h-4 w-4" />
               )}
-              <span>GRAVAR SOLICITAÇÃO</span>
+              <span>{editingTransferId ? 'SALVAR ALTERAÇÕES' : 'GRAVAR SOLICITAÇÃO'}</span>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1452,6 +1670,28 @@ export function TransferenciaMateriais() {
                     </span>
                   </div>
                 </div>
+
+                {/* Vínculo com Ordem de Serviço no Detalhe */}
+                {(selectedTransfer.numero_os || selectedTransfer.item_os) && (
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs uppercase font-mono">
+                    <div>
+                      <span className="text-[10px] text-sky-800 font-bold block font-sans">
+                        Nº ORDEM DE SERVIÇO:
+                      </span>
+                      <strong className="text-sky-950 text-sm">
+                        {selectedTransfer.numero_os || '-'}
+                      </strong>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-sky-800 font-bold block font-sans">
+                        ITEM DA ORDEM DE SERVIÇO:
+                      </span>
+                      <strong className="text-sky-950 text-sm">
+                        {selectedTransfer.item_os || '-'}
+                      </strong>
+                    </div>
+                  </div>
+                )}
 
                 {/* Linha do Tempo / Rastro de Eventos */}
                 <div className="space-y-3">
@@ -1618,47 +1858,7 @@ export function TransferenciaMateriais() {
               {/* Ações disponíveis conforme o status */}
               <DialogFooter className="border-t border-[#D6E3EE] pt-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  {canCancel && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setCancelReason('')
-                        setIsCancelModalOpen(true)
-                      }}
-                      className="h-9 rounded-xl text-xs font-bold uppercase border-amber-300 text-amber-800 hover:bg-amber-50"
-                    >
-                      <XCircle className="h-4 w-4 mr-1 text-amber-600" />
-                      <span>CANCELAR TRANSFERÊNCIA</span>
-                    </Button>
-                  )}
-
-                  {canDelete && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => handleOpenDelete(selectedTransfer)}
-                      className="h-9 rounded-xl text-xs font-bold uppercase border-rose-300 text-rose-700 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-4 w-4 mr-1 text-rose-600" />
-                      <span>EXCLUIR</span>
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {canPrint && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => handlePrintTransfer(selectedTransfer)}
-                      className="h-9 px-3 rounded-xl border-[#D6E3EE] text-[#2070A0] hover:bg-[#F2F7FA] text-xs font-bold uppercase flex items-center gap-1.5"
-                    >
-                      <Printer className="h-4 w-4 text-[#2070A0]" />
-                      <span>IMPRIMIR</span>
-                    </Button>
-                  )}
-
+                  {/* BOTÕES OPERACIONAIS DE STATUS: ENVIO, RECEBIMENTO OU CANCELAMENTO */}
                   {canSend && (
                     <Button
                       type="button"
@@ -1688,14 +1888,80 @@ export function TransferenciaMateriais() {
                     </Button>
                   )}
 
+                  {canCancel && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setCancelReason('')
+                        setIsCancelModalOpen(true)
+                      }}
+                      className="h-9 rounded-xl text-xs font-bold uppercase border-amber-300 text-amber-800 hover:bg-amber-50"
+                    >
+                      <XCircle className="h-4 w-4 mr-1 text-amber-600" />
+                      <span>CANCELAR TRANSFERÊNCIA</span>
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {/* PADRÃO DE AÇÕES COM ÍCONES PUROS NA ORDEM: DETALHES (FECHAR) / IMPRIMIR / EDITAR / EXCLUIR */}
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setIsDetailModalOpen(false)}
-                    className="h-9 rounded-xl text-xs font-bold uppercase border-[#D6E3EE]"
+                    className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                    title="FECHAR DETALHES"
+                    aria-label="FECHAR DETALHES"
                   >
-                    FECHAR
+                    <Eye className="h-4 w-4" />
                   </Button>
+
+                  {canPrint && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handlePrintTransfer(selectedTransfer)}
+                      className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                      title="IMPRIMIR TRANSFERÊNCIA"
+                      aria-label="IMPRIMIR TRANSFERÊNCIA"
+                    >
+                      <Printer className="h-4 w-4" />
+                    </Button>
+                  )}
+
+                  {perm.canEdit && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setIsDetailModalOpen(false)
+                        handleOpenEditModal(selectedTransfer)
+                      }}
+                      className="h-8 w-8 p-0 rounded-lg text-[#1B5E86] hover:text-[#2070A0] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                      title="EDITAR TRANSFERÊNCIA"
+                      aria-label="EDITAR TRANSFERÊNCIA"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+                  )}
+
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenDelete(selectedTransfer)}
+                      className="h-8 w-8 p-0 rounded-lg text-rose-600 hover:text-rose-800 hover:bg-rose-50 transition-colors flex items-center justify-center"
+                      title="EXCLUIR TRANSFERÊNCIA"
+                      aria-label="EXCLUIR TRANSFERÊNCIA"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </DialogFooter>
             </>
