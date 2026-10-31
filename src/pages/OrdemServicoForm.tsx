@@ -351,6 +351,13 @@ export function OrdemServicoForm() {
   const [freteTerceirizadoCpf, setFreteTerceirizadoCpf] = useState<string>('')
   const [freteTerceirizadoTelefone, setFreteTerceirizadoTelefone] = useState<string>('')
 
+  // Estados dos dados do serviço terceirizado da OS
+  const [terceirizadoNome, setTerceirizadoNome] = useState<string>('')
+  const [terceirizadoDataEnvio, setTerceirizadoDataEnvio] = useState<string>('')
+  const [terceirizadoResponsavel, setTerceirizadoResponsavel] = useState<string>('')
+  const [terceirizadoValor, setTerceirizadoValor] = useState<string>('')
+  const [terceirizadoRecebedor, setTerceirizadoRecebedor] = useState<string>('')
+
   // Campos complementares de Transporte/Frete (sincronizados com Proposta)
   const [transporteId, setTransporteId] = useState<string>('')
   const [transporteNome, setTransporteNome] = useState<string>('')
@@ -490,6 +497,42 @@ export function OrdemServicoForm() {
 
     return result
   }, [selectedDistinctServices, serviceType, productionTypesList])
+
+  // Condição para existir item/serviço terceirizado na OS (sem buscar no cadastro de tipo de serviço)
+  const hasTerceirizado = useMemo(() => {
+    if (
+      terceirizadoNome.trim() ||
+      terceirizadoDataEnvio.trim() ||
+      terceirizadoResponsavel.trim() ||
+      terceirizadoValor.trim() ||
+      terceirizadoRecebedor.trim()
+    ) {
+      return true
+    }
+    if (serviceType && serviceType.toUpperCase().includes('TERCEIRIZADO')) {
+      return true
+    }
+    if (orderAllocations.some((a) => a.exec_scope === 'TERCEIRIZADO')) {
+      return true
+    }
+    return items.some((it) => {
+      const desc = (it.description || '').toUpperCase()
+      const nm = (it.name || '').toUpperCase()
+      const pt = ((it as any).production_type || '').toUpperCase()
+      return (
+        desc.includes('TERCEIRIZADO') || nm.includes('TERCEIRIZADO') || pt.includes('TERCEIRIZADO')
+      )
+    })
+  }, [
+    terceirizadoNome,
+    terceirizadoDataEnvio,
+    terceirizadoResponsavel,
+    terceirizadoValor,
+    terceirizadoRecebedor,
+    serviceType,
+    orderAllocations,
+    items,
+  ])
 
   // 3.1 Composição de Valores (Material e Serviços)
   // Estado para armazenar composição por item:
@@ -977,6 +1020,21 @@ export function OrdemServicoForm() {
         setFreteTerceirizadoPlaca(ord.frete_terceirizado_placa || '')
         setFreteTerceirizadoCpf(ord.frete_terceirizado_cpf || '')
         setFreteTerceirizadoTelefone(ord.frete_terceirizado_telefone || '')
+
+        // Carregamento dos dados do serviço terceirizado da OS
+        setTerceirizadoNome(ord.terceirizado_nome || '')
+        setTerceirizadoDataEnvio(
+          ord.terceirizado_data_envio ? ord.terceirizado_data_envio.split('T')[0] : '',
+        )
+        setTerceirizadoResponsavel(ord.terceirizado_responsavel || '')
+        setTerceirizadoValor(
+          ord.terceirizado_valor !== undefined &&
+            ord.terceirizado_valor !== null &&
+            Number(ord.terceirizado_valor) > 0
+            ? formatCurrencyValue(ord.terceirizado_valor)
+            : '',
+        )
+        setTerceirizadoRecebedor(ord.terceirizado_recebedor || '')
 
         // Campos complementares de frete/transporte
         setTransporteId(ord.transporte_id || '')
@@ -2092,6 +2150,13 @@ export function OrdemServicoForm() {
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
         frete_incluso_mercadoria: freteInclusoMercadoria,
 
+        // Dados terceirizado da OS
+        terceirizado_nome: terceirizadoNome.trim().toUpperCase(),
+        terceirizado_data_envio: terceirizadoDataEnvio.trim(),
+        terceirizado_responsavel: terceirizadoResponsavel.trim().toUpperCase(),
+        terceirizado_valor: parseCurrencyInput(terceirizadoValor),
+        terceirizado_recebedor: terceirizadoRecebedor.trim().toUpperCase(),
+
         // Transporte / Frete
         transporte_id: transporteId || undefined,
         transporte_nome: transporteNome.trim().toUpperCase() || undefined,
@@ -2442,6 +2507,13 @@ export function OrdemServicoForm() {
         frete_terceirizado_telefone:
           frete === 'TERCEIRIZADO' ? freteTerceirizadoTelefone.trim() : '',
         frete_incluso_mercadoria: freteInclusoMercadoria,
+
+        // Dados terceirizado da OS
+        terceirizado_nome: terceirizadoNome.trim().toUpperCase(),
+        terceirizado_data_envio: terceirizadoDataEnvio.trim(),
+        terceirizado_responsavel: terceirizadoResponsavel.trim().toUpperCase(),
+        terceirizado_valor: parseCurrencyInput(terceirizadoValor),
+        terceirizado_recebedor: terceirizadoRecebedor.trim().toUpperCase(),
         transporte_id: transporteId || undefined,
         transporte_nome: transporteNome.trim().toUpperCase() || undefined,
         numero_coleta: numeroColeta.trim().toUpperCase() || undefined,
@@ -4707,6 +4779,122 @@ export function OrdemServicoForm() {
                   </div>
                 )}
               </div>
+
+              {/* CARD TERCEIRIZADO */}
+              {hasTerceirizado && (
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
+                  <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
+                        <Truck className="h-5 w-5 text-[#2070A0]" />
+                        TERCEIRIZADO
+                      </h2>
+                      <p className="text-xs uppercase text-[#6E7A68]">
+                        INFORMAÇÕES DE ENVIO E ACOMPANHAMENTO DO SERVIÇO TERCEIRIZADO
+                      </p>
+                    </div>
+                    <span className="text-[11px] font-bold text-[#185880] bg-[#EFF6FA] px-3 py-1 rounded-full border border-[#A5CBE3] uppercase self-start sm:self-auto">
+                      SERVIÇO TERCEIRIZADO
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+                      <Label
+                        htmlFor="terceirizado_nome"
+                        className="text-xs font-semibold uppercase text-[#22301E]"
+                      >
+                        NOME
+                      </Label>
+                      <Input
+                        id="terceirizado_nome"
+                        type="text"
+                        disabled={effectiveReadOnly}
+                        value={terceirizadoNome}
+                        onChange={(e) => setTerceirizadoNome(e.target.value.toUpperCase())}
+                        placeholder="NOME DO FORNECEDOR / PARCEIRO..."
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="terceirizado_data_envio"
+                        className="text-xs font-semibold uppercase text-[#22301E]"
+                      >
+                        DATA DO ENVIO
+                      </Label>
+                      <Input
+                        id="terceirizado_data_envio"
+                        type="date"
+                        disabled={effectiveReadOnly}
+                        value={terceirizadoDataEnvio}
+                        onChange={(e) => setTerceirizadoDataEnvio(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono uppercase"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="terceirizado_valor"
+                        className="text-xs font-semibold uppercase text-[#22301E]"
+                      >
+                        VALOR (R$)
+                      </Label>
+                      <Input
+                        id="terceirizado_valor"
+                        type="text"
+                        inputMode="decimal"
+                        disabled={effectiveReadOnly}
+                        value={terceirizadoValor}
+                        onChange={(e) => setTerceirizadoValor(e.target.value)}
+                        onBlur={(e) => {
+                          const parsed = parseCurrencyInput(e.target.value)
+                          setTerceirizadoValor(parsed > 0 ? formatCurrencyValue(parsed) : '')
+                        }}
+                        placeholder="0,00"
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono text-right uppercase"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+                      <Label
+                        htmlFor="terceirizado_responsavel"
+                        className="text-xs font-semibold uppercase text-[#22301E]"
+                      >
+                        RESPONSÁVEL
+                      </Label>
+                      <Input
+                        id="terceirizado_responsavel"
+                        type="text"
+                        disabled={effectiveReadOnly}
+                        value={terceirizadoResponsavel}
+                        onChange={(e) => setTerceirizadoResponsavel(e.target.value.toUpperCase())}
+                        placeholder="NOME DO RESPONSÁVEL..."
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+                      <Label
+                        htmlFor="terceirizado_recebedor"
+                        className="text-xs font-semibold uppercase text-[#22301E]"
+                      >
+                        RECEBEDOR
+                      </Label>
+                      <Input
+                        id="terceirizado_recebedor"
+                        type="text"
+                        disabled={effectiveReadOnly}
+                        value={terceirizadoRecebedor}
+                        onChange={(e) => setTerceirizadoRecebedor(e.target.value.toUpperCase())}
+                        placeholder="NOME DO RECEBEDOR..."
+                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
