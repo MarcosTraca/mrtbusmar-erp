@@ -48,6 +48,7 @@ export interface ProductionAllocationModel {
   status: ProductionAllocationStatus
   observacoes?: string
   responsavel?: string
+  touched?: boolean
   tag_scopes?: TagScopeMap | string
   tag_statuses?: TagStatusMap | string
   tag_deliveries?: TagDeliveryMap | string
@@ -337,6 +338,7 @@ export async function saveAllocationsForOrder(
     status: ProductionAllocationStatus
     observacoes?: string
     responsavel?: string
+    touched?: boolean
     tag_scopes?: TagScopeMap
     tag_statuses?: TagStatusMap
     tag_deliveries?: TagDeliveryMap
@@ -355,6 +357,7 @@ export async function saveAllocationsForOrder(
       status: item.status || 'PENDENTE',
       observacoes: item.observacoes ? item.observacoes.toUpperCase().trim() : '',
       responsavel: item.responsavel ? item.responsavel.toUpperCase().trim() : '',
+      touched: Boolean(item.touched),
     }
 
     if (item.tag_scopes !== undefined) {

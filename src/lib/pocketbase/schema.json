@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T15:39:36.000Z",
+  "generatedAt": "2026-10-31T16:05:20.274Z",
   "collections": [
     {
       "name": "users",
@@ -6141,6 +6141,12 @@
         {
           "name": "tag_deliveries",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "touched",
+          "type": "bool",
           "required": false,
           "system": false
         }
