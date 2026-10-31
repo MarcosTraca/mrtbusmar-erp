@@ -60,10 +60,17 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
           return
         }
 
-        // Regra permanente mandatória:
-        // PRODUÇÃO não pode acessar PAINEL GERAL (/painel) nem UNIDADES (/producao/unidades)
+        // Acesso ao Painel Geral (/painel) é aberto para todos os cargos autenticados;
+        // o que o usuário visualiza dentro é controlado pelas permissões de seções do Painel Geral.
+        if (moduleKey === 'painel') {
+          setIsAllowed(true)
+          setChecking(false)
+          return
+        }
+
+        // Regra mandatória: PRODUÇÃO não acessa UNIDADES (/producao/unidades)
         if (canonicalRole === 'PRODUÇÃO') {
-          if (moduleKey === 'painel' || moduleKey === 'producao_unidades') {
+          if (moduleKey === 'producao_unidades') {
             setIsAllowed(false)
             setChecking(false)
             return

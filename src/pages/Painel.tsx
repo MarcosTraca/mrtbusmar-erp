@@ -20,6 +20,7 @@ import {
   CheckCheck,
   CreditCard,
   SlidersHorizontal,
+  Lock,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -99,6 +100,7 @@ export default function Painel() {
   // Permissões de visualização das seções/widgets do Painel Geral
   const {
     isCardVisible,
+    hasAnyCardVisible,
     isLoading: permissionsLoading,
     adminMode,
     isCustomized,
@@ -138,6 +140,27 @@ export default function Painel() {
   const hasOperationsBlock = showTransferencias || showAnaliseCredito
 
   const { positions, updatePosition, resetModule } = useDraggablePositions(user?.id)
+
+  // Se nenhuma seção estiver visível, verifica se deve bloquear o painel
+  const hasNoCardsAtAll =
+    !showBirthdays &&
+    !showPropostasAprovadas &&
+    !showPropostasRejeitadas &&
+    !showOsEntrega &&
+    !showClientesDestaque &&
+    !showTransferencias &&
+    !showFinVencidos &&
+    !showAnaliseCredito &&
+    !showCrm &&
+    !showProducao &&
+    !showClientes &&
+    !showProdutos &&
+    !showFaltaEstoque &&
+    !showMovHoje &&
+    !showFinReceber &&
+    !showOrdensAbertas &&
+    !showAtencaoEstoque &&
+    !showUltimasMov
 
   const loadData = async () => {
     try {
@@ -510,6 +533,37 @@ export default function Painel() {
 
   const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
   const formatDateTime = (dateStr: string) => formatDateTime2Digits(dateStr)
+
+  // Se o usuário não tem nenhuma seção liberada no Painel Geral, exibir tela de bloqueio em CAIXA ALTA
+  if (!permissionsLoading && hasNoCardsAtAll) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white dark:bg-[#141E2B] border-2 border-[#D6E3EE] dark:border-[#203144] rounded-3xl p-8 text-center shadow-lg space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div>
+            <h2 className="font-montserrat font-bold text-xl sm:text-2xl text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+              ACESSO NÃO AUTORIZADO — PAINEL NÃO LIBERADO PARA VOCÊ
+            </h2>
+            <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase mt-2 leading-relaxed">
+              NENHUMA SEÇÃO DO PAINEL GERAL ESTÁ HABILITADA PARA O SEU CARGO OU USUÁRIO NO MOMENTO.
+              CASO PRECISE DE ACESSO A DETERMINADOS INDICADORES, SOLICITE A LIBERAÇÃO AO
+              ADMINISTRADOR DO SISTEMA EM PERMISSÕES &gt; PAINEL GERAL.
+            </p>
+          </div>
+          <div className="pt-2">
+            <Link
+              to="/ponto"
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#2070A0] text-white text-xs font-bold uppercase hover:bg-[#185b82] transition-colors"
+            >
+              IR PARA O PONTO
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8 animate-fade-in">

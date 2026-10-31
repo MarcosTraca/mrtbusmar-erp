@@ -183,6 +183,12 @@ export default function Layout() {
   const isMenuVisible = (key: string) => {
     if (isAdmin) return true
 
+    // O Painel Geral está sempre visível no menu lateral para todos os usuários autenticados.
+    // O controle fino de seções exibidas é feito em PERMISSÕES > PAINEL GERAL.
+    if (key === 'painel') {
+      return true
+    }
+
     // Checagem primária pela matriz de cargo
     if (rolePermissionsMap && Object.keys(rolePermissionsMap).length > 0) {
       if (rolePermissionsMap[key] !== undefined) {
@@ -290,7 +296,7 @@ export default function Layout() {
 
   // Itens principais (fora da pasta Sistema)
   const rawMainNavItems = [
-    { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard },
+    { key: 'painel', name: 'Painel', path: '/painel', icon: LayoutDashboard, visible: true },
     {
       key: 'ponto_quiosque',
       name: 'Ponto da Produção',

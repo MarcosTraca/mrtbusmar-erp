@@ -302,7 +302,7 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
  */
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> = {
   PRODUÇÃO: {
-    painel: false,
+    painel: true,
     ponto_quiosque: true,
     crm_leads: false,
     crm_atividades: false,

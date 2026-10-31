@@ -10,6 +10,7 @@ import {
 export interface UserDashboardPermissionsHook {
   visibleCards: Record<string, boolean>
   isCardVisible: (cardKey: string) => boolean
+  hasAnyCardVisible: boolean
   isCustomized: boolean
   role: string
   adminMode?: 'tudo' | 'modulos'
@@ -61,9 +62,12 @@ export function useDashboardPermissions(): UserDashboardPermissionsHook {
     [visibleCards],
   )
 
+  const hasAnyCardVisible = Object.values(visibleCards).some(Boolean)
+
   return {
     visibleCards,
     isCardVisible,
+    hasAnyCardVisible,
     isCustomized,
     role,
     adminMode,

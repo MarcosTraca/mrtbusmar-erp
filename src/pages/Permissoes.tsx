@@ -859,8 +859,10 @@ export function Permissoes() {
             <div className="space-y-1 text-xs uppercase">
               <p className="font-bold">DIRETRIZ ATIVA DO SISTEMA MRT BUSMAR:</p>
               <p className="text-[11px] text-amber-800 leading-relaxed">
-                • USUÁRIOS DO CARGO PRODUÇÃO (MATRIZ OU FILIAL) NÃO POSSUEM ACESSO AO PAINEL GERAL
-                NEM AO MÓDULO UNIDADES.
+                • USUÁRIOS DO CARGO PRODUÇÃO NÃO ACESSAM O MÓDULO UNIDADES.
+                <br />• O ACESSO AO PAINEL GERAL (/PAINEL) É CONTROLADO DIRETAMENTE NA ABA "PAINEL
+                GERAL", ONDE CADA DEPARTAMENTO E COLABORADOR PODE TER SUAS SEÇÕES HABILITADAS OU
+                DESABILITADAS.
                 <br />• AS ALTERAÇÕES REALIZADAS PELO ADMINISTRADOR NESTA TELA TÊM EFEITO IMEDIATO
                 NAS ROTAS E NO MENU LATERAL DOS COLABORADORES.
                 <br />• O CARGO ADMINISTRADOR MANTÉM ACESSO TOTAL A TUDO E NUNCA PODE SER BLOQUEADO.
@@ -1406,11 +1408,11 @@ export function Permissoes() {
                 </div>
 
                 {dashboardRole === 'PRODUÇÃO' && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 uppercase">
-                    <strong>OBSERVAÇÃO IMPORTANTE:</strong> O CARGO PRODUÇÃO NÃO POSSUI ACESSO À
-                    ROTA DO PAINEL GERAL (/PAINEL) PELA REGRA MATRIZ. AS PERMISSÕES DESTA ABA
-                    ENTRARÃO EM VIGOR CASO O ACESSO AO MÓDULO PAINEL SEJA LIBERADO PARA A PRODUÇÃO
-                    NA MATRIZ DE MÓDULOS.
+                  <div className="bg-[#E5EFF6] border border-[#2070A0]/30 rounded-2xl p-3 text-xs text-[#1B5E86] uppercase">
+                    <strong>CONTROLE ATIVO DO CARGO PRODUÇÃO:</strong> HABILITE ABAIXO QUAIS SEÇÕES
+                    OS COLABORADORES DA PRODUÇÃO PODEM VISUALIZAR NO PAINEL GERAL. SE TODAS AS
+                    SEÇÕES FICAREM DESLIGADAS, O COLABORADOR VERÁ UMA TELA DE AVISO EM CAIXA ALTA
+                    INDICANDO QUE O PAINEL NÃO ESTÁ LIBERADO.
                   </div>
                 )}
 
