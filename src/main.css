@@ -322,6 +322,7 @@
   /* Fundo da página por trás do modal ou do documento de impressão não entra na impressão:
      oculta #root quando houver diálogo aberto, impressão de transferência ou elementos isolados */
   body:has([role='dialog']) #root,
+  body.printing-material-transfer #root,
   body:has(.material-transfer-print-root) #root,
   body:has(#material-transfer-print-area) #root {
     display: none !important;
@@ -392,6 +393,7 @@
   .ficha-colaborador-print,
   .material-transfer-print-root {
     display: block !important;
+    visibility: visible !important;
     position: static !important;
     width: 100% !important;
     max-width: 194mm !important;

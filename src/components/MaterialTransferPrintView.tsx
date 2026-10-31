@@ -59,56 +59,59 @@ export const MaterialTransferPrintView = React.forwardRef<
     <div
       ref={ref}
       id="material-transfer-print-area"
-      className="material-transfer-print-root bg-white text-black p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
+      className="material-transfer-print-root hidden print:block bg-white text-black p-4 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
     >
-      {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página — SEM NENHUM TRAÇO VERTICAL SOBREPOSTO */}
-      <div className="report-print-header border-b-2 border-black pb-4 mb-4">
-        {/* Topo: Logo limpa à esquerda e identificação da empresa */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
+      {/* Cabeçalho Institucional com Logo da Empresa no TOPO da página — alinhado à identidade #2070A0 */}
+      <div className="report-print-header border-b-2 border-[#2070A0] pb-2 mb-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             {logoUrl && !logoFailed ? (
-              <div className="h-20 w-auto max-w-[220px] flex items-center justify-start shrink-0">
+              <div className="h-14 w-auto max-w-[170px] flex items-center justify-start shrink-0">
                 <img
                   src={logoUrl}
                   alt={companyName}
                   onError={() => setLogoFailed(true)}
-                  className="max-h-20 max-w-[220px] object-contain"
+                  className="max-h-14 max-w-[170px] object-contain"
                 />
               </div>
             ) : (
-              <div className="h-14 w-14 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-xl border border-black shrink-0">
+              <div className="h-12 w-12 rounded bg-[#2070A0] text-white flex items-center justify-center font-serif italic font-bold text-lg border border-black shrink-0">
                 MB
               </div>
             )}
 
             <div className="space-y-0.5">
-              <h1 className="font-bold text-base tracking-wide uppercase text-gray-900 leading-tight">
+              <h1 className="font-bold text-sm tracking-wide uppercase text-gray-900 leading-tight">
                 {companyName}
               </h1>
               {cnpj && (
-                <p className="text-[11px] text-gray-700 uppercase font-mono">
+                <p className="text-[10px] text-gray-700 uppercase font-mono leading-none">
                   CNPJ: {cnpj}
                   {tradeName && tradeName !== companyName ? ` · ${tradeName}` : ''}
                 </p>
               )}
-              {addressLine && <p className="text-[10px] text-gray-600 uppercase">{addressLine}</p>}
+              {addressLine && (
+                <p className="text-[9px] text-gray-600 uppercase leading-tight">{addressLine}</p>
+              )}
               {phone && (
-                <p className="text-[10px] text-gray-600 uppercase font-mono">FONE: {phone}</p>
+                <p className="text-[9px] text-gray-600 uppercase font-mono leading-tight">
+                  FONE: {phone}
+                </p>
               )}
             </div>
           </div>
 
           <div className="text-right shrink-0">
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+            <p className="text-[9px] font-bold text-gray-500 uppercase tracking-wider">
               TRANSFERÊNCIA DE MATERIAIS
             </p>
-            <p className="text-2xl font-bold font-mono text-[#2070A0] uppercase leading-tight">
+            <p className="text-xl font-bold font-mono text-[#2070A0] uppercase leading-tight">
               {transfer.numero}
             </p>
-            <p className="text-[11px] font-bold uppercase mt-1">
+            <p className="text-[10px] font-bold uppercase mt-0.5">
               STATUS:{' '}
               <span
-                className={`px-1.5 py-0.5 rounded text-[10px] border ${
+                className={`px-1.5 py-0.2 rounded text-[9px] border font-bold ${
                   transfer.status === 'RECEBIDA'
                     ? 'border-emerald-600 text-emerald-900 bg-emerald-50'
                     : transfer.status === 'ENVIADA'
@@ -126,21 +129,21 @@ export const MaterialTransferPrintView = React.forwardRef<
       </div>
 
       {/* Bloco: ROTA (ORIGEM E DESTINO) E VÍNCULO COM A ORDEM DE SERVIÇO */}
-      <div className="mb-4 border border-black p-3 bg-gray-50 space-y-2.5">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="mb-2 border border-gray-400 p-2 bg-gray-50 text-[10px] uppercase">
+        <div className="grid grid-cols-2 gap-2">
           <div>
-            <span className="text-[10px] font-bold text-gray-600 block uppercase">
+            <span className="text-[9px] font-bold text-gray-600 block">
               UNIDADE DE ORIGEM (SOLICITANTE):
             </span>
-            <span className="text-sm font-bold text-black uppercase font-mono">
+            <span className="text-xs font-bold text-black font-mono">
               {transfer.unidade_origem}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-[10px] font-bold text-gray-600 block uppercase">
+            <span className="text-[9px] font-bold text-gray-600 block">
               UNIDADE DE DESTINO (SOLICITADA):
             </span>
-            <span className="text-sm font-bold text-[#2070A0] uppercase font-mono">
+            <span className="text-xs font-bold text-[#2070A0] font-mono">
               {transfer.unidade_destino}
             </span>
           </div>
@@ -148,194 +151,196 @@ export const MaterialTransferPrintView = React.forwardRef<
 
         {/* Vínculo com a Ordem de Serviço (Nº OS e ITEM DA OS) */}
         {(transfer.numero_os || transfer.item_os) && (
-          <div className="pt-2 border-t border-gray-300 grid grid-cols-2 gap-3 text-xs uppercase font-mono">
+          <div className="mt-1 pt-1 border-t border-gray-300 grid grid-cols-2 gap-2 font-mono">
             <div>
-              <span className="text-[10px] font-bold text-gray-600 block uppercase font-sans">
+              <span className="text-[9px] font-bold text-gray-600 block font-sans">
                 Nº ORDEM DE SERVIÇO (OS):
               </span>
-              <strong className="text-black text-sm">{transfer.numero_os || '-'}</strong>
+              <strong className="text-black text-xs">{transfer.numero_os || '-'}</strong>
             </div>
             <div className="text-right">
-              <span className="text-[10px] font-bold text-gray-600 block uppercase font-sans">
+              <span className="text-[9px] font-bold text-gray-600 block font-sans">
                 ITEM DA ORDEM DE SERVIÇO (OS):
               </span>
-              <strong className="text-black text-sm">{transfer.item_os || '-'}</strong>
+              <strong className="text-black text-xs">{transfer.item_os || '-'}</strong>
             </div>
           </div>
         )}
       </div>
 
-      {/* Bloco: RASTRO COMPLETO DE AUDITORIA */}
-      <div className="mb-4 border border-black p-3 space-y-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-black border-b border-gray-300 pb-1">
-          RASTREABILIDADE E HISTÓRICO DA TRANSFERÊNCIA
-        </h2>
+      {/* Bloco: RASTREABILIDADE COMPACTA LADO A LADO (SOLICITAÇÃO / ENVIO / RECEBIMENTO) */}
+      <div className="mb-2 border border-gray-400 p-2 bg-white text-[10px] uppercase">
+        <div className="flex items-center justify-between border-b border-gray-300 pb-1 mb-1.5">
+          <span className="font-bold text-[9.5px] tracking-wider text-black">
+            HISTÓRICO E RASTREABILIDADE OPERACIONAL
+          </span>
+          <span className="text-[8.5px] font-mono text-gray-500">FLUXO DE AUDITORIA</span>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px] uppercase pt-1">
+        <div className="grid grid-cols-3 gap-2">
           {/* 1. Solicitação */}
-          <div className="p-2 border border-gray-300 bg-white rounded">
-            <span className="text-[10px] font-bold text-amber-800 block">1. SOLICITAÇÃO</span>
-            <p className="mt-1">
-              SOLICITADO POR:{' '}
-              <strong className="block text-black">{transfer.solicitado_por_nome || '-'}</strong>
+          <div className="p-1.5 border border-amber-200 bg-amber-50/40 rounded">
+            <span className="text-[9px] font-bold text-amber-900 block border-b border-amber-200 pb-0.5 mb-1">
+              1. SOLICITAÇÃO
+            </span>
+            <p className="leading-tight">
+              <span className="text-gray-600 text-[8.5px]">POR: </span>
+              <strong className="text-black">{transfer.solicitado_por_nome || '-'}</strong>
             </p>
-            <p className="text-[10px] text-gray-700 font-mono mt-0.5">
-              DATA/HORA: {formatBrasiliaDateTime(transfer.data_solicitacao)}
+            <p className="font-mono text-[8.5px] text-gray-700 leading-tight mt-0.5">
+              EM: {formatBrasiliaDateTime(transfer.data_solicitacao)}
             </p>
             {transfer.observacao_solicitacao && (
-              <p className="text-[9.5px] text-gray-600 mt-1 italic">
+              <p className="text-[8.5px] text-gray-600 italic mt-0.5 line-clamp-2">
                 OBS: {transfer.observacao_solicitacao}
               </p>
             )}
           </div>
 
           {/* 2. Envio */}
-          <div className="p-2 border border-gray-300 bg-white rounded">
-            <span className="text-[10px] font-bold text-sky-800 block">2. ENVIO DE MATERIAL</span>
-            <p className="mt-1">
-              QUEM ENVIOU:{' '}
-              <strong className="block text-black">
+          <div className="p-1.5 border border-sky-200 bg-sky-50/40 rounded">
+            <span className="text-[9px] font-bold text-sky-900 block border-b border-sky-200 pb-0.5 mb-1">
+              2. ENVIO
+            </span>
+            <p className="leading-tight">
+              <span className="text-gray-600 text-[8.5px]">POR: </span>
+              <strong className="text-black">
                 {transfer.enviado_por_nome || (transfer.data_envio ? 'NÃO INFORMADO' : 'PENDENTE')}
               </strong>
             </p>
-            <p className="text-[10px] text-gray-700 font-mono mt-0.5">
-              DATA DE ENVIO:{' '}
-              {transfer.data_envio ? formatBrasiliaDate(transfer.data_envio) : 'PENDENTE'}
+            <p className="font-mono text-[8.5px] text-gray-700 leading-tight mt-0.5">
+              DATA: {transfer.data_envio ? formatBrasiliaDate(transfer.data_envio) : 'PENDENTE'}
             </p>
             {transfer.observacao_envio && (
-              <p className="text-[9.5px] text-gray-600 mt-1 italic">
+              <p className="text-[8.5px] text-gray-600 italic mt-0.5 line-clamp-2">
                 OBS: {transfer.observacao_envio}
               </p>
             )}
           </div>
 
           {/* 3. Recebimento */}
-          <div className="p-2 border border-gray-300 bg-white rounded">
-            <span className="text-[10px] font-bold text-emerald-800 block">
-              3. CONFERÊNCIA E RECEBIMENTO
+          <div className="p-1.5 border border-emerald-200 bg-emerald-50/40 rounded">
+            <span className="text-[9px] font-bold text-emerald-900 block border-b border-emerald-200 pb-0.5 mb-1">
+              3. RECEBIMENTO
             </span>
-            <p className="mt-1">
-              RECEBIDO POR:{' '}
-              <strong className="block text-black">
+            <p className="leading-tight">
+              <span className="text-gray-600 text-[8.5px]">POR: </span>
+              <strong className="text-black">
                 {transfer.recebido_por_nome ||
                   (transfer.data_recebimento ? 'NÃO INFORMADO' : 'PENDENTE')}
               </strong>
             </p>
-            <p className="text-[10px] text-gray-700 font-mono mt-0.5">
-              DATA/HORA:{' '}
+            <p className="font-mono text-[8.5px] text-gray-700 leading-tight mt-0.5">
+              EM:{' '}
               {transfer.data_recebimento
                 ? formatBrasiliaDateTime(transfer.data_recebimento)
                 : 'PENDENTE'}
             </p>
             {transfer.observacao_recebimento && (
-              <p className="text-[9.5px] text-gray-600 mt-1 italic">
+              <p className="text-[8.5px] text-gray-600 italic mt-0.5 line-clamp-2">
                 OBS: {transfer.observacao_recebimento}
               </p>
             )}
           </div>
         </div>
 
-        {/* Cancelamento se aplicável */}
+        {/* Faixa de cancelamento se aplicável */}
         {transfer.status === 'CANCELADA' && (
-          <div className="p-2.5 border border-rose-500 bg-rose-50 text-rose-950 rounded text-[11px] uppercase mt-2">
-            <div className="flex items-center justify-between font-bold text-rose-800">
-              <span>TRANSFERÊNCIA CANCELADA</span>
-              <span className="font-mono text-[10px]">
-                {formatBrasiliaDateTime(transfer.data_cancelamento)}
-              </span>
+          <div className="mt-1.5 p-1 px-2 border border-rose-300 bg-rose-50 text-rose-950 rounded text-[9px] flex items-center justify-between">
+            <div>
+              <strong className="text-rose-900">CANCELADA POR: </strong>
+              <span>{transfer.cancelado_por_nome || '-'}</span>
+              {transfer.motivo_cancelamento && (
+                <span className="ml-2 italic text-rose-800">
+                  (MOTIVO: {transfer.motivo_cancelamento})
+                </span>
+              )}
             </div>
-            <p className="mt-0.5">
-              CANCELADO POR: <strong>{transfer.cancelado_por_nome || '-'}</strong>
-            </p>
-            {transfer.motivo_cancelamento && (
-              <p className="text-[10px] text-rose-900 mt-0.5">
-                MOTIVO: {transfer.motivo_cancelamento}
-              </p>
-            )}
+            <span className="font-mono text-[8.5px] text-rose-800">
+              {formatBrasiliaDateTime(transfer.data_cancelamento)}
+            </span>
           </div>
         )}
       </div>
 
       {/* Tabela de Materiais da Transferência (Catálogo + Linhas Livres) — SEM NENHUM R$ */}
-      <div className="mb-6">
-        <div className="border border-black">
-          <div className="bg-gray-100 p-2 border-b border-black flex items-center justify-between">
-            <span className="font-bold uppercase tracking-wider text-xs text-black">
-              MATERIAIS DA TRANSFERÊNCIA ({items.length} ITEM/ITENS)
-            </span>
-            <span className="text-[10px] uppercase font-mono text-gray-600">
-              DOCUMENTO OPERACIONAL DE PRODUÇÃO
-            </span>
-          </div>
-
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-400 text-gray-700 text-[10px] uppercase">
-                <th className="py-2 px-3 border-r border-gray-300 w-12 text-center font-bold">
-                  ITEM
-                </th>
-                <th className="py-2 px-3 border-r border-gray-300 font-bold">
-                  DESCRIÇÃO DO MATERIAL / ESPECIFICAÇÃO
-                </th>
-                <th className="py-2 px-3 border-r border-gray-300 w-28 text-center font-bold">
-                  QUANTIDADE
-                </th>
-                <th className="py-2 px-3 font-bold">OBSERVAÇÕES DO ITEM</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-300 uppercase">
-              {items.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-4 text-center text-gray-500 italic">
-                    NENHUM MATERIAL LISTADO.
-                  </td>
-                </tr>
-              ) : (
-                items.map((it, idx) => (
-                  <tr key={it.id || idx} className="hover:bg-gray-50">
-                    <td className="py-2 px-3 border-r border-gray-300 text-center font-mono font-bold text-gray-700">
-                      {String(idx + 1).padStart(2, '0')}
-                    </td>
-                    <td className="py-2 px-3 border-r border-gray-300 font-bold text-black">
-                      {it.item_nome}
-                    </td>
-                    <td className="py-2 px-3 border-r border-gray-300 text-center font-mono font-bold text-black">
-                      {it.quantidade} {it.unidade_medida || 'UN'}
-                    </td>
-                    <td className="py-2 px-3 text-gray-700 text-[11px]">{it.observacao || '-'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <div className="mb-2 border border-black">
+        <div className="bg-gray-100 py-1 px-2 border-b border-black flex items-center justify-between">
+          <span className="font-bold uppercase tracking-wider text-[10px] text-black">
+            MATERIAIS DA TRANSFERÊNCIA ({items.length} {items.length === 1 ? 'ITEM' : 'ITENS'})
+          </span>
+          <span className="text-[8.5px] uppercase font-mono text-gray-600">
+            DOCUMENTO OPERACIONAL DE PRODUÇÃO
+          </span>
         </div>
+
+        <table className="w-full text-left text-[10px] border-collapse">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-400 text-gray-800 text-[9px] uppercase">
+              <th className="py-1 px-2 border-r border-gray-300 w-10 text-center font-bold">
+                ITEM
+              </th>
+              <th className="py-1 px-2 border-r border-gray-300 font-bold">
+                DESCRIÇÃO DO MATERIAL / ESPECIFICAÇÃO
+              </th>
+              <th className="py-1 px-2 border-r border-gray-300 w-24 text-center font-bold">
+                QUANTIDADE
+              </th>
+              <th className="py-1 px-2 font-bold">OBSERVAÇÕES DO ITEM</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-300 uppercase">
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="py-3 text-center text-gray-500 italic text-[10px]">
+                  NENHUM MATERIAL LISTADO.
+                </td>
+              </tr>
+            ) : (
+              items.map((it, idx) => (
+                <tr key={it.id || idx} className="hover:bg-gray-50">
+                  <td className="py-1 px-2 border-r border-gray-300 text-center font-mono font-bold text-gray-700">
+                    {String(idx + 1).padStart(2, '0')}
+                  </td>
+                  <td className="py-1 px-2 border-r border-gray-300 font-bold text-black">
+                    {it.item_nome}
+                  </td>
+                  <td className="py-1 px-2 border-r border-gray-300 text-center font-mono font-bold text-black">
+                    {it.quantidade} {it.unidade_medida || 'UN'}
+                  </td>
+                  <td className="py-1 px-2 text-gray-700 text-[9.5px]">{it.observacao || '-'}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {/* Área de Assinaturas e Carimbos */}
-      <div className="border border-black p-4 mt-8 break-inside-avoid">
-        <h3 className="text-[10px] font-bold uppercase tracking-wider text-gray-600 mb-6 text-center">
+      {/* Área de Assinaturas e Carimbos — compacta para caber em 1 folha A4 */}
+      <div className="border border-black p-2 mt-2 break-inside-avoid">
+        <h3 className="text-[9px] font-bold uppercase tracking-wider text-gray-700 mb-4 text-center">
           TERMO DE CONFERÊNCIA E RECEBIMENTO FÍSICO DOS MATERIAIS
         </h3>
 
-        <div className="grid grid-cols-2 gap-8 text-center text-xs uppercase pt-4">
+        <div className="grid grid-cols-2 gap-6 text-center text-[10px] uppercase">
           <div>
             <div className="border-t border-black pt-1 font-bold text-black">
               RESPONSÁVEL PELO ENVIO ({transfer.unidade_origem})
             </div>
-            <p className="text-[10px] text-gray-600 font-mono mt-0.5">NOME / ASSINATURA / DATA</p>
+            <p className="text-[8.5px] text-gray-600 font-mono mt-0.5">NOME / ASSINATURA / DATA</p>
           </div>
 
           <div>
             <div className="border-t border-black pt-1 font-bold text-black">
               RESPONSÁVEL PELO RECEBIMENTO ({transfer.unidade_destino})
             </div>
-            <p className="text-[10px] text-gray-600 font-mono mt-0.5">NOME / ASSINATURA / DATA</p>
+            <p className="text-[8.5px] text-gray-600 font-mono mt-0.5">NOME / ASSINATURA / DATA</p>
           </div>
         </div>
       </div>
 
       {/* Rodapé de Emissão */}
-      <div className="mt-4 pt-2 border-t border-gray-300 flex items-center justify-between text-[9px] text-gray-500 uppercase font-mono">
+      <div className="mt-2 pt-1 border-t border-gray-300 flex items-center justify-between text-[8px] text-gray-500 uppercase font-mono">
         <span>MRT BUSMAR - SISTEMA DE GESTÃO INTEGRADO</span>
         <span>
           IMPRESSO EM: {new Date().toLocaleDateString('pt-BR')} ÀS{' '}

@@ -386,18 +386,30 @@ export function TransferenciaMateriais() {
     setFormItems((prev) => prev.filter((_, idx) => idx !== index))
   }
 
-  // Ação de Impressão da transferência
+  // Ação de Impressão da transferência com classe de controle no body e limpeza automática
   const handlePrintTransfer = (transfer: MaterialTransferModel) => {
     setPrintingTransfer(transfer)
+    document.body.classList.add('printing-material-transfer')
     const originalTitle = document.title
     document.title = `Transferência ${transfer.numero}`
+
+    let cleanedUp = false
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      document.body.classList.remove('printing-material-transfer')
+      setPrintingTransfer(null)
+      document.title = originalTitle
+      window.removeEventListener('afterprint', cleanup)
+    }
+
+    window.addEventListener('afterprint', cleanup)
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
-        setTimeout(() => {
-          document.title = originalTitle
-        }, 1000)
+        setTimeout(cleanup, 1000)
       }
     }, 250)
   }
