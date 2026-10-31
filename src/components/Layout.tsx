@@ -1487,7 +1487,8 @@ export default function Layout() {
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   className="p-2 rounded-xl bg-white dark:bg-[#141E2B] border border-[#D6E3EE] dark:border-[#203144] text-[#1B2A38] dark:text-[#E1EAF2] hover:bg-[#F2F7FA] dark:hover:bg-[#1B2838] shadow-2xs md:hidden transition-all"
-                  aria-label="Abrir menu lateral"
+                  title="ABRIR MENU LATERAL"
+                  aria-label="ABRIR MENU LATERAL"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
@@ -1540,19 +1541,19 @@ export default function Layout() {
 
               {/* Lado Direito do Header: Ícone de Sugestões + Sino de Notificações + Avatar do Usuário */}
               <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                {/* Botão de personalização rápido visível no topo caso esteja em Top Navigation */}
+                {/* Botão de personalização rápido visível no topo caso esteja em Top Navigation (somente ícone com tooltip em caixa alta) */}
                 {isTopNav && (
                   <button
                     type="button"
                     onClick={() => setCustomizationModalOpen(true)}
-                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-white dark:bg-[#141E2B] hover:bg-[#F2F7FA] dark:hover:bg-[#1B2838] border border-[#D6E3EE] dark:border-[#203144] shadow-2xs transition-all"
-                    title="Personalizar Cores e Layout"
+                    className="hidden md:inline-flex items-center justify-center h-9 w-9 rounded-xl bg-white dark:bg-[#141E2B] hover:bg-[#F2F7FA] dark:hover:bg-[#1B2838] border border-[#D6E3EE] dark:border-[#203144] shadow-2xs transition-all"
+                    title="PERSONALIZAR CORES E TEMA"
+                    aria-label="PERSONALIZAR CORES E TEMA"
                   >
                     <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0 shadow-2xs"
+                      className="h-3 w-3 rounded-full shrink-0 shadow-2xs"
                       style={{ backgroundColor: 'var(--mrt-theme-primary)' }}
                     />
-                    <span>Tema</span>
                   </button>
                 )}{' '}
                 {/* Ícone de Sugestões e Ideias (Lâmpada) */}
@@ -1560,11 +1561,11 @@ export default function Layout() {
                   type="button"
                   onClick={() => setSuggestionsModalOpen(true)}
                   className="relative p-2 rounded-xl bg-white dark:bg-[#141E2B] text-[#5A6D80] dark:text-[#8EABC0] hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/40 border border-[#D6E3EE] dark:border-[#203144] transition-all group shadow-2xs"
-                  title="Enviar Sugestão ou Ideia para o Sistema"
-                  aria-label="Enviar Sugestão ou Ideia"
+                  title="ENVIAR SUGESTÃO OU IDEIA PARA O SISTEMA"
+                  aria-label="ENVIAR SUGESTÃO OU IDEIA PARA O SISTEMA"
                 >
                   <Lightbulb className="h-5 w-5 text-amber-500 group-hover:scale-110 transition-transform" />
-                  <span className="sr-only">Sugestões e Ideias</span>
+                  <span className="sr-only">SUGESTÕES E IDEIAS</span>
                 </button>
                 {/* Sino de Notificações */}
                 <NotificationBell />
@@ -1574,8 +1575,8 @@ export default function Layout() {
                     <button
                       type="button"
                       className="relative p-0.5 rounded-full hover:ring-2 hover:ring-[#2070A0]/40 transition-all shrink-0 focus:outline-none"
-                      title={formatDisplayName(user) || 'Perfil do Usuário'}
-                      aria-label="Menu do perfil do usuário"
+                      title={formatDisplayName(user)?.toUpperCase() || 'PERFIL DO USUÁRIO'}
+                      aria-label="MENU DO PERFIL DO USUÁRIO"
                     >
                       <div className="h-9 w-9 rounded-full bg-[#2070A0]/20 dark:bg-[#2070A0]/30 text-[#1B5E86] dark:text-[#8EC5E8] flex items-center justify-center font-bold text-sm shrink-0 border border-[#2070A0]/50 dark:border-[#2070A0]/60 transition-colors">
                         {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}

@@ -294,7 +294,8 @@ export function NotificationBell() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Notificações"
+          title="NOTIFICAÇÕES DO SISTEMA"
+          aria-label="NOTIFICAÇÕES DO SISTEMA"
           className="relative p-2 rounded-xl bg-white dark:bg-[#1A2218] text-[#22301E] dark:text-[#E2ECE0] hover:bg-[#F4F8F2] dark:hover:bg-[#242D21] border border-[#DCE8D6] dark:border-[#2C3629] shadow-2xs transition-all focus:outline-none focus:ring-2 focus:ring-[var(--mrt-theme-primary)]/40"
         >
           <Bell className="h-5 w-5" />
@@ -327,15 +328,15 @@ export function NotificationBell() {
             size="sm"
             onClick={handleMarkAllRead}
             disabled={loading || unreadCount === 0}
-            className="h-7 px-2.5 text-[11px] font-semibold text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-            title="Marcar todas as notificações como lidas"
+            className="h-7 w-7 p-0 rounded-lg text-[var(--mrt-theme-primary)] hover:bg-white dark:hover:bg-[#20291F] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+            title="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
+            aria-label="MARCAR TODAS AS NOTIFICAÇÕES COMO LIDAS"
           >
             {loading ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <CheckCheck className="h-3.5 w-3.5" />
             )}
-            Marcar como lida
           </Button>{' '}
         </div>
 
