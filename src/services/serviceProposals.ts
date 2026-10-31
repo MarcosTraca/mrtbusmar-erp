@@ -9,6 +9,7 @@ import {
   formatInstallmentLabel,
   matchesSearch,
 } from '@/lib/formatters'
+import { sanitizeServiceTypeNames, DEFAULT_PRODUCTION_TYPES } from './productionTypes'
 
 export type ServiceProposalStatus =
   | 'rascunho'
@@ -226,18 +227,34 @@ export interface ServiceProposalFilterOptions {
   endDate?: string
 }
 
-export function parseProposalItems(items: any): ProposalItem[] {
+export function parseProposalItems(items: any, canonicalTypes?: string[]): ProposalItem[] {
   if (!items) return []
-  if (Array.isArray(items)) return items
-  if (typeof items === 'string') {
+  let rawList: any[] = []
+  if (Array.isArray(items)) {
+    rawList = items
+  } else if (typeof items === 'string') {
     try {
       const parsed = JSON.parse(items)
-      return Array.isArray(parsed) ? parsed : []
+      rawList = Array.isArray(parsed) ? parsed : []
     } catch {
-      return []
+      rawList = []
     }
+  } else {
+    return []
   }
-  return []
+
+  const canonical =
+    canonicalTypes && canonicalTypes.length > 0 ? canonicalTypes : [...DEFAULT_PRODUCTION_TYPES]
+
+  return rawList.map((it: any) => {
+    if (!it || typeof it !== 'object') return it
+    const rawSvcs = it.serviceTypes || it.service_types
+    const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
+    return {
+      ...it,
+      serviceTypes: sanitizeServiceTypeNames(svcs, canonical),
+    }
+  })
 }
 
 export function parseProposalInstallments(data: any): ProposalInstallment[] {
@@ -918,6 +935,9 @@ export async function approveProposalByClient(
           unitPrice: it.unitPrice,
           subtotal: it.subtotal,
           description: it.description,
+          serviceTypes: sanitizeServiceTypeNames(it.serviceTypes || [], [
+            ...DEFAULT_PRODUCTION_TYPES,
+          ]),
         })),
         total: proposal.total || 0,
         installments_data: installments,
@@ -1233,11 +1253,14 @@ export async function createMirrorServiceOrder(
       freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
       subtotal: Number(it.subtotal) || 0,
       total_price: Number(it.subtotal) || 0,
-      serviceTypes: Array.isArray(it.serviceTypes)
-        ? [...it.serviceTypes]
-        : Array.isArray(it.service_types)
-          ? [...it.service_types]
-          : [],
+      serviceTypes: sanitizeServiceTypeNames(
+        Array.isArray(it.serviceTypes)
+          ? it.serviceTypes
+          : Array.isArray(it.service_types)
+            ? it.service_types
+            : [],
+        [...DEFAULT_PRODUCTION_TYPES],
+      ),
     })),
     total: proposal.total,
     installments_data: installments,

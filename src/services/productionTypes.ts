@@ -67,3 +67,60 @@ export async function updateProductionType(
 export async function deleteProductionType(id: string): Promise<boolean> {
   return await pb.collection('production_types').delete(id)
 }
+
+/**
+ * Lista canônica de tipos de serviço padrão solicitados pela MRT Busmar.
+ */
+export const DEFAULT_PRODUCTION_TYPES = [
+  'Calandra',
+  'Calhas e Rufos',
+  'Corte a Laser',
+  'Dobra de Chapa',
+  'Dobra de Tubo',
+  'Guilhotina',
+  'Hidrojato',
+  'Plasma',
+  'Solda Laser',
+  'Solda MAG',
+  'Solda TIG',
+] as const
+
+/**
+ * Sanitiza uma lista de nomes de tipos de serviço contra uma lista canônica de tipos cadastrados.
+ * Mantém apenas valores que correspondem a um tipo cadastrado (comparação case-insensitive e com trim).
+ * Retorna o nome no formato canônico cadastrado, descartando frases descritivas longas.
+ */
+export function sanitizeServiceTypeNames(types: unknown, canonicalList: string[]): string[] {
+  if (!Array.isArray(types)) return []
+  if (!Array.isArray(canonicalList) || canonicalList.length === 0) {
+    // Se a lista canônica vier vazia, filtra contra DEFAULT_PRODUCTION_TYPES
+    canonicalList = [...DEFAULT_PRODUCTION_TYPES]
+  }
+
+  const canonicalMap = new Map<string, string>()
+  for (const c of canonicalList) {
+    if (typeof c === 'string') {
+      const trimmed = c.trim()
+      if (trimmed) {
+        canonicalMap.set(trimmed.toLowerCase(), trimmed)
+      }
+    }
+  }
+
+  const result: string[] = []
+  const seen = new Set<string>()
+
+  for (const raw of types) {
+    if (typeof raw !== 'string') continue
+    const clean = raw.trim()
+    if (!clean) continue
+    const lower = clean.toLowerCase()
+    const canonicalName = canonicalMap.get(lower)
+    if (canonicalName && !seen.has(lower)) {
+      seen.add(lower)
+      result.push(canonicalName)
+    }
+  }
+
+  return result
+}

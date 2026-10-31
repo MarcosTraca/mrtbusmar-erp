@@ -160,16 +160,41 @@ export interface ServiceOrderFilterOptions {
 
 export function parseOrderItems(items: any): ServiceOrderItem[] {
   if (!items) return []
-  if (Array.isArray(items)) return items
-  if (typeof items === 'string') {
+  let rawList: any[] = []
+  if (Array.isArray(items)) {
+    rawList = items
+  } else if (typeof items === 'string') {
     try {
       const parsed = JSON.parse(items)
-      return Array.isArray(parsed) ? parsed : []
+      rawList = Array.isArray(parsed) ? parsed : []
     } catch {
-      return []
+      rawList = []
     }
+  } else {
+    return []
   }
-  return []
+
+  // Sanitiza serviceTypes garantindo que só tipos válidos/canônicos sobrevivam
+  return rawList.map((it: any) => {
+    if (!it || typeof it !== 'object') return it
+    const rawSvcs = it.serviceTypes || it.service_types
+    if (rawSvcs !== undefined) {
+      const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
+      // Descarta textos descritivos longos (> 50 chars ou com quebras de linha)
+      const cleanSvcs = svcs.filter(
+        (s: any) =>
+          typeof s === 'string' &&
+          s.trim().length > 0 &&
+          s.trim().length <= 50 &&
+          !s.includes('\n'),
+      )
+      return {
+        ...it,
+        serviceTypes: cleanSvcs,
+      }
+    }
+    return it
+  })
 }
 
 export function parseOrderInstallments(data: any): ProposalInstallment[] {
