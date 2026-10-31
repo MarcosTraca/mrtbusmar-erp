@@ -3142,316 +3142,327 @@ export function OrdemServicoForm() {
             <fieldset disabled={effectiveReadOnly} className="contents space-y-6">
               {/* CARD 1: DADOS GERAIS E CLIENTE (OCULTO PARA CARGO PRODUÇÃO) */}
               {!isProducaoUser && (
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
-                  <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                      1. Informações Gerais e Cliente
-                    </h2>
-                    <p className="text-xs text-[#6E7A68]">
-                      Identificação do cliente, status de produção e comerciais
-                    </p>
-                  </div>
-                  <span className="font-mono text-xs font-bold bg-[#EFF6FA] text-[#2070A0] px-3 py-1 rounded-full border border-[#A5CBE3]">
-                    {officialNumber}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Seleção do Cliente com botão de cadastro rápido (+) */}
-                  <div className="space-y-1.5 lg:col-span-2">
-                    <div className="flex items-center justify-between">
-                      <Label
-                        htmlFor="client_id"
-                        className="text-xs font-semibold text-[#22301E] uppercase"
-                      >
-                        CLIENTE <span className="text-[#C76A5A]">*</span>
-                      </Label>
-                      <button
-                        type="button"
-                        onClick={() => setClientChoiceDialogOpen(true)}
-                        className="text-xs font-bold text-[#2070A0] hover:text-[#185880] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
-                      >
-                        <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
-                      </button>
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+                  <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
+                    <div>
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                        1. Informações Gerais e Cliente
+                      </h2>
+                      <p className="text-xs text-[#6E7A68]">
+                        Identificação do cliente, status de produção e comerciais
+                      </p>
                     </div>
+                    <span className="font-mono text-xs font-bold bg-[#EFF6FA] text-[#2070A0] px-3 py-1 rounded-full border border-[#A5CBE3]">
+                      {officialNumber}
+                    </span>
+                  </div>
 
-                    <ClienteAutocomplete
-                      id="client_id"
-                      clients={clients}
-                      value={clientId}
-                      onChange={setClientId}
-                      placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
-                      showBadges={true}
-                    />
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Seleção do Cliente com botão de cadastro rápido (+) */}
+                    <div className="space-y-1.5 lg:col-span-2">
+                      <div className="flex items-center justify-between">
+                        <Label
+                          htmlFor="client_id"
+                          className="text-xs font-semibold text-[#22301E] uppercase"
+                        >
+                          CLIENTE <span className="text-[#C76A5A]">*</span>
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => setClientChoiceDialogOpen(true)}
+                          className="text-xs font-bold text-[#2070A0] hover:text-[#185880] inline-flex items-center gap-1 hover:underline cursor-pointer uppercase"
+                        >
+                          <Plus className="h-3 w-3 stroke-[3]" /> NOVO CLIENTE
+                        </button>
+                      </div>
 
-                    {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
-                    {selectedClient && (
-                      <div className="pt-2">
-                        <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold text-[#556350] uppercase">
-                              CONDIÇÃO DE FATURAMENTO:
-                            </span>
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${
-                                (selectedClient.billing_condition || '')
-                                  .toUpperCase()
-                                  .includes('BLOQUEADO')
-                                  ? 'bg-[#FFEBEE] text-[#C62828] border-[#EF9A9A]'
-                                  : (selectedClient.billing_condition || '')
-                                        .toUpperCase()
-                                        .includes('LIBERADO')
-                                    ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                      <ClienteAutocomplete
+                        id="client_id"
+                        clients={clients}
+                        value={clientId}
+                        onChange={setClientId}
+                        placeholder="DIGITE O NOME DO CLIENTE OU SELECIONE NA LISTA..."
+                        showBadges={true}
+                      />
+
+                      {/* Informações financeiras do cliente (TAREFA B: CONDIÇÃO, LIMITE e SALDO DISPONÍVEL) */}
+                      {selectedClient && (
+                        <div className="pt-2">
+                          <div className="p-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] flex flex-wrap items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-[#556350] uppercase">
+                                CONDIÇÃO DE FATURAMENTO:
+                              </span>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${
+                                  (selectedClient.billing_condition || '')
+                                    .toUpperCase()
+                                    .includes('BLOQUEADO')
+                                    ? 'bg-[#FFEBEE] text-[#C62828] border-[#EF9A9A]'
                                     : (selectedClient.billing_condition || '')
                                           .toUpperCase()
-                                          .includes('ANÁLISE') ||
-                                        (selectedClient.billing_condition || '')
-                                          .toUpperCase()
-                                          .includes('ANALISE')
-                                      ? 'bg-[#FFF8E1] text-[#F57F17] border-[#FFE082]'
-                                      : 'bg-[#EFF5FC] text-[#1565C0] border-[#BBDEFB]'
-                              }`}
-                            >
-                              {(
-                                selectedClient.billing_condition ||
-                                'À VISTA — AUTOMÁTICO DO SISTEMA'
-                              ).toUpperCase()}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-4 text-xs font-mono">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
-                                LIMITE DE CRÉDITO:
-                              </span>
-                              <span className="font-bold text-[#22301E]">
-                                {formatCurrencyBRL(
-                                  clientCreditInfo?.creditLimit ??
-                                    (Number(selectedClient.credit_limit) || 0),
-                                )}
+                                          .includes('LIBERADO')
+                                      ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7]'
+                                      : (selectedClient.billing_condition || '')
+                                            .toUpperCase()
+                                            .includes('ANÁLISE') ||
+                                          (selectedClient.billing_condition || '')
+                                            .toUpperCase()
+                                            .includes('ANALISE')
+                                        ? 'bg-[#FFF8E1] text-[#F57F17] border-[#FFE082]'
+                                        : 'bg-[#EFF5FC] text-[#1565C0] border-[#BBDEFB]'
+                                }`}
+                              >
+                                {(
+                                  selectedClient.billing_condition ||
+                                  'À VISTA — AUTOMÁTICO DO SISTEMA'
+                                ).toUpperCase()}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
-                                SALDO DISPONÍVEL:
-                              </span>
-                              <span
-                                className={`font-bold ${
-                                  (clientCreditInfo?.availableBalance ?? 0) < 0
-                                    ? 'text-[#C76A5A]'
-                                    : 'text-[#2E7D32]'
-                                }`}
-                              >
-                                {loadingClientCredit
-                                  ? 'CALCULANDO...'
-                                  : formatCurrencyBRL(clientCreditInfo?.availableBalance ?? 0)}
-                              </span>
+                            <div className="flex items-center gap-4 text-xs font-mono">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                                  LIMITE DE CRÉDITO:
+                                </span>
+                                <span className="font-bold text-[#22301E]">
+                                  {formatCurrencyBRL(
+                                    clientCreditInfo?.creditLimit ??
+                                      (Number(selectedClient.credit_limit) || 0),
+                                  )}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[#6E7A68] text-[11px] font-sans font-semibold uppercase">
+                                  SALDO DISPONÍVEL:
+                                </span>
+                                <span
+                                  className={`font-bold ${
+                                    (clientCreditInfo?.availableBalance ?? 0) < 0
+                                      ? 'text-[#C76A5A]'
+                                      : 'text-[#2E7D32]'
+                                  }`}
+                                >
+                                  {loadingClientCredit
+                                    ? 'CALCULANDO...'
+                                    : formatCurrencyBRL(clientCreditInfo?.availableBalance ?? 0)}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
 
-                  {/* Status de Produção da OS */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="order_status" className="text-xs font-semibold text-[#22301E]">
-                      STATUS DE PRODUÇÃO
-                    </Label>
-                    <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger
-                        id="order_status"
-                        className={getProductionStatusSelectTriggerClass(status)}
+                    {/* Status de Produção da OS */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="order_status"
+                        className="text-xs font-semibold text-[#22301E]"
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {SERVICE_ORDER_STATUSES.map((st) => (
-                          <SelectItem key={st.value} value={st.value} className="text-xs uppercase">
-                            {st.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                        STATUS DE PRODUÇÃO
+                      </Label>
+                      <Select value={status} onValueChange={setStatus}>
+                        <SelectTrigger
+                          id="order_status"
+                          className={getProductionStatusSelectTriggerClass(status)}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          {SERVICE_ORDER_STATUSES.map((st) => (
+                            <SelectItem
+                              key={st.value}
+                              value={st.value}
+                              className="text-xs uppercase"
+                            >
+                              {st.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  {/* Status Comercial */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="commercial_status"
-                      className="text-xs font-semibold text-[#22301E]"
-                    >
-                      STATUS COMERCIAL
-                    </Label>
-                    <Select value={commercialStatus} onValueChange={setCommercialStatus}>
-                      <SelectTrigger
-                        id="commercial_status"
-                        className={getCommercialStatusSelectTriggerClass(commercialStatus)}
+                    {/* Status Comercial */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="commercial_status"
+                        className="text-xs font-semibold text-[#22301E]"
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {commercialStatusesList.length > 0
-                          ? commercialStatusesList.map((cs) => (
-                              <SelectItem key={cs.id} value={cs.name} className="text-xs uppercase">
-                                {cs.name}
-                              </SelectItem>
-                            ))
-                          : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
-                              <SelectItem key={cs} value={cs} className="text-xs uppercase">
-                                {cs}
-                              </SelectItem>
-                            ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                        STATUS COMERCIAL
+                      </Label>
+                      <Select value={commercialStatus} onValueChange={setCommercialStatus}>
+                        <SelectTrigger
+                          id="commercial_status"
+                          className={getCommercialStatusSelectTriggerClass(commercialStatus)}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          {commercialStatusesList.length > 0
+                            ? commercialStatusesList.map((cs) => (
+                                <SelectItem
+                                  key={cs.id}
+                                  value={cs.name}
+                                  className="text-xs uppercase"
+                                >
+                                  {cs.name}
+                                </SelectItem>
+                              ))
+                            : CANONICAL_COMMERCIAL_STATUSES.map((cs) => (
+                                <SelectItem key={cs} value={cs} className="text-xs uppercase">
+                                  {cs}
+                                </SelectItem>
+                              ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                  {/* Data de Emissão */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="issue_date"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      DATA DE EMISSÃO
-                    </Label>
-                    <Input
-                      id="issue_date"
-                      type="date"
-                      value={issueDate}
-                      onChange={(e) => setIssueDate(e.target.value)}
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
-                    />
-                  </div>
-
-                  {/* Prazo de Entrega */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="execution_deadline"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      PRAZO DE EXECUÇÃO
-                    </Label>
-                    <Input
-                      id="execution_deadline"
-                      placeholder="EX: 5 DIAS ÚTEIS, 15/10/2025..."
-                      value={executionDeadline}
-                      onChange={(e) => setExecutionDeadline(e.target.value.toUpperCase())}
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
-                    />
-                  </div>
-
-                  {/* Proposta Vinculada */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="ref_proposal_number"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      PROPOSTA VINCULADA (Nº)
-                    </Label>
-                    <Input
-                      id="ref_proposal_number"
-                      placeholder="EX: PROP-0042/25"
-                      value={refProposalNumber}
-                      onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                    />
-                  </div>
-
-                  {/* Pedido de Compra (OC) */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="purchase_order_number"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      PEDIDO DE COMPRA (OC)
-                    </Label>
-                    <Input
-                      id="purchase_order_number"
-                      placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
-                      value={purchaseOrderNumber}
-                      onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                    />
-                  </div>
-
-                  {/* Vendedor / Responsável */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="order_responsible"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      VENDEDOR / RESPONSÁVEL
-                    </Label>
-                    <Select value={orderResponsible} onValueChange={setOrderResponsible}>
-                      <SelectTrigger
-                        id="order_responsible"
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                    {/* Data de Emissão */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="issue_date"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
                       >
-                        <SelectValue placeholder="SELECIONE O VENDEDOR..." />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {sellersList.map((s) => (
-                          <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                        {sellersList.length === 0 && (
-                          <SelectItem
-                            value={user?.name || 'Administrador'}
-                            className="text-xs uppercase"
-                          >
-                            {user?.name || 'Administrador'}
-                          </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                        DATA DE EMISSÃO
+                      </Label>
+                      <Input
+                        id="issue_date"
+                        type="date"
+                        value={issueDate}
+                        onChange={(e) => setIssueDate(e.target.value)}
+                        className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono"
+                      />
+                    </div>
 
-                  {/* Número da Nota Fiscal */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="invoice_number"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      NOTA FISCAL (Nº)
-                    </Label>
-                    <Input
-                      id="invoice_number"
-                      placeholder="EX: 12345"
-                      value={invoiceNumber}
-                      onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
-                      className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
-                    />
-                  </div>
-
-                  {/* Tipo de Nota Fiscal */}
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="invoice_type"
-                      className="text-xs font-semibold text-[#22301E] uppercase"
-                    >
-                      TIPO DE NOTA
-                    </Label>
-                    <Select value={invoiceType} onValueChange={setInvoiceType}>
-                      <SelectTrigger
-                        id="invoice_type"
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                    {/* Prazo de Entrega */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="execution_deadline"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {INVOICE_TYPES.map((t) => (
-                          <SelectItem key={t} value={t} className="text-xs">
-                            {t}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                        PRAZO DE EXECUÇÃO
+                      </Label>
+                      <Input
+                        id="execution_deadline"
+                        placeholder="EX: 5 DIAS ÚTEIS, 15/10/2025..."
+                        value={executionDeadline}
+                        onChange={(e) => setExecutionDeadline(e.target.value.toUpperCase())}
+                        className="h-10 rounded-xl border-[#DCE8D6] text-xs uppercase"
+                      />
+                    </div>
+
+                    {/* Proposta Vinculada */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="ref_proposal_number"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        PROPOSTA VINCULADA (Nº)
+                      </Label>
+                      <Input
+                        id="ref_proposal_number"
+                        placeholder="EX: PROP-0042/25"
+                        value={refProposalNumber}
+                        onChange={(e) => setRefProposalNumber(e.target.value.toUpperCase())}
+                        className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                      />
+                    </div>
+
+                    {/* Pedido de Compra (OC) */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="purchase_order_number"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        PEDIDO DE COMPRA (OC)
+                      </Label>
+                      <Input
+                        id="purchase_order_number"
+                        placeholder="Nº DO PEDIDO ENVIADO PELO CLIENTE"
+                        value={purchaseOrderNumber}
+                        onChange={(e) => setPurchaseOrderNumber(e.target.value.toUpperCase())}
+                        className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                      />
+                    </div>
+
+                    {/* Vendedor / Responsável */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="order_responsible"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        VENDEDOR / RESPONSÁVEL
+                      </Label>
+                      <Select value={orderResponsible} onValueChange={setOrderResponsible}>
+                        <SelectTrigger
+                          id="order_responsible"
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase font-medium"
+                        >
+                          <SelectValue placeholder="SELECIONE O VENDEDOR..." />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          {sellersList.map((s) => (
+                            <SelectItem key={s.id} value={s.name} className="text-xs uppercase">
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                          {sellersList.length === 0 && (
+                            <SelectItem
+                              value={user?.name || 'Administrador'}
+                              className="text-xs uppercase"
+                            >
+                              {user?.name || 'Administrador'}
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Número da Nota Fiscal */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="invoice_number"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        NOTA FISCAL (Nº)
+                      </Label>
+                      <Input
+                        id="invoice_number"
+                        placeholder="EX: 12345"
+                        value={invoiceNumber}
+                        onChange={(e) => setInvoiceNumber(e.target.value.toUpperCase())}
+                        className="h-10 rounded-xl border-[#DCE8D6] text-xs font-mono uppercase"
+                      />
+                    </div>
+
+                    {/* Tipo de Nota Fiscal */}
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="invoice_type"
+                        className="text-xs font-semibold text-[#22301E] uppercase"
+                      >
+                        TIPO DE NOTA
+                      </Label>
+                      <Select value={invoiceType} onValueChange={setInvoiceType}>
+                        <SelectTrigger
+                          id="invoice_type"
+                          className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-[#DCE8D6]">
+                          {INVOICE_TYPES.map((t) => (
+                            <SelectItem key={t} value={t} className="text-xs">
+                              {t}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </div>
-              </div>
               )}
 
               {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
@@ -3891,7 +3902,8 @@ export function OrdemServicoForm() {
                                                 setRawUnitPriceInputs((prev) => ({
                                                   ...prev,
                                                   [index]:
-                                                    currentBase !== undefined && currentBase !== null
+                                                    currentBase !== undefined &&
+                                                    currentBase !== null
                                                       ? String(currentBase).replace('.', ',')
                                                       : '',
                                                 }))
@@ -3925,7 +3937,8 @@ export function OrdemServicoForm() {
                                                 className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
                                                 title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
                                               >
-                                                + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                                                + {formatCurrencyBRL(item.freteRateadoUnitario)}{' '}
+                                                FRETE
                                               </div>
                                             )}
                                           </div>
@@ -3955,7 +3968,9 @@ export function OrdemServicoForm() {
                                               toggleItemExpansion(index)
                                             }}
                                             className="h-8 w-8 rounded-full border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
-                                            title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                            title={
+                                              isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                            }
                                             aria-label={
                                               isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
                                             }
@@ -4089,9 +4104,10 @@ export function OrdemServicoForm() {
                                                 const term = (serviceTypeSearchTerms[index] || '')
                                                   .trim()
                                                   .toLowerCase()
-                                                const filteredTypes = availableServiceTypeNames.filter(
-                                                  (s) => !term || s.toLowerCase().includes(term),
-                                                )
+                                                const filteredTypes =
+                                                  availableServiceTypeNames.filter(
+                                                    (s) => !term || s.toLowerCase().includes(term),
+                                                  )
 
                                                 if (filteredTypes.length === 0) {
                                                   return (
@@ -4319,21 +4335,29 @@ export function OrdemServicoForm() {
                                                 // Dados de alocação deste item/tag
                                                 const itemAlloc = orderAllocations[index]
                                                 const tagScope =
-                                                  (itemAlloc?.tag_scopes && itemAlloc.tag_scopes[svcName]) ||
+                                                  (itemAlloc?.tag_scopes &&
+                                                    itemAlloc.tag_scopes[svcName]) ||
                                                   itemAlloc?.exec_scope ||
                                                   'MATRIZ'
                                                 const tagDelivery =
-                                                  (itemAlloc?.tag_deliveries && itemAlloc.tag_deliveries[svcName]) ||
+                                                  (itemAlloc?.tag_deliveries &&
+                                                    itemAlloc.tag_deliveries[svcName]) ||
                                                   itemAlloc?.delivery_unit ||
-                                                  productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id ||
+                                                  productionUnitsList.find(
+                                                    (u) => u.tipo === 'MATRIZ',
+                                                  )?.id ||
                                                   ''
                                                 const tagStatus =
-                                                  (itemAlloc?.tag_statuses && itemAlloc.tag_statuses[svcName]) ||
+                                                  (itemAlloc?.tag_statuses &&
+                                                    itemAlloc.tag_statuses[svcName]) ||
                                                   itemAlloc?.status ||
                                                   'PENDENTE'
 
                                                 const updateTagAllocation = (
-                                                  field: 'tag_scopes' | 'tag_deliveries' | 'tag_statuses',
+                                                  field:
+                                                    | 'tag_scopes'
+                                                    | 'tag_deliveries'
+                                                    | 'tag_statuses',
                                                   value: string,
                                                 ) => {
                                                   setOrderAllocations((prev) => {
@@ -4341,10 +4365,16 @@ export function OrdemServicoForm() {
                                                     const current = next[index]
                                                       ? { ...next[index] }
                                                       : {
-                                                          service_order_item_id: item.id || `item-${index}`,
-                                                          service_type: item.description || item.name || `ITEM ${index + 1}`,
-                                                          exec_scope: 'MATRIZ' as ProductionExecScope,
-                                                          status: 'PENDENTE' as ProductionAllocationStatus,
+                                                          service_order_item_id:
+                                                            item.id || `item-${index}`,
+                                                          service_type:
+                                                            item.description ||
+                                                            item.name ||
+                                                            `ITEM ${index + 1}`,
+                                                          exec_scope:
+                                                            'MATRIZ' as ProductionExecScope,
+                                                          status:
+                                                            'PENDENTE' as ProductionAllocationStatus,
                                                           touched: true,
                                                         }
 
@@ -4354,15 +4384,23 @@ export function OrdemServicoForm() {
                                                     current.touched = true
 
                                                     if (field === 'tag_scopes') {
-                                                      current.exec_scope = value as ProductionExecScope
-                                                      const mU = productionUnitsList.find((u) => u.tipo === 'MATRIZ')
-                                                      const fU = productionUnitsList.find((u) => u.tipo === 'FILIAL')
-                                                      if (value === 'MATRIZ' && mU) current.exec_unit = mU.id
-                                                      else if (value === 'FILIAL' && fU) current.exec_unit = fU.id
+                                                      current.exec_scope =
+                                                        value as ProductionExecScope
+                                                      const mU = productionUnitsList.find(
+                                                        (u) => u.tipo === 'MATRIZ',
+                                                      )
+                                                      const fU = productionUnitsList.find(
+                                                        (u) => u.tipo === 'FILIAL',
+                                                      )
+                                                      if (value === 'MATRIZ' && mU)
+                                                        current.exec_unit = mU.id
+                                                      else if (value === 'FILIAL' && fU)
+                                                        current.exec_unit = fU.id
                                                     } else if (field === 'tag_deliveries') {
                                                       current.delivery_unit = value
                                                     } else if (field === 'tag_statuses') {
-                                                      current.status = value as ProductionAllocationStatus
+                                                      current.status =
+                                                        value as ProductionAllocationStatus
                                                     }
 
                                                     next[index] = current
@@ -4395,7 +4433,9 @@ export function OrdemServicoForm() {
                                                         </span>
                                                         <Select
                                                           value={tagScope}
-                                                          disabled={isProducaoUser || effectiveReadOnly}
+                                                          disabled={
+                                                            isProducaoUser || effectiveReadOnly
+                                                          }
                                                           onValueChange={(val) =>
                                                             updateTagAllocation('tag_scopes', val)
                                                           }
@@ -4404,10 +4444,16 @@ export function OrdemServicoForm() {
                                                             <SelectValue />
                                                           </SelectTrigger>
                                                           <SelectContent className="rounded-xl border-[#CBD5E1]">
-                                                            <SelectItem value="MATRIZ" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="MATRIZ"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               MATRIZ
                                                             </SelectItem>
-                                                            <SelectItem value="FILIAL" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="FILIAL"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               FILIAL
                                                             </SelectItem>
                                                             <SelectItem
@@ -4427,9 +4473,14 @@ export function OrdemServicoForm() {
                                                         </span>
                                                         <Select
                                                           value={tagDelivery}
-                                                          disabled={isProducaoUser || effectiveReadOnly}
+                                                          disabled={
+                                                            isProducaoUser || effectiveReadOnly
+                                                          }
                                                           onValueChange={(val) =>
-                                                            updateTagAllocation('tag_deliveries', val)
+                                                            updateTagAllocation(
+                                                              'tag_deliveries',
+                                                              val,
+                                                            )
                                                           }
                                                         >
                                                           <SelectTrigger className="h-8 rounded-lg border-[#CBD5E1] text-[11px] uppercase min-w-[125px] bg-white">
@@ -4465,16 +4516,28 @@ export function OrdemServicoForm() {
                                                             <SelectValue />
                                                           </SelectTrigger>
                                                           <SelectContent className="rounded-xl border-[#CBD5E1]">
-                                                            <SelectItem value="PENDENTE" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="PENDENTE"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               PENDENTE
                                                             </SelectItem>
-                                                            <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="EM PRODUÇÃO"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               EM PRODUÇÃO
                                                             </SelectItem>
-                                                            <SelectItem value="PRONTA" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="PRONTA"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               PRONTA
                                                             </SelectItem>
-                                                            <SelectItem value="RETIRADO" className="text-xs uppercase">
+                                                            <SelectItem
+                                                              value="RETIRADO"
+                                                              className="text-xs uppercase"
+                                                            >
                                                               RETIRADO
                                                             </SelectItem>
                                                           </SelectContent>
@@ -4526,12 +4589,21 @@ export function OrdemServicoForm() {
                                                               inputMode="decimal"
                                                               disabled={effectiveReadOnly}
                                                               placeholder="0,00"
-                                                              defaultValue={formatCurrencyValue(curVal)}
+                                                              defaultValue={formatCurrencyValue(
+                                                                curVal,
+                                                              )}
                                                               key={`svc-${index}-${svcName}`}
                                                               onBlur={(e) => {
-                                                                const val = parseCurrencyInput(e.target.value)
-                                                                handleUpdateItemService(index, svcName, val)
-                                                                e.target.value = formatCurrencyValue(val)
+                                                                const val = parseCurrencyInput(
+                                                                  e.target.value,
+                                                                )
+                                                                handleUpdateItemService(
+                                                                  index,
+                                                                  svcName,
+                                                                  val,
+                                                                )
+                                                                e.target.value =
+                                                                  formatCurrencyValue(val)
                                                               }}
                                                               className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B] uppercase"
                                                             />
@@ -4747,11 +4819,9 @@ export function OrdemServicoForm() {
                 />
               </div>
 
-
-
               {/* CARD TERCEIRIZADO */}
               {!isProducaoUser && hasTerceirizado && (
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
                   <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                       <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
@@ -4867,653 +4937,672 @@ export function OrdemServicoForm() {
 
               {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}
               {!isProducaoUser && (
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
-                      4. Condições de Pagamento & Parcelamento
-                    </h2>
-                    <p className="text-xs uppercase text-[#6E7A68]">
-                      Condição negociada e desmembramento automático de parcelas com cálculo
-                      financeiro
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleResetInstallmentsToDefault}
-                      className="h-8 px-2.5 text-[11px] font-semibold border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] rounded-lg uppercase"
-                      title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
-                    >
-                      RESTAURAR VALORES PADRÃO
-                    </Button>
-                    <span className="text-xs font-mono text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-full font-semibold uppercase border border-[#A5CBE3]">
-                      {installments.length} {installments.length === 1 ? 'PARCELA' : 'PARCELAS'}
-                    </span>
-                  </div>
-                </div>
+                <>
+                  <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+                    <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E]">
+                          4. Condições de Pagamento & Parcelamento
+                        </h2>
+                        <p className="text-xs uppercase text-[#6E7A68]">
+                          Condição negociada e desmembramento automático de parcelas com cálculo
+                          financeiro
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleResetInstallmentsToDefault}
+                          className="h-8 px-2.5 text-[11px] font-semibold border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] rounded-lg uppercase"
+                          title="RECALCULAR DISTRIBUIÇÃO PADRÃO PROPORCIONAL COM RESÍDUO NA ÚLTIMA PARCELA"
+                        >
+                          RESTAURAR VALORES PADRÃO
+                        </Button>
+                        <span className="text-xs font-mono text-[#2070A0] bg-[#EFF6FA] px-3 py-1 rounded-full font-semibold uppercase border border-[#A5CBE3]">
+                          {installments.length} {installments.length === 1 ? 'PARCELA' : 'PARCELAS'}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="payment_term"
-                      className="text-xs font-semibold uppercase text-[#22301E]"
-                    >
-                      CONDIÇÃO DE PAGAMENTO
-                    </Label>
-                    <Select
-                      value={paymentTerm}
-                      onValueChange={(val) => {
-                        setPaymentTerm(val)
-                        const upper = (val || '').trim().toUpperCase()
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="payment_term"
+                          className="text-xs font-semibold uppercase text-[#22301E]"
+                        >
+                          CONDIÇÃO DE PAGAMENTO
+                        </Label>
+                        <Select
+                          value={paymentTerm}
+                          onValueChange={(val) => {
+                            setPaymentTerm(val)
+                            const upper = (val || '').trim().toUpperCase()
+                            const isCard =
+                              upper.includes('CARTÃO') ||
+                              upper.includes('CARTAO') ||
+                              upper.includes('LINK')
+                            const isCash = upper.includes('VISTA')
+                            if (!isCard && !isCash) {
+                              setPaymentModality('')
+                              setCardBrand('')
+                            } else if (isCard) {
+                              if (paymentModality !== 'CREDITO' && paymentModality !== 'DEBITO') {
+                                setPaymentModality('')
+                              }
+                            } else if (isCash) {
+                              if (
+                                paymentModality !== 'DINHEIRO' &&
+                                paymentModality !== 'PIX' &&
+                                paymentModality !== 'TRANSFERENCIA'
+                              ) {
+                                setPaymentModality('')
+                              }
+                              setCardBrand('')
+                            }
+                          }}
+                        >
+                          <SelectTrigger
+                            id="payment_term"
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                          >
+                            <SelectValue placeholder="SELECIONE A CONDIÇÃO..." />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border-[#DCE8D6]">
+                            {paymentMethodsList.map((pm) => (
+                              <SelectItem key={pm.id} value={pm.name} className="text-xs uppercase">
+                                {pm.name}
+                              </SelectItem>
+                            ))}
+                            {paymentMethodsList.length === 0 && (
+                              <>
+                                <SelectItem value="À Vista" className="text-xs uppercase">
+                                  À VISTA
+                                </SelectItem>
+                                <SelectItem value="30 Dias" className="text-xs uppercase">
+                                  30 DIAS
+                                </SelectItem>
+                                <SelectItem value="30 / 60 Dias" className="text-xs uppercase">
+                                  30 / 60 DIAS
+                                </SelectItem>
+                                <SelectItem value="Entrada + 30 / 60" className="text-xs uppercase">
+                                  ENTRADA + 30 / 60
+                                </SelectItem>
+                              </>
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* MODALIDADE E BANDEIRA: SE FOR GERADA POR PROPOSTA (SOMENTE LEITURA), SE INDEPENDENTE (SELECTS) */}
+                      {(() => {
+                        const upper = (paymentTerm || '').trim().toUpperCase()
                         const isCard =
                           upper.includes('CARTÃO') ||
                           upper.includes('CARTAO') ||
                           upper.includes('LINK')
                         const isCash = upper.includes('VISTA')
-                        if (!isCard && !isCash) {
-                          setPaymentModality('')
-                          setCardBrand('')
-                        } else if (isCard) {
-                          if (paymentModality !== 'CREDITO' && paymentModality !== 'DEBITO') {
-                            setPaymentModality('')
-                          }
-                        } else if (isCash) {
-                          if (
-                            paymentModality !== 'DINHEIRO' &&
-                            paymentModality !== 'PIX' &&
-                            paymentModality !== 'TRANSFERENCIA'
-                          ) {
-                            setPaymentModality('')
-                          }
-                          setCardBrand('')
-                        }
-                      }}
-                    >
-                      <SelectTrigger
-                        id="payment_term"
-                        className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
-                      >
-                        <SelectValue placeholder="SELECIONE A CONDIÇÃO..." />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border-[#DCE8D6]">
-                        {paymentMethodsList.map((pm) => (
-                          <SelectItem key={pm.id} value={pm.name} className="text-xs uppercase">
-                            {pm.name}
-                          </SelectItem>
-                        ))}
-                        {paymentMethodsList.length === 0 && (
-                          <>
-                            <SelectItem value="À Vista" className="text-xs uppercase">
-                              À VISTA
-                            </SelectItem>
-                            <SelectItem value="30 Dias" className="text-xs uppercase">
-                              30 DIAS
-                            </SelectItem>
-                            <SelectItem value="30 / 60 Dias" className="text-xs uppercase">
-                              30 / 60 DIAS
-                            </SelectItem>
-                            <SelectItem value="Entrada + 30 / 60" className="text-xs uppercase">
-                              ENTRADA + 30 / 60
-                            </SelectItem>
-                          </>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
 
-                  {/* MODALIDADE E BANDEIRA: SE FOR GERADA POR PROPOSTA (SOMENTE LEITURA), SE INDEPENDENTE (SELECTS) */}
-                  {(() => {
-                    const upper = (paymentTerm || '').trim().toUpperCase()
-                    const isCard =
-                      upper.includes('CARTÃO') || upper.includes('CARTAO') || upper.includes('LINK')
-                    const isCash = upper.includes('VISTA')
-
-                    const isLinkedProposal = Boolean(refProposalNumber && refProposalNumber.trim())
-
-                    if (isCard) {
-                      if (isLinkedProposal) {
-                        return (
-                          <div className="space-y-1.5 flex flex-col justify-end">
-                            <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                              MODALIDADE / BANDEIRA
-                            </Label>
-                            <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
-                              MODALIDADE:{' '}
-                              {paymentModality === 'DEBITO'
-                                ? 'DÉBITO'
-                                : paymentModality === 'CREDITO'
-                                  ? 'CRÉDITO'
-                                  : paymentModality || 'NÃO INFORMADA'}
-                              {cardBrand ? ` — BANDEIRA: ${cardBrand}` : ''}
-                            </div>
-                          </div>
+                        const isLinkedProposal = Boolean(
+                          refProposalNumber && refProposalNumber.trim(),
                         )
-                      }
 
-                      return (
-                        <>
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                              MODALIDADE *
-                            </Label>
-                            <Select
-                              value={paymentModality}
-                              onValueChange={(val) => setPaymentModality(val)}
-                            >
-                              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
-                                <SelectValue placeholder="SELECIONE CRÉDITO OU DÉBITO" />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                <SelectItem
-                                  value="CREDITO"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  CRÉDITO
-                                </SelectItem>
-                                <SelectItem
-                                  value="DEBITO"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  DÉBITO
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                              BANDEIRA DO CARTÃO *
-                            </Label>
-                            <Select value={cardBrand} onValueChange={(val) => setCardBrand(val)}>
-                              <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
-                                <SelectValue placeholder="SELECIONE A BANDEIRA" />
-                              </SelectTrigger>
-                              <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                <SelectItem
-                                  value="VISA"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  VISA
-                                </SelectItem>
-                                <SelectItem
-                                  value="MASTERCARD"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  MASTERCARD
-                                </SelectItem>
-                                <SelectItem value="ELO" className="text-xs uppercase font-semibold">
-                                  ELO
-                                </SelectItem>
-                                <SelectItem
-                                  value="AMEX"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  AMEX
-                                </SelectItem>
-                                <SelectItem
-                                  value="HIPERCARD"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  HIPERCARD
-                                </SelectItem>
-                                <SelectItem
-                                  value="OUTRA"
-                                  className="text-xs uppercase font-semibold"
-                                >
-                                  OUTRA
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </>
-                      )
-                    }
-
-                    if (isCash) {
-                      if (isLinkedProposal) {
-                        return (
-                          <div className="space-y-1.5 flex flex-col justify-end">
-                            <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                              FORMA DE QUITAÇÃO À VISTA
-                            </Label>
-                            <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
-                              MODALIDADE:{' '}
-                              {paymentModality === 'TRANSFERENCIA'
-                                ? 'TRANSFERÊNCIA BANCÁRIA'
-                                : paymentModality || 'NÃO INFORMADA'}
-                            </div>
-                          </div>
-                        )
-                      }
-
-                      return (
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold uppercase text-[#22301E]">
-                            FORMA DE QUITAÇÃO À VISTA *
-                          </Label>
-                          <Select
-                            value={paymentModality}
-                            onValueChange={(val) => setPaymentModality(val)}
-                          >
-                            <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
-                              <SelectValue placeholder="SELECIONE A FORMA" />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl border-[#DCE8D6]">
-                              <SelectItem
-                                value="DINHEIRO"
-                                className="text-xs uppercase font-semibold"
-                              >
-                                DINHEIRO
-                              </SelectItem>
-                              <SelectItem value="PIX" className="text-xs uppercase font-semibold">
-                                PIX
-                              </SelectItem>
-                              <SelectItem
-                                value="TRANSFERENCIA"
-                                className="text-xs uppercase font-semibold"
-                              >
-                                TRANSFERÊNCIA BANCÁRIA
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )
-                    }
-
-                    return null
-                  })()}
-                </div>
-
-                {/* Banner verde CONFERE ou banner vermelho DIVERGENTE */}
-                {installments.length > 0 &&
-                  (isInstallmentsSumValid ? (
-                    <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 font-bold text-[#2E7D32] uppercase">
-                        <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
-                        <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA ORDEM DE SERVIÇO</span>
-                      </div>
-                      <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
-                        <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
-                        <span>=</span>
-                        <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 font-extrabold text-[#C62828] uppercase">
-                        <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
-                        <span>
-                          SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO CORRESPONDE
-                          AO TOTAL DA OS ({formatCurrencyBRL(totalAmount)}) — DIFERENÇA DE{' '}
-                          {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
-                          {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
-                        </span>
-                      </div>
-                      <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
-                        SALVAMENTO BLOQUEADO ATÉ CONFERIR
-                      </div>
-                    </div>
-                  ))}
-
-                {/* Tabela de parcelas calculadas e editáveis */}
-                {installments.length > 0 ? (
-                  <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#22301E]">
-                          <tr>
-                            <th className="py-2.5 px-4 text-left font-semibold uppercase">
-                              Parcela
-                            </th>
-                            <th className="py-2.5 px-4 text-left font-semibold uppercase">
-                              Vencimento
-                            </th>
-                            <th className="py-2.5 px-4 text-left font-semibold uppercase">
-                              Forma de Pagamento
-                            </th>
-                            <th className="py-2.5 px-4 text-right font-semibold uppercase">
-                              Valor da Parcela
-                            </th>
-                            <th className="py-2.5 px-4 text-center font-semibold uppercase">
-                              Status
-                            </th>
-                            <th className="py-2.5 px-3 text-center font-semibold uppercase w-24 min-w-[90px]">
-                              <div className="flex items-center justify-center gap-1.5">
-                                <span>AÇÕES</span>
-                                <button
-                                  type="button"
-                                  onClick={handleInsertInstallment}
-                                  className="h-6 w-6 rounded-md bg-[#2070A0] hover:bg-[#185880] text-white flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0"
-                                  title="INSERIR PARCELA"
-                                  aria-label="INSERIR PARCELA"
-                                >
-                                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                                </button>
-                              </div>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#EDF4E9]">
-                          {installments.map((inst, i) => {
-                            const isFocused = focusedInstallmentIndex === i
-                            const rawValue = rawInstallmentInputs[i]
-                            const displayValue = isFocused
-                              ? rawValue !== undefined
-                                ? rawValue
-                                : inst.valor !== undefined && inst.valor !== null
-                                  ? String(inst.valor).replace('.', ',')
-                                  : ''
-                              : inst.valor !== undefined && inst.valor !== null
-                                ? formatCurrencyValue(inst.valor)
-                                : '0,00'
-
-                            const currentDueDate = inst.vencimento
-                              ? inst.vencimento.slice(0, 10)
-                              : ''
-
+                        if (isCard) {
+                          if (isLinkedProposal) {
                             return (
-                              <tr key={i} className="hover:bg-[#FAFDF9] transition-colors">
-                                <td className="py-2.5 px-4 font-mono font-bold text-[#3F6B37] uppercase">
-                                  {formatInstallmentLabel(i, installments.length)}
+                              <div className="space-y-1.5 flex flex-col justify-end">
+                                <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                  MODALIDADE / BANDEIRA
+                                </Label>
+                                <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
+                                  MODALIDADE:{' '}
+                                  {paymentModality === 'DEBITO'
+                                    ? 'DÉBITO'
+                                    : paymentModality === 'CREDITO'
+                                      ? 'CRÉDITO'
+                                      : paymentModality || 'NÃO INFORMADA'}
+                                  {cardBrand ? ` — BANDEIRA: ${cardBrand}` : ''}
+                                </div>
+                              </div>
+                            )
+                          }
+
+                          return (
+                            <>
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                  MODALIDADE *
+                                </Label>
+                                <Select
+                                  value={paymentModality}
+                                  onValueChange={(val) => setPaymentModality(val)}
+                                >
+                                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                                    <SelectValue placeholder="SELECIONE CRÉDITO OU DÉBITO" />
+                                  </SelectTrigger>
+                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectItem
+                                      value="CREDITO"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      CRÉDITO
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="DEBITO"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      DÉBITO
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                  BANDEIRA DO CARTÃO *
+                                </Label>
+                                <Select
+                                  value={cardBrand}
+                                  onValueChange={(val) => setCardBrand(val)}
+                                >
+                                  <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                                    <SelectValue placeholder="SELECIONE A BANDEIRA" />
+                                  </SelectTrigger>
+                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                    <SelectItem
+                                      value="VISA"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      VISA
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="MASTERCARD"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      MASTERCARD
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="ELO"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      ELO
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="AMEX"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      AMEX
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="HIPERCARD"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      HIPERCARD
+                                    </SelectItem>
+                                    <SelectItem
+                                      value="OUTRA"
+                                      className="text-xs uppercase font-semibold"
+                                    >
+                                      OUTRA
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </>
+                          )
+                        }
+
+                        if (isCash) {
+                          if (isLinkedProposal) {
+                            return (
+                              <div className="space-y-1.5 flex flex-col justify-end">
+                                <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                  FORMA DE QUITAÇÃO À VISTA
+                                </Label>
+                                <div className="h-10 px-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] flex items-center text-xs font-bold font-mono text-[#2070A0] uppercase shadow-xs">
+                                  MODALIDADE:{' '}
+                                  {paymentModality === 'TRANSFERENCIA'
+                                    ? 'TRANSFERÊNCIA BANCÁRIA'
+                                    : paymentModality || 'NÃO INFORMADA'}
+                                </div>
+                              </div>
+                            )
+                          }
+
+                          return (
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold uppercase text-[#22301E]">
+                                FORMA DE QUITAÇÃO À VISTA *
+                              </Label>
+                              <Select
+                                value={paymentModality}
+                                onValueChange={(val) => setPaymentModality(val)}
+                              >
+                                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-semibold uppercase">
+                                  <SelectValue placeholder="SELECIONE A FORMA" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl border-[#DCE8D6]">
+                                  <SelectItem
+                                    value="DINHEIRO"
+                                    className="text-xs uppercase font-semibold"
+                                  >
+                                    DINHEIRO
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="PIX"
+                                    className="text-xs uppercase font-semibold"
+                                  >
+                                    PIX
+                                  </SelectItem>
+                                  <SelectItem
+                                    value="TRANSFERENCIA"
+                                    className="text-xs uppercase font-semibold"
+                                  >
+                                    TRANSFERÊNCIA BANCÁRIA
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )
+                        }
+
+                        return null
+                      })()}
+                    </div>
+
+                    {/* Banner verde CONFERE ou banner vermelho DIVERGENTE */}
+                    {installments.length > 0 &&
+                      (isInstallmentsSumValid ? (
+                        <div className="p-3 rounded-xl bg-[#E8F5E9] border border-[#A5D6A7] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 font-bold text-[#2E7D32] uppercase">
+                            <Check className="h-4 w-4 shrink-0 text-[#2E7D32]" />
+                            <span>SOMA DAS PARCELAS CONFERE COM O TOTAL DA ORDEM DE SERVIÇO</span>
+                          </div>
+                          <div className="text-[11px] font-mono font-bold text-[#1B5E20] flex items-center gap-3">
+                            <span>SOMA: {formatCurrencyBRL(installmentsSum)}</span>
+                            <span>=</span>
+                            <span>TOTAL: {formatCurrencyBRL(totalAmount)}</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3.5 rounded-xl bg-[#FDF2F0] border-2 border-[#E57373] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 font-extrabold text-[#C62828] uppercase">
+                            <AlertCircle className="h-4 w-4 shrink-0 text-[#C62828]" />
+                            <span>
+                              SOMA DAS PARCELAS ({formatCurrencyBRL(installmentsSum)}) NÃO
+                              CORRESPONDE AO TOTAL DA OS ({formatCurrencyBRL(totalAmount)}) —
+                              DIFERENÇA DE {formatCurrencyBRL(Math.abs(installmentsDifference))}{' '}
+                              {installmentsDifference > 0 ? '(A MAIS)' : '(A MENOS)'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-bold text-[#B71C1C] uppercase shrink-0 bg-white/80 px-2.5 py-1 rounded-lg border border-[#EF9A9A]">
+                            SALVAMENTO BLOQUEADO ATÉ CONFERIR
+                          </div>
+                        </div>
+                      ))}
+
+                    {/* Tabela de parcelas calculadas e editáveis */}
+                    {installments.length > 0 ? (
+                      <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden shadow-2xs bg-white">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#22301E]">
+                              <tr>
+                                <th className="py-2.5 px-4 text-left font-semibold uppercase">
+                                  Parcela
+                                </th>
+                                <th className="py-2.5 px-4 text-left font-semibold uppercase">
+                                  Vencimento
+                                </th>
+                                <th className="py-2.5 px-4 text-left font-semibold uppercase">
+                                  Forma de Pagamento
+                                </th>
+                                <th className="py-2.5 px-4 text-right font-semibold uppercase">
+                                  Valor da Parcela
+                                </th>
+                                <th className="py-2.5 px-4 text-center font-semibold uppercase">
+                                  Status
+                                </th>
+                                <th className="py-2.5 px-3 text-center font-semibold uppercase w-24 min-w-[90px]">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <span>AÇÕES</span>
+                                    <button
+                                      type="button"
+                                      onClick={handleInsertInstallment}
+                                      className="h-6 w-6 rounded-md bg-[#2070A0] hover:bg-[#185880] text-white flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0"
+                                      title="INSERIR PARCELA"
+                                      aria-label="INSERIR PARCELA"
+                                    >
+                                      <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                                    </button>
+                                  </div>
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#EDF4E9]">
+                              {installments.map((inst, i) => {
+                                const isFocused = focusedInstallmentIndex === i
+                                const rawValue = rawInstallmentInputs[i]
+                                const displayValue = isFocused
+                                  ? rawValue !== undefined
+                                    ? rawValue
+                                    : inst.valor !== undefined && inst.valor !== null
+                                      ? String(inst.valor).replace('.', ',')
+                                      : ''
+                                  : inst.valor !== undefined && inst.valor !== null
+                                    ? formatCurrencyValue(inst.valor)
+                                    : '0,00'
+
+                                const currentDueDate = inst.vencimento
+                                  ? inst.vencimento.slice(0, 10)
+                                  : ''
+
+                                return (
+                                  <tr key={i} className="hover:bg-[#FAFDF9] transition-colors">
+                                    <td className="py-2.5 px-4 font-mono font-bold text-[#3F6B37] uppercase">
+                                      {formatInstallmentLabel(i, installments.length)}
+                                    </td>
+                                    <td className="py-2 px-4">
+                                      <div className="flex items-center gap-2">
+                                        <Input
+                                          type="date"
+                                          aria-label="VENCIMENTO"
+                                          value={currentDueDate}
+                                          onChange={(e) =>
+                                            handleUpdateInstallmentDueDate(i, e.target.value)
+                                          }
+                                          className="h-9 w-40 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono font-medium text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                        />
+                                        {currentDueDate && (
+                                          <span className="text-[11px] font-mono text-[#6E7A68] hidden sm:inline shrink-0 font-medium">
+                                            ({formatDate2Digits(currentDueDate)})
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 px-4 text-[#6E7A68] uppercase font-mono">
+                                      {inst.forma_pagamento || 'Boleto Bancário'}
+                                    </td>
+                                    <td className="py-2 px-4 text-right">
+                                      <div className="inline-flex items-center gap-1.5 justify-end">
+                                        <span className="text-xs font-semibold text-[#6E7A68]">
+                                          R$
+                                        </span>
+                                        <Input
+                                          type="text"
+                                          inputMode="decimal"
+                                          value={displayValue}
+                                          onFocus={() => {
+                                            setFocusedInstallmentIndex(i)
+                                            setRawInstallmentInputs((prev) => ({
+                                              ...prev,
+                                              [i]:
+                                                inst.valor !== undefined && inst.valor !== null
+                                                  ? String(inst.valor).replace('.', ',')
+                                                  : '',
+                                            }))
+                                          }}
+                                          onChange={(e) => {
+                                            const val = e.target.value
+                                            setRawInstallmentInputs((prev) => ({
+                                              ...prev,
+                                              [i]: val,
+                                            }))
+                                            const parsed = parseCurrencyInput(val)
+                                            handleUpdateInstallmentAmount(i, parsed)
+                                          }}
+                                          onBlur={(e) => {
+                                            setFocusedInstallmentIndex(null)
+                                            const parsed = parseCurrencyInput(e.target.value)
+                                            handleUpdateInstallmentAmount(i, parsed)
+                                            setRawInstallmentInputs((prev) => {
+                                              const copy = { ...prev }
+                                              delete copy[i]
+                                              return copy
+                                            })
+                                          }}
+                                          className="h-9 w-36 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono font-bold text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
+                                          placeholder="0,00"
+                                        />
+                                      </div>
+                                    </td>
+                                    <td className="py-2.5 px-4 text-center">
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
+                                        REGISTRADO
+                                      </span>
+                                    </td>
+                                    <td className="py-2 px-3 text-center w-24 min-w-[90px]">
+                                      <div className="flex items-center justify-center gap-1.5 mx-auto">
+                                        {/* Botão + para inserir parcela na coluna de AÇÕES */}
+                                        <button
+                                          type="button"
+                                          onClick={handleInsertInstallment}
+                                          className="h-7 w-7 rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                                          title="INSERIR PARCELA"
+                                          aria-label="INSERIR PARCELA"
+                                        >
+                                          <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
+                                        </button>
+
+                                        {/* Botão de excluir parcela */}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRemoveInstallment(i)}
+                                          className="h-7 w-7 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] border border-transparent hover:border-[#F6C6C0] transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
+                                          title={`REMOVER PARCELA ${i + 1}`}
+                                          aria-label={`REMOVER PARCELA ${i + 1}`}
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                            <tfoot>
+                              <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
+                                <td
+                                  colSpan={3}
+                                  className="py-3 px-4 font-bold text-[#22301E] uppercase"
+                                >
+                                  SOMA DAS PARCELAS
                                 </td>
-                                <td className="py-2 px-4">
-                                  <div className="flex items-center gap-2">
-                                    <Input
-                                      type="date"
-                                      aria-label="VENCIMENTO"
-                                      value={currentDueDate}
-                                      onChange={(e) =>
-                                        handleUpdateInstallmentDueDate(i, e.target.value)
-                                      }
-                                      className="h-9 w-40 rounded-xl border-[#DCE8D6] text-xs bg-white font-mono font-medium text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
-                                    />
-                                    {currentDueDate && (
-                                      <span className="text-[11px] font-mono text-[#6E7A68] hidden sm:inline shrink-0 font-medium">
-                                        ({formatDate2Digits(currentDueDate)})
+                                <td className="py-3 px-4 text-right">
+                                  <div className="inline-flex flex-col items-end">
+                                    <span
+                                      className={`font-bold text-sm ${
+                                        isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
+                                      }`}
+                                    >
+                                      {formatCurrencyBRL(installmentsSum)}
+                                    </span>
+                                    {!isInstallmentsSumValid && (
+                                      <span className="text-[10px] text-[#C62828] font-sans font-semibold uppercase">
+                                        DIFERENÇA:{' '}
+                                        {formatCurrencyBRL(Math.abs(installmentsDifference))}
                                       </span>
                                     )}
                                   </div>
                                 </td>
-                                <td className="py-2.5 px-4 text-[#6E7A68] uppercase font-mono">
-                                  {inst.forma_pagamento || 'Boleto Bancário'}
-                                </td>
-                                <td className="py-2 px-4 text-right">
-                                  <div className="inline-flex items-center gap-1.5 justify-end">
-                                    <span className="text-xs font-semibold text-[#6E7A68]">R$</span>
-                                    <Input
-                                      type="text"
-                                      inputMode="decimal"
-                                      value={displayValue}
-                                      onFocus={() => {
-                                        setFocusedInstallmentIndex(i)
-                                        setRawInstallmentInputs((prev) => ({
-                                          ...prev,
-                                          [i]:
-                                            inst.valor !== undefined && inst.valor !== null
-                                              ? String(inst.valor).replace('.', ',')
-                                              : '',
-                                        }))
-                                      }}
-                                      onChange={(e) => {
-                                        const val = e.target.value
-                                        setRawInstallmentInputs((prev) => ({
-                                          ...prev,
-                                          [i]: val,
-                                        }))
-                                        const parsed = parseCurrencyInput(val)
-                                        handleUpdateInstallmentAmount(i, parsed)
-                                      }}
-                                      onBlur={(e) => {
-                                        setFocusedInstallmentIndex(null)
-                                        const parsed = parseCurrencyInput(e.target.value)
-                                        handleUpdateInstallmentAmount(i, parsed)
-                                        setRawInstallmentInputs((prev) => {
-                                          const copy = { ...prev }
-                                          delete copy[i]
-                                          return copy
-                                        })
-                                      }}
-                                      className="h-9 w-36 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono font-bold text-[#22301E] focus:border-[#5B8C51] focus:ring-1 focus:ring-[#5B8C51]"
-                                      placeholder="0,00"
-                                    />
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-4 text-center">
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#E8F5E9] text-[#2E7D32] border border-[#A5D6A7]">
-                                    REGISTRADO
+                                <td className="py-3 px-4 text-center">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                      isInstallmentsSumValid
+                                        ? 'bg-[#E8F5E9] text-[#2E7D32]'
+                                        : 'bg-[#FFEBEE] text-[#C62828]'
+                                    }`}
+                                  >
+                                    {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
                                   </span>
                                 </td>
-                                <td className="py-2 px-3 text-center w-24 min-w-[90px]">
-                                  <div className="flex items-center justify-center gap-1.5 mx-auto">
-                                    {/* Botão + para inserir parcela na coluna de AÇÕES */}
-                                    <button
-                                      type="button"
-                                      onClick={handleInsertInstallment}
-                                      className="h-7 w-7 rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
-                                      title="INSERIR PARCELA"
-                                      aria-label="INSERIR PARCELA"
-                                    >
-                                      <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
-                                    </button>
-
-                                    {/* Botão de excluir parcela */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRemoveInstallment(i)}
-                                      className="h-7 w-7 rounded-lg text-[#C76A5A] hover:bg-[#FDF0EE] border border-transparent hover:border-[#F6C6C0] transition-colors inline-flex items-center justify-center cursor-pointer shadow-2xs"
-                                      title={`REMOVER PARCELA ${i + 1}`}
-                                      aria-label={`REMOVER PARCELA ${i + 1}`}
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </button>
-                                  </div>
+                                <td className="py-3 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={handleInsertInstallment}
+                                    className="h-7 w-7 mx-auto rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+                                    title="INSERIR PARCELA"
+                                    aria-label="INSERIR PARCELA"
+                                  >
+                                    <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
+                                  </button>
                                 </td>
                               </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs uppercase text-[#6E7A68] space-y-3">
+                        <p>
+                          Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
+                          desmembramento automático das parcelas e cálculo de recibos.
+                        </p>
+                        <div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleInsertInstallment}
+                            className="h-8 px-3 text-[11px] font-bold border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] rounded-lg uppercase shadow-2xs inline-flex items-center gap-1.5"
+                            title="INSERIR PARCELA"
+                            aria-label="INSERIR PARCELA"
+                          >
+                            <Plus className="h-3.5 w-3.5 text-[#2070A0] stroke-[2.5]" />
+                            <span>INSERIR PARCELA</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* CARD FINANCEIRO / CONTAS A RECEBER */}
+                  <div className="bg-white dark:bg-[#161B14] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
+                    <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
+                          FINANCEIRO / CONTAS A RECEBER
+                        </h2>
+                        <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                          ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
+                        </p>
+                      </div>
+
+                      {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            navigate(
+                              `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
                             )
-                          })}
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-[#F8FAF7] border-t-2 border-[#DCE8D6] font-mono text-xs">
-                            <td
-                              colSpan={3}
-                              className="py-3 px-4 font-bold text-[#22301E] uppercase"
-                            >
-                              SOMA DAS PARCELAS
-                            </td>
-                            <td className="py-3 px-4 text-right">
-                              <div className="inline-flex flex-col items-end">
-                                <span
-                                  className={`font-bold text-sm ${
-                                    isInstallmentsSumValid ? 'text-[#2E7D32]' : 'text-[#C62828]'
-                                  }`}
-                                >
-                                  {formatCurrencyBRL(installmentsSum)}
-                                </span>
-                                {!isInstallmentsSumValid && (
-                                  <span className="text-[10px] text-[#C62828] font-sans font-semibold uppercase">
-                                    DIFERENÇA: {formatCurrencyBRL(Math.abs(installmentsDifference))}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 text-center">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                  isInstallmentsSumValid
-                                    ? 'bg-[#E8F5E9] text-[#2E7D32]'
-                                    : 'bg-[#FFEBEE] text-[#C62828]'
-                                }`}
-                              >
-                                {isInstallmentsSumValid ? 'CONFERIDO' : 'DIVERGENTE'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-center">
-                              <button
-                                type="button"
-                                onClick={handleInsertInstallment}
-                                className="h-7 w-7 mx-auto rounded-lg border border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
-                                title="INSERIR PARCELA"
-                                aria-label="INSERIR PARCELA"
-                              >
-                                <Plus className="h-4 w-4 text-[#2070A0] stroke-[2.5]" />
-                              </button>
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
+                          }
+                          className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
+                          VER CONTAS A RECEBER
+                        </Button>
+                      )}
                     </div>
+
+                    {!isEditing || !id || officialNumber === 'OS-NOVA' ? (
+                      <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] text-center text-xs font-semibold uppercase text-[#6E7A68] dark:text-[#8E9D88]">
+                        SALVE A OS PARA GERAR AS CONTAS A RECEBER
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {/* TOTAL DA OS */}
+                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                            TOTAL DA OS
+                          </span>
+                          <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
+                            {formatCurrencyBRL(
+                              receivablesSummary?.totalAmount ??
+                                (receivablesSummary as any)?.totalOrder ??
+                                totalAmount,
+                            )}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                            {receivablesSummary?.totalInstallments ?? installments.length}{' '}
+                            {(receivablesSummary?.totalInstallments ?? installments.length) === 1
+                              ? 'PARCELA'
+                              : 'PARCELAS'}
+                          </div>
+                        </div>
+
+                        {/* PARCELAS PAGAS */}
+                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                            PARCELAS PAGAS
+                          </span>
+                          <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
+                            {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
+                            {receivablesSummary?.paidCount ?? 0}{' '}
+                            {(receivablesSummary?.paidCount ?? 0) === 1 ? 'QUITADA' : 'QUITADAS'}
+                          </div>
+                        </div>
+
+                        {/* PARCELAS EM ABERTO */}
+                        <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
+                            PARCELAS EM ABERTO
+                          </span>
+                          <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
+                            {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
+                            {receivablesSummary?.openCount ?? 0}{' '}
+                            {(receivablesSummary?.openCount ?? 0) === 1 ? 'EM ABERTO' : 'EM ABERTO'}
+                          </div>
+                        </div>
+
+                        {/* PARCELAS VENCIDAS */}
+                        <div
+                          className={`p-4 rounded-2xl border space-y-1 ${
+                            (receivablesSummary?.overdueCount ?? 0) > 0
+                              ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
+                              : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
+                          }`}
+                        >
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wider ${
+                              (receivablesSummary?.overdueCount ?? 0) > 0
+                                ? 'text-[#C76A5A]'
+                                : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                            }`}
+                          >
+                            PARCELAS VENCIDAS
+                          </span>
+                          <div
+                            className={`text-base sm:text-lg font-mono font-bold ${
+                              (receivablesSummary?.overdueCount ?? 0) > 0
+                                ? 'text-[#C76A5A]'
+                                : 'text-[#22301E] dark:text-[#E2ECD8]'
+                            }`}
+                          >
+                            {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
+                          </div>
+                          <div
+                            className={`text-[10px] font-mono uppercase ${
+                              (receivablesSummary?.overdueCount ?? 0) > 0
+                                ? 'text-[#C76A5A] font-semibold'
+                                : 'text-[#6E7A68] dark:text-[#8E9D88]'
+                            }`}
+                          >
+                            {receivablesSummary?.overdueCount ?? 0}{' '}
+                            {(receivablesSummary?.overdueCount ?? 0) === 1 ? 'VENCIDA' : 'VENCIDAS'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE8D6] text-center text-xs uppercase text-[#6E7A68] space-y-3">
-                    <p>
-                      Selecione a <strong>Condição de Pagamento</strong> acima para gerar o
-                      desmembramento automático das parcelas e cálculo de recibos.
-                    </p>
-                    <div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleInsertInstallment}
-                        className="h-8 px-3 text-[11px] font-bold border-[#A5CBE3] text-[#2070A0] bg-white hover:bg-[#EFF6FA] rounded-lg uppercase shadow-2xs inline-flex items-center gap-1.5"
-                        title="INSERIR PARCELA"
-                        aria-label="INSERIR PARCELA"
-                      >
-                        <Plus className="h-3.5 w-3.5 text-[#2070A0] stroke-[2.5]" />
-                        <span>INSERIR PARCELA</span>
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* CARD FINANCEIRO / CONTAS A RECEBER */}
-              <div className="bg-white dark:bg-[#161B14] rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] dark:border-[#2C3629] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
-                <div className="border-b border-[#EDF4E9] dark:border-[#2C3629] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] dark:text-[#E2ECD8]">
-                      FINANCEIRO / CONTAS A RECEBER
-                    </h2>
-                    <p className="text-xs uppercase text-[#6E7A68] dark:text-[#8E9D88]">
-                      ACOMPANHAMENTO DE PARCELAS E TÍTULOS VINCULADOS A ESTA ORDEM DE SERVIÇO
-                    </p>
-                  </div>
-
-                  {isEditing && officialNumber && officialNumber !== 'OS-NOVA' && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        navigate(
-                          `/financeiro?tab=receivable&search=${encodeURIComponent(officialNumber)}`,
-                        )
-                      }
-                      className="rounded-xl border-[#A5CBE3] text-[#2070A0] dark:text-[#A7D49F] bg-white dark:bg-[#1A2118] hover:bg-[#EFF6FA] dark:hover:bg-[#253022] text-xs font-semibold flex items-center gap-1.5 shadow-2xs self-start sm:self-auto"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5 text-[#2070A0]" />
-                      VER CONTAS A RECEBER
-                    </Button>
-                  )}
-                </div>
-
-                {!isEditing || !id || officialNumber === 'OS-NOVA' ? (
-                  <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] text-center text-xs font-semibold uppercase text-[#6E7A68] dark:text-[#8E9D88]">
-                    SALVE A OS PARA GERAR AS CONTAS A RECEBER
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* TOTAL DA OS */}
-                    <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                        TOTAL DA OS
-                      </span>
-                      <div className="text-base sm:text-lg font-mono font-bold text-[#22301E] dark:text-[#E2ECD8]">
-                        {formatCurrencyBRL(
-                          receivablesSummary?.totalAmount ??
-                            (receivablesSummary as any)?.totalOrder ??
-                            totalAmount,
-                        )}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                        {receivablesSummary?.totalInstallments ?? installments.length}{' '}
-                        {(receivablesSummary?.totalInstallments ?? installments.length) === 1
-                          ? 'PARCELA'
-                          : 'PARCELAS'}
-                      </div>
-                    </div>
-
-                    {/* PARCELAS PAGAS */}
-                    <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                        PARCELAS PAGAS
-                      </span>
-                      <div className="text-base sm:text-lg font-mono font-bold text-[#2E7D32]">
-                        {formatCurrencyBRL(receivablesSummary?.paidTotal ?? 0)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#2E7D32] uppercase">
-                        {receivablesSummary?.paidCount ?? 0}{' '}
-                        {(receivablesSummary?.paidCount ?? 0) === 1 ? 'QUITADA' : 'QUITADAS'}
-                      </div>
-                    </div>
-
-                    {/* PARCELAS EM ABERTO */}
-                    <div className="p-4 rounded-2xl bg-[#F8FAF7] dark:bg-[#1A2118] border border-[#DCE8D6] dark:border-[#2C3629] space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7A68] dark:text-[#8E9D88]">
-                        PARCELAS EM ABERTO
-                      </span>
-                      <div className="text-base sm:text-lg font-mono font-bold text-[#3F6B37] dark:text-[#8FB887]">
-                        {formatCurrencyBRL(receivablesSummary?.openTotal ?? 0)}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#6E7A68] dark:text-[#8E9D88] uppercase">
-                        {receivablesSummary?.openCount ?? 0}{' '}
-                        {(receivablesSummary?.openCount ?? 0) === 1 ? 'EM ABERTO' : 'EM ABERTO'}
-                      </div>
-                    </div>
-
-                    {/* PARCELAS VENCIDAS */}
-                    <div
-                      className={`p-4 rounded-2xl border space-y-1 ${
-                        (receivablesSummary?.overdueCount ?? 0) > 0
-                          ? 'bg-[#FDF0EE] dark:bg-[#2C1816] border-[#F6C6C0] dark:border-[#5A2420]'
-                          : 'bg-[#F8FAF7] dark:bg-[#1A2118] border-[#DCE8D6] dark:border-[#2C3629]'
-                      }`}
-                    >
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider ${
-                          (receivablesSummary?.overdueCount ?? 0) > 0
-                            ? 'text-[#C76A5A]'
-                            : 'text-[#6E7A68] dark:text-[#8E9D88]'
-                        }`}
-                      >
-                        PARCELAS VENCIDAS
-                      </span>
-                      <div
-                        className={`text-base sm:text-lg font-mono font-bold ${
-                          (receivablesSummary?.overdueCount ?? 0) > 0
-                            ? 'text-[#C76A5A]'
-                            : 'text-[#22301E] dark:text-[#E2ECD8]'
-                        }`}
-                      >
-                        {formatCurrencyBRL(receivablesSummary?.overdueTotal ?? 0)}
-                      </div>
-                      <div
-                        className={`text-[10px] font-mono uppercase ${
-                          (receivablesSummary?.overdueCount ?? 0) > 0
-                            ? 'text-[#C76A5A] font-semibold'
-                            : 'text-[#6E7A68] dark:text-[#8E9D88]'
-                        }`}
-                      >
-                        {receivablesSummary?.overdueCount ?? 0}{' '}
-                        {(receivablesSummary?.overdueCount ?? 0) === 1 ? 'VENCIDA' : 'VENCIDAS'}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
+                </>
               )}
+
               {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
@@ -5747,162 +5836,161 @@ export function OrdemServicoForm() {
               )}
               {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
               {!isProducaoUser && (
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                <div className="border-b border-[#EDF4E9] pb-3">
-                  <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
-                    6. Observações Técnicas & Produção
-                  </h2>
-                  <p className="text-xs text-[#6E7A68]">
-                    Instruções de corte, dobra, acabamento e inspeção fabril
-                  </p>
-                </div>
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+                  <div className="border-b border-[#EDF4E9] pb-3">
+                    <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
+                      6. Observações Técnicas & Produção
+                    </h2>
+                    <p className="text-xs text-[#6E7A68]">
+                      Instruções de corte, dobra, acabamento e inspeção fabril
+                    </p>
+                  </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="order_notes" className="text-xs font-semibold text-[#22301E]">
-                    Observações da Ordem de Serviço
-                  </Label>
-                  <Textarea
-                    id="order_notes"
-                    rows={3}
-                    placeholder="Especificações das ferramentas, tolerâncias, acabamento, frete..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="rounded-xl border-[#DCE8D6] text-xs"
-                  />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="order_notes" className="text-xs font-semibold text-[#22301E]">
+                      Observações da Ordem de Serviço
+                    </Label>
+                    <Textarea
+                      id="order_notes"
+                      rows={3}
+                      placeholder="Especificações das ferramentas, tolerâncias, acabamento, frete..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="rounded-xl border-[#DCE8D6] text-xs"
+                    />
+                  </div>
                 </div>
-              </div>
-
               )}
 
               {/* CARD 7: GESTÃO DE PÓS-VENDA & SATISFAÇÃO (CRM) */}
               {!isProducaoUser && (
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
-                      <HeartHandshake className="h-5 w-5 text-[#5B8C51]" />
-                      7. PÓS-VENDA & ACOMPANHAMENTO (CRM)
-                    </h2>
-                    <p className="text-xs text-[#6E7A68]">
-                      HISTÓRICO DE CONTATOS PÓS-ENTREGA, SATISFAÇÃO DO CLIENTE E REGISTRO DE
-                      OCORRÊNCIAS
-                    </p>
-                  </div>
+                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
+                  <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif italic font-bold text-lg text-[#22301E] flex items-center gap-2">
+                        <HeartHandshake className="h-5 w-5 text-[#5B8C51]" />
+                        7. PÓS-VENDA & ACOMPANHAMENTO (CRM)
+                      </h2>
+                      <p className="text-xs text-[#6E7A68]">
+                        HISTÓRICO DE CONTATOS PÓS-ENTREGA, SATISFAÇÃO DO CLIENTE E REGISTRO DE
+                        OCORRÊNCIAS
+                      </p>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={isEditing ? `/crm/pos-venda?orderId=${id}` : '/crm/pos-venda'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold shadow-2xs transition-colors"
-                      title="ABRIR MÓDULO CRM PÓS-VENDA"
-                    >
-                      <span>VER TODOS NO CRM</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
-
-                    {isEditing && (
+                    <div className="flex items-center gap-2">
                       <Link
-                        to={`/crm/pos-venda?orderId=${id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold shadow-2xs transition-colors"
+                        to={isEditing ? `/crm/pos-venda?orderId=${id}` : '/crm/pos-venda'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#DCE8D6] bg-white hover:bg-[#F4F8F2] text-[#3F6B37] text-xs font-bold shadow-2xs transition-colors"
+                        title="ABRIR MÓDULO CRM PÓS-VENDA"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>NOVO PÓS-VENDA</span>
+                        <span>VER TODOS NO CRM</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
                       </Link>
-                    )}
-                  </div>
-                </div>
 
-                {!isEditing ? (
-                  <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
-                    <p className="text-xs font-bold uppercase">
-                      SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
-                    </p>
-                  </div>
-                ) : loadingPosVenda ? (
-                  <div className="py-6 text-center text-xs font-mono text-[#6E7A68]">
-                    CARREGANDO REGISTROS DE PÓS-VENDA...
-                  </div>
-                ) : orderPosVendaList.length === 0 ? (
-                  <div className="py-8 text-center space-y-2 bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
-                    <HeartHandshake className="h-8 w-8 text-[#8FB887] mx-auto opacity-70" />
-                    <p className="text-xs font-bold text-[#22301E] uppercase">
-                      NENHUM PÓS-VENDA REGISTRADO PARA ESTA ORDEM DE SERVIÇO AINDA.
-                    </p>
-                    <p className="text-[11px] text-[#6E7A68] uppercase max-w-md mx-auto">
-                      ACOMPANHE A ENTREGA, AVALIE A SATISFAÇÃO DO CLIENTE OU REGISTRE OBSERVAÇÕES
-                      TÉCNICAS DIRETAMENTE NO CRM.
-                    </p>
-                    <Link
-                      to={`/crm/pos-venda?orderId=${id}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8C51] hover:underline uppercase pt-1"
-                    >
-                      + REGISTRAR PÓS-VENDA PARA ESTA OS NO CRM
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
-                      <table className="w-full text-left text-xs uppercase">
-                        <thead>
-                          <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-bold">
-                            <th className="py-2.5 px-3">TIPO</th>
-                            <th className="py-2.5 px-3">ASSUNTO</th>
-                            <th className="py-2.5 px-3 text-center">STATUS</th>
-                            <th className="py-2.5 px-3 text-center">SATISFAÇÃO</th>
-                            <th className="py-2.5 px-3">DATA</th>
-                            <th className="py-2.5 px-3">CONTATO</th>
-                            <th className="py-2.5 px-3 text-right">AÇÃO</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F0F5EE]">
-                          {orderPosVendaList.map((pv) => {
-                            const badge = getPosVendaStatusBadgeStyle(pv.status)
-                            return (
-                              <tr key={pv.id} className="hover:bg-[#FAFDF9]">
-                                <td className="py-2.5 px-3 font-semibold text-[#5B8C51] whitespace-nowrap">
-                                  {pv.tipo}
-                                </td>
-                                <td className="py-2.5 px-3 font-bold text-[#22301E]">
-                                  <div>{pv.assunto}</div>
-                                  {pv.descricao && (
-                                    <div className="text-[10px] text-[#6E7A68] font-normal line-clamp-1">
-                                      {pv.descricao}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                                  <span
-                                    className={`font-bold text-[10px] px-2 py-0.5 rounded uppercase ${badge.bg} ${badge.text}`}
-                                  >
-                                    {pv.status}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-3 text-center whitespace-nowrap font-bold text-[10px]">
-                                  {pv.satisfacao || '—'}
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-[11px] text-[#6E7A68] whitespace-nowrap">
-                                  {formatDate2Digits(pv.data_contato || pv.created)}
-                                </td>
-                                <td className="py-2.5 px-3 text-[#22301E] whitespace-nowrap">
-                                  {pv.contato_nome || 'NÃO INFORMADO'}
-                                </td>
-                                <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                  <Link
-                                    to={`/crm/pos-venda?orderId=${id}`}
-                                    className="inline-flex items-center gap-1 font-bold text-[#5B8C51] hover:underline text-[11px]"
-                                  >
-                                    <span>ABRIR NO CRM</span>
-                                    <ExternalLink className="h-3 w-3" />
-                                  </Link>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
+                      {isEditing && (
+                        <Link
+                          to={`/crm/pos-venda?orderId=${id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-bold shadow-2xs transition-colors"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>NOVO PÓS-VENDA</span>
+                        </Link>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
+
+                  {!isEditing ? (
+                    <div className="py-6 text-center text-[#6E7A68] bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
+                      <p className="text-xs font-bold uppercase">
+                        SALVE A ORDEM DE SERVIÇO PARA REGISTRAR OU VINCULAR AÇÕES DE PÓS-VENDA.
+                      </p>
+                    </div>
+                  ) : loadingPosVenda ? (
+                    <div className="py-6 text-center text-xs font-mono text-[#6E7A68]">
+                      CARREGANDO REGISTROS DE PÓS-VENDA...
+                    </div>
+                  ) : orderPosVendaList.length === 0 ? (
+                    <div className="py-8 text-center space-y-2 bg-[#F8FAF7] rounded-2xl border border-[#DCE8D6]">
+                      <HeartHandshake className="h-8 w-8 text-[#8FB887] mx-auto opacity-70" />
+                      <p className="text-xs font-bold text-[#22301E] uppercase">
+                        NENHUM PÓS-VENDA REGISTRADO PARA ESTA ORDEM DE SERVIÇO AINDA.
+                      </p>
+                      <p className="text-[11px] text-[#6E7A68] uppercase max-w-md mx-auto">
+                        ACOMPANHE A ENTREGA, AVALIE A SATISFAÇÃO DO CLIENTE OU REGISTRE OBSERVAÇÕES
+                        TÉCNICAS DIRETAMENTE NO CRM.
+                      </p>
+                      <Link
+                        to={`/crm/pos-venda?orderId=${id}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B8C51] hover:underline uppercase pt-1"
+                      >
+                        + REGISTRAR PÓS-VENDA PARA ESTA OS NO CRM
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="overflow-x-auto rounded-2xl border border-[#DCE8D6]">
+                        <table className="w-full text-left text-xs uppercase">
+                          <thead>
+                            <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-bold">
+                              <th className="py-2.5 px-3">TIPO</th>
+                              <th className="py-2.5 px-3">ASSUNTO</th>
+                              <th className="py-2.5 px-3 text-center">STATUS</th>
+                              <th className="py-2.5 px-3 text-center">SATISFAÇÃO</th>
+                              <th className="py-2.5 px-3">DATA</th>
+                              <th className="py-2.5 px-3">CONTATO</th>
+                              <th className="py-2.5 px-3 text-right">AÇÃO</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0F5EE]">
+                            {orderPosVendaList.map((pv) => {
+                              const badge = getPosVendaStatusBadgeStyle(pv.status)
+                              return (
+                                <tr key={pv.id} className="hover:bg-[#FAFDF9]">
+                                  <td className="py-2.5 px-3 font-semibold text-[#5B8C51] whitespace-nowrap">
+                                    {pv.tipo}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-bold text-[#22301E]">
+                                    <div>{pv.assunto}</div>
+                                    {pv.descricao && (
+                                      <div className="text-[10px] text-[#6E7A68] font-normal line-clamp-1">
+                                        {pv.descricao}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                    <span
+                                      className={`font-bold text-[10px] px-2 py-0.5 rounded uppercase ${badge.bg} ${badge.text}`}
+                                    >
+                                      {pv.status}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center whitespace-nowrap font-bold text-[10px]">
+                                    {pv.satisfacao || '—'}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-mono text-[11px] text-[#6E7A68] whitespace-nowrap">
+                                    {formatDate2Digits(pv.data_contato || pv.created)}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-[#22301E] whitespace-nowrap">
+                                    {pv.contato_nome || 'NÃO INFORMADO'}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <Link
+                                      to={`/crm/pos-venda?orderId=${id}`}
+                                      className="inline-flex items-center gap-1 font-bold text-[#5B8C51] hover:underline text-[11px]"
+                                    >
+                                      <span>ABRIR NO CRM</span>
+                                      <ExternalLink className="h-3 w-3" />
+                                    </Link>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
               <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
