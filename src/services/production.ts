@@ -21,7 +21,7 @@ export interface ProductionUnitModel {
   ativo: boolean
 }
 
-export type ProductionExecScope = 'MATRIZ' | 'FILIAL' | 'AMBOS'
+export type ProductionExecScope = 'MATRIZ' | 'FILIAL' | 'AMBOS' | 'TERCEIRIZADO'
 export type ProductionAllocationStatus =
   | 'PENDENTE'
   | 'EM PRODUÇÃO'
@@ -58,7 +58,12 @@ export interface ProductionAllocationModel {
   }
 }
 
-export const PRODUCTION_EXEC_SCOPES: ProductionExecScope[] = ['MATRIZ', 'FILIAL', 'AMBOS']
+export const PRODUCTION_EXEC_SCOPES: ProductionExecScope[] = [
+  'MATRIZ',
+  'FILIAL',
+  'AMBOS',
+  'TERCEIRIZADO',
+]
 export const PRODUCTION_ALLOCATION_STATUSES: ProductionAllocationStatus[] = [
   'PENDENTE',
   'EM PRODUÇÃO',
@@ -115,6 +120,8 @@ export function getExecScopeBadgeStyle(scope: ProductionExecScope): {
       return { bg: 'bg-[#FFFBEB]', text: 'text-[#B45309]', border: 'border-[#FDE68A]' }
     case 'AMBOS':
       return { bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]', border: 'border-[#BFDBFE]' }
+    case 'TERCEIRIZADO':
+      return { bg: 'bg-[#EFF6FF]', text: 'text-[#2070A0]', border: 'border-[#A5CBE3]' }
     default:
       return { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300' }
   }

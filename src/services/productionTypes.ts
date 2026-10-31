@@ -1,16 +1,32 @@
 import pb from '@/lib/pocketbase/client'
 import type { RecordModel } from 'pocketbase'
 
+export type ProductionTypeExecution = 'MATRIZ' | 'FILIAL' | 'TERCEIRIZADO'
+
 export interface ProductionTypeModel extends RecordModel {
   name: string
   description?: string
   order?: number
+  execution?: ProductionTypeExecution
+  terceirizado_nome?: string
+  terceirizado_data_envio?: string
+  terceirizado_responsavel?: string
+  terceirizado_valor?: number
+  terceirizado_recebedor?: string
+  tag_coringa?: string
 }
 
 export interface ProductionTypeInput {
   name: string
   description?: string
   order?: number
+  execution?: ProductionTypeExecution
+  terceirizado_nome?: string
+  terceirizado_data_envio?: string
+  terceirizado_responsavel?: string
+  terceirizado_valor?: number
+  terceirizado_recebedor?: string
+  tag_coringa?: string
 }
 
 export async function getProductionTypes(search = ''): Promise<ProductionTypeModel[]> {
@@ -20,7 +36,7 @@ export async function getProductionTypes(search = ''): Promise<ProductionTypeMod
 
   if (search.trim()) {
     const q = search.trim().replace(/'/g, "''")
-    options.filter = `name ~ '${q}' || description ~ '${q}'`
+    options.filter = `name ~ '${q}' || description ~ '${q}' || tag_coringa ~ '${q}' || terceirizado_nome ~ '${q}'`
   }
 
   try {

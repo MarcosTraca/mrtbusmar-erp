@@ -34,6 +34,7 @@ import {
   Search,
   ExternalLink,
   Factory,
+  Truck,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -457,6 +458,38 @@ export function OrdemServicoForm() {
     })
     return list
   }, [items])
+
+  // Tipos de serviço terceirizados presentes nesta OS com seus respectivos dados de envio
+  const terceirizadoProductionTypes = useMemo(() => {
+    const result: ProductionTypeModel[] = []
+    const seen = new Set<string>()
+
+    // Varre serviços selecionados nos itens
+    selectedDistinctServices.forEach((svcName) => {
+      const clean = svcName.trim().toUpperCase()
+      const found = productionTypesList.find(
+        (pt) => pt.name && pt.name.trim().toUpperCase() === clean,
+      )
+      if (found && found.execution === 'TERCEIRIZADO' && !seen.has(found.id)) {
+        seen.add(found.id)
+        result.push(found)
+      }
+    })
+
+    // Varre também o service_type principal da OS caso seja terceirizado
+    if (serviceType && serviceType.trim()) {
+      const cleanMain = serviceType.trim().toUpperCase()
+      const foundMain = productionTypesList.find(
+        (pt) => pt.name && pt.name.trim().toUpperCase() === cleanMain,
+      )
+      if (foundMain && foundMain.execution === 'TERCEIRIZADO' && !seen.has(foundMain.id)) {
+        seen.add(foundMain.id)
+        result.push(foundMain)
+      }
+    }
+
+    return result
+  }, [selectedDistinctServices, serviceType, productionTypesList])
 
   // 3.1 Composição de Valores (Material e Serviços)
   // Estado para armazenar composição por item:
@@ -4522,8 +4555,11 @@ export function OrdemServicoForm() {
                                     <SelectItem value="FILIAL" className="text-xs uppercase">
                                       FILIAL
                                     </SelectItem>
-                                    <SelectItem value="AMBOS" className="text-xs uppercase">
-                                      NOS DOIS LUGARES (AMBOS)
+                                    <SelectItem
+                                      value="TERCEIRIZADO"
+                                      className="text-xs uppercase text-[#2070A0]"
+                                    >
+                                      TERCEIRIZADO
                                     </SelectItem>
                                   </SelectContent>
                                 </Select>
@@ -4582,6 +4618,94 @@ export function OrdemServicoForm() {
                     </table>
                   </div>
                 </div>
+
+                {/* BLOCO DE ACOMPANHAMENTO DO TERCEIRIZADO DENTRO DA OS */}
+                {terceirizadoProductionTypes.length > 0 && (
+                  <div className="mt-4 p-5 rounded-2xl bg-[#EFF6FA] border border-[#A5CBE3] space-y-4">
+                    <div className="flex items-center justify-between border-b border-[#A5CBE3] pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Truck className="h-5 w-5 text-[#2070A0]" />
+                        <h3 className="font-bold text-xs sm:text-sm text-[#2070A0] uppercase">
+                          ACOMPANHAMENTO DE SERVIÇOS TERCEIRIZADOS DA ORDEM
+                        </h3>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#185880] uppercase bg-white px-2.5 py-0.5 rounded-full border border-[#A5CBE3]">
+                        {terceirizadoProductionTypes.length}{' '}
+                        {terceirizadoProductionTypes.length === 1
+                          ? 'SERVIÇO TERCEIRIZADO'
+                          : 'SERVIÇOS TERCEIRIZADOS'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {terceirizadoProductionTypes.map((tPt) => (
+                        <div
+                          key={tPt.id}
+                          className="bg-white rounded-xl p-4 border border-[#A5CBE3] shadow-2xs space-y-2.5 uppercase"
+                        >
+                          <div className="flex items-center justify-between border-b border-[#EDF4E9] pb-2">
+                            <span className="font-bold text-xs text-[#22301E]">{tPt.name}</span>
+                            {tPt.tag_coringa && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2070A0] bg-[#EFF6FA] px-2 py-0.5 rounded border border-[#A5CBE3]">
+                                <Tag className="h-3 w-3" />
+                                {tPt.tag_coringa}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                              <span className="text-[10px] font-bold text-[#6E7A68] block">
+                                PARA ONDE FOI ENVIADO:
+                              </span>
+                              <span className="font-semibold text-[#22301E]">
+                                {tPt.terceirizado_nome || 'NÃO INFORMADO'}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-bold text-[#6E7A68] block">
+                                DATA DO ENVIO:
+                              </span>
+                              <span className="font-mono font-semibold text-[#22301E]">
+                                {tPt.terceirizado_data_envio || 'NÃO INFORMADA'}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-bold text-[#6E7A68] block">
+                                RESPONSÁVEL:
+                              </span>
+                              <span className="font-semibold text-[#22301E]">
+                                {tPt.terceirizado_responsavel || 'NÃO INFORMADO'}
+                              </span>
+                            </div>
+
+                            <div>
+                              <span className="text-[10px] font-bold text-[#6E7A68] block">
+                                RECEBEDOR:
+                              </span>
+                              <span className="font-semibold text-[#22301E]">
+                                {tPt.terceirizado_recebedor || 'NÃO INFORMADO'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {tPt.terceirizado_valor !== undefined &&
+                            tPt.terceirizado_valor !== null &&
+                            tPt.terceirizado_valor > 0 && (
+                              <div className="pt-2 border-t border-[#EDF4E9] flex items-center justify-between text-xs font-bold">
+                                <span className="text-[#6E7A68]">VALOR DO SERVIÇO:</span>
+                                <span className="font-mono text-[#2070A0]">
+                                  {formatCurrencyBRL(tPt.terceirizado_valor)}
+                                </span>
+                              </div>
+                            )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}

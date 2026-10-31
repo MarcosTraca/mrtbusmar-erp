@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-31T13:37:14.154Z",
+  "generatedAt": "2026-10-31T13:47:56.257Z",
   "collections": [
     {
       "name": "users",
@@ -2479,6 +2479,49 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "execution",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL", "TERCEIRIZADO"]
+        },
+        {
+          "name": "terceirizado_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terceirizado_data_envio",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terceirizado_responsavel",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terceirizado_valor",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "terceirizado_recebedor",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tag_coringa",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_production_types_name ON production_types (name)"]
@@ -6005,7 +6048,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["MATRIZ", "FILIAL", "AMBOS"]
+          "selectValues": ["MATRIZ", "FILIAL", "AMBOS", "TERCEIRIZADO"]
         },
         {
           "name": "delivery_unit",
