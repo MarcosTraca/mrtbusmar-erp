@@ -66,16 +66,6 @@ export default function TiposProducao() {
   const [order, setOrder] = useState('1')
   const [execution, setExecution] = useState<ProductionTypeExecution>('MATRIZ')
 
-  // Campos terceirizado
-  const [terceirizadoNome, setTerceirizadoNome] = useState('')
-  const [terceirizadoDataEnvio, setTerceirizadoDataEnvio] = useState('')
-  const [terceirizadoResponsavel, setTerceirizadoResponsavel] = useState('')
-  const [terceirizadoValor, setTerceirizadoValor] = useState('')
-  const [terceirizadoRecebedor, setTerceirizadoRecebedor] = useState('')
-
-  // Tag Coringa
-  const [tagCoringa, setTagCoringa] = useState('')
-
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<{ [key: string]: string }>({})
 
@@ -110,12 +100,6 @@ export default function TiposProducao() {
     setDescription('')
     setOrder(String((items.length || 0) + 1))
     setExecution('MATRIZ')
-    setTerceirizadoNome('')
-    setTerceirizadoDataEnvio('')
-    setTerceirizadoResponsavel('')
-    setTerceirizadoValor('')
-    setTerceirizadoRecebedor('')
-    setTagCoringa('')
     setErrors({})
     setFormOpen(true)
   }
@@ -126,16 +110,6 @@ export default function TiposProducao() {
     setDescription(item.description || '')
     setOrder(item.order ? String(item.order) : '1')
     setExecution(item.execution || 'MATRIZ')
-    setTerceirizadoNome(item.terceirizado_nome || '')
-    setTerceirizadoDataEnvio(item.terceirizado_data_envio || '')
-    setTerceirizadoResponsavel(item.terceirizado_responsavel || '')
-    setTerceirizadoValor(
-      item.terceirizado_valor !== undefined && item.terceirizado_valor !== null
-        ? String(item.terceirizado_valor)
-        : '',
-    )
-    setTerceirizadoRecebedor(item.terceirizado_recebedor || '')
-    setTagCoringa(item.tag_coringa || '')
     setErrors({})
     setFormOpen(true)
   }
@@ -166,22 +140,12 @@ export default function TiposProducao() {
 
     setSaving(true)
     const ordNum = parseInt(order, 10) || 1
-    const valNum = terceirizadoValor ? parseFloat(terceirizadoValor) || 0 : undefined
 
     const payload = {
       name: name.trim().toUpperCase(),
       description: description.trim().toUpperCase(),
       order: ordNum,
       execution: execution || 'MATRIZ',
-      terceirizado_nome: execution === 'TERCEIRIZADO' ? terceirizadoNome.trim().toUpperCase() : '',
-      terceirizado_data_envio:
-        execution === 'TERCEIRIZADO' ? terceirizadoDataEnvio.trim().toUpperCase() : '',
-      terceirizado_responsavel:
-        execution === 'TERCEIRIZADO' ? terceirizadoResponsavel.trim().toUpperCase() : '',
-      terceirizado_valor: execution === 'TERCEIRIZADO' ? valNum : 0,
-      terceirizado_recebedor:
-        execution === 'TERCEIRIZADO' ? terceirizadoRecebedor.trim().toUpperCase() : '',
-      tag_coringa: tagCoringa.trim().toUpperCase(),
     }
 
     try {
@@ -314,7 +278,7 @@ export default function TiposProducao() {
         <Search className="h-4 w-4 text-[#6E7A68] shrink-0" />
         <Input
           type="text"
-          placeholder="BUSCAR TIPO DE SERVIÇO, EXECUÇÃO, TERCEIRIZADO OU TAG CORINGA..."
+          placeholder="BUSCAR TIPO DE SERVIÇO OU EXECUÇÃO..."
           value={search}
           onChange={(e) => setSearch(e.target.value.toUpperCase())}
           className="border-none shadow-none focus-visible:ring-0 text-xs sm:text-sm h-9 p-0 bg-transparent uppercase"
@@ -406,38 +370,6 @@ export default function TiposProducao() {
                         DISPONÍVEL PARA SELEÇÃO NAS PROPOSTAS E ORDENS DE SERVIÇO.
                       </p>
                     )}
-
-                    {it.execution === 'TERCEIRIZADO' && (
-                      <div className="p-2.5 rounded-xl bg-[#EFF6FA] border border-[#A5CBE3] text-[10px] space-y-1 text-[#185880]">
-                        <p className="font-bold flex items-center gap-1 uppercase">
-                          <Truck className="h-3 w-3" />
-                          ENVIO TERCEIRIZADO: {it.terceirizado_nome || 'NÃO INFORMADO'}
-                        </p>
-                        {it.terceirizado_data_envio && (
-                          <p className="uppercase">DATA ENVIO: {it.terceirizado_data_envio}</p>
-                        )}
-                        {it.terceirizado_responsavel && (
-                          <p className="uppercase">RESPONSÁVEL: {it.terceirizado_responsavel}</p>
-                        )}
-                        {it.terceirizado_recebedor && (
-                          <p className="uppercase">RECEBEDOR: {it.terceirizado_recebedor}</p>
-                        )}
-                        {it.terceirizado_valor !== undefined &&
-                          it.terceirizado_valor !== null &&
-                          it.terceirizado_valor > 0 && (
-                            <p className="font-mono font-bold uppercase">
-                              VALOR DO SERVIÇO: {it.terceirizado_valor.toFixed(2)}
-                            </p>
-                          )}
-                      </div>
-                    )}
-
-                    {it.tag_coringa && (
-                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F4F6F8] border border-[#DCE8D6] text-[10px] font-bold text-[#22301E]">
-                        <Tag className="h-3 w-3 text-[#2070A0]" />
-                        TAG CORINGA: {it.tag_coringa}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -488,7 +420,7 @@ export default function TiposProducao() {
                   {editingItem ? 'EDITAR TIPO DE SERVIÇO' : 'NOVO TIPO DE SERVIÇO'}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#6E7A68] uppercase">
-                  INFORME O NOME DO PROCESSO, A EXECUÇÃO E OS DADOS DE ENVIO / TAG CORINGA.
+                  INFORME O NOME DO PROCESSO E A EXECUÇÃO (MATRIZ / FILIAL / TERCEIRIZADO).
                 </DialogDescription>
               </DialogHeader>
 
@@ -557,128 +489,6 @@ export default function TiposProducao() {
                       {errors.execution}
                     </p>
                   )}
-                </div>
-
-                {/* BLOCO CONDICIONAL SE TERCEIRIZADO */}
-                {execution === 'TERCEIRIZADO' && (
-                  <div className="p-4 rounded-2xl bg-[#EFF6FA] border border-[#A5CBE3] space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#2070A0] uppercase border-b border-[#A5CBE3] pb-2">
-                      <Truck className="h-4 w-4" />
-                      DADOS DE ENVIO DO TERCEIRIZADO
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="tercNome"
-                        className="text-[11px] font-bold text-[#22301E] uppercase"
-                      >
-                        NOME / PARA ONDE ENVIADO
-                      </Label>
-                      <Input
-                        id="tercNome"
-                        type="text"
-                        placeholder="NOME DA EMPRESA OU FORNECEDOR TERCEIRIZADO"
-                        value={terceirizadoNome}
-                        onChange={(e) => setTerceirizadoNome(e.target.value.toUpperCase())}
-                        className="h-10 rounded-xl border-[#A5CBE3] bg-white uppercase text-xs"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="tercData"
-                          className="text-[11px] font-bold text-[#22301E] uppercase"
-                        >
-                          DATA DO ENVIO
-                        </Label>
-                        <Input
-                          id="tercData"
-                          type="date"
-                          value={terceirizadoDataEnvio}
-                          onChange={(e) => setTerceirizadoDataEnvio(e.target.value)}
-                          className="h-10 rounded-xl border-[#A5CBE3] bg-white text-xs font-mono"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="tercResp"
-                          className="text-[11px] font-bold text-[#22301E] uppercase"
-                        >
-                          RESPONSÁVEL PELO ENVIO
-                        </Label>
-                        <Input
-                          id="tercResp"
-                          type="text"
-                          placeholder="NOME DO RESPONSÁVEL"
-                          value={terceirizadoResponsavel}
-                          onChange={(e) => setTerceirizadoResponsavel(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#A5CBE3] bg-white uppercase text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="tercValor"
-                          className="text-[11px] font-bold text-[#22301E] uppercase"
-                        >
-                          VALOR ESTIMADO / ACORDADO
-                        </Label>
-                        <Input
-                          id="tercValor"
-                          type="number"
-                          step="0.01"
-                          placeholder="0.00"
-                          value={terceirizadoValor}
-                          onChange={(e) => setTerceirizadoValor(e.target.value)}
-                          className="h-10 rounded-xl border-[#A5CBE3] bg-white text-xs font-mono"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label
-                          htmlFor="tercRec"
-                          className="text-[11px] font-bold text-[#22301E] uppercase"
-                        >
-                          RECEBEDOR
-                        </Label>
-                        <Input
-                          id="tercRec"
-                          type="text"
-                          placeholder="QUEM RECEBEU NO TERCEIRIZADO"
-                          value={terceirizadoRecebedor}
-                          onChange={(e) => setTerceirizadoRecebedor(e.target.value.toUpperCase())}
-                          className="h-10 rounded-xl border-[#A5CBE3] bg-white uppercase text-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* TAG CORINGA (TEXTO LIVRE) */}
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor="tagCoringa"
-                    className="text-xs font-semibold text-[#22301E] uppercase flex items-center gap-1.5"
-                  >
-                    <Tag className="h-3.5 w-3.5 text-[#2070A0]" />
-                    TAG CORINGA (TEXTO LIVRE)
-                  </Label>
-                  <Input
-                    id="tagCoringa"
-                    type="text"
-                    placeholder="TAG LIVRE (EX.: CORTE EXTERNO, PINTURA ESPECIAL, BENEFICIAMENTO...)"
-                    value={tagCoringa}
-                    onChange={(e) => setTagCoringa(e.target.value.toUpperCase())}
-                    className="h-11 rounded-xl border-[#DCE8D6] uppercase"
-                  />
-                  <p className="text-[10px] text-[#6E7A68] uppercase">
-                    CAMPO CORINGA DISPONÍVEL PARA AGRUPAMENTOS E IDENTIFICAÇÃO PERSONALIZADA DO
-                    SERVIÇO.
-                  </p>
                 </div>
 
                 {/* Ordem de Exibição */}
