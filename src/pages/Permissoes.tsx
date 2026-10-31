@@ -986,7 +986,7 @@ export function Permissoes() {
                     size="sm"
                     onClick={handleAllowAllVisible}
                     disabled={Boolean(savingKey) || loading}
-                    className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                    className="h-8 rounded-xl text-[10px] uppercase font-bold text-[#1B5E86] border-[#2070A0]/40 hover:bg-[#E5EFF6]"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                     <span>LIBERAR TODOS VISÍVEIS</span>
@@ -1012,14 +1012,14 @@ export function Permissoes() {
                     MÓDULOS E RECURSOS DO SISTEMA ({filteredModules.length})
                   </span>
                   <div className="flex items-center gap-3 text-xs uppercase font-mono">
-                    <span className="text-emerald-700 font-bold">LIBERADOS: {allowedCount}</span>
+                    <span className="text-[#1B5E86] font-bold">LIBERADOS: {allowedCount}</span>
                     <span className="text-red-600 font-bold">BLOQUEADOS: {blockedCount}</span>
                   </div>
                 </div>
 
                 {loading ? (
                   <div className="p-12 text-center text-xs font-mono text-[#6E7A68] uppercase flex items-center justify-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#2D5A27]" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                     <span>CARREGANDO MATRIZ DE PERMISSÕES...</span>
                   </div>
                 ) : filteredModules.length === 0 ? (
@@ -1328,7 +1328,7 @@ export function Permissoes() {
                         dashLoading ||
                         (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo')
                       }
-                      className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                      className="h-8 rounded-xl text-[10px] uppercase font-bold text-[#1B5E86] border-[#2070A0]/40 hover:bg-[#E5EFF6]"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                       <span>LIGAR TODOS</span>
@@ -1681,7 +1681,7 @@ export function Permissoes() {
                         size="sm"
                         onClick={handleAllowAllDashUser}
                         disabled={Boolean(dashSavingKey) || dashLoading}
-                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-[#1B5E86] border-[#2070A0]/40 hover:bg-[#E5EFF6]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                         <span>LIGAR TODOS</span>

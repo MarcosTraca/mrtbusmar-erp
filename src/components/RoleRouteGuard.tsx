@@ -142,7 +142,7 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
             onClick={() => {
               window.location.href = fallbackPath
             }}
-            className="h-10 px-5 rounded-xl bg-[#2D5A27] hover:bg-[#1E3B1A] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-md"
+            className="h-10 px-5 rounded-xl bg-[#2070A0] hover:bg-[#1B5E86] text-white text-xs font-bold uppercase flex items-center gap-2 shadow-md"
           >
             <span>IR PARA A SUA ÁREA PRINCIPAL</span>
             <ArrowRight className="h-4 w-4" />

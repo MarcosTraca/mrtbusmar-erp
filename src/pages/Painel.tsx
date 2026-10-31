@@ -141,7 +141,7 @@ export default function Painel() {
 
   const loadData = async () => {
     try {
-      // Otimização de segurança e performance: NÃO busca coleções do banco se as seções estiverem desligadas
+      // Otimização estrita de segurança e performance: NÃO busca coleções do banco se as seções estiverem desligadas
       const needClients = Boolean(
         showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito,
       )
@@ -282,7 +282,27 @@ export default function Painel() {
     if (!permissionsLoading) {
       loadData()
     }
-  }, [permissionsLoading])
+  }, [
+    permissionsLoading,
+    showBirthdays,
+    showPropostasAprovadas,
+    showPropostasRejeitadas,
+    showOsEntrega,
+    showClientesDestaque,
+    showTransferencias,
+    showFinVencidos,
+    showAnaliseCredito,
+    showCrm,
+    showProducao,
+    showClientes,
+    showProdutos,
+    showFaltaEstoque,
+    showMovHoje,
+    showFinReceber,
+    showOrdensAbertas,
+    showAtencaoEstoque,
+    showUltimasMov,
+  ])
 
   // Atualização em tempo real somente se a seção estiver ativa
   useRealtime('clients', () => {
