@@ -365,7 +365,7 @@ export default function Layout() {
     { key: 'busca', name: 'Busca', path: '/busca', icon: Search },
     {
       key: 'agenda',
-      name: 'AGENDA',
+      name: 'Agenda',
       path: '/agenda',
       icon: Calendar,
       visible: isMenuVisible('agenda'),
@@ -1703,7 +1703,7 @@ export default function Layout() {
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.442
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.444
             </p>
           </footer>
         </div>
