@@ -41,6 +41,7 @@ export interface TransporteVolumeSectionProps {
   frete?: string
   freteInclusoMercadoria?: boolean
   onFreteInclusoMercadoriaChange?: (val: boolean) => void
+  hidePrice?: boolean
 }
 
 export function parseVolumeItemsList(raw: any): VolumeItemRow[] {
@@ -109,6 +110,7 @@ export function TransporteVolumeSection({
   frete,
   freteInclusoMercadoria = false,
   onFreteInclusoMercadoriaChange,
+  hidePrice = false,
 }: TransporteVolumeSectionProps) {
   // Sugestões de tipo de volume com base nos itens cadastrados no sistema + padrões usuais
   const suggestedVolumeTypes = useMemo(() => {
@@ -275,29 +277,31 @@ export function TransporteVolumeSection({
           </Select>
         </div>
 
-        {/* VALOR DO TRANSPORTE (ABREVIADO) */}
-        <div className="space-y-1">
-          <Label className="text-xs font-semibold text-[#22301E]" title="VALOR DO TRANSPORTE">
-            VALOR TRANSP. (R$)
-          </Label>
-          <Input
-            type="number"
-            step="0.01"
-            min="0"
-            disabled={readOnly}
-            placeholder="0,00"
-            value={valorTransporte > 0 ? valorTransporte : ''}
-            onChange={(e) => {
-              const parsed = parseFloat(e.target.value) || 0
-              onValorTransporteChange(parsed)
-            }}
-            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
-          />
-        </div>
+        {/* VALOR DO TRANSPORTE (ABREVIADO) - NUNCA EXIBIDO EM PRODUÇÃO */}
+        {!hidePrice && (
+          <div className="space-y-1">
+            <Label className="text-xs font-semibold text-[#22301E]" title="VALOR DO TRANSPORTE">
+              VALOR TRANSP. (R$)
+            </Label>
+            <Input
+              type="number"
+              step="0.01"
+              min="0"
+              disabled={readOnly}
+              placeholder="0,00"
+              value={valorTransporte > 0 ? valorTransporte : ''}
+              onChange={(e) => {
+                const parsed = parseFloat(e.target.value) || 0
+                onValorTransporteChange(parsed)
+              }}
+              className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs font-mono"
+            />
+          </div>
+        )}
       </div>
 
-      {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF OU TERCEIRIZADO) */}
-      {(frete === 'CIF' || frete === 'TERCEIRIZADO') && (
+      {/* PERGUNTA DE TRANSPORTE INCLUSO NO VALOR DA MERCADORIA (QUANDO FRETE FOR CIF OU TERCEIRIZADO - OCULTO EM PRODUÇÃO) */}
+      {!hidePrice && (frete === 'CIF' || frete === 'TERCEIRIZADO') && (
         <div className="p-3 rounded-xl bg-white border border-[#DCE8D6] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Label className="text-xs font-bold text-[#22301E] tracking-wider uppercase">

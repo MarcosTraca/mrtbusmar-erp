@@ -139,6 +139,7 @@ import {
   type ProductionExecScope,
   type ProductionAllocationStatus,
 } from '@/services/production'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 import {
   getCrmPosVendaList,
   CRM_POS_VENDA_STATUSES,
@@ -305,6 +306,17 @@ export function OrdemServicoForm() {
   const [transportadorasList, setTransportadorasList] = useState<TransportadoraModel[]>([])
   const [productionUnitsList, setProductionUnitsList] = useState<ProductionUnitModel[]>([])
 
+  // Identificação do cargo do usuário para modo PRODUÇÃO
+  const [canonicalUserRole, setCanonicalUserRole] = useState<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setCanonicalUserRole(String(r || '').toUpperCase()))
+      .catch(() => setCanonicalUserRole(''))
+  }, [user])
+
+  const isProducaoUser = !isAdmin && canonicalUserRole === 'PRODUÇÃO'
+
   // Alocações de Produção por item da OS
   const [orderAllocations, setOrderAllocations] = useState<
     Array<{
@@ -316,6 +328,11 @@ export function OrdemServicoForm() {
       delivery_unit?: string
       status: ProductionAllocationStatus
       observacoes?: string
+      responsavel?: string
+      touched?: boolean
+      tag_scopes?: Record<string, string>
+      tag_statuses?: Record<string, string>
+      tag_deliveries?: Record<string, string>
     }>
   >([])
 
@@ -1142,6 +1159,7 @@ export function OrdemServicoForm() {
                 (a.service_type &&
                   a.service_type.toUpperCase() === (it.description || it.name || '').toUpperCase()),
             )
+            const isTouched = Boolean(found?.touched)
             const scope: ProductionExecScope = found ? found.exec_scope : 'MATRIZ'
             const parsedTags =
               found?.tag_scopes && typeof found.tag_scopes === 'string'
@@ -1165,6 +1183,8 @@ export function OrdemServicoForm() {
               delivery_unit: found?.delivery_unit || matrizU?.id,
               status: found?.status || 'PENDENTE',
               observacoes: found?.observacoes || '',
+              responsavel: found?.responsavel || '',
+              touched: isTouched,
               tag_scopes: parsedTags,
               tag_statuses: parsedStatuses,
               tag_deliveries: parsedDeliveries,
@@ -1323,6 +1343,7 @@ export function OrdemServicoForm() {
         const key = it.id || `item-${idx}`
         const existing = prev.find((a) => a.service_order_item_id === key)
         if (existing) {
+          // Se já foi modificado manualmente (touched === true), preserva escopo, unidade e status
           return {
             ...existing,
             service_type: it.description || it.name || `ITEM ${idx + 1}`,
@@ -1336,6 +1357,7 @@ export function OrdemServicoForm() {
           delivery_unit: matrizU?.id,
           status: 'PENDENTE' as ProductionAllocationStatus,
           observacoes: '',
+          touched: false,
         }
       })
     })
@@ -2297,6 +2319,8 @@ export function OrdemServicoForm() {
                 delivery_unit: a.delivery_unit,
                 status: a.status,
                 observacoes: a.observacoes,
+                responsavel: a.responsavel,
+                touched: Boolean(a.touched),
                 tag_scopes: a.tag_scopes,
                 tag_statuses: a.tag_statuses,
                 tag_deliveries: a.tag_deliveries,
@@ -2332,6 +2356,8 @@ export function OrdemServicoForm() {
                 delivery_unit: a.delivery_unit,
                 status: a.status,
                 observacoes: a.observacoes,
+                responsavel: a.responsavel,
+                touched: Boolean(a.touched),
                 tag_scopes: a.tag_scopes,
                 tag_statuses: a.tag_statuses,
                 tag_deliveries: a.tag_deliveries,
@@ -2765,8 +2791,8 @@ export function OrdemServicoForm() {
             installments_data: installments,
             expand: { client: selectedClient },
           }}
-          hidePrices={printHidePrices || !canViewValues}
-          hidePaymentTerms={!canViewPaymentTerms}
+          hidePrices={printHidePrices || !canViewValues || isProducaoUser}
+          hidePaymentTerms={!canViewPaymentTerms || isProducaoUser}
         />
       </div>
 
@@ -2783,7 +2809,11 @@ export function OrdemServicoForm() {
               </Link>
               <span className="text-xs text-[#A5CBE3]">/</span>
               <span className="text-xs font-bold text-[#2070A0] uppercase tracking-wider">
-                {isEditing ? 'Edição Técnica OS' : 'Nova Ordem de Serviço'}
+                {isProducaoUser
+                  ? 'Ficha de Produção OS'
+                  : isEditing
+                    ? 'Edição Técnica OS'
+                    : 'Nova Ordem de Serviço'}
               </span>
             </div>
 
@@ -2821,11 +2851,13 @@ export function OrdemServicoForm() {
               )}
             </div>
             <p className="text-xs text-[#6E7A68]">
-              Ficha técnica da Ordem de Serviço (OS) · MRT Busmar Corte e Dobra RJ
+              {isProducaoUser
+                ? 'Painel Operacional da Produção · MRT Busmar Corte e Dobra RJ'
+                : 'Ficha técnica da Ordem de Serviço (OS) · MRT Busmar Corte e Dobra RJ'}
             </p>
           </div>
 
-          {/* Botões de Ação no Topo: Voltar, Salvar, Imprimir, Reenviar (só-ícone h-9 w-9 p-0) */}
+          {/* Botões de Ação no Topo */}
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
             {/* Voltar */}
             <Button
@@ -2840,7 +2872,7 @@ export function OrdemServicoForm() {
               <ArrowLeft className="h-4 w-4 text-[#2070A0]" />
             </Button>
 
-            {/* Salvar (Apenas ícone no cabeçalho) */}
+            {/* Salvar */}
             {!isCancelled && (isEditing ? canUpdate : canAdd) && (
               <Button
                 type="button"
@@ -2859,8 +2891,8 @@ export function OrdemServicoForm() {
               </Button>
             )}
 
-            {/* Duplicar OS (Topo: apenas ícone sem texto) */}
-            {canAdd && (
+            {/* Duplicar OS (oculto para PRODUÇÃO) */}
+            {!isProducaoUser && canAdd && (
               <Button
                 type="button"
                 variant="outline"
@@ -2879,8 +2911,8 @@ export function OrdemServicoForm() {
               </Button>
             )}
 
-            {/* EXPORTAR PDF (Topo) */}
-            {(isAdmin || canPrint) && canViewValues && (
+            {/* EXPORTAR PDF (oculto para PRODUÇÃO ou sem permissão de valores) */}
+            {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
               <Button
                 type="button"
                 variant="outline"
@@ -2927,112 +2959,114 @@ export function OrdemServicoForm() {
               <Tag className="h-4 w-4 text-[#2070A0]" />
             </Button>
 
-            {/* Reenviar (DropdownMenu com WhatsApp e E-mail) */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
-                  title="Reenviar Ordem de Serviço"
-                  aria-label="Reenviar Ordem de Serviço"
-                >
-                  <Send className="h-4 w-4 text-[#2070A0]" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
-                <DropdownMenuItem
-                  onClick={() => {
-                    const client = selectedClient || orderRecord?.expand?.client
-                    const currentOrder: ServiceOrderModel = {
-                      ...(orderRecord || ({} as any)),
-                      number: officialNumber,
-                      order_seq: orderSeq,
-                      order_year: orderYear,
-                      client: clientId,
-                      status,
-                      commercial_status: commercialStatus,
-                      service_type: serviceType,
-                      execution_deadline: executionDeadline,
-                      total: totalAmount,
-                      items,
-                      notes,
-                      expand: { client },
-                    } as any
-                    const url = buildOrderFinishedWhatsAppUrl(
-                      currentOrder,
-                      client,
-                      user?.name || 'Equipe MRT Busmar',
-                      customNotificationTemplate,
-                    )
-                    if (url) {
-                      window.open(url, '_blank')
-                      toast({
-                        title: 'WhatsApp preparado',
-                        description: 'Abrindo conversa para reenvio da OS...',
-                      })
-                    } else {
-                      toast({
-                        title: 'Telefone não encontrado',
-                        description: 'Cliente sem WhatsApp/telefone cadastrado na ficha.',
-                        variant: 'destructive',
-                      })
-                    }
-                  }}
-                  className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
-                >
-                  <MessageCircle className="h-4 w-4 text-[#25D366]" />
-                  <span>Reenviar WhatsApp</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    const client = selectedClient || orderRecord?.expand?.client
-                    const currentOrder: ServiceOrderModel = {
-                      ...(orderRecord || ({} as any)),
-                      number: officialNumber,
-                      order_seq: orderSeq,
-                      order_year: orderYear,
-                      client: clientId,
-                      status,
-                      commercial_status: commercialStatus,
-                      service_type: serviceType,
-                      execution_deadline: executionDeadline,
-                      total: totalAmount,
-                      items,
-                      notes,
-                      expand: { client },
-                    } as any
-                    const url = buildOrderFinishedMailtoUrl(
-                      currentOrder,
-                      client,
-                      user?.name || 'Equipe MRT Busmar',
-                      customNotificationTemplate,
-                    )
-                    if (url) {
-                      window.location.href = url
-                      toast({
-                        title: 'E-mail preparado',
-                        description: 'Abrindo cliente de e-mail para reenvio da OS...',
-                      })
-                    } else {
-                      toast({
-                        title: 'E-mail não encontrado',
-                        description: 'Cliente sem e-mail cadastrado na ficha.',
-                        variant: 'destructive',
-                      })
-                    }
-                  }}
-                  className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
-                >
-                  <Mail className="h-4 w-4 text-[#5B8C51]" />
-                  <span>Reenviar E-mail</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {/* Reenviar (DropdownMenu com WhatsApp e E-mail — oculto para PRODUÇÃO) */}
+            {!isProducaoUser && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] shadow-2xs"
+                    title="Reenviar Ordem de Serviço"
+                    aria-label="Reenviar Ordem de Serviço"
+                  >
+                    <Send className="h-4 w-4 text-[#2070A0]" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="rounded-2xl border-[#DCE8D6] w-48">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const client = selectedClient || orderRecord?.expand?.client
+                      const currentOrder: ServiceOrderModel = {
+                        ...(orderRecord || ({} as any)),
+                        number: officialNumber,
+                        order_seq: orderSeq,
+                        order_year: orderYear,
+                        client: clientId,
+                        status,
+                        commercial_status: commercialStatus,
+                        service_type: serviceType,
+                        execution_deadline: executionDeadline,
+                        total: totalAmount,
+                        items,
+                        notes,
+                        expand: { client },
+                      } as any
+                      const url = buildOrderFinishedWhatsAppUrl(
+                        currentOrder,
+                        client,
+                        user?.name || 'Equipe MRT Busmar',
+                        customNotificationTemplate,
+                      )
+                      if (url) {
+                        window.open(url, '_blank')
+                        toast({
+                          title: 'WhatsApp preparado',
+                          description: 'Abrindo conversa para reenvio da OS...',
+                        })
+                      } else {
+                        toast({
+                          title: 'Telefone não encontrado',
+                          description: 'Cliente sem WhatsApp/telefone cadastrado na ficha.',
+                          variant: 'destructive',
+                        })
+                      }
+                    }}
+                    className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
+                  >
+                    <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                    <span>Reenviar WhatsApp</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const client = selectedClient || orderRecord?.expand?.client
+                      const currentOrder: ServiceOrderModel = {
+                        ...(orderRecord || ({} as any)),
+                        number: officialNumber,
+                        order_seq: orderSeq,
+                        order_year: orderYear,
+                        client: clientId,
+                        status,
+                        commercial_status: commercialStatus,
+                        service_type: serviceType,
+                        execution_deadline: executionDeadline,
+                        total: totalAmount,
+                        items,
+                        notes,
+                        expand: { client },
+                      } as any
+                      const url = buildOrderFinishedMailtoUrl(
+                        currentOrder,
+                        client,
+                        user?.name || 'Equipe MRT Busmar',
+                        customNotificationTemplate,
+                      )
+                      if (url) {
+                        window.location.href = url
+                        toast({
+                          title: 'E-mail preparado',
+                          description: 'Abrindo cliente de e-mail para reenvio da OS...',
+                        })
+                      } else {
+                        toast({
+                          title: 'E-mail não encontrado',
+                          description: 'Cliente sem e-mail cadastrado na ficha.',
+                          variant: 'destructive',
+                        })
+                      }
+                    }}
+                    className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
+                  >
+                    <Mail className="h-4 w-4 text-[#5B8C51]" />
+                    <span>Reenviar E-mail</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
-            {/* Botão Cancelar: visível se canCancel e não estiver já cancelada */}
-            {isEditing && canCancel && !isCancelled && (
+            {/* Botão Cancelar: visível se canCancel e não estiver já cancelada (oculto para PRODUÇÃO) */}
+            {!isProducaoUser && isEditing && canCancel && !isCancelled && (
               <Button
                 type="button"
                 variant="outline"
@@ -3106,7 +3140,8 @@ export function OrdemServicoForm() {
           )}
           <form onSubmit={handleSaveOrder} className="space-y-6">
             <fieldset disabled={effectiveReadOnly} className="contents space-y-6">
-              {/* CARD 1: DADOS GERAIS E CLIENTE */}
+              {/* CARD 1: DADOS GERAIS E CLIENTE (OCULTO PARA CARGO PRODUÇÃO) */}
+              {!isProducaoUser && (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                 <div className="border-b border-[#EDF4E9] pb-3 flex items-center justify-between">
                   <div>
@@ -3417,6 +3452,7 @@ export function OrdemServicoForm() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* CARD 2: ITENS DA ORDEM DE SERVIÇO */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-3.5">
@@ -3429,54 +3465,56 @@ export function OrdemServicoForm() {
                       DETALHAMENTO DE PRODUTOS, CORTE, CHAPAS, FURAÇÕES, DOBRAS E USINAGEM
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleHideServicesList}
-                      className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
-                      title="Recolhe ou expande os blocos de composição de valores de todos os itens"
-                    >
-                      {hideServicesList ? (
-                        <>
-                          <Eye className="h-3.5 w-3.5 text-[#2070A0]" />
-                          <span>EXIBIR VALORES</span>
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff className="h-3.5 w-3.5 text-[#6E7A68]" />
-                          <span>OCULTAR VALORES</span>
-                        </>
-                      )}
-                    </Button>
+                  {!isProducaoUser && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={toggleHideServicesList}
+                        className="h-8 px-2.5 rounded-xl border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[11px] font-bold text-[#2070A0] inline-flex items-center gap-1.5 shadow-2xs"
+                        title="Recolhe ou expande os blocos de composição de valores de todos os itens"
+                      >
+                        {hideServicesList ? (
+                          <>
+                            <Eye className="h-3.5 w-3.5 text-[#2070A0]" />
+                            <span>EXIBIR VALORES</span>
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5 text-[#6E7A68]" />
+                            <span>OCULTAR VALORES</span>
+                          </>
+                        )}
+                      </Button>
 
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPrintServiceValues((prev) => !prev)}
-                      className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs ${
-                        printServiceValues
-                          ? 'bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
-                          : 'border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#6E7A68]'
-                      }`}
-                      title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na impressão da OS"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>
-                        {printServiceValues ? 'IMPRIMIR VALORES: SIM' : 'IMPRIMIR VALORES: NÃO'}
-                      </span>
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPrintServiceValues((prev) => !prev)}
+                        className={`h-8 px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs ${
+                          printServiceValues
+                            ? 'bg-[#EFF6FA] border-[#A5CBE3] text-[#2070A0]'
+                            : 'border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#6E7A68]'
+                        }`}
+                        title="Quando ativo, imprime cada tipo de serviço discriminado com seu respectivo valor na impressão da OS"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>
+                          {printServiceValues ? 'IMPRIMIR VALORES: SIM' : 'IMPRIMIR VALORES: NÃO'}
+                        </span>
+                      </Button>
 
-                    <Button
-                      type="button"
-                      onClick={handleAddItem}
-                      className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Plus className="h-4 w-4" />+ INSERIR ITEM
-                    </Button>
-                  </div>
+                      <Button
+                        type="button"
+                        onClick={handleAddItem}
+                        className="h-9 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185880] text-white text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Plus className="h-4 w-4" />+ INSERIR ITEM
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden">
@@ -3485,18 +3523,24 @@ export function OrdemServicoForm() {
                       <thead>
                         <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#556350] font-semibold">
                           <th className="py-3.5 px-3 w-12 text-center">ITEM</th>
-                          <th
-                            className="py-3.5 px-2 w-10 text-center"
-                            title="VINCULAR ITEM"
-                            aria-label="VINCULAR ITEM"
-                          ></th>
-                          <th className="py-3.5 px-4 w-[34%]">DESCRIÇÃO DO ITEM / SERVIÇO</th>
+                          {!isProducaoUser && (
+                            <th
+                              className="py-3.5 px-2 w-10 text-center"
+                              title="VINCULAR ITEM"
+                              aria-label="VINCULAR ITEM"
+                            ></th>
+                          )}
+                          <th className="py-3.5 px-4">DESCRIÇÃO DO ITEM / SERVIÇO</th>
                           <th className="py-3.5 px-3 w-36 text-center">CÓDIGO</th>
                           <th className="py-3.5 px-3 w-[12%] text-center">QUANTIDADE</th>
-                          <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
-                          <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
+                          {!isProducaoUser && (
+                            <>
+                              <th className="py-3.5 px-3 w-[15%] text-right">VALOR UNITÁRIO</th>
+                              <th className="py-3.5 px-3 w-[15%] text-right">SUBTOTAL</th>
+                            </>
+                          )}
                           <th className="py-3.5 px-2 w-36 min-w-[140px] text-center uppercase">
-                            AÇÕES
+                            {isProducaoUser ? 'STATUS / DETALHES' : 'AÇÕES'}
                           </th>
                         </tr>
                       </thead>
@@ -3677,77 +3721,80 @@ export function OrdemServicoForm() {
                                     </div>
                                   </td>
 
-                                  <td className="py-3 px-1 text-center">
-                                    <Popover>
-                                      <PopoverTrigger asChild>
-                                        <button
-                                          type="button"
-                                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs mx-auto ${
-                                            item.itemId || item.item_id
-                                              ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                              : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
-                                          }`}
-                                          title="VINCULAR ITEM"
-                                          aria-label="VINCULAR ITEM"
-                                        >
-                                          <Link2 className="h-3.5 w-3.5" />
-                                        </button>
-                                      </PopoverTrigger>
-                                      <PopoverContent
-                                        className="w-[min(92vw,420px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl z-50 bg-white"
-                                        align="start"
-                                      >
-                                        <div className="px-1 py-1 border-b border-[#EDF4E9] mb-2.5 flex items-center justify-between">
-                                          <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
-                                            <Link2 className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                            VINCULAR ITEM DO ESTOQUE
-                                          </span>
-                                          {(item.itemId || item.item_id) && (
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                handleUpdateItem(index, 'itemId', '')
-                                                handleUpdateItem(index, 'item_id', '')
-                                              }}
-                                              className="text-[10px] text-[#C76A5A] hover:underline uppercase font-semibold"
-                                            >
-                                              DESVINCULAR
-                                            </button>
-                                          )}
-                                        </div>
-                                        <div className="space-y-2">
-                                          <Label className="text-[11px] font-semibold text-[#556350] uppercase">
-                                            SELECIONAR ITEM CADASTRADO NO ESTOQUE:
-                                          </Label>
-                                          <select
-                                            value={item.itemId || item.item_id || ''}
-                                            onChange={(e) => {
-                                              handleSelectItemFromCatalog(index, e.target.value)
-                                            }}
-                                            className="w-full h-10 rounded-xl border border-[#DCE8D6] bg-white text-xs px-3 text-[#22301E] focus:outline-none focus:border-[#5B8C51] font-medium uppercase"
+                                  {!isProducaoUser && (
+                                    <td className="py-3 px-1 text-center">
+                                      <Popover>
+                                        <PopoverTrigger asChild>
+                                          <button
+                                            type="button"
+                                            className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors border shadow-2xs mx-auto ${
+                                              item.itemId || item.item_id
+                                                ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                                : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                                            }`}
+                                            title="VINCULAR ITEM"
+                                            aria-label="VINCULAR ITEM"
                                           >
-                                            <option value="">SELECIONE UM ITEM...</option>
-                                            {availableItems.map((ci) => (
-                                              <option key={ci.id} value={ci.id}>
-                                                {ci.name} ({ci.unit}) -{' '}
-                                                {formatCurrencyBRL(Number(ci.price) || 0)}
-                                              </option>
-                                            ))}
-                                          </select>
-                                          {(item.itemId || item.item_id) && (
-                                            <p className="text-[10px] text-[#2E7D32] font-semibold uppercase">
-                                              ✓ ITEM VINCULADO AO CADASTRO DO ESTOQUE
-                                            </p>
-                                          )}
-                                        </div>
-                                      </PopoverContent>
-                                    </Popover>
-                                  </td>
+                                            <Link2 className="h-3.5 w-3.5" />
+                                          </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent
+                                          className="w-[min(92vw,420px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl z-50 bg-white"
+                                          align="start"
+                                        >
+                                          <div className="px-1 py-1 border-b border-[#EDF4E9] mb-2.5 flex items-center justify-between">
+                                            <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                              <Link2 className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                              VINCULAR ITEM DO ESTOQUE
+                                            </span>
+                                            {(item.itemId || item.item_id) && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  handleUpdateItem(index, 'itemId', '')
+                                                  handleUpdateItem(index, 'item_id', '')
+                                                }}
+                                                className="text-[10px] text-[#C76A5A] hover:underline uppercase font-semibold"
+                                              >
+                                                DESVINCULAR
+                                              </button>
+                                            )}
+                                          </div>
+                                          <div className="space-y-2">
+                                            <Label className="text-[11px] font-semibold text-[#556350] uppercase">
+                                              SELECIONAR ITEM CADASTRADO NO ESTOQUE:
+                                            </Label>
+                                            <select
+                                              value={item.itemId || item.item_id || ''}
+                                              onChange={(e) => {
+                                                handleSelectItemFromCatalog(index, e.target.value)
+                                              }}
+                                              className="w-full h-10 rounded-xl border border-[#DCE8D6] bg-white text-xs px-3 text-[#22301E] focus:outline-none focus:border-[#5B8C51] font-medium uppercase"
+                                            >
+                                              <option value="">SELECIONE UM ITEM...</option>
+                                              {availableItems.map((ci) => (
+                                                <option key={ci.id} value={ci.id}>
+                                                  {ci.name} ({ci.unit}) -{' '}
+                                                  {formatCurrencyBRL(Number(ci.price) || 0)}
+                                                </option>
+                                              ))}
+                                            </select>
+                                            {(item.itemId || item.item_id) && (
+                                              <p className="text-[10px] text-[#2E7D32] font-semibold uppercase">
+                                                ✓ ITEM VINCULADO AO CADASTRO DO ESTOQUE
+                                              </p>
+                                            )}
+                                          </div>
+                                        </PopoverContent>
+                                      </Popover>
+                                    </td>
+                                  )}
 
                                   <td className="py-3 px-4">
                                     <div className="space-y-2">
                                       <Input
                                         type="text"
+                                        disabled={isProducaoUser || effectiveReadOnly}
                                         placeholder="NOME/IDENTIFICAÇÃO DO ITEM OU SERVIÇO..."
                                         value={item.name || item.description || ''}
                                         onChange={(e) =>
@@ -3785,6 +3832,7 @@ export function OrdemServicoForm() {
                                   <td className="py-3 px-2.5">
                                     <Input
                                       type="text"
+                                      disabled={isProducaoUser || effectiveReadOnly}
                                       maxLength={15}
                                       placeholder="EX: COD-01"
                                       value={item.code || ''}
@@ -3801,6 +3849,7 @@ export function OrdemServicoForm() {
                                       type="number"
                                       step="any"
                                       min="0"
+                                      disabled={isProducaoUser || effectiveReadOnly}
                                       placeholder="0"
                                       value={item.quantity}
                                       onChange={(e) =>
@@ -3810,113 +3859,117 @@ export function OrdemServicoForm() {
                                     />
                                   </td>
 
-                                  <td className="py-3 px-3 text-right">
-                                    {canViewValues ? (
-                                      <div className="space-y-0.5">
-                                        <Input
-                                          type="text"
-                                          inputMode="decimal"
-                                          placeholder="0,00"
-                                          value={
-                                            focusedUnitPriceIndex === index
-                                              ? (rawUnitPriceInputs[index] ??
-                                                (item.unitPriceBase !== undefined &&
-                                                item.unitPriceBase !== null
-                                                  ? String(item.unitPriceBase)
+                                  {!isProducaoUser && (
+                                    <>
+                                      <td className="py-3 px-3 text-right">
+                                        {canViewValues ? (
+                                          <div className="space-y-0.5">
+                                            <Input
+                                              type="text"
+                                              inputMode="decimal"
+                                              placeholder="0,00"
+                                              value={
+                                                focusedUnitPriceIndex === index
+                                                  ? (rawUnitPriceInputs[index] ??
+                                                    (item.unitPriceBase !== undefined &&
+                                                    item.unitPriceBase !== null
+                                                      ? String(item.unitPriceBase)
+                                                      : item.unit_price
+                                                        ? String(item.unit_price)
+                                                        : ''))
                                                   : item.unit_price
-                                                    ? String(item.unit_price)
-                                                    : ''))
-                                              : item.unit_price
-                                                ? formatCurrencyValue(item.unit_price)
-                                                : ''
-                                          }
-                                          onFocus={() => {
-                                            setFocusedUnitPriceIndex(index)
-                                            const currentBase =
-                                              item.unitPriceBase !== undefined &&
-                                              item.unitPriceBase !== null
-                                                ? item.unitPriceBase
-                                                : item.unit_price
-                                            setRawUnitPriceInputs((prev) => ({
-                                              ...prev,
-                                              [index]:
-                                                currentBase !== undefined && currentBase !== null
-                                                  ? String(currentBase).replace('.', ',')
-                                                  : '',
-                                            }))
-                                          }}
-                                          onChange={(e) => {
-                                            const val = e.target.value
-                                            setRawUnitPriceInputs((prev) => ({
-                                              ...prev,
-                                              [index]: val,
-                                            }))
-                                            const parsed = parseCurrencyInput(val)
-                                            handleUpdateItem(index, 'unitPrice', parsed)
-                                          }}
-                                          onBlur={(e) => {
-                                            setFocusedUnitPriceIndex(null)
-                                            const parsed = parseCurrencyInput(e.target.value)
-                                            handleUpdateItem(index, 'unitPrice', parsed)
-                                            setRawUnitPriceInputs((prev) => {
-                                              const copy = { ...prev }
-                                              delete copy[index]
-                                              return copy
-                                            })
-                                          }}
-                                          className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono uppercase"
-                                        />
-                                        {Boolean(
-                                          item.freteRateadoUnitario &&
-                                          item.freteRateadoUnitario > 0,
-                                        ) && (
-                                          <div
-                                            className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
-                                            title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
-                                          >
-                                            + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                                                    ? formatCurrencyValue(item.unit_price)
+                                                    : ''
+                                              }
+                                              onFocus={() => {
+                                                setFocusedUnitPriceIndex(index)
+                                                const currentBase =
+                                                  item.unitPriceBase !== undefined &&
+                                                  item.unitPriceBase !== null
+                                                    ? item.unitPriceBase
+                                                    : item.unit_price
+                                                setRawUnitPriceInputs((prev) => ({
+                                                  ...prev,
+                                                  [index]:
+                                                    currentBase !== undefined && currentBase !== null
+                                                      ? String(currentBase).replace('.', ',')
+                                                      : '',
+                                                }))
+                                              }}
+                                              onChange={(e) => {
+                                                const val = e.target.value
+                                                setRawUnitPriceInputs((prev) => ({
+                                                  ...prev,
+                                                  [index]: val,
+                                                }))
+                                                const parsed = parseCurrencyInput(val)
+                                                handleUpdateItem(index, 'unitPrice', parsed)
+                                              }}
+                                              onBlur={(e) => {
+                                                setFocusedUnitPriceIndex(null)
+                                                const parsed = parseCurrencyInput(e.target.value)
+                                                handleUpdateItem(index, 'unitPrice', parsed)
+                                                setRawUnitPriceInputs((prev) => {
+                                                  const copy = { ...prev }
+                                                  delete copy[index]
+                                                  return copy
+                                                })
+                                              }}
+                                              className="h-10 rounded-xl border-[#DCE8D6] text-xs text-right bg-white font-mono uppercase"
+                                            />
+                                            {Boolean(
+                                              item.freteRateadoUnitario &&
+                                              item.freteRateadoUnitario > 0,
+                                            ) && (
+                                              <div
+                                                className="text-[10px] text-[#2E7D32] font-semibold text-right leading-tight whitespace-nowrap uppercase"
+                                                title={`BASE: ${formatCurrencyBRL(item.unitPriceBase ?? item.unit_price)} + FRETE RATEADO: ${formatCurrencyBRL(item.freteRateadoUnitario)}`}
+                                              >
+                                                + {formatCurrencyBRL(item.freteRateadoUnitario)} FRETE
+                                              </div>
+                                            )}
                                           </div>
-                                        )}
-                                      </div>
-                                    ) : (
-                                      <span className="text-xs text-[#6E7A68] italic font-mono uppercase">
-                                        OCULTO
-                                      </span>
-                                    )}
-                                  </td>
-
-                                  <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase">
-                                    <div className="flex items-center justify-end gap-2">
-                                      <span>
-                                        {canViewValues
-                                          ? formatCurrencyBRL(
-                                              Number(item.total_price ?? item.subtotal) || 0,
-                                            )
-                                          : '---'}
-                                      </span>
-                                      {/* Botão circular de recolhimento idêntico ao modelo da proposta comercial (sempre visível sem rolagem horizontal) */}
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          toggleItemExpansion(index)
-                                        }}
-                                        className="h-8 w-8 rounded-full border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
-                                        title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
-                                        aria-label={
-                                          isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
-                                        }
-                                      >
-                                        {isItemExpanded ? (
-                                          <ChevronUp className="h-4 w-4 text-[#2070A0]" />
                                         ) : (
-                                          <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                                          <span className="text-xs text-[#6E7A68] italic font-mono uppercase">
+                                            OCULTO
+                                          </span>
                                         )}
-                                      </Button>
-                                    </div>
-                                  </td>
+                                      </td>
+
+                                      <td className="py-3 px-3 text-right font-bold text-[#22301E] font-mono whitespace-nowrap text-sm uppercase">
+                                        <div className="flex items-center justify-end gap-2">
+                                          <span>
+                                            {canViewValues
+                                              ? formatCurrencyBRL(
+                                                  Number(item.total_price ?? item.subtotal) || 0,
+                                                )
+                                              : '---'}
+                                          </span>
+                                          {/* Botão circular de recolhimento idêntico ao modelo da proposta comercial (sempre visível sem rolagem horizontal) */}
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            onClick={(e) => {
+                                              e.stopPropagation()
+                                              toggleItemExpansion(index)
+                                            }}
+                                            className="h-8 w-8 rounded-full border-[#A5CBE3] bg-white hover:bg-[#EFF6FA] text-[#2070A0] inline-flex items-center justify-center shadow-2xs shrink-0 cursor-pointer"
+                                            title={isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'}
+                                            aria-label={
+                                              isItemExpanded ? 'MINIMIZAR ITEM' : 'MAXIMIZAR ITEM'
+                                            }
+                                          >
+                                            {isItemExpanded ? (
+                                              <ChevronUp className="h-4 w-4 text-[#2070A0]" />
+                                            ) : (
+                                              <ChevronDown className="h-4 w-4 text-[#2070A0]" />
+                                            )}
+                                          </Button>
+                                        </div>
+                                      </td>
+                                    </>
+                                  )}
 
                                   <td className="py-3 px-2 text-center align-middle w-36 min-w-[140px]">
                                     <div className="flex items-center justify-center gap-1.5 mx-auto flex-nowrap whitespace-nowrap">
@@ -3941,155 +3994,159 @@ export function OrdemServicoForm() {
                                         )}
                                       </button>
 
-                                      {/* Botão de excluir item */}
-                                      <button
-                                        type="button"
-                                        onClick={() => handleRemoveItem(index)}
-                                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-[#F6C6C0] hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer shadow-2xs"
-                                        title="REMOVER LINHA"
-                                        aria-label="REMOVER LINHA"
-                                      >
-                                        <X className="h-4 w-4" />
-                                      </button>
-
-                                      {/* Botão com ícone Copy para duplicar o item */}
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDuplicateItem(index)}
-                                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
-                                        title="DUPLICAR ITEM"
-                                        aria-label="DUPLICAR ITEM"
-                                      >
-                                        <Copy className="h-4 w-4" />
-                                      </button>
-
-                                      {/* Popover de Tipo de Serviço: apenas ícone no canto */}
-                                      <Popover>
-                                        <PopoverTrigger asChild>
+                                      {!isProducaoUser && (
+                                        <>
+                                          {/* Botão de excluir item */}
                                           <button
                                             type="button"
-                                            className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
-                                              itemServices.length > 0
-                                                ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
-                                                : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
-                                            }`}
-                                            title={`TIPO DE SERVIÇO (${itemServices.length} SELECIONADO${itemServices.length === 1 ? '' : 'S'})`}
-                                            aria-label="VINCULAR TIPO DE SERVIÇO"
+                                            onClick={() => handleRemoveItem(index)}
+                                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#C76A5A] hover:bg-[#FDF0EE] bg-white border border-[#F6C6C0] hover:border-[#F8D7DA] transition-colors shrink-0 cursor-pointer shadow-2xs"
+                                            title="REMOVER LINHA"
+                                            aria-label="REMOVER LINHA"
                                           >
-                                            <Tag className="h-4 w-4" />
+                                            <X className="h-4 w-4" />
                                           </button>
-                                        </PopoverTrigger>
-                                        <PopoverContent
-                                          className="w-[min(96vw,780px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl max-h-96 overflow-y-auto overflow-x-auto z-50 bg-white"
-                                          align="end"
-                                        >
-                                          <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
-                                            <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
-                                              <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                              TIPOS DE SERVIÇO (ATÉ 4 POR LINHA)
-                                            </span>
-                                            <Link
-                                              to="/tipos-producao"
-                                              target="_blank"
-                                              className="text-[10px] text-[#3F6B37] hover:underline uppercase"
+
+                                          {/* Botão com ícone Copy para duplicar o item */}
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDuplicateItem(index)}
+                                            className="h-8 w-8 rounded-lg flex items-center justify-center text-[#3F6B37] hover:bg-[#EDF4E9] bg-white transition-colors border border-[#DCE8D6] shadow-2xs shrink-0 cursor-pointer"
+                                            title="DUPLICAR ITEM"
+                                            aria-label="DUPLICAR ITEM"
+                                          >
+                                            <Copy className="h-4 w-4" />
+                                          </button>
+
+                                          {/* Popover de Tipo de Serviço: apenas ícone no canto */}
+                                          <Popover>
+                                            <PopoverTrigger asChild>
+                                              <button
+                                                type="button"
+                                                className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors border shadow-2xs shrink-0 cursor-pointer ${
+                                                  itemServices.length > 0
+                                                    ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#A5D6A7] hover:bg-[#D6EED8]'
+                                                    : 'bg-white text-[#5B8C51] border-[#DCE8D6] hover:bg-[#F4F8F2]'
+                                                }`}
+                                                title={`TIPO DE SERVIÇO (${itemServices.length} SELECIONADO${itemServices.length === 1 ? '' : 'S'})`}
+                                                aria-label="VINCULAR TIPO DE SERVIÇO"
+                                              >
+                                                <Tag className="h-4 w-4" />
+                                              </button>
+                                            </PopoverTrigger>
+                                            <PopoverContent
+                                              className="w-[min(96vw,780px)] p-3 rounded-2xl border-[#DCE8D6] shadow-xl max-h-96 overflow-y-auto overflow-x-auto z-50 bg-white"
+                                              align="end"
                                             >
-                                              GERENCIAR
-                                            </Link>
-                                          </div>
-
-                                          {/* Campo de pesquisa dentro do card com ícone de lupa */}
-                                          <div className="mb-2.5 px-0.5">
-                                            <div className="relative">
-                                              <Search className="h-3.5 w-3.5 text-[#6E7A68] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                              <Input
-                                                type="text"
-                                                placeholder="BUSCAR TIPO DE SERVIÇO..."
-                                                value={serviceTypeSearchTerms[index] || ''}
-                                                onChange={(e) =>
-                                                  setServiceTypeSearchTerms((prev) => ({
-                                                    ...prev,
-                                                    [index]: e.target.value,
-                                                  }))
-                                                }
-                                                className="h-8 pl-8 pr-7 text-xs rounded-lg border-[#DCE8D6] bg-[#FCFDFC] focus:bg-white uppercase"
-                                              />
-                                              {serviceTypeSearchTerms[index] && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() =>
-                                                    setServiceTypeSearchTerms((prev) => ({
-                                                      ...prev,
-                                                      [index]: '',
-                                                    }))
-                                                  }
-                                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                                              <div className="px-2 py-1.5 border-b border-[#EDF4E9] mb-2 flex items-center justify-between gap-4">
+                                                <span className="text-[11px] font-bold text-[#22301E] uppercase tracking-wider flex items-center gap-1.5">
+                                                  <Tag className="h-3.5 w-3.5 text-[#5B8C51]" />
+                                                  TIPOS DE SERVIÇO (ATÉ 4 POR LINHA)
+                                                </span>
+                                                <Link
+                                                  to="/tipos-producao"
+                                                  target="_blank"
+                                                  className="text-[10px] text-[#3F6B37] hover:underline uppercase"
                                                 >
-                                                  <X className="h-3 w-3" />
-                                                </button>
-                                              )}
-                                            </div>
-                                          </div>
-
-                                          {(() => {
-                                            const term = (serviceTypeSearchTerms[index] || '')
-                                              .trim()
-                                              .toLowerCase()
-                                            const filteredTypes = availableServiceTypeNames.filter(
-                                              (s) => !term || s.toLowerCase().includes(term),
-                                            )
-
-                                            if (filteredTypes.length === 0) {
-                                              return (
-                                                <div className="py-6 px-3 text-center text-xs text-[#6E7A68] bg-[#F8FAF7] rounded-xl border border-dashed border-[#DCE8D6] uppercase">
-                                                  NENHUM SERVIÇO ENCONTRADO PARA "
-                                                  {serviceTypeSearchTerms[index]}".
-                                                </div>
-                                              )
-                                            }
-
-                                            return (
-                                              <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
-                                                {filteredTypes.map((svcName) => {
-                                                  const descTypes = (item.description || '')
-                                                    .split(';')
-                                                    .map((s) => s.trim().toLowerCase())
-                                                    .filter(Boolean)
-                                                  const isChecked = descTypes.includes(
-                                                    svcName.trim().toLowerCase(),
-                                                  )
-                                                  return (
-                                                    <label
-                                                      key={svcName}
-                                                      className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
-                                                        isChecked
-                                                          ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
-                                                          : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
-                                                      }`}
-                                                    >
-                                                      <Checkbox
-                                                        checked={isChecked}
-                                                        onCheckedChange={() =>
-                                                          handleToggleItemServiceType(
-                                                            index,
-                                                            svcName,
-                                                          )
-                                                        }
-                                                        className="data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0] shrink-0"
-                                                      />
-                                                      <span
-                                                        className="truncate text-[11px] whitespace-nowrap uppercase"
-                                                        title={svcName}
-                                                      >
-                                                        {svcName}
-                                                      </span>
-                                                    </label>
-                                                  )
-                                                })}
+                                                  GERENCIAR
+                                                </Link>
                                               </div>
-                                            )
-                                          })()}
-                                        </PopoverContent>
-                                      </Popover>
+
+                                              {/* Campo de pesquisa dentro do card com ícone de lupa */}
+                                              <div className="mb-2.5 px-0.5">
+                                                <div className="relative">
+                                                  <Search className="h-3.5 w-3.5 text-[#6E7A68] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                                  <Input
+                                                    type="text"
+                                                    placeholder="BUSCAR TIPO DE SERVIÇO..."
+                                                    value={serviceTypeSearchTerms[index] || ''}
+                                                    onChange={(e) =>
+                                                      setServiceTypeSearchTerms((prev) => ({
+                                                        ...prev,
+                                                        [index]: e.target.value,
+                                                      }))
+                                                    }
+                                                    className="h-8 pl-8 pr-7 text-xs rounded-lg border-[#DCE8D6] bg-[#FCFDFC] focus:bg-white uppercase"
+                                                  />
+                                                  {serviceTypeSearchTerms[index] && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        setServiceTypeSearchTerms((prev) => ({
+                                                          ...prev,
+                                                          [index]: '',
+                                                        }))
+                                                      }
+                                                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5"
+                                                    >
+                                                      <X className="h-3 w-3" />
+                                                    </button>
+                                                  )}
+                                                </div>
+                                              </div>
+
+                                              {(() => {
+                                                const term = (serviceTypeSearchTerms[index] || '')
+                                                  .trim()
+                                                  .toLowerCase()
+                                                const filteredTypes = availableServiceTypeNames.filter(
+                                                  (s) => !term || s.toLowerCase().includes(term),
+                                                )
+
+                                                if (filteredTypes.length === 0) {
+                                                  return (
+                                                    <div className="py-6 px-3 text-center text-xs text-[#6E7A68] bg-[#F8FAF7] rounded-xl border border-dashed border-[#DCE8D6] uppercase">
+                                                      NENHUM SERVIÇO ENCONTRADO PARA "
+                                                      {serviceTypeSearchTerms[index]}".
+                                                    </div>
+                                                  )
+                                                }
+
+                                                return (
+                                                  <div className="min-w-[620px] grid grid-cols-4 gap-1.5">
+                                                    {filteredTypes.map((svcName) => {
+                                                      const descTypes = (item.description || '')
+                                                        .split(';')
+                                                        .map((s) => s.trim().toLowerCase())
+                                                        .filter(Boolean)
+                                                      const isChecked = descTypes.includes(
+                                                        svcName.trim().toLowerCase(),
+                                                      )
+                                                      return (
+                                                        <label
+                                                          key={svcName}
+                                                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors border select-none ${
+                                                            isChecked
+                                                              ? 'bg-[#E8F5E9] border-[#A5D6A7] text-[#2E7D32] font-semibold'
+                                                              : 'bg-[#FCFDFC] border-[#E3EDE0] hover:bg-[#F4F8F2] text-[#22301E]'
+                                                          }`}
+                                                        >
+                                                          <Checkbox
+                                                            checked={isChecked}
+                                                            onCheckedChange={() =>
+                                                              handleToggleItemServiceType(
+                                                                index,
+                                                                svcName,
+                                                              )
+                                                            }
+                                                            className="data-[state=checked]:bg-[#2070A0] data-[state=checked]:border-[#2070A0] shrink-0"
+                                                          />
+                                                          <span
+                                                            className="truncate text-[11px] whitespace-nowrap uppercase"
+                                                            title={svcName}
+                                                          >
+                                                            {svcName}
+                                                          </span>
+                                                        </label>
+                                                      )
+                                                    })}
+                                                  </div>
+                                                )
+                                              })()}
+                                            </PopoverContent>
+                                          </Popover>
+                                        </>
+                                      )}
                                     </div>
                                   </td>
                                 </tr>
@@ -4241,7 +4298,7 @@ export function OrdemServicoForm() {
                                           </div>
                                         )}
 
-                                        {/* Lista de Serviços do Item com Quantidade e Valor Unitário */}
+                                        {/* Lista de Serviços do Item com Quantidade, Valor Unitário e Distribuição Operacional */}
                                         {isItemExpanded && (
                                           <div className="space-y-1.5 pl-1 sm:pl-2">
                                             {itemServices.length === 0 ? (
@@ -4259,74 +4316,222 @@ export function OrdemServicoForm() {
                                                     ? Number(comp.serviceQuantities?.[svcName])
                                                     : 1
 
+                                                // Dados de alocação deste item/tag
+                                                const itemAlloc = orderAllocations[index]
+                                                const tagScope =
+                                                  (itemAlloc?.tag_scopes && itemAlloc.tag_scopes[svcName]) ||
+                                                  itemAlloc?.exec_scope ||
+                                                  'MATRIZ'
+                                                const tagDelivery =
+                                                  (itemAlloc?.tag_deliveries && itemAlloc.tag_deliveries[svcName]) ||
+                                                  itemAlloc?.delivery_unit ||
+                                                  productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id ||
+                                                  ''
+                                                const tagStatus =
+                                                  (itemAlloc?.tag_statuses && itemAlloc.tag_statuses[svcName]) ||
+                                                  itemAlloc?.status ||
+                                                  'PENDENTE'
+
+                                                const updateTagAllocation = (
+                                                  field: 'tag_scopes' | 'tag_deliveries' | 'tag_statuses',
+                                                  value: string,
+                                                ) => {
+                                                  setOrderAllocations((prev) => {
+                                                    const next = [...prev]
+                                                    const current = next[index]
+                                                      ? { ...next[index] }
+                                                      : {
+                                                          service_order_item_id: item.id || `item-${index}`,
+                                                          service_type: item.description || item.name || `ITEM ${index + 1}`,
+                                                          exec_scope: 'MATRIZ' as ProductionExecScope,
+                                                          status: 'PENDENTE' as ProductionAllocationStatus,
+                                                          touched: true,
+                                                        }
+
+                                                    const dict = { ...(current[field] || {}) }
+                                                    dict[svcName] = value
+                                                    current[field] = dict
+                                                    current.touched = true
+
+                                                    if (field === 'tag_scopes') {
+                                                      current.exec_scope = value as ProductionExecScope
+                                                      const mU = productionUnitsList.find((u) => u.tipo === 'MATRIZ')
+                                                      const fU = productionUnitsList.find((u) => u.tipo === 'FILIAL')
+                                                      if (value === 'MATRIZ' && mU) current.exec_unit = mU.id
+                                                      else if (value === 'FILIAL' && fU) current.exec_unit = fU.id
+                                                    } else if (field === 'tag_deliveries') {
+                                                      current.delivery_unit = value
+                                                    } else if (field === 'tag_statuses') {
+                                                      current.status = value as ProductionAllocationStatus
+                                                    }
+
+                                                    next[index] = current
+                                                    return next
+                                                  })
+                                                }
+
                                                 return (
                                                   <div
                                                     key={svcName}
-                                                    className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 px-2.5 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors"
+                                                    className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5 p-2 px-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors"
                                                   >
-                                                    <div className="flex items-center gap-2 min-w-0">
-                                                      <span className="w-1.5 h-1.5 rounded-full bg-[#64748B] shrink-0" />
+                                                    {/* Nome do Serviço */}
+                                                    <div className="flex items-center gap-2 min-w-0 xl:max-w-[220px]">
+                                                      <span className="w-1.5 h-1.5 rounded-full bg-[#2070A0] shrink-0" />
                                                       <span
-                                                        className="font-semibold text-xs text-[#334155] truncate uppercase"
+                                                        className="font-bold text-xs text-[#1E293B] truncate uppercase"
                                                         title={svcName}
                                                       >
                                                         {svcName}
                                                       </span>
                                                     </div>
 
-                                                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                                      {/* Quantidade do serviço (padrão 1, editável) */}
+                                                    {/* Colunas operacionais e financeiras */}
+                                                    <div className="flex flex-wrap items-center gap-2.5 shrink-0 justify-end">
+                                                      {/* ESCOPO DE EXECUÇÃO */}
                                                       <div className="flex items-center gap-1">
-                                                        <span className="text-[10px] font-semibold text-[#64748B] uppercase">
-                                                          QTD:
+                                                        <span className="text-[10px] font-bold text-[#64748B] uppercase whitespace-nowrap">
+                                                          ESCOPO:
                                                         </span>
-                                                        <Input
-                                                          type="number"
-                                                          min="1"
-                                                          step="1"
-                                                          value={curQty}
-                                                          onChange={(e) => {
-                                                            const q = parseInt(e.target.value, 10)
-                                                            handleUpdateItemServiceQuantity(
-                                                              index,
-                                                              svcName,
-                                                              isNaN(q) ? 1 : Math.max(1, q),
-                                                            )
-                                                          }}
-                                                          className="h-8 w-16 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-center bg-white focus:bg-white text-[#1E293B] uppercase"
-                                                          title="Quantidade de repetições deste serviço no item (padrão 1)"
-                                                        />
+                                                        <Select
+                                                          value={tagScope}
+                                                          disabled={isProducaoUser || effectiveReadOnly}
+                                                          onValueChange={(val) =>
+                                                            updateTagAllocation('tag_scopes', val)
+                                                          }
+                                                        >
+                                                          <SelectTrigger className="h-8 rounded-lg border-[#CBD5E1] text-[11px] font-bold uppercase min-w-[115px] bg-white">
+                                                            <SelectValue />
+                                                          </SelectTrigger>
+                                                          <SelectContent className="rounded-xl border-[#CBD5E1]">
+                                                            <SelectItem value="MATRIZ" className="text-xs uppercase">
+                                                              MATRIZ
+                                                            </SelectItem>
+                                                            <SelectItem value="FILIAL" className="text-xs uppercase">
+                                                              FILIAL
+                                                            </SelectItem>
+                                                            <SelectItem
+                                                              value="TERCEIRIZADO"
+                                                              className="text-xs uppercase text-[#2070A0]"
+                                                            >
+                                                              TERCEIRIZADO
+                                                            </SelectItem>
+                                                          </SelectContent>
+                                                        </Select>
                                                       </div>
 
-                                                      {/* Valor unitário do serviço */}
-                                                      {canViewValues && (
+                                                      {/* UND. DE ENTREGA */}
+                                                      <div className="flex items-center gap-1">
+                                                        <span className="text-[10px] font-bold text-[#64748B] uppercase whitespace-nowrap">
+                                                          ENTREGA:
+                                                        </span>
+                                                        <Select
+                                                          value={tagDelivery}
+                                                          disabled={isProducaoUser || effectiveReadOnly}
+                                                          onValueChange={(val) =>
+                                                            updateTagAllocation('tag_deliveries', val)
+                                                          }
+                                                        >
+                                                          <SelectTrigger className="h-8 rounded-lg border-[#CBD5E1] text-[11px] uppercase min-w-[125px] bg-white">
+                                                            <SelectValue placeholder="SELECIONE..." />
+                                                          </SelectTrigger>
+                                                          <SelectContent className="rounded-xl border-[#CBD5E1]">
+                                                            {productionUnitsList.map((u) => (
+                                                              <SelectItem
+                                                                key={u.id}
+                                                                value={u.id}
+                                                                className="text-xs uppercase"
+                                                              >
+                                                                {u.nome} ({u.tipo})
+                                                              </SelectItem>
+                                                            ))}
+                                                          </SelectContent>
+                                                        </Select>
+                                                      </div>
+
+                                                      {/* STATUS */}
+                                                      <div className="flex items-center gap-1">
+                                                        <span className="text-[10px] font-bold text-[#64748B] uppercase whitespace-nowrap">
+                                                          STATUS:
+                                                        </span>
+                                                        <Select
+                                                          value={tagStatus}
+                                                          disabled={effectiveReadOnly}
+                                                          onValueChange={(val) =>
+                                                            updateTagAllocation('tag_statuses', val)
+                                                          }
+                                                        >
+                                                          <SelectTrigger className="h-8 rounded-lg border-[#CBD5E1] text-[11px] font-bold uppercase min-w-[125px] bg-white">
+                                                            <SelectValue />
+                                                          </SelectTrigger>
+                                                          <SelectContent className="rounded-xl border-[#CBD5E1]">
+                                                            <SelectItem value="PENDENTE" className="text-xs uppercase">
+                                                              PENDENTE
+                                                            </SelectItem>
+                                                            <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
+                                                              EM PRODUÇÃO
+                                                            </SelectItem>
+                                                            <SelectItem value="PRONTA" className="text-xs uppercase">
+                                                              PRONTA
+                                                            </SelectItem>
+                                                            <SelectItem value="RETIRADO" className="text-xs uppercase">
+                                                              RETIRADO
+                                                            </SelectItem>
+                                                          </SelectContent>
+                                                        </Select>
+                                                      </div>
+
+                                                      {/* QT. */}
+                                                      <div className="flex items-center gap-1">
+                                                        <span className="text-[10px] font-semibold text-[#64748B] uppercase">
+                                                          QT:
+                                                        </span>
+                                                        {isProducaoUser ? (
+                                                          <span className="h-8 min-w-[36px] px-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAF7] text-xs font-mono font-bold text-[#1E293B] flex items-center justify-center uppercase">
+                                                            {curQty}
+                                                          </span>
+                                                        ) : (
+                                                          <Input
+                                                            type="number"
+                                                            min="1"
+                                                            step="1"
+                                                            disabled={effectiveReadOnly}
+                                                            value={curQty}
+                                                            onChange={(e) => {
+                                                              const q = parseInt(e.target.value, 10)
+                                                              handleUpdateItemServiceQuantity(
+                                                                index,
+                                                                svcName,
+                                                                isNaN(q) ? 1 : Math.max(1, q),
+                                                              )
+                                                            }}
+                                                            className="h-8 w-16 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-center bg-white focus:bg-white text-[#1E293B] uppercase"
+                                                            title="Quantidade de repetições deste serviço no item"
+                                                          />
+                                                        )}
+                                                      </div>
+
+                                                      {/* VALOR (NUNCA EXIBIDO EM PRODUÇÃO) */}
+                                                      {canViewValues && !isProducaoUser && (
                                                         <div className="flex items-center gap-1">
                                                           <span className="text-[10px] font-semibold text-[#64748B] uppercase">
                                                             VALOR:
                                                           </span>
-                                                          <div className="flex items-center gap-1 sm:w-36">
+                                                          <div className="flex items-center gap-1 sm:w-32">
                                                             <span className="text-xs font-semibold text-[#64748B]">
                                                               R$
                                                             </span>
                                                             <Input
                                                               type="text"
                                                               inputMode="decimal"
+                                                              disabled={effectiveReadOnly}
                                                               placeholder="0,00"
-                                                              defaultValue={formatCurrencyValue(
-                                                                curVal,
-                                                              )}
+                                                              defaultValue={formatCurrencyValue(curVal)}
                                                               key={`svc-${index}-${svcName}`}
                                                               onBlur={(e) => {
-                                                                const val = parseCurrencyInput(
-                                                                  e.target.value,
-                                                                )
-                                                                handleUpdateItemService(
-                                                                  index,
-                                                                  svcName,
-                                                                  val,
-                                                                )
-                                                                e.target.value =
-                                                                  formatCurrencyValue(val)
+                                                                const val = parseCurrencyInput(e.target.value)
+                                                                handleUpdateItemService(index, svcName, val)
+                                                                e.target.value = formatCurrencyValue(val)
                                                               }}
                                                               className="h-8 rounded-lg border-[#CBD5E1] text-xs font-mono font-semibold text-right bg-white focus:bg-white text-[#1E293B] uppercase"
                                                             />
@@ -4538,251 +4743,15 @@ export function OrdemServicoForm() {
                   frete={frete}
                   freteInclusoMercadoria={freteInclusoMercadoria}
                   onFreteInclusoMercadoriaChange={setFreteInclusoMercadoria}
+                  hidePrice={isProducaoUser || !canViewValues}
                 />
               </div>
 
-              {/* SEÇÃO PRODUÇÃO — DISTRIBUIÇÃO (MATRIZ / FILIAL / AMBOS) */}
-              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
-                <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="font-serif italic font-bold text-lg uppercase text-[#22301E] flex items-center gap-2">
-                      <Factory className="h-5 w-5 text-[#5B8C51]" />
-                      PRODUÇÃO — DISTRIBUIÇÃO OPERACIONAL
-                    </h2>
-                    <p className="text-xs uppercase text-[#6E7A68]">
-                      DEFINIÇÃO PELA MATRIZ: ESCOPO DE EXECUÇÃO E LOCAL DE ENTREGA POR ITEM DA OS
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-bold text-[#2D5A27] bg-[#EDF4E9] px-3 py-1 rounded-full border border-[#C5DEC0] uppercase self-start sm:self-auto">
-                    DISTRIBUIÇÃO DEFINIDA PELA MATRIZ
-                  </span>
-                </div>
 
-                <div className="border border-[#DCE8D6] rounded-2xl overflow-hidden bg-white">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68] font-semibold uppercase">
-                          <th className="py-2.5 px-3 w-12 text-center">#</th>
-                          <th className="py-2.5 px-3 text-left">ITEM / SERVIÇO</th>
-                          <th className="py-2.5 px-3 text-center">ESCOPO DE EXECUÇÃO</th>
-                          <th className="py-2.5 px-3 text-center">UNIDADE DE ENTREGA</th>
-                          <th className="py-2.5 px-3 text-center">STATUS ITEM</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF4E9]">
-                        {items.map((it, idx) => {
-                          const alloc = orderAllocations[idx] || {
-                            service_order_item_id: it.id || `item-${idx}`,
-                            service_type: it.description || it.name || `ITEM ${idx + 1}`,
-                            exec_scope: 'MATRIZ' as ProductionExecScope,
-                            exec_unit: productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id,
-                            delivery_unit: productionUnitsList.find((u) => u.tipo === 'MATRIZ')?.id,
-                            status: 'PENDENTE' as ProductionAllocationStatus,
-                            observacoes: '',
-                          }
-
-                          const updateCurrentAlloc = (field: string, val: any) => {
-                            setOrderAllocations((prev) => {
-                              const next = [...prev]
-                              const cur = next[idx] ? { ...next[idx] } : { ...alloc }
-                              ;(cur as any)[field] = val
-
-                              if (field === 'exec_scope') {
-                                const mU = productionUnitsList.find((u) => u.tipo === 'MATRIZ')
-                                const fU = productionUnitsList.find((u) => u.tipo === 'FILIAL')
-                                if (val === 'MATRIZ' && mU) cur.exec_unit = mU.id
-                                else if (val === 'FILIAL' && fU) cur.exec_unit = fU.id
-                              }
-
-                              next[idx] = cur
-                              return next
-                            })
-                          }
-
-                          return (
-                            <tr key={idx} className="hover:bg-[#FAFDF9]">
-                              <td className="py-2.5 px-3 text-center font-mono font-bold text-[#3F6B37]">
-                                {String(idx + 1).padStart(2, '0')}
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <span className="font-bold text-[#22301E] uppercase">
-                                  {it.description || it.name || `ITEM ${idx + 1}`}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 text-center">
-                                <Select
-                                  value={alloc.exec_scope}
-                                  onValueChange={(val: any) =>
-                                    updateCurrentAlloc('exec_scope', val)
-                                  }
-                                >
-                                  <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs font-bold uppercase min-w-[130px] mx-auto bg-white">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                    <SelectItem value="MATRIZ" className="text-xs uppercase">
-                                      MATRIZ
-                                    </SelectItem>
-                                    <SelectItem value="FILIAL" className="text-xs uppercase">
-                                      FILIAL
-                                    </SelectItem>
-                                    <SelectItem
-                                      value="TERCEIRIZADO"
-                                      className="text-xs uppercase text-[#2070A0]"
-                                    >
-                                      TERCEIRIZADO
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </td>
-                              <td className="py-2.5 px-3 text-center">
-                                <Select
-                                  value={alloc.delivery_unit || ''}
-                                  onValueChange={(val: any) =>
-                                    updateCurrentAlloc('delivery_unit', val)
-                                  }
-                                >
-                                  <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs uppercase min-w-[130px] mx-auto bg-white">
-                                    <SelectValue placeholder="SELECIONE..." />
-                                  </SelectTrigger>
-                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                    {productionUnitsList.map((u) => (
-                                      <SelectItem
-                                        key={u.id}
-                                        value={u.id}
-                                        className="text-xs uppercase"
-                                      >
-                                        {u.nome} ({u.tipo})
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                              </td>
-                              <td className="py-2.5 px-3 text-center">
-                                <Select
-                                  value={alloc.status}
-                                  onValueChange={(val: any) => updateCurrentAlloc('status', val)}
-                                >
-                                  <SelectTrigger className="h-8 rounded-lg border-[#DCE8D6] text-xs font-bold uppercase min-w-[130px] mx-auto bg-white">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent className="rounded-xl border-[#DCE8D6]">
-                                    <SelectItem value="PENDENTE" className="text-xs uppercase">
-                                      PENDENTE
-                                    </SelectItem>
-                                    <SelectItem value="EM PRODUÇÃO" className="text-xs uppercase">
-                                      EM PRODUÇÃO
-                                    </SelectItem>
-                                    <SelectItem value="PRONTA" className="text-xs uppercase">
-                                      PRONTA
-                                    </SelectItem>
-                                    <SelectItem value="RETIRADO" className="text-xs uppercase">
-                                      RETIRADO
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* BLOCO DE ACOMPANHAMENTO DO TERCEIRIZADO DENTRO DA OS */}
-                {terceirizadoProductionTypes.length > 0 && (
-                  <div className="mt-4 p-5 rounded-2xl bg-[#EFF6FA] border border-[#A5CBE3] space-y-4">
-                    <div className="flex items-center justify-between border-b border-[#A5CBE3] pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <Truck className="h-5 w-5 text-[#2070A0]" />
-                        <h3 className="font-bold text-xs sm:text-sm text-[#2070A0] uppercase">
-                          ACOMPANHAMENTO DE SERVIÇOS TERCEIRIZADOS DA ORDEM
-                        </h3>
-                      </div>
-                      <span className="text-[10px] font-bold text-[#185880] uppercase bg-white px-2.5 py-0.5 rounded-full border border-[#A5CBE3]">
-                        {terceirizadoProductionTypes.length}{' '}
-                        {terceirizadoProductionTypes.length === 1
-                          ? 'SERVIÇO TERCEIRIZADO'
-                          : 'SERVIÇOS TERCEIRIZADOS'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {terceirizadoProductionTypes.map((tPt) => (
-                        <div
-                          key={tPt.id}
-                          className="bg-white rounded-xl p-4 border border-[#A5CBE3] shadow-2xs space-y-2.5 uppercase"
-                        >
-                          <div className="flex items-center justify-between border-b border-[#EDF4E9] pb-2">
-                            <span className="font-bold text-xs text-[#22301E]">{tPt.name}</span>
-                            {tPt.tag_coringa && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2070A0] bg-[#EFF6FA] px-2 py-0.5 rounded border border-[#A5CBE3]">
-                                <Tag className="h-3 w-3" />
-                                {tPt.tag_coringa}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                            <div>
-                              <span className="text-[10px] font-bold text-[#6E7A68] block">
-                                PARA ONDE FOI ENVIADO:
-                              </span>
-                              <span className="font-semibold text-[#22301E]">
-                                {tPt.terceirizado_nome || 'NÃO INFORMADO'}
-                              </span>
-                            </div>
-
-                            <div>
-                              <span className="text-[10px] font-bold text-[#6E7A68] block">
-                                DATA DO ENVIO:
-                              </span>
-                              <span className="font-mono font-semibold text-[#22301E]">
-                                {tPt.terceirizado_data_envio || 'NÃO INFORMADA'}
-                              </span>
-                            </div>
-
-                            <div>
-                              <span className="text-[10px] font-bold text-[#6E7A68] block">
-                                RESPONSÁVEL:
-                              </span>
-                              <span className="font-semibold text-[#22301E]">
-                                {tPt.terceirizado_responsavel || 'NÃO INFORMADO'}
-                              </span>
-                            </div>
-
-                            <div>
-                              <span className="text-[10px] font-bold text-[#6E7A68] block">
-                                RECEBEDOR:
-                              </span>
-                              <span className="font-semibold text-[#22301E]">
-                                {tPt.terceirizado_recebedor || 'NÃO INFORMADO'}
-                              </span>
-                            </div>
-                          </div>
-
-                          {tPt.terceirizado_valor !== undefined &&
-                            tPt.terceirizado_valor !== null &&
-                            tPt.terceirizado_valor > 0 && (
-                              <div className="pt-2 border-t border-[#EDF4E9] flex items-center justify-between text-xs font-bold">
-                                <span className="text-[#6E7A68]">VALOR DO SERVIÇO:</span>
-                                <span className="font-mono text-[#2070A0]">
-                                  {formatCurrencyBRL(tPt.terceirizado_valor)}
-                                </span>
-                              </div>
-                            )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
 
               {/* CARD TERCEIRIZADO */}
-              {hasTerceirizado && (
-                <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
+              {!isProducaoUser && hasTerceirizado && (
+              <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#A5CBE3] shadow-[0_4px_20px_rgba(32,112,160,0.06)] space-y-6">
                   <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                       <h2 className="font-serif italic font-bold text-lg uppercase text-[#2070A0] flex items-center gap-2">
@@ -4897,6 +4866,7 @@ export function OrdemServicoForm() {
               )}
 
               {/* CARD 4: CONDIÇÕES DE PAGAMENTO E DESMEMBRAMENTO DE PARCELAS */}
+              {!isProducaoUser && (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
                 <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
@@ -5543,6 +5513,7 @@ export function OrdemServicoForm() {
                   </div>
                 )}
               </div>
+              )}
               {/* CARD 5: ANEXOS EM 3 BLOCOS COM BOTÃO (+) (Respeita canViewFiles / canDeleteFiles) */}
               {canViewFiles && (
                 <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-6">
@@ -5775,6 +5746,7 @@ export function OrdemServicoForm() {
                 </div>
               )}
               {/* CARD 6: OBSERVAÇÕES TÉCNICAS E DE PRODUÇÃO */}
+              {!isProducaoUser && (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                 <div className="border-b border-[#EDF4E9] pb-3">
                   <h2 className="font-serif italic font-bold text-lg text-[#22301E]">
@@ -5800,7 +5772,10 @@ export function OrdemServicoForm() {
                 </div>
               </div>
 
+              )}
+
               {/* CARD 7: GESTÃO DE PÓS-VENDA & SATISFAÇÃO (CRM) */}
+              {!isProducaoUser && (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] space-y-4">
                 <div className="border-b border-[#EDF4E9] pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
@@ -5928,6 +5903,7 @@ export function OrdemServicoForm() {
                   </div>
                 )}
               </div>
+              )}
               {/* BARRA FIXA / RODAPÉ DE AÇÃO COM DELETAR NO RODAPÉ */}
               <div className="bg-white rounded-2xl p-4 border border-[#DCE8D6] shadow-[0_4px_20px_rgba(91,140,81,0.06)] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -5940,8 +5916,8 @@ export function OrdemServicoForm() {
                     Voltar para a Lista
                   </Button>
 
-                  {/* Botão Cancelar OS (visível somente se canCancel e OS não estiver cancelada) */}
-                  {isEditing && canCancel && !isCancelled && (
+                  {/* Botão Cancelar OS (visível somente se canCancel, não for PRODUÇÃO e OS não estiver cancelada) */}
+                  {!isProducaoUser && isEditing && canCancel && !isCancelled && (
                     <Button
                       type="button"
                       variant="outline"
@@ -5957,8 +5933,8 @@ export function OrdemServicoForm() {
                     </Button>
                   )}
 
-                  {/* Botão Deletar OS (oculto se cancelada ou sem permissão) */}
-                  {!isCancelled && canDelete && isEditing && (
+                  {/* Botão Deletar OS (oculto se PRODUÇÃO, cancelada ou sem permissão) */}
+                  {!isProducaoUser && !isCancelled && canDelete && isEditing && (
                     <Button
                       type="button"
                       variant="outline"
@@ -5972,8 +5948,8 @@ export function OrdemServicoForm() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Duplicar OS (Rodapé: botão completo com texto em CAIXA ALTA) */}
-                  {canAdd && (
+                  {/* Duplicar OS (oculto para PRODUÇÃO) */}
+                  {!isProducaoUser && canAdd && (
                     <Button
                       type="button"
                       variant="outline"
@@ -6003,7 +5979,7 @@ export function OrdemServicoForm() {
                     Imprimir Etiqueta
                   </Button>
 
-                  {(isAdmin || canPrint) && canViewValues && (
+                  {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
                     <Button
                       type="button"
                       variant="outline"
@@ -6021,15 +5997,17 @@ export function OrdemServicoForm() {
                     </Button>
                   )}
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => handlePrint(false)}
-                    className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Imprimir c/ valor
-                  </Button>
+                  {!isProducaoUser && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handlePrint(false)}
+                      className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Imprimir c/ valor
+                    </Button>
+                  )}
 
                   <Button
                     type="button"
@@ -6038,7 +6016,7 @@ export function OrdemServicoForm() {
                     className="rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold flex items-center gap-1.5"
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    Imprimir s/ valor
+                    {isProducaoUser ? 'Imprimir Ficha de Produção' : 'Imprimir s/ valor'}
                   </Button>
 
                   {!isCancelled && (
