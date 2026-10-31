@@ -50,6 +50,8 @@ import {
   removeUserCustomDashboardConfig,
   listCollaboratorsWithCustomDashboardConfig,
   getDefaultRoleDashboardPermissions,
+  getAdminDashboardMode,
+  saveAdminDashboardMode,
   type DashboardCardDefinition,
 } from '@/services/dashboardPermissions'
 import { getCollaborators, type CollaboratorModel } from '@/services/sellers'
@@ -76,6 +78,7 @@ export function Permissoes() {
   const [dashboardMode, setDashboardMode] = useState<'cargo' | 'colaborador'>('cargo')
   const [dashboardRole, setDashboardRole] = useState<string>('PRODUÇÃO')
   const [dashRolePerms, setDashRolePerms] = useState<Record<string, Record<string, boolean>>>({})
+  const [adminViewMode, setAdminViewMode] = useState<'tudo' | 'modulos'>('tudo')
 
   // Colaboradores para configuração individual
   const [collaborators, setCollaborators] = useState<CollaboratorModel[]>([])
@@ -138,8 +141,14 @@ export function Permissoes() {
         const allRoles = [...CANONICAL_ROLES, 'ADMINISTRADOR']
         const rolePermsObj: Record<string, Record<string, boolean>> = {}
         for (const r of allRoles) {
-          const p = await getRoleDashboardPermissions(r)
-          rolePermsObj[r] = p
+          if (r === 'ADMINISTRADOR') {
+            const adminData = await getAdminDashboardMode()
+            setAdminViewMode(adminData.mode)
+            rolePermsObj[r] = adminData.permissions
+          } else {
+            const p = await getRoleDashboardPermissions(r)
+            rolePermsObj[r] = p
+          }
         }
         setDashRolePerms(rolePermsObj)
 
@@ -435,18 +444,46 @@ export function Permissoes() {
   // ==============================================================
 
   const currentDashRolePermissions = useMemo(() => {
-    if (dashboardRole === 'ADMINISTRADOR') {
+    if (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo') {
       return getDefaultRoleDashboardPermissions()
     }
     return dashRolePerms[dashboardRole] || getDefaultRoleDashboardPermissions()
-  }, [dashRolePerms, dashboardRole])
+  }, [dashRolePerms, dashboardRole, adminViewMode])
 
-  // Toggle do cartão no modo POR CARGO
-  const handleToggleDashRoleCard = async (cardKey: string, nextValue: boolean) => {
-    if (dashboardRole === 'ADMINISTRADOR') {
+  // Alterna o modo do ADMINISTRADOR entre 'tudo' e 'modulos'
+  const handleToggleAdminMode = async (nextMode: 'tudo' | 'modulos') => {
+    setDashSavingKey('admin_mode')
+    setAdminViewMode(nextMode)
+    try {
+      const currentAdminPerms =
+        dashRolePerms['ADMINISTRADOR'] || getDefaultRoleDashboardPermissions()
+      await saveAdminDashboardMode(nextMode, currentAdminPerms)
       toast({
-        title: 'ACESSO TOTAL IMUTÁVEL',
-        description: 'O CARGO ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES.',
+        title: 'MODO DO ADMINISTRADOR ATUALIZADO',
+        description:
+          nextMode === 'tudo'
+            ? 'ADMINISTRADOR VISUALIZARÁ TODAS AS SEÇÕES NO PAINEL GERAL.'
+            : 'ADMINISTRADOR VISUALIZARÁ APENAS AS SEÇÕES SELECIONADAS ABAIXO.',
+      })
+    } catch (err) {
+      console.error('Erro ao atualizar modo do administrador:', err)
+      toast({
+        title: 'ERRO AO ATUALIZAR MODO',
+        description: 'NÃO FOI POSSÍVEL SALVAR A ESCOLHA DO ADMINISTRADOR.',
+        variant: 'destructive',
+      })
+    } finally {
+      setDashSavingKey(null)
+    }
+  }
+
+  // Toggle da seção no modo POR CARGO
+  const handleToggleDashRoleCard = async (cardKey: string, nextValue: boolean) => {
+    if (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo') {
+      toast({
+        title: 'MODO VISUALIZAR TUDO ATIVO',
+        description:
+          'PARA SELECIONAR SEÇÕES ESPECÍFICAS DO ADMINISTRADOR, ALTERNE PARA O MODO "SELEÇÃO DE MÓDULOS".',
       })
       return
     }
@@ -463,18 +500,18 @@ export function Permissoes() {
     try {
       await saveRoleDashboardPermission(dashboardRole, cardKey, nextValue)
       toast({
-        title: 'CARTÃO ATUALIZADO',
-        description: `O CARTÃO FOI ${nextValue ? 'LIGADO' : 'DESLIGADO'} PARA O CARGO ${dashboardRole}.`,
+        title: 'SEÇÃO ATUALIZADA',
+        description: `A SEÇÃO FOI ${nextValue ? 'LIGADA' : 'DESLIGADA'} PARA O CARGO ${dashboardRole}.`,
       })
     } catch (err) {
-      console.error('Erro ao salvar permissão do cartão:', err)
+      console.error('Erro ao salvar permissão da seção:', err)
       setDashRolePerms((prev) => ({
         ...prev,
         [dashboardRole]: prevPerms,
       }))
       toast({
         title: 'ERRO AO SALVAR',
-        description: 'NÃO FOI POSSÍVEL ATUALIZAR A PERMISSÃO DO CARTÃO.',
+        description: 'NÃO FOI POSSÍVEL ATUALIZAR A PERMISSÃO DA SEÇÃO.',
         variant: 'destructive',
       })
     } finally {
@@ -482,9 +519,8 @@ export function Permissoes() {
     }
   }
 
-  // Libera todos os cartões do cargo selecionado
+  // Libera todas as seções do cargo selecionado
   const handleAllowAllDashRole = async () => {
-    if (dashboardRole === 'ADMINISTRADOR') return
     setDashSavingKey('all_role')
     const allActive: Record<string, boolean> = {}
     DASHBOARD_CARDS.forEach((c) => {
@@ -499,14 +535,14 @@ export function Permissoes() {
     try {
       await saveBulkRoleDashboardPermissions(dashboardRole, allActive)
       toast({
-        title: 'TODOS OS CARTÕES LIGADOS',
-        description: `TODOS OS CARTÕES FORAM LIGADOS PARA O CARGO ${dashboardRole}.`,
+        title: 'TODAS AS SEÇÕES LIGADAS',
+        description: `TODAS AS SEÇÕES FORAM LIGADAS PARA O CARGO ${dashboardRole}.`,
       })
     } catch (err) {
-      console.error('Erro ao ligar todos os cartões:', err)
+      console.error('Erro ao ligar todas as seções:', err)
       toast({
         title: 'ERRO AO ATUALIZAR',
-        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        description: 'FALHA AO SALVAR TODAS AS SEÇÕES.',
         variant: 'destructive',
       })
     } finally {
@@ -514,9 +550,8 @@ export function Permissoes() {
     }
   }
 
-  // Desliga todos os cartões do cargo selecionado
+  // Desliga todas as seções do cargo selecionado
   const handleBlockAllDashRole = async () => {
-    if (dashboardRole === 'ADMINISTRADOR') return
     setDashSavingKey('all_role')
     const allInactive: Record<string, boolean> = {}
     DASHBOARD_CARDS.forEach((c) => {
@@ -531,14 +566,14 @@ export function Permissoes() {
     try {
       await saveBulkRoleDashboardPermissions(dashboardRole, allInactive)
       toast({
-        title: 'TODOS OS CARTÕES DESLIGADOS',
-        description: `TODOS OS CARTÕES FORAM DESLIGADOS PARA O CARGO ${dashboardRole}.`,
+        title: 'TODAS AS SEÇÕES DESLIGADAS',
+        description: `TODAS AS SEÇÕES FORAM DESLIGADAS PARA O CARGO ${dashboardRole}.`,
       })
     } catch (err) {
-      console.error('Erro ao desligar todos os cartões:', err)
+      console.error('Erro ao desligar todas as seções:', err)
       toast({
         title: 'ERRO AO ATUALIZAR',
-        description: 'FALHA AO SALVAR TODOS OS CARTÕES.',
+        description: 'FALHA AO SALVAR TODAS AS SEÇÕES.',
         variant: 'destructive',
       })
     } finally {
@@ -566,18 +601,6 @@ export function Permissoes() {
   // Toggle do cartão no modo POR COLABORADOR
   const handleToggleDashUserCard = async (cardKey: string, nextValue: boolean) => {
     if (!selectedCollab) return
-
-    // Se o colaborador for administrador
-    const isTargetAdmin =
-      (selectedCollab.role || '').toUpperCase().includes('ADMIN') ||
-      (selectedCollab.role || '').toUpperCase().includes('DIRETOR')
-    if (isTargetAdmin) {
-      toast({
-        title: 'ACESSO TOTAL IMUTÁVEL',
-        description: 'O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES.',
-      })
-      return
-    }
 
     setDashSavingKey(cardKey)
     const prevPerms = { ...userCustomPerms }
@@ -1222,15 +1245,16 @@ export function Permissoes() {
                 CONTROLE DE VISIBILIDADE DO PAINEL GERAL (/PAINEL):
               </p>
               <p className="text-[11px] text-[#2070A0] leading-relaxed">
-                • DEFINA QUAIS CARTÕES E INDICADORES APARECEM PARA CADA DEPARTAMENTO (CARGO) OU PARA
+                • DEFINA QUAIS SEÇÕES E INDICADORES APARECEM PARA CADA DEPARTAMENTO (CARGO) OU PARA
                 UM COLABORADOR ESPECÍFICO.
+                <br />• O ADMINISTRADOR PODE ESCOLHER ENTRE VISUALIZAR TUDO (PADRÃO) OU APENAS OS
+                MÓDULOS SELECIONADOS NO SEU PRÓPRIO PAINEL.
+                <br />• O ACESSO À ROTA /PAINEL NUNCA É BLOQUEADO PARA O ADMINISTRADOR.
                 <br />• A CONFIGURAÇÃO POR COLABORADOR TEM PRIORIDADE MÁXIMA E SOBREPÕE A DO CARGO.
                 <br />• CASO O COLABORADOR NÃO TENHA CONFIGURAÇÃO INDIVIDUAL, ELE HERDA AS REGRAS DO
                 CARGO DELE.
-                <br />• CARGOS SEM PERMISSÃO DE VISUALIZAR O MÓDULO PAINEL (EX.: PRODUÇÃO) CONTINUAM
-                BLOQUEADOS NA ENTRADA DO PAINEL.
-                <br />• O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS CARTÕES DE FORMA TOTAL E
-                IRRESTRITA.
+                <br />• O PAINEL GERAL É TOTALMENTE EM MODO LEITURA (SEM BOTÕES DE AÇÃO
+                ADICIONAR/EDITAR/IMPRIMIR/SALVAR/REMOVER).
               </p>
             </div>
           </div>
@@ -1293,32 +1317,38 @@ export function Permissoes() {
                     </CardDescription>
                   </div>
 
-                  {dashboardRole !== 'ADMINISTRADOR' && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAllowAllDashRole}
-                        disabled={Boolean(dashSavingKey) || dashLoading}
-                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                        <span>LIGAR TODOS</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleBlockAllDashRole}
-                        disabled={Boolean(dashSavingKey) || dashLoading}
-                        className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
-                      >
-                        <XCircle className="h-3.5 w-3.5 mr-1" />
-                        <span>DESLIGAR TODOS</span>
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAllowAllDashRole}
+                      disabled={
+                        Boolean(dashSavingKey) ||
+                        dashLoading ||
+                        (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo')
+                      }
+                      className="h-8 rounded-xl text-[10px] uppercase font-bold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                      <span>LIGAR TODOS</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleBlockAllDashRole}
+                      disabled={
+                        Boolean(dashSavingKey) ||
+                        dashLoading ||
+                        (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo')
+                      }
+                      className="h-8 rounded-xl text-[10px] uppercase font-bold text-red-800 border-red-300 hover:bg-red-50"
+                    >
+                      <XCircle className="h-3.5 w-3.5 mr-1" />
+                      <span>DESLIGAR TODOS</span>
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
 
@@ -1385,10 +1415,51 @@ export function Permissoes() {
                 )}
 
                 {dashboardRole === 'ADMINISTRADOR' && (
-                  <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900 uppercase">
-                    <strong>ACESSO IMUTÁVEL:</strong> O ADMINISTRADOR SEMPRE VISUALIZA TODOS OS
-                    CARTÕES E INDICADORES DO PAINEL GERAL (TODOS OS TOGGLES LIGADOS
-                    PERMANENTEMENTE).
+                  <div className="bg-white rounded-2xl p-4 border-2 border-[#2070A0]/40 shadow-xs space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <span className="text-xs font-bold text-[#1B2A38] uppercase block">
+                          VISUALIZAÇÃO DO ADMINISTRADOR NO PAINEL GERAL:
+                        </span>
+                        <p className="text-[11px] text-[#5A6D80] uppercase mt-0.5">
+                          ESCOLHA SE O ADMINISTRADOR VÊ TODAS AS SEÇÕES AUTOMATICAMENTE OU UMA
+                          SELEÇÃO PRÓPRIA DE MÓDULOS.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 bg-[#E5EFF6] p-1.5 rounded-xl border border-[#2070A0]/30 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAdminMode('tudo')}
+                          disabled={Boolean(dashSavingKey)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all ${
+                            adminViewMode === 'tudo'
+                              ? 'bg-[#2070A0] text-white shadow-xs'
+                              : 'text-[#1B5E86] hover:bg-white/60'
+                          }`}
+                        >
+                          VISUALIZAR TUDO (PADRÃO)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAdminMode('modulos')}
+                          disabled={Boolean(dashSavingKey)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all ${
+                            adminViewMode === 'modulos'
+                              ? 'bg-[#2070A0] text-white shadow-xs'
+                              : 'text-[#1B5E86] hover:bg-white/60'
+                          }`}
+                        >
+                          ESCOLHA DE MÓDULOS
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] font-semibold text-[#1B5E86] uppercase bg-[#F2F7FA] p-2.5 rounded-xl border border-[#D6E3EE]">
+                      {adminViewMode === 'tudo'
+                        ? '★ MODO "VISUALIZAR TUDO" ATIVO: TODAS AS SEÇÕES DO PAINEL SÃO EXIBIDAS AO ADMINISTRADOR. O ACESSO À ROTA /PAINEL FICA SEMPRE ABERTO.'
+                        : '✎ MODO "ESCOLHA DE MÓDULOS" ATIVO: ATIVE OU DESATIVE AS SEÇÕES DESEJADAS ABAIXO. A ROTA /PAINEL CONTINUA SEMPRE ABERTA PARA O ADMINISTRADOR.'}
+                    </div>
                   </div>
                 )}
 
@@ -1406,11 +1477,14 @@ export function Permissoes() {
                   <div className="divide-y divide-[#E2E8F0]">
                     {DASHBOARD_CARDS.map((card) => {
                       const isChecked =
-                        dashboardRole === 'ADMINISTRADOR'
+                        dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo'
                           ? true
                           : currentDashRolePermissions[card.key] === true
                       const isBusy =
-                        dashSavingKey === card.key || dashSavingKey === 'all_role' || dashLoading
+                        dashSavingKey === card.key ||
+                        dashSavingKey === 'all_role' ||
+                        dashSavingKey === 'admin_mode' ||
+                        dashLoading
 
                       return (
                         <div
@@ -1461,7 +1535,10 @@ export function Permissoes() {
 
                             <Switch
                               checked={isChecked}
-                              disabled={isBusy || dashboardRole === 'ADMINISTRADOR'}
+                              disabled={
+                                isBusy ||
+                                (dashboardRole === 'ADMINISTRADOR' && adminViewMode === 'tudo')
+                              }
                               onCheckedChange={(val) => handleToggleDashRoleCard(card.key, val)}
                               className="data-[state=checked]:bg-[#2070A0]"
                             />
@@ -1629,8 +1706,9 @@ export function Permissoes() {
                     ((selectedCollab.role || '').toUpperCase().includes('ADMIN') ||
                       (selectedCollab.role || '').toUpperCase().includes('DIRETOR')) && (
                       <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900 uppercase">
-                        <strong>PERFIL ADMINISTRADOR:</strong> ESTE COLABORADOR É ADMINISTRADOR E
-                        VISUALIZA TODOS OS CARTÕES DE FORMA TOTAL E IRRESTRITA.
+                        <strong>PERFIL ADMINISTRADOR:</strong> ESTE COLABORADOR É ADMINISTRADOR.
+                        VOCÊ PODE CONFIGURAR SEÇÕES INDIVIDUAIS PARA ELE OU HERDAR DO MODO
+                        ADMINISTRADOR (TUDO OU MÓDULOS ESCOLHIDOS).
                       </div>
                     )}
 
@@ -1646,11 +1724,7 @@ export function Permissoes() {
 
                     <div className="divide-y divide-[#E2E8F0]">
                       {DASHBOARD_CARDS.map((card) => {
-                        const isChecked =
-                          (selectedCollab?.role || '').toUpperCase().includes('ADMIN') ||
-                          (selectedCollab?.role || '').toUpperCase().includes('DIRETOR')
-                            ? true
-                            : userCustomPerms[card.key] === true
+                        const isChecked = userCustomPerms[card.key] === true
                         const isBusy =
                           dashSavingKey === card.key ||
                           dashSavingKey === 'all_user' ||
@@ -1706,11 +1780,7 @@ export function Permissoes() {
 
                               <Switch
                                 checked={isChecked}
-                                disabled={
-                                  isBusy ||
-                                  (selectedCollab?.role || '').toUpperCase().includes('ADMIN') ||
-                                  (selectedCollab?.role || '').toUpperCase().includes('DIRETOR')
-                                }
+                                disabled={isBusy}
                                 onCheckedChange={(val) => handleToggleDashUserCard(card.key, val)}
                                 className="data-[state=checked]:bg-[#2070A0]"
                               />

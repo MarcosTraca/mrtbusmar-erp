@@ -12,17 +12,16 @@ import {
   PhoneCall,
   CheckCircle2,
   ChevronRight,
-  Plus,
   Truck,
   XCircle,
   Cake,
   UserCheck,
   Factory,
-  Layers,
-  Sparkles,
+  CheckCheck,
+  CreditCard,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   getClients,
   parseClientContactList,
@@ -35,18 +34,19 @@ import { getMovements, type MovementModel } from '@/services/movements'
 import { getFinanceMetrics, type FinanceSummaryMetrics } from '@/services/finance'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
-import {
-  getCrmLeads,
-  getCrmAtividades,
-  type CrmLeadModel,
-  type CrmAtividadeModel,
-} from '@/services/crm'
+import { getCrmLeads, getCrmAtividades, type CrmLeadModel } from '@/services/crm'
 import {
   getProductionAllocations,
   getProductionUnits,
   type ProductionAllocationModel,
   type ProductionUnitModel,
 } from '@/services/production'
+import { getMaterialTransfers, type MaterialTransferModel } from '@/services/materialTransfers'
+import {
+  getCreditAnalysisHistory,
+  type CreditAnalysisHistoryModel,
+  CREDIT_STATUS_LABELS,
+} from '@/services/creditAnalysis'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
@@ -79,9 +79,11 @@ export default function Painel() {
     totalReceivableOverdueCount: 0,
   })
   const [openServiceOrdersCount, setOpenServiceOrdersCount] = useState<number>(0)
+  const [approvedProposals, setApprovedProposals] = useState<ServiceProposalModel[]>([])
   const [rejectedProposals, setRejectedProposals] = useState<ServiceProposalModel[]>([])
   const [readyServiceOrders, setReadyServiceOrders] = useState<ServiceOrderModel[]>([])
-  // Dados consolidados dos módulos CRM e Produção
+  const [materialTransfers, setMaterialTransfers] = useState<MaterialTransferModel[]>([])
+  const [creditAnalyses, setCreditAnalyses] = useState<CreditAnalysisHistoryModel[]>([])
   const [crmLeads, setCrmLeads] = useState<CrmLeadModel[]>([])
   const [crmPendingAtividadesCount, setCrmPendingAtividadesCount] = useState<number>(0)
   const [productionAllocations, setProductionAllocations] = useState<ProductionAllocationModel[]>(
@@ -94,8 +96,13 @@ export default function Painel() {
   const { canViewValues: canViewProposalValues } = useModulePermission('propostas')
   const { canViewValues: canViewOrderValues } = useModulePermission('ordens_servico')
 
-  // Permissões de visualização dos cartões/widgets do Painel Geral
-  const { isCardVisible, isLoading: permissionsLoading } = useDashboardPermissions()
+  // Permissões de visualização das seções/widgets do Painel Geral
+  const {
+    isCardVisible,
+    isLoading: permissionsLoading,
+    adminMode,
+    isCustomized,
+  } = useDashboardPermissions()
 
   // Controle de Widgets Flutuantes e Posições Persistidas por Usuário
   const { user } = useAuth()
@@ -103,6 +110,13 @@ export default function Painel() {
 
   // Define visibilidade de cada seção/widget
   const showBirthdays = isCardVisible('widget_aniversariantes_dia')
+  const showPropostasAprovadas = isCardVisible('widget_propostas_aprovadas')
+  const showPropostasRejeitadas = isCardVisible('widget_propostas_rejeitadas')
+  const showOsEntrega = isCardVisible('widget_os_entrega')
+  const showClientesDestaque = isCardVisible('widget_clientes_destaque')
+  const showTransferencias = isCardVisible('widget_transferencias')
+  const showFinVencidos = isCardVisible('widget_fin_vencidos')
+  const showAnaliseCredito = isCardVisible('widget_analise_credito')
   const showCrm = isCardVisible('widget_crm_resumo')
   const showProducao = isCardVisible('widget_producao_resumo')
   const showClientes = isCardVisible('widget_clientes')
@@ -110,36 +124,35 @@ export default function Painel() {
   const showFaltaEstoque = isCardVisible('widget_falta_estoque')
   const showMovHoje = isCardVisible('widget_mov_hoje')
   const showFinReceber = isCardVisible('widget_fin_receber')
-  const showFinVencidos = isCardVisible('widget_fin_vencidos')
   const showOrdensAbertas = isCardVisible('widget_ordens_abertas')
   const showAtencaoEstoque = isCardVisible('widget_atencao_estoque')
   const showUltimasMov = isCardVisible('widget_ultimas_mov')
-  const showPropostasRejeitadas = isCardVisible('widget_propostas_rejeitadas')
-  const showOsEntrega = isCardVisible('widget_os_entrega')
-  const showClientesDestaque = isCardVisible('widget_clientes_destaque')
 
-  // Quantidade de cards de resumo visíveis
+  // Agrupamentos de layout fluido
   const hasAnySummaryCard = showClientes || showProdutos || showFaltaEstoque || showMovHoje
-  // Quantidade de cards financeiros/OS visíveis
   const hasAnyFinOrOsCard = showFinReceber || showFinVencidos || showOrdensAbertas
-  // Bloco Central
   const hasCentralBlock = showAtencaoEstoque || showUltimasMov
-  // Bloco Comercial / Expedição
-  const hasCommercialDeliveryBlock = showPropostasRejeitadas || showOsEntrega
+  const hasCommercialDeliveryBlock =
+    showPropostasAprovadas || showPropostasRejeitadas || showOsEntrega
+  const hasOperationsBlock = showTransferencias || showAnaliseCredito
+
   const { positions, updatePosition, resetModule } = useDraggablePositions(user?.id)
 
   const loadData = async () => {
     try {
-      // Otimização de segurança e performance: não busca coleções inteiras se os cartões estiverem desligados
-      const needClients = showBirthdays || showClientes || showClientesDestaque
+      // Otimização de segurança e performance: NÃO busca coleções do banco se as seções estiverem desligadas
+      const needClients =
+        showBirthdays || showClientes || showClientesDestaque || showAnaliseCredito
       const needCollabs = showBirthdays
       const needItems = showProdutos || showFaltaEstoque || showAtencaoEstoque
       const needMovements = showMovHoje || showUltimasMov
       const needFinance = showFinReceber || showFinVencidos
       const needOrders = showOrdensAbertas || showOsEntrega
-      const needProposals = showPropostasRejeitadas
+      const needProposals = showPropostasAprovadas || showPropostasRejeitadas
       const needCrm = showCrm
       const needProduction = showProducao
+      const needTransfers = showTransferencias
+      const needCreditAnalysis = showAnaliseCredito
 
       const [
         allClients,
@@ -153,6 +166,8 @@ export default function Painel() {
         atividadesData,
         allocsData,
         unitsData,
+        transfersData,
+        creditData,
       ] = await Promise.all([
         needClients ? getClients().catch(() => []) : Promise.resolve([]),
         needCollabs ? getCollaborators().catch(() => []) : Promise.resolve([]),
@@ -185,6 +200,10 @@ export default function Painel() {
         needProduction
           ? getProductionUnits({ somenteAtivos: false }).catch(() => [])
           : Promise.resolve([]),
+        needTransfers ? getMaterialTransfers().catch(() => []) : Promise.resolve([]),
+        needCreditAnalysis
+          ? getCreditAnalysisHistory(undefined, 8).catch(() => [])
+          : Promise.resolve([]),
       ])
 
       setClients(allClients)
@@ -196,6 +215,8 @@ export default function Painel() {
       setCrmPendingAtividadesCount(atividadesData.filter((a) => !a.concluida).length)
       setProductionAllocations(allocsData)
       setProductionUnits(unitsData)
+      setMaterialTransfers(transfersData.slice(0, 8))
+      setCreditAnalyses(creditData)
 
       const openOrders = orders.filter((o) => {
         const s = (o.status || '').trim().toLowerCase()
@@ -210,7 +231,22 @@ export default function Painel() {
       }).length
       setOpenServiceOrdersCount(openOrders)
 
-      // (a) Relação das últimas Propostas de Serviço com status comercial "Não Aprovada"
+      // 1. Propostas Aprovadas
+      const approved = proposals
+        .filter((p) => {
+          const statusName = (p.commercial_status_name || p.expand?.commercial_status?.name || '')
+            .toLowerCase()
+            .trim()
+          return (
+            statusName.includes('aprovad') &&
+            !statusName.includes('não aprovad') &&
+            !statusName.includes('nao aprovad')
+          )
+        })
+        .slice(0, 6)
+      setApprovedProposals(approved)
+
+      // 2. Propostas Não Aprovadas
       const rejected = proposals
         .filter((p) => {
           const statusName = (p.commercial_status_name || p.expand?.commercial_status?.name || '')
@@ -219,15 +255,18 @@ export default function Painel() {
           return (
             statusName.includes('não aprovad') ||
             statusName.includes('nao aprovad') ||
-            p.status === 'rejeitada'
+            p.status === 'recusada'
           )
         })
         .slice(0, 6)
       setRejectedProposals(rejected)
 
-      // (b) Ordens de Serviço em situação de entrega (status pronta / entregue)
+      // 3. Ordens de Serviço em situação de entrega (status pronta / entregue / retirada)
       const deliveryOrders = orders
-        .filter((o) => o.status === 'pronta' || o.status === 'entregue')
+        .filter((o) => {
+          const s = (o.status || '').toLowerCase()
+          return s === 'pronta' || s === 'entregue'
+        })
         .slice(0, 6)
       setReadyServiceOrders(deliveryOrders)
     } catch (err) {
@@ -255,6 +294,8 @@ export default function Painel() {
   useRealtime('crm_atividades', () => loadData())
   useRealtime('production_allocations', () => loadData())
   useRealtime('production_units', () => loadData())
+  useRealtime('material_transfers', () => loadData())
+  useRealtime('credit_analysis_history', () => loadData())
 
   // Aniversariantes do dia (dia + mês = hoje)
   const today = new Date()
@@ -270,14 +311,12 @@ export default function Painel() {
     if (cleaned.includes('-')) {
       const parts = cleaned.split('-')
       if (parts.length >= 3) {
-        // YYYY-MM-DD
         m = parseInt(parts[1], 10)
         d = parseInt(parts[2], 10)
       }
     } else if (cleaned.includes('/')) {
       const parts = cleaned.split('/')
       if (parts.length >= 2) {
-        // DD/MM ou DD/MM/YYYY
         d = parseInt(parts[0], 10)
         m = parseInt(parts[1], 10)
       }
@@ -292,16 +331,16 @@ export default function Painel() {
 
   const todayBirthdays: BirthdayPerson[] = []
 
-  // 1. Contatos de clientes nos três setores
+  // Contatos de clientes nos três setores
   clients.forEach((c) => {
-    const companyName = c.name || 'Cliente'
+    const companyName = c.name || 'CLIENTE'
 
     const checkContact = (contact: ClientContactPerson, sector: string) => {
       const { isToday, display } = checkIsBirthdayToday(contact.birthday)
       if (isToday && (contact.name?.trim() || contact.email || contact.phone)) {
         todayBirthdays.push({
           id: `client_contact_${c.id}_${contact.id || contact.name || sector}`,
-          name: contact.name?.trim() || 'Contato',
+          name: contact.name?.trim() || 'CONTATO',
           type: 'client_contact',
           sectorOrRole: sector,
           companyName,
@@ -311,22 +350,19 @@ export default function Painel() {
       }
     }
 
-    // Setor de Compras
     const purchaseList = parseClientContactList(
       c.purchase_contacts || (c as any).contact_purchasing,
     )
-    purchaseList.forEach((ct) => checkContact(ct, 'Compras'))
+    purchaseList.forEach((ct) => checkContact(ct, 'COMPRAS'))
 
-    // Setor Financeiro
     const financeList = parseClientContactList(c.finance_contacts || (c as any).contact_financial)
-    financeList.forEach((ct) => checkContact(ct, 'Financeiro'))
+    financeList.forEach((ct) => checkContact(ct, 'FINANCEIRO'))
 
-    // Contatos da Empresa / Geral
     const generalList = parseClientContactList(c.company_contacts || (c as any).contact_general)
-    generalList.forEach((ct) => checkContact(ct, ct.role?.trim() || 'Contato Geral'))
+    generalList.forEach((ct) => checkContact(ct, ct.role?.trim() || 'CONTATO GERAL'))
   })
 
-  // 2. Colaboradores (coleção sellers)
+  // Colaboradores (coleção sellers)
   collaborators.forEach((collab) => {
     const { isToday, display } = checkIsBirthdayToday(collab.birth_date)
     if (isToday && collab.name?.trim()) {
@@ -334,29 +370,25 @@ export default function Painel() {
         id: `collab_${collab.id}`,
         name: collab.name.trim(),
         type: 'collaborator',
-        sectorOrRole: 'Colaboradores',
+        sectorOrRole: 'COLABORADORES',
         dateDisplay: display,
       })
     }
   })
 
-  // Cálculos de resumo
   const totalClients = clients.length
   const totalItems = items.length
 
-  // Itens em falta: produtos/matérias-primas com quantidade <= 0
   const outOfStockItems = items.filter(
     (item) => (item.quantity ?? 0) <= 0 && item.category !== 'Serviço',
   )
 
-  // Movimentações de hoje
   const todayStr = new Date().toISOString().slice(0, 10)
   const todayMovementsCount = movements.filter((m) => {
     if (!m.date) return false
     return m.date.slice(0, 10) === todayStr
   }).length
 
-  // Métricas de CRM consolidadas
   const totalLeads = crmLeads.length
   const leadsNovos = crmLeads.filter((l) => (l.status || '').toUpperCase() === 'NOVO').length
   const leadsEmContato = crmLeads.filter(
@@ -372,7 +404,6 @@ export default function Painel() {
     (l) => (l.status || '').toUpperCase() === 'CLIENTE PERDIDO',
   ).length
 
-  // Métricas de Produção consolidadas
   const totalAllocations = productionAllocations.length
   const allocPendente = productionAllocations.filter(
     (a) => (a.status || '').toUpperCase() === 'PENDENTE',
@@ -394,60 +425,81 @@ export default function Painel() {
   const matrizCount = productionUnits.filter((u) => u.tipo === 'MATRIZ').length
   const filialCount = productionUnits.filter((u) => u.tipo === 'FILIAL').length
 
-  // Badges coloridas por tipo de movimentação
   const getMovementBadge = (type: string) => {
     switch (type) {
       case 'Entrada':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E2F0DE] text-[#2E6B24] border border-[#BBDCB4]">
             <ArrowDownRight className="h-3 w-3" />
-            Entrada
+            ENTRADA
           </span>
         )
       case 'Saída':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FDF0EE] text-[#B83E2C] border border-[#F6C6C0]">
             <ArrowUpRight className="h-3 w-3" />
-            Saída
+            SAÍDA
           </span>
         )
       case 'Enviado à produção':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EFF5FC] text-[#245D9E] border border-[#BFD9F5]">
             <TrendingUp className="h-3 w-3" />
-            Produção
+            PRODUÇÃO
           </span>
         )
       case 'Atendimento do dia':
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FFF8E6] text-[#A66C06] border border-[#FCE19D]">
             <PhoneCall className="h-3 w-3" />
-            Atendimento
+            ATENDIMENTO
           </span>
         )
       default:
-        return <Badge variant="secondary">{type}</Badge>
+        return <Badge variant="secondary">{type.toUpperCase()}</Badge>
     }
   }
 
   const formatDate = (dateStr?: string) => formatDate2Digits(dateStr)
-
   const formatDateTime = (dateStr: string) => formatDateTime2Digits(dateStr)
 
   return (
     <div className="space-y-8 animate-fade-in">
-      {/* Título da Página */}
-      <div>
-        <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
-          MRT Busmar — Solução em Corte e Dobra
-        </h1>
+      {/* Título da Página com indicação de modo e link de configuração se for Admin */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-montserrat font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+            MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA
+          </h1>
+          <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase mt-1">
+            PAINEL GERAL DE INDICADORES OPERACIONAIS, COMERCIAIS E FINANCEIROS
+          </p>
+        </div>
+
+        {adminMode && (
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="outline"
+              className="bg-[#E5EFF6] text-[#1B5E86] border-[#2070A0]/40 text-[10px] font-bold uppercase px-3 py-1"
+            >
+              MODO ADMINISTRADOR: {adminMode === 'tudo' ? 'VISUALIZAR TUDO' : 'MÓDULOS ESPECÍFICOS'}
+            </Badge>
+            <Link
+              to="/permissoes"
+              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-bold uppercase rounded-xl border border-[#2070A0] text-[#2070A0] hover:bg-[#2070A0] hover:text-white transition-all"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>AJUSTAR SEÇÕES</span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* BLOCO: Aniversariantes do dia */}
       {showBirthdays && (
         <DraggableWidget
           id="widget_aniversariantes_dia"
-          title="Aniversariantes do Dia"
+          title="ANIVERSARIANTES DO DIA"
           disabled={isMobile}
           position={positions['widget_aniversariantes_dia']}
           onPositionChange={updatePosition}
@@ -463,28 +515,28 @@ export default function Painel() {
                     <Cake className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                      Aniversariantes do Dia
+                    <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                      ANIVERSARIANTES DO DIA
                     </h3>
-                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
-                      Contatos de clientes e colaboradores que comemoram aniversário hoje
+                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                      CONTATOS DE CLIENTES E COLABORADORES QUE COMEMORAM ANIVERSÁRIO HOJE
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#182838] px-3 py-1 rounded-full border border-[#2070A0]/30 shrink-0">
+                <span className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] bg-[#E5EFF6] dark:bg-[#182838] px-3 py-1 rounded-full border border-[#2070A0]/30 shrink-0 uppercase">
                   {todayBirthdays.length}{' '}
-                  {todayBirthdays.length === 1 ? 'comemoração' : 'comemorações'}
+                  {todayBirthdays.length === 1 ? 'COMEMORAÇÃO' : 'COMEMORAÇÕES'}
                 </span>
               </div>
 
               {todayBirthdays.length === 0 ? (
                 <div className="py-6 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
                   <Cake className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-1.5 opacity-70" />
-                  <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
-                    Nenhum aniversariante hoje
+                  <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] uppercase">
+                    NENHUM ANIVERSARIANTE HOJE
                   </p>
-                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
-                    Não há contatos cadastrados ou colaboradores celebrando aniversário nesta data.
+                  <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5 uppercase">
+                    NÃO HÁ CONTATOS CADASTRADOS OU COLABORADORES CELEBRANDO ANIVERSÁRIO NESTA DATA.
                   </p>
                 </div>
               ) : (
@@ -499,10 +551,10 @@ export default function Painel() {
                           <Cake className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2] truncate">
+                          <p className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2] truncate uppercase">
                             {b.name}
                           </p>
-                          <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate">
+                          <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate uppercase">
                             {b.type === 'collaborator' ? (
                               <span className="font-medium text-[#1B5E86] dark:text-[#6DB8E8]">
                                 {b.sectorOrRole}
@@ -528,12 +580,12 @@ export default function Painel() {
         </DraggableWidget>
       )}
 
-      {/* BLOCO NOVO: CRM & PRODUÇÃO CONSOLIDADOS */}
+      {/* BLOCO: CRM & PRODUÇÃO CONSOLIDADOS */}
       {(showCrm || showProducao) && (
         <div
           className={`grid grid-cols-1 ${showCrm && showProducao ? 'lg:grid-cols-2' : ''} gap-4 sm:gap-5`}
         >
-          {/* Card Consolidado: CRM Comercial (Leads, Status, Conversão & Atividades) */}
+          {/* Card Consolidado: CRM Comercial */}
           {showCrm && (
             <DraggableWidget
               id="widget_crm_resumo"
@@ -569,7 +621,6 @@ export default function Painel() {
                     </Link>
                   </div>
 
-                  {/* Totalizadores de Leads */}
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div className="p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144]">
                       <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase block">
@@ -597,7 +648,6 @@ export default function Painel() {
                     </div>
                   </div>
 
-                  {/* Badges de Status do Funil de Leads (com destaque para GANHO e PERDIDO) */}
                   <div className="mt-3.5 flex flex-wrap gap-1.5 items-center">
                     <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                       NOVO: {leadsNovos}
@@ -632,7 +682,7 @@ export default function Painel() {
             </DraggableWidget>
           )}
 
-          {/* Card Consolidado: Produção Industrial (Alocações por Status e Escopo Matriz/Filial) */}
+          {/* Card Consolidado: Produção Industrial */}
           {showProducao && (
             <DraggableWidget
               id="widget_producao_resumo"
@@ -668,7 +718,6 @@ export default function Painel() {
                     </Link>
                   </div>
 
-                  {/* Totalizadores de Escopo da Fábrica */}
                   <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div className="p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144]">
                       <span className="text-[10px] font-bold text-[#5A6D80] dark:text-[#8EABC0] uppercase block">
@@ -696,7 +745,6 @@ export default function Painel() {
                     </div>
                   </div>
 
-                  {/* Badges por Status de Alocação */}
                   <div className="mt-3.5 flex flex-wrap gap-1.5 items-center">
                     <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                       PENDENTE: {allocPendente}
@@ -735,14 +783,14 @@ export default function Painel() {
         </div>
       )}
 
-      {/* Cards de Resumo — Módulos Flutuantes (com layout fluido caso algum esteja desligado) */}
+      {/* Cards de Resumo — Módulos Flutuantes */}
       {hasAnySummaryCard && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {/* Card 1: Total Clientes */}
           {showClientes && (
             <DraggableWidget
               id="widget_clientes"
-              title="Total de Clientes"
+              title="TOTAL DE CLIENTES"
               disabled={isMobile}
               position={positions['widget_clientes']}
               onPositionChange={updatePosition}
@@ -755,8 +803,8 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
-                    Total de Clientes
+                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    TOTAL DE CLIENTES
                   </span>
                   <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                     <Users className="h-5 w-5" />
@@ -766,12 +814,12 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : totalClients}
                   </span>
-                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Ver todos <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    VER TODOS <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
-                  Indústrias cadastradas no RJ
+                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
+                  INDÚSTRIAS CADASTRADAS NO RJ
                 </p>
               </Link>
             </DraggableWidget>
@@ -781,7 +829,7 @@ export default function Painel() {
           {showProdutos && (
             <DraggableWidget
               id="widget_produtos"
-              title="Produtos e Serviços"
+              title="PRODUTOS E SERVIÇOS"
               disabled={isMobile}
               position={positions['widget_produtos']}
               onPositionChange={updatePosition}
@@ -794,8 +842,8 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
-                    Produtos e Serviços
+                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    PRODUTOS E SERVIÇOS
                   </span>
                   <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                     <Package className="h-5 w-5" />
@@ -805,12 +853,12 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : totalItems}
                   </span>
-                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Ver todos <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    VER TODOS <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
-                  Chapas, tubos, produtos e serviços
+                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
+                  CHAPAS, TUBOS, PRODUTOS E SERVIÇOS
                 </p>
               </Link>
             </DraggableWidget>
@@ -820,7 +868,7 @@ export default function Painel() {
           {showFaltaEstoque && (
             <DraggableWidget
               id="widget_falta_estoque"
-              title="Itens em Falta"
+              title="ITENS EM FALTA"
               disabled={isMobile}
               position={positions['widget_falta_estoque']}
               onPositionChange={updatePosition}
@@ -833,8 +881,8 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-white dark:bg-[#1C211A] rounded-3xl p-5 border border-[#F3E3B6] dark:border-[#524422] shadow-[0_4px_20px_rgba(217,164,65,0.08)] hover:shadow-[0_8px_30px_rgba(217,164,65,0.16)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#8C6514] dark:text-[#DDB35A]">
-                    Itens em Falta
+                  <span className="text-xs font-semibold text-[#8C6514] dark:text-[#DDB35A] uppercase">
+                    ITENS EM FALTA
                   </span>
                   <div className="h-10 w-10 rounded-2xl bg-[#FFF8E6] dark:bg-[#322A16] text-[#D9A441] flex items-center justify-center group-hover:bg-[#D9A441] group-hover:text-white transition-all">
                     <AlertTriangle className="h-5 w-5" />
@@ -844,12 +892,12 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#B3790F] dark:text-[#E8B955]">
                     {loading ? '-' : outOfStockItems.length}
                   </span>
-                  <span className="text-xs text-[#8C6514] dark:text-[#DDB35A] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Verificar <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#8C6514] dark:text-[#DDB35A] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    VERIFICAR <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#8C6514]/80 dark:text-[#DDB35A]/80 mt-1">
-                  Estoque ≤ 0 necessita reposição
+                <p className="text-[11px] text-[#8C6514]/80 dark:text-[#DDB35A]/80 mt-1 uppercase">
+                  ESTOQUE ≤ 0 NECESSITA REPOSIÇÃO
                 </p>
               </Link>
             </DraggableWidget>
@@ -859,7 +907,7 @@ export default function Painel() {
           {showMovHoje && (
             <DraggableWidget
               id="widget_mov_hoje"
-              title="Movimentações Hoje"
+              title="MOVIMENTAÇÕES HOJE"
               disabled={isMobile}
               position={positions['widget_mov_hoje']}
               onPositionChange={updatePosition}
@@ -872,8 +920,8 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
-                    Movimentações Hoje
+                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    MOVIMENTAÇÕES HOJE
                   </span>
                   <div className="h-10 w-10 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                     <ArrowLeftRight className="h-5 w-5" />
@@ -883,12 +931,12 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-3xl sm:text-4xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : todayMovementsCount}
                   </span>
-                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Histórico <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    HISTÓRICO <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
-                  Entradas, saídas e contatos
+                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
+                  ENTRADAS, SAÍDAS E CONTATOS
                 </p>
               </Link>
             </DraggableWidget>
@@ -903,7 +951,7 @@ export default function Painel() {
           {showFinReceber && (
             <DraggableWidget
               id="widget_fin_receber"
-              title="Financeiro · A Receber"
+              title="FINANCEIRO · A RECEBER"
               disabled={isMobile}
               position={positions['widget_fin_receber']}
               onPositionChange={updatePosition}
@@ -916,8 +964,8 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-white dark:bg-[#141E2B] rounded-3xl p-5 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] hover:shadow-[0_8px_30px_rgba(32,112,160,0.14)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0]">
-                    Financeiro · A Receber
+                  <span className="text-xs font-semibold text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    FINANCEIRO · A RECEBER
                   </span>
                   <div className="h-9 w-9 rounded-2xl bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] flex items-center justify-center group-hover:bg-[#2070A0] group-hover:text-white transition-all">
                     <ArrowUpRight className="h-4.5 w-4.5" />
@@ -927,22 +975,22 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#1B2A38] dark:text-[#E1EAF2]">
                     {loading ? '-' : formatCurrencyBRL(financeMetrics.totalReceivableOpen)}
                   </span>
-                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Fluxo <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    FLUXO <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1">
-                  {financeMetrics.totalReceivableOpenCount} títulos faturados em aberto
+                <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-1 uppercase">
+                  {financeMetrics.totalReceivableOpenCount} TÍTULOS FATURADOS EM ABERTO
                 </p>
               </Link>
             </DraggableWidget>
           )}
 
-          {/* Financeiro: Títulos Vencidos (Alerta de Inadimplência) */}
+          {/* Financeiro: Títulos Vencidos (CLIENTES EM ATRASO) */}
           {showFinVencidos && (
             <DraggableWidget
               id="widget_fin_vencidos"
-              title="Títulos Vencidos em Atraso"
+              title="CLIENTES EM ATRASO"
               disabled={isMobile}
               position={positions['widget_fin_vencidos']}
               onPositionChange={updatePosition}
@@ -955,9 +1003,9 @@ export default function Painel() {
                 className="group flex flex-col justify-between h-full bg-[#FFF5F3] dark:bg-[#281816] rounded-3xl p-5 border-2 border-[#E57373] dark:border-[#8E3434] shadow-[0_4px_20px_rgba(229,115,115,0.1)] hover:shadow-[0_8px_30px_rgba(229,115,115,0.18)] hover:-translate-y-0.5 transition-all"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#B71C1C] dark:text-[#FF8A80] flex items-center gap-1">
+                  <span className="text-xs font-bold text-[#B71C1C] dark:text-[#FF8A80] flex items-center gap-1 uppercase">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    Títulos Vencidos em Atraso
+                    CLIENTES EM ATRASO
                   </span>
                   <div className="h-9 w-9 rounded-2xl bg-[#FFEBEE] dark:bg-[#3B1E1C] text-[#D32F2F] dark:text-[#FF8A80] flex items-center justify-center border border-[#FFCDD2] dark:border-[#5C2B29] group-hover:bg-[#D32F2F] group-hover:text-white transition-all">
                     <AlertTriangle className="h-4.5 w-4.5" />
@@ -967,22 +1015,22 @@ export default function Painel() {
                   <span className="font-serif italic font-bold text-2xl sm:text-3xl text-[#D32F2F] dark:text-[#FF8A80]">
                     {loading ? '-' : formatCurrencyBRL(financeMetrics.totalReceivableOverdue)}
                   </span>
-                  <span className="text-xs text-[#B71C1C] dark:text-[#FF8A80] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Cobrança <ChevronRight className="h-3 w-3" />
+                  <span className="text-xs text-[#B71C1C] dark:text-[#FF8A80] font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform uppercase">
+                    COBRANÇA <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <p className="text-[11px] text-[#880E4F] dark:text-[#FFA4B6] mt-1 font-medium">
-                  {financeMetrics.totalReceivableOverdueCount} cliente(s) com débitos assinalados
+                <p className="text-[11px] text-[#880E4F] dark:text-[#FFA4B6] mt-1 font-medium uppercase">
+                  {financeMetrics.totalReceivableOverdueCount} CLIENTE(S) COM DÉBITOS ASSINALADOS
                 </p>
               </Link>
             </DraggableWidget>
           )}
 
-          {/* Ordens de Serviço: Enviadas a Produção / Produção Ativa */}
+          {/* Ordens de Serviço: Enviadas a Produção */}
           {showOrdensAbertas && (
             <DraggableWidget
               id="widget_ordens_abertas"
-              title="Ordens de Serviço Enviadas a Produção"
+              title="ORDENS DE SERVIÇO EM PRODUÇÃO"
               disabled={isMobile}
               position={positions['widget_ordens_abertas']}
               onPositionChange={updatePosition}
@@ -1019,14 +1067,14 @@ export default function Painel() {
         </div>
       )}
 
-      {/* Grid Central: Itens em Falta & Últimas Movimentações */}
+      {/* Grid Central: Atenção ao Estoque & Últimas Movimentações */}
       {hasCentralBlock && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Seção 1: Itens em Falta */}
+          {/* Seção: Atenção ao Estoque */}
           {showAtencaoEstoque && (
             <DraggableWidget
               id="widget_atencao_estoque"
-              title="Atenção ao Estoque"
+              title="ATENÇÃO AO ESTOQUE"
               disabled={isMobile}
               position={positions['widget_atencao_estoque']}
               onPositionChange={updatePosition}
@@ -1040,28 +1088,27 @@ export default function Painel() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-[#D9A441]" />
-                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Atenção ao Estoque
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        ATENÇÃO AO ESTOQUE
                       </h3>
                     </div>
-                    <span className="text-xs font-semibold text-[#8C6514] dark:text-[#DDB35A] bg-[#FFF8E6] dark:bg-[#322A16] px-2.5 py-0.5 rounded-full border border-[#FCE19D] dark:border-[#524422]">
-                      {outOfStockItems.length} crítico(s)
+                    <span className="text-xs font-semibold text-[#8C6514] dark:text-[#DDB35A] bg-[#FFF8E6] dark:bg-[#322A16] px-2.5 py-0.5 rounded-full border border-[#FCE19D] dark:border-[#524422] uppercase">
+                      {outOfStockItems.length} CRÍTICO(S)
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
-                    Materiais com estoque esgotado ou negativo que precisam de pedido de reposição
-                    imediata.
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    MATERIAIS COM ESTOQUE ESGOTADO OU NEGATIVO QUE PRECISAM DE PEDIDO DE REPOSIÇÃO.
                   </p>
 
                   {outOfStockItems.length === 0 ? (
                     <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
                       <CheckCircle2 className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-2" />
-                      <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
-                        Todos os itens com saldo positivo!
+                      <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] uppercase">
+                        TODOS OS ITENS COM SALDO POSITIVO!
                       </p>
-                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
-                        Nenhum material em falta no momento.
+                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5 uppercase">
+                        NENHUM MATERIAL EM FALTA NO MOMENTO.
                       </p>
                     </div>
                   ) : (
@@ -1073,12 +1120,12 @@ export default function Painel() {
                           className="flex items-center justify-between p-3 rounded-2xl bg-[#FFFDF7] dark:bg-[#221F17] border border-[#F6E3B8] dark:border-[#524422] hover:bg-[#FFF8E6] dark:hover:bg-[#2D281B] transition-colors"
                         >
                           <div className="min-w-0 pr-2">
-                            <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] truncate">
+                            <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] truncate uppercase">
                               {item.name}
                             </p>
-                            <p className="text-[10px] text-[#8C6514] dark:text-[#DDB35A]">
-                              {item.category || 'Item'} ·{' '}
-                              {item.notes?.slice(0, 35) || 'Sem observações'}
+                            <p className="text-[10px] text-[#8C6514] dark:text-[#DDB35A] uppercase">
+                              {item.category || 'ITEM'} ·{' '}
+                              {item.notes?.slice(0, 35) || 'SEM OBSERVAÇÕES'}
                             </p>
                           </div>
                           <div className="text-right shrink-0">
@@ -1095,9 +1142,9 @@ export default function Painel() {
                 <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
                   <Link
                     to="/itens"
-                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
                   >
-                    Ver todos os produtos e serviços em estoque{' '}
+                    VER TODOS OS PRODUTOS E SERVIÇOS EM ESTOQUE{' '}
                     <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -1105,11 +1152,11 @@ export default function Painel() {
             </DraggableWidget>
           )}
 
-          {/* Seção 2: Últimas Movimentações */}
+          {/* Seção: Últimas Movimentações (SOMENTE LEITURA — sem botão adicionar/nova movimentação) */}
           {showUltimasMov && (
             <DraggableWidget
               id="widget_ultimas_mov"
-              title="Últimas Movimentações"
+              title="ÚLTIMAS MOVIMENTAÇÕES"
               disabled={isMobile}
               position={positions['widget_ultimas_mov']}
               onPositionChange={updatePosition}
@@ -1123,38 +1170,38 @@ export default function Painel() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <ArrowLeftRight className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
-                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Últimas Movimentações
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        ÚLTIMAS MOVIMENTAÇÕES
                       </h3>
                     </div>
                     <Link
                       to="/movimentacoes"
-                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
                     >
-                      Ver todas <ChevronRight className="h-3.5 w-3.5" />
+                      VER TODAS <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
 
                   {movements.length === 0 ? (
                     <div className="py-12 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
                       <Clock className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2" />
-                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Nenhuma movimentação registrada
+                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        NENHUMA MOVIMENTAÇÃO REGISTRADA
                       </p>
-                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
-                        Lance entradas, saídas ou atendimentos do dia.
+                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5 uppercase">
+                        NENHUM REGISTRO DE ENTRADA OU SAÍDA RECENTE.
                       </p>
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead>
-                          <tr className="border-b border-[#D6E3EE] dark:border-[#203144] text-[#5A6D80] dark:text-[#8EABC0]">
-                            <th className="pb-3 font-semibold">Data</th>
-                            <th className="pb-3 font-semibold">Tipo</th>
-                            <th className="pb-3 font-semibold">Cliente</th>
-                            <th className="pb-3 font-semibold">Item</th>
-                            <th className="pb-3 font-semibold text-right">Qtd</th>
+                          <tr className="border-b border-[#D6E3EE] dark:border-[#203144] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                            <th className="pb-3 font-semibold">DATA</th>
+                            <th className="pb-3 font-semibold">TIPO</th>
+                            <th className="pb-3 font-semibold">CLIENTE</th>
+                            <th className="pb-3 font-semibold">ITEM</th>
+                            <th className="pb-3 font-semibold text-right">QTD</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E5EFF6] dark:divide-[#1E2E40]">
@@ -1170,10 +1217,10 @@ export default function Painel() {
                               <td className="py-3 whitespace-nowrap">
                                 {getMovementBadge(mov.type)}
                               </td>
-                              <td className="py-3 font-medium text-[#1B2A38] dark:text-[#E1EAF2] max-w-[150px] truncate">
+                              <td className="py-3 font-medium text-[#1B2A38] dark:text-[#E1EAF2] max-w-[150px] truncate uppercase">
                                 {mov.expand?.client?.name || '-'}
                               </td>
-                              <td className="py-3 text-[#5A6D80] dark:text-[#8EABC0] max-w-[150px] truncate">
+                              <td className="py-3 text-[#5A6D80] dark:text-[#8EABC0] max-w-[150px] truncate uppercase">
                                 {mov.expand?.item?.name || '-'}
                               </td>
                               <td className="py-3 text-right font-semibold text-[#1B2A38] dark:text-[#E1EAF2] whitespace-nowrap">
@@ -1187,18 +1234,15 @@ export default function Painel() {
                   )}
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
-                    Registros integrados com atualização instantânea de estoque.
+                <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144] flex items-center justify-between">
+                  <span className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                    REGISTROS INTEGRADOS COM ATUALIZAÇÃO INSTANTÂNEA DE ESTOQUE.
                   </span>
-                  <Link to="/movimentacoes/novo" className="shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 rounded-xl border-[#2070A0]/50 text-[#1B5E86] dark:text-[#6DB8E8] text-xs font-semibold"
-                    >
-                      + Nova Movimentação
-                    </Button>
+                  <Link
+                    to="/movimentacoes"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:underline uppercase"
+                  >
+                    CONSULTAR MOVIMENTAÇÕES →
                   </Link>
                 </div>
               </div>
@@ -1207,16 +1251,123 @@ export default function Painel() {
         </div>
       )}
 
-      {/* SEÇÃO COMERCIAL E EXPEDIÇÃO: Propostas Não Aprovadas & OS em Situação de Entrega */}
+      {/* SEÇÃO COMERCIAL E EXPEDIÇÃO: Propostas Aprovadas, Não Aprovadas e Situação de Entrega */}
       {hasCommercialDeliveryBlock && (
         <div
-          className={`grid grid-cols-1 ${showPropostasRejeitadas && showOsEntrega ? 'lg:grid-cols-2' : ''} gap-6`}
+          className={`grid grid-cols-1 ${
+            [showPropostasAprovadas, showPropostasRejeitadas, showOsEntrega].filter(Boolean)
+              .length >= 3
+              ? 'lg:grid-cols-3'
+              : [showPropostasAprovadas, showPropostasRejeitadas, showOsEntrega].filter(Boolean)
+                    .length === 2
+                ? 'lg:grid-cols-2'
+                : 'lg:grid-cols-1'
+          } gap-6`}
         >
-          {/* Bloco (a): Propostas Não Aprovadas */}
+          {/* Seção: Propostas Aprovadas */}
+          {showPropostasAprovadas && (
+            <DraggableWidget
+              id="widget_propostas_aprovadas"
+              title="PROPOSTAS APROVADAS"
+              disabled={isMobile}
+              position={positions['widget_propostas_aprovadas']}
+              onPositionChange={updatePosition}
+              onResetModule={resetModule}
+              minWidth={280}
+              minHeight={250}
+            >
+              <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <CheckCheck className="h-4 w-4 text-[#2E6B24]" />
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        PROPOSTAS APROVADAS
+                      </h3>
+                    </div>
+                    <Link
+                      to="/propostas"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
+                    >
+                      VER PROPOSTAS <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    PROPOSTAS COMERCIAIS CONCLUÍDAS E APROVADAS PELO CLIENTE PARA FATURAMENTO OU OS.
+                  </p>
+
+                  {approvedProposals.length === 0 ? (
+                    <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                      <CheckCircle2 className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-2" />
+                      <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] uppercase">
+                        NENHUMA PROPOSTA APROVADA RECENTEMENTE.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {approvedProposals.map((prop) => {
+                        const clientName =
+                          prop.expand?.client?.trade_name || prop.expand?.client?.name || 'CLIENTE'
+                        const propDate = prop.proposal_date
+                          ? formatDate(prop.proposal_date)
+                          : formatDate(prop.created)
+
+                        return (
+                          <Link
+                            key={prop.id}
+                            to={`/propostas/${prop.id}`}
+                            className="flex items-center justify-between p-3 rounded-2xl bg-[#F6FAF5] dark:bg-[#1A261B] border border-[#CDE5C8] dark:border-[#2E4D2B] hover:bg-[#EDF7EB] dark:hover:bg-[#203322] transition-colors group"
+                          >
+                            <div className="min-w-0 pr-3">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2] group-hover:text-[#2E6B24] transition-colors">
+                                  {prop.number}
+                                </span>
+                                <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0]">
+                                  · {propDate}
+                                </span>
+                              </div>
+                              <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5 uppercase">
+                                {clientName}
+                              </p>
+                              <p className="text-[10px] text-[#2E6B24] font-semibold uppercase">
+                                STATUS: {prop.commercial_status_name || 'APROVADA'}
+                              </p>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
+                                {canViewProposalValues ? formatCurrencyBRL(prop.total) : '—'}
+                              </span>
+                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline uppercase">
+                                VER PROPOSTA →
+                              </span>
+                            </div>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
+                  <Link
+                    to="/propostas"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
+                  >
+                    CONSULTAR TODAS AS PROPOSTAS <ChevronRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </DraggableWidget>
+          )}
+
+          {/* Seção: Propostas Não Aprovadas */}
           {showPropostasRejeitadas && (
             <DraggableWidget
               id="widget_propostas_rejeitadas"
-              title="Propostas Não Aprovadas"
+              title="PROPOSTAS NÃO APROVADAS"
               disabled={isMobile}
               position={positions['widget_propostas_rejeitadas']}
               onPositionChange={updatePosition}
@@ -1229,38 +1380,38 @@ export default function Painel() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <XCircle className="h-4 w-4 text-[#C76A5A]" />
-                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Propostas Não Aprovadas
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        PROPOSTAS NÃO APROVADAS
                       </h3>
                     </div>
                     <Link
                       to="/propostas"
-                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
                     >
-                      Ver propostas <ChevronRight className="h-3.5 w-3.5" />
+                      VER PROPOSTAS <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
 
-                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
-                    Acompanhamento comercial das cotações que não foram fechadas para feedback ou
-                    renegociação.
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    ACOMPANHAMENTO COMERCIAL DAS COTAÇÕES QUE NÃO FORAM FECHADAS PARA FEEDBACK OU
+                    RENEGOCIAÇÃO.
                   </p>
 
                   {rejectedProposals.length === 0 ? (
                     <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
                       <CheckCircle2 className="h-7 w-7 text-[#2070A0] dark:text-[#6DB8E8] mx-auto mb-2" />
-                      <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8]">
-                        Nenhuma proposta marcada como não aprovada recentemente.
+                      <p className="text-xs font-semibold text-[#1B5E86] dark:text-[#6DB8E8] uppercase">
+                        NENHUMA PROPOSTA MARCADA COMO NÃO APROVADA RECENTEMENTE.
                       </p>
-                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
-                        Excelente índice de conversão comercial.
+                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5 uppercase">
+                        EXCELENTE ÍNDICE DE CONVERSÃO COMERCIAL.
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
                       {rejectedProposals.map((prop) => {
                         const clientName =
-                          prop.expand?.client?.trade_name || prop.expand?.client?.name || 'Cliente'
+                          prop.expand?.client?.trade_name || prop.expand?.client?.name || 'CLIENTE'
                         const propDate = prop.proposal_date
                           ? formatDate(prop.proposal_date)
                           : formatDate(prop.created)
@@ -1280,11 +1431,11 @@ export default function Painel() {
                                   · {propDate}
                                 </span>
                               </div>
-                              <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5">
+                              <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5 uppercase">
                                 {clientName}
                               </p>
-                              <p className="text-[10px] text-[#C76A5A] italic">
-                                Status: {prop.commercial_status_name || 'Não Aprovada'}
+                              <p className="text-[10px] text-[#C76A5A] italic uppercase">
+                                STATUS: {prop.commercial_status_name || 'NÃO APROVADA'}
                               </p>
                             </div>
 
@@ -1292,8 +1443,8 @@ export default function Painel() {
                               <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
                                 {canViewProposalValues ? formatCurrencyBRL(prop.total) : '—'}
                               </span>
-                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline">
-                                Abrir proposta →
+                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline uppercase">
+                                VER PROPOSTA →
                               </span>
                             </div>
                           </Link>
@@ -1306,20 +1457,20 @@ export default function Painel() {
                 <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
                   <Link
                     to="/propostas"
-                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
                   >
-                    Consultar todas as propostas de serviço <ChevronRight className="h-3.5 w-3.5" />
+                    CONSULTAR TODAS AS PROPOSTAS DE SERVIÇO <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               </div>
             </DraggableWidget>
           )}
 
-          {/* Bloco (b): OS em Situação de Entrega */}
+          {/* Seção: Situação de Entrega (Pronta / Entregue) */}
           {showOsEntrega && (
             <DraggableWidget
               id="widget_os_entrega"
-              title="Situação de Entrega (Pronta / Entregue)"
+              title="SITUAÇÃO DE ENTREGA (PRONTA / ENTREGUE)"
               disabled={isMobile}
               position={positions['widget_os_entrega']}
               onPositionChange={updatePosition}
@@ -1332,38 +1483,38 @@ export default function Painel() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <Truck className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
-                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Situação de Entrega (Pronta / Entregue)
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        SITUAÇÃO DE ENTREGA
                       </h3>
                     </div>
                     <Link
                       to="/ordens-servico"
-                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
                     >
-                      Ver OS <ChevronRight className="h-3.5 w-3.5" />
+                      VER OS <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
 
-                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4">
-                    Ordens finalizadas aguardando retirada pelo cliente ou expedição para entrega.
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    ORDENS FINALIZADAS AGUARDANDO RETIRADA PELO CLIENTE OU EXPEDIÇÃO PARA ENTREGA.
                   </p>
 
                   {readyServiceOrders.length === 0 ? (
                     <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
                       <Clock className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2" />
-                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2]">
-                        Nenhuma OS pronta ou entregue no momento.
+                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        NENHUMA OS PRONTA OU ENTREGUE NO MOMENTO.
                       </p>
-                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5">
-                        Ordens em produção serão exibidas aqui ao serem concluídas.
+                      <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] mt-0.5 uppercase">
+                        ORDENS EM PRODUÇÃO SERÃO EXIBIDAS AQUI AO SEREM CONCLUÍDAS.
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
                       {readyServiceOrders.map((so) => {
                         const clientName =
-                          so.expand?.client?.trade_name || so.expand?.client?.name || 'Cliente'
-                        const prazoStr = so.due_date ? formatDate(so.due_date) : 'A combinar'
+                          so.expand?.client?.trade_name || so.expand?.client?.name || 'CLIENTE'
+                        const prazoStr = so.due_date ? formatDate(so.due_date) : 'A COMBINAR'
                         const isDelivered = so.status === 'entregue'
 
                         return (
@@ -1378,20 +1529,20 @@ export default function Painel() {
                                   {so.number}
                                 </span>
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                                     isDelivered
                                       ? 'bg-[#E5EFF6] dark:bg-[#182838] text-[#2070A0] dark:text-[#6DB8E8] border border-[#2070A0]/40 dark:border-[#2070A0]/60'
                                       : 'bg-[#EFF5FC] dark:bg-[#1E2E42] text-[#245D9E] dark:text-[#64B5F6] border border-[#BFD9F5] dark:border-[#1E40AF]'
                                   }`}
                                 >
-                                  {isDelivered ? 'Entregue' : 'Pronta p/ Entrega'}
+                                  {isDelivered ? 'ENTREGUE' : 'PRONTA P/ ENTREGA'}
                                 </span>
                               </div>
-                              <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5">
+                              <p className="text-xs font-medium text-[#1B2A38] dark:text-[#E1EAF2] truncate mt-0.5 uppercase">
                                 {clientName}
                               </p>
-                              <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0]">
-                                Prazo / Entrega:{' '}
+                              <p className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                                PRAZO / ENTREGA:{' '}
                                 <strong className="text-[#1B2A38] dark:text-[#E1EAF2]">
                                   {prazoStr}
                                 </strong>
@@ -1402,8 +1553,8 @@ export default function Painel() {
                               <span className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2]">
                                 {canViewOrderValues ? formatCurrencyBRL(so.total) : '—'}
                               </span>
-                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline">
-                                Abrir OS →
+                              <span className="block text-[10px] text-[#2070A0] dark:text-[#6DB8E8] font-semibold mt-0.5 group-hover:underline uppercase">
+                                VER OS →
                               </span>
                             </div>
                           </Link>
@@ -1416,9 +1567,9 @@ export default function Painel() {
                 <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
                   <Link
                     to="/ordens-servico"
-                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
                   >
-                    Consultar todas as ordens de serviço <ChevronRight className="h-3.5 w-3.5" />
+                    CONSULTAR TODAS AS ORDENS DE SERVIÇO <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               </div>
@@ -1427,11 +1578,212 @@ export default function Painel() {
         </div>
       )}
 
-      {/* Seção 3: Clientes em Destaque — Módulo Flutuante */}
+      {/* BLOCO OPERACIONAL & FINANCEIRO: Transferências & Análise de Crédito */}
+      {hasOperationsBlock && (
+        <div
+          className={`grid grid-cols-1 ${
+            showTransferencias && showAnaliseCredito ? 'lg:grid-cols-2' : 'lg:grid-cols-1'
+          } gap-6`}
+        >
+          {/* Seção: Transferências */}
+          {showTransferencias && (
+            <DraggableWidget
+              id="widget_transferencias"
+              title="TRANSFERÊNCIAS DE MATERIAIS"
+              disabled={isMobile}
+              position={positions['widget_transferencias']}
+              onPositionChange={updatePosition}
+              onResetModule={resetModule}
+              minWidth={280}
+              minHeight={250}
+            >
+              <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <ArrowLeftRight className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        TRANSFERÊNCIAS DE MATERIAIS
+                      </h3>
+                    </div>
+                    <Link
+                      to="/producao/transferencia"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
+                    >
+                      VER TODAS <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    MOVIMENTAÇÕES E ENVIOS DE MATERIAIS ENTRE A MATRIZ E A FILIAL.
+                  </p>
+
+                  {materialTransfers.length === 0 ? (
+                    <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                      <ArrowLeftRight className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2 opacity-60" />
+                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        NENHUMA TRANSFERÊNCIA REGISTRADA RECENTEMENTE.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {materialTransfers.slice(0, 5).map((tr) => (
+                        <Link
+                          key={tr.id}
+                          to="/producao/transferencia"
+                          className="flex items-center justify-between p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:border-[#2070A0] transition-colors group"
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-xs text-[#1B2A38] dark:text-[#E1EAF2] group-hover:text-[#2070A0]">
+                                {tr.numero}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className={`text-[9px] font-bold uppercase ${
+                                  tr.status === 'RECEBIDA'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    : tr.status === 'ENVIADA'
+                                      ? 'bg-sky-50 text-sky-800 border-sky-300'
+                                      : 'bg-amber-50 text-amber-800 border-amber-300'
+                                }`}
+                              >
+                                {tr.status}
+                              </Badge>
+                            </div>
+                            <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] truncate uppercase mt-0.5">
+                              {tr.unidade_origem} → {tr.unidade_destino} · SOLICITADO POR:{' '}
+                              {tr.solicitado_por_nome || 'OPERADOR'}
+                            </p>
+                          </div>
+                          <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold uppercase group-hover:underline shrink-0">
+                            VER DETALHES →
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
+                  <Link
+                    to="/producao/transferencia"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
+                  >
+                    ACESSAR MÓDULO TRANSFERÊNCIA DE MATERIAIS{' '}
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </DraggableWidget>
+          )}
+
+          {/* Seção: Clientes Enviados para Análise de Crédito e Status */}
+          {showAnaliseCredito && (
+            <DraggableWidget
+              id="widget_analise_credito"
+              title="ANÁLISE DE CRÉDITO E STATUS"
+              disabled={isMobile}
+              position={positions['widget_analise_credito']}
+              onPositionChange={updatePosition}
+              onResetModule={resetModule}
+              minWidth={280}
+              minHeight={250}
+            >
+              <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)] flex flex-col justify-between h-full">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-[#2070A0] dark:text-[#6DB8E8]" />
+                      <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        ANÁLISE DE CRÉDITO E STATUS
+                      </h3>
+                    </div>
+                    <Link
+                      to="/financeiro/analise-credito"
+                      className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
+                    >
+                      VER TODAS <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                  <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] mb-4 uppercase">
+                    CLIENTES ENVIADOS PARA AVALIAÇÃO DE FATURAMENTO E STATUS DE LIBERAÇÃO.
+                  </p>
+
+                  {creditAnalyses.length === 0 ? (
+                    <div className="py-8 text-center bg-[#F2F7FA] dark:bg-[#111A24] rounded-2xl border border-[#D6E3EE] dark:border-[#203144]">
+                      <CreditCard className="h-7 w-7 text-[#5A6D80] dark:text-[#8EABC0] mx-auto mb-2 opacity-60" />
+                      <p className="text-xs font-semibold text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                        NENHUMA SOLICITAÇÃO DE CRÉDITO REGISTRADA RECENTEMENTE.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {creditAnalyses.slice(0, 5).map((ca) => {
+                        const clientName = ca.expand?.client?.name || 'CLIENTE'
+                        const statusLabel =
+                          CREDIT_STATUS_LABELS[ca.status] || ca.status_label || ca.status
+
+                        return (
+                          <Link
+                            key={ca.id}
+                            to={`/financeiro/analise-credito?client=${ca.client}`}
+                            className="flex items-center justify-between p-3 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:border-[#2070A0] transition-colors group"
+                          >
+                            <div className="min-w-0 pr-2">
+                              <p className="text-xs font-bold text-[#1B2A38] dark:text-[#E1EAF2] truncate uppercase group-hover:text-[#2070A0]">
+                                {clientName}
+                              </p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[9px] font-bold uppercase ${
+                                    ca.status === 'liberado_limite'
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                      : ca.status === 'bloqueado'
+                                        ? 'bg-rose-50 text-rose-800 border-rose-300'
+                                        : 'bg-amber-50 text-amber-800 border-amber-300'
+                                  }`}
+                                >
+                                  {statusLabel}
+                                </Badge>
+                                {ca.proposal_number && (
+                                  <span className="text-[10px] text-[#5A6D80] dark:text-[#8EABC0] font-mono">
+                                    PROP: {ca.proposal_number}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="text-xs text-[#2070A0] dark:text-[#6DB8E8] font-semibold uppercase group-hover:underline shrink-0">
+                              VER FICHA →
+                            </span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 mt-4 border-t border-[#D6E3EE] dark:border-[#203144]">
+                  <Link
+                    to="/financeiro/analise-credito"
+                    className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center justify-center gap-1 uppercase"
+                  >
+                    CONSULTAR TODAS AS ANÁLISES DE CRÉDITO <ChevronRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </DraggableWidget>
+          )}
+        </div>
+      )}
+
+      {/* Seção: Clientes em Destaque */}
       {showClientesDestaque && (
         <DraggableWidget
           id="widget_clientes_destaque"
-          title="Clientes em Destaque"
+          title="CLIENTES EM DESTAQUE"
           disabled={isMobile}
           position={positions['widget_clientes_destaque']}
           onPositionChange={updatePosition}
@@ -1442,18 +1794,18 @@ export default function Painel() {
           <div className="bg-white dark:bg-[#141E2B] rounded-3xl p-6 border border-[#D6E3EE] dark:border-[#203144] shadow-[0_4px_20px_rgba(32,112,160,0.06)]">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2]">
-                  Clientes em Destaque
+                <h3 className="font-serif italic font-bold text-lg text-[#1B2A38] dark:text-[#E1EAF2] uppercase">
+                  CLIENTES EM DESTAQUE
                 </h3>
-                <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0]">
-                  Empresas parceiras de corte laser, dobra CNC e estruturas metálicas no RJ.
+                <p className="text-xs text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                  EMPRESAS PARCEIRAS DE CORTE LASER, DOBRA CNC E ESTRUTURAS METÁLICAS NO RJ.
                 </p>
               </div>
               <Link
                 to="/clientes"
-                className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5"
+                className="text-xs font-semibold text-[#2070A0] dark:text-[#6DB8E8] hover:text-[#1B5E86] flex items-center gap-0.5 uppercase"
               >
-                Ver todos <ChevronRight className="h-3.5 w-3.5" />
+                VER TODOS <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -1465,11 +1817,11 @@ export default function Painel() {
                   className="p-4 rounded-2xl bg-[#F2F7FA] dark:bg-[#111A24] border border-[#D6E3EE] dark:border-[#203144] hover:bg-white dark:hover:bg-[#182332] hover:shadow-[0_4px_16px_rgba(32,112,160,0.1)] hover:border-[#2070A0] transition-all flex flex-col justify-between"
                 >
                   <div>
-                    <p className="font-semibold text-xs text-[#1B2A38] dark:text-[#E1EAF2] truncate mb-1">
+                    <p className="font-semibold text-xs text-[#1B2A38] dark:text-[#E1EAF2] truncate mb-1 uppercase">
                       {client.name}
                     </p>
-                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0]">
-                      CNPJ: {client.cnpj || 'Não informado'}
+                    <p className="text-[11px] text-[#5A6D80] dark:text-[#8EABC0] uppercase">
+                      CNPJ: {client.cnpj || 'NÃO INFORMADO'}
                     </p>
                   </div>
 
@@ -1477,8 +1829,8 @@ export default function Painel() {
                     <span className="text-[#2070A0] dark:text-[#6DB8E8] font-medium truncate">
                       {client.phone || client.whatsapp || client.email || 'RJ'}
                     </span>
-                    <span className="text-[#1B5E86] dark:text-[#6DB8E8] font-semibold text-[10px] bg-[#E5EFF6] dark:bg-[#182838] px-2 py-0.5 rounded-full">
-                      Ver dados
+                    <span className="text-[#1B5E86] dark:text-[#6DB8E8] font-semibold text-[10px] bg-[#E5EFF6] dark:bg-[#182838] px-2 py-0.5 rounded-full uppercase">
+                      VER DADOS
                     </span>
                   </div>
                 </Link>

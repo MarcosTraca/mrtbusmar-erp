@@ -1,10 +1,10 @@
 import pb from '@/lib/pocketbase/client'
 import type { User } from '@/hooks/use-auth'
 import { isUserAdmin } from '@/services/menuPermissions'
-import { getUserCanonicalRole, type CanonicalRole } from '@/services/rolePermissions'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 
 /**
- * Definição dos cartões/indicadores que compõem o Painel Geral (/painel)
+ * Definição das seções reais que compõem o Painel Geral (/painel)
  */
 export interface DashboardCardDefinition {
   key: string
@@ -14,98 +14,121 @@ export interface DashboardCardDefinition {
 }
 
 /**
- * Lista canônica dos cartões reais do Painel Geral
+ * Chave especial para indicar que o Administrador escolheu "VISUALIZAR TUDO" no Painel Geral
+ */
+export const ADMIN_VIEW_ALL_KEY = '__admin_view_all__'
+
+/**
+ * Lista canônica das seções reais da página /painel (incluindo as 8 citadas pelo usuário + demais reais)
  */
 export const DASHBOARD_CARDS: DashboardCardDefinition[] = [
   {
     key: 'widget_aniversariantes_dia',
-    name: 'ANIVERSARIANTES DO DIA',
-    description: 'CONTATOS DE CLIENTES E COLABORADORES QUE CELEBRAM ANIVERSÁRIO HOJE',
+    name: 'ANIVERSARIANTES',
+    description: 'ANIVERSARIANTES DO DIA ENTRE CLIENTES E COLABORADORES',
     category: 'RESUMO',
   },
   {
-    key: 'widget_crm_resumo',
-    name: 'CRM · FUNIL DE LEADS E ATIVIDADES',
-    description: 'TOTAL DE LEADS, NOVOS, EM CONTATO, PROPOSTAS ENVIADAS, GANHOS E PERDIDOS',
-    category: 'CRM',
-  },
-  {
-    key: 'widget_producao_resumo',
-    name: 'PRODUÇÃO · DISTRIBUIÇÃO OPERACIONAL',
-    description: 'ALOCAÇÕES POR STATUS, ESCOPO MATRIZ, FILIAL E UNIDADES FABRIS',
-    category: 'PRODUÇÃO',
-  },
-  {
-    key: 'widget_clientes',
-    name: 'TOTAL DE CLIENTES',
-    description: 'QUANTIDADE TOTAL DE CLIENTES E INDÚSTRIAS CADASTRADAS',
-    category: 'RESUMO',
-  },
-  {
-    key: 'widget_produtos',
-    name: 'PRODUTOS E SERVIÇOS',
-    description: 'QUANTIDADE TOTAL DE CHAPAS, TUBOS, PRODUTOS E SERVIÇOS',
-    category: 'RESUMO',
-  },
-  {
-    key: 'widget_falta_estoque',
-    name: 'ITENS EM FALTA',
-    description: 'PRODUTOS COM ESTOQUE ZERADO OU NEGATIVO QUE EXIGEM REPOSIÇÃO',
-    category: 'RESUMO',
-  },
-  {
-    key: 'widget_mov_hoje',
-    name: 'MOVIMENTAÇÕES HOJE',
-    description: 'TOTAL DE ENTRADAS, SAÍDAS E ATENDIMENTOS REGISTRADOS NO DIA',
-    category: 'RESUMO',
-  },
-  {
-    key: 'widget_fin_receber',
-    name: 'FINANCEIRO · A RECEBER',
-    description: 'VALOR TOTAL FATURADO E QUANTIDADE DE TÍTULOS EM ABERTO',
-    category: 'FINANCEIRO',
-  },
-  {
-    key: 'widget_fin_vencidos',
-    name: 'TÍTULOS VENCIDOS EM ATRASO',
-    description: 'ALERTA DE INADIMPLÊNCIA COM VALORES DE RECEBIMENTO VENCIDOS',
-    category: 'FINANCEIRO',
-  },
-  {
-    key: 'widget_ordens_abertas',
-    name: 'ORDENS DE SERVIÇO EM PRODUÇÃO',
-    description: 'TOTAL DE ORDENS DE SERVIÇO ENVIADAS À PRODUÇÃO OU NA LINHA CNC',
-    category: 'PRODUÇÃO',
-  },
-  {
-    key: 'widget_atencao_estoque',
-    name: 'TABELA: ATENÇÃO AO ESTOQUE',
-    description: 'RELAÇÃO DETALHADA DE ITENS COM SALDO ESGOTADO OU NEGATIVO',
-    category: 'RESUMO',
-  },
-  {
-    key: 'widget_ultimas_mov',
-    name: 'TABELA: ÚLTIMAS MOVIMENTAÇÕES',
-    description: 'EXTRATO DAS ÚLTIMAS ENTRADAS, SAÍDAS E ATENDIMENTOS',
-    category: 'RESUMO',
+    key: 'widget_propostas_aprovadas',
+    name: 'PROPOSTAS APROVADAS',
+    description: 'PROPOSTAS COMERCIAIS FECHADAS E APROVADAS RECENTEMENTE',
+    category: 'COMERCIAL',
   },
   {
     key: 'widget_propostas_rejeitadas',
     name: 'PROPOSTAS NÃO APROVADAS',
-    description: 'RELAÇÃO DAS ÚLTIMAS PROPOSTAS COMERCIAIS COM STATUS NÃO APROVADA',
+    description: 'PROPOSTAS COMERCIAIS COM STATUS NÃO APROVADA PARA FEEDBACK OU RENEGOCIAÇÃO',
     category: 'COMERCIAL',
   },
   {
     key: 'widget_os_entrega',
-    name: 'SITUAÇÃO DE ENTREGA (PRONTA / ENTREGUE)',
-    description: 'ORDENS DE SERVIÇO FINALIZADAS PRONTAS OU EXPEDIDAS',
+    name: 'SITUAÇÃO DE ENTREGA',
+    description: 'ORDENS DE SERVIÇO EM SITUAÇÃO DE ENTREGA (PRONTA / ENTREGUE / RETIRADA)',
     category: 'PRODUÇÃO',
   },
   {
     key: 'widget_clientes_destaque',
     name: 'CLIENTES EM DESTAQUE',
-    description: 'CARTÕES DE EMPRESAS PARCEIRAS E CONTATOS RÁPIDOS',
+    description: 'RELAÇÃO DE CLIENTES EM DESTAQUE E EMPRESAS PARCEIRAS',
     category: 'CLIENTES',
+  },
+  {
+    key: 'widget_transferencias',
+    name: 'TRANSFERÊNCIAS',
+    description: 'TRANSFERÊNCIAS DE MATERIAIS ENTRE UNIDADES (MATRIZ / FILIAL)',
+    category: 'PRODUÇÃO',
+  },
+  {
+    key: 'widget_fin_vencidos',
+    name: 'CLIENTES EM ATRASO',
+    description: 'TÍTULOS VENCIDOS EM ATRASO E CONTROLE DE INADIMPLÊNCIA',
+    category: 'FINANCEIRO',
+  },
+  {
+    key: 'widget_analise_credito',
+    name: 'CLIENTES ENVIADOS PARA ANÁLISE DE CRÉDITO E STATUS',
+    description: 'STATUS DAS ANÁLISES DE CRÉDITO E SOLICITAÇÕES DE LIBERAÇÃO DE FATURAMENTO',
+    category: 'FINANCEIRO',
+  },
+  {
+    key: 'widget_crm_resumo',
+    name: 'CRM · FUNIL DE LEADS E ATIVIDADES',
+    description: 'INDICADORES DE LEADS, PROSPECÇÕES, CONVERSÃO E TAREFAS PENDENTES',
+    category: 'CRM',
+  },
+  {
+    key: 'widget_producao_resumo',
+    name: 'PRODUÇÃO · DISTRIBUIÇÃO OPERACIONAL',
+    description: 'ALOCAÇÕES OPERACIONAIS POR STATUS, ESCOPO MATRIZ E FILIAL',
+    category: 'PRODUÇÃO',
+  },
+  {
+    key: 'widget_clientes',
+    name: 'TOTAL DE CLIENTES',
+    description: 'TOTAL DE CLIENTES E EMPRESAS CADASTRADAS NO SISTEMA',
+    category: 'RESUMO',
+  },
+  {
+    key: 'widget_produtos',
+    name: 'PRODUTOS E SERVIÇOS',
+    description: 'TOTAL DE PRODUTOS, MATÉRIAS-PRIMAS, CHAPAS, TUBOS E SERVIÇOS',
+    category: 'RESUMO',
+  },
+  {
+    key: 'widget_falta_estoque',
+    name: 'ITENS EM FALTA',
+    description: 'INDICADOR RÁPIDO DE MATERIAIS COM SALDO ZERADO OU NEGATIVO',
+    category: 'RESUMO',
+  },
+  {
+    key: 'widget_mov_hoje',
+    name: 'MOVIMENTAÇÕES HOJE',
+    description: 'TOTAL DE ENTRADAS, SAÍDAS E ATENDIMENTOS DO DIA',
+    category: 'RESUMO',
+  },
+  {
+    key: 'widget_fin_receber',
+    name: 'FINANCEIRO · A RECEBER',
+    description: 'FLUXO A RECEBER E TÍTULOS FATURADOS EM ABERTO',
+    category: 'FINANCEIRO',
+  },
+  {
+    key: 'widget_ordens_abertas',
+    name: 'ORDENS DE SERVIÇO EM PRODUÇÃO',
+    description: 'TOTAL DE ORDENS DE SERVIÇO ENVIADAS À FÁBRICA OU NA LINHA CNC',
+    category: 'PRODUÇÃO',
+  },
+  {
+    key: 'widget_atencao_estoque',
+    name: 'TABELA: ATENÇÃO AO ESTOQUE',
+    description: 'LISTA DETALHADA DE ITENS CRÍTICOS QUE NECESSITAM REPOSIÇÃO IMEDIATA',
+    category: 'RESUMO',
+  },
+  {
+    key: 'widget_ultimas_mov',
+    name: 'TABELA: ÚLTIMAS MOVIMENTAÇÕES',
+    description: 'EXTRATO DAS ÚLTIMAS ENTRADAS, SAÍDAS E ATENDIMENTOS (SOMENTE LEITURA)',
+    category: 'RESUMO',
   },
 ]
 
@@ -131,8 +154,7 @@ export interface DashboardPermissionRecord {
 }
 
 /**
- * Padrão padrão inicial para novos cargos caso não haja registro:
- * Todos os cartões liberados por padrão para não quebrar quem já usa.
+ * Padrão inicial: todas as seções liberadas por padrão
  */
 export function getDefaultRoleDashboardPermissions(): Record<string, boolean> {
   const result: Record<string, boolean> = {}
@@ -143,15 +165,10 @@ export function getDefaultRoleDashboardPermissions(): Record<string, boolean> {
 }
 
 /**
- * Busca todas as permissões de cartões de um cargo
+ * Busca todas as permissões de seções de um cargo
  */
 export async function getRoleDashboardPermissions(role: string): Promise<Record<string, boolean>> {
   const normRole = role.toUpperCase()
-  // Se for ADMINISTRADOR, sempre vê tudo
-  if (normRole === 'ADMINISTRADOR') {
-    return getDefaultRoleDashboardPermissions()
-  }
-
   const result: Record<string, boolean> = getDefaultRoleDashboardPermissions()
 
   try {
@@ -174,8 +191,86 @@ export async function getRoleDashboardPermissions(role: string): Promise<Record<
 }
 
 /**
+ * Busca o modo configurado para o cargo ADMINISTRADOR:
+ * Retorna 'tudo' (padrão) ou 'modulos' (seleção customizada de seções)
+ */
+export async function getAdminDashboardMode(): Promise<{
+  mode: 'tudo' | 'modulos'
+  permissions: Record<string, boolean>
+}> {
+  const defaultPerms = getDefaultRoleDashboardPermissions()
+  try {
+    const list = await pb
+      .collection('dashboard_permissions')
+      .getFullList<DashboardPermissionRecord>({
+        filter: `target_type = 'role' && role = 'ADMINISTRADOR'`,
+      })
+
+    if (list.length === 0) {
+      return { mode: 'tudo', permissions: defaultPerms }
+    }
+
+    const flagRec = list.find((r) => r.widget_key === ADMIN_VIEW_ALL_KEY)
+    const isViewAll = flagRec ? Boolean(flagRec.can_view) : true
+
+    const perms: Record<string, boolean> = { ...defaultPerms }
+    list.forEach((rec) => {
+      if (rec.widget_key !== ADMIN_VIEW_ALL_KEY) {
+        perms[rec.widget_key] = Boolean(rec.can_view)
+      }
+    })
+
+    return {
+      mode: isViewAll ? 'tudo' : 'modulos',
+      permissions: isViewAll ? defaultPerms : perms,
+    }
+  } catch (err) {
+    console.warn('Erro ao buscar modo do painel do administrador:', err)
+    return { mode: 'tudo', permissions: defaultPerms }
+  }
+}
+
+/**
+ * Salva a escolha do Administrador: 'tudo' vs 'modulos'
+ */
+export async function saveAdminDashboardMode(
+  mode: 'tudo' | 'modulos',
+  customPermissions?: Record<string, boolean>,
+): Promise<void> {
+  const isViewAll = mode === 'tudo'
+
+  // Salva a flag principal de modo
+  const existing = await pb
+    .collection('dashboard_permissions')
+    .getFullList<DashboardPermissionRecord>({
+      filter: `target_type = 'role' && role = 'ADMINISTRADOR' && widget_key = '${ADMIN_VIEW_ALL_KEY}'`,
+      limit: 1,
+    })
+
+  if (existing.length > 0) {
+    await pb.collection('dashboard_permissions').update(existing[0].id, {
+      can_view: isViewAll,
+      widget_name: 'ADMINISTRADOR · VISUALIZAR TUDO',
+    })
+  } else {
+    await pb.collection('dashboard_permissions').create({
+      target_type: 'role',
+      role: 'ADMINISTRADOR',
+      widget_key: ADMIN_VIEW_ALL_KEY,
+      widget_name: 'ADMINISTRADOR · VISUALIZAR TUDO',
+      can_view: isViewAll,
+    })
+  }
+
+  // Se passou permissões customizadas de seções no modo 'modulos', salva-as
+  if (!isViewAll && customPermissions) {
+    await saveBulkRoleDashboardPermissions('ADMINISTRADOR', customPermissions)
+  }
+}
+
+/**
  * Busca todas as permissões configuradas por usuário (sobreposição)
- * Retorna null se o usuário não possuir configuração própria (indicando herança do cargo).
+ * Retorna hasCustomConfig: false se o usuário não possuir configuração própria (herda do cargo).
  */
 export async function getUserDashboardPermissions(
   userId: string,
@@ -196,7 +291,9 @@ export async function getUserDashboardPermissions(
     if (list.length > 0) {
       const perms: Record<string, boolean> = getDefaultRoleDashboardPermissions()
       list.forEach((rec) => {
-        perms[rec.widget_key] = Boolean(rec.can_view)
+        if (rec.widget_key !== ADMIN_VIEW_ALL_KEY) {
+          perms[rec.widget_key] = Boolean(rec.can_view)
+        }
       })
       return { hasCustomConfig: true, permissions: perms }
     }
@@ -208,7 +305,7 @@ export async function getUserDashboardPermissions(
 }
 
 /**
- * Salva ou atualiza uma permissão de cartão para um cargo
+ * Salva ou atualiza uma permissão de seção para um cargo
  */
 export async function saveRoleDashboardPermission(
   role: string,
@@ -250,12 +347,14 @@ export async function saveBulkRoleDashboardPermissions(
   permissions: Record<string, boolean>,
 ): Promise<void> {
   for (const [widgetKey, canView] of Object.entries(permissions)) {
-    await saveRoleDashboardPermission(role, widgetKey, canView)
+    if (widgetKey !== ADMIN_VIEW_ALL_KEY) {
+      await saveRoleDashboardPermission(role, widgetKey, canView)
+    }
   }
 }
 
 /**
- * Salva ou atualiza uma permissão de cartão para um usuário/colaborador específico
+ * Salva ou atualiza uma permissão de seção para um colaborador específico
  */
 export async function saveUserDashboardPermission(
   userId: string,
@@ -300,7 +399,7 @@ export async function saveUserDashboardPermission(
 }
 
 /**
- * Salva o conjunto completo de cartões para um colaborador específico
+ * Salva o conjunto completo de seções para um colaborador específico
  */
 export async function saveBulkUserDashboardPermissions(
   userId: string,
@@ -309,7 +408,15 @@ export async function saveBulkUserDashboardPermissions(
   permissions: Record<string, boolean>,
 ): Promise<void> {
   for (const [widgetKey, canView] of Object.entries(permissions)) {
-    await saveUserDashboardPermission(userId, collaboratorId, collaboratorName, widgetKey, canView)
+    if (widgetKey !== ADMIN_VIEW_ALL_KEY) {
+      await saveUserDashboardPermission(
+        userId,
+        collaboratorId,
+        collaboratorName,
+        widgetKey,
+        canView,
+      )
+    }
   }
 }
 
@@ -338,7 +445,6 @@ export async function removeUserCustomDashboardConfig(
 
 /**
  * Lista quais colaboradores possuem configuração própria de painel
- * Retorna Set com IDs de colaboradores/usuários que possuem customização
  */
 export async function listCollaboratorsWithCustomDashboardConfig(): Promise<{
   collaboratorIds: Set<string>
@@ -369,7 +475,10 @@ export async function listCollaboratorsWithCustomDashboardConfig(): Promise<{
 /**
  * Resolve as permissões finais do Painel Geral para o usuário logado:
  * Regra:
- * 1. ADMINISTRADOR sempre vê tudo (imutável)
+ * 1. ADMINISTRADOR: verifica se configurou modo "TUDO" (padrão) ou "MÓDULOS".
+ *    Se "TUDO", vê todas as seções.
+ *    Se "MÓDULOS", respeita a seleção gravada para o cargo ADMINISTRADOR.
+ *    A ROTA /painel nunca é bloqueada para o Administrador.
  * 2. Se o usuário tem configuração individual (target_type = 'user'), sobrepõe totalmente
  * 3. Se não tem configuração individual, herda do cargo (target_type = 'role')
  * 4. Se o cargo não tem registros salvos, padrão = ver tudo (para não quebrar)
@@ -378,17 +487,39 @@ export async function resolveUserDashboardPermissions(user: User | null | undefi
   visibleCards: Record<string, boolean>
   isCustomized: boolean
   role: string
+  adminMode?: 'tudo' | 'modulos'
 }> {
-  // 1. Administrador sempre vê tudo
-  if (!user || isUserAdmin(user)) {
+  if (!user) {
     return {
       visibleCards: getDefaultRoleDashboardPermissions(),
       isCustomized: false,
       role: 'ADMINISTRADOR',
+      adminMode: 'tudo',
     }
   }
 
-  const role = await getUserCanonicalRole(user)
+  const isAdmin = isUserAdmin(user)
+  const role = isAdmin ? 'ADMINISTRADOR' : await getUserCanonicalRole(user)
+
+  // 1. ADMINISTRADOR: verifica se está em modo "TUDO" ou "MÓDULOS"
+  if (isAdmin || role === 'ADMINISTRADOR') {
+    const adminConfig = await getAdminDashboardMode()
+    if (adminConfig.mode === 'tudo') {
+      return {
+        visibleCards: getDefaultRoleDashboardPermissions(),
+        isCustomized: false,
+        role: 'ADMINISTRADOR',
+        adminMode: 'tudo',
+      }
+    }
+    // Modo módulos: respeita as seções ativadas/desativadas
+    return {
+      visibleCards: adminConfig.permissions,
+      isCustomized: true,
+      role: 'ADMINISTRADOR',
+      adminMode: 'modulos',
+    }
+  }
 
   // 2. Busca colaborador do usuário
   let collaboratorId: string | undefined

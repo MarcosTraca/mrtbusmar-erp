@@ -12,6 +12,7 @@ export interface UserDashboardPermissionsHook {
   isCardVisible: (cardKey: string) => boolean
   isCustomized: boolean
   role: string
+  adminMode?: 'tudo' | 'modulos'
   isLoading: boolean
   refetch: () => Promise<void>
 }
@@ -26,6 +27,7 @@ export function useDashboardPermissions(): UserDashboardPermissionsHook {
   )
   const [isCustomized, setIsCustomized] = useState<boolean>(false)
   const [role, setRole] = useState<string>('ADMINISTRADOR')
+  const [adminMode, setAdminMode] = useState<'tudo' | 'modulos' | undefined>(undefined)
   const [isLoading, setIsLoading] = useState<boolean>(true)
 
   const loadPermissions = useCallback(async () => {
@@ -35,6 +37,7 @@ export function useDashboardPermissions(): UserDashboardPermissionsHook {
       setVisibleCards(res.visibleCards)
       setIsCustomized(res.isCustomized)
       setRole(res.role)
+      setAdminMode(res.adminMode)
     } catch (err) {
       console.warn('Erro ao carregar permissões do painel:', err)
       setVisibleCards(getDefaultRoleDashboardPermissions())
@@ -63,6 +66,7 @@ export function useDashboardPermissions(): UserDashboardPermissionsHook {
     isCardVisible,
     isCustomized,
     role,
+    adminMode,
     isLoading,
     refetch: loadPermissions,
   }
