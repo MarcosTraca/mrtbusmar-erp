@@ -222,6 +222,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Permite solicitar, aprovar e controlar manutenções preventivas, corretivas e preditivas do patrimônio.',
   },
+  {
+    key: 'compras',
+    name: 'Compras',
+    path: '/compras',
+    description:
+      'Permite solicitar, aprovar, cotar, comprar e receber compras e insumos para Matriz e Filial.',
+  },
 ]
 
 export const APP_MENUS = [
@@ -236,6 +243,7 @@ export const APP_MENUS = [
   { key: 'fornecedores', name: 'Fornecedores', path: '/fornecedores' },
   { key: 'patrimonio', name: 'Patrimônio', path: '/patrimonio' },
   { key: 'manutencao', name: 'CONTROLE DE MANUTENÇÃO', path: '/manutencao' },
+  { key: 'compras', name: 'Compras', path: '/compras' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },

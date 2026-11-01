@@ -59,6 +59,7 @@ import {
   FileCheck,
   Clock,
   Database,
+  ShoppingCart,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -358,6 +359,13 @@ export default function Layout() {
       icon: Wrench,
       visible: isMenuVisible('manutencao'),
     },
+    {
+      key: 'compras',
+      name: 'Compras',
+      path: '/compras',
+      icon: ShoppingCart,
+      visible: isMenuVisible('compras'),
+    },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
       key: 'financeiro',
@@ -601,6 +609,7 @@ export default function Layout() {
     if (path.startsWith('/fornecedores')) return 'FORNECEDORES'
     if (path.startsWith('/patrimonio')) return 'PATRIMÔNIO (CARROS, MÁQUINAS & IMÓVEIS)'
     if (path.startsWith('/manutencao')) return 'CONTROLE DE MANUTENÇÃO'
+    if (path.startsWith('/compras')) return 'COMPRAS'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
@@ -1719,7 +1728,7 @@ export default function Layout() {
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.444
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.450
             </p>
           </footer>
         </div>

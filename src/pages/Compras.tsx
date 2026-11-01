@@ -1,0 +1,1883 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { useAuth } from '@/hooks/use-auth'
+import { useToast } from '@/hooks/use-toast'
+import { isUserAdmin } from '@/services/menuPermissions'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import {
+  getCompras,
+  createCompra,
+  updateCompra,
+  approveCompra,
+  cancelCompra,
+  receiveCompra,
+  deleteCompra,
+  getCompraFileUrl,
+  type CompraRecord,
+  type CompraItem,
+  type CompraStatus,
+  type CompraPrioridade,
+  type CompraUnidadeDestino,
+} from '@/services/compras'
+import { getSuppliers, type SupplierModel } from '@/services/suppliers'
+import {
+  getPatrimonioAssets,
+  type PatrimonioAsset,
+  type PatrimonioTipo,
+} from '@/services/patrimonio'
+import { getMaintenanceRecords, type MaintenanceRecord } from '@/services/manutencao'
+
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  ShoppingCart,
+  Plus,
+  Search,
+  Filter,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Check,
+  Building,
+  RefreshCw,
+  FileText,
+  Trash2,
+  Edit,
+  Eye,
+  Paperclip,
+  Calendar,
+  AlertTriangle,
+  ArrowRight,
+  Package,
+  Landmark,
+  Wrench,
+  Store,
+  DollarSign,
+  Download,
+} from 'lucide-react'
+
+export default function Compras() {
+  const { user } = useAuth()
+  const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Permissões por cargo
+  const perm = useModulePermission('compras')
+  const isAdmin = isUserAdmin(user)
+
+  // Unidade do usuário logado: 'MATRIZ' ou 'FILIAL' (fallback MATRIZ)
+  const userUnidade: CompraUnidadeDestino =
+    (user as any)?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
+
+  // Regra de aprovação: somente Matriz e Administrador podem aprovar/recusar solicitações
+  const canApprove = isAdmin || userUnidade === 'MATRIZ'
+
+  // Estados de listagem e filtros
+  const [activeTab, setActiveTab] = useState<'SOLICITACOES' | 'TODAS'>('SOLICITACOES')
+  const [records, setRecords] = useState<CompraRecord[]>([])
+  const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
+  const [assets, setAssets] = useState<PatrimonioAsset[]>([])
+  const [maintenances, setMaintenances] = useState<MaintenanceRecord[]>([])
+
+  const [isLoading, setIsLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [filterStatus, setFilterStatus] = useState<string>('TODOS')
+  const [filterUnidade, setFilterUnidade] = useState<string>('TODOS')
+  const [filterPrioridade, setFilterPrioridade] = useState<string>('TODOS')
+  const [filterFornecedor, setFilterFornecedor] = useState<string>('TODOS')
+
+  // Modal de formulário (ficha de compra)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [isViewingOnly, setIsViewingOnly] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+
+  // Modal de decisão (Aprovar / Recusar)
+  const [decisionModalOpen, setDecisionModalOpen] = useState(false)
+  const [decisionRecord, setDecisionRecord] = useState<CompraRecord | null>(null)
+  const [decisionAction, setDecisionAction] = useState<'APROVAR' | 'RECUSAR'>('APROVAR')
+  const [decisionMotivo, setDecisionMotivo] = useState('')
+
+  // Modal de recebimento (Vínculos automáticos com patrimônio e manutenção)
+  const [receiveModalOpen, setReceiveModalOpen] = useState(false)
+  const [receiveRecord, setReceiveRecord] = useState<CompraRecord | null>(null)
+  const [receiveNumeroNF, setReceiveNumeroNF] = useState('')
+  const [receiveVincularPatrimonio, setReceiveVincularPatrimonio] = useState(false)
+  const [receivePatrimonioId, setReceivePatrimonioId] = useState('')
+  const [receiveCriarNovoAtivo, setReceiveCriarNovoAtivo] = useState(false)
+  const [receiveNovoAtivoNome, setReceiveNovoAtivoNome] = useState('')
+  const [receiveNovoAtivoTipo, setReceiveNovoAtivoTipo] =
+    useState<PatrimonioTipo>('MAQUINA OPERACIONAL')
+  const [receiveManutencaoId, setReceiveManutencaoId] = useState('')
+
+  // Modal de exclusão
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+
+  // Campos do formulário da compra
+  const [codigoSequencial, setCodigoSequencial] = useState('')
+  const [solicitanteNome, setSolicitanteNome] = useState('')
+  const [unidadeDestino, setUnidadeDestino] = useState<CompraUnidadeDestino>(userUnidade)
+  const [setorDestino, setSetorDestino] = useState('PRODUÇÃO')
+
+  const [fornecedorId, setFornecedorId] = useState('')
+  const [fornecedorNomeManual, setFornecedorNomeManual] = useState('')
+  const [fornecedorCnpj, setFornecedorCnpj] = useState('')
+  const [fornecedorContato, setFornecedorContato] = useState('')
+
+  const [prioridade, setPrioridade] = useState<CompraPrioridade>('MÉDIA')
+  const [status, setStatus] = useState<CompraStatus>('SOLICITADA')
+  const [dataSolicitacao, setDataSolicitacao] = useState(
+    () => new Date().toISOString().split('T')[0],
+  )
+  const [dataPrevista, setDataPrevista] = useState('')
+  const [formaPagamento, setFormaPagamento] = useState('BOLETO 30 DIAS')
+  const [numeroNF, setNumeroNF] = useState('')
+  const [observacoes, setObservacoes] = useState('')
+
+  // Vínculos diretos com setores
+  const [patrimonioAssetId, setPatrimonioAssetId] = useState('')
+  const [maintenanceRecordId, setMaintenanceRecordId] = useState('')
+
+  // Itens repetíveis da compra
+  const [itens, setItens] = useState<CompraItem[]>([])
+
+  // Formulário de novo item repetível
+  const [itemDescricao, setItemDescricao] = useState('')
+  const [itemQtd, setItemQtd] = useState('1')
+  const [itemUnidade, setItemUnidade] = useState('UN')
+  const [itemValorUnit, setItemValorUnit] = useState('')
+
+  // Anexos
+  const [existingFiles, setExistingFiles] = useState<string[]>([])
+  const [newFiles, setNewFiles] = useState<File[]>([])
+
+  // Carrega dados iniciais
+  const loadData = async () => {
+    setIsLoading(true)
+    try {
+      const [comprasData, sups, allAssets, allMaint] = await Promise.all([
+        getCompras(),
+        getSuppliers(),
+        getPatrimonioAssets({ status: 'TODOS' }),
+        getMaintenanceRecords(),
+      ])
+      setRecords(comprasData)
+      setSuppliers(sups)
+      setAssets(allAssets)
+      setMaintenances(allMaint)
+    } catch (e) {
+      console.error('Erro ao carregar dados de compras:', e)
+      toast({
+        title: 'ERRO AO CARREGAR DADOS',
+        description: 'NÃO FOI POSSÍVEL CARREGAR AS COMPRAS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Filtragem da listagem
+  const filteredRecords = useMemo(() => {
+    return records.filter((r) => {
+      // Regra Filial: usuário da Filial só vê registros destinados à Filial
+      // exceto se for Administrador ou Matriz que vê tudo
+      if (userUnidade === 'FILIAL' && !isAdmin) {
+        if (r.unidade_destino !== 'FILIAL') {
+          return false
+        }
+      }
+
+      // Aba SOLICITAÇÕES exibe apenas compras em status SOLICITADA
+      if (activeTab === 'SOLICITACOES') {
+        if (r.status !== 'SOLICITADA') return false
+      }
+
+      if (filterStatus !== 'TODOS' && r.status !== filterStatus) return false
+      if (filterUnidade !== 'TODOS' && r.unidade_destino !== filterUnidade) return false
+      if (filterPrioridade !== 'TODOS' && r.prioridade !== filterPrioridade) return false
+      if (filterFornecedor !== 'TODOS' && r.fornecedor !== filterFornecedor) return false
+
+      if (search.trim()) {
+        const q = search.trim().toUpperCase()
+        const matchCod = (r.codigo_sequencial || '').toUpperCase().includes(q)
+        const matchSolic = (r.solicitante_nome || '').toUpperCase().includes(q)
+        const matchForn = (r.fornecedor_nome || '').toUpperCase().includes(q)
+        const matchSetor = (r.setor_destino || '').toUpperCase().includes(q)
+        const matchNF = (r.numero_nf || '').toUpperCase().includes(q)
+        const matchObs = (r.observacoes || '').toUpperCase().includes(q)
+
+        // Busca nos itens repetíveis
+        const matchItens =
+          Array.isArray(r.itens) &&
+          r.itens.some((it) => (it.descricao || '').toUpperCase().includes(q))
+
+        if (
+          !matchCod &&
+          !matchSolic &&
+          !matchForn &&
+          !matchSetor &&
+          !matchNF &&
+          !matchObs &&
+          !matchItens
+        ) {
+          return false
+        }
+      }
+
+      return true
+    })
+  }, [
+    records,
+    activeTab,
+    filterStatus,
+    filterUnidade,
+    filterPrioridade,
+    filterFornecedor,
+    search,
+    userUnidade,
+    isAdmin,
+  ])
+
+  // Contagem para badge de solicitações pendentes
+  const solicitacoesCount = useMemo(() => {
+    return records.filter((r) => {
+      if (userUnidade === 'FILIAL' && !isAdmin) {
+        return r.status === 'SOLICITADA' && r.unidade_destino === 'FILIAL'
+      }
+      return r.status === 'SOLICITADA'
+    }).length
+  }, [records, userUnidade, isAdmin])
+
+  // Cálculo do total dos itens atuais no formulário
+  const totalCalculadoItens = useMemo(() => {
+    return itens.reduce((acc, it) => acc + (Number(it.valor_total) || 0), 0)
+  }, [itens])
+
+  // Abrir modal para nova solicitação / compra
+  const handleOpenNew = () => {
+    setEditingId(null)
+    setIsViewingOnly(false)
+
+    setCodigoSequencial('')
+    setSolicitanteNome(user?.name?.toUpperCase() || '')
+    setUnidadeDestino(userUnidade)
+    setSetorDestino('PRODUÇÃO')
+
+    setFornecedorId('')
+    setFornecedorNomeManual('')
+    setFornecedorCnpj('')
+    setFornecedorContato('')
+
+    setPrioridade('MÉDIA')
+    setStatus('SOLICITADA')
+    setDataSolicitacao(new Date().toISOString().split('T')[0])
+    setDataPrevista('')
+    setFormaPagamento('BOLETO 30 DIAS')
+    setNumeroNF('')
+    setObservacoes('')
+
+    setPatrimonioAssetId('')
+    setMaintenanceRecordId('')
+
+    setItens([])
+    setItemDescricao('')
+    setItemQtd('1')
+    setItemUnidade('UN')
+    setItemValorUnit('')
+
+    setExistingFiles([])
+    setNewFiles([])
+
+    setModalOpen(true)
+  }
+
+  // Abrir para editar ou visualizar
+  const handleOpenEdit = (record: CompraRecord, viewOnly = false) => {
+    // Se o usuário for da FILIAL e a compra não for para a filial, bloqueia
+    if (userUnidade === 'FILIAL' && !isAdmin && record.unidade_destino !== 'FILIAL') {
+      toast({
+        title: 'ACESSO RESTRITO',
+        description: 'A FILIAL SÓ PODE VISUALIZAR E EDITAR COMPRAS DESTINADAS À FILIAL.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setEditingId(record.id)
+    setIsViewingOnly(viewOnly || !perm.canEdit)
+
+    setCodigoSequencial(record.codigo_sequencial || '')
+    setSolicitanteNome(record.solicitante_nome || '')
+    setUnidadeDestino(record.unidade_destino || 'MATRIZ')
+    setSetorDestino(record.setor_destino || 'PRODUÇÃO')
+
+    setFornecedorId(record.fornecedor || '')
+    setFornecedorNomeManual(record.fornecedor_nome || '')
+    setFornecedorCnpj(record.fornecedor_cnpj || '')
+    setFornecedorContato(record.fornecedor_contato || '')
+
+    setPrioridade(record.prioridade || 'MÉDIA')
+    setStatus(record.status || 'SOLICITADA')
+    setDataSolicitacao(
+      record.data_solicitacao
+        ? record.data_solicitacao.split('T')[0]
+        : new Date().toISOString().split('T')[0],
+    )
+    setDataPrevista(record.data_prevista ? record.data_prevista.split('T')[0] : '')
+    setFormaPagamento(record.forma_pagamento || '')
+    setNumeroNF(record.numero_nf || '')
+    setObservacoes(record.observacoes || '')
+
+    setPatrimonioAssetId(record.patrimonio_asset || '')
+    setMaintenanceRecordId(record.maintenance_record || '')
+
+    setItens(Array.isArray(record.itens) ? record.itens : [])
+    setItemDescricao('')
+    setItemQtd('1')
+    setItemUnidade('UN')
+    setItemValorUnit('')
+
+    setExistingFiles(record.anexos || [])
+    setNewFiles([])
+
+    setModalOpen(true)
+  }
+
+  // Adicionar item repetível
+  const handleAddItem = () => {
+    if (!itemDescricao.trim()) {
+      toast({
+        title: 'DESCRIÇÃO OBRIGATÓRIA',
+        description: 'INFORME O NOME OU DESCRIÇÃO DO ITEM A COMPRAR.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const qtd = Math.max(0.01, parseFloat(itemQtd.replace(',', '.')) || 1)
+    const valUnit = Math.max(0, parseFloat(itemValorUnit.replace(',', '.')) || 0)
+    const valTotal = Math.round(qtd * valUnit * 100) / 100
+
+    const novoItem: CompraItem = {
+      id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      descricao: itemDescricao.trim().toUpperCase(),
+      quantidade: qtd,
+      unidade_medida: itemUnidade.trim().toUpperCase() || 'UN',
+      valor_unitario: valUnit,
+      valor_total: valTotal,
+    }
+
+    setItens((prev) => [...prev, novoItem])
+    setItemDescricao('')
+    setItemQtd('1')
+    setItemUnidade('UN')
+    setItemValorUnit('')
+  }
+
+  // Remover item repetível
+  const handleRemoveItem = (id: string) => {
+    setItens((prev) => prev.filter((it) => it.id !== id))
+  }
+
+  // Seleção de fornecedor da lista existente
+  const handleSupplierSelect = (supId: string) => {
+    setFornecedorId(supId)
+    if (supId && supId !== 'MANUAL') {
+      const sup = suppliers.find((s) => s.id === supId)
+      if (sup) {
+        setFornecedorNomeManual(sup.name || sup.trade_name || '')
+        setFornecedorCnpj(sup.cnpj || '')
+        setFornecedorContato(sup.contact_person || sup.phone || sup.whatsapp || '')
+      }
+    }
+  }
+
+  // Anexos
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const added = Array.from(e.target.files)
+      setNewFiles((prev) => [...prev, ...added])
+    }
+  }
+
+  const handleRemoveNewFile = (index: number) => {
+    setNewFiles((prev) => prev.filter((_, idx) => idx !== index))
+  }
+
+  const handleRemoveExistingFile = (fileName: string) => {
+    setExistingFiles((prev) => prev.filter((f) => f !== fileName))
+  }
+
+  // Salvar registro de compra
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (itens.length === 0) {
+      toast({
+        title: 'ITENS OBRIGATÓRIOS',
+        description: 'ADICIONE AO MENOS UM ITEM NA LISTA DE COMPRA.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      // Regra de segurança: filial não pode criar compra aprovada
+      let finalStatus = status
+      if (!editingId && userUnidade === 'FILIAL' && !isAdmin) {
+        finalStatus = 'SOLICITADA'
+      }
+
+      // Nome do fornecedor
+      let nomeFornecedorFinal = fornecedorNomeManual.trim().toUpperCase()
+      if (fornecedorId && fornecedorId !== 'MANUAL') {
+        const sup = suppliers.find((s) => s.id === fornecedorId)
+        if (sup) {
+          nomeFornecedorFinal = (sup.name || sup.trade_name || '').toUpperCase()
+        }
+      }
+
+      // Nome do ativo vinculado
+      const assetObj = assets.find((a) => a.id === patrimonioAssetId)
+      const maintObj = maintenances.find((m) => m.id === maintenanceRecordId)
+
+      const payload: Partial<CompraRecord> = {
+        solicitante_nome: solicitanteNome.trim().toUpperCase() || 'COLABORADOR',
+        solicitante_usuario: user?.id,
+        unidade_destino: unidadeDestino,
+        setor_destino: setorDestino.trim().toUpperCase() || 'PRODUÇÃO',
+
+        fornecedor: fornecedorId && fornecedorId !== 'MANUAL' ? fornecedorId : undefined,
+        fornecedor_nome: nomeFornecedorFinal,
+        fornecedor_cnpj: fornecedorCnpj.trim().toUpperCase(),
+        fornecedor_contato: fornecedorContato.trim().toUpperCase(),
+
+        prioridade,
+        status: finalStatus,
+        data_solicitacao: dataSolicitacao,
+        data_prevista: dataPrevista || undefined,
+        forma_pagamento: formaPagamento.trim().toUpperCase(),
+        numero_nf: numeroNF.trim().toUpperCase(),
+        observacoes: observacoes.trim().toUpperCase(),
+
+        itens,
+        valor_total: totalCalculadoItens,
+
+        patrimonio_asset: patrimonioAssetId || undefined,
+        patrimonio_asset_nome: assetObj ? assetObj.nome.toUpperCase() : undefined,
+
+        maintenance_record: maintenanceRecordId || undefined,
+        maintenance_descricao: maintObj
+          ? `[${maintObj.asset_nome || 'MANUT'}] ${maintObj.descricao_problema}`.toUpperCase()
+          : undefined,
+      }
+
+      if (editingId) {
+        payload.anexos = existingFiles
+        await updateCompra(editingId, payload, newFiles)
+        toast({
+          title: 'COMPRA ATUALIZADA',
+          description: 'A COMPRA FOI ATUALIZADA COM SUCESSO.',
+        })
+      } else {
+        await createCompra(payload, newFiles)
+        toast({
+          title: 'SOLICITAÇÃO DE COMPRA CRIADA',
+          description:
+            finalStatus === 'SOLICITADA'
+              ? 'A SOLICITAÇÃO FOI REGISTRADA E ENCAMINHADA PARA APROVAÇÃO DA MATRIZ.'
+              : 'O REGISTRO DE COMPRA FOI SALVO COM SUCESSO.',
+        })
+      }
+
+      setModalOpen(false)
+      await loadData()
+    } catch (err) {
+      console.error('Erro ao salvar compra:', err)
+      toast({
+        title: 'ERRO AO SALVAR COMPRA',
+        description: 'OCORREU UMA FALHA AO GRAVAR OS DADOS.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Abrir modal de decisão (Aprovar / Recusar)
+  const handleOpenDecision = (record: CompraRecord, action: 'APROVAR' | 'RECUSAR') => {
+    setDecisionRecord(record)
+    setDecisionAction(action)
+    setDecisionMotivo('')
+    setDecisionModalOpen(true)
+  }
+
+  // Confirmar decisão (Apenas Matriz / Admin)
+  const handleConfirmDecision = async () => {
+    if (!decisionRecord) return
+    const aprovadorNome = user?.name?.toUpperCase() || 'MATRIZ'
+
+    try {
+      if (decisionAction === 'APROVAR') {
+        await approveCompra(decisionRecord.id, aprovadorNome, decisionMotivo)
+        toast({
+          title: 'COMPRA APROVADA',
+          description: 'A SOLICITAÇÃO FOI APROVADA PELA MATRIZ E PODE SER ADQUIRIDA/COTADA.',
+        })
+      } else {
+        await cancelCompra(
+          decisionRecord.id,
+          aprovadorNome,
+          decisionMotivo || 'RECUSADA PELA MATRIZ',
+        )
+        toast({
+          title: 'SOLICITAÇÃO RECUSADA/CANCELADA',
+          description: 'A COMPRA FOI CANCELADA COM SUCESSO.',
+        })
+      }
+
+      setDecisionModalOpen(false)
+      await loadData()
+    } catch (e) {
+      console.error('Erro na decisão:', e)
+      toast({
+        title: 'ERRO NA DECISÃO',
+        description: 'NÃO FOI POSSÍVEL PROCESSAR A DECISÃO.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Abrir modal de recebimento com sincronização automática
+  const handleOpenReceive = (record: CompraRecord) => {
+    setReceiveRecord(record)
+    setReceiveNumeroNF(record.numero_nf || '')
+    setReceivePatrimonioId(record.patrimonio_asset || '')
+    setReceiveVincularPatrimonio(Boolean(record.patrimonio_asset))
+    setReceiveCriarNovoAtivo(false)
+    setReceiveNovoAtivoNome(
+      record.itens && record.itens.length > 0 ? record.itens[0].descricao : '',
+    )
+    setReceiveNovoAtivoTipo('MAQUINA OPERACIONAL')
+    setReceiveManutencaoId(record.maintenance_record || '')
+    setReceiveModalOpen(true)
+  }
+
+  // Confirmar recebimento com integração automática aos setores de destino
+  const handleConfirmReceive = async () => {
+    if (!receiveRecord) return
+    try {
+      await receiveCompra(receiveRecord.id, {
+        recebidoPorNome: user?.name?.toUpperCase() || 'COLABORADOR',
+        numeroNF: receiveNumeroNF.trim().toUpperCase(),
+        vincularPatrimonio: receiveVincularPatrimonio,
+        patrimonioId: receivePatrimonioId,
+        criarNovoAtivo: receiveCriarNovoAtivo,
+        novoAtivoNome: receiveNovoAtivoNome.trim().toUpperCase(),
+        novoAtivoTipo: receiveNovoAtivoTipo,
+        manutencaoId: receiveManutencaoId,
+      })
+
+      toast({
+        title: 'COMPRA RECEBIDA COM SUCESSO',
+        description:
+          'MERCADORIA MARCADA COMO RECEBIDA E COMUNICAÇÃO INTEGRADA COM OS SETORES DE DESTINO!',
+      })
+
+      setReceiveModalOpen(false)
+      await loadData()
+    } catch (e) {
+      console.error('Erro ao receber compra:', e)
+      toast({
+        title: 'ERRO AO RECEBER COMPRA',
+        description: 'NÃO FOI POSSÍVEL CONCLUIR O RECEBIMENTO.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Mudança rápida de status (EM COTAÇÃO / COMPRADA)
+  const handleQuickStatus = async (record: CompraRecord, newStatus: CompraStatus) => {
+    try {
+      await updateCompra(record.id, { status: newStatus })
+      toast({
+        title: 'STATUS ATUALIZADO',
+        description: `STATUS DA COMPRA ALTERADO PARA ${newStatus}.`,
+      })
+      await loadData()
+    } catch (e) {
+      console.error('Erro ao mudar status:', e)
+      toast({
+        title: 'ERRO AO ATUALIZAR',
+        description: 'FALHA NA ALTERAÇÃO DO STATUS.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Confirmar exclusão
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmId) return
+    try {
+      await deleteCompra(deleteConfirmId)
+      toast({
+        title: 'COMPRA EXCLUÍDA',
+        description: 'O REGISTRO DE COMPRA FOI EXCLUÍDO.',
+      })
+      setDeleteConfirmId(null)
+      await loadData()
+    } catch (e) {
+      console.error('Erro ao excluir:', e)
+      toast({
+        title: 'ERRO AO EXCLUIR',
+        description: 'NÃO FOI POSSÍVEL EXCLUIR O REGISTRO.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  // Badges de status
+  const renderStatusBadge = (st: CompraStatus) => {
+    switch (st) {
+      case 'SOLICITADA':
+        return (
+          <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <Clock className="w-3 h-3 mr-1 inline" />
+            SOLICITADA
+          </Badge>
+        )
+      case 'APROVADA':
+        return (
+          <Badge className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <Check className="w-3 h-3 mr-1 inline" />
+            APROVADA
+          </Badge>
+        )
+      case 'EM COTAÇÃO':
+        return (
+          <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <Search className="w-3 h-3 mr-1 inline" />
+            EM COTAÇÃO
+          </Badge>
+        )
+      case 'COMPRADA':
+        return (
+          <Badge className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <ShoppingCart className="w-3 h-3 mr-1 inline" />
+            COMPRADA
+          </Badge>
+        )
+      case 'RECEBIDA':
+        return (
+          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <CheckCircle2 className="w-3 h-3 mr-1 inline" />
+            RECEBIDA
+          </Badge>
+        )
+      case 'CANCELADA':
+        return (
+          <Badge className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] uppercase rounded-full px-2.5 py-0.5">
+            <XCircle className="w-3 h-3 mr-1 inline" />
+            CANCELADA
+          </Badge>
+        )
+      default:
+        return <Badge variant="outline">{st}</Badge>
+    }
+  }
+
+  // Badges de prioridade
+  const renderPrioridadeBadge = (p: CompraPrioridade) => {
+    switch (p) {
+      case 'URGENTE':
+        return (
+          <Badge className="bg-red-600 text-white font-bold text-[10px] uppercase">URGENTE</Badge>
+        )
+      case 'ALTA':
+        return (
+          <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-bold text-[10px] uppercase">
+            ALTA
+          </Badge>
+        )
+      case 'MÉDIA':
+        return (
+          <Badge className="bg-amber-100 text-amber-800 border-amber-200 font-bold text-[10px] uppercase">
+            MÉDIA
+          </Badge>
+        )
+      case 'BAIXA':
+        return (
+          <Badge className="bg-slate-100 text-slate-700 border-slate-200 font-bold text-[10px] uppercase">
+            BAIXA
+          </Badge>
+        )
+      default:
+        return null
+    }
+  }
+
+  return (
+    <div className="space-y-6 pb-12 uppercase">
+      {/* CABEÇALHO */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="h-10 w-10 rounded-2xl bg-[#2070A0]/10 border border-[#2070A0]/20 flex items-center justify-center text-[#2070A0]">
+              <ShoppingCart className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold uppercase tracking-tight text-slate-800">COMPRAS</h1>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                SOLICITAÇÕES, COTAÇÕES E CONTROLE DE COMPRAS (MATRIZ & FILIAL)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={loadData}
+            disabled={isLoading}
+            className="h-11 rounded-2xl border-slate-200 text-slate-700 font-bold uppercase text-xs gap-2"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            ATUALIZAR
+          </Button>
+
+          {perm.canAdd && (
+            <Button
+              onClick={handleOpenNew}
+              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs tracking-wider gap-2 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              NOVA COMPRA / SOLICITAÇÃO
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* AVISO DA UNIDADE FILIAL */}
+      {userUnidade === 'FILIAL' && !isAdmin && (
+        <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-800 flex items-center justify-between gap-2 uppercase">
+          <div className="flex items-center gap-2">
+            <Building className="h-4 w-4 text-sky-600 shrink-0" />
+            <span>
+              UNIDADE FILIAL: VOCÊ ESTÁ VISUALIZANDO APENAS COMPRAS DESTINADAS À FILIAL.
+              SOLICITAÇÕES CRIADAS SÃO ENVIADAS PARA APROVAÇÃO CENTRALIZADA DA MATRIZ.
+            </span>
+          </div>
+          <Badge className="bg-sky-600 text-white font-bold text-[10px]">FILIAL</Badge>
+        </div>
+      )}
+
+      {/* ABAS E FILTROS */}
+      <Card className="rounded-3xl border-slate-200 shadow-xs overflow-hidden uppercase">
+        <div className="p-4 sm:p-5 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <Tabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as 'SOLICITACOES' | 'TODAS')}
+          >
+            <TabsList className="bg-slate-200/70 p-1 rounded-2xl h-11">
+              <TabsTrigger
+                value="SOLICITACOES"
+                className="rounded-xl px-4 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white gap-2"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                SOLICITAÇÕES
+                {solicitacoesCount > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
+                    {solicitacoesCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger
+                value="TODAS"
+                className="rounded-xl px-4 text-xs font-bold uppercase tracking-wider data-[state=active]:bg-[#2070A0] data-[state=active]:text-white"
+              >
+                TODAS AS COMPRAS ({records.length})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {/* Busca */}
+          <div className="relative w-full md:w-72">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="BUSCAR CÓDIGO, FORNECEDOR, NF..."
+              className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium bg-white"
+            />
+          </div>
+        </div>
+
+        {/* Filtros em grade */}
+        <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white">
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold text-slate-500 uppercase">STATUS</Label>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
+                <SelectValue placeholder="TODOS" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl">
+                <SelectItem value="TODOS">TODOS OS STATUS</SelectItem>
+                <SelectItem value="SOLICITADA">SOLICITADA</SelectItem>
+                <SelectItem value="APROVADA">APROVADA</SelectItem>
+                <SelectItem value="EM COTAÇÃO">EM COTAÇÃO</SelectItem>
+                <SelectItem value="COMPRADA">COMPRADA</SelectItem>
+                <SelectItem value="RECEBIDA">RECEBIDA</SelectItem>
+                <SelectItem value="CANCELADA">CANCELADA</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold text-slate-500 uppercase">
+              UNIDADE DESTINO
+            </Label>
+            <Select value={filterUnidade} onValueChange={setFilterUnidade}>
+              <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
+                <SelectValue placeholder="TODAS" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl">
+                <SelectItem value="TODOS">TODAS AS UNIDADES</SelectItem>
+                <SelectItem value="MATRIZ">MATRIZ</SelectItem>
+                <SelectItem value="FILIAL">FILIAL</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold text-slate-500 uppercase">PRIORIDADE</Label>
+            <Select value={filterPrioridade} onValueChange={setFilterPrioridade}>
+              <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
+                <SelectValue placeholder="TODAS" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl">
+                <SelectItem value="TODOS">TODAS AS PRIORIDADES</SelectItem>
+                <SelectItem value="URGENTE">URGENTE</SelectItem>
+                <SelectItem value="ALTA">ALTA</SelectItem>
+                <SelectItem value="MÉDIA">MÉDIA</SelectItem>
+                <SelectItem value="BAIXA">BAIXA</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold text-slate-500 uppercase">FORNECEDOR</Label>
+            <Select value={filterFornecedor} onValueChange={setFilterFornecedor}>
+              <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
+                <SelectValue placeholder="TODOS" />
+              </SelectTrigger>
+              <SelectContent className="rounded-2xl max-h-60">
+                <SelectItem value="TODOS">TODOS OS FORNECEDORES</SelectItem>
+                {suppliers.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {(s.name || s.trade_name || '').toUpperCase()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </Card>
+
+      {/* LISTAGEM DE COMPRAS */}
+      {isLoading ? (
+        <div className="p-12 text-center text-xs font-bold uppercase text-slate-400 bg-white rounded-3xl border border-slate-200">
+          CARREGANDO REGISTROS DE COMPRAS...
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 space-y-3">
+          <ShoppingCart className="h-10 w-10 text-slate-300 mx-auto" />
+          <p className="text-xs font-bold uppercase text-slate-500">
+            NENHUMA COMPRA OU SOLICITAÇÃO ENCONTRADA COM OS FILTROS SELECIONADOS.
+          </p>
+          {perm.canAdd && (
+            <Button
+              onClick={handleOpenNew}
+              className="h-10 px-4 rounded-2xl bg-[#2070A0] text-white text-xs font-bold uppercase"
+            >
+              CRIAR PRIMEIRA COMPRA
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3.5">
+          {filteredRecords.map((r) => {
+            const isSolicitada = r.status === 'SOLICITADA'
+            const isAprovada = r.status === 'APROVADA'
+            const isCotacao = r.status === 'EM COTAÇÃO'
+            const isComprada = r.status === 'COMPRADA'
+            const isRecebida = r.status === 'RECEBIDA'
+
+            return (
+              <Card
+                key={r.id}
+                className="p-5 rounded-3xl border-slate-200 bg-white shadow-xs hover:border-[#2070A0]/40 transition-all space-y-4"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  {/* Bloco 1: Identificador, unidade e status */}
+                  <div className="space-y-1.5 min-w-[280px]">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-sm text-[#2070A0]">
+                        {r.codigo_sequencial || `CMP-${r.id.slice(0, 5)}`}
+                      </span>
+                      {renderStatusBadge(r.status)}
+                      {renderPrioridadeBadge(r.prioridade)}
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-bold ${
+                          r.unidade_destino === 'MATRIZ'
+                            ? 'border-blue-300 text-blue-700 bg-blue-50/50'
+                            : 'border-emerald-300 text-emerald-700 bg-emerald-50/50'
+                        }`}
+                      >
+                        <Building className="h-3 w-3 mr-1 inline" />
+                        DESTINO: {r.unidade_destino}
+                      </Badge>
+                      {r.setor_destino && (
+                        <Badge variant="outline" className="text-[10px] font-bold text-slate-600">
+                          SETOR: {r.setor_destino}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="text-xs font-semibold text-slate-800 flex items-center gap-2">
+                      <Store className="h-3.5 w-3.5 text-slate-400" />
+                      <span>FORNECEDOR: {r.fornecedor_nome || 'NÃO DEFINIDO / COTAÇÃO'}</span>
+                      {r.numero_nf && (
+                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                          NF: {r.numero_nf}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bloco 2: Itens resumidos e total */}
+                  <div className="flex-1 text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-100 space-y-1">
+                    <div className="font-bold text-[11px] text-slate-700 flex justify-between items-center">
+                      <span>ITENS DA COMPRA ({r.itens?.length || 0}):</span>
+                      <span className="text-emerald-700 font-extrabold text-xs">
+                        TOTAL:{' '}
+                        {new Intl.NumberFormat('pt-BR', {
+                          style: 'currency',
+                          currency: 'BRL',
+                        }).format(r.valor_total || 0)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 line-clamp-2">
+                      {Array.isArray(r.itens) && r.itens.length > 0
+                        ? r.itens
+                            .map(
+                              (it) =>
+                                `${it.quantidade} ${it.unidade_medida || 'UN'} ${it.descricao}`,
+                            )
+                            .join(' • ')
+                        : 'NENHUM ITEM DETALHADO'}
+                    </div>
+
+                    {/* Vínculos com Patrimônio e Manutenção */}
+                    {(r.patrimonio_asset_nome || r.maintenance_descricao) && (
+                      <div className="pt-1 flex items-center gap-2 flex-wrap text-[10px] font-bold text-[#2070A0]">
+                        {r.patrimonio_asset_nome && (
+                          <span className="flex items-center gap-1 bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                            <Landmark className="h-3 w-3" />
+                            PATRIMÔNIO: {r.patrimonio_asset_nome}
+                          </span>
+                        )}
+                        {r.maintenance_descricao && (
+                          <span className="flex items-center gap-1 bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                            <Wrench className="h-3 w-3" />
+                            MANUTENÇÃO VINCULADA
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bloco 3: Datas e Solicitante */}
+                  <div className="text-[11px] text-slate-500 space-y-1 min-w-[200px]">
+                    <div>
+                      <strong className="text-slate-700">SOLICITANTE:</strong> {r.solicitante_nome}
+                    </div>
+                    <div>
+                      <strong className="text-slate-700">DATA:</strong>{' '}
+                      {r.data_solicitacao
+                        ? new Date(r.data_solicitacao).toLocaleDateString('pt-BR')
+                        : '—'}
+                      {r.data_prevista && (
+                        <span className="ml-2 text-slate-400">
+                          PREV: {new Date(r.data_prevista).toLocaleDateString('pt-BR')}
+                        </span>
+                      )}
+                    </div>
+                    {r.aprovado_por_nome && (
+                      <div className="text-blue-700 font-semibold text-[10px]">
+                        APROVADOR: {r.aprovado_por_nome}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bloco 4: Ações e Botões de Fluxo */}
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {/* Botões de Decisão (Apenas Matriz / Admin para itens em SOLICITADA) */}
+                    {isSolicitada && canApprove && (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => handleOpenDecision(r, 'APROVAR')}
+                          className="h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] gap-1 shadow-xs"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          APROVAR
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleOpenDecision(r, 'RECUSAR')}
+                          className="h-9 px-3 rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-[11px] gap-1"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          RECUSAR
+                        </Button>
+                      </>
+                    )}
+
+                    {/* Transições de fluxo: COTAÇÃO / COMPRADA */}
+                    {isAprovada && perm.canEdit && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleQuickStatus(r, 'EM COTAÇÃO')}
+                        className="h-9 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] gap-1 shadow-xs"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                        INICIAR COTAÇÃO
+                      </Button>
+                    )}
+
+                    {(isAprovada || isCotacao) && perm.canEdit && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleQuickStatus(r, 'COMPRADA')}
+                        className="h-9 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-[11px] gap-1 shadow-xs"
+                      >
+                        <ShoppingCart className="h-3.5 w-3.5" />
+                        MARCAR COMPRADA
+                      </Button>
+                    )}
+
+                    {/* Recebimento (disponível para compras compradas ou aprovadas) */}
+                    {(isComprada || isAprovada) && perm.canEdit && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleOpenReceive(r)}
+                        className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] gap-1 shadow-xs"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        RECEBER
+                      </Button>
+                    )}
+
+                    {/* Botão de Ver Ficha */}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleOpenEdit(r, true)}
+                      className="h-9 w-9 p-0 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50"
+                      title="VISUALIZAR FICHA COMPLETA"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+
+                    {/* Editar */}
+                    {perm.canEdit && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenEdit(r, false)}
+                        className="h-9 w-9 p-0 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50"
+                        title="EDITAR COMPRA"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    )}
+
+                    {/* Excluir (apenas Admin ou se tiver permissão de excluir) */}
+                    {perm.canDelete && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDeleteConfirmId(r.id)}
+                        className="h-9 w-9 p-0 rounded-xl border-red-200 text-red-600 hover:bg-red-50"
+                        title="EXCLUIR COMPRA"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* MODAL FICHA DE COMPRA (CRIAR / EDITAR) */}
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl p-6 uppercase">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5 text-[#2070A0]" />
+              {isViewingOnly
+                ? 'FICHA COMPLETA DA COMPRA'
+                : editingId
+                  ? 'EDITAR REGISTRO DE COMPRA'
+                  : 'NOVA SOLICITAÇÃO DE COMPRA'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSave} className="space-y-6 pt-2">
+            {/* Bloco 1: Unidade de destino, setor e prioridade */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">UNIDADE DE DESTINO *</Label>
+                <Select
+                  value={unidadeDestino}
+                  disabled={isViewingOnly || (userUnidade === 'FILIAL' && !isAdmin)}
+                  onValueChange={(val) => setUnidadeDestino(val as CompraUnidadeDestino)}
+                >
+                  <SelectTrigger className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl">
+                    <SelectItem value="MATRIZ">MATRIZ (CENTRAL)</SelectItem>
+                    <SelectItem value="FILIAL">FILIAL</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">SETOR DE DESTINO</Label>
+                <Input
+                  value={setorDestino}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setSetorDestino(e.target.value)}
+                  placeholder="EX: PRODUÇÃO, MANUTENÇÃO, ADM..."
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">PRIORIDADE *</Label>
+                <Select
+                  value={prioridade}
+                  disabled={isViewingOnly}
+                  onValueChange={(val) => setPrioridade(val as CompraPrioridade)}
+                >
+                  <SelectTrigger className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl">
+                    <SelectItem value="BAIXA">BAIXA</SelectItem>
+                    <SelectItem value="MÉDIA">MÉDIA</SelectItem>
+                    <SelectItem value="ALTA">ALTA</SelectItem>
+                    <SelectItem value="URGENTE">URGENTE</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Bloco 2: Fornecedor e Dados Financeiros */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs font-bold text-slate-600">
+                  FORNECEDOR CADASTRADO (OPCIONAL OU COTAÇÃO)
+                </Label>
+                <Select
+                  value={fornecedorId}
+                  disabled={isViewingOnly}
+                  onValueChange={handleSupplierSelect}
+                >
+                  <SelectTrigger className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase">
+                    <SelectValue placeholder="SELECIONE UM FORNECEDOR OU DIGITE ABAIXO" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl max-h-60">
+                    <SelectItem value="MANUAL">FORNECEDOR NÃO CADASTRADO / DIGITAR</SelectItem>
+                    {suppliers.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {(s.name || s.trade_name || '').toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">NOME DO FORNECEDOR</Label>
+                <Input
+                  value={fornecedorNomeManual}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setFornecedorNomeManual(e.target.value)}
+                  placeholder="DIGITE O NOME..."
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">CNPJ DO FORNECEDOR</Label>
+                <Input
+                  value={fornecedorCnpj}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setFornecedorCnpj(e.target.value)}
+                  placeholder="00.000.000/0000-00"
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">CONTATO / TELEFONE</Label>
+                <Input
+                  value={fornecedorContato}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setFornecedorContato(e.target.value)}
+                  placeholder="EX: VENDEDOR JOÃO (11) 99999-9999"
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">FORMA DE PAGAMENTO</Label>
+                <Input
+                  value={formaPagamento}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setFormaPagamento(e.target.value)}
+                  placeholder="EX: BOLETO 30 DIAS / PIX / CARTÃO"
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+            </div>
+
+            {/* Bloco 3: ITENS REPETÍVEIS DA COMPRA */}
+            <div className="space-y-3 bg-slate-50 p-4 rounded-3xl border border-slate-200">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Package className="h-4 w-4 text-[#2070A0]" />
+                  ITENS DA COMPRA * (REPETÍVEIS)
+                </Label>
+                <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+                  TOTAL CALCULADO:{' '}
+                  {new Intl.NumberFormat('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                  }).format(totalCalculadoItens)}
+                </span>
+              </div>
+
+              {/* Inserção de novo item */}
+              {!isViewingOnly && (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-2xl border border-slate-200">
+                  <div className="sm:col-span-6 space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">
+                      DESCRIÇÃO DO PRODUTO / MATERIAL *
+                    </Label>
+                    <Input
+                      value={itemDescricao}
+                      onChange={(e) => setItemDescricao(e.target.value)}
+                      placeholder="EX: CHAPA DE AÇO 1020, ÓLEO HIDRÁULICO..."
+                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">QTD</Label>
+                    <Input
+                      type="number"
+                      step="any"
+                      value={itemQtd}
+                      onChange={(e) => setItemQtd(e.target.value)}
+                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-1 space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">UNID</Label>
+                    <Input
+                      value={itemUnidade}
+                      onChange={(e) => setItemUnidade(e.target.value)}
+                      placeholder="UN"
+                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase text-center"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">VALOR UNIT (R$)</Label>
+                    <Input
+                      value={itemValorUnit}
+                      onChange={(e) => setItemValorUnit(e.target.value)}
+                      placeholder="0,00"
+                      className="h-10 rounded-xl border-slate-300 font-bold text-xs uppercase"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-1 flex items-end">
+                    <Button
+                      type="button"
+                      onClick={handleAddItem}
+                      className="h-10 w-full rounded-xl bg-[#2070A0] hover:bg-[#1a5b82] text-white p-0"
+                      title="ADICIONAR ITEM"
+                    >
+                      <Plus className="h-5 w-5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Tabela de itens adicionados */}
+              {itens.length === 0 ? (
+                <div className="p-4 text-center text-xs font-semibold text-slate-400 bg-white rounded-2xl border border-dashed border-slate-200">
+                  NENHUM ITEM ADICIONADO. ADICIONE PRODUTOS/SERVIÇOS ACIMA.
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {itens.map((it, idx) => (
+                    <div
+                      key={it.id || idx}
+                      className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200 text-xs font-semibold"
+                    >
+                      <div className="flex-1 pr-3">
+                        <span className="font-bold text-slate-800">{it.descricao}</span>
+                        <div className="text-[11px] text-slate-500">
+                          {it.quantidade} {it.unidade_medida || 'UN'} ×{' '}
+                          {new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          }).format(it.valor_unitario)}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-emerald-700">
+                          {new Intl.NumberFormat('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          }).format(it.valor_total)}
+                        </span>
+                        {!isViewingOnly && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleRemoveItem(it.id)}
+                            className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Bloco 4: Comunicação e Vínculos com Setores (Patrimônio e Manutenção) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-sky-50/50 p-4 rounded-3xl border border-sky-100">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                  <Landmark className="h-4 w-4 text-[#2070A0]" />
+                  VÍNCULO COM PATRIMÔNIO (ATIVO EXISTENTE)
+                </Label>
+                <Select
+                  value={patrimonioAssetId}
+                  disabled={isViewingOnly}
+                  onValueChange={setPatrimonioAssetId}
+                >
+                  <SelectTrigger className="h-11 rounded-2xl border-sky-200 bg-white font-bold text-xs uppercase">
+                    <SelectValue placeholder="SELECIONE UM BEM DO PATRIMÔNIO SE HOUVER" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl max-h-56">
+                    <SelectItem value="NENHUM">SEM VÍNCULO DIRETO COM ATIVO</SelectItem>
+                    {assets.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.nome} ({a.tipo} - {a.localizacao})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-sky-700 font-semibold">
+                  AO RECEBER, ATUALIZA A DATA DE AQUISIÇÃO E NF DO ATIVO AUTOMATICAMENTE.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                  <Wrench className="h-4 w-4 text-amber-600" />
+                  VÍNCULO COM CONTROLE DE MANUTENÇÃO
+                </Label>
+                <Select
+                  value={maintenanceRecordId}
+                  disabled={isViewingOnly}
+                  onValueChange={setMaintenanceRecordId}
+                >
+                  <SelectTrigger className="h-11 rounded-2xl border-sky-200 bg-white font-bold text-xs uppercase">
+                    <SelectValue placeholder="SELECIONE UMA ORDEM DE MANUTENÇÃO SE APLICÁVEL" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl max-h-56">
+                    <SelectItem value="NENHUM">SEM VÍNCULO COM MANUTENÇÃO</SelectItem>
+                    {maintenances.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        [{m.asset_nome || 'MANUT'}] {m.descricao_problema} ({m.status})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[10px] text-sky-700 font-semibold">
+                  AO RECEBER, ACRESCENTA AS PEÇAS E CUSTOS DIRETAMENTE NA FICHA DA MANUTENÇÃO.
+                </p>
+              </div>
+            </div>
+
+            {/* Bloco 5: Datas, Nota Fiscal e Observações */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">DATA DA SOLICITAÇÃO</Label>
+                <Input
+                  type="date"
+                  value={dataSolicitacao}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setDataSolicitacao(e.target.value)}
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">PREVISÃO DE ENTREGA</Label>
+                <Input
+                  type="date"
+                  value={dataPrevista}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setDataPrevista(e.target.value)}
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-600">
+                  NÚMERO DA NOTA FISCAL (NF)
+                </Label>
+                <Input
+                  value={numeroNF}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setNumeroNF(e.target.value)}
+                  placeholder="EX: NF 123456"
+                  className="h-11 rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label className="text-xs font-bold text-slate-600">
+                  OBSERVAÇÕES E INSTRUÇÕES DE ENTREGA
+                </Label>
+                <Textarea
+                  value={observacoes}
+                  disabled={isViewingOnly}
+                  onChange={(e) => setObservacoes(e.target.value)}
+                  placeholder="DETALHES DA COMPRA, MOTIVO, COTAÇÃO OU OBSERVAÇÕES..."
+                  rows={2}
+                  className="rounded-2xl border-slate-300 bg-white font-bold text-xs uppercase"
+                />
+              </div>
+            </div>
+
+            {/* Bloco 6: Anexos (Orçamentos, Cotações, NF, Recibos) */}
+            <div className="space-y-2 bg-slate-50 p-4 rounded-3xl border border-slate-200">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <Paperclip className="h-4 w-4 text-[#2070A0]" />
+                  ANEXOS (ORÇAMENTO, COTAÇÕES, NOTAS FISCAIS, COMPROVANTES)
+                </Label>
+                {!isViewingOnly && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-9 px-3 rounded-xl border-slate-300 text-xs font-bold uppercase gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    ADICIONAR ARQUIVOS
+                  </Button>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+
+              {/* Lista de anexos existentes */}
+              {existingFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {existingFiles.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-[#2070A0]"
+                    >
+                      <Paperclip className="h-3 w-3" />
+                      <a
+                        href={editingId ? getCompraFileUrl({ id: editingId } as any, file) : '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:underline max-w-[180px] truncate"
+                      >
+                        {file}
+                      </a>
+                      {!isViewingOnly && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExistingFile(file)}
+                          className="text-red-500 hover:text-red-700 ml-1"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Lista de novos arquivos selecionados */}
+              {newFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {newFiles.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200 text-xs font-bold text-blue-800"
+                    >
+                      <Paperclip className="h-3 w-3" />
+                      <span className="max-w-[180px] truncate">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewFile(idx)}
+                        className="text-red-500 hover:text-red-700 ml-1"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setModalOpen(false)}
+                className="h-11 px-5 rounded-2xl border-slate-300 font-bold text-xs uppercase"
+              >
+                {isViewingOnly ? 'FECHAR' : 'CANCELAR'}
+              </Button>
+
+              {!isViewingOnly && (
+                <Button
+                  type="submit"
+                  disabled={isSaving}
+                  className="h-11 px-6 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold text-xs uppercase gap-2 shadow-sm"
+                >
+                  <Check className="h-4 w-4" />
+                  {isSaving
+                    ? 'GRAVANDO...'
+                    : editingId
+                      ? 'SALVAR ALTERAÇÕES'
+                      : 'CONCLUIR SOLICITAÇÃO'}
+                </Button>
+              )}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DECISÃO (APROVAR / RECUSAR) */}
+      <Dialog open={decisionModalOpen} onOpenChange={setDecisionModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6 uppercase">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
+              {decisionAction === 'APROVAR' ? (
+                <Check className="h-5 w-5 text-blue-600" />
+              ) : (
+                <XCircle className="h-5 w-5 text-rose-600" />
+              )}
+              {decisionAction === 'APROVAR'
+                ? 'APROVAR SOLICITAÇÃO DE COMPRA'
+                : 'RECUSAR / CANCELAR SOLICITAÇÃO'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <p className="text-xs font-semibold text-slate-600">
+              {decisionAction === 'APROVAR'
+                ? `CONFIRMA A APROVAÇÃO DA COMPRA ${decisionRecord?.codigo_sequencial || ''} DESTINADA À ${decisionRecord?.unidade_destino}?`
+                : `INFORME O MOTIVO DA RECUSA OU CANCELAMENTO DA COMPRA:`}
+            </p>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600">
+                {decisionAction === 'APROVAR'
+                  ? 'OBSERVAÇÃO DA APROVAÇÃO (OPCIONAL)'
+                  : 'MOTIVO DA RECUSA *'}
+              </Label>
+              <Textarea
+                value={decisionMotivo}
+                onChange={(e) => setDecisionMotivo(e.target.value)}
+                placeholder="REGISTRE DETALHES OU INSTRUÇÕES PARA A EQUIPE..."
+                rows={3}
+                className="rounded-2xl border-slate-300 font-bold text-xs uppercase"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setDecisionModalOpen(false)}
+              className="h-11 rounded-2xl border-slate-300 font-bold text-xs uppercase"
+            >
+              VOLTAR
+            </Button>
+            <Button
+              onClick={handleConfirmDecision}
+              className={`h-11 px-5 rounded-2xl font-bold text-xs uppercase text-white shadow-sm ${
+                decisionAction === 'APROVAR'
+                  ? 'bg-blue-600 hover:bg-blue-700'
+                  : 'bg-rose-600 hover:bg-rose-700'
+              }`}
+            >
+              {decisionAction === 'APROVAR' ? 'CONFIRMAR APROVAÇÃO' : 'CONFIRMAR RECUSA'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL RECEBIMENTO COM SINCRONIZAÇÃO AUTOMÁTICA */}
+      <Dialog open={receiveModalOpen} onOpenChange={setReceiveModalOpen}>
+        <DialogContent className="max-w-lg rounded-3xl p-6 uppercase">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              CONFIRMAR RECEBIMENTO DA COMPRA
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <p className="text-xs font-semibold text-slate-600">
+              MERCADORIA DA COMPRA{' '}
+              <strong className="text-slate-800">{receiveRecord?.codigo_sequencial}</strong>{' '}
+              DESTINADA À{' '}
+              <strong className="text-slate-800">{receiveRecord?.unidade_destino}</strong>.
+            </p>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-600">NÚMERO DA NOTA FISCAL (NF)</Label>
+              <Input
+                value={receiveNumeroNF}
+                onChange={(e) => setReceiveNumeroNF(e.target.value)}
+                placeholder="EX: NF 987654"
+                className="h-11 rounded-2xl border-slate-300 font-bold text-xs uppercase"
+              />
+            </div>
+
+            {/* Integração com Patrimônio */}
+            <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
+                  <Landmark className="h-4 w-4 text-[#2070A0]" />
+                  INTEGRAÇÃO COM PATRIMÔNIO
+                </Label>
+              </div>
+
+              {/* Escolha: vincular existente OU criar novo ativo */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="chkCriarNovo"
+                    checked={receiveCriarNovoAtivo}
+                    onChange={(e) => {
+                      setReceiveCriarNovoAtivo(e.target.checked)
+                      if (e.target.checked) setReceiveVincularPatrimonio(false)
+                    }}
+                    className="h-4 w-4 rounded border-slate-300 text-[#2070A0]"
+                  />
+                  <label
+                    htmlFor="chkCriarNovo"
+                    className="text-xs font-bold text-sky-950 cursor-pointer"
+                  >
+                    CADASTRAR ITEM COMO NOVO BEM NO PATRIMÔNIO AO RECEBER
+                  </label>
+                </div>
+
+                {receiveCriarNovoAtivo && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 bg-white p-3 rounded-xl border border-sky-200">
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-[10px] font-bold text-slate-500">NOME DO BEM</Label>
+                      <Input
+                        value={receiveNovoAtivoNome}
+                        onChange={(e) => setReceiveNovoAtivoNome(e.target.value)}
+                        className="h-9 rounded-xl border-slate-300 font-bold text-xs uppercase"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-[10px] font-bold text-slate-500">TIPO DO BEM</Label>
+                      <Select
+                        value={receiveNovoAtivoTipo}
+                        onValueChange={(val) => setReceiveNovoAtivoTipo(val as PatrimonioTipo)}
+                      >
+                        <SelectTrigger className="h-9 rounded-xl border-slate-300 font-bold text-xs uppercase">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                          <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
+                          <SelectItem value="CARRO">CARRO (VEÍCULO)</SelectItem>
+                          <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+
+                {!receiveCriarNovoAtivo && (
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold text-slate-500">
+                      OU ATUALIZAR ATIVO JÁ EXISTENTE:
+                    </Label>
+                    <Select value={receivePatrimonioId} onValueChange={setReceivePatrimonioId}>
+                      <SelectTrigger className="h-9 rounded-xl border-slate-300 bg-white font-bold text-xs uppercase">
+                        <SelectValue placeholder="NENHUM ATIVO VINCULADO" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl max-h-48">
+                        <SelectItem value="NENHUM">SEM VÍNCULO</SelectItem>
+                        {assets.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.nome} ({a.localizacao})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Integração com Manutenção */}
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+              <Label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <Wrench className="h-4 w-4 text-amber-600" />
+                INTEGRAÇÃO COM CONTROLE DE MANUTENÇÃO
+              </Label>
+              <Select value={receiveManutencaoId} onValueChange={setReceiveManutencaoId}>
+                <SelectTrigger className="h-9 rounded-xl border-amber-300 bg-white font-bold text-xs uppercase">
+                  <SelectValue placeholder="SELECIONE UMA MANUTENÇÃO (OPCIONAL)" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl max-h-48">
+                  <SelectItem value="NENHUM">SEM VÍNCULO</SelectItem>
+                  {maintenances.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      [{m.asset_nome || 'MANUT'}] {m.descricao_problema}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-amber-800 font-semibold">
+                AS PEÇAS DESTA COMPRA SERÃO AUTOMATICAMENTE ANEXADAS AOS CUSTOS DA MANUTENÇÃO!
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setReceiveModalOpen(false)}
+              className="h-11 rounded-2xl border-slate-300 font-bold text-xs uppercase"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              onClick={handleConfirmReceive}
+              className="h-11 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase gap-1.5 shadow-sm"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              CONCLUIR RECEBIMENTO
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* CONFIRMAÇÃO DE EXCLUSÃO */}
+      <AlertDialog
+        open={Boolean(deleteConfirmId)}
+        onOpenChange={(open) => !open && setDeleteConfirmId(null)}
+      >
+        <AlertDialogContent className="rounded-3xl uppercase">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-slate-800">
+              CONFIRMAR EXCLUSÃO DA COMPRA
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs font-semibold text-slate-600">
+              TEM CERTEZA QUE DESEJA EXCLUIR ESTE REGISTRO DE COMPRA? ESTA AÇÃO NÃO PODERÁ SER
+              DESFEITA.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-2xl text-xs font-bold uppercase">
+              CANCELAR
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="rounded-2xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase"
+            >
+              EXCLUIR REGISTRO
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

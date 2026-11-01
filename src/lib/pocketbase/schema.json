@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-01T12:05:27.466Z",
+  "generatedAt": "2026-11-01T12:09:02.927Z",
   "collections": [
     {
       "name": "users",
@@ -7372,6 +7372,210 @@
         "CREATE INDEX idx_maint_solic_unidade ON maintenance_records (solicitante_unidade)",
         "CREATE INDEX idx_maint_created ON maintenance_records (created DESC)"
       ]
+    },
+    {
+      "name": "compras",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "codigo_sequencial",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "solicitante_nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "solicitante_usuario",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "unidade_destino",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
+        },
+        {
+          "name": "setor_destino",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fornecedor",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "suppliers"
+        },
+        {
+          "name": "fornecedor_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fornecedor_cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "fornecedor_contato",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prioridade",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["BAIXA", "MÉDIA", "ALTA", "URGENTE"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "SOLICITADA",
+            "APROVADA",
+            "EM COTAÇÃO",
+            "COMPRADA",
+            "RECEBIDA",
+            "CANCELADA"
+          ]
+        },
+        {
+          "name": "data_solicitacao",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "data_prevista",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_aprovacao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_recebimento",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "aprovado_por_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_decisao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "valor_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "forma_pagamento",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "itens",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "patrimonio_asset",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "patrimonio_assets"
+        },
+        {
+          "name": "patrimonio_asset_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maintenance_record",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "maintenance_records"
+        },
+        {
+          "name": "maintenance_descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero_nf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_compras_created ON compras (created DESC)"]
     }
   ]
 }
