@@ -141,7 +141,11 @@ import {
   calculateInstallmentDayOffsets,
   calculateDividedCashAmounts,
 } from '@/services/paymentMethods'
-import { getProductionTypes, type ProductionTypeModel } from '@/services/productionTypes'
+import {
+  getProductionTypes,
+  DEFAULT_PRODUCTION_TYPES,
+  type ProductionTypeModel,
+} from '@/services/productionTypes'
 import {
   getCommercialStatuses,
   type CommercialStatusModel,
@@ -431,25 +435,24 @@ export default function PropostaForm() {
   const [focusedUnitPriceIndex, setFocusedUnitPriceIndex] = useState<number | null>(null)
   const [rawUnitPriceInputs, setRawUnitPriceInputs] = useState<Record<number, string>>({})
 
-  // Tipos de serviço disponíveis consolidados (padrão solicitado + os cadastrados pelo usuário)
-  // Em ordem alfabética (Item 3)
+  // Tipos de serviço disponíveis consolidados: os cadastrados no banco (productionTypesList),
+  // com fallback para DEFAULT_PRODUCTION_TYPES apenas se o cadastro estiver vazio.
+  // Deduplicação canônica em caixa alta sem misturar lista fixa duplicada.
   const availableServiceTypeNames = useMemo(() => {
-    const defaults = [
-      'Calandra',
-      'Calhas e Rufos',
-      'Corte a Laser',
-      'Dobra de Chapa',
-      'Dobra de Tubo',
-      'Guilhotina',
-      'Hidrojato',
-      'Plasma',
-      'Solda Laser',
-      'Solda MAG',
-      'Solda TIG',
-    ]
-    const custom = productionTypesList.map((pt) => pt.name).filter(Boolean)
-    const combined = Array.from(new Set([...defaults, ...custom]))
-    return combined.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
+    const custom = productionTypesList
+      .map((pt) => (pt.name || '').trim().toUpperCase())
+      .filter(Boolean)
+    const baseList = custom.length > 0 ? custom : DEFAULT_PRODUCTION_TYPES
+    const canonMap = new Map<string, string>()
+    for (const name of baseList) {
+      const upper = (name || '').trim().toUpperCase()
+      if (upper && !canonMap.has(upper)) {
+        canonMap.set(upper, upper)
+      }
+    }
+    return Array.from(canonMap.values()).sort((a, b) =>
+      a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }),
+    )
   }, [productionTypesList])
 
   // Estado da busca dentro do card/popover de seleção de Tipos de Serviço (por índice do item)

@@ -36,17 +36,19 @@ import type { ItemModel } from '@/services/items'
 import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
 
 export const PRODUCTION_TYPES = [
-  'Corte a Laser Chapa',
-  'Corte a Plasma HD',
-  'Hidrojato',
-  'Guilhotina Industrial',
-  'Dobra CNC Especializada',
-  'Dobra de Tubos',
-  'Calandragem de Chapas',
-  'Calhas e Rufos Sob Medida',
-  'Solda Laser / TIG / MAG',
-  'Usinagem Pesada CNC',
-  'Montagem e Estruturas Metálicas',
+  'CORTE A LASER',
+  'PLASMA HD',
+  'HIDROJATO',
+  'GUILHOTINA',
+  'DOBRA CNC',
+  'DOBRA DE TUBO',
+  'CALANDRA',
+  'CALHAS E RUFOS',
+  'SOLDA LASER',
+  'SOLDA TIG',
+  'SOLDA MAG',
+  'USINAGEM',
+  'MONTAGEM',
 ]
 
 interface PropostaServicoModalProps {

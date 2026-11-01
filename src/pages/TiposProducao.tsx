@@ -78,7 +78,21 @@ export default function TiposProducao() {
     try {
       setLoading(true)
       const data = await getProductionTypes(query)
-      setItems(data)
+      // Deduplicação defensiva na listagem por id e por nome canônico em caixa alta
+      const seenIds = new Set<string>()
+      const seenNames = new Set<string>()
+      const uniqueItems: ProductionTypeModel[] = []
+
+      for (const item of data) {
+        if (!item || seenIds.has(item.id)) continue
+        const canonName = (item.name || '').trim().toUpperCase()
+        if (canonName && seenNames.has(canonName)) continue
+        seenIds.add(item.id)
+        if (canonName) seenNames.add(canonName)
+        uniqueItems.push(item)
+      }
+
+      setItems(uniqueItems)
     } catch {
       toast({
         title: 'ERRO AO CARREGAR',
@@ -116,8 +130,17 @@ export default function TiposProducao() {
 
   const validate = () => {
     const errs: { [key: string]: string } = {}
-    if (!name.trim()) {
+    const cleanName = name.trim().toUpperCase()
+    if (!cleanName) {
       errs.name = 'NOME DO TIPO DE SERVIÇO É OBRIGATÓRIO.'
+    } else {
+      // Validação de nome único em caixa alta (prevenção contra duplicatas)
+      const duplicate = items.find(
+        (it) => it.id !== editingItem?.id && (it.name || '').trim().toUpperCase() === cleanName,
+      )
+      if (duplicate) {
+        errs.name = `JÁ EXISTE UM TIPO DE SERVIÇO CADASTRADO COM O NOME "${cleanName}".`
+      }
     }
     if (!execution) {
       errs.execution = 'EXECUÇÃO É OBRIGATÓRIA.'

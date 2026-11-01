@@ -54,14 +54,70 @@ export async function getProductionTypeById(id: string): Promise<ProductionTypeM
 export async function createProductionType(
   data: ProductionTypeInput,
 ): Promise<ProductionTypeModel> {
-  return await pb.collection('production_types').create<ProductionTypeModel>(data)
+  const cleanName = (data.name || '').trim().toUpperCase()
+  if (!cleanName) {
+    throw new Error('NOME DO TIPO DE SERVIÇO É OBRIGATÓRIO.')
+  }
+
+  // Validação prévia de unicidade no banco (case/trim)
+  const escaped = cleanName.replace(/'/g, "''")
+  try {
+    const existing = await pb.collection('production_types').getFullList<ProductionTypeModel>({
+      filter: `name ~ '${escaped}'`,
+    })
+    const isDup = existing.some((it) => (it.name || '').trim().toUpperCase() === cleanName)
+    if (isDup) {
+      throw new Error(`JÁ EXISTE UM TIPO DE SERVIÇO CADASTRADO COM O NOME "${cleanName}".`)
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('JÁ EXISTE')) {
+      throw err
+    }
+  }
+
+  return await pb.collection('production_types').create<ProductionTypeModel>({
+    ...data,
+    name: cleanName,
+    description: data.description ? data.description.trim().toUpperCase() : undefined,
+  })
 }
 
 export async function updateProductionType(
   id: string,
   data: Partial<ProductionTypeInput>,
 ): Promise<ProductionTypeModel> {
-  return await pb.collection('production_types').update<ProductionTypeModel>(id, data)
+  let cleanName: string | undefined = undefined
+  if (data.name !== undefined) {
+    cleanName = data.name.trim().toUpperCase()
+    if (!cleanName) {
+      throw new Error('NOME DO TIPO DE SERVIÇO É OBRIGATÓRIO.')
+    }
+
+    const escaped = cleanName.replace(/'/g, "''")
+    try {
+      const existing = await pb.collection('production_types').getFullList<ProductionTypeModel>({
+        filter: `name ~ '${escaped}' && id != '${id}'`,
+      })
+      const isDup = existing.some(
+        (it) => it.id !== id && (it.name || '').trim().toUpperCase() === cleanName,
+      )
+      if (isDup) {
+        throw new Error(`JÁ EXISTE UM TIPO DE SERVIÇO CADASTRADO COM O NOME "${cleanName}".`)
+      }
+    } catch (err: any) {
+      if (err?.message?.includes('JÁ EXISTE')) {
+        throw err
+      }
+    }
+  }
+
+  return await pb.collection('production_types').update<ProductionTypeModel>(id, {
+    ...data,
+    ...(cleanName ? { name: cleanName } : {}),
+    ...(data.description !== undefined
+      ? { description: data.description.trim().toUpperCase() }
+      : {}),
+  })
 }
 
 export async function deleteProductionType(id: string): Promise<boolean> {
@@ -72,17 +128,17 @@ export async function deleteProductionType(id: string): Promise<boolean> {
  * Lista canônica de tipos de serviço padrão solicitados pela MRT Busmar.
  */
 export const DEFAULT_PRODUCTION_TYPES = [
-  'Calandra',
-  'Calhas e Rufos',
-  'Corte a Laser',
-  'Dobra de Chapa',
-  'Dobra de Tubo',
-  'Guilhotina',
-  'Hidrojato',
-  'Plasma',
-  'Solda Laser',
-  'Solda MAG',
-  'Solda TIG',
+  'CALANDRA',
+  'CALHAS E RUFOS',
+  'CORTE A LASER',
+  'DOBRA DE CHAPA',
+  'DOBRA DE TUBO',
+  'GUILHOTINA',
+  'HIDROJATO',
+  'PLASMA',
+  'SOLDA LASER',
+  'SOLDA MAG',
+  'SOLDA TIG',
 ] as const
 
 /**
