@@ -351,6 +351,13 @@ export default function Layout() {
       icon: Landmark,
       visible: isMenuVisible('patrimonio'),
     },
+    {
+      key: 'manutencao',
+      name: 'CONTROLE DE MANUTENÇÃO',
+      path: '/manutencao',
+      icon: Wrench,
+      visible: isMenuVisible('manutencao'),
+    },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
       key: 'financeiro',
@@ -593,6 +600,7 @@ export default function Layout() {
     if (path.startsWith('/fornecedores/')) return 'FICHA DO FORNECEDOR'
     if (path.startsWith('/fornecedores')) return 'FORNECEDORES'
     if (path.startsWith('/patrimonio')) return 'PATRIMÔNIO (CARROS, MÁQUINAS & IMÓVEIS)'
+    if (path.startsWith('/manutencao')) return 'CONTROLE DE MANUTENÇÃO'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'

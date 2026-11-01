@@ -215,6 +215,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Permite cadastrar, acompanhar e gerenciar bens de patrimônio (carros, máquinas operacionais e imóveis) em Matriz e Filial.',
   },
+  {
+    key: 'manutencao',
+    name: 'CONTROLE DE MANUTENÇÃO',
+    path: '/manutencao',
+    description:
+      'Permite solicitar, aprovar e controlar manutenções preventivas, corretivas e preditivas do patrimônio.',
+  },
 ]
 
 export const APP_MENUS = [
@@ -228,6 +235,7 @@ export const APP_MENUS = [
   },
   { key: 'fornecedores', name: 'Fornecedores', path: '/fornecedores' },
   { key: 'patrimonio', name: 'Patrimônio', path: '/patrimonio' },
+  { key: 'manutencao', name: 'CONTROLE DE MANUTENÇÃO', path: '/manutencao' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },
