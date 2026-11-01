@@ -1,7 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 import type { PatrimonioAsset, PatrimonioTipo, PatrimonioLocalizacao } from '@/services/patrimonio'
 
-export type MaintenanceTipo = 'PREVENTIVA' | 'CORRETIVA' | 'PREDITIVA'
+export type MaintenanceTipo = 'PREVENTIVA' | 'QUEBRA' | 'CORRETIVA' | 'PREDITIVA'
 export type MaintenanceStatus =
   | 'SOLICITADA'
   | 'APROVADA'
@@ -19,10 +19,26 @@ export interface MaintenancePeca {
   valor_total: number
 }
 
+export interface MaintenanceSolicitacaoPeca {
+  id: string
+  descricao: string
+  quantidade: number
+  observacao?: string
+  solicitado_por: string
+  data_solicitacao: string
+  status?: 'PENDENTE' | 'APROVADA' | 'COMPRADA' | 'RECEBIDA' | 'CANCELADA'
+}
+
 export interface MaintenanceRecord {
   id: string
-  // Ativo vinculado
-  asset: string
+  // Identificação do Equipamento / Máquina (independente de patrimônio)
+  equipamento_nome?: string
+  equipamento_setor?: string
+  numero_serie?: string
+  fabricante?: string
+
+  // Ativo legado / opcional
+  asset?: string
   asset_nome?: string
   asset_tipo?: PatrimonioTipo
   asset_localizacao?: PatrimonioLocalizacao
@@ -57,6 +73,7 @@ export interface MaintenanceRecord {
   custo_estimado?: number
   custo_final?: number
   pecas_aplicadas?: MaintenancePeca[]
+  solicitacoes_pecas?: MaintenanceSolicitacaoPeca[]
 
   // Anexos
   anexos?: string[]
@@ -93,7 +110,11 @@ export async function getMaintenanceRecords(
       filters.push(`status = '${options.status}'`)
     }
     if (options.tipo_manutencao && options.tipo_manutencao !== 'TODOS') {
-      filters.push(`tipo_manutencao = '${options.tipo_manutencao}'`)
+      if (options.tipo_manutencao === 'QUEBRA') {
+        filters.push(`(tipo_manutencao = 'QUEBRA' || tipo_manutencao = 'CORRETIVA')`)
+      } else {
+        filters.push(`tipo_manutencao = '${options.tipo_manutencao}'`)
+      }
     }
     if (options.urgencia && options.urgencia !== 'TODOS') {
       filters.push(`urgencia = '${options.urgencia}'`)
@@ -110,7 +131,7 @@ export async function getMaintenanceRecords(
     if (options.search && options.search.trim()) {
       const q = options.search.trim().replace(/['"]/g, '')
       filters.push(
-        `(asset_nome ~ '${q}' || descricao_problema ~ '${q}' || solicitante_nome ~ '${q}' || fornecedor_prestador ~ '${q}' || observacoes ~ '${q}')`,
+        `(equipamento_nome ~ '${q}' || asset_nome ~ '${q}' || descricao_problema ~ '${q}' || solicitante_nome ~ '${q}' || fornecedor_prestador ~ '${q}' || observacoes ~ '${q}' || numero_serie ~ '${q}' || fabricante ~ '${q}')`,
       )
     }
 
@@ -173,6 +194,29 @@ export async function createMaintenanceRecord(
   return await pb.collection('maintenance_records').create<MaintenanceRecord>(payload, {
     expand: 'asset',
   })
+}
+
+/**
+ * Normaliza o tipo de manutenção para exibição: mapeia CORRETIVA legada para QUEBRA
+ */
+export function normalizeMaintenanceTipo(tipo?: string): 'PREVENTIVA' | 'QUEBRA' {
+  if (!tipo) return 'QUEBRA'
+  const upper = tipo.toUpperCase()
+  if (upper === 'PREVENTIVA') return 'PREVENTIVA'
+  return 'QUEBRA'
+}
+
+/**
+ * Retorna o nome visível do equipamento, combinando equipamento_nome e fallback para asset_nome
+ */
+export function getEquipmentDisplayName(record?: Partial<MaintenanceRecord> | null): string {
+  if (!record) return 'MÁQUINA / EQUIPAMENTO'
+  return (
+    record.equipamento_nome ||
+    record.asset_nome ||
+    record.expand?.asset?.nome ||
+    'EQUIPAMENTO N/I'
+  ).toUpperCase()
 }
 
 /**

@@ -43,19 +43,19 @@ import {
   cancelMaintenanceRecord,
   deleteMaintenanceRecord,
   getMaintenanceFileUrl,
+  normalizeMaintenanceTipo,
+  getEquipmentDisplayName,
   type MaintenanceRecord,
-  type MaintenanceStatus,
   type MaintenanceTipo,
+  type MaintenanceStatus,
   type MaintenanceUrgencia,
   type MaintenanceLocalExecucao,
   type MaintenancePeca,
+  type MaintenanceSolicitacaoPeca,
 } from '@/services/manutencao'
-import {
-  getPatrimonioAssets,
-  type PatrimonioAsset,
-  type PatrimonioTipo,
-  type PatrimonioLocalizacao,
-} from '@/services/patrimonio'
+import { createCompra } from '@/services/compras'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
+import { type PatrimonioTipo, type PatrimonioLocalizacao } from '@/services/patrimonio'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -98,6 +98,17 @@ export default function Manutencao() {
   const perm = useModulePermission('manutencao')
   const isAdmin = isUserAdmin(user)
 
+  // Identificação do cargo: PRODUÇÃO não vê valores monetários
+  const [userRole, setUserRole] = useState<string>('')
+  useEffect(() => {
+    if (!user) return
+    getUserCanonicalRole(user)
+      .then((r) => setUserRole(String(r || '').toUpperCase()))
+      .catch(() => setUserRole(''))
+  }, [user])
+
+  const isProducao = !isAdmin && userRole === 'PRODUÇÃO'
+
   // Unidade do usuário: 'MATRIZ' ou 'FILIAL' (fallback MATRIZ)
   const userUnidade: PatrimonioLocalizacao =
     (user as any)?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
@@ -111,13 +122,9 @@ export default function Manutencao() {
   const [isLoading, setIsLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('TODOS')
-  const [filterTipoAtivo, setFilterTipoAtivo] = useState<string>('TODOS')
   const [filterTipoManut, setFilterTipoManut] = useState<string>('TODOS')
   const [filterUrgencia, setFilterUrgencia] = useState<string>('TODOS')
   const [filterUnidade, setFilterUnidade] = useState<string>('TODOS')
-
-  // Ativos do patrimônio para seleção
-  const [assets, setAssets] = useState<PatrimonioAsset[]>([])
 
   // Modal de formulário
   const [modalOpen, setModalOpen] = useState(false)
@@ -134,12 +141,23 @@ export default function Manutencao() {
   // Modal de confirmação de exclusão
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
-  // Campos do Formulário
-  const [selectedAssetId, setSelectedAssetId] = useState('')
+  // Modal de SOLICITAR PEÇA (Produção e demais cargos)
+  const [partModalOpen, setPartModalOpen] = useState(false)
+  const [partTargetRecord, setPartTargetRecord] = useState<MaintenanceRecord | null>(null)
+  const [partItemDescricao, setPartItemDescricao] = useState('')
+  const [partItemQuantidade, setPartItemQuantidade] = useState('1')
+  const [partItemObservacao, setPartItemObservacao] = useState('')
+  const [isSavingPart, setIsSavingPart] = useState(false)
+
+  // Campos do Formulário da Manutenção (desacoplado de patrimônio)
+  const [equipamentoNome, setEquipamentoNome] = useState('')
+  const [equipamentoSetor, setEquipamentoSetor] = useState('PRODUÇÃO')
+  const [numeroSerie, setNumeroSerie] = useState('')
+  const [fabricante, setFabricante] = useState('')
   const [dataAbertura, setDataAbertura] = useState(() => new Date().toISOString().split('T')[0])
   const [descricaoProblema, setDescricaoProblema] = useState('')
   const [urgencia, setUrgencia] = useState<MaintenanceUrgencia>('MÉDIA')
-  const [tipoManutencao, setTipoManutencao] = useState<MaintenanceTipo>('CORRETIVA')
+  const [tipoManutencao, setTipoManutencao] = useState<MaintenanceTipo>('QUEBRA')
   const [status, setStatus] = useState<MaintenanceStatus>('SOLICITADA')
 
   // Solicitante
@@ -156,8 +174,9 @@ export default function Manutencao() {
   const [custoEstimado, setCustoEstimado] = useState('')
   const [custoFinal, setCustoFinal] = useState('')
   const [pecas, setPecas] = useState<MaintenancePeca[]>([])
+  const [solicitacoesPecas, setSolicitacoesPecas] = useState<MaintenanceSolicitacaoPeca[]>([])
 
-  // Nova peça temporária
+  // Nova peça temporária (para quem vê valores)
   const [novaPecaDescricao, setNovaPecaDescricao] = useState('')
   const [novaPecaQtd, setNovaPecaQtd] = useState('1')
   const [novaPecaValorUnit, setNovaPecaValorUnit] = useState('')
@@ -174,14 +193,10 @@ export default function Manutencao() {
   const loadData = async () => {
     setIsLoading(true)
     try {
-      const [recs, allAssets] = await Promise.all([
-        getMaintenanceRecords(),
-        getPatrimonioAssets({ status: 'TODOS' }),
-      ])
+      const recs = await getMaintenanceRecords()
       setRecords(recs)
-      setAssets(allAssets)
     } catch (e) {
-      console.error('Erro ao carregar manutenções e patrimônio:', e)
+      console.error('Erro ao carregar manutenções:', e)
       toast({
         title: 'ERRO AO CARREGAR DADOS',
         description: 'NÃO FOI POSSÍVEL CARREGAR O CONTROLE DE MANUTENÇÃO.',
@@ -195,11 +210,6 @@ export default function Manutencao() {
   useEffect(() => {
     loadData()
   }, [])
-
-  // Ativo atualmente selecionado no formulário
-  const selectedAsset = useMemo(() => {
-    return assets.find((a) => a.id === selectedAssetId) || null
-  }, [assets, selectedAssetId])
 
   // Filtragem da listagem
   const filteredRecords = useMemo(() => {
@@ -218,18 +228,28 @@ export default function Manutencao() {
       }
 
       if (filterStatus !== 'TODOS' && r.status !== filterStatus) return false
-      if (filterTipoAtivo !== 'TODOS' && r.asset_tipo !== filterTipoAtivo) return false
-      if (filterTipoManut !== 'TODOS' && r.tipo_manutencao !== filterTipoManut) return false
+
+      // Filtro de tipo de manutenção: normalizado para PREVENTIVA e QUEBRA
+      if (filterTipoManut !== 'TODOS') {
+        const normalized = normalizeMaintenanceTipo(r.tipo_manutencao)
+        if (normalized !== filterTipoManut) return false
+      }
+
       if (filterUrgencia !== 'TODOS' && r.urgencia !== filterUrgencia) return false
       if (filterUnidade !== 'TODOS' && r.solicitante_unidade !== filterUnidade) return false
 
       if (search.trim()) {
         const q = search.trim().toUpperCase()
-        const matchAsset = (r.asset_nome || '').toUpperCase().includes(q)
+        const equipName = getEquipmentDisplayName(r)
+        const matchAsset = equipName.includes(q)
         const matchDesc = (r.descricao_problema || '').toUpperCase().includes(q)
         const matchSolic = (r.solicitante_nome || '').toUpperCase().includes(q)
         const matchForn = (r.fornecedor_prestador || '').toUpperCase().includes(q)
-        if (!matchAsset && !matchDesc && !matchSolic && !matchForn) return false
+        const matchSerie = (r.numero_serie || '').toUpperCase().includes(q)
+        const matchFab = (r.fabricante || '').toUpperCase().includes(q)
+        if (!matchAsset && !matchDesc && !matchSolic && !matchForn && !matchSerie && !matchFab) {
+          return false
+        }
       }
 
       return true
@@ -238,7 +258,6 @@ export default function Manutencao() {
     records,
     activeTab,
     filterStatus,
-    filterTipoAtivo,
     filterTipoManut,
     filterUrgencia,
     filterUnidade,
@@ -265,12 +284,16 @@ export default function Manutencao() {
     setEditingId(null)
     setIsViewingOnly(false)
 
-    // Valores padrão
-    setSelectedAssetId(assets[0]?.id || '')
+    // Valores padrão do equipamento
+    setEquipamentoNome('')
+    setEquipamentoSetor('PRODUÇÃO')
+    setNumeroSerie('')
+    setFabricante('')
+
     setDataAbertura(new Date().toISOString().split('T')[0])
     setDescricaoProblema('')
     setUrgencia('MÉDIA')
-    setTipoManutencao('CORRETIVA')
+    setTipoManutencao('QUEBRA')
     setStatus('SOLICITADA')
 
     setSolicitanteUnidade(userUnidade)
@@ -284,6 +307,7 @@ export default function Manutencao() {
     setCustoEstimado('')
     setCustoFinal('')
     setPecas([])
+    setSolicitacoesPecas([])
 
     setNovaPecaDescricao('')
     setNovaPecaQtd('1')
@@ -303,7 +327,11 @@ export default function Manutencao() {
     setEditingId(record.id)
     setIsViewingOnly(viewOnly || !perm.canEdit)
 
-    setSelectedAssetId(record.asset)
+    setEquipamentoNome(getEquipmentDisplayName(record))
+    setEquipamentoSetor(record.equipamento_setor || 'PRODUÇÃO')
+    setNumeroSerie(record.numero_serie || '')
+    setFabricante(record.fabricante || '')
+
     setDataAbertura(
       record.data_abertura
         ? record.data_abertura.split('T')[0]
@@ -311,7 +339,10 @@ export default function Manutencao() {
     )
     setDescricaoProblema(record.descricao_problema || '')
     setUrgencia(record.urgencia || 'MÉDIA')
-    setTipoManutencao(record.tipo_manutencao || 'CORRETIVA')
+
+    // Mapeamento elegante para as duas opções canônicas: PREVENTIVA ou QUEBRA
+    const normTipo = normalizeMaintenanceTipo(record.tipo_manutencao)
+    setTipoManutencao(normTipo)
     setStatus(record.status || 'SOLICITADA')
 
     setSolicitanteUnidade(record.solicitante_unidade || 'MATRIZ')
@@ -333,6 +364,7 @@ export default function Manutencao() {
         : '',
     )
     setPecas(Array.isArray(record.pecas_aplicadas) ? record.pecas_aplicadas : [])
+    setSolicitacoesPecas(Array.isArray(record.solicitacoes_pecas) ? record.solicitacoes_pecas : [])
 
     setExistingFiles(record.anexos || [])
     setNewFiles([])
@@ -341,6 +373,108 @@ export default function Manutencao() {
     setRelatorioConclusao(record.relatorio_conclusao || '')
 
     setModalOpen(true)
+  }
+
+  // Abrir modal de SOLICITAR PEÇA
+  const handleOpenSolicitarPeca = (record: MaintenanceRecord) => {
+    setPartTargetRecord(record)
+    setPartItemDescricao('')
+    setPartItemQuantidade('1')
+    setPartItemObservacao('')
+    setPartModalOpen(true)
+  }
+
+  // Gravar solicitação de peça
+  const handleSaveSolicitacaoPeca = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!partTargetRecord) return
+
+    if (!partItemDescricao.trim()) {
+      toast({
+        title: 'ITEM OBRIGATÓRIO',
+        description: 'INFORME A PEÇA OU ITEM SOLICITADO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const qtd = Math.max(1, parseFloat(partItemQuantidade.replace(',', '.')) || 1)
+    setIsSavingPart(true)
+
+    try {
+      const novaSol: MaintenanceSolicitacaoPeca = {
+        id: `sol_peca_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        descricao: partItemDescricao.trim().toUpperCase(),
+        quantidade: qtd,
+        observacao: partItemObservacao.trim().toUpperCase(),
+        solicitado_por: user?.name?.toUpperCase() || 'PRODUÇÃO',
+        data_solicitacao: new Date().toISOString().split('T')[0],
+        status: 'PENDENTE',
+      }
+
+      const listaExistente = Array.isArray(partTargetRecord.solicitacoes_pecas)
+        ? [...partTargetRecord.solicitacoes_pecas]
+        : []
+      listaExistente.push(novaSol)
+
+      // Atualiza o registro de manutenção com a solicitação
+      await updateMaintenanceRecord(partTargetRecord.id, {
+        solicitacoes_pecas: listaExistente,
+      })
+
+      // Integração direta com o módulo de COMPRAS: gera uma solicitação de compra em status SOLICITADA
+      // visível imediatamente para a MATRIZ e ADMINISTRADOR
+      try {
+        await createCompra({
+          solicitante_nome: user?.name?.toUpperCase() || 'PRODUÇÃO',
+          solicitante_usuario: user?.id,
+          unidade_destino: partTargetRecord.solicitante_unidade || userUnidade,
+          setor_destino: partTargetRecord.equipamento_setor || 'PRODUÇÃO',
+          prioridade: partTargetRecord.urgencia === 'ALTA' ? 'ALTA' : 'MÉDIA',
+          status: 'SOLICITADA',
+          data_solicitacao: new Date().toISOString().split('T')[0],
+          observacoes:
+            `SOLICITAÇÃO DE PEÇA GERADA VIA CONTROLE DE MANUTENÇÃO [EQUIPAMENTO: ${getEquipmentDisplayName(partTargetRecord)}]. OBS: ${partItemObservacao.trim().toUpperCase() || 'NENHUMA'}`.toUpperCase(),
+          itens: [
+            {
+              id: `it_${Date.now()}`,
+              descricao: partItemDescricao.trim().toUpperCase(),
+              quantidade: qtd,
+              unidade_medida: 'UN',
+              valor_unitario: 0,
+              valor_total: 0,
+              manutencao_id: partTargetRecord.id,
+              manutencao_desc: partTargetRecord.descricao_problema,
+            },
+          ],
+          maintenance_record: partTargetRecord.id,
+          maintenance_descricao:
+            `[${getEquipmentDisplayName(partTargetRecord)}] ${partTargetRecord.descricao_problema}`.toUpperCase(),
+        })
+      } catch (compraErr) {
+        console.warn(
+          'Aviso: solicitação gravada na manutenção, falha silenciosa ao criar compra espelho:',
+          compraErr,
+        )
+      }
+
+      toast({
+        title: 'SOLICITAÇÃO DE PEÇA REGISTRADA',
+        description: 'A PEÇA FOI REGISTRADA E ENCAMINHADA PARA APROVAÇÃO DA MATRIZ/COMPRAS.',
+      })
+
+      setPartModalOpen(false)
+      await loadData()
+    } catch (err) {
+      console.error('Erro ao solicitar peça:', err)
+      toast({
+        title: 'ERRO AO SOLICITAR PEÇA',
+        description: 'NÃO FOI POSSÍVEL REGISTRAR A SOLICITAÇÃO.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSavingPart(false)
+    }
   }
 
   // Adicionar Peça repetível
@@ -405,10 +539,10 @@ export default function Manutencao() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!selectedAssetId) {
+    if (!equipamentoNome.trim()) {
       toast({
-        title: 'ATIVO OBRIGATÓRIO',
-        description: 'SELECIONE UM BEM DO PATRIMÔNIO PARA A MANUTENÇÃO.',
+        title: 'EQUIPAMENTO OBRIGATÓRIO',
+        description: 'INFORME O NOME OU DESCRIÇÃO DA MÁQUINA/EQUIPAMENTO.',
         variant: 'destructive',
       })
       return
@@ -425,8 +559,6 @@ export default function Manutencao() {
 
     setIsSaving(true)
     try {
-      const assetObj = assets.find((a) => a.id === selectedAssetId)
-
       // Regra de segurança de status: se for Filial e não Matriz/Admin, não pode aprovar
       let finalStatus = status
       if (!editingId && userUnidade === 'FILIAL' && !isAdmin) {
@@ -434,10 +566,14 @@ export default function Manutencao() {
       }
 
       const payload: Partial<MaintenanceRecord> = {
-        asset: selectedAssetId,
-        asset_nome: assetObj?.nome || '',
-        asset_tipo: assetObj?.tipo || 'CARRO',
-        asset_localizacao: assetObj?.localizacao || 'MATRIZ',
+        equipamento_nome: equipamentoNome.trim().toUpperCase(),
+        equipamento_setor: equipamentoSetor.trim().toUpperCase() || 'PRODUÇÃO',
+        numero_serie: numeroSerie.trim().toUpperCase() || undefined,
+        fabricante: fabricante.trim().toUpperCase() || undefined,
+
+        // Mantém compatibilidade com registros legados sem quebrar
+        asset_nome: equipamentoNome.trim().toUpperCase(),
+        asset_localizacao: solicitanteUnidade,
 
         data_abertura: dataAbertura,
         descricao_problema: descricaoProblema.trim().toUpperCase(),
@@ -454,9 +590,14 @@ export default function Manutencao() {
         data_prevista: dataPrevista || undefined,
         data_conclusao: dataConclusao || undefined,
 
-        custo_estimado: custoEstimado ? parseFloat(custoEstimado) : undefined,
-        custo_final: custoFinal ? parseFloat(custoFinal) : undefined,
-        pecas_aplicadas: pecas,
+        // Somente quem NÃO for de produção pode manipular custos
+        ...(isProducao
+          ? {}
+          : {
+              custo_estimado: custoEstimado ? parseFloat(custoEstimado) : undefined,
+              custo_final: custoFinal ? parseFloat(custoFinal) : undefined,
+              pecas_aplicadas: pecas,
+            }),
 
         observacoes: observacoes.trim().toUpperCase(),
         relatorio_conclusao: relatorioConclusao.trim().toUpperCase(),
@@ -657,26 +798,26 @@ export default function Manutencao() {
     }
   }
 
-  // Ícone por tipo de ativo
-  const renderAssetIcon = (tipo?: PatrimonioTipo) => {
-    switch (tipo) {
-      case 'CARRO':
-        return <Car className="h-4 w-4 text-[#2070A0]" />
-      case 'MAQUINA OPERACIONAL':
-        return <Cog className="h-4 w-4 text-amber-600" />
-      case 'IMÓVEL':
-        return <Building className="h-4 w-4 text-emerald-600" />
-      case 'IMPRESSORA':
-        return <Printer className="h-4 w-4 text-purple-600" />
-      case 'COMPUTADOR':
-        return <Monitor className="h-4 w-4 text-cyan-600" />
-      case 'FERRAMENTAS':
-        return <Wrench className="h-4 w-4 text-amber-600" />
-      case 'OUTROS':
-        return <Package className="h-4 w-4 text-slate-600" />
-      default:
-        return <Wrench className="h-4 w-4 text-slate-500" />
+  // Badge de Tipo de Manutenção: PREVENTIVA (Azul) ou QUEBRA (Laranja/Âmbar)
+  const renderTipoBadge = (tipo?: string) => {
+    const norm = normalizeMaintenanceTipo(tipo)
+    if (norm === 'PREVENTIVA') {
+      return (
+        <Badge className="bg-[#2070A0]/10 text-[#2070A0] border-[#2070A0]/30 font-extrabold text-[10px] uppercase">
+          PREVENTIVA
+        </Badge>
+      )
     }
+    return (
+      <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-extrabold text-[10px] uppercase">
+        QUEBRA
+      </Badge>
+    )
+  }
+
+  // Ícone da máquina/equipamento
+  const renderEquipmentIcon = () => {
+    return <Cog className="h-5 w-5 text-[#2070A0]" />
   }
 
   return (
@@ -693,7 +834,7 @@ export default function Manutencao() {
                 CONTROLE DE MANUTENÇÃO
               </h1>
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                SOLICITAÇÕES E GESTÃO DE ATIVOS DO PATRIMÔNIO (MATRIZ & FILIAL)
+                GESTÃO DE MÁQUINAS, EQUIPAMENTOS E ORDENS PREVENTIVA & QUEBRA (MATRIZ & FILIAL)
               </p>
             </div>
           </div>
@@ -772,14 +913,14 @@ export default function Manutencao() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="BUSCAR POR ATIVO, PROBLEMA..."
+              placeholder="BUSCAR EQUIPAMENTO, DEFEITO..."
               className="pl-10 h-11 rounded-2xl border-slate-200 uppercase text-xs font-medium bg-white"
             />
           </div>
         </div>
 
-        {/* Barra de Filtros Avançados */}
-        <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-5 gap-3 bg-white">
+        {/* Barra de Filtros */}
+        <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white">
           <div className="space-y-1">
             <Label className="text-[10px] font-bold text-slate-500 uppercase">STATUS</Label>
             <Select value={filterStatus} onValueChange={setFilterStatus}>
@@ -798,25 +939,6 @@ export default function Manutencao() {
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[10px] font-bold text-slate-500 uppercase">TIPO DE BEM</Label>
-            <Select value={filterTipoAtivo} onValueChange={setFilterTipoAtivo}>
-              <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
-                <SelectValue placeholder="TODOS" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl">
-                <SelectItem value="TODOS">TODOS OS TIPOS</SelectItem>
-                <SelectItem value="CARRO">CARRO</SelectItem>
-                <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
-                <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
-                <SelectItem value="IMPRESSORA">IMPRESSORA</SelectItem>
-                <SelectItem value="COMPUTADOR">COMPUTADOR</SelectItem>
-                <SelectItem value="FERRAMENTAS">FERRAMENTAS</SelectItem>
-                <SelectItem value="OUTROS">OUTROS</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1">
             <Label className="text-[10px] font-bold text-slate-500 uppercase">
               TIPO DE MANUTENÇÃO
             </Label>
@@ -825,10 +947,9 @@ export default function Manutencao() {
                 <SelectValue placeholder="TODOS" />
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
-                <SelectItem value="TODOS">TODAS AS MANUTENÇÕES</SelectItem>
-                <SelectItem value="CORRETIVA">CORRETIVA</SelectItem>
+                <SelectItem value="TODOS">TODOS (PREVENTIVA & QUEBRA)</SelectItem>
                 <SelectItem value="PREVENTIVA">PREVENTIVA</SelectItem>
-                <SelectItem value="PREDITIVA">PREDITIVA</SelectItem>
+                <SelectItem value="QUEBRA">QUEBRA</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -848,7 +969,7 @@ export default function Manutencao() {
             </Select>
           </div>
 
-          <div className="space-y-1 col-span-2 sm:col-span-1">
+          <div className="space-y-1">
             <Label className="text-[10px] font-bold text-slate-500 uppercase">UNIDADE</Label>
             <Select value={filterUnidade} onValueChange={setFilterUnidade}>
               <SelectTrigger className="h-10 rounded-2xl border-slate-200 text-xs font-bold uppercase">
@@ -897,28 +1018,31 @@ export default function Manutencao() {
                 className="rounded-3xl border-slate-200 hover:border-slate-300 transition-all shadow-xs overflow-hidden"
               >
                 <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  {/* Bloco 1: Ativo e Identificação */}
+                  {/* Bloco 1: Equipamento e Identificação */}
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="h-11 w-11 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                      {renderAssetIcon(r.asset_tipo)}
+                      {renderEquipmentIcon()}
                     </div>
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-extrabold uppercase text-slate-900 truncate">
-                          {r.asset_nome || 'ATIVO SEM NOME'}
+                          {getEquipmentDisplayName(r)}
                         </span>
-                        <Badge
-                          variant="outline"
-                          className="text-[9px] font-bold uppercase rounded-lg border-slate-200 text-slate-600"
-                        >
-                          {r.asset_tipo}
-                        </Badge>
+                        {renderTipoBadge(r.tipo_manutencao)}
                         <Badge
                           variant="secondary"
                           className="text-[9px] font-bold uppercase rounded-lg text-slate-600 bg-slate-100"
                         >
-                          LOCAL: {r.asset_localizacao || r.solicitante_unidade}
+                          UNIDADE: {r.solicitante_unidade || 'MATRIZ'}
                         </Badge>
+                        {r.equipamento_setor && (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] font-bold uppercase rounded-lg border-slate-200 text-slate-500"
+                          >
+                            SETOR: {r.equipamento_setor}
+                          </Badge>
+                        )}
                       </div>
 
                       <p className="text-xs text-slate-600 uppercase font-medium line-clamp-2">
@@ -941,6 +1065,14 @@ export default function Manutencao() {
                             <span>PRESTADOR: {r.fornecedor_prestador}</span>
                           </>
                         )}
+                        {Array.isArray(r.solicitacoes_pecas) && r.solicitacoes_pecas.length > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="text-[#2070A0]">
+                              {r.solicitacoes_pecas.length} PEÇA(S) SOLICITADA(S)
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -953,8 +1085,9 @@ export default function Manutencao() {
                     </div>
 
                     <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-2">
-                      <span>TIPO: {r.tipo_manutencao}</span>
-                      {(r.custo_final || r.custo_estimado) && (
+                      <span>TIPO: {normalizeMaintenanceTipo(r.tipo_manutencao)}</span>
+                      {/* Custo monetário oculto para PRODUÇÃO */}
+                      {!isProducao && (r.custo_final || r.custo_estimado) && (
                         <span className="text-[#2070A0]">
                           R${' '}
                           {((r.custo_final || r.custo_estimado) ?? 0).toLocaleString('pt-BR', {
@@ -967,6 +1100,17 @@ export default function Manutencao() {
 
                   {/* Bloco 3: Botões de Ação */}
                   <div className="flex items-center justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                    {/* Botão de SOLICITAR PEÇA (Produção sempre vê e pode pedir peça) */}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleOpenSolicitarPeca(r)}
+                      className="h-9 px-3 rounded-2xl border-[#2070A0]/30 bg-[#2070A0]/5 text-[#2070A0] hover:bg-[#2070A0]/10 font-bold uppercase text-[10px] gap-1.5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      SOLICITAR PEÇA
+                    </Button>
+
                     {/* Botões de Decisão para a Matriz / Administrador em SOLICITADA */}
                     {isSolicitada && canApprove && (
                       <div className="flex items-center gap-1 bg-amber-50 p-1 rounded-2xl border border-amber-200">
@@ -1082,30 +1226,25 @@ export default function Manutencao() {
 
           <form onSubmit={handleSave} className="space-y-6 mt-2">
             <fieldset disabled={isViewingOnly} className="contents space-y-6">
-              {/* CARD 1: SELEÇÃO DO ATIVO DO PATRIMÔNIO */}
+              {/* CARD 1: IDENTIFICAÇÃO DA MÁQUINA / EQUIPAMENTO (CAMPOS PRÓPRIOS, SEM VÍNCULO AO PATRIMÔNIO) */}
               <div className="bg-slate-50/60 p-5 rounded-3xl border border-slate-200/80 space-y-4">
                 <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Landmark className="h-4 w-4 text-[#2070A0]" />
-                  1. ATIVO VINCULADO DO PATRIMÔNIO *
+                  <Cog className="h-4 w-4 text-[#2070A0]" />
+                  1. IDENTIFICAÇÃO DA MÁQUINA / EQUIPAMENTO *
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
                     <Label className="text-xs font-bold text-slate-700 uppercase">
-                      SELECIONAR BEM DO PATRIMÔNIO *
+                      MÁQUINA / EQUIPAMENTO *
                     </Label>
-                    <Select value={selectedAssetId} onValueChange={setSelectedAssetId}>
-                      <SelectTrigger className="h-11 rounded-2xl border-slate-200 text-xs font-bold uppercase">
-                        <SelectValue placeholder="SELECIONE UM BEM DO PATRIMÔNIO" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-2xl max-h-60">
-                        {assets.map((a) => (
-                          <SelectItem key={a.id} value={a.id}>
-                            [{a.tipo}] {a.nome} — {a.localizacao} {a.placa ? `(${a.placa})` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Input
+                      required
+                      value={equipamentoNome}
+                      onChange={(e) => setEquipamentoNome(e.target.value)}
+                      placeholder="EX.: PRENSA HIDRÁULICA 50T, GUILHOTINA, COMPRESSOR..."
+                      className="h-11 rounded-2xl border-slate-200 uppercase text-xs font-bold"
+                    />
                   </div>
 
                   <div className="space-y-1.5">
@@ -1122,21 +1261,43 @@ export default function Manutencao() {
                   </div>
                 </div>
 
-                {selectedAsset && (
-                  <div className="p-3 bg-white rounded-2xl border border-slate-200 flex flex-wrap items-center gap-4 text-xs font-bold uppercase text-slate-600">
-                    <span>TIPO: {selectedAsset.tipo}</span>
-                    <span>•</span>
-                    <span>LOCALIZAÇÃO: {selectedAsset.localizacao}</span>
-                    <span>•</span>
-                    <span>STATUS ATUAL: {selectedAsset.status}</span>
-                    {selectedAsset.placa && (
-                      <>
-                        <span>•</span>
-                        <span>PLACA: {selectedAsset.placa}</span>
-                      </>
-                    )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 uppercase">
+                      SETOR / ÁREA
+                    </Label>
+                    <Input
+                      value={equipamentoSetor}
+                      onChange={(e) => setEquipamentoSetor(e.target.value)}
+                      placeholder="EX.: PRODUÇÃO, CORTE E DOBRA, USINAGEM..."
+                      className="h-11 rounded-2xl border-slate-200 uppercase text-xs font-semibold"
+                    />
                   </div>
-                )}
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 uppercase">
+                      Nº DE SÉRIE / IDENTIFICAÇÃO
+                    </Label>
+                    <Input
+                      value={numeroSerie}
+                      onChange={(e) => setNumeroSerie(e.target.value)}
+                      placeholder="EX.: SN-2024-089"
+                      className="h-11 rounded-2xl border-slate-200 uppercase text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-slate-700 uppercase">
+                      FABRICANTE / MARCA
+                    </Label>
+                    <Input
+                      value={fabricante}
+                      onChange={(e) => setFabricante(e.target.value)}
+                      placeholder="EX.: SCHULER, ATLAS COPCO..."
+                      className="h-11 rounded-2xl border-slate-200 uppercase text-xs font-semibold"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* CARD 2: SOLICITANTE */}
@@ -1218,9 +1379,8 @@ export default function Manutencao() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-2xl">
-                        <SelectItem value="CORRETIVA">CORRETIVA</SelectItem>
                         <SelectItem value="PREVENTIVA">PREVENTIVA</SelectItem>
-                        <SelectItem value="PREDITIVA">PREDITIVA</SelectItem>
+                        <SelectItem value="QUEBRA">QUEBRA</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1335,146 +1495,207 @@ export default function Manutencao() {
                 </div>
               </div>
 
-              {/* CARD 5: CUSTOS E PEÇAS APLICADAS (REPETÍVEIS) */}
-              <div className="bg-slate-50/60 p-5 rounded-3xl border border-slate-200/80 space-y-4">
-                <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <DollarSign className="h-4 w-4 text-[#2070A0]" />
-                  5. CUSTOS & PEÇAS APLICADAS
-                </h3>
+              {/* CARD 5: CUSTOS E PEÇAS APLICADAS (OCULTO PARA PRODUÇÃO) */}
+              {!isProducao ? (
+                <div className="bg-slate-50/60 p-5 rounded-3xl border border-slate-200/80 space-y-4">
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <DollarSign className="h-4 w-4 text-[#2070A0]" />
+                    5. CUSTOS & PEÇAS APLICADAS
+                  </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700 uppercase">
-                      CUSTO ESTIMADO (R$)
-                    </Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={custoEstimado}
-                      onChange={(e) => setCustoEstimado(e.target.value)}
-                      placeholder="0,00"
-                      className="h-11 rounded-2xl border-slate-200 text-xs font-semibold"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold text-slate-700 uppercase">
+                        CUSTO ESTIMADO (R$)
+                      </Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={custoEstimado}
+                        onChange={(e) => setCustoEstimado(e.target.value)}
+                        placeholder="0,00"
+                        className="h-11 rounded-2xl border-slate-200 text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold text-slate-700 uppercase">
+                        CUSTO FINAL CONCLUÍDO (R$)
+                      </Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={custoFinal}
+                        onChange={(e) => setCustoFinal(e.target.value)}
+                        placeholder="0,00"
+                        className="h-11 rounded-2xl border-slate-200 text-xs font-semibold"
+                      />
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-700 uppercase">
-                      CUSTO FINAL CONCLUÍDO (R$)
-                    </Label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={custoFinal}
-                      onChange={(e) => setCustoFinal(e.target.value)}
-                      placeholder="0,00"
-                      className="h-11 rounded-2xl border-slate-200 text-xs font-semibold"
-                    />
-                  </div>
-                </div>
+                  {/* Bloco de Peças / Insumos Repetíveis */}
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+                    <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
+                      PEÇAS E INSUMOS UTILIZADOS
+                    </span>
 
-                {/* Bloco de Peças / Insumos Repetíveis */}
-                <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
-                  <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-                    PEÇAS E INSUMOS UTILIZADOS
-                  </span>
+                    {!isViewingOnly && (
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                        <div className="sm:col-span-2 space-y-1">
+                          <Label className="text-[10px] font-bold text-slate-500 uppercase">
+                            DESCRIÇÃO DA PEÇA
+                          </Label>
+                          <Input
+                            value={novaPecaDescricao}
+                            onChange={(e) => setNovaPecaDescricao(e.target.value)}
+                            placeholder="EX.: FILTRO DE ÓLEO, CORREIA..."
+                            className="h-9 rounded-xl border-slate-200 uppercase text-xs"
+                          />
+                        </div>
 
-                  {!isViewingOnly && (
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[10px] font-bold text-slate-500 uppercase">
-                          DESCRIÇÃO DA PEÇA
-                        </Label>
-                        <Input
-                          value={novaPecaDescricao}
-                          onChange={(e) => setNovaPecaDescricao(e.target.value)}
-                          placeholder="EX.: FILTRO DE ÓLEO, CORREIA..."
-                          className="h-9 rounded-xl border-slate-200 uppercase text-xs"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-bold text-slate-500 uppercase">
-                          QUANTIDADE
-                        </Label>
-                        <Input
-                          type="number"
-                          min="1"
-                          value={novaPecaQtd}
-                          onChange={(e) => setNovaPecaQtd(e.target.value)}
-                          className="h-9 rounded-xl border-slate-200 text-xs"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-[10px] font-bold text-slate-500 uppercase">
-                          VALOR UNIT. (R$)
-                        </Label>
-                        <div className="flex gap-1.5">
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-bold text-slate-500 uppercase">
+                            QUANTIDADE
+                          </Label>
                           <Input
                             type="number"
-                            step="0.01"
-                            value={novaPecaValorUnit}
-                            onChange={(e) => setNovaPecaValorUnit(e.target.value)}
-                            placeholder="0,00"
+                            min="1"
+                            value={novaPecaQtd}
+                            onChange={(e) => setNovaPecaQtd(e.target.value)}
                             className="h-9 rounded-xl border-slate-200 text-xs"
                           />
-                          <Button
-                            type="button"
-                            onClick={handleAddPeca}
-                            className="h-9 px-3 rounded-xl bg-[#2070A0] text-white text-xs font-bold uppercase shrink-0"
-                          >
-                            +
-                          </Button>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-bold text-slate-500 uppercase">
+                            VALOR UNIT. (R$)
+                          </Label>
+                          <div className="flex gap-1.5">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={novaPecaValorUnit}
+                              onChange={(e) => setNovaPecaValorUnit(e.target.value)}
+                              placeholder="0,00"
+                              className="h-9 rounded-xl border-slate-200 text-xs"
+                            />
+                            <Button
+                              type="button"
+                              onClick={handleAddPeca}
+                              className="h-9 px-3 rounded-xl bg-[#2070A0] text-white text-xs font-bold uppercase shrink-0"
+                            >
+                              +
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Tabela de peças adicionadas */}
-                  {pecas.length > 0 ? (
-                    <div className="space-y-1.5 pt-2">
-                      {pecas.map((p) => (
-                        <div
-                          key={p.id}
-                          className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs uppercase font-medium"
-                        >
-                          <div>
-                            <span className="font-bold text-slate-800">{p.descricao}</span>
-                            <span className="text-slate-400 text-[11px] ml-2">
-                              {p.quantidade}x R${' '}
-                              {p.valor_unitario.toLocaleString('pt-BR', {
-                                minimumFractionDigits: 2,
-                              })}
-                            </span>
+                    {/* Tabela de peças adicionadas */}
+                    {pecas.length > 0 ? (
+                      <div className="space-y-1.5 pt-2">
+                        {pecas.map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs uppercase font-medium"
+                          >
+                            <div>
+                              <span className="font-bold text-slate-800">{p.descricao}</span>
+                              <span className="text-slate-400 text-[11px] ml-2">
+                                {p.quantidade}x R${' '}
+                                {p.valor_unitario.toLocaleString('pt-BR', {
+                                  minimumFractionDigits: 2,
+                                })}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#2070A0]">
+                                R${' '}
+                                {p.valor_total.toLocaleString('pt-BR', {
+                                  minimumFractionDigits: 2,
+                                })}
+                              </span>
+                              {!isViewingOnly && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemovePeca(p.id)}
+                                  className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#2070A0]">
-                              R${' '}
-                              {p.valor_total.toLocaleString('pt-BR', {
-                                minimumFractionDigits: 2,
-                              })}
-                            </span>
-                            {!isViewingOnly && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRemovePeca(p.id)}
-                                className="h-7 w-7 p-0 text-slate-400 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-[11px] text-slate-400 uppercase font-medium">
-                      NENHUMA PEÇA REGISTRADA NESTA MANUTENÇÃO.
-                    </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 uppercase font-medium">
+                        NENHUMA PEÇA REGISTRADA NESTA MANUTENÇÃO.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* CARD DE SOLICITAÇÕES DE PEÇAS VINCULADAS */}
+              <div className="bg-slate-50/60 p-5 rounded-3xl border border-slate-200/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Package className="h-4 w-4 text-[#2070A0]" />
+                    SOLICITAÇÕES DE PEÇAS REGISTRADAS
+                  </h3>
+                  {editingId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const rec = records.find((r) => r.id === editingId)
+                        if (rec) handleOpenSolicitarPeca(rec)
+                      }}
+                      className="h-8 px-3 rounded-xl bg-[#2070A0] text-white text-[10px] font-bold uppercase gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      SOLICITAR NOVA PEÇA
+                    </Button>
                   )}
                 </div>
+
+                {solicitacoesPecas.length > 0 ? (
+                  <div className="space-y-2">
+                    {solicitacoesPecas.map((sp) => (
+                      <div
+                        key={sp.id}
+                        className="p-3 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-medium uppercase"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-slate-800">{sp.descricao}</span>
+                            <Badge className="bg-blue-50 text-[#2070A0] border-blue-200 font-bold text-[9px]">
+                              {sp.quantidade} UN
+                            </Badge>
+                          </div>
+                          {sp.observacao && (
+                            <p className="text-[11px] text-slate-500 font-semibold">
+                              OBS: {sp.observacao}
+                            </p>
+                          )}
+                          <span className="text-[10px] text-slate-400 font-bold">
+                            SOLICITADO POR: {sp.solicitado_por} EM {sp.data_solicitacao}
+                          </span>
+                        </div>
+                        <Badge className="bg-amber-100 text-amber-800 border-amber-300 font-bold text-[10px] self-start sm:self-auto">
+                          {sp.status || 'PENDENTE'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400 uppercase font-medium">
+                    NENHUMA SOLICITAÇÃO DE PEÇA PENDENTE PARA ESTA MANUTENÇÃO.
+                  </p>
+                )}
               </div>
 
               {/* CARD 6: ANEXOS (ORÇAMENTO, LAUDO, FOTOS) */}
@@ -1653,7 +1874,8 @@ export default function Manutencao() {
               </DialogTitle>
             </div>
             <DialogDescription className="text-xs text-slate-500 uppercase font-medium">
-              ATIVO: {decisionRecord?.asset_nome} (UNIDADE: {decisionRecord?.solicitante_unidade})
+              EQUIPAMENTO: {getEquipmentDisplayName(decisionRecord)} (UNIDADE:{' '}
+              {decisionRecord?.solicitante_unidade})
             </DialogDescription>
           </DialogHeader>
 
@@ -1693,6 +1915,84 @@ export default function Manutencao() {
               CONFIRMAR {decisionAction}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL DE SOLICITAR PEÇA (PRODUÇÃO / MATRIZ) */}
+      <Dialog open={partModalOpen} onOpenChange={setPartModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-[#2070A0]">
+              <Package className="h-5 w-5" />
+              <DialogTitle className="text-base font-extrabold uppercase">
+                SOLICITAR PEÇA / COMPONENTE
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-slate-500 uppercase font-medium">
+              EQUIPAMENTO: {getEquipmentDisplayName(partTargetRecord)} (UNIDADE:{' '}
+              {partTargetRecord?.solicitante_unidade || userUnidade})
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveSolicitacaoPeca} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 uppercase">
+                DESCRIÇÃO DA PEÇA / ITEM NECESSÁRIO *
+              </Label>
+              <Input
+                required
+                value={partItemDescricao}
+                onChange={(e) => setPartItemDescricao(e.target.value)}
+                placeholder="EX.: ROLAMENTO 6205, VÁLVULA SOLENOIDE, CORREIA..."
+                className="h-11 rounded-2xl border-slate-200 uppercase text-xs font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 uppercase">
+                QUANTIDADE NECESSÁRIA *
+              </Label>
+              <Input
+                type="number"
+                min="1"
+                required
+                value={partItemQuantidade}
+                onChange={(e) => setPartItemQuantidade(e.target.value)}
+                className="h-11 rounded-2xl border-slate-200 text-xs font-bold"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 uppercase">
+                OBSERVAÇÃO / MOTIVO
+              </Label>
+              <Textarea
+                rows={3}
+                value={partItemObservacao}
+                onChange={(e) => setPartItemObservacao(e.target.value)}
+                placeholder="EX.: PEÇA DESGASTADA, NECESSÁRIA PARA VOLTAR A MÁQUINA A OPERAR..."
+                className="rounded-2xl border-slate-200 uppercase text-xs font-medium"
+              />
+            </div>
+
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPartModalOpen(false)}
+                className="h-10 px-4 rounded-2xl border-slate-200 font-bold uppercase text-xs"
+              >
+                CANCELAR
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSavingPart}
+                className="h-10 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#1a5b82] text-white font-bold uppercase text-xs"
+              >
+                {isSavingPart ? 'REGISTRANDO...' : 'REGISTRAR SOLICITAÇÃO'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

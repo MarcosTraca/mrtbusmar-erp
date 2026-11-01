@@ -502,7 +502,7 @@ export default function Compras() {
 
         maintenance_record: maintenanceRecordId || undefined,
         maintenance_descricao: maintObj
-          ? `[${maintObj.asset_nome || 'MANUT'}] ${maintObj.descricao_problema}`.toUpperCase()
+          ? `[${maintObj.equipamento_nome || maintObj.asset_nome || 'MANUT'}] ${maintObj.descricao_problema}`.toUpperCase()
           : undefined,
       }
 
@@ -1463,9 +1463,11 @@ export default function Compras() {
                     <SelectItem value="NENHUM">SEM VÍNCULO COM MANUTENÇÃO</SelectItem>
                     {maintenances.map((m) => (
                       <SelectItem key={m.id} value={m.id}>
-                        [{m.asset_nome || 'MANUT'}] {m.descricao_problema} ({m.status})
+                        [{m.solicitante_unidade}]{' '}
+                        {m.equipamento_nome || m.asset_nome || 'EQUIPAMENTO'} —{' '}
+                        {m.descricao_problema}
                       </SelectItem>
-                    ))}
+                    ))}{' '}
                   </SelectContent>
                 </Select>
                 <p className="text-[10px] text-sky-700 font-semibold">
