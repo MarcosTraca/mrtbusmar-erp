@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-01T03:15:47.989Z",
+  "generatedAt": "2026-11-01T03:34:45.633Z",
   "collections": [
     {
       "name": "users",
@@ -6988,6 +6988,183 @@
         "CREATE INDEX idx_agenda_target_role ON agenda_events (target_role)",
         "CREATE INDEX idx_agenda_created_by ON agenda_events (created_by)",
         "CREATE INDEX idx_agenda_status ON agenda_events (status)"
+      ]
+    },
+    {
+      "name": "patrimonio_assets",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "nome",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tipo",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["CARRO", "MAQUINA OPERACIONAL", "IMÓVEL"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ATIVO", "INATIVO", "VENDIDO", "MANUTENÇÃO"]
+        },
+        {
+          "name": "localizacao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["MATRIZ", "FILIAL"]
+        },
+        {
+          "name": "numero_serie",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "placa",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "chassi",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "carro_modelo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "carro_ano",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maquina_ano_fabricacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maquina_modelo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maquina_fabricante",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "maquina_peso",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem_compra",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["NACIONAL", "IMPORTADO"]
+        },
+        {
+          "name": "valor_compra",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "numero_nf",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nome_fabricante",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nome_importador",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data_aquisicao",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "anexos",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "criado_por_nome",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_patrimonio_tipo ON patrimonio_assets (tipo)",
+        "CREATE INDEX idx_patrimonio_status ON patrimonio_assets (status)",
+        "CREATE INDEX idx_patrimonio_local ON patrimonio_assets (localizacao)",
+        "CREATE INDEX idx_patrimonio_placa ON patrimonio_assets (placa)",
+        "CREATE INDEX idx_patrimonio_created ON patrimonio_assets (created DESC)"
       ]
     }
   ]

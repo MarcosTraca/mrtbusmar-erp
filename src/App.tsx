@@ -61,6 +61,7 @@ import ProducaoDistribuicao from '@/pages/ProducaoDistribuicao'
 import TransferenciaMateriais from '@/pages/TransferenciaMateriais'
 import Fornecedores from '@/pages/Fornecedores'
 import FornecedorForm from '@/pages/FornecedorForm'
+import Patrimonio from '@/pages/Patrimonio'
 import CredenciaisColaboradores from '@/pages/CredenciaisColaboradores'
 import LinhasWhatsApp from '@/pages/LinhasWhatsApp'
 import Bancos from '@/pages/Bancos'
@@ -249,6 +250,15 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="fornecedores" moduleName="EDITAR FORNECEDOR">
                   <FornecedorForm />
+                </RoleRouteGuard>
+              }
+            />
+            {/* Módulo Patrimônio */}
+            <Route
+              path="/patrimonio"
+              element={
+                <RoleRouteGuard moduleKey="patrimonio" moduleName="PATRIMÔNIO">
+                  <Patrimonio />
                 </RoleRouteGuard>
               }
             />

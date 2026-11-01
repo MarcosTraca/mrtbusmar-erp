@@ -208,6 +208,13 @@ export const MODULE_MENUS: ModuleDefinition[] = [
     description:
       'Permite gerenciar cadastro completo de fornecedores, dados de contato e dados bancários para pagamentos.',
   },
+  {
+    key: 'patrimonio',
+    name: 'Patrimônio',
+    path: '/patrimonio',
+    description:
+      'Permite cadastrar, acompanhar e gerenciar bens de patrimônio (carros, máquinas operacionais e imóveis) em Matriz e Filial.',
+  },
 ]
 
 export const APP_MENUS = [
@@ -220,6 +227,7 @@ export const APP_MENUS = [
     path: '/producao/transferencia',
   },
   { key: 'fornecedores', name: 'Fornecedores', path: '/fornecedores' },
+  { key: 'patrimonio', name: 'Patrimônio', path: '/patrimonio' },
   { key: 'clientes', name: 'Clientes', path: '/clientes' },
   { key: 'financeiro', name: 'Módulo Financeiro', path: '/financeiro' },
   { key: 'ordens_servico', name: 'Ordens de Serviço (OS)', path: '/ordens-servico' },

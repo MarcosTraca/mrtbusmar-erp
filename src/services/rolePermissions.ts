@@ -105,6 +105,13 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     description: 'CADASTRO DE FORNECEDORES E PARCEIROS',
   },
   {
+    key: 'patrimonio',
+    name: 'PATRIMÔNIO',
+    path: '/patrimonio',
+    category: 'PRINCIPAL',
+    description: 'GESTÃO E CONTROLE DE PATRIMÔNIO (CARROS, MÁQUINAS E IMÓVEIS)',
+  },
+  {
     key: 'clientes',
     name: 'CLIENTES',
     path: '/clientes',
@@ -318,6 +325,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     producao_unidades: false, // BLOQUEADO PARA PRODUÇÃO
     transferencia_materiais: true, // VISÍVEL POR PADRÃO PARA PRODUÇÃO
     fornecedores: false,
+    patrimonio: true,
     clientes: false,
     financeiro: false,
     analise_credito: false,
@@ -357,6 +365,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     producao_unidades: false,
     transferencia_materiais: false,
     fornecedores: true,
+    patrimonio: true,
     clientes: true,
     financeiro: true,
     analise_credito: true,
@@ -396,6 +405,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     producao_unidades: true,
     transferencia_materiais: false,
     fornecedores: true,
+    patrimonio: true,
     clientes: true,
     financeiro: true,
     analise_credito: true,
@@ -435,6 +445,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     producao_unidades: false,
     transferencia_materiais: false,
     fornecedores: false,
+    patrimonio: false,
     clientes: true,
     financeiro: false,
     analise_credito: false,

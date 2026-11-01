@@ -344,6 +344,13 @@ export default function Layout() {
       icon: Store,
       visible: isMenuVisible('fornecedores'),
     },
+    {
+      key: 'patrimonio',
+      name: 'Patrimônio',
+      path: '/patrimonio',
+      icon: Landmark,
+      visible: isMenuVisible('patrimonio'),
+    },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
       key: 'financeiro',
@@ -585,6 +592,7 @@ export default function Layout() {
     if (path.startsWith('/fornecedores/novo')) return 'NOVO FORNECEDOR'
     if (path.startsWith('/fornecedores/')) return 'FICHA DO FORNECEDOR'
     if (path.startsWith('/fornecedores')) return 'FORNECEDORES'
+    if (path.startsWith('/patrimonio')) return 'PATRIMÔNIO (CARROS, MÁQUINAS & IMÓVEIS)'
     if (path.startsWith('/clientes/novo')) return 'Novo Cliente'
     if (path.startsWith('/clientes/')) return 'Editar Cliente'
     if (path.startsWith('/clientes')) return 'Cadastro de Clientes'
