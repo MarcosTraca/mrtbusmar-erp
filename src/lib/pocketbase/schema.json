@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-01T12:09:02.927Z",
+  "generatedAt": "2026-11-01T12:21:13.627Z",
   "collections": [
     {
       "name": "users",
@@ -4363,6 +4363,19 @@
           "required": false,
           "system": false,
           "selectValues": ["ATIVO", "INATIVO"]
+        },
+        {
+          "name": "material_types",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "classification",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["FABRICANTE", "DISTRIBUIDOR", "REVENDA"]
         }
       ],
       "indexes": ["CREATE INDEX idx_suppliers_name ON suppliers (name)"]

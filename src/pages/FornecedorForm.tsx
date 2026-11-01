@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Package,
+  Layers,
+  Lock,
 } from 'lucide-react'
 import {
   getSupplierById,
@@ -22,6 +25,7 @@ import {
   deleteSupplier,
   SupplierInput,
   SupplierStatus,
+  SupplierClassification,
 } from '@/services/suppliers'
 import {
   lookupCnpj,
@@ -49,7 +53,8 @@ export function FornecedorForm() {
   const isEditing = Boolean(id && id !== 'novo')
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { canAdd, canUpdate, canDelete } = useModulePermission('fornecedores')
+  const { canAdd, canUpdate, canDelete, canEdit, isAdmin } = useModulePermission('fornecedores')
+  const isReadOnly = isEditing ? !canUpdate && !canEdit && !isAdmin : !canAdd && !isAdmin
 
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(isEditing)
@@ -79,6 +84,8 @@ export function FornecedorForm() {
     pix_key_type: undefined,
     pix_key: '',
     status: 'ATIVO',
+    material_types: '',
+    classification: undefined,
     notes: '',
   })
 
@@ -113,6 +120,8 @@ export function FornecedorForm() {
             pix_key_type: sup.pix_key_type || undefined,
             pix_key: sup.pix_key || '',
             status: sup.status || 'ATIVO',
+            material_types: sup.material_types || '',
+            classification: sup.classification || undefined,
             notes: sup.notes || '',
           })
         }
@@ -242,6 +251,10 @@ export function FornecedorForm() {
         pix_key_type: formData.pix_key_type,
         pix_key: formData.pix_key?.trim() || '',
         status: formData.status || 'ATIVO',
+        material_types: formData.material_types?.trim()
+          ? formData.material_types.trim().toUpperCase()
+          : '',
+        classification: formData.classification || undefined,
         notes: formData.notes?.trim()?.toUpperCase() || '',
       }
 
@@ -309,29 +322,40 @@ export function FornecedorForm() {
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-[1200px] mx-auto animate-in fade-in-50 duration-200">
+      {/* Banner de Modo Somente Leitura */}
+      {isReadOnly && (
+        <div className="flex items-center gap-2.5 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl text-amber-800 dark:text-amber-200 text-xs font-bold uppercase">
+          <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            MODO SOMENTE LEITURA: SEU CARRO/USUÁRIO NÃO POSSUI PERMISSÃO PARA EDITAR OU SALVAR ESTE
+            CADASTRO.
+          </span>
+        </div>
+      )}
+
       {/* Barra Superior */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => navigate('/fornecedores')}
-            className="h-10 w-10 p-0 rounded-xl text-[#6E7A68] hover:text-[#22301E] dark:hover:text-white hover:bg-[#EDF4E9] dark:hover:bg-[#20291D]"
+            className="h-10 w-10 p-0 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             title="VOLTAR PARA A LISTA"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
 
-          <div className="h-11 w-11 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-sm">
+          <div className="h-11 w-11 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-sm">
             <Building2 className="h-6 w-6" />
           </div>
 
           <div>
-            <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-tight">
+            <h1 className="font-serif italic font-bold text-xl sm:text-2xl text-slate-800 dark:text-slate-100 uppercase tracking-tight">
               {isEditing ? formData.name || 'EDITAR FORNECEDOR' : 'NOVO FORNECEDOR'}
             </h1>
-            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase">
               {isEditing
                 ? 'ATUALIZAÇÃO CADASTRAL'
                 : 'PREENCHA OS DADOS PARA CADASTRAR O FORNECEDOR'}
@@ -341,10 +365,17 @@ export function FornecedorForm() {
 
         {/* Status Badge */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-[#F4F8F2] dark:bg-[#161D14] px-3 py-1.5 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
-            <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-              STATUS:
-            </span>
+          {formData.classification && (
+            <div className="flex items-center gap-1.5 bg-[#2070A0]/10 px-3 py-1.5 rounded-xl border border-[#2070A0]/30">
+              <span className="text-[10px] font-bold text-[#2070A0] uppercase">CLASSIFICAÇÃO:</span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-[#2070A0] text-white shadow-2xs">
+                {formData.classification}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-slate-500 uppercase">STATUS:</span>
             <span
               className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
                 formData.status === 'ATIVO' ? 'bg-[#2E7D32] text-white' : 'bg-[#C62828] text-white'
@@ -354,14 +385,14 @@ export function FornecedorForm() {
             </span>
           </div>
 
-          {isEditing && canDelete && (
+          {isEditing && canDelete && !isReadOnly && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={loading}
               onClick={handleDelete}
-              className="h-10 rounded-xl border-[#FFCDD2] dark:border-[#5C2B2B] text-[#C62828] dark:text-[#EF9A9A] hover:bg-[#FFEBEE] dark:hover:bg-[#341B1B] text-xs font-bold uppercase flex items-center gap-1.5"
+              className="h-10 rounded-xl border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-bold uppercase flex items-center gap-1.5"
             >
               <Trash2 className="h-4 w-4" />
               <span className="hidden sm:inline">EXCLUIR</span>
@@ -372,10 +403,10 @@ export function FornecedorForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* CARD 1: DADOS DA EMPRESA */}
-        <div className="bg-white dark:bg-[#1E261B] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#2C3629]">
-            <Building2 className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <Building2 className="h-5 w-5 text-[#2070A0]" />
+            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
               DADOS DA EMPRESA
             </h2>
           </div>
@@ -383,157 +414,170 @@ export function FornecedorForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Nome / Razão Social */}
             <div className="lg:col-span-2 space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 NOME / RAZÃO SOCIAL *
               </Label>
               <Input
                 required
+                disabled={isReadOnly}
                 value={formData.name}
                 onChange={(e) => handleChange('name', e.target.value)}
                 placeholder="EX.: DISTRIBUIDORA DE PEÇAS E SERVIÇOS LTDA"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Nome Fantasia */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 NOME FANTASIA
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.trade_name}
                 onChange={(e) => handleChange('trade_name', e.target.value)}
                 placeholder="EX.: MRT PEÇAS"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* CNPJ / CPF com Consulta Automática */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                   CNPJ / CPF
                 </Label>
                 {searchingCnpj && (
-                  <span className="text-[10px] text-[#5B8C51] font-bold flex items-center gap-1 uppercase">
+                  <span className="text-[10px] text-[#2070A0] font-bold flex items-center gap-1 uppercase">
                     <Loader2 className="h-3 w-3 animate-spin" /> CONSULTANDO...
                   </span>
                 )}
               </div>
               <div className="relative">
                 <Input
+                  disabled={isReadOnly}
                   value={formData.cnpj}
                   onChange={(e) => handleChange('cnpj', formatCnpj(e.target.value))}
                   onBlur={handleCnpjBlur}
                   placeholder="00.000.000/0000-00"
-                  className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-mono font-semibold uppercase bg-white dark:bg-[#161D14] pr-10"
+                  className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono font-semibold uppercase bg-white dark:bg-slate-950 pr-10 focus:ring-[#2070A0]"
                 />
-                <button
-                  type="button"
-                  onClick={handleCnpjBlur}
-                  disabled={searchingCnpj}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#8FB887] hover:text-[#5B8C51]"
-                  title="CONSULTAR CNPJ NA RECEITA"
-                >
-                  <Search className="h-4 w-4" />
-                </button>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={handleCnpjBlur}
+                    disabled={searchingCnpj}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-[#2070A0]"
+                    title="CONSULTAR CNPJ NA RECEITA"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
 
             {/* Inscrição Estadual */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 INSCRIÇÃO ESTADUAL
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.state_registration}
                 onChange={(e) => handleChange('state_registration', e.target.value)}
                 placeholder="EX.: 123.456.789.000"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-mono uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* CEP */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                   CEP
                 </Label>
                 {searchingCep && (
-                  <span className="text-[10px] text-[#5B8C51] font-bold flex items-center gap-1 uppercase">
+                  <span className="text-[10px] text-[#2070A0] font-bold flex items-center gap-1 uppercase">
                     <Loader2 className="h-3 w-3 animate-spin" /> CONSULTANDO...
                   </span>
                 )}
               </div>
               <div className="relative">
                 <Input
+                  disabled={isReadOnly}
                   value={formData.postal_code}
                   onChange={(e) => handleChange('postal_code', formatCep(e.target.value))}
                   onBlur={handleCepBlur}
                   placeholder="00000-000"
-                  className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-mono uppercase bg-white dark:bg-[#161D14] pr-10"
+                  className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono uppercase bg-white dark:bg-slate-950 pr-10 focus:ring-[#2070A0]"
                 />
-                <button
-                  type="button"
-                  onClick={handleCepBlur}
-                  disabled={searchingCep}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#8FB887] hover:text-[#5B8C51]"
-                  title="CONSULTAR ENDEREÇO PELO CEP"
-                >
-                  <Search className="h-4 w-4" />
-                </button>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={handleCepBlur}
+                    disabled={searchingCep}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-[#2070A0]"
+                    title="CONSULTAR ENDEREÇO PELO CEP"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
 
             {/* Endereço */}
             <div className="lg:col-span-2 space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 ENDEREÇO (LOGRADOURO)
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.address}
                 onChange={(e) => handleChange('address', e.target.value)}
                 placeholder="EX.: AVENIDA INDUSTRIAL"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Número */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 NÚMERO
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.number}
                 onChange={(e) => handleChange('number', e.target.value)}
                 placeholder="EX.: 1250"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Complemento */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 COMPLEMENTO
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.complement}
                 onChange={(e) => handleChange('complement', e.target.value)}
                 placeholder="EX.: GALPÃO B - SALA 4"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Bairro */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 BAIRRO
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.neighborhood}
                 onChange={(e) => handleChange('neighborhood', e.target.value)}
                 placeholder="EX.: DISTRITO INDUSTRIAL"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
@@ -541,26 +585,28 @@ export function FornecedorForm() {
             <div className="space-y-1.5">
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2 space-y-1.5">
-                  <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                     CIDADE
                   </Label>
                   <Input
+                    disabled={isReadOnly}
                     value={formData.city}
                     onChange={(e) => handleChange('city', e.target.value)}
                     placeholder="EX.: SÃO PAULO"
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                    className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+                  <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                     UF
                   </Label>
                   <Input
+                    disabled={isReadOnly}
                     maxLength={2}
                     value={formData.state}
                     onChange={(e) => handleChange('state', e.target.value)}
                     placeholder="SP"
-                    className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase text-center font-bold bg-white dark:bg-[#161D14]"
+                    className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase text-center font-bold bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
                   />
                 </div>
               </div>
@@ -568,11 +614,92 @@ export function FornecedorForm() {
           </div>
         </div>
 
-        {/* CARD 2: CONTATO */}
-        <div className="bg-white dark:bg-[#1E261B] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#2C3629]">
-            <Phone className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide">
+        {/* CARD NOVO: MATERIAIS FORNECIDOS E CLASSIFICAÇÃO */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <Package className="h-5 w-5 text-[#2070A0]" />
+            <div>
+              <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
+                MATERIAIS FORNECIDOS E CLASSIFICAÇÃO DO FORNECEDOR
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 uppercase">
+                ESPECIFICAÇÕES DOS MATERIAIS / INSUMOS E TIPO DE OPERAÇÃO DO FORNECEDOR
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Classificação do Fornecedor */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
+                CLASSIFICAÇÃO DO FORNECEDOR
+              </Label>
+              <Select
+                disabled={isReadOnly}
+                value={formData.classification || 'NONE'}
+                onValueChange={(val) =>
+                  handleChange(
+                    'classification',
+                    val === 'NONE' ? undefined : (val as SupplierClassification),
+                  )
+                }
+              >
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold uppercase focus:ring-[#2070A0]">
+                  <SelectValue placeholder="SELECIONE A CLASSIFICAÇÃO..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
+                  <SelectItem value="NONE" className="text-xs uppercase text-slate-500">
+                    NÃO INFORMADO
+                  </SelectItem>
+                  <SelectItem
+                    value="FABRICANTE"
+                    className="text-xs font-bold uppercase text-[#2070A0]"
+                  >
+                    FABRICANTE
+                  </SelectItem>
+                  <SelectItem
+                    value="DISTRIBUIDOR"
+                    className="text-xs font-bold uppercase text-[#2E7D32]"
+                  >
+                    DISTRIBUIDOR
+                  </SelectItem>
+                  <SelectItem
+                    value="REVENDA"
+                    className="text-xs font-bold uppercase text-[#E65100]"
+                  >
+                    REVENDA
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-slate-500 uppercase">
+                SELECIONE SE O FORNECEDOR É FABRICANTE, DISTRIBUIDOR OU REVENDA.
+              </p>
+            </div>
+
+            {/* Tipo de Material que Fornece */}
+            <div className="md:col-span-2 space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
+                TIPO DE MATERIAL QUE FORNECE
+              </Label>
+              <Input
+                disabled={isReadOnly}
+                value={formData.material_types}
+                onChange={(e) => handleChange('material_types', e.target.value)}
+                placeholder="EX.: CHAPAS, PERFIS, INSUMOS DE SOLDA, PARAFUSOS, CORRENTES, TINTAS"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+              />
+              <p className="text-[10px] text-slate-500 uppercase">
+                INFORME OS MATERIAIS EM CAIXA ALTA SEPARADOS POR VÍRGULA OU PALAVRAS-CHAVE.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* CARD 3: CONTATO */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <Phone className="h-5 w-5 text-[#2070A0]" />
+            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
               INFORMAÇÕES DE CONTATO
             </h2>
           </div>
@@ -580,68 +707,72 @@ export function FornecedorForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Telefone */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 TELEFONE PRINCIPAL
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.phone}
                 onChange={(e) => handleChange('phone', formatPhone(e.target.value))}
                 placeholder="(00) 0000-0000"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Celular / WhatsApp */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 CELULAR / WHATSAPP
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.whatsapp}
                 onChange={(e) => handleChange('whatsapp', formatPhone(e.target.value))}
                 placeholder="(00) 90000-0000"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Contato / Responsável */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 PESSOA DE CONTATO
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.contact_person}
                 onChange={(e) => handleChange('contact_person', e.target.value)}
                 placeholder="EX.: MARCOS (VENDEDOR TÉCNICO)"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* E-mail */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 E-MAIL COMERCIAL / FINANCEIRO
               </Label>
               <Input
+                disabled={isReadOnly}
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleChange('email', e.target.value.toLowerCase())}
                 placeholder="contato@fornecedor.com.br"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs lowercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs lowercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
           </div>
         </div>
 
-        {/* CARD 3: DADOS BANCÁRIOS PARA PAGAMENTO */}
-        <div className="bg-white dark:bg-[#1E261B] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#2C3629]">
-            <CreditCard className="h-5 w-5 text-[#5B8C51]" />
+        {/* CARD 4: DADOS BANCÁRIOS PARA PAGAMENTO */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <CreditCard className="h-5 w-5 text-[#2070A0]" />
             <div>
-              <h2 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide">
+              <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
                 DADOS BANCÁRIOS PARA PAGAMENTO
               </h2>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 uppercase">
                 UTILIZADO PELO FINANCEIRO NAS CONTAS A PAGAR PARA LIQUIDAÇÃO E TRANSFERÊNCIAS PIX
               </p>
             </div>
@@ -650,58 +781,62 @@ export function FornecedorForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Banco */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 BANCO / INSTITUIÇÃO
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.bank_name}
                 onChange={(e) => handleChange('bank_name', e.target.value)}
                 placeholder="EX.: 001 - BANCO DO BRASIL / ITAÚ"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Agência */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 AGÊNCIA
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.bank_agency}
                 onChange={(e) => handleChange('bank_agency', e.target.value)}
                 placeholder="EX.: 1234-5"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Conta Corrente */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 CONTA CORRENTE
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.bank_account}
                 onChange={(e) => handleChange('bank_account', e.target.value)}
                 placeholder="EX.: 56789-0"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             {/* Tipo de Chave PIX */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 TIPO DE CHAVE PIX
               </Label>
               <Select
+                disabled={isReadOnly}
                 value={formData.pix_key_type || 'NONE'}
                 onValueChange={(val) =>
                   handleChange('pix_key_type', val === 'NONE' ? undefined : val)
                 }
               >
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#161D14] text-xs font-semibold uppercase">
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-semibold uppercase focus:ring-[#2070A0]">
                   <SelectValue placeholder="SELECIONE O TIPO..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
                   <SelectItem value="NONE" className="text-xs uppercase">
                     NÃO INFORMADO
                   </SelectItem>
@@ -726,54 +861,57 @@ export function FornecedorForm() {
 
             {/* Chave PIX */}
             <div className="lg:col-span-2 space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 CHAVE PIX
               </Label>
               <Input
+                disabled={isReadOnly}
                 value={formData.pix_key}
                 onChange={(e) => handleChange('pix_key', e.target.value)}
                 placeholder="EX.: 00.000.000/0001-99 OU PAGAMENTOS@FORNECEDOR.COM"
-                className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-mono uppercase bg-white dark:bg-[#161D14]"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-mono uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
           </div>
         </div>
 
-        {/* CARD 4: OBSERVAÇÕES E STATUS */}
-        <div className="bg-white dark:bg-[#1E261B] rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#EDF4E9] dark:border-[#2C3629]">
-            <FileText className="h-5 w-5 text-[#5B8C51]" />
-            <h2 className="font-bold text-sm text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-wide">
+        {/* CARD 5: OBSERVAÇÕES E STATUS */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <FileText className="h-5 w-5 text-[#2070A0]" />
+            <h2 className="font-bold text-sm text-slate-800 dark:text-slate-100 uppercase tracking-wide">
               OBSERVAÇÕES E STATUS DO CADASTRO
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 OBSERVAÇÕES GERAIS
               </Label>
               <Textarea
+                disabled={isReadOnly}
                 rows={3}
                 value={formData.notes}
                 onChange={(e) => handleChange('notes', e.target.value)}
                 placeholder="CONDIÇÕES COMERCIAIS, PRAZOS DE ENTREGA HABITUAIS, DESCONTOS ACORDADOS..."
-                className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs uppercase bg-white dark:bg-[#161D14]"
+                className="rounded-xl border-slate-200 dark:border-slate-800 text-xs uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase">
                 SITUAÇÃO DO CADASTRO
               </Label>
               <Select
+                disabled={isReadOnly}
                 value={formData.status || 'ATIVO'}
                 onValueChange={(val: SupplierStatus) => handleChange('status', val)}
               >
-                <SelectTrigger className="h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] bg-white dark:bg-[#161D14] text-xs font-bold uppercase">
+                <SelectTrigger className="h-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold uppercase focus:ring-[#2070A0]">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#DCE8D6] dark:border-[#2C3629]">
+                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
                   <SelectItem value="ATIVO" className="text-xs font-bold uppercase text-[#2E7D32]">
                     ATIVO
                   </SelectItem>
@@ -785,7 +923,7 @@ export function FornecedorForm() {
                   </SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase">
+              <p className="text-[11px] text-slate-500 uppercase">
                 FORNECEDORES INATIVOS NÃO FICAM DISPONÍVEIS PARA NOVOS LANÇAMENTOS.
               </p>
             </div>
@@ -793,7 +931,7 @@ export function FornecedorForm() {
         </div>
 
         {/* Barra de Ações Inferior */}
-        <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#DCE8D6] dark:border-[#2C3629]">
+        <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
           <Button
             type="button"
             variant="outline"
@@ -803,23 +941,30 @@ export function FornecedorForm() {
             VOLTAR
           </Button>
 
-          <Button
-            type="submit"
-            disabled={loading}
-            className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase text-xs h-10 px-6 shadow-sm flex items-center gap-2"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>GRAVANDO...</span>
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                <span>SALVAR FORNECEDOR</span>
-              </>
-            )}
-          </Button>
+          {!isReadOnly ? (
+            <Button
+              type="submit"
+              disabled={loading}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white font-bold uppercase text-xs h-10 px-6 shadow-sm flex items-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>GRAVANDO...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  <span>SALVAR FORNECEDOR</span>
+                </>
+              )}
+            </Button>
+          ) : (
+            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold uppercase">
+              <Lock className="h-4 w-4" />
+              <span>SALVAMENTO DESABILITADO</span>
+            </div>
+          )}
         </div>
       </form>
     </div>

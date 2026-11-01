@@ -1,6 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 
 export type SupplierStatus = 'ATIVO' | 'INATIVO'
+export type SupplierClassification = 'FABRICANTE' | 'DISTRIBUIDOR' | 'REVENDA'
 
 export interface SupplierModel {
   id: string
@@ -25,6 +26,8 @@ export interface SupplierModel {
   pix_key_type?: 'CPF' | 'CNPJ' | 'Telefone' | 'E-mail' | 'Aleatória'
   pix_key?: string
   status?: SupplierStatus
+  material_types?: string
+  classification?: SupplierClassification
   notes?: string
   created?: string
   updated?: string
@@ -52,6 +55,8 @@ export interface SupplierInput {
   pix_key_type?: 'CPF' | 'CNPJ' | 'Telefone' | 'E-mail' | 'Aleatória'
   pix_key?: string
   status?: SupplierStatus
+  material_types?: string
+  classification?: SupplierClassification
   notes?: string
 }
 

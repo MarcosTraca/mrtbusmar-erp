@@ -1242,6 +1242,7 @@ export default function Compras() {
                     {suppliers.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {(s.name || s.trade_name || '').toUpperCase()}
+                        {s.classification ? ` [${s.classification}]` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -342,6 +342,11 @@ export function FornecedorAutocomplete({
                               · {doc}
                             </span>
                           )}
+                          {sup.classification && (
+                            <span className="px-1.5 py-0.2 rounded-md text-[9px] font-black uppercase bg-[#2070A0]/10 text-[#2070A0] border border-[#2070A0]/20">
+                              {sup.classification}
+                            </span>
+                          )}
                         </div>
 
                         {(sup.city || sup.state || sup.phone || sup.whatsapp) && (

@@ -14,20 +14,37 @@ import {
   XCircle,
   CreditCard,
 } from 'lucide-react'
-import { getSuppliers, SupplierModel, SupplierStatus } from '@/services/suppliers'
+import {
+  getSuppliers,
+  SupplierModel,
+  SupplierStatus,
+  SupplierClassification,
+} from '@/services/suppliers'
 import { matchesSearch } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 export function Fornecedores() {
   const navigate = useNavigate()
-  const { canAdd, canUpdate } = useModulePermission('fornecedores')
+  const { canAdd, canUpdate, canEdit, isAdmin } = useModulePermission('fornecedores')
+  const canModify = canUpdate || canEdit || isAdmin
 
   const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'TODOS' | 'ATIVO' | 'INATIVO'>('TODOS')
+  const [classificationFilter, setClassificationFilter] = useState<
+    'TODAS' | SupplierClassification
+  >('TODAS')
+  const [materialFilter, setMaterialFilter] = useState('')
 
   const loadData = async () => {
     setLoading(true)
@@ -54,36 +71,47 @@ export function Fornecedores() {
         if (supStatus !== statusFilter) return false
       }
 
-      // Filtro de texto por nome, razão social, cnpj, telefone, e-mail, cidade
+      // Filtro de classificação
+      if (classificationFilter !== 'TODAS') {
+        if (sup.classification !== classificationFilter) return false
+      }
+
+      // Filtro específico de material
+      if (materialFilter.trim()) {
+        const mat = sup.material_types || ''
+        if (!matchesSearch(mat, materialFilter)) return false
+      }
+
+      // Filtro de busca geral por nome, razão social, cnpj, telefone, e-mail, cidade, materiais, classificação
       if (!search.trim()) return true
-      const searchHaystack = `${sup.name || ''} ${sup.trade_name || ''} ${sup.cnpj || ''} ${sup.phone || ''} ${sup.whatsapp || ''} ${sup.email || ''} ${sup.city || ''} ${sup.state || ''} ${sup.contact_person || ''}`
+      const searchHaystack = `${sup.name || ''} ${sup.trade_name || ''} ${sup.cnpj || ''} ${sup.phone || ''} ${sup.whatsapp || ''} ${sup.email || ''} ${sup.city || ''} ${sup.state || ''} ${sup.contact_person || ''} ${sup.material_types || ''} ${sup.classification || ''}`
       return matchesSearch(searchHaystack, search)
     })
-  }, [suppliers, search, statusFilter])
+  }, [suppliers, search, statusFilter, classificationFilter, materialFilter])
 
   return (
     <div className="space-y-6 p-4 sm:p-6 max-w-[1600px] mx-auto animate-in fade-in-50 duration-200">
       {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#DCE8D6] dark:border-[#2C3629]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-2xl bg-[#5B8C51] text-white flex items-center justify-center shadow-sm">
+          <div className="h-12 w-12 rounded-2xl bg-[#2070A0] text-white flex items-center justify-center shadow-sm">
             <Building2 className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-serif italic font-bold text-2xl text-[#22301E] dark:text-[#E2ECE0] uppercase tracking-tight">
+            <h1 className="font-serif italic font-bold text-2xl text-slate-800 dark:text-slate-100 uppercase tracking-tight">
               FORNECEDORES
             </h1>
-            <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase">
-              CADASTRO COMPLETO DE FORNECEDORES, CONTATOS E DADOS BANCÁRIOS
+            <p className="text-xs text-slate-500 dark:text-slate-400 uppercase">
+              CADASTRO COMPLETO DE FORNECEDORES, MATERIAIS FORNECIDOS, CLASSIFICAÇÃO E CONTATOS
             </p>
           </div>
         </div>
 
-        {canAdd && (
+        {(canAdd || isAdmin) && (
           <Button
             type="button"
             onClick={() => navigate('/fornecedores/novo')}
-            className="rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white font-bold uppercase text-xs h-10 px-4 shadow-sm flex items-center gap-2"
+            className="rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white font-bold uppercase text-xs h-10 px-4 shadow-sm flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
             <span>+ NOVO FORNECEDOR</span>
@@ -92,44 +120,118 @@ export function Fornecedores() {
       </div>
 
       {/* Barra de Filtros e Busca */}
-      <div className="bg-white dark:bg-[#1E261B] p-4 rounded-2xl border border-[#DCE8D6] dark:border-[#2C3629] shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8FB887]" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value.toUpperCase())}
-            placeholder="BUSCAR POR NOME, RAZÃO SOCIAL, CNPJ, TELEFONE, E-MAIL..."
-            className="pl-10 h-10 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] text-xs font-semibold uppercase bg-white dark:bg-[#161D14]"
-          />
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value.toUpperCase())}
+              placeholder="BUSCAR POR NOME, RAZÃO SOCIAL, CNPJ, TIPO DE MATERIAL, CIDADE..."
+              className="pl-10 h-10 rounded-xl border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase bg-white dark:bg-slate-950 focus:ring-[#2070A0]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filtro de Classificação */}
+            <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
+              <span className="text-[10px] font-bold text-slate-500 px-1.5 uppercase flex items-center gap-1">
+                <Filter className="h-3 w-3" />
+                CLASSIFICAÇÃO:
+              </span>
+              <Select
+                value={classificationFilter}
+                onValueChange={(val: any) => setClassificationFilter(val)}
+              >
+                <SelectTrigger className="h-8 min-w-[150px] border-0 bg-transparent text-xs font-bold uppercase focus:ring-0 shadow-none">
+                  <SelectValue placeholder="TODAS" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-slate-200 dark:border-slate-800">
+                  <SelectItem value="TODAS" className="text-xs font-bold uppercase">
+                    TODAS AS CLASSIFICAÇÕES
+                  </SelectItem>
+                  <SelectItem
+                    value="FABRICANTE"
+                    className="text-xs font-bold uppercase text-[#2070A0]"
+                  >
+                    FABRICANTE
+                  </SelectItem>
+                  <SelectItem
+                    value="DISTRIBUIDOR"
+                    className="text-xs font-bold uppercase text-[#2E7D32]"
+                  >
+                    DISTRIBUIDOR
+                  </SelectItem>
+                  <SelectItem
+                    value="REVENDA"
+                    className="text-xs font-bold uppercase text-[#E65100]"
+                  >
+                    REVENDA
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Filtro de Status com Badges Sólidos */}
+            <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
+              <span className="text-[10px] font-bold text-slate-500 px-1.5 uppercase">STATUS:</span>
+              {(['TODOS', 'ATIVO', 'INATIVO'] as const).map((st) => {
+                const isSelected = statusFilter === st
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ${
+                      isSelected
+                        ? st === 'ATIVO'
+                          ? 'bg-[#2E7D32] text-white shadow-xs'
+                          : st === 'INATIVO'
+                            ? 'bg-[#C62828] text-white shadow-xs'
+                            : 'bg-[#2070A0] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
 
-        {/* Filtro de Status com Badges Sólidos */}
-        <div className="flex items-center gap-1.5 shrink-0 bg-[#F4F8F2] dark:bg-[#161D14] p-1 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
-          <span className="text-[10px] font-bold text-[#6E7A68] dark:text-[#9AAB96] px-2 flex items-center gap-1 uppercase">
-            <Filter className="h-3 w-3" />
-            STATUS:
+        {/* Filtro Dedicado de Material */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide shrink-0">
+            FILTRAR POR TIPO DE MATERIAL:
           </span>
-          {(['TODOS', 'ATIVO', 'INATIVO'] as const).map((st) => {
-            const isSelected = statusFilter === st
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ${
-                  isSelected
-                    ? st === 'ATIVO'
-                      ? 'bg-[#2E7D32] text-white shadow-xs'
-                      : st === 'INATIVO'
-                        ? 'bg-[#C62828] text-white shadow-xs'
-                        : 'bg-[#5B8C51] text-white shadow-xs'
-                    : 'text-[#556350] dark:text-[#A7B6A4] hover:bg-[#E2EDE0] dark:hover:bg-[#20291D]'
-                }`}
-              >
-                {st}
-              </button>
-            )
-          })}
+          <div className="relative flex-1">
+            <Input
+              value={materialFilter}
+              onChange={(e) => setMaterialFilter(e.target.value.toUpperCase())}
+              placeholder="EX.: CHAPAS, PERFIS, INSUMOS DE SOLDA, PARAFUSOS, CORRENTES..."
+              className="h-8 rounded-lg border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase bg-slate-50/50 dark:bg-slate-950 focus:ring-[#2070A0]"
+            />
+          </div>
+          {(materialFilter ||
+            classificationFilter !== 'TODAS' ||
+            statusFilter !== 'TODOS' ||
+            search) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('')
+                setStatusFilter('TODOS')
+                setClassificationFilter('TODAS')
+                setMaterialFilter('')
+              }}
+              className="h-8 text-[11px] font-bold uppercase text-slate-500 hover:text-slate-800"
+            >
+              LIMPAR FILTROS
+            </Button>
+          )}
         </div>
       </div>
 
@@ -157,13 +259,13 @@ export function Fornecedores() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#EDF4E9] dark:border-[#2C3629] bg-[#F8FAF7] dark:bg-[#161D14] text-[#6E7A68] dark:text-[#9AAB96] uppercase font-bold text-[11px]">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px]">
                     <th className="py-3 px-4">NOME / RAZÃO SOCIAL</th>
+                    <th className="py-3 px-4">CLASSIFICAÇÃO</th>
+                    <th className="py-3 px-4">TIPO DE MATERIAL</th>
                     <th className="py-3 px-4">CNPJ / CPF</th>
                     <th className="py-3 px-4">TELEFONE / CONTATO</th>
-                    <th className="py-3 px-4">E-MAIL</th>
                     <th className="py-3 px-4">CIDADE / UF</th>
-                    <th className="py-3 px-4">DADOS BANCÁRIOS</th>
                     <th className="py-3 px-4 text-center">STATUS</th>
                     <th className="py-3 px-6 text-right">AÇÕES</th>
                   </tr>
@@ -180,15 +282,15 @@ export function Fornecedores() {
                         {/* Nome / Razão Social */}
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-[#EDF4E9] dark:bg-[#20291D] text-[#3F6B37] dark:text-[#8FC982] flex items-center justify-center shrink-0 border border-[#DCE8D6] dark:border-[#2C3629]">
+                            <div className="h-9 w-9 rounded-xl bg-[#2070A0]/10 text-[#2070A0] flex items-center justify-center shrink-0 border border-[#2070A0]/20">
                               <Building2 className="h-4 w-4" />
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase truncate group-hover:text-[#3F6B37] dark:group-hover:text-[#8FC982] transition-colors">
+                              <p className="font-bold text-slate-800 dark:text-slate-100 uppercase truncate group-hover:text-[#2070A0] transition-colors">
                                 {sup.name}
                               </p>
                               {sup.trade_name && (
-                                <p className="text-[11px] text-[#6E7A68] dark:text-[#9AAB96] uppercase truncate">
+                                <p className="text-[11px] text-slate-500 uppercase truncate">
                                   {sup.trade_name}
                                 </p>
                               )}
@@ -196,8 +298,41 @@ export function Fornecedores() {
                           </div>
                         </td>
 
+                        {/* Classificação (Badge) */}
+                        <td className="py-3.5 px-4">
+                          {sup.classification ? (
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase shadow-2xs ${
+                                sup.classification === 'FABRICANTE'
+                                  ? 'bg-[#2070A0] text-white'
+                                  : sup.classification === 'DISTRIBUIDOR'
+                                    ? 'bg-[#2E7D32] text-white'
+                                    : 'bg-[#E65100] text-white'
+                              }`}
+                            >
+                              {sup.classification}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">-</span>
+                          )}
+                        </td>
+
+                        {/* Tipo de Material que Fornece */}
+                        <td className="py-3.5 px-4 max-w-[240px]">
+                          {sup.material_types ? (
+                            <div
+                              className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase line-clamp-2"
+                              title={sup.material_types}
+                            >
+                              {sup.material_types}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">-</span>
+                          )}
+                        </td>
+
                         {/* CNPJ / CPF */}
-                        <td className="py-3.5 px-4 font-mono font-semibold text-[#22301E] dark:text-[#D4DFD2]">
+                        <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
                           {sup.cnpj || '-'}
                         </td>
 
@@ -205,73 +340,38 @@ export function Fornecedores() {
                         <td className="py-3.5 px-4">
                           <div className="space-y-0.5 text-[11px]">
                             {sup.phone && (
-                              <p className="text-[#22301E] dark:text-[#E2ECE0] flex items-center gap-1">
-                                <Phone className="h-3 w-3 text-[#5B8C51]" /> {sup.phone}
+                              <p className="text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                                <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
                               </p>
                             )}
                             {sup.whatsapp && sup.whatsapp !== sup.phone && (
-                              <p className="text-[#3F6B37] dark:text-[#8FC982] text-[10px]">
+                              <p className="text-emerald-700 dark:text-emerald-400 text-[10px]">
                                 WPP: {sup.whatsapp}
                               </p>
                             )}
                             {sup.contact_person && (
-                              <p className="text-[#8E9B89] uppercase text-[10px]">
+                              <p className="text-slate-500 uppercase text-[10px]">
                                 CONTATO: {sup.contact_person}
                               </p>
                             )}
                             {!sup.phone && !sup.whatsapp && !sup.contact_person && (
-                              <span className="text-[#8E9B89]">-</span>
+                              <span className="text-slate-400">-</span>
                             )}
                           </div>
                         </td>
 
-                        {/* E-mail */}
-                        <td className="py-3.5 px-4 text-[#6E7A68] dark:text-[#9AAB96]">
-                          {sup.email ? (
-                            <div
-                              className="flex items-center gap-1 truncate max-w-[200px]"
-                              title={sup.email}
-                            >
-                              <Mail className="h-3 w-3 text-[#5B8C51] shrink-0" />
-                              <span className="truncate">{sup.email}</span>
-                            </div>
-                          ) : (
-                            <span>-</span>
-                          )}
-                        </td>
-
                         {/* Cidade / UF */}
-                        <td className="py-3.5 px-4 text-[#22301E] dark:text-[#D4DFD2] uppercase">
+                        <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300 uppercase">
                           {sup.city || sup.state ? (
                             <div className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-[#8FB887] shrink-0" />
+                              <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
                               <span>
                                 {sup.city || ''}
                                 {sup.state ? `/${sup.state}` : ''}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[#8E9B89]">-</span>
-                          )}
-                        </td>
-
-                        {/* Dados bancários */}
-                        <td className="py-3.5 px-4 text-[11px] text-[#6E7A68] dark:text-[#9AAB96]">
-                          {sup.bank_name || sup.pix_key ? (
-                            <div className="space-y-0.5">
-                              {sup.bank_name && (
-                                <p className="font-bold text-[#22301E] dark:text-[#E2ECE0] uppercase truncate max-w-[150px]">
-                                  {sup.bank_name}
-                                </p>
-                              )}
-                              {sup.pix_key && (
-                                <p className="text-[10px] text-[#3F6B37] dark:text-[#8FC982] truncate max-w-[150px] font-mono">
-                                  PIX: {sup.pix_key}
-                                </p>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[#8E9B89]">-</span>
+                            <span className="text-slate-400">-</span>
                           )}
                         </td>
 
@@ -303,10 +403,10 @@ export function Fornecedores() {
                               e.stopPropagation()
                               navigate(`/fornecedores/${sup.id}`)
                             }}
-                            className="h-8 px-3 rounded-xl text-[#5B8C51] hover:bg-[#EDF4E9] dark:hover:bg-[#263122] font-bold uppercase text-xs"
+                            className="h-8 px-3 rounded-xl text-[#2070A0] hover:bg-[#2070A0]/10 font-bold uppercase text-xs"
                           >
                             <Edit2 className="h-3.5 w-3.5 mr-1" />
-                            {canUpdate ? 'EDITAR' : 'VISUALIZAR'}
+                            {canModify ? 'EDITAR' : 'VISUALIZAR'}
                           </Button>
                         </td>
                       </tr>
@@ -339,23 +439,41 @@ export function Fornecedores() {
                           >
                             {sup.status || 'ATIVO'}
                           </span>
+                          {sup.classification && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                sup.classification === 'FABRICANTE'
+                                  ? 'bg-[#2070A0] text-white'
+                                  : sup.classification === 'DISTRIBUIDOR'
+                                    ? 'bg-[#2E7D32] text-white'
+                                    : 'bg-[#E65100] text-white'
+                              }`}
+                            >
+                              {sup.classification}
+                            </span>
+                          )}
                         </div>
                         {sup.trade_name && (
-                          <p className="text-xs text-[#6E7A68] dark:text-[#9AAB96] uppercase mt-0.5">
+                          <p className="text-xs text-slate-500 uppercase mt-0.5">
                             {sup.trade_name}
                           </p>
                         )}
-                        <p className="text-xs font-mono text-[#6E7A68] dark:text-[#9AAB96] mt-0.5">
+                        <p className="text-xs font-mono text-slate-500 mt-0.5">
                           {sup.cnpj ? `CNPJ: ${sup.cnpj}` : 'SEM DOCUMENTO'}
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#8FB887] shrink-0 mt-1" />
+                      <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
                     </div>
 
-                    <div className="text-xs text-[#6E7A68] dark:text-[#9AAB96] space-y-1.5 bg-[#F8FAF7] dark:bg-[#161D14] p-3 rounded-xl border border-[#DCE8D6] dark:border-[#2C3629]">
+                    <div className="text-xs text-slate-600 dark:text-slate-400 space-y-1.5 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                      {sup.material_types && (
+                        <p className="text-[11px] font-bold text-[#2070A0] uppercase">
+                          MATERIAIS: {sup.material_types}
+                        </p>
+                      )}
                       {(sup.city || sup.state) && (
                         <p className="flex items-center gap-1.5 uppercase">
-                          <MapPin className="h-3 w-3 text-[#5B8C51]" />
+                          <MapPin className="h-3 w-3 text-[#2070A0]" />
                           <span>
                             {sup.city || ''}
                             {sup.state ? `/${sup.state}` : ''}
@@ -364,20 +482,12 @@ export function Fornecedores() {
                       )}
                       {sup.phone && (
                         <p className="flex items-center gap-1.5">
-                          <Phone className="h-3 w-3 text-[#5B8C51]" /> {sup.phone}
+                          <Phone className="h-3 w-3 text-[#2070A0]" /> {sup.phone}
                         </p>
                       )}
                       {sup.email && (
                         <p className="flex items-center gap-1.5 truncate">
-                          <Mail className="h-3 w-3 text-[#5B8C51]" /> {sup.email}
-                        </p>
-                      )}
-                      {(sup.bank_name || sup.pix_key) && (
-                        <p className="flex items-center gap-1.5 text-[#3F6B37] dark:text-[#8FC982] pt-1 border-t border-[#EDF4E9] dark:border-[#2C3629]">
-                          <CreditCard className="h-3 w-3" />
-                          <span>
-                            {sup.bank_name || ''} {sup.pix_key ? `(PIX: ${sup.pix_key})` : ''}
-                          </span>
+                          <Mail className="h-3 w-3 text-[#2070A0]" /> {sup.email}
                         </p>
                       )}
                     </div>
