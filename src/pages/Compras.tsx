@@ -1776,8 +1776,12 @@ export default function Compras() {
                         </SelectTrigger>
                         <SelectContent className="rounded-xl">
                           <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
-                          <SelectItem value="CARRO">CARRO (VEÍCULO)</SelectItem>
+                          <SelectItem value="CARRO">CARRO</SelectItem>
                           <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
+                          <SelectItem value="IMPRESSORA">IMPRESSORA</SelectItem>
+                          <SelectItem value="COMPUTADOR">COMPUTADOR</SelectItem>
+                          <SelectItem value="FERRAMENTAS">FERRAMENTAS</SelectItem>
+                          <SelectItem value="OUTROS">OUTROS</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

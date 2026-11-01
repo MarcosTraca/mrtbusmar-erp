@@ -1,6 +1,13 @@
 import pb from '@/lib/pocketbase/client'
 
-export type PatrimonioTipo = 'CARRO' | 'MAQUINA OPERACIONAL' | 'IMÓVEL'
+export type PatrimonioTipo =
+  | 'CARRO'
+  | 'MAQUINA OPERACIONAL'
+  | 'IMÓVEL'
+  | 'IMPRESSORA'
+  | 'COMPUTADOR'
+  | 'FERRAMENTAS'
+  | 'OUTROS'
 export type PatrimonioStatus = 'ATIVO' | 'INATIVO' | 'VENDIDO' | 'MANUTENÇÃO'
 export type PatrimonioLocalizacao = 'MATRIZ' | 'FILIAL'
 export type PatrimonioOrigemCompra = 'NACIONAL' | 'IMPORTADO'

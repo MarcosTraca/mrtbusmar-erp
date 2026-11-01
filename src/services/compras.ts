@@ -309,7 +309,14 @@ export async function receiveCompra(
     patrimonioId?: string
     criarNovoAtivo?: boolean
     novoAtivoNome?: string
-    novoAtivoTipo?: 'CARRO' | 'MAQUINA OPERACIONAL' | 'IMÓVEL'
+    novoAtivoTipo?:
+      | 'CARRO'
+      | 'MAQUINA OPERACIONAL'
+      | 'IMÓVEL'
+      | 'IMPRESSORA'
+      | 'COMPUTADOR'
+      | 'FERRAMENTAS'
+      | 'OUTROS'
     manutencaoId?: string
   },
 ): Promise<CompraRecord> {

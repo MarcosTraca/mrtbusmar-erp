@@ -3,6 +3,10 @@ import {
   Car,
   Cog,
   Building,
+  Printer,
+  Monitor,
+  Wrench,
+  Package,
   Plus,
   Search,
   Filter,
@@ -407,35 +411,81 @@ export default function Patrimonio() {
     const carros = assets.filter((a) => a.tipo === 'CARRO').length
     const maquinas = assets.filter((a) => a.tipo === 'MAQUINA OPERACIONAL').length
     const imoveis = assets.filter((a) => a.tipo === 'IMÓVEL').length
+    const impressoras = assets.filter((a) => a.tipo === 'IMPRESSORA').length
+    const computadores = assets.filter((a) => a.tipo === 'COMPUTADOR').length
+    const ferramentas = assets.filter((a) => a.tipo === 'FERRAMENTAS').length
+    const outros = assets.filter((a) => a.tipo === 'OUTROS').length
     const matrizCount = assets.filter((a) => a.localizacao === 'MATRIZ').length
     const filialCount = assets.filter((a) => a.localizacao === 'FILIAL').length
     const valorTotal = assets.reduce((acc, curr) => acc + (curr.valor_compra || 0), 0)
-    return { total, carros, maquinas, imoveis, matrizCount, filialCount, valorTotal }
+    return {
+      total,
+      carros,
+      maquinas,
+      imoveis,
+      impressoras,
+      computadores,
+      ferramentas,
+      outros,
+      matrizCount,
+      filialCount,
+      valorTotal,
+    }
   }, [assets])
 
   const renderTipoBadge = (t: PatrimonioTipo) => {
-    if (t === 'CARRO') {
-      return (
-        <Badge className="bg-[#2070A0]/10 text-[#2070A0] border border-[#2070A0]/30 font-bold uppercase gap-1">
-          <Car className="h-3 w-3" />
-          CARRO
-        </Badge>
-      )
+    switch (t) {
+      case 'CARRO':
+        return (
+          <Badge className="bg-[#2070A0]/10 text-[#2070A0] border border-[#2070A0]/30 font-bold uppercase gap-1">
+            <Car className="h-3 w-3" />
+            CARRO
+          </Badge>
+        )
+      case 'MAQUINA OPERACIONAL':
+        return (
+          <Badge className="bg-[#E67E22]/10 text-[#D35400] border border-[#E67E22]/30 font-bold uppercase gap-1">
+            <Cog className="h-3 w-3" />
+            MÁQUINA OPERACIONAL
+          </Badge>
+        )
+      case 'IMÓVEL':
+        return (
+          <Badge className="bg-[#27AE60]/10 text-[#1E8449] border border-[#27AE60]/30 font-bold uppercase gap-1">
+            <Building className="h-3 w-3" />
+            IMÓVEL
+          </Badge>
+        )
+      case 'IMPRESSORA':
+        return (
+          <Badge className="bg-purple-50 text-purple-700 border border-purple-200 font-bold uppercase gap-1">
+            <Printer className="h-3 w-3" />
+            IMPRESSORA
+          </Badge>
+        )
+      case 'COMPUTADOR':
+        return (
+          <Badge className="bg-cyan-50 text-cyan-800 border border-cyan-200 font-bold uppercase gap-1">
+            <Monitor className="h-3 w-3" />
+            COMPUTADOR
+          </Badge>
+        )
+      case 'FERRAMENTAS':
+        return (
+          <Badge className="bg-amber-50 text-amber-800 border border-amber-300 font-bold uppercase gap-1">
+            <Wrench className="h-3 w-3" />
+            FERRAMENTAS
+          </Badge>
+        )
+      case 'OUTROS':
+      default:
+        return (
+          <Badge className="bg-slate-100 text-slate-700 border border-slate-300 font-bold uppercase gap-1">
+            <Package className="h-3 w-3" />
+            OUTROS
+          </Badge>
+        )
     }
-    if (t === 'MAQUINA OPERACIONAL') {
-      return (
-        <Badge className="bg-[#E67E22]/10 text-[#D35400] border border-[#E67E22]/30 font-bold uppercase gap-1">
-          <Cog className="h-3 w-3" />
-          MÁQUINA
-        </Badge>
-      )
-    }
-    return (
-      <Badge className="bg-[#27AE60]/10 text-[#1E8449] border border-[#27AE60]/30 font-bold uppercase gap-1">
-        <Building className="h-3 w-3" />
-        IMÓVEL
-      </Badge>
-    )
   }
 
   const renderStatusBadge = (st: PatrimonioStatus) => {
@@ -482,7 +532,8 @@ export default function Patrimonio() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 uppercase font-medium">
-            CONTROLE DE CARROS, MÁQUINAS OPERACIONAIS E IMÓVEIS (MATRIZ & FILIAL)
+            CONTROLE DE CARROS, MÁQUINAS OPERACIONAIS, IMÓVEIS, INFORMÁTICA E FERRAMENTAS (MATRIZ &
+            FILIAL)
           </p>
         </div>
 
@@ -587,6 +638,10 @@ export default function Patrimonio() {
                 <SelectItem value="CARRO">CARRO</SelectItem>
                 <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
                 <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
+                <SelectItem value="IMPRESSORA">IMPRESSORA</SelectItem>
+                <SelectItem value="COMPUTADOR">COMPUTADOR</SelectItem>
+                <SelectItem value="FERRAMENTAS">FERRAMENTAS</SelectItem>
+                <SelectItem value="OUTROS">OUTROS</SelectItem>
               </SelectContent>
             </Select>
 
@@ -642,7 +697,8 @@ export default function Patrimonio() {
               NENHUM BEM DE PATRIMÔNIO ENCONTRADO
             </h3>
             <p className="text-xs text-slate-400 uppercase max-w-sm mx-auto">
-              CADASTRE CARROS DA FROTA, MÁQUINAS OPERACIONAIS OU IMÓVEIS PARA VISUALIZAR AQUI.
+              CADASTRE CARROS, MÁQUINAS, IMÓVEIS, IMPRESSORAS, COMPUTADORES, FERRAMENTAS OU OUTROS
+              ATIVOS PARA VISUALIZAR AQUI.
             </p>
           </div>
         ) : (
@@ -714,6 +770,17 @@ export default function Patrimonio() {
                             {asset.descricao?.slice(0, 40) || 'IMÓVEL PATRIMONIAL'}
                           </span>
                         )}
+                        {asset.tipo !== 'CARRO' &&
+                          asset.tipo !== 'MAQUINA OPERACIONAL' &&
+                          asset.tipo !== 'IMÓVEL' && (
+                            <span className="text-slate-500 font-medium truncate block max-w-xs">
+                              {asset.descricao
+                                ? asset.descricao.slice(0, 45)
+                                : asset.nome_fabricante
+                                  ? `FABRICANTE: ${asset.nome_fabricante}`
+                                  : 'SEM OBSERVAÇÕES ESPECÍFICAS'}
+                            </span>
+                          )}
                       </td>
 
                       <td className="py-4 px-4">
@@ -815,7 +882,7 @@ export default function Patrimonio() {
               </div>
             </div>
             <DialogDescription className="text-xs text-slate-500 uppercase font-medium">
-              PREENCHA A FICHA TÉCNICA COMPLETA CONFORME O TIPO DO BEM (CARRO, MÁQUINA OU IMÓVEL).
+              PREENCHA A FICHA TÉCNICA COMPLETA CONFORME O TIPO DO BEM CADASTRADO.
             </DialogDescription>
           </DialogHeader>
 
@@ -897,11 +964,13 @@ export default function Patrimonio() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-2xl">
-                        <SelectItem value="CARRO">CARRO (VEÍCULO)</SelectItem>
-                        <SelectItem value="MAQUINA OPERACIONAL">
-                          MÁQUINA OPERACIONAL (FÁBRICA)
-                        </SelectItem>
-                        <SelectItem value="IMÓVEL">IMÓVEL (PREDIAL)</SelectItem>
+                        <SelectItem value="CARRO">CARRO</SelectItem>
+                        <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
+                        <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
+                        <SelectItem value="IMPRESSORA">IMPRESSORA</SelectItem>
+                        <SelectItem value="COMPUTADOR">COMPUTADOR</SelectItem>
+                        <SelectItem value="FERRAMENTAS">FERRAMENTAS</SelectItem>
+                        <SelectItem value="OUTROS">OUTROS</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

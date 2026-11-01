@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-01T12:21:13.627Z",
+  "generatedAt": "2026-11-01T12:31:19.908Z",
   "collections": [
     {
       "name": "users",
@@ -7025,7 +7025,15 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["CARRO", "MAQUINA OPERACIONAL", "IMÓVEL"]
+          "selectValues": [
+            "CARRO",
+            "MAQUINA OPERACIONAL",
+            "IMÓVEL",
+            "IMPRESSORA",
+            "COMPUTADOR",
+            "FERRAMENTAS",
+            "OUTROS"
+          ]
         },
         {
           "name": "status",
@@ -7221,7 +7229,15 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["CARRO", "MAQUINA OPERACIONAL", "IMÓVEL"]
+          "selectValues": [
+            "CARRO",
+            "MAQUINA OPERACIONAL",
+            "IMÓVEL",
+            "IMPRESSORA",
+            "COMPUTADOR",
+            "FERRAMENTAS",
+            "OUTROS"
+          ]
         },
         {
           "name": "asset_localizacao",

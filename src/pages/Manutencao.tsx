@@ -23,6 +23,9 @@ import {
   Building,
   Car,
   Cog,
+  Printer,
+  Monitor,
+  Package,
   ShieldCheck,
   Filter,
   RefreshCw,
@@ -663,6 +666,14 @@ export default function Manutencao() {
         return <Cog className="h-4 w-4 text-amber-600" />
       case 'IMÓVEL':
         return <Building className="h-4 w-4 text-emerald-600" />
+      case 'IMPRESSORA':
+        return <Printer className="h-4 w-4 text-purple-600" />
+      case 'COMPUTADOR':
+        return <Monitor className="h-4 w-4 text-cyan-600" />
+      case 'FERRAMENTAS':
+        return <Wrench className="h-4 w-4 text-amber-600" />
+      case 'OUTROS':
+        return <Package className="h-4 w-4 text-slate-600" />
       default:
         return <Wrench className="h-4 w-4 text-slate-500" />
     }
@@ -794,9 +805,13 @@ export default function Manutencao() {
               </SelectTrigger>
               <SelectContent className="rounded-2xl">
                 <SelectItem value="TODOS">TODOS OS TIPOS</SelectItem>
-                <SelectItem value="CARRO">CARRO (VEÍCULO)</SelectItem>
+                <SelectItem value="CARRO">CARRO</SelectItem>
                 <SelectItem value="MAQUINA OPERACIONAL">MÁQUINA OPERACIONAL</SelectItem>
                 <SelectItem value="IMÓVEL">IMÓVEL</SelectItem>
+                <SelectItem value="IMPRESSORA">IMPRESSORA</SelectItem>
+                <SelectItem value="COMPUTADOR">COMPUTADOR</SelectItem>
+                <SelectItem value="FERRAMENTAS">FERRAMENTAS</SelectItem>
+                <SelectItem value="OUTROS">OUTROS</SelectItem>
               </SelectContent>
             </Select>
           </div>
