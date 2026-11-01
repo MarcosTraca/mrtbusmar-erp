@@ -450,16 +450,17 @@ export default function OrdensServico() {
     try {
       await deleteServiceOrder(orderToDelete.id)
       toast({
-        title: 'Ordem excluída',
-        description: 'A ordem de serviço foi removida.',
+        title: 'ORDEM EXCLUÍDA',
+        description: 'A ORDEM DE SERVIÇO FOI REMOVIDA COM SUCESSO.',
       })
       setDeleteModalOpen(false)
       setOrderToDelete(null)
       loadData()
     } catch (err: any) {
+      const errMsg = (err?.message || 'FALHA AO EXCLUIR A ORDEM DE SERVIÇO.').toUpperCase()
       toast({
-        title: 'Exclusão bloqueada',
-        description: err?.message || 'Falha ao excluir a ordem de serviço.',
+        title: 'EXCLUSÃO BLOQUEADA',
+        description: errMsg,
         variant: 'destructive',
       })
     } finally {
@@ -1041,7 +1042,7 @@ export default function OrdensServico() {
                       </td>
                     )}
 
-                    {/* 5. Ações (apenas Ver e Reenviar) */}
+                    {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
@@ -1050,88 +1051,85 @@ export default function OrdensServico() {
                         {/* Botão EXPORTAR PDF */}
                         {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
                           <Button
-                            variant="outline"
+                            type="button"
+                            variant="ghost"
                             size="sm"
                             disabled={exportingPdfId === ord.id}
                             onClick={() => handleExportOrderPdfFromList(ord)}
-                            className="h-8 px-2 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-bold text-[11px] uppercase flex items-center gap-1 shadow-2xs"
+                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
                             title="EXPORTAR PDF"
                             aria-label="EXPORTAR PDF"
                           >
                             {exportingPdfId === ord.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2070A0]" />
+                              <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                             ) : (
-                              <FileDown className="h-3.5 w-3.5 text-[#2070A0]" />
+                              <FileDown className="h-4 w-4" />
                             )}
-                            <span className="hidden xl:inline">EXPORTAR PDF</span>
                           </Button>
                         )}
 
-                        {/* Botão Ver */}
+                        {/* Botão VER ORDEM DE SERVIÇO */}
                         <Button
-                          variant="outline"
+                          type="button"
+                          variant="ghost"
                           size="sm"
                           onClick={() => navigate(`/ordens-servico/${ord.id}?view=1`)}
-                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                          title="Ver ordem de serviço (modo somente-leitura)"
+                          className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                          title="VER ORDEM DE SERVIÇO"
+                          aria-label="VER ORDEM DE SERVIÇO"
                         >
-                          <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          Ver
+                          <Eye className="h-4 w-4" />
                         </Button>
 
-                        {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
-                        <div className="inline-flex items-center gap-0.5">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
-                                title="Reenviar ordem de serviço ao cliente"
-                              >
-                                <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                Reenviar
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className="rounded-xl border-[#DCE8D6] min-w-[140px]"
-                            >
-                              <DropdownMenuItem
-                                onClick={() => handleSendWhatsApp(ord)}
-                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                                WhatsApp
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleSendEmail(ord)}
-                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
-                              >
-                                <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
-                                E-mail
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          {getPreferredEmailClient() && (
-                            <button
+                        {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
                               type="button"
-                              onClick={() => {
-                                setPreferredEmailClient(null)
-                                toast({
-                                  title: 'Cliente de e-mail redefinido',
-                                  description:
-                                    'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
-                                })
-                              }}
-                              className="h-6 w-6 rounded-md text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
-                              title="Alterar cliente de e-mail padrão (limpar preferência)"
-                              aria-label="Alterar cliente de e-mail padrão"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                              title="REENVIAR ORDEM DE SERVIÇO"
+                              aria-label="REENVIAR ORDEM DE SERVIÇO"
                             >
-                              <RotateCcw className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
+                              <RotateCw className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="rounded-xl border-[#DCE8D6] min-w-[150px]"
+                          >
+                            <DropdownMenuItem
+                              onClick={() => handleSendWhatsApp(ord)}
+                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                              WHATSAPP
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleSendEmail(ord)}
+                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                              E-MAIL
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* Botão EXCLUIR ORDEM DE SERVIÇO (Último ícone das ações) */}
+                        {(canDelete || isAdmin) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => confirmDelete(ord)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
+                            title="EXCLUIR ORDEM DE SERVIÇO"
+                            aria-label="EXCLUIR ORDEM DE SERVIÇO"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1497,19 +1495,20 @@ export default function OrdensServico() {
         }}
       />
 
-      {/* Modal Excluir */}
+      {/* Modal Excluir Ordem de Serviço */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
           <DialogHeader className="space-y-2">
-            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2 uppercase">
               <Trash2 className="h-5 w-5" />
-              Excluir Ordem de Serviço
+              EXCLUIR ORDEM DE SERVIÇO
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja excluir esta ordem de serviço?
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              TEM CERTEZA QUE DESEJA EXCLUIR ESTA ORDEM DE SERVIÇO? ESTA AÇÃO NÃO PODERÁ SER
+              DESFEITA.
             </DialogDescription>
             {orderToDelete && (
-              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
+              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E] uppercase">
                 {formatOrderOfficialNumber(
                   orderToDelete.number,
                   orderToDelete.order_seq,
@@ -1518,11 +1517,11 @@ export default function OrdensServico() {
               </div>
             )}
             {orderToDelete?.ref_proposal_number && (
-              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
+              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-semibold flex items-center gap-1.5 uppercase">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
                 <span>
-                  Ordem de serviço vinculada à Proposta Comercial{' '}
-                  <strong>{orderToDelete.ref_proposal_number}</strong>.
+                  ORDEM DE SERVIÇO VINCULADA À PROPOSTA COMERCIAL{' '}
+                  <strong>{orderToDelete.ref_proposal_number.toUpperCase()}</strong>.
                 </span>
               </div>
             )}
@@ -1533,18 +1532,18 @@ export default function OrdensServico() {
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="h-9 rounded-xl border-[#DCE8D6]"
+              className="h-9 rounded-xl border-[#DCE8D6] text-xs font-bold uppercase"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               type="button"
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
+              className="h-9 px-4 rounded-xl font-bold uppercase bg-[#C76A5A] hover:bg-[#A85244] text-white"
             >
-              {deleting ? 'Excluindo...' : 'Confirmar'}
+              {deleting ? 'EXCLUINDO...' : 'CONFIRMAR EXCLUSÃO'}
             </Button>
           </DialogFooter>
         </DialogContent>

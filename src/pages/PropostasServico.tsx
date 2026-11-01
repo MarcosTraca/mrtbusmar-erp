@@ -509,18 +509,50 @@ export default function PropostasServico() {
     if (!proposalToDelete) return
     setDeleting(true)
     try {
+      // Verifica se há OS vinculada antes de tentar excluir
+      const offPropNum = formatProposalOfficialNumber(
+        proposalToDelete.number,
+        proposalToDelete.proposal_seq,
+        proposalToDelete.proposal_year,
+      )
+      const rawPropNum = (proposalToDelete.number || '').trim()
+      const refOrd = (proposalToDelete.ref_order_number || '').trim()
+
+      const matchedOrder = serviceOrdersList.find((ord) => {
+        const refProp = (ord.ref_proposal_number || '').trim()
+        if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
+          return true
+        }
+        if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
+          return true
+        }
+        return false
+      })
+
+      if (matchedOrder || refOrd) {
+        const orderIdentifier = matchedOrder?.number || refOrd
+        toast({
+          title: 'EXCLUSÃO BLOQUEADA',
+          description: `NÃO É POSSÍVEL EXCLUIR ESTA PROPOSTA POIS ELA POSSUI A ORDEM DE SERVIÇO ${orderIdentifier.toUpperCase()} VINCULADA. EXCLUA PRIMEIRO A ORDEM DE SERVIÇO.`,
+          variant: 'destructive',
+        })
+        setDeleting(false)
+        return
+      }
+
       await deleteServiceProposal(proposalToDelete.id)
       toast({
-        title: 'Proposta excluída',
-        description: 'A proposta comercial foi removida.',
+        title: 'PROPOSTA EXCLUÍDA',
+        description: 'A PROPOSTA COMERCIAL FOI REMOVIDA COM SUCESSO.',
       })
       setDeleteModalOpen(false)
       setProposalToDelete(null)
       loadData()
     } catch (err: any) {
+      const errMsg = (err?.message || 'FALHA AO EXCLUIR A PROPOSTA DE SERVIÇO.').toUpperCase()
       toast({
-        title: 'Exclusão bloqueada',
-        description: err?.message || 'Falha ao excluir a proposta.',
+        title: 'EXCLUSÃO BLOQUEADA',
+        description: errMsg,
         variant: 'destructive',
       })
     } finally {
@@ -684,6 +716,32 @@ export default function PropostasServico() {
       return
     }
     promptResendWithAttachments(proposal, 'email')
+  }
+
+  const getProposalTotal = (prop: ServiceProposalModel): number => {
+    if (typeof prop.total === 'number' && !isNaN(prop.total) && prop.total > 0) {
+      return prop.total
+    }
+    const anyProp = prop as any
+    if (
+      typeof anyProp.total_amount === 'number' &&
+      !isNaN(anyProp.total_amount) &&
+      anyProp.total_amount > 0
+    ) {
+      return anyProp.total_amount
+    }
+    const items = parseProposalItems(prop.items)
+    if (items.length > 0) {
+      const sum = items.reduce((acc, it) => {
+        const sub =
+          typeof it.subtotal === 'number' && !isNaN(it.subtotal)
+            ? it.subtotal
+            : (it.quantity || 0) * (it.unitPrice || 0)
+        return acc + sub
+      }, 0)
+      if (sum > 0) return sum
+    }
+    return prop.total ?? anyProp.total_amount ?? 0
   }
 
   const formatBRL = (val?: number) => formatCurrencyBRL(val)
@@ -1071,11 +1129,11 @@ export default function PropostasServico() {
                     {/* 4.1. Valor Total da Proposta (R$ alinhado à direita) */}
                     {canViewValues && (
                       <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
-                        {formatBRL(prop.total_amount ?? 0)}
+                        {formatBRL(getProposalTotal(prop))}
                       </td>
                     )}
 
-                    {/* 5. Ações (apenas Ver e Reenviar) */}
+                    {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
                     <td
                       className="py-4 px-6 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
@@ -1084,88 +1142,85 @@ export default function PropostasServico() {
                         {/* Botão EXPORTAR PDF */}
                         {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
                           <Button
-                            variant="outline"
+                            type="button"
+                            variant="ghost"
                             size="sm"
                             disabled={exportingPdfId === prop.id}
                             onClick={() => handleExportProposalPdfFromList(prop)}
-                            className="h-8 px-2 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] font-bold text-[11px] uppercase flex items-center gap-1 shadow-2xs"
+                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
                             title="EXPORTAR PDF"
                             aria-label="EXPORTAR PDF"
                           >
                             {exportingPdfId === prop.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2070A0]" />
+                              <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                             ) : (
-                              <FileDown className="h-3.5 w-3.5 text-[#2070A0]" />
+                              <FileDown className="h-4 w-4" />
                             )}
-                            <span className="hidden xl:inline">EXPORTAR PDF</span>
                           </Button>
                         )}
 
-                        {/* Botão Ver */}
+                        {/* Botão VER PROPOSTA */}
                         <Button
-                          variant="outline"
+                          type="button"
+                          variant="ghost"
                           size="sm"
                           onClick={() => navigate(`/propostas/${prop.id}?view=1`)}
-                          className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1 shadow-2xs"
-                          title="Ver proposta (modo somente-leitura)"
+                          className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                          title="VER PROPOSTA"
+                          aria-label="VER PROPOSTA"
                         >
-                          <Eye className="h-3.5 w-3.5 text-[#5B8C51]" />
-                          Ver
+                          <Eye className="h-4 w-4" />
                         </Button>
 
-                        {/* Botão Reenviar (Dropdown com WhatsApp e E-mail) */}
-                        <div className="inline-flex items-center gap-0.5">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-2.5 rounded-lg border-[#8FB887] text-[#2E7D32] hover:bg-[#E8F5E9] font-semibold text-[11px] flex items-center gap-1"
-                                title="Reenviar proposta ao cliente"
-                              >
-                                <RotateCw className="h-3.5 w-3.5 text-[#5B8C51]" />
-                                Reenviar
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className="rounded-xl border-[#DCE8D6] min-w-[140px]"
-                            >
-                              <DropdownMenuItem
-                                onClick={() => handleSendWhatsApp(prop)}
-                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                                WhatsApp
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleSendEmail(prop)}
-                                className="text-xs font-medium cursor-pointer flex items-center gap-2 py-2"
-                              >
-                                <Mail className="h-3.5 w-3.5 text-[#245D9E]" />
-                                E-mail
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          {getPreferredEmailClient() && (
-                            <button
+                        {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
                               type="button"
-                              onClick={() => {
-                                setPreferredEmailClient(null)
-                                toast({
-                                  title: 'Cliente de e-mail redefinido',
-                                  description:
-                                    'A preferência foi limpa. Você poderá escolher o aplicativo no próximo envio.',
-                                })
-                              }}
-                              className="h-6 w-6 rounded-md text-[#6E7A68] hover:text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center transition-colors"
-                              title="Alterar cliente de e-mail padrão (limpar preferência)"
-                              aria-label="Alterar cliente de e-mail padrão"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                              title="REENVIAR PROPOSTA"
+                              aria-label="REENVIAR PROPOSTA"
                             >
-                              <RotateCcw className="h-3 w-3" />
-                            </button>
-                          )}
-                        </div>
+                              <RotateCw className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="rounded-xl border-[#DCE8D6] min-w-[150px]"
+                          >
+                            <DropdownMenuItem
+                              onClick={() => handleSendWhatsApp(prop)}
+                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                              WHATSAPP
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => handleSendEmail(prop)}
+                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                            >
+                              <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                              E-MAIL
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        {/* Botão EXCLUIR PROPOSTA (Último ícone das ações) */}
+                        {(canDelete || isAdmin) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => confirmDelete(prop)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
+                            title="EXCLUIR PROPOSTA"
+                            aria-label="EXCLUIR PROPOSTA"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1529,19 +1584,20 @@ export default function PropostasServico() {
         }}
       />
 
-      {/* Modal Excluir */}
+      {/* Modal Excluir Proposta */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
           <DialogHeader className="space-y-2">
-            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2">
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2 uppercase">
               <Trash2 className="h-5 w-5" />
-              Excluir Proposta Comercial
+              EXCLUIR PROPOSTA COMERCIAL
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68]">
-              Tem certeza que deseja excluir esta proposta?
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              TEM CERTEZA QUE DESEJA EXCLUIR ESTA PROPOSTA DE SERVIÇO? ESTA AÇÃO NÃO PODERÁ SER
+              DESFEITA.
             </DialogDescription>
             {proposalToDelete && (
-              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E]">
+              <div className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE8D6] text-xs font-mono font-bold text-[#22301E] uppercase">
                 {formatProposalOfficialNumber(
                   proposalToDelete.number,
                   proposalToDelete.proposal_seq,
@@ -1549,16 +1605,33 @@ export default function PropostasServico() {
                 )}
               </div>
             )}
-            {proposalToDelete?.ref_order_number && (
-              <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-medium flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
-                <span>
-                  Proposta vinculada à Ordem de Serviço{' '}
-                  <strong>{proposalToDelete.ref_order_number}</strong>. Exclua primeiro a Ordem de
-                  Serviço.
-                </span>
-              </div>
-            )}
+            {(() => {
+              if (!proposalToDelete) return null
+              const offNum = formatProposalOfficialNumber(
+                proposalToDelete.number,
+                proposalToDelete.proposal_seq,
+                proposalToDelete.proposal_year,
+              )
+              const rawNum = (proposalToDelete.number || '').trim()
+              const refOrd = (proposalToDelete.ref_order_number || '').trim()
+              const matched = serviceOrdersList.find((ord) => {
+                const refP = (ord.ref_proposal_number || '').trim()
+                if (refP && (refP === offNum || refP === rawNum)) return true
+                if (refOrd && (ord.number === refOrd || ord.id === refOrd)) return true
+                return false
+              })
+              const ordDisplay = matched?.number || refOrd
+              if (!ordDisplay) return null
+              return (
+                <div className="p-2.5 rounded-xl bg-[#FFF8F7] border border-[#F6C6C0] text-[11px] text-[#C76A5A] font-semibold flex items-center gap-1.5 uppercase">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#C76A5A]" />
+                  <span>
+                    PROPOSTA VINCULADA À ORDEM DE SERVIÇO{' '}
+                    <strong>{ordDisplay.toUpperCase()}</strong>. EXCLUA PRIMEIRO A ORDEM DE SERVIÇO.
+                  </span>
+                </div>
+              )
+            })()}
           </DialogHeader>
 
           <DialogFooter className="pt-2 gap-2 sm:gap-0">
@@ -1566,18 +1639,18 @@ export default function PropostasServico() {
               type="button"
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="h-9 rounded-xl border-[#DCE8D6]"
+              className="h-9 rounded-xl border-[#DCE8D6] text-xs font-bold uppercase"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               type="button"
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="h-9 px-4 rounded-xl font-semibold bg-[#C76A5A] hover:bg-[#A85244]"
+              className="h-9 px-4 rounded-xl font-bold uppercase bg-[#C76A5A] hover:bg-[#A85244] text-white"
             >
-              {deleting ? 'Excluindo...' : 'Confirmar'}
+              {deleting ? 'EXCLUINDO...' : 'CONFIRMAR EXCLUSÃO'}
             </Button>
           </DialogFooter>
         </DialogContent>
