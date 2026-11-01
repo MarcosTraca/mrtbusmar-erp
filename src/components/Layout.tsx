@@ -353,7 +353,7 @@ export default function Layout() {
     },
     {
       key: 'manutencao',
-      name: 'CONTROLE DE MANUTENÇÃO',
+      name: 'Controle de Manutenção',
       path: '/manutencao',
       icon: Wrench,
       visible: isMenuVisible('manutencao'),
