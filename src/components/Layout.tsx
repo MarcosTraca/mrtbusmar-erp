@@ -84,6 +84,7 @@ import { getUserCanonicalRole, getRolePermissionsMap } from '@/services/rolePerm
 import { useDragReorder } from '@/hooks/useDragReorder'
 import { DragGripHandle } from '@/components/DragGripHandle'
 import { getUserPreference, setUserPreference } from '@/services/userPreferences'
+import { usePendingBadges } from '@/hooks/use-pending-badges'
 
 interface SidebarOrderPreference {
   main?: string[]
@@ -212,6 +213,12 @@ export default function Layout() {
     if (!mod) return false
     return Boolean(mod.visible_in_sidebar)
   }
+
+  // Badges dinâmicos de solicitações pendentes (Compras, Manutenção, etc.)
+  const pendingBadges = usePendingBadges({
+    canViewCompras: isMenuVisible('compras'),
+    canViewManutencao: isMenuVisible('manutencao'),
+  })
 
   // Subitens da pasta CRM (Leads e Atividades)
   const rawCrmSubItems = [
@@ -358,6 +365,8 @@ export default function Layout() {
       path: '/manutencao',
       icon: Wrench,
       visible: isMenuVisible('manutencao'),
+      badge: pendingBadges.formatted.manutencao,
+      hasPending: pendingBadges.manutencao > 0,
     },
     {
       key: 'compras',
@@ -365,6 +374,8 @@ export default function Layout() {
       path: '/compras',
       icon: ShoppingCart,
       visible: isMenuVisible('compras'),
+      badge: pendingBadges.formatted.compras,
+      hasPending: pendingBadges.compras > 0,
     },
     { key: 'clientes', name: 'Clientes', path: '/clientes', icon: Users },
     {
@@ -1380,7 +1391,9 @@ export default function Layout() {
                         } rounded-xl text-xs sm:text-sm font-medium transition-all ${
                           isActive
                             ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
-                            : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
+                            : item.hasPending
+                              ? 'text-[#1B2A38] dark:text-[#E1EAF2] bg-amber-50/60 dark:bg-amber-950/20 hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8] border border-amber-200/50 dark:border-amber-900/30'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
                         }`
                       }
                     >
@@ -1390,16 +1403,21 @@ export default function Layout() {
                         {isVisuallyExpanded && (
                           <DragGripHandle title="Arrastar para reordenar menu" />
                         )}
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            item.hasPending ? 'text-amber-600 dark:text-amber-400' : ''
+                          }`}
+                        />
                         <span className={!isVisuallyExpanded ? 'hidden' : ''}>{item.name}</span>
                       </div>
                       {item.badge !== undefined && (
                         <span
                           className={`${
                             !isVisuallyExpanded
-                              ? 'absolute -top-1 -right-1 px-1.5 py-0.2 min-w-4 text-[9px]'
-                              : 'px-2 py-0.5 text-[10px]'
-                          } rounded-full font-bold bg-[#C76A5A] text-white flex items-center justify-center`}
+                              ? 'absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] h-[18px] text-[10px]'
+                              : 'px-2 py-0.5 min-w-[20px] text-[11px]'
+                          } rounded-full font-bold bg-[#C76A5A] text-white flex items-center justify-center shadow-xs animate-in fade-in zoom-in-75 duration-200`}
+                          title={`${item.badge} pendência(s)`}
                         >
                           {item.badge}
                         </span>
@@ -1687,7 +1705,7 @@ export default function Layout() {
                       <Icon className="h-3.5 w-3.5 shrink-0" />
                       <span>{item.name}</span>
                       {item.badge !== undefined && (
-                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#C76A5A] text-white">
+                        <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#C76A5A] text-white shadow-2xs">
                           {item.badge}
                         </span>
                       )}
@@ -1728,7 +1746,7 @@ export default function Layout() {
           {/* Rodapé Institucional */}
           <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.450
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.454
             </p>
           </footer>
         </div>
