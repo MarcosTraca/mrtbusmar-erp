@@ -8,6 +8,7 @@ import {
   formatProposalOfficialNumber,
   parseProposalItems,
   parseProposalInstallments,
+  parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
 import {
@@ -420,24 +421,16 @@ export async function exportProposalToPdf(
     lineWidth: 0.5,
   })
 
-  // Se hidePrices for verdadeiro, expande a coluna de descrição e oculta colunas de valores
-  const colX = hidePrices
-    ? {
-        item: marginX + 4,
-        codigo: marginX + 36,
-        desc: marginX + 110,
-        qtd: marginX + contentWidth - 85,
-        unit: 0,
-        total: 0,
-      }
-    : {
-        item: marginX + 4,
-        codigo: marginX + 32,
-        desc: marginX + 85,
-        qtd: marginX + 315,
-        unit: marginX + 375,
-        total: marginX + 445,
-      }
+  // Colunas da tabela: VALOR UNITÁRIO e SUBTOTAL permanecem em ambas as variantes (COM e SEM VALORES).
+  // Apenas os itens de serviço ficam sem R$ na variante SEM VALORES.
+  const colX = {
+    item: marginX + 4,
+    codigo: marginX + 32,
+    desc: marginX + 85,
+    qtd: marginX + 315,
+    unit: marginX + 375,
+    total: marginX + 445,
+  }
 
   doc.drawText({
     text: 'ITEM',
@@ -471,28 +464,27 @@ export async function exportProposalToPdf(
     font: 'F2',
     color: COLOR_DARK,
   })
-  if (!hidePrices) {
-    doc.drawText({
-      text: 'VALOR UNIT.',
-      x: colX.unit,
-      y: tableY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
-    doc.drawText({
-      text: 'SUBTOTAL',
-      x: colX.total,
-      y: tableY + 11,
-      fontSize: 7.5,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
-  }
+  doc.drawText({
+    text: 'VALOR UNIT.',
+    x: colX.unit,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
+  doc.drawText({
+    text: 'SUBTOTAL',
+    x: colX.total,
+    y: tableY + 11,
+    fontSize: 7.5,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
 
   currentY += rowHeight
 
   const items = parseProposalItems(proposal.items)
+  const valueCompositionData = parseValueComposition(proposal.value_composition)
 
   if (items.length === 0) {
     doc.drawRect({
@@ -516,7 +508,62 @@ export async function exportProposalToPdf(
   } else {
     for (let i = 0; i < items.length; i++) {
       const it = items[i]
-      const itH = it.description ? 24 : 18
+
+      // Composição de serviços do item
+      const itemComp =
+        valueCompositionData?.itemsComposition?.find(
+          (c: any) =>
+            c.itemIndex === i || c.itemId === it.itemId || (c.itemName && c.itemName === it.name),
+        ) ||
+        valueCompositionData?.itemsComposition?.[i] ||
+        null
+
+      const svcValuesMap = itemComp?.serviceValues || valueCompositionData?.serviceValues || {}
+      const svcQtysMap = itemComp?.serviceQuantities || {}
+
+      const rawTypes =
+        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
+          ? it.serviceTypes
+          : Array.from(new Set([...Object.keys(svcValuesMap), ...Object.keys(svcQtysMap)]))
+
+      const serviceList = rawTypes.map((s: any) => String(s).trim()).filter(Boolean)
+
+      // Descrição limpa
+      const rawDesc = (it.description || '').trim()
+      const cleanDesc = rawDesc
+        ? rawDesc
+            .replace(/R\$\s*[\d.,]+/gi, '')
+            .replace(/\s*-\s*;/g, ';')
+            .trim()
+        : ''
+
+      // Monta as linhas de serviços a exibir no item
+      const serviceDisplayLines: string[] = serviceList.map((svcName) => {
+        const sLower = svcName.toLowerCase()
+        const foundKey = Object.keys(svcValuesMap).find((k) => k.toLowerCase() === sLower)
+        const unitVal = foundKey ? Number(svcValuesMap[foundKey]) : undefined
+
+        const foundQtyKey = Object.keys(svcQtysMap).find((k) => k.toLowerCase() === sLower)
+        const rawQty = foundQtyKey ? Number(svcQtysMap[foundQtyKey]) : 1
+        const qty = rawQty > 0 ? rawQty : 1
+
+        let valStr = ''
+        if (!hidePrices && unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
+          const subVal = unitVal * qty
+          valStr =
+            qty > 1
+              ? ` - ${formatCurrencyBRL(unitVal)} un = ${formatCurrencyBRL(subVal)}`
+              : ` - ${formatCurrencyBRL(unitVal)}`
+        }
+
+        const qtySuffix = qty > 1 ? ` (${qty}x)` : ''
+        return `• ${svcName}${qtySuffix}${valStr}`.toUpperCase()
+      })
+
+      // Cálculo de altura dinâmica da linha da tabela
+      // Base: 16 (título do item) + 8 por linha de descrição + 8 por serviço + padding 4
+      const extraLinesCount = (cleanDesc ? 1 : 0) + serviceDisplayLines.length
+      const itH = Math.max(18, 16 + extraLinesCount * 8 + 4)
 
       // Quebra de página se passar da margem inferior
       if (currentY + itH > doc.pageHeight - 80) {
@@ -552,9 +599,8 @@ export async function exportProposalToPdf(
         font: 'F1',
         color: COLOR_MUTED,
       })
-      // Descrição
-      const maxDescChars = hidePrices ? 70 : 45
-      const maxSubDescChars = hidePrices ? 85 : 52
+      // Nome do item
+      const maxDescChars = 46
       doc.drawText({
         text: (it.name || 'ITEM').toUpperCase().slice(0, maxDescChars),
         x: colX.desc,
@@ -563,23 +609,33 @@ export async function exportProposalToPdf(
         font: 'F2',
         color: COLOR_DARK,
       })
-      if (it.description && itH > 18) {
-        // Se sem valores, remove trechos com R$ ou valores de serviço da descrição se houver
-        const cleanDesc = hidePrices
-          ? it.description
-              .replace(/R\$\s*[\d.,]+/gi, '')
-              .replace(/\s*-\s*;/g, ';')
-              .trim()
-          : it.description
+
+      // Descrição textual e itens de serviço logo abaixo
+      let subLineY = currentY + 19
+      if (cleanDesc) {
         doc.drawText({
-          text: cleanDesc.toUpperCase().slice(0, maxSubDescChars),
+          text: cleanDesc.toUpperCase().slice(0, 52),
           x: colX.desc,
-          y: currentY + 20,
+          y: subLineY,
           fontSize: 6.5,
           font: 'F1',
           color: COLOR_MUTED,
         })
+        subLineY += 8
       }
+
+      for (const sLine of serviceDisplayLines) {
+        doc.drawText({
+          text: sLine.slice(0, 52),
+          x: colX.desc,
+          y: subLineY,
+          fontSize: 6.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        subLineY += 8
+      }
+
       // Qtd
       const qtdStr = `${it.quantity || 1} ${it.unit || 'UN'}`.toUpperCase()
       doc.drawText({
@@ -590,66 +646,61 @@ export async function exportProposalToPdf(
         font: 'F1',
         color: COLOR_DARK,
       })
-      if (!hidePrices) {
-        // Unitário
-        doc.drawText({
-          text: formatCurrencyBRL(it.unitPrice),
-          x: colX.unit,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F1',
-          color: COLOR_DARK,
-        })
-        // Subtotal
-        doc.drawText({
-          text: formatCurrencyBRL(it.subtotal),
-          x: colX.total,
-          y: currentY + 11,
-          fontSize: 7.5,
-          font: 'F2',
-          color: COLOR_DARK,
-        })
-      }
+
+      // Unitário do Item (preço unitário do item permanece em ambas as variantes)
+      doc.drawText({
+        text: formatCurrencyBRL(it.unitPrice),
+        x: colX.unit,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      // Subtotal do Item (subtotal do item permanece em ambas as variantes)
+      doc.drawText({
+        text: formatCurrencyBRL(it.subtotal),
+        x: colX.total,
+        y: currentY + 11,
+        fontSize: 7.5,
+        font: 'F2',
+        color: COLOR_DARK,
+      })
 
       currentY += itH
     }
   }
 
-  // TOTAL DA PROPOSTA (oculto se hidePrices for true)
-  if (!hidePrices) {
-    const totalBarH = 22
-    doc.drawRect({
-      x: marginX,
-      y: currentY,
-      width: contentWidth,
-      height: totalBarH,
-      fillColor: COLOR_BG_LIGHT,
-      strokeColor: COLOR_BLUE,
-      lineWidth: 1,
-    })
+  // TOTAL DA PROPOSTA (permanece exibido tanto COM quanto SEM VALORES)
+  const totalBarH = 22
+  doc.drawRect({
+    x: marginX,
+    y: currentY,
+    width: contentWidth,
+    height: totalBarH,
+    fillColor: COLOR_BG_LIGHT,
+    strokeColor: COLOR_BLUE,
+    lineWidth: 1,
+  })
 
-    doc.drawText({
-      text: 'VALOR TOTAL DA PROPOSTA:',
-      x: marginX + contentWidth - 240,
-      y: currentY + 14,
-      fontSize: 9,
-      font: 'F2',
-      color: COLOR_DARK,
-    })
+  doc.drawText({
+    text: 'VALOR TOTAL DA PROPOSTA:',
+    x: marginX + contentWidth - 240,
+    y: currentY + 14,
+    fontSize: 9,
+    font: 'F2',
+    color: COLOR_DARK,
+  })
 
-    doc.drawText({
-      text: formatCurrencyBRL(proposal.total || 0),
-      x: marginX + contentWidth - 85,
-      y: currentY + 15,
-      fontSize: 11,
-      font: 'F2',
-      color: COLOR_GREEN,
-    })
+  doc.drawText({
+    text: formatCurrencyBRL(proposal.total || 0),
+    x: marginX + contentWidth - 85,
+    y: currentY + 15,
+    fontSize: 11,
+    font: 'F2',
+    color: COLOR_GREEN,
+  })
 
-    currentY += totalBarH + 10
-  } else {
-    currentY += 8
-  }
+  currentY += totalBarH + 10
 
   // 4. CONDIÇÕES COMERCIAIS E PAGAMENTO & PARCELAS
   if (currentY + 90 > doc.pageHeight - 60) {
@@ -704,9 +755,7 @@ export async function exportProposalToPdf(
       ).toUpperCase()
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valPart = hidePrices
-        ? ''
-        : ` — VALOR: ${formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)}`
+      const valPart = ` — VALOR: ${formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)}`
 
       doc.drawText({
         text: `• ${lbl} — VENCIMENTO: ${dueStr}${valPart}`,

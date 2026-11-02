@@ -2565,22 +2565,76 @@ export function buildProposalMessageBody(
   )
 
   const items = parseProposalItems(proposal.items)
+  const valueCompositionData = parseValueComposition(proposal.value_composition)
+
   const itemsText =
     items.length > 0
       ? items
           .map((it, idx) => {
             const itemNum = formatZeroPad(idx + 1, 2)
-            if (hidePrices) {
-              return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'}`
-            }
             const unitPrice = formatCurrencyBRL(it.unitPrice)
             const subtotal = formatCurrencyBRL(it.subtotal)
-            return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = ${subtotal}`
+
+            // Linha principal do item: sempre exibe quantidade, valor unitário e subtotal (mantidos mesmo em hidePrices)
+            let itemLine = `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = *${subtotal}*`
+
+            // Busca os itens de serviço vinculados a este item
+            const itemComp =
+              valueCompositionData?.itemsComposition?.find(
+                (c: any) =>
+                  c.itemIndex === idx ||
+                  c.itemId === it.itemId ||
+                  (c.itemName && c.itemName === it.name),
+              ) ||
+              valueCompositionData?.itemsComposition?.[idx] ||
+              null
+
+            const svcValuesMap =
+              itemComp?.serviceValues || valueCompositionData?.serviceValues || {}
+            const svcQtysMap = itemComp?.serviceQuantities || {}
+
+            const rawTypes =
+              Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
+                ? it.serviceTypes
+                : Array.from(new Set([...Object.keys(svcValuesMap), ...Object.keys(svcQtysMap)]))
+
+            const serviceList = rawTypes.map((s: any) => String(s).trim()).filter(Boolean)
+
+            if (serviceList.length > 0) {
+              const serviceLines = serviceList.map((svcName) => {
+                const sLower = svcName.toLowerCase()
+                const foundKey = Object.keys(svcValuesMap).find((k) => k.toLowerCase() === sLower)
+                const unitVal = foundKey ? Number(svcValuesMap[foundKey]) : undefined
+
+                const foundQtyKey = Object.keys(svcQtysMap).find((k) => k.toLowerCase() === sLower)
+                const rawQty = foundQtyKey ? Number(svcQtysMap[foundQtyKey]) : 1
+                const qty = rawQty > 0 ? rawQty : 1
+
+                // Na variante SEM VALORES: itens do serviço aparecem SEM valores (sem R$)
+                // Na variante COM VALORES: itens do serviço aparecem COM seus valores
+                let valStr = ''
+                if (!hidePrices && unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
+                  const subVal = unitVal * qty
+                  valStr =
+                    qty > 1
+                      ? ` - ${formatCurrencyBRL(unitVal)} un = ${formatCurrencyBRL(subVal)}`
+                      : ` - ${formatCurrencyBRL(unitVal)}`
+                }
+
+                const qtySuffix = qty > 1 ? ` (${qty}x)` : ''
+                return `     └ • ${svcName}${qtySuffix}${valStr}`
+              })
+
+              itemLine += '\n' + serviceLines.join('\n')
+            }
+
+            return itemLine
           })
           .join('\n')
       : '  • Serviços sob medida.'
 
-  const formattedTotal = hidePrices ? '' : formatCurrencyBRL(proposal.total)
+  // Valor Total da proposta permanece exibido em ambas as variantes
+  const formattedTotal = formatCurrencyBRL(proposal.total)
 
   const validUntilStr = proposal.valid_until
     ? formatDate2Digits(proposal.valid_until)
@@ -2604,7 +2658,7 @@ export function buildProposalMessageBody(
                 ? formatInstallmentLabel(i, installmentsList.length)
                 : inst.label || `Parcela ${formatZeroPad(i + 1, 2)}`
             const dueStr = inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'
-            const valStr = hidePrices ? '' : ` — ${formatCurrencyBRL(inst.amount)}`
+            const valStr = ` — ${formatCurrencyBRL(inst.amount)}`
             return `  • ${instLabel} (Venc.: ${dueStr})${valStr}`
           })
           .join('\n')
@@ -2705,7 +2759,7 @@ export function buildProposalMessageBody(
       }\n` +
       `\n*Itens e Serviços:*\n${itemsText}\n` +
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
-      (!hidePrices ? `\n💰 *Valor Total:* *${formattedTotal}*\n\n` : '\n') +
+      `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +

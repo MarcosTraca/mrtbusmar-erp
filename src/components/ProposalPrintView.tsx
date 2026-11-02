@@ -96,74 +96,93 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     // Composição de valores salva na proposta (padronizado com parseValueComposition)
     const valueCompositionData = parseValueComposition(proposal.value_composition)
 
-    const shouldPrintServiceValues = Boolean(valueCompositionData?.printServiceValues)
-
     const renderItemDescription = (it: any, idx: number) => {
-      if (!it.description || !it.description.trim()) return null
+      // 1. Busca composição deste item (serviços vinculados, quantidades e valores)
+      const itemComp =
+        valueCompositionData?.itemsComposition?.find(
+          (c: any) =>
+            c.itemIndex === idx || c.itemId === it.itemId || (c.itemName && c.itemName === it.name),
+        ) ||
+        valueCompositionData?.itemsComposition?.[idx] ||
+        null
 
-      // Se hidePrices estiver ativo, nunca imprime valores de serviços ou menções a R$
-      if (hidePrices) {
-        const cleanDesc = it.description
-          .replace(/R\$\s*[\d.,]+/gi, '')
-          .replace(/\s*-\s*;/g, ';')
-          .trim()
-        if (!cleanDesc) return null
-        return (
-          <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
-            {cleanDesc}
-          </div>
-        )
-      }
+      const svcValuesMap = itemComp?.serviceValues || valueCompositionData?.serviceValues || {}
+      const svcQtysMap = itemComp?.serviceQuantities || {}
 
-      // Se printServiceValues estiver ativo, busca os valores dos serviços daquele item
-      if (shouldPrintServiceValues) {
-        const itemComp =
-          valueCompositionData?.itemsComposition?.find(
-            (c: any) =>
-              c.itemIndex === idx ||
-              c.itemId === it.itemId ||
-              (c.itemName && c.itemName === it.name),
-          ) ||
-          valueCompositionData?.itemsComposition?.[idx] ||
-          null
+      // Tipos de serviço do item: prioriza it.serviceTypes; fallback para chaves de svcValuesMap / svcQtysMap
+      const rawTypes =
+        Array.isArray(it.serviceTypes) && it.serviceTypes.length > 0
+          ? it.serviceTypes
+          : Array.from(new Set([...Object.keys(svcValuesMap), ...Object.keys(svcQtysMap)]))
 
-        const svcValuesMap = itemComp?.serviceValues || valueCompositionData?.serviceValues || {}
+      const serviceList = rawTypes.map((s: any) => String(s).trim()).filter(Boolean)
 
-        // Divide por ponto e vírgula
-        const parts = it.description
-          .split(';')
-          .map((p: string) => p.trim())
-          .filter(Boolean)
+      // Descrição textual do item (sem poluição com valores de R$)
+      const rawDesc = (it.description || '').trim()
+      const cleanDesc = rawDesc
+        ? rawDesc
+            .replace(/R\$\s*[\d.,]+/gi, '')
+            .replace(/\s*-\s*;/g, ';')
+            .trim()
+        : ''
 
-        if (parts.length > 0) {
-          return (
-            <div className="text-[9.5px] text-gray-700 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200 space-y-0.5">
-              {parts.map((p: string, pIdx: number) => {
-                // Tenta achar chave exata ou case-insensitive
-                const pLower = p.toLowerCase()
-                const foundKey = Object.keys(svcValuesMap).find((k) => k.toLowerCase() === pLower)
-                const val = foundKey ? Number(svcValuesMap[foundKey]) : undefined
+      // Se não há serviços vinculados nem descrição textual, não renderiza bloco
+      if (serviceList.length === 0 && !cleanDesc) return null
 
-                const formattedVal =
-                  val !== undefined && !isNaN(val) && val > 0 ? ` - ${formatBRL(val)}` : ''
+      return (
+        <div className="mt-1 space-y-1">
+          {/* Descrição textual pura do item */}
+          {cleanDesc && (
+            <div className="text-[9.5px] text-gray-600 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
+              {cleanDesc}
+            </div>
+          )}
+
+          {/* ITENS DO SERVIÇO VINCULADOS AO ITEM (visíveis COM e SEM VALORES) */}
+          {serviceList.length > 0 && (
+            <div className="text-[9.5px] bg-gray-50/80 p-1.5 rounded border border-gray-200 space-y-0.5">
+              <span className="text-[8.5px] font-bold uppercase tracking-wider text-gray-500 block mb-0.5">
+                Itens do Serviço:
+              </span>
+              {serviceList.map((svcName: string, sIdx: number) => {
+                const sLower = svcName.toLowerCase()
+                const foundKey = Object.keys(svcValuesMap).find((k) => k.toLowerCase() === sLower)
+                const unitVal = foundKey ? Number(svcValuesMap[foundKey]) : undefined
+
+                const foundQtyKey = Object.keys(svcQtysMap).find((k) => k.toLowerCase() === sLower)
+                const rawQty = foundQtyKey ? Number(svcQtysMap[foundQtyKey]) : 1
+                const qty = rawQty > 0 ? rawQty : 1
+
+                // Na variante SEM VALORES: nenhum R$ aparece na linha de cada serviço.
+                // Na variante COM VALORES: exibe o valor unitário e total do serviço se houver valor > 0.
+                let valDisplay = ''
+                if (!hidePrices && unitVal !== undefined && !isNaN(unitVal) && unitVal > 0) {
+                  const subVal = unitVal * qty
+                  valDisplay =
+                    qty > 1
+                      ? ` - ${formatBRL(unitVal)} un = ${formatBRL(subVal)}`
+                      : ` - ${formatBRL(unitVal)}`
+                }
 
                 return (
-                  <div key={pIdx}>
-                    {p}
-                    {formattedVal && (
-                      <span className="font-semibold text-gray-900">{formattedVal}</span>
+                  <div
+                    key={sIdx}
+                    className="text-gray-800 flex items-center justify-between gap-1 leading-snug"
+                  >
+                    <span className="font-medium truncate">
+                      • {svcName}
+                      {qty > 1 ? ` (${qty}x)` : ''}
+                    </span>
+                    {valDisplay && (
+                      <span className="font-semibold text-gray-900 shrink-0 font-mono text-[9px]">
+                        {valDisplay}
+                      </span>
                     )}
                   </div>
                 )
               })}
             </div>
-          )
-        }
-      }
-
-      return (
-        <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
-          {it.description}
+          )}
         </div>
       )
     }
@@ -476,7 +495,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         {/* TABELA DE ITENS (PADDINGS OTIMIZADOS PARA A4) */}
         {(() => {
           const hasAnyCode = items.some((it) => !!(it.code && it.code.trim()))
-          const baseCols = hidePrices ? 3 : 5
+          const baseCols = 5
           const totalCols = hasAnyCode ? baseCols + 1 : baseCols
 
           return (
@@ -499,16 +518,12 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     <th className="border border-gray-300 py-1.5 px-2 w-24 text-center">
                       Quantidade
                     </th>
-                    {!hidePrices && (
-                      <>
-                        <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
-                          Valor Unitário
-                        </th>
-                        <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
-                          Subtotal
-                        </th>
-                      </>
-                    )}
+                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
+                      Valor Unitário
+                    </th>
+                    <th className="border border-gray-300 py-1.5 px-2.5 w-28 text-right">
+                      Subtotal
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -539,33 +554,27 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                         <td className="border border-gray-300 py-1.5 px-2 text-center font-mono text-gray-800 whitespace-nowrap">
                           {formatQty(it.quantity)} {it.unit || 'un'}
                         </td>
-                        {!hidePrices && (
-                          <>
-                            <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
-                              {formatBRL(it.unitPrice)}
-                            </td>
-                            <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
-                              {formatBRL(it.subtotal)}
-                            </td>
-                          </>
-                        )}
+                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono text-gray-800 whitespace-nowrap">
+                          {formatBRL(it.unitPrice)}
+                        </td>
+                        <td className="border border-gray-300 py-1.5 px-2.5 text-right font-mono font-bold text-gray-900 whitespace-nowrap">
+                          {formatBRL(it.subtotal)}
+                        </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
 
-              {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA */}
-              {!hidePrices && (
-                <div className="flex items-center justify-end gap-3 pt-1.5 pb-0.5 px-1">
-                  <span className="font-bold text-[11px] uppercase text-gray-900 tracking-wide">
-                    VALOR TOTAL DA PROPOSTA:
-                  </span>
-                  <span className="font-mono font-bold text-sm text-[#2E7D32]">
-                    {formatBRL(proposal.total)}
-                  </span>
-                </div>
-              )}
+              {/* VALOR TOTAL ALINHADO À DIREITA NO RODAPÉ DA TABELA (PERMANECE EXIBIDO TANTO COM QUANTO SEM VALORES) */}
+              <div className="flex items-center justify-end gap-3 pt-1.5 pb-0.5 px-1">
+                <span className="font-bold text-[11px] uppercase text-gray-900 tracking-wide">
+                  VALOR TOTAL DA PROPOSTA:
+                </span>
+                <span className="font-mono font-bold text-sm text-[#2E7D32]">
+                  {formatBRL(proposal.total)}
+                </span>
+              </div>
             </div>
           )
         })()}
@@ -639,7 +648,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                     <tr className="bg-gray-100/80 text-gray-700 font-semibold border-b border-gray-200">
                       <th className="py-1 px-2.5 w-1/3">Parcela</th>
                       <th className="py-1 px-2.5 w-1/3">Vencimento</th>
-                      {!hidePrices && <th className="py-1 px-2.5 text-right w-1/3">Valor</th>}
+                      <th className="py-1 px-2.5 text-right w-1/3">Valor</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -661,11 +670,9 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
                               venc. {dueText}
                             </span>
                           </td>
-                          {!hidePrices && (
-                            <td className="py-1 px-2.5 text-right font-mono font-bold text-gray-900">
-                              {formatBRL(inst.amount)}
-                            </td>
-                          )}
+                          <td className="py-1 px-2.5 text-right font-mono font-bold text-gray-900">
+                            {formatBRL(inst.amount)}
+                          </td>
                         </tr>
                       )
                     })}
