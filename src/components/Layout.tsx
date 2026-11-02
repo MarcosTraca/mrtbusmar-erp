@@ -60,6 +60,7 @@ import {
   Clock,
   Database,
   ShoppingCart,
+  BarChart3,
 } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -92,6 +93,7 @@ interface SidebarOrderPreference {
   producao?: string[]
   fornecedores?: string[]
   financeiro?: string[]
+  relatorios?: string[]
   sistema?: string[]
 }
 
@@ -107,7 +109,9 @@ export default function Layout() {
   const [producaoFolderOpen, setProducaoFolderOpen] = useState(false)
   const [fornecedoresFolderOpen, setFornecedoresFolderOpen] = useState(false)
   const [financeiroFolderOpen, setFinanceiroFolderOpen] = useState(false)
+  const [relatoriosFolderOpen, setRelatoriosFolderOpen] = useState(false)
   const [sistemaFolderOpen, setSistemaFolderOpen] = useState(false)
+  const [currentUserRole, setCurrentUserRole] = useState<string>('')
   const [userPermissions, setUserPermissions] = useState<ResolvedPermissions | null>(null)
   const [pendingWebdeskCount, setPendingWebdeskCount] = useState<number>(0)
   const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
@@ -176,6 +180,7 @@ export default function Layout() {
   useEffect(() => {
     if (!isAdmin && user) {
       getUserCanonicalRole(user).then(async (userRole) => {
+        setCurrentUserRole(userRole)
         if (userRole !== 'ADMINISTRADOR') {
           const map = await getRolePermissionsMap(userRole)
           setRolePermissionsMap(map)
@@ -184,6 +189,8 @@ export default function Layout() {
       resolveUserPermissions(user).then((res) => {
         setUserPermissions(res)
       })
+    } else if (isAdmin) {
+      setCurrentUserRole('ADMINISTRADOR')
     }
   }, [isAdmin, user?.id, user?.email])
 
@@ -307,6 +314,52 @@ export default function Layout() {
     },
   ].filter((item) => item.visible)
 
+  // Subitens da pasta Relatórios (Propostas, Ordens de Serviço, Financeiro, Compras, Manutenção, Patrimônio)
+  const rawRelatoriosSubItems = [
+    {
+      key: 'relatorios_propostas',
+      name: 'PROPOSTAS',
+      path: '/relatorios/propostas',
+      icon: FileText,
+      visible: isMenuVisible('propostas'),
+    },
+    {
+      key: 'relatorios_ordens_servico',
+      name: 'ORDENS DE SERVIÇO',
+      path: '/relatorios/ordens-servico',
+      icon: FileCheck2,
+      visible: isMenuVisible('ordens_servico'),
+    },
+    {
+      key: 'relatorios_financeiro',
+      name: 'FINANCEIRO',
+      path: '/relatorios/financeiro',
+      icon: DollarSign,
+      visible: isMenuVisible('financeiro') && currentUserRole !== 'PRODUÇÃO',
+    },
+    {
+      key: 'relatorios_compras',
+      name: 'COMPRAS',
+      path: '/relatorios/compras',
+      icon: ShoppingCart,
+      visible: isMenuVisible('compras'),
+    },
+    {
+      key: 'relatorios_manutencao',
+      name: 'MANUTENÇÃO',
+      path: '/relatorios/manutencao',
+      icon: Wrench,
+      visible: isMenuVisible('manutencao'),
+    },
+    {
+      key: 'relatorios_patrimonio',
+      name: 'PATRIMÔNIO',
+      path: '/relatorios/patrimonio',
+      icon: Landmark,
+      visible: isMenuVisible('patrimonio'),
+    },
+  ].filter((item) => item.visible)
+
   // Navegação inteligente para pastas com subitens
   const handleSmartNavigate = async (module: ModuleWithSubroutes) => {
     const target = await resolveFirstAllowedSubroute(user, module)
@@ -391,6 +444,13 @@ export default function Layout() {
     },
     { key: 'ordens_servico', name: 'Ordens de Serviço', path: '/ordens-servico', icon: FileCheck2 },
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
+    {
+      key: 'relatorios',
+      name: 'RELATÓRIOS',
+      path: '/relatorios',
+      icon: BarChart3,
+      visible: rawRelatoriosSubItems.length > 0,
+    },
     { key: 'itens', name: 'Produtos e Serviços', path: '/itens', icon: Package },
     { key: 'etiquetas', name: 'Etiquetas', path: '/etiquetas', icon: Printer },
     { key: 'transportadoras', name: 'Transportadoras', path: '/transportadoras', icon: Truck },
@@ -524,6 +584,7 @@ export default function Layout() {
   const producaoSubItems = applyCustomOrder(rawProducaoSubItems, sidebarOrder.producao)
   const fornecedoresSubItems = applyCustomOrder(rawFornecedoresSubItems, sidebarOrder.fornecedores)
   const financeiroSubItems = applyCustomOrder(rawFinanceiroSubItems, sidebarOrder.financeiro)
+  const relatoriosSubItems = applyCustomOrder(rawRelatoriosSubItems, sidebarOrder.relatorios)
   const sistemaNavItems = applyCustomOrder(rawSistemaNavItems, sidebarOrder.sistema)
 
   // Hooks de DnD nativo para cada nível de pastas e subitens
@@ -587,6 +648,18 @@ export default function Layout() {
     },
   })
 
+  const { getItemProps: getRelatoriosItemProps } = useDragReorder({
+    getId: (item: (typeof rawRelatoriosSubItems)[number]) => item.key,
+    items: relatoriosSubItems,
+    onReorder: (_newItems, newOrderIds) => {
+      setSidebarOrder((prev) => {
+        const next = { ...prev, relatorios: newOrderIds }
+        setUserPreference(SIDEBAR_ORDER_PREF_KEY, next)
+        return next
+      })
+    },
+  })
+
   const { getItemProps: getSistemaItemProps } = useDragReorder({
     getId: (item: (typeof rawSistemaNavItems)[number]) => item.key,
     items: sistemaNavItems,
@@ -602,6 +675,13 @@ export default function Layout() {
   // Título dinâmico da página atual
   const getPageTitle = () => {
     const path = location.pathname
+    if (path.startsWith('/relatorios/propostas')) return 'RELATÓRIO DE PROPOSTAS'
+    if (path.startsWith('/relatorios/ordens-servico')) return 'RELATÓRIO DE ORDENS DE SERVIÇO'
+    if (path.startsWith('/relatorios/financeiro')) return 'RELATÓRIO FINANCEIRO'
+    if (path.startsWith('/relatorios/compras')) return 'RELATÓRIO DE COMPRAS'
+    if (path.startsWith('/relatorios/manutencao')) return 'RELATÓRIO DE CONTROLE DE MANUTENÇÃO'
+    if (path.startsWith('/relatorios/patrimonio')) return 'RELATÓRIO DE PATRIMÔNIO'
+    if (path.startsWith('/relatorios')) return 'RELATÓRIOS DO SISTEMA'
     if (path.startsWith('/painel')) return 'Painel Geral'
     if (path.startsWith('/crm/leads/novo')) return 'NOVO LEAD — CRM'
     if (path.startsWith('/crm/leads/')) return 'FICHA DO LEAD — CRM'
@@ -1345,6 +1425,124 @@ export default function Layout() {
                                   onClick={() => {
                                     setMobileMenuOpen(false)
                                     setFinanceiroFolderOpen(false)
+                                  }}
+                                  className={({ isActive }) =>
+                                    `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                                      isActive
+                                        ? 'bg-[#2070A0] text-white font-semibold shadow-2xs'
+                                        : 'text-[#4A5E73] dark:text-[#9FB7CC] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B2A38] dark:hover:text-white'
+                                    }`
+                                  }
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 truncate">
+                                    <DragGripHandle
+                                      className="opacity-0 group-hover/sub:opacity-80"
+                                      title="Arrastar para reordenar"
+                                    />
+                                    <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate">{subItem.name}</span>
+                                  </div>
+                                </NavLink>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                // Se o item for Relatórios, renderizamos como pasta expansível
+                if (item.key === 'relatorios') {
+                  const isRelatoriosActive = location.pathname.startsWith('/relatorios')
+                  return (
+                    <div
+                      key="relatorios-group"
+                      {...dndProps}
+                      className={`space-y-1 group transition-all ${dropIndicatorClass} ${
+                        isItemDragging ? 'opacity-40' : ''
+                      }`}
+                    >
+                      {renderWithTooltip(
+                        'RELATÓRIOS',
+                        <div
+                          className={`flex items-center ${
+                            !isVisuallyExpanded
+                              ? 'justify-center p-2.5'
+                              : 'justify-between px-3.5 py-2'
+                          } rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                            isRelatoriosActive
+                              ? 'bg-[#2070A0] text-white shadow-[0_4px_12px_rgba(32,112,160,0.2)] font-semibold'
+                              : 'text-[#1B2A38] dark:text-[#D0DFEB] hover:bg-[#D6E3EE] dark:hover:bg-[#1B2838] hover:text-[#1B5E86] dark:hover:text-[#6DB8E8]'
+                          }`}
+                          onClick={() => {
+                            if (!isVisuallyExpanded) {
+                              handleSmartNavigate('relatorios')
+                              setMobileMenuOpen(false)
+                            } else {
+                              setRelatoriosFolderOpen(!relatoriosFolderOpen)
+                            }
+                          }}
+                        >
+                          <div
+                            className={`flex items-center ${!isVisuallyExpanded ? 'justify-center' : 'gap-2.5'}`}
+                          >
+                            {isVisuallyExpanded && (
+                              <DragGripHandle title="Arrastar para reordenar menu" />
+                            )}
+                            <Icon className="h-4 w-4 shrink-0" />
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>RELATÓRIOS</span>
+                          </div>
+                          {isVisuallyExpanded && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setRelatoriosFolderOpen(!relatoriosFolderOpen)
+                                }}
+                                className="p-0.5 rounded hover:bg-black/10 transition-colors"
+                                aria-label="Alternar pasta de relatórios"
+                              >
+                                {relatoriosFolderOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>,
+                      )}
+
+                      {/* Subitens / Pasta Relatórios com reordenação arrastável interna */}
+                      {isVisuallyExpanded && relatoriosFolderOpen && (
+                        <div className="pl-3 pr-1 py-1 space-y-1 border-l-2 border-[#2070A0]/30 ml-4">
+                          {relatoriosSubItems.map((subItem) => {
+                            const SubIcon = subItem.icon
+                            const subDndProps = getRelatoriosItemProps(subItem.key)
+                            const isSubOver = subDndProps['data-drag-over'] === 'true'
+                            const subDropPos = subDndProps['data-drop-position']
+                            const isSubDragging = subDndProps['data-dragging'] === 'true'
+                            const subDropClass = isSubOver
+                              ? subDropPos === 'before'
+                                ? 'border-t-2 border-[#2070A0]'
+                                : 'border-b-2 border-[#2070A0]'
+                              : ''
+
+                            return (
+                              <div
+                                key={subItem.key}
+                                {...subDndProps}
+                                className={`group/sub transition-all ${subDropClass} ${
+                                  isSubDragging ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <NavLink
+                                  to={subItem.path}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false)
+                                    setRelatoriosFolderOpen(false)
                                   }}
                                   className={({ isActive }) =>
                                     `flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
