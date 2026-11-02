@@ -1,0 +1,315 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import { ReportFilterBar } from '@/components/ReportFilterBar'
+import { useReportPeriod } from '@/hooks/use-report-period'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import { getMaintenanceRecords, type MaintenanceRecord } from '@/services/manutencao'
+import { formatCurrency, formatDate } from '@/lib/formatters'
+import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
+import { Badge } from '@/components/ui/badge'
+import { Loader2, AlertCircle, Wrench } from 'lucide-react'
+
+export const RelatorioManutencao: React.FC = () => {
+  const { canView, isProductionRole, canViewValues } = useModulePermission('manutencao')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [records, setRecords] = useState<MaintenanceRecord[]>([])
+
+  const period = useReportPeriod('mes')
+  const [statusFilter, setStatusFilter] = useState<string>('TODOS')
+  const [typeFilter, setTypeFilter] = useState<string>('TODOS')
+  const [searchTerm, setSearchTerm] = useState<string>('')
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const data = await getMaintenanceRecords()
+        if (active) {
+          setRecords(data || [])
+        }
+      } catch (err: any) {
+        if (active) {
+          setError(err?.message || 'ERRO AO CARREGAR REGISTROS DE MANUTENÇÃO')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const filteredRecords = useMemo(() => {
+    return records.filter((r) => {
+      const dataRef = r.service_date || r.created || r.updated
+      if (!period.isDateInRange(dataRef)) {
+        return false
+      }
+
+      if (statusFilter !== 'TODOS') {
+        const curStatus = (r.status || '').toUpperCase()
+        if (curStatus !== statusFilter) {
+          return false
+        }
+      }
+
+      if (typeFilter !== 'TODOS') {
+        const curType = (r.type || '').toUpperCase()
+        if (curType !== typeFilter) {
+          return false
+        }
+      }
+
+      if (searchTerm.trim()) {
+        const term = searchTerm.trim().toUpperCase()
+        const matchTitle = String(r.title || '')
+          .toUpperCase()
+          .includes(term)
+        const matchEquipment = String((r as any).equipment_name || (r as any).patrimonio_name || '')
+          .toUpperCase()
+          .includes(term)
+        const matchDesc = String(r.description || '')
+          .toUpperCase()
+          .includes(term)
+        if (!matchTitle && !matchEquipment && !matchDesc) {
+          return false
+        }
+      }
+
+      return true
+    })
+  }, [records, period.isDateInRange, statusFilter, typeFilter, searchTerm])
+
+  const totalAmount = useMemo(() => {
+    return filteredRecords.reduce((acc, r) => acc + (Number(r.cost) || 0), 0)
+  }, [filteredRecords])
+
+  const shouldShowValues = !isProductionRole && canViewValues
+
+  const exportColumns: ExportColumn<MaintenanceRecord>[] = useMemo(() => {
+    const cols: ExportColumn<MaintenanceRecord>[] = [
+      {
+        header: 'TÍTULO / SERVIÇO',
+        formatter: (r) => r.title || 'MANUTENÇÃO',
+      },
+      {
+        header: 'DATA',
+        formatter: (r) => formatDate(r.service_date || r.created),
+      },
+      {
+        header: 'TIPO',
+        formatter: (r) => (r.type || 'PREVENTIVA').toUpperCase(),
+      },
+      {
+        header: 'EQUIPAMENTO / PATRIMÔNIO',
+        formatter: (r) => (r as any).equipment_name || (r as any).patrimonio_name || '—',
+      },
+      {
+        header: 'STATUS',
+        formatter: (r) => (r.status || 'CONCLUIDA').toUpperCase(),
+      },
+    ]
+
+    if (shouldShowValues) {
+      cols.push({
+        header: 'CUSTO (R$)',
+        formatter: (r) => (Number(r.cost) || 0).toFixed(2).replace('.', ','),
+      })
+    }
+
+    return cols
+  }, [shouldShowValues])
+
+  const handleExportCSV = () => {
+    exportToCSV(
+      `RELATORIO_MANUTENCAO_${new Date().toISOString().slice(0, 10)}`,
+      exportColumns,
+      filteredRecords,
+    )
+  }
+
+  const handleExportXLSX = () => {
+    exportToXLSX(
+      `RELATORIO_MANUTENCAO_${new Date().toISOString().slice(0, 10)}`,
+      exportColumns,
+      filteredRecords,
+    )
+  }
+
+  const handleReset = () => {
+    period.resetPeriod()
+    setStatusFilter('TODOS')
+    setTypeFilter('TODOS')
+    setSearchTerm('')
+  }
+
+  const statusOptions = [
+    { label: 'PENDENTE', value: 'PENDENTE' },
+    { label: 'EM ANDAMENTO', value: 'EM_ANDAMENTO' },
+    { label: 'CONCLUÍDA', value: 'CONCLUIDA' },
+    { label: 'CANCELADA', value: 'CANCELADA' },
+  ]
+
+  if (!canView) {
+    return (
+      <div className="p-8 text-center text-red-600 bg-red-50 dark:bg-red-950/20 rounded-xl m-4 border border-red-200 uppercase font-semibold">
+        VOCÊ NÃO POSSUI PERMISSÃO PARA VISUALIZAR O RELATÓRIO DE MANUTENÇÃO.
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto">
+      <ReportFilterBar
+        title="RELATÓRIO DE CONTROLE DE MANUTENÇÃO"
+        description="Acompanhamento de manutenções preventivas, corretivas e custos de maquinário"
+        preset={period.preset}
+        onPresetChange={period.handlePresetChange}
+        startDate={period.startDate}
+        endDate={period.endDate}
+        onStartDateChange={period.setStartDate}
+        onEndDateChange={period.setEndDate}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        statusOptions={statusOptions}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="BUSCAR POR TÍTULO, EQUIPAMENTO OU DESCRIÇÃO..."
+        onReset={handleReset}
+        onExportCSV={handleExportCSV}
+        onExportXLSX={handleExportXLSX}
+        totalCount={filteredRecords.length}
+        totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
+        canViewValues={shouldShowValues}
+        extraActions={
+          <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
+            <button
+              type="button"
+              onClick={() => setTypeFilter('TODOS')}
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+                typeFilter === 'TODOS' ? 'bg-white text-[#2070A0]' : 'text-white hover:bg-white/10'
+              }`}
+            >
+              TODOS
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('PREVENTIVA')}
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+                typeFilter === 'PREVENTIVA'
+                  ? 'bg-emerald-500 text-white'
+                  : 'text-white hover:bg-white/10'
+              }`}
+            >
+              PREVENTIVA
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('CORRETIVA')}
+              className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
+                typeFilter === 'CORRETIVA'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-white hover:bg-white/10'
+              }`}
+            >
+              CORRETIVA
+            </button>
+          </div>
+        }
+      />
+
+      {loading ? (
+        <div className="p-12 text-center text-[#2070A0] flex flex-col items-center justify-center gap-2">
+          <Loader2 className="h-8 w-8 animate-spin" />
+          <span className="text-xs uppercase font-bold tracking-wider">
+            CARREGANDO DADOS DE MANUTENÇÃO...
+          </span>
+        </div>
+      ) : error ? (
+        <div className="p-6 bg-red-50 dark:bg-red-950/30 text-red-600 border border-red-200 rounded-xl flex items-center gap-3 uppercase text-xs font-semibold">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div className="p-12 bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl text-center space-y-2">
+          <Wrench className="h-10 w-10 text-[#5A6D80] mx-auto opacity-50" />
+          <div className="text-sm font-bold text-[#1B2A38] dark:text-white uppercase">
+            NENHUMA MANUTENÇÃO ENCONTRADA
+          </div>
+          <p className="text-xs text-[#5A6D80] dark:text-[#94A3B8] uppercase">
+            TENTE AJUSTAR O INTERVALO DE DATAS OU OS FILTROS ACIMA.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-[#1E293B] border border-[#D6E3EE] dark:border-[#334155] rounded-xl overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs uppercase border-collapse">
+              <thead>
+                <tr className="bg-[#2070A0] text-white font-bold tracking-wider text-[11px]">
+                  <th className="p-3">TÍTULO / SERVIÇO</th>
+                  <th className="p-3">DATA</th>
+                  <th className="p-3">TIPO</th>
+                  <th className="p-3">EQUIPAMENTO</th>
+                  <th className="p-3">STATUS</th>
+                  {shouldShowValues && <th className="p-3 text-right">CUSTO (R$)</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
+                {filteredRecords.map((rec) => (
+                  <tr
+                    key={rec.id}
+                    className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
+                  >
+                    <td className="p-3 font-bold text-[#2070A0]">{rec.title || 'MANUTENÇÃO'}</td>
+                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
+                      {formatDate(rec.service_date || rec.created)}
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
+                        {rec.type || 'PREVENTIVA'}
+                      </Badge>
+                    </td>
+                    <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[200px]">
+                      {(rec as any).equipment_name || (rec as any).patrimonio_name || '—'}
+                    </td>
+                    <td className="p-3">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
+                      >
+                        {rec.status || 'CONCLUIDA'}
+                      </Badge>
+                    </td>
+                    {shouldShowValues && (
+                      <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                        {formatCurrency(Number(rec.cost) || 0)}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+              {shouldShowValues && (
+                <tfoot>
+                  <tr className="bg-[#EBF3F8] dark:bg-[#0F172A] font-bold text-[#1B2A38] dark:text-white border-t-2 border-[#2070A0]">
+                    <td colSpan={5} className="p-3 text-right uppercase text-xs">
+                      CUSTO TOTAL:
+                    </td>
+                    <td className="p-3 text-right text-emerald-700 dark:text-emerald-400 text-sm">
+                      {formatCurrency(totalAmount)}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default RelatorioManutencao
