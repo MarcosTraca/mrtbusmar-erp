@@ -2915,23 +2915,22 @@ export function OrdemServicoForm() {
               </Button>
             )}
 
-            {/* EXPORTAR PDF (oculto para PRODUÇÃO ou sem permissão de valores) */}
+            {/* EXPORTAR PDF (oculto para PRODUÇÃO ou sem permissão de valores) - APENAS ÍCONE */}
             {!isProducaoUser && (isAdmin || canPrint) && canViewValues && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={exportingPdf}
                 onClick={handleExportPdf}
-                className="h-9 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
-                aria-label="EXPORTAR PDF"
+                aria-label="EXPORTAR ORDEM DE SERVIÇO PARA PDF"
               >
                 {exportingPdf ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
                 ) : (
                   <FileDown className="h-4 w-4 text-[#2070A0]" />
                 )}
-                <span className="hidden sm:inline">EXPORTAR PDF</span>
               </Button>
             )}
 
