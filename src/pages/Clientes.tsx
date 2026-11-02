@@ -13,7 +13,13 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { getClients, type ClientModel, migrateClientSeller } from '@/services/clients'
+import {
+  getClients,
+  type ClientModel,
+  migrateClientSeller,
+  deleteClient,
+  checkClientCanBeDeleted,
+} from '@/services/clients'
 import { getSellers, type SellerModel } from '@/services/sellers'
 import {
   filterMigrationEligibleTargets,
@@ -49,7 +55,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2 } from 'lucide-react'
+import { Plus, ArrowRightLeft, UserCheck, History, CheckCircle2, Trash2 } from 'lucide-react'
 import { matchesSearch } from '@/lib/formatters'
 
 export default function Clientes() {
@@ -58,6 +64,11 @@ export default function Clientes() {
   const [loading, setLoading] = useState(true)
   const [overdueClientsMap, setOverdueClientsMap] = useState<{ [clientId: string]: boolean }>({})
   const [sellersList, setSellersList] = useState<SellerModel[]>([])
+
+  // Estado de Exclusão Manual de Cliente na listagem
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [clientToDelete, setClientToDelete] = useState<ClientModel | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   // Estado do Modal de Migração de Cliente
   const [migrationModalOpen, setMigrationModalOpen] = useState(false)
@@ -75,7 +86,8 @@ export default function Clientes() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
-  const { canAdd, canUpdate, canExport, isAdmin } = useModulePermission('clientes')
+  const { canAdd, canUpdate, canDelete, canExport, isAdmin } = useModulePermission('clientes')
+  const isAllowedToDelete = isAdmin || canDelete
 
   const clientExportColumns: ExportColumn<ClientModel>[] = [
     { header: 'RAZÃO SOCIAL / NOME', key: 'name' },
@@ -208,6 +220,74 @@ export default function Clientes() {
 
   useRealtime('clients', () => fetchClients())
   useRealtime('finance_entries', () => fetchClients())
+
+  const handleOpenDeleteModal = async (client: ClientModel, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation()
+    if (!isAllowedToDelete) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: 'SEU USUÁRIO NÃO POSSUI PERMISSÃO PARA EXCLUIR CLIENTES.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // Pré-validação de vínculos para feedback imediato
+    try {
+      const check = await checkClientCanBeDeleted(client.id)
+      if (!check.canDelete) {
+        toast({
+          title: 'BLOQUEIO DE EXCLUSÃO',
+          description:
+            check.blockingReason || 'CLIENTE POSSUI VÍNCULOS COM PROPOSTAS/OS/FINANCEIRO.',
+          variant: 'destructive',
+        })
+        return
+      }
+    } catch (err: any) {
+      console.warn('Erro ao checar vínculos de exclusão:', err)
+    }
+
+    setClientToDelete(client)
+    setDeleteModalOpen(true)
+  }
+
+  const handleConfirmDeleteClient = async () => {
+    if (!clientToDelete) return
+    if (!isAllowedToDelete) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: 'SEU USUÁRIO NÃO POSSUI PERMISSÃO PARA EXCLUIR CLIENTES.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setDeleting(true)
+    try {
+      await deleteClient(clientToDelete.id)
+      // Remove da lista local imediatamente sem depender de recarregamento
+      setClients((prev) => prev.filter((c) => c.id !== clientToDelete.id))
+      toast({
+        title: 'CLIENTE EXCLUÍDO COM SUCESSO',
+        description: `O CLIENTE "${clientToDelete.name.toUpperCase()}" FOI APAGADO DA BASE.`,
+      })
+      setDeleteModalOpen(false)
+      setClientToDelete(null)
+    } catch (err: any) {
+      console.error('Erro ao excluir cliente:', err)
+      const errorMsg = (
+        err?.message || 'NÃO FOI POSSÍVEL EXCLUIR O CADASTRO DO CLIENTE.'
+      ).toUpperCase()
+      toast({
+        title: 'BLOQUEIO DE EXCLUSÃO',
+        description: errorMsg,
+        variant: 'destructive',
+      })
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const handleOpenMigrationModal = async (client: ClientModel, e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
@@ -570,6 +650,18 @@ export default function Clientes() {
                             <Edit2 className="h-3.5 w-3.5 mr-1" />
                             {isAdmin || canUpdate ? 'Editar' : 'Visualizar'}
                           </Button>
+                          {isAllowedToDelete && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => handleOpenDeleteModal(client, e)}
+                              title="EXCLUIR CLIENTE"
+                              className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center shrink-0"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -665,8 +757,8 @@ export default function Clientes() {
                     {client.purchase_email && (
                       <p className="text-[11px] text-[#3F6B37]">Compras: {client.purchase_email}</p>
                     )}
-                    {(isAdmin || canUpdate) && (
-                      <div className="pt-1.5 flex justify-end">
+                    <div className="pt-1.5 flex justify-end items-center gap-2">
+                      {(isAdmin || canUpdate) && (
                         <Button
                           type="button"
                           size="sm"
@@ -687,8 +779,21 @@ export default function Clientes() {
                           <ArrowRightLeft className="h-3 w-3 text-[#D97706]" />
                           MIGRAR CLIENTE
                         </Button>
-                      </div>
-                    )}
+                      )}
+                      {isAllowedToDelete && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => handleOpenDeleteModal(client, e)}
+                          title="EXCLUIR CLIENTE"
+                          className="h-7 px-2.5 text-[10px] font-bold uppercase rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] flex items-center gap-1"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>EXCLUIR</span>
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -696,6 +801,65 @@ export default function Clientes() {
           </>
         )}
       </div>
+
+      {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE CLIENTE */}
+      <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="font-serif italic font-bold text-lg text-[#C76A5A] flex items-center gap-2 uppercase">
+              <Trash2 className="h-5 w-5" />
+              EXCLUIR CLIENTE
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#6E7A68] uppercase">
+              TEM CERTEZA QUE DESEJA EXCLUIR ESTE CLIENTE? ESTA AÇÃO NÃO PODERÁ SER DESFEITA E
+              REMOVERÁ DEFINITIVAMENTE O CADASTRO DA BASE.
+            </DialogDescription>
+            {clientToDelete && (
+              <div className="bg-[#FFF5F3] p-3 rounded-2xl border border-[#F5C2BC] text-xs space-y-1 mt-2">
+                <p className="font-bold text-[#A84B3D] uppercase">{clientToDelete.name}</p>
+                {clientToDelete.cnpj && (
+                  <p className="text-[11px] text-[#6E7A68] uppercase font-mono">
+                    CNPJ: {clientToDelete.cnpj}
+                  </p>
+                )}
+                {clientToDelete.cpf && (
+                  <p className="text-[11px] text-[#6E7A68] uppercase font-mono">
+                    CPF: {clientToDelete.cpf}
+                  </p>
+                )}
+                {clientToDelete.city && (
+                  <p className="text-[11px] text-[#6E7A68] uppercase">
+                    CIDADE: {clientToDelete.city}{' '}
+                    {clientToDelete.state ? `- ${clientToDelete.state}` : ''}
+                  </p>
+                )}
+              </div>
+            )}
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteModalOpen(false)
+                setClientToDelete(null)
+              }}
+              className="rounded-xl border-[#DCE8D6] uppercase text-xs"
+            >
+              CANCELAR
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleConfirmDeleteClient}
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-bold uppercase text-xs"
+            >
+              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR CLIENTE'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL DE MIGRAÇÃO DE CLIENTE ENTRE VENDEDORES */}
       <Dialog open={migrationModalOpen} onOpenChange={setMigrationModalOpen}>

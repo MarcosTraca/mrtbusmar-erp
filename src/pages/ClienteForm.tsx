@@ -188,8 +188,11 @@ export default function ClienteForm() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
-  const { canAdd, canUpdate, canEdit, canSave, canViewFiles, canDeleteFiles } =
+  const { canAdd, canUpdate, canEdit, canSave, canDelete, canViewFiles, canDeleteFiles, isAdmin } =
     useModulePermission('clientes')
+
+  // Permissão de exclusão de cliente: Administrador ou cargos com canDelete no módulo clientes
+  const isAllowedToDelete = isAdmin || canDelete
 
   // Modo somente leitura: se veio por ?view=1 ou se o usuário não pode editar/salvar
   const isAllowedToSave = isEditing ? canUpdate && canEdit && canSave : canAdd && canEdit && canSave
@@ -1550,23 +1553,32 @@ export default function ClienteForm() {
 
   const handleDelete = async () => {
     if (!id) return
+    if (!isAllowedToDelete) {
+      toast({
+        title: 'PERMISSÃO NEGADA',
+        description: 'SEU USUÁRIO NÃO POSSUI PERMISSÃO PARA EXCLUIR CLIENTES.',
+        variant: 'destructive',
+      })
+      return
+    }
     setDeleting(true)
     try {
       await deleteClient(id)
       toast({
-        title: 'Cliente excluído',
-        description: 'O registro foi removido com sucesso.',
+        title: 'CLIENTE EXCLUÍDO COM SUCESSO',
+        description: 'O CADASTRO DO CLIENTE FOI REMOVIDO DA BASE.',
       })
+      setDeleteModalOpen(false)
       navigate('/clientes')
     } catch (err: any) {
+      const msg = (err?.message || 'NÃO FOI POSSÍVEL EXCLUIR O CLIENTE.').toUpperCase()
       toast({
-        title: 'Erro ao excluir',
-        description: err?.message || 'Não foi possível excluir o cliente.',
+        title: 'BLOQUEIO DE EXCLUSÃO',
+        description: msg,
         variant: 'destructive',
       })
     } finally {
       setDeleting(false)
-      setDeleteModalOpen(false)
     }
   }
 
@@ -3460,13 +3472,13 @@ export default function ClienteForm() {
                           : 'CADASTRAR CLIENTE (SALVAR)'}
                     </Button>
 
-                    {isEditing && (
+                    {isEditing && isAllowedToDelete && (
                       <Button
                         type="button"
                         variant="outline"
                         onClick={() => setDeleteModalOpen(true)}
                         className="h-11 px-4 rounded-2xl border-[#F5C2BC] text-[#C76A5A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1.5 uppercase"
-                        title="Excluir este cadastro"
+                        title="EXCLUIR CADASTRO DO CLIENTE"
                       >
                         <Trash2 className="h-4 w-4" />
                         <span>EXCLUIR</span>
@@ -4141,29 +4153,34 @@ export default function ClienteForm() {
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6]">
           <DialogHeader>
-            <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-              Excluir Cliente?
+            <DialogTitle className="font-serif italic text-xl text-[#C76A5A] uppercase flex items-center gap-2">
+              <Trash2 className="h-5 w-5 text-[#C76A5A]" />
+              EXCLUIR CLIENTE?
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#6E7A68] pt-2">
-              Tem certeza que deseja excluir o cadastro de <strong>"{name}"</strong>? Esta ação não
-              pode ser desfeita e removerá os dados cadastrais da base.
+            <DialogDescription className="text-xs text-[#6E7A68] pt-2 uppercase">
+              TEM CERTEZA QUE DESEJA EXCLUIR O CADASTRO DE{' '}
+              <strong className="text-[#22301E]">
+                "{name ? name.toUpperCase() : 'ESTE CLIENTE'}"
+              </strong>
+              ? ESTA AÇÃO NÃO PODERÁ SER DESFEITA E REMOVERÁ DEFINITIVAMENTE OS DADOS CADASTRAIS DA
+              BASE.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0 mt-4">
             <Button
               variant="outline"
               onClick={() => setDeleteModalOpen(false)}
-              className="rounded-xl border-[#DCE8D6]"
+              className="rounded-xl border-[#DCE8D6] uppercase text-xs"
             >
-              Cancelar
+              CANCELAR
             </Button>
             <Button
               variant="destructive"
               disabled={deleting}
               onClick={handleDelete}
-              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white"
+              className="rounded-xl bg-[#C76A5A] hover:bg-[#B83E2C] text-white font-bold uppercase text-xs"
             >
-              {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+              {deleting ? 'EXCLUINDO...' : 'SIM, EXCLUIR'}
             </Button>
           </DialogFooter>
         </DialogContent>

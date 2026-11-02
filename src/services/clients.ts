@@ -270,7 +270,115 @@ export async function updateClient(
   return await pb.collection('clients').update<ClientModel>(id, payload, { expand: 'seller' })
 }
 
-export async function deleteClient(id: string): Promise<boolean> {
+export interface ClientDeleteCheckResult {
+  canDelete: boolean
+  blockingReason?: string
+  proposalsCount: number
+  ordersCount: number
+  financeCount: number
+}
+
+/**
+ * Verifica se um cliente possui vínculos impeditivos (Propostas de Serviço,
+ * Ordens de Serviço ou Títulos Financeiros) antes de permitir a exclusão.
+ */
+export async function checkClientCanBeDeleted(id: string): Promise<ClientDeleteCheckResult> {
+  const [proposals, orders, finance] = await Promise.all([
+    pb
+      .collection('service_proposals')
+      .getList(1, 1, {
+        filter: `client = '${id}'`,
+      })
+      .catch(() => ({ totalItems: 0 })),
+    pb
+      .collection('service_orders')
+      .getList(1, 1, {
+        filter: `client = '${id}'`,
+      })
+      .catch(() => ({ totalItems: 0 })),
+    pb
+      .collection('finance_entries')
+      .getList(1, 1, {
+        filter: `client = '${id}'`,
+      })
+      .catch(() => ({ totalItems: 0 })),
+  ])
+
+  const proposalsCount = proposals.totalItems || 0
+  const ordersCount = orders.totalItems || 0
+  const financeCount = finance.totalItems || 0
+
+  const blockingParts: string[] = []
+  if (proposalsCount > 0) {
+    blockingParts.push(`${proposalsCount} PROPOSTA(S) DE SERVIÇO`)
+  }
+  if (ordersCount > 0) {
+    blockingParts.push(`${ordersCount} ORDEM(NS) DE SERVIÇO`)
+  }
+  if (financeCount > 0) {
+    blockingParts.push(`${financeCount} TÍTULO(S) NO FINANCEIRO`)
+  }
+
+  if (blockingParts.length > 0) {
+    return {
+      canDelete: false,
+      blockingReason: `NÃO É POSSÍVEL EXCLUIR ESTE CLIENTE PORQUE ELE POSSUI VÍNCULO COM: ${blockingParts.join(', ')}. PARA EXCLUIR, É NECESSÁRIO REGULARIZAR OU REMOVER OS REGISTROS VINCULADOS PRIMEIRO.`,
+      proposalsCount,
+      ordersCount,
+      financeCount,
+    }
+  }
+
+  return {
+    canDelete: true,
+    proposalsCount: 0,
+    ordersCount: 0,
+    financeCount: 0,
+  }
+}
+
+/**
+ * Exclui o cliente do banco se não houver vínculos bloqueadores.
+ * Remove também registros auxiliares órfãos como client_notes e histórico de liberação.
+ */
+export async function deleteClient(id: string, bypassRelationCheck = false): Promise<boolean> {
+  if (!bypassRelationCheck) {
+    const check = await checkClientCanBeDeleted(id)
+    if (!check.canDelete) {
+      throw new Error(check.blockingReason)
+    }
+  }
+
+  // Remove anotações internas vinculadas ao cliente para não deixar lixo no banco
+  try {
+    const notes = await pb.collection('client_notes').getFullList({
+      filter: `client = '${id}'`,
+    })
+    for (const n of notes) {
+      await pb
+        .collection('client_notes')
+        .delete(n.id)
+        .catch(() => {})
+    }
+  } catch (_) {
+    // ignora falha em apagar notas órfãs
+  }
+
+  // Remove histórico de liberação de faturamento vinculado
+  try {
+    const history = await pb.collection('billing_release_history').getFullList({
+      filter: `client = '${id}'`,
+    })
+    for (const h of history) {
+      await pb
+        .collection('billing_release_history')
+        .delete(h.id)
+        .catch(() => {})
+    }
+  } catch (_) {
+    // ignora falha em apagar histórico órfão
+  }
+
   return await pb.collection('clients').delete(id)
 }
 
