@@ -3,7 +3,10 @@ import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { getMaintenanceRecords, type MaintenanceRecord } from '@/services/manutencao'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, Wrench } from 'lucide-react'
@@ -45,7 +48,7 @@ export const RelatorioManutencao: React.FC = () => {
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
-      const dataRef = r.service_date || r.created || r.updated
+      const dataRef = r.data_abertura || r.created || r.updated
       if (!period.isDateInRange(dataRef)) {
         return false
       }
@@ -58,7 +61,7 @@ export const RelatorioManutencao: React.FC = () => {
       }
 
       if (typeFilter !== 'TODOS') {
-        const curType = (r.type || '').toUpperCase()
+        const curType = (r.tipo_manutencao || '').toUpperCase()
         if (curType !== typeFilter) {
           return false
         }
@@ -66,16 +69,18 @@ export const RelatorioManutencao: React.FC = () => {
 
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchTitle = String(r.title || '')
+        const matchTitle = String(r.descricao_problema || '')
           .toUpperCase()
           .includes(term)
-        const matchEquipment = String((r as any).equipment_name || (r as any).patrimonio_name || '')
+        const matchEquipment = String(
+          r.equipamento_nome || r.asset_nome || r.expand?.asset?.nome || '',
+        )
           .toUpperCase()
           .includes(term)
-        const matchDesc = String(r.description || '')
+        const matchSol = String(r.solicitante_nome || r.fornecedor_prestador || '')
           .toUpperCase()
           .includes(term)
-        if (!matchTitle && !matchEquipment && !matchDesc) {
+        if (!matchTitle && !matchEquipment && !matchSol) {
           return false
         }
       }
@@ -85,7 +90,10 @@ export const RelatorioManutencao: React.FC = () => {
   }, [records, period.isDateInRange, statusFilter, typeFilter, searchTerm])
 
   const totalAmount = useMemo(() => {
-    return filteredRecords.reduce((acc, r) => acc + (Number(r.cost) || 0), 0)
+    return filteredRecords.reduce(
+      (acc, r) => acc + (Number(r.custo_final || r.custo_estimado) || 0),
+      0,
+    )
   }, [filteredRecords])
 
   const shouldShowValues = !isProductionRole && canViewValues
@@ -93,31 +101,32 @@ export const RelatorioManutencao: React.FC = () => {
   const exportColumns: ExportColumn<MaintenanceRecord>[] = useMemo(() => {
     const cols: ExportColumn<MaintenanceRecord>[] = [
       {
-        header: 'TÍTULO / SERVIÇO',
-        formatter: (r) => r.title || 'MANUTENÇÃO',
+        header: 'PROBLEMA / SERVIÇO',
+        formatter: (r) => r.descricao_problema || 'MANUTENÇÃO',
       },
       {
-        header: 'DATA',
-        formatter: (r) => formatDate(r.service_date || r.created),
+        header: 'DATA ABERTURA',
+        formatter: (r) => formatDate(r.data_abertura || r.created),
       },
       {
         header: 'TIPO',
-        formatter: (r) => (r.type || 'PREVENTIVA').toUpperCase(),
+        formatter: (r) => (r.tipo_manutencao || 'PREVENTIVA').toUpperCase(),
       },
       {
-        header: 'EQUIPAMENTO / PATRIMÔNIO',
-        formatter: (r) => (r as any).equipment_name || (r as any).patrimonio_name || '—',
+        header: 'EQUIPAMENTO / ATIVO',
+        formatter: (r) => r.equipamento_nome || r.asset_nome || r.expand?.asset?.nome || '—',
       },
       {
         header: 'STATUS',
-        formatter: (r) => (r.status || 'CONCLUIDA').toUpperCase(),
+        formatter: (r) => (r.status || 'SOLICITADA').toUpperCase(),
       },
     ]
 
     if (shouldShowValues) {
       cols.push({
         header: 'CUSTO (R$)',
-        formatter: (r) => (Number(r.cost) || 0).toFixed(2).replace('.', ','),
+        formatter: (r) =>
+          (Number(r.custo_final || r.custo_estimado) || 0).toFixed(2).replace('.', ','),
       })
     }
 
@@ -148,9 +157,10 @@ export const RelatorioManutencao: React.FC = () => {
   }
 
   const statusOptions = [
-    { label: 'PENDENTE', value: 'PENDENTE' },
-    { label: 'EM ANDAMENTO', value: 'EM_ANDAMENTO' },
-    { label: 'CONCLUÍDA', value: 'CONCLUIDA' },
+    { label: 'SOLICITADA', value: 'SOLICITADA' },
+    { label: 'APROVADA', value: 'APROVADA' },
+    { label: 'EM EXECUÇÃO', value: 'EM EXECUÇÃO' },
+    { label: 'CONCLUÍDA', value: 'CONCLUÍDA' },
     { label: 'CANCELADA', value: 'CANCELADA' },
   ]
 
@@ -264,29 +274,31 @@ export const RelatorioManutencao: React.FC = () => {
                     key={rec.id}
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
-                    <td className="p-3 font-bold text-[#2070A0]">{rec.title || 'MANUTENÇÃO'}</td>
+                    <td className="p-3 font-bold text-[#2070A0] max-w-xs truncate">
+                      {rec.descricao_problema || 'MANUTENÇÃO'}
+                    </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {formatDate(rec.service_date || rec.created)}
+                      {formatDate(rec.data_abertura || rec.created)}
                     </td>
                     <td className="p-3">
                       <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                        {rec.type || 'PREVENTIVA'}
+                        {rec.tipo_manutencao || 'PREVENTIVA'}
                       </Badge>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[200px]">
-                      {(rec as any).equipment_name || (rec as any).patrimonio_name || '—'}
+                      {rec.equipamento_nome || rec.asset_nome || rec.expand?.asset?.nome || '—'}
                     </td>
                     <td className="p-3">
                       <Badge
                         variant="outline"
                         className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
                       >
-                        {rec.status || 'CONCLUIDA'}
+                        {rec.status || 'SOLICITADA'}
                       </Badge>
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(Number(rec.cost) || 0)}
+                        {formatCurrency(Number(rec.custo_final || rec.custo_estimado) || 0)}
                       </td>
                     )}
                   </tr>

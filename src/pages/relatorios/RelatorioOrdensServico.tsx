@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getServiceOrders, type ServiceOrder } from '@/services/serviceOrders'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { getServiceOrders, type ServiceOrderModel } from '@/services/serviceOrders'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, FileCheck2 } from 'lucide-react'
@@ -13,7 +16,7 @@ export const RelatorioOrdensServico: React.FC = () => {
   const { canView, isProductionRole, canViewValues } = useModulePermission('ordens_servico')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [orders, setOrders] = useState<ServiceOrder[]>([])
+  const [orders, setOrders] = useState<ServiceOrderModel[]>([])
 
   const period = useReportPeriod('mes')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
@@ -100,8 +103,8 @@ export const RelatorioOrdensServico: React.FC = () => {
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<ServiceOrder>[] = useMemo(() => {
-    const cols: ExportColumn<ServiceOrder>[] = [
+  const exportColumns: ExportColumn<ServiceOrderModel>[] = useMemo(() => {
+    const cols: ExportColumn<ServiceOrderModel>[] = [
       { header: 'CÓDIGO OS', key: 'code' },
       {
         header: 'DATA CRIAÇÃO',

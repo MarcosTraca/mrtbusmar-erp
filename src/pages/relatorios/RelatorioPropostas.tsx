@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getServiceProposals, type ServiceProposal } from '@/services/serviceProposals'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { getServiceProposals, type ServiceProposalModel } from '@/services/serviceProposals'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, FileText } from 'lucide-react'
@@ -13,7 +16,7 @@ export const RelatorioPropostas: React.FC = () => {
   const { canView, isProductionRole, canViewValues } = useModulePermission('propostas')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [propostas, setPropostas] = useState<ServiceProposal[]>([])
+  const [propostas, setPropostas] = useState<ServiceProposalModel[]>([])
 
   const period = useReportPeriod('mes')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
@@ -86,8 +89,8 @@ export const RelatorioPropostas: React.FC = () => {
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<ServiceProposal>[] = useMemo(() => {
-    const cols: ExportColumn<ServiceProposal>[] = [
+  const exportColumns: ExportColumn<ServiceProposalModel>[] = useMemo(() => {
+    const cols: ExportColumn<ServiceProposalModel>[] = [
       { header: 'CÓDIGO', key: 'code' },
       {
         header: 'DATA',

@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getFinancialTransactions, type FinancialTransaction } from '@/services/finance'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { getFinanceEntries, type FinanceEntryModel } from '@/services/finance'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, DollarSign } from 'lucide-react'
@@ -12,7 +15,7 @@ export const RelatorioFinanceiro: React.FC = () => {
   const { canView, isProductionRole, canViewValues } = useModulePermission('financeiro')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
+  const [transactions, setTransactions] = useState<FinanceEntryModel[]>([])
 
   const period = useReportPeriod('mes')
   const [typeFilter, setTypeFilter] = useState<string>('TODOS')
@@ -25,7 +28,7 @@ export const RelatorioFinanceiro: React.FC = () => {
       setLoading(true)
       setError(null)
       try {
-        const data = await getFinancialTransactions()
+        const data = await getFinanceEntries()
         if (active) {
           setTransactions(data || [])
         }
@@ -45,22 +48,22 @@ export const RelatorioFinanceiro: React.FC = () => {
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter((t) => {
-      const dataRef = t.due_date || t.payment_date || t.created || t.updated
+      const dataRef = t.due_date || t.paid_at || t.created || t.updated
       if (!period.isDateInRange(dataRef)) {
         return false
       }
 
-      // Tipo: RECEITA / DESPESA
+      // Tipo: RECEITA (receivable) / DESPESA (payable)
       if (typeFilter !== 'TODOS') {
-        const curType = (t.type || '').toUpperCase()
+        const curType = t.type === 'receivable' ? 'RECEITA' : 'DESPESA'
         if (curType !== typeFilter) {
           return false
         }
       }
 
-      // Status: PAGO / PENDENTE / CANCELADO
+      // Status: PAGO (pago) / ABERTO (aberto) / VENCIDO (vencido)
       if (statusFilter !== 'TODOS') {
-        const curStatus = (t.status || '').toUpperCase()
+        const curStatus = (t.status || 'aberto').toUpperCase()
         if (curStatus !== statusFilter) {
           return false
         }
@@ -73,7 +76,7 @@ export const RelatorioFinanceiro: React.FC = () => {
           .toUpperCase()
           .includes(term)
         const matchEntity = String(
-          (t as any).entity_name || (t as any).client_name || (t as any).supplier_name || '',
+          t.provider_name || t.expand?.client?.name || t.expand?.supplier?.name || '',
         )
           .toUpperCase()
           .includes(term)
@@ -91,13 +94,13 @@ export const RelatorioFinanceiro: React.FC = () => {
 
   const totalReceitas = useMemo(() => {
     return filteredTransactions
-      .filter((t) => (t.type || '').toUpperCase() === 'RECEITA')
+      .filter((t) => t.type === 'receivable')
       .reduce((acc, t) => acc + (Number(t.amount) || 0), 0)
   }, [filteredTransactions])
 
   const totalDespesas = useMemo(() => {
     return filteredTransactions
-      .filter((t) => (t.type || '').toUpperCase() === 'DESPESA')
+      .filter((t) => t.type === 'payable')
       .reduce((acc, t) => acc + (Number(t.amount) || 0), 0)
   }, [filteredTransactions])
 
@@ -105,11 +108,11 @@ export const RelatorioFinanceiro: React.FC = () => {
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<FinancialTransaction>[] = useMemo(() => {
-    const cols: ExportColumn<FinancialTransaction>[] = [
+  const exportColumns: ExportColumn<FinanceEntryModel>[] = useMemo(() => {
+    const cols: ExportColumn<FinanceEntryModel>[] = [
       {
         header: 'TIPO',
-        formatter: (t) => (t.type || 'NÃO DEFINIDO').toUpperCase(),
+        formatter: (t) => (t.type === 'receivable' ? 'RECEITA' : 'DESPESA'),
       },
       {
         header: 'DATA VENCIMENTO',
@@ -122,7 +125,7 @@ export const RelatorioFinanceiro: React.FC = () => {
       {
         header: 'ENTIDADE (CLIENTE / FORNECEDOR)',
         formatter: (t) =>
-          (t as any).entity_name || (t as any).client_name || (t as any).supplier_name || '—',
+          t.provider_name || t.expand?.client?.name || t.expand?.supplier?.name || '—',
       },
       {
         header: 'CATEGORIA',
@@ -130,7 +133,7 @@ export const RelatorioFinanceiro: React.FC = () => {
       },
       {
         header: 'STATUS',
-        formatter: (t) => (t.status || 'PENDENTE').toUpperCase(),
+        formatter: (t) => (t.status || 'ABERTO').toUpperCase(),
       },
     ]
 
@@ -168,11 +171,9 @@ export const RelatorioFinanceiro: React.FC = () => {
   }
 
   const statusOptions = [
-    { label: 'PENDENTE', value: 'PENDENTE' },
-    { label: 'PAGO / RECEBIDO', value: 'PAGO' },
-    { label: 'PARCIAL', value: 'PARCIAL' },
+    { label: 'ABERTO', value: 'ABERTO' },
+    { label: 'PAGO', value: 'PAGO' },
     { label: 'VENCIDO', value: 'VENCIDO' },
-    { label: 'CANCELADO', value: 'CANCELADO' },
   ]
 
   if (!canView || isProductionRole) {
@@ -315,7 +316,7 @@ export const RelatorioFinanceiro: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#334155]">
                 {filteredTransactions.map((tx) => {
-                  const isReceita = (tx.type || '').toUpperCase() === 'RECEITA'
+                  const isReceita = tx.type === 'receivable'
                   return (
                     <tr
                       key={tx.id}
@@ -330,7 +331,7 @@ export const RelatorioFinanceiro: React.FC = () => {
                               : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300'
                           }`}
                         >
-                          {tx.type || 'LANÇAMENTO'}
+                          {isReceita ? 'RECEITA' : 'DESPESA'}
                         </Badge>
                       </td>
                       <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
@@ -340,9 +341,9 @@ export const RelatorioFinanceiro: React.FC = () => {
                         {tx.description || 'S/D'}
                       </td>
                       <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8] truncate max-w-[180px]">
-                        {(tx as any).entity_name ||
-                          (tx as any).client_name ||
-                          (tx as any).supplier_name ||
+                        {tx.provider_name ||
+                          tx.expand?.client?.name ||
+                          tx.expand?.supplier?.name ||
                           '—'}
                       </td>
                       <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
@@ -350,7 +351,7 @@ export const RelatorioFinanceiro: React.FC = () => {
                       </td>
                       <td className="p-3">
                         <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                          {tx.status || 'PENDENTE'}
+                          {(tx.status || 'ABERTO').toUpperCase()}
                         </Badge>
                       </td>
                       {shouldShowValues && (

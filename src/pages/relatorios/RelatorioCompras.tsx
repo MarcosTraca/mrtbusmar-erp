@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getPurchaseOrders, type PurchaseOrder } from '@/services/compras'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { getCompras, type CompraRecord } from '@/services/compras'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, ShoppingCart } from 'lucide-react'
@@ -12,7 +15,7 @@ export const RelatorioCompras: React.FC = () => {
   const { canView, isProductionRole, canViewValues } = useModulePermission('compras')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [orders, setOrders] = useState<PurchaseOrder[]>([])
+  const [orders, setOrders] = useState<CompraRecord[]>([])
 
   const period = useReportPeriod('mes')
   const [statusFilter, setStatusFilter] = useState<string>('TODOS')
@@ -25,7 +28,7 @@ export const RelatorioCompras: React.FC = () => {
       setLoading(true)
       setError(null)
       try {
-        const data = await getPurchaseOrders()
+        const data = await getCompras()
         if (active) {
           setOrders(data || [])
         }
@@ -45,7 +48,7 @@ export const RelatorioCompras: React.FC = () => {
 
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
-      const dataRef = o.order_date || o.created || o.updated
+      const dataRef = o.data_solicitacao || o.created || o.updated
       if (!period.isDateInRange(dataRef)) {
         return false
       }
@@ -58,7 +61,7 @@ export const RelatorioCompras: React.FC = () => {
       }
 
       if (unidadeFilter !== 'TODAS') {
-        const oUnit = ((o as any).unit || (o as any).unidade || '').toUpperCase()
+        const oUnit = (o.unidade_destino || '').toUpperCase()
         if (oUnit && !oUnit.includes(unidadeFilter)) {
           return false
         }
@@ -66,13 +69,13 @@ export const RelatorioCompras: React.FC = () => {
 
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchCode = String((o as any).code || (o as any).order_number || o.id || '')
+        const matchCode = String(o.codigo_sequencial || o.id || '')
           .toUpperCase()
           .includes(term)
-        const matchSupplier = String((o as any).supplier_name || o.supplier_id || '')
+        const matchSupplier = String(o.fornecedor_nome || o.fornecedor || '')
           .toUpperCase()
           .includes(term)
-        const matchDesc = String((o as any).description || (o as any).notes || '')
+        const matchDesc = String(o.observacoes || o.solicitante_nome || '')
           .toUpperCase()
           .includes(term)
         if (!matchCode && !matchSupplier && !matchDesc) {
@@ -85,39 +88,39 @@ export const RelatorioCompras: React.FC = () => {
   }, [orders, period.isDateInRange, statusFilter, unidadeFilter, searchTerm])
 
   const totalAmount = useMemo(() => {
-    return filteredOrders.reduce((acc, o) => acc + (Number(o.total_amount) || 0), 0)
+    return filteredOrders.reduce((acc, o) => acc + (Number(o.valor_total) || 0), 0)
   }, [filteredOrders])
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<PurchaseOrder>[] = useMemo(() => {
-    const cols: ExportColumn<PurchaseOrder>[] = [
+  const exportColumns: ExportColumn<CompraRecord>[] = useMemo(() => {
+    const cols: ExportColumn<CompraRecord>[] = [
       {
         header: 'Nº PEDIDO',
-        formatter: (o) => (o as any).code || (o as any).order_number || o.id.slice(0, 8),
+        formatter: (o) => o.codigo_sequencial || o.id.slice(0, 8),
       },
       {
         header: 'DATA',
-        formatter: (o) => formatDate(o.order_date || o.created),
+        formatter: (o) => formatDate(o.data_solicitacao || o.created),
       },
       {
         header: 'FORNECEDOR',
-        formatter: (o) => (o as any).supplier_name || o.supplier_id || 'NÃO INFORMADO',
+        formatter: (o) => o.fornecedor_nome || 'NÃO INFORMADO',
       },
       {
         header: 'UNIDADE',
-        formatter: (o) => (o as any).unit || (o as any).unidade || 'MATRIZ',
+        formatter: (o) => o.unidade_destino || 'MATRIZ',
       },
       {
         header: 'STATUS',
-        formatter: (o) => (o.status || 'PENDENTE').toUpperCase(),
+        formatter: (o) => (o.status || 'SOLICITADA').toUpperCase(),
       },
     ]
 
     if (shouldShowValues) {
       cols.push({
         header: 'TOTAL (R$)',
-        formatter: (o) => (Number(o.total_amount) || 0).toFixed(2).replace('.', ','),
+        formatter: (o) => (Number(o.valor_total) || 0).toFixed(2).replace('.', ','),
       })
     }
 
@@ -148,11 +151,12 @@ export const RelatorioCompras: React.FC = () => {
   }
 
   const statusOptions = [
-    { label: 'SOLICITAÇÃO / COTAÇÃO', value: 'SOLICITACAO' },
-    { label: 'APROVADO', value: 'APROVADO' },
-    { label: 'EM ANDAMENTO', value: 'EM_ANDAMENTO' },
-    { label: 'RECEBIDO / CONCLUÍDO', value: 'CONCLUIDO' },
-    { label: 'CANCELADO', value: 'CANCELADO' },
+    { label: 'SOLICITADA', value: 'SOLICITADA' },
+    { label: 'EM COTAÇÃO', value: 'EM COTAÇÃO' },
+    { label: 'APROVADA', value: 'APROVADA' },
+    { label: 'COMPRADA', value: 'COMPRADA' },
+    { label: 'RECEBIDA', value: 'RECEBIDA' },
+    { label: 'CANCELADA', value: 'CANCELADA' },
   ]
 
   if (!canView || isProductionRole) {
@@ -234,17 +238,17 @@ export const RelatorioCompras: React.FC = () => {
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
                     <td className="p-3 font-bold text-[#2070A0]">
-                      {(ord as any).code || (ord as any).order_number || ord.id.slice(0, 8)}
+                      {ord.codigo_sequencial || ord.id.slice(0, 8)}
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {formatDate(ord.order_date || ord.created)}
+                      {formatDate(ord.data_solicitacao || ord.created)}
                     </td>
                     <td className="p-3 font-semibold truncate max-w-xs">
-                      {(ord as any).supplier_name || ord.supplier_id || 'NÃO INFORMADO'}
+                      {ord.fornecedor_nome || 'NÃO INFORMADO'}
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
                       <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                        {(ord as any).unit || (ord as any).unidade || 'MATRIZ'}
+                        {ord.unidade_destino || 'MATRIZ'}
                       </Badge>
                     </td>
                     <td className="p-3">
@@ -252,12 +256,12 @@ export const RelatorioCompras: React.FC = () => {
                         variant="outline"
                         className="text-[10px] uppercase font-bold bg-[#EBF3F8] dark:bg-[#1E3A52] text-[#2070A0] border-[#2070A0]/30"
                       >
-                        {ord.status || 'PENDENTE'}
+                        {ord.status || 'SOLICITADA'}
                       </Badge>
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(Number(ord.total_amount) || 0)}
+                        {formatCurrency(Number(ord.valor_total) || 0)}
                       </td>
                     )}
                   </tr>

@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { ReportFilterBar } from '@/components/ReportFilterBar'
 import { useReportPeriod } from '@/hooks/use-report-period'
 import { useModulePermission } from '@/hooks/use-module-permission'
-import { getPatrimonioList, type PatrimonioItem } from '@/services/patrimonio'
-import { formatCurrency, formatDate } from '@/lib/formatters'
+import { getPatrimonioAssets, type PatrimonioAsset } from '@/services/patrimonio'
+import {
+  formatCurrencyBRL as formatCurrency,
+  formatDate2Digits as formatDate,
+} from '@/lib/formatters'
 import { exportToCSV, exportToXLSX, type ExportColumn } from '@/lib/exportUtils'
 import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, Landmark } from 'lucide-react'
@@ -12,7 +15,7 @@ export const RelatorioPatrimonio: React.FC = () => {
   const { canView, isProductionRole, canViewValues } = useModulePermission('patrimonio')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [items, setItems] = useState<PatrimonioItem[]>([])
+  const [items, setItems] = useState<PatrimonioAsset[]>([])
 
   const period = useReportPeriod('todos')
   const [categoryFilter, setCategoryFilter] = useState<string>('TODOS')
@@ -25,7 +28,7 @@ export const RelatorioPatrimonio: React.FC = () => {
       setLoading(true)
       setError(null)
       try {
-        const data = await getPatrimonioList()
+        const data = await getPatrimonioAssets()
         if (active) {
           setItems(data || [])
         }
@@ -45,13 +48,13 @@ export const RelatorioPatrimonio: React.FC = () => {
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      const dataRef = item.acquisition_date || item.created || item.updated
+      const dataRef = item.data_aquisicao || item.created || item.updated
       if (!period.isDateInRange(dataRef)) {
         return false
       }
 
       if (categoryFilter !== 'TODOS') {
-        const curCat = (item.category || '').toUpperCase()
+        const curCat = (item.tipo || '').toUpperCase()
         if (curCat !== categoryFilter) {
           return false
         }
@@ -66,16 +69,16 @@ export const RelatorioPatrimonio: React.FC = () => {
 
       if (searchTerm.trim()) {
         const term = searchTerm.trim().toUpperCase()
-        const matchName = String(item.name || '')
+        const matchName = String(item.nome || '')
           .toUpperCase()
           .includes(term)
-        const matchCode = String((item as any).code || (item as any).patrimonio_code || '')
+        const matchCode = String(item.numero_serie || item.numero_nf || '')
           .toUpperCase()
           .includes(term)
-        const matchSerial = String((item as any).serial_number || '')
+        const matchPlaca = String(item.placa || item.carro_modelo || item.maquina_modelo || '')
           .toUpperCase()
           .includes(term)
-        if (!matchName && !matchCode && !matchSerial) {
+        if (!matchName && !matchCode && !matchPlaca) {
           return false
         }
       }
@@ -85,32 +88,29 @@ export const RelatorioPatrimonio: React.FC = () => {
   }, [items, period.isDateInRange, categoryFilter, statusFilter, searchTerm])
 
   const totalAmount = useMemo(() => {
-    return filteredItems.reduce(
-      (acc, it) => acc + (Number((it as any).acquisition_value || it.value) || 0),
-      0,
-    )
+    return filteredItems.reduce((acc, it) => acc + (Number(it.valor_compra) || 0), 0)
   }, [filteredItems])
 
   const shouldShowValues = !isProductionRole && canViewValues
 
-  const exportColumns: ExportColumn<PatrimonioItem>[] = useMemo(() => {
-    const cols: ExportColumn<PatrimonioItem>[] = [
+  const exportColumns: ExportColumn<PatrimonioAsset>[] = useMemo(() => {
+    const cols: ExportColumn<PatrimonioAsset>[] = [
       {
         header: 'NOME / IDENTIFICAÇÃO',
-        key: 'name',
+        key: 'nome',
       },
       {
-        header: 'CATEGORIA',
-        formatter: (it) => (it.category || 'GERAL').toUpperCase(),
+        header: 'TIPO / CATEGORIA',
+        formatter: (it) => (it.tipo || 'OUTROS').toUpperCase(),
       },
       {
         header: 'DATA AQUISIÇÃO',
         formatter: (it) =>
-          it.acquisition_date ? formatDate(it.acquisition_date) : formatDate(it.created),
+          it.data_aquisicao ? formatDate(it.data_aquisicao) : formatDate(it.created),
       },
       {
         header: 'LOCALIZAÇÃO / UNIDADE',
-        formatter: (it) => (it as any).location || 'MATRIZ',
+        formatter: (it) => it.localizacao || 'MATRIZ',
       },
       {
         header: 'STATUS',
@@ -121,8 +121,7 @@ export const RelatorioPatrimonio: React.FC = () => {
     if (shouldShowValues) {
       cols.push({
         header: 'VALOR AQUISIÇÃO (R$)',
-        formatter: (it) =>
-          (Number((it as any).acquisition_value || it.value) || 0).toFixed(2).replace('.', ','),
+        formatter: (it) => (Number(it.valor_compra) || 0).toFixed(2).replace('.', ','),
       })
     }
 
@@ -153,9 +152,10 @@ export const RelatorioPatrimonio: React.FC = () => {
   }
 
   const statusOptions = [
-    { label: 'ATIVO / EM USO', value: 'ATIVO' },
-    { label: 'EM MANUTENÇÃO', value: 'EM_MANUTENCAO' },
-    { label: 'INATIVO / BAIXADO', value: 'INATIVO' },
+    { label: 'ATIVO', value: 'ATIVO' },
+    { label: 'MANUTENÇÃO', value: 'MANUTENÇÃO' },
+    { label: 'INATIVO', value: 'INATIVO' },
+    { label: 'VENDIDO', value: 'VENDIDO' },
   ]
 
   if (!canView) {
@@ -204,9 +204,9 @@ export const RelatorioPatrimonio: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setCategoryFilter('MÁQUINA')}
+              onClick={() => setCategoryFilter('MAQUINA OPERACIONAL')}
               className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
-                categoryFilter === 'MÁQUINA'
+                categoryFilter === 'MAQUINA OPERACIONAL'
                   ? 'bg-white text-[#2070A0]'
                   : 'text-white hover:bg-white/10'
               }`}
@@ -215,14 +215,14 @@ export const RelatorioPatrimonio: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setCategoryFilter('VEÍCULO')}
+              onClick={() => setCategoryFilter('CARRO')}
               className={`px-2.5 py-1 text-[11px] font-bold rounded uppercase transition-colors ${
-                categoryFilter === 'VEÍCULO'
+                categoryFilter === 'CARRO'
                   ? 'bg-white text-[#2070A0]'
                   : 'text-white hover:bg-white/10'
               }`}
             >
-              VEÍCULOS
+              CARROS
             </button>
             <button
               type="button"
@@ -281,19 +281,19 @@ export const RelatorioPatrimonio: React.FC = () => {
                     key={item.id}
                     className="hover:bg-[#F1F6FA] dark:hover:bg-[#0F172A] transition-colors font-medium text-[#1B2A38] dark:text-[#E2E8F0]"
                   >
-                    <td className="p-3 font-bold text-[#2070A0]">{item.name || 'S/N'}</td>
+                    <td className="p-3 font-bold text-[#2070A0]">{item.nome || 'S/N'}</td>
                     <td className="p-3">
                       <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
-                        {item.category || 'GERAL'}
+                        {item.tipo || 'OUTROS'}
                       </Badge>
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {item.acquisition_date
-                        ? formatDate(item.acquisition_date)
+                      {item.data_aquisicao
+                        ? formatDate(item.data_aquisicao)
                         : formatDate(item.created)}
                     </td>
                     <td className="p-3 text-[#5A6D80] dark:text-[#94A3B8]">
-                      {(item as any).location || 'MATRIZ'}
+                      {item.localizacao || 'MATRIZ'}
                     </td>
                     <td className="p-3">
                       <Badge
@@ -305,7 +305,7 @@ export const RelatorioPatrimonio: React.FC = () => {
                     </td>
                     {shouldShowValues && (
                       <td className="p-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(Number((item as any).acquisition_value || item.value) || 0)}
+                        {formatCurrency(Number(item.valor_compra) || 0)}
                       </td>
                     )}
                   </tr>
