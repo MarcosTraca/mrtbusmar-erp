@@ -88,6 +88,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { FichaManutencaoImpressao } from '@/components/FichaManutencaoImpressao'
 
 export default function Manutencao() {
   const { user } = useAuth()
@@ -140,6 +142,9 @@ export default function Manutencao() {
 
   // Modal de confirmação de exclusão
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+
+  // Impressão da Ficha de Manutenção
+  const [printingRecord, setPrintingRecord] = useState<MaintenanceRecord | null>(null)
 
   // Modal de SOLICITAR PEÇA (Produção e demais cargos)
   const [partModalOpen, setPartModalOpen] = useState(false)
@@ -708,6 +713,73 @@ export default function Manutencao() {
     }
   }
 
+  // Permissão do usuário para editar um registro específico
+  const canUserEditRecord = (record: MaintenanceRecord) => {
+    if (isAdmin) return true
+    if (!perm.canEdit) return false
+    if (userUnidade === 'FILIAL') {
+      return record.solicitante_unidade === 'FILIAL' || record.asset_localizacao === 'FILIAL'
+    }
+    return true
+  }
+
+  // Permissão do usuário para excluir um registro específico
+  const canUserDeleteRecord = (record: MaintenanceRecord) => {
+    if (isAdmin) return true
+    if (!perm.canDelete) return false
+    if (userUnidade === 'FILIAL') {
+      return record.solicitante_unidade === 'FILIAL' || record.asset_localizacao === 'FILIAL'
+    }
+    return true
+  }
+
+  // Permissão do usuário para imprimir um registro específico
+  const canUserPrintRecord = (record: MaintenanceRecord) => {
+    if (isAdmin) return true
+    if (!perm.canPrint) return false
+    if (userUnidade === 'FILIAL') {
+      return record.solicitante_unidade === 'FILIAL' || record.asset_localizacao === 'FILIAL'
+    }
+    return true
+  }
+
+  // Disparo de impressão da ordem/registro de manutenção
+  const handlePrintRecord = (record: MaintenanceRecord) => {
+    if (!canUserPrintRecord(record)) {
+      toast({
+        title: 'ACESSO NEGADO',
+        description: 'SEU USUÁRIO NÃO POSSUI PERMISSÃO PARA IMPRIMIR ESTE REGISTRO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setPrintingRecord(record)
+    document.body.classList.add('printing-manutencao')
+    const originalTitle = document.title
+    document.title = `MANUTENÇÃO - ${getEquipmentDisplayName(record)}`
+
+    let cleanedUp = false
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      document.body.classList.remove('printing-manutencao')
+      setPrintingRecord(null)
+      document.title = originalTitle
+      window.removeEventListener('afterprint', cleanup)
+    }
+
+    window.addEventListener('afterprint', cleanup)
+
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        setTimeout(cleanup, 1000)
+      }
+    }, 250)
+  }
+
   // Confirmar exclusão
   const handleConfirmDelete = async () => {
     if (!deleteConfirmId) return
@@ -719,11 +791,11 @@ export default function Manutencao() {
       })
       setDeleteConfirmId(null)
       await loadData()
-    } catch (e) {
+    } catch (e: any) {
       console.error('Erro ao excluir manutenção:', e)
       toast({
         title: 'ERRO AO EXCLUIR',
-        description: 'NÃO FOI POSSÍVEL EXCLUIR ESTE REGISTRO.',
+        description: (e?.message || 'NÃO FOI POSSÍVEL EXCLUIR ESTE REGISTRO.').toUpperCase(),
         variant: 'destructive',
       })
     }
@@ -1159,33 +1231,81 @@ export default function Manutencao() {
                       </Button>
                     )}
 
-                    {/* Ver Ficha / Editar */}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleOpenEdit(r, !perm.canEdit)}
-                      className="h-9 w-9 p-0 rounded-2xl text-slate-600 hover:bg-slate-100"
-                      title={perm.canEdit ? 'EDITAR' : 'VISUALIZAR'}
-                    >
-                      {perm.canEdit ? (
-                        <Edit2 className="h-4 w-4 text-[#2070A0]" />
-                      ) : (
-                        <Eye className="h-4 w-4 text-slate-500" />
-                      )}
-                    </Button>
+                    <TooltipProvider delayDuration={150}>
+                      {/* Visualizar Registro */}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleOpenEdit(r, true)}
+                            className="h-9 w-9 p-0 rounded-2xl text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                          VISUALIZAR REGISTRO
+                        </TooltipContent>
+                      </Tooltip>
 
-                    {/* Excluir (somente quem tem canDelete) */}
-                    {perm.canDelete && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDeleteConfirmId(r.id)}
-                        className="h-9 w-9 p-0 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                        title="EXCLUIR"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                      {/* Editar */}
+                      {canUserEditRecord(r) && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleOpenEdit(r, false)}
+                              className="h-9 w-9 p-0 rounded-2xl text-[#2070A0] hover:text-[#185b84] hover:bg-[#2070A0]/10"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                            EDITAR
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+
+                      {/* Imprimir Registro */}
+                      {canUserPrintRecord(r) && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handlePrintRecord(r)}
+                              className="h-9 w-9 p-0 rounded-2xl text-slate-600 hover:text-[#2070A0] hover:bg-[#2070A0]/10"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                            IMPRIMIR
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+
+                      {/* Excluir (sempre a última ação) */}
+                      {canUserDeleteRecord(r) && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDeleteConfirmId(r.id)}
+                              className="h-9 w-9 p-0 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                            EXCLUIR
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </TooltipProvider>
                   </div>
                 </CardContent>
               </Card>
@@ -2018,11 +2138,16 @@ export default function Manutencao() {
               onClick={handleConfirmDelete}
               className="h-10 px-5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold uppercase text-xs"
             >
-              EXCLUIR
+              SIM, EXCLUIR
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Componente Invisível de Impressão da Ficha de Manutenção */}
+      {printingRecord && (
+        <FichaManutencaoImpressao record={printingRecord} isProductionRole={isProducao} />
+      )}
     </div>
   )
 }

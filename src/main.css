@@ -323,8 +323,14 @@
      oculta #root quando houver diálogo aberto, impressão de transferência ou elementos isolados */
   body:has([role='dialog']) #root,
   body.printing-material-transfer #root,
+  body.printing-patrimonio #root,
+  body.printing-manutencao #root,
   body:has(.material-transfer-print-root) #root,
-  body:has(#material-transfer-print-area) #root {
+  body:has(#material-transfer-print-area) #root,
+  body:has(.patrimonio-print-root) #root,
+  body:has(#patrimonio-print-area) #root,
+  body:has(.manutencao-print-root) #root,
+  body:has(#manutencao-print-area) #root {
     display: none !important;
   }
 
@@ -391,7 +397,9 @@
   /* Raiz do relatório impresso ocupa exatamente os 194mm úteis da folha A4 */
   .report-print-root,
   .ficha-colaborador-print,
-  .material-transfer-print-root {
+  .material-transfer-print-root,
+  .patrimonio-print-root,
+  .manutencao-print-root {
     display: block !important;
     visibility: visible !important;
     position: static !important;

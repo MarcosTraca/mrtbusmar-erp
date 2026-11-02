@@ -11,7 +11,7 @@ import {
   Search,
   Filter,
   Eye,
-  Edit,
+  Edit2,
   Trash2,
   FileText,
   UploadCloud,
@@ -46,11 +46,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { formatCurrencyBRL } from '@/lib/formatters'
+import pb from '@/lib/pocketbase/client'
+import { FichaPatrimonioImpressao } from '@/components/FichaPatrimonioImpressao'
 import {
   getPatrimonioAssets,
   createPatrimonioAsset,
@@ -127,6 +130,9 @@ export default function Patrimonio() {
   const [assetToDelete, setAssetToDelete] = useState<PatrimonioAsset | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Impressão da Ficha do Patrimônio
+  const [printingAsset, setPrintingAsset] = useState<PatrimonioAsset | null>(null)
+
   // Carregar dados
   const loadAssets = async () => {
     setLoading(true)
@@ -175,6 +181,15 @@ export default function Patrimonio() {
   const canUserDeleteAsset = (asset: PatrimonioAsset) => {
     if (isAdmin) return true
     if (!perm.canDelete) return false
+    if (userUnidade === 'FILIAL') {
+      return asset.localizacao === 'FILIAL'
+    }
+    return true
+  }
+
+  const canUserPrintAsset = (asset: PatrimonioAsset) => {
+    if (isAdmin) return true
+    if (!perm.canPrint) return false
     if (userUnidade === 'FILIAL') {
       return asset.localizacao === 'FILIAL'
     }
@@ -367,8 +382,45 @@ export default function Patrimonio() {
     }
   }
 
-  // Confirmação de exclusão
-  const confirmDelete = (asset: PatrimonioAsset) => {
+  // Disparo de impressão da ficha do ativo
+  const handlePrintAsset = (asset: PatrimonioAsset) => {
+    if (!canUserPrintAsset(asset)) {
+      toast({
+        title: 'ACESSO NEGADO',
+        description: 'SEU USUÁRIO NÃO POSSUI PERMISSÃO PARA IMPRIMIR ESTE REGISTRO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setPrintingAsset(asset)
+    document.body.classList.add('printing-patrimonio')
+    const originalTitle = document.title
+    document.title = `PATRIMÔNIO - ${asset.nome.toUpperCase()}`
+
+    let cleanedUp = false
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      document.body.classList.remove('printing-patrimonio')
+      setPrintingAsset(null)
+      document.title = originalTitle
+      window.removeEventListener('afterprint', cleanup)
+    }
+
+    window.addEventListener('afterprint', cleanup)
+
+    setTimeout(() => {
+      try {
+        window.print()
+      } finally {
+        setTimeout(cleanup, 1000)
+      }
+    }, 250)
+  }
+
+  // Confirmação de exclusão com checagem de bloqueio por manutenção vinculada
+  const confirmDelete = async (asset: PatrimonioAsset) => {
     if (!canUserDeleteAsset(asset)) {
       toast({
         title: 'MODO SOMENTE LEITURA',
@@ -377,6 +429,37 @@ export default function Patrimonio() {
       })
       return
     }
+
+    // Se o ativo estiver em manutenção ou houver manutenções ativas/vinculadas
+    if (asset.status === 'MANUTENÇÃO') {
+      toast({
+        title: 'EXCLUSÃO BLOQUEADA',
+        description:
+          'ESTE ATIVO ESTÁ COM STATUS EM MANUTENÇÃO E NÃO PODE SER EXCLUÍDO ENQUANTO O PROCESSO ESTIVER ATIVO.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    try {
+      // Checa se existem registros de manutenção vinculados ao ativo
+      const linked = await pb.collection('maintenance_records').getList(1, 1, {
+        filter: `asset = '${asset.id}' && status != 'CANCELADA'`,
+      })
+
+      if (linked.totalItems > 0) {
+        toast({
+          title: 'EXCLUSÃO BLOQUEADA',
+          description:
+            'ESTE ATIVO POSSUI REGISTROS DE MANUTENÇÃO VINCULADOS NO SISTEMA. FINALIZE OU CANCELE OS PROCESSOS ANTES DE EXCLUIR.',
+          variant: 'destructive',
+        })
+        return
+      }
+    } catch (e) {
+      console.warn('Aviso ao checar vínculos de manutenção:', e)
+    }
+
     setAssetToDelete(asset)
     setDeleteModalOpen(true)
   }
@@ -393,11 +476,11 @@ export default function Patrimonio() {
       setDeleteModalOpen(false)
       setAssetToDelete(null)
       loadAssets()
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
       toast({
         title: 'ERRO AO EXCLUIR',
-        description: 'NÃO FOI POSSÍVEL REMOVER O ITEM SELECIONADO.',
+        description: (err?.message || 'NÃO FOI POSSÍVEL REMOVER O ITEM SELECIONADO.').toUpperCase(),
         variant: 'destructive',
       })
     } finally {
@@ -811,47 +894,82 @@ export default function Patrimonio() {
                       </td>
 
                       <td className="py-4 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleOpenEdit(asset, true)}
-                            title="VISUALIZAR FICHA"
-                            className="h-8 w-8 rounded-xl text-slate-500 hover:text-slate-900"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <TooltipProvider delayDuration={150}>
+                            {/* Visualizar Ficha */}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleOpenEdit(asset, true)}
+                                  className="h-8 w-8 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                                VISUALIZAR FICHA
+                              </TooltipContent>
+                            </Tooltip>
 
-                          {userCanEdit ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleOpenEdit(asset, false)}
-                              title="EDITAR"
-                              className="h-8 w-8 rounded-xl text-[#2070A0] hover:text-[#185b84] hover:bg-[#2070A0]/10"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          ) : (
-                            <span
-                              title="MODO SOMENTE LEITURA — APENAS REGISTROS DA SUA UNIDADE"
-                              className="p-1.5 text-slate-300 cursor-not-allowed"
-                            >
-                              <AlertTriangle className="h-4 w-4" />
-                            </span>
-                          )}
+                            {/* Editar */}
+                            {userCanEdit && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleOpenEdit(asset, false)}
+                                    className="h-8 w-8 rounded-xl text-[#2070A0] hover:text-[#185b84] hover:bg-[#2070A0]/10"
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                                  EDITAR
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
 
-                          {userCanDelete && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => confirmDelete(asset)}
-                              title="EXCLUIR"
-                              className="h-8 w-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
+                            {/* Imprimir Ficha */}
+                            {canUserPrintAsset(asset) && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handlePrintAsset(asset)}
+                                    className="h-8 w-8 rounded-xl text-slate-600 hover:text-[#2070A0] hover:bg-[#2070A0]/10"
+                                  >
+                                    <Printer className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                                  IMPRIMIR FICHA
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+
+                            {/* Excluir (sempre a última ação) */}
+                            {userCanDelete && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => confirmDelete(asset)}
+                                    className="h-8 w-8 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
+                                  EXCLUIR
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </TooltipProvider>
                         </div>
                       </td>
                     </tr>
@@ -1398,6 +1516,9 @@ export default function Patrimonio() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Componente Invisível de Impressão da Ficha do Patrimônio */}
+      {printingAsset && <FichaPatrimonioImpressao asset={printingAsset} />}
     </div>
   )
 }
