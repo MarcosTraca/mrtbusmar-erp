@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, Landmark } from 'lucide-react'
 
 export const RelatorioPatrimonio: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('patrimonio')
+  const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('patrimonio')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [items, setItems] = useState<PatrimonioAsset[]>([])
@@ -189,6 +189,7 @@ export const RelatorioPatrimonio: React.FC = () => {
         totalCount={filteredItems.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
         extraActions={
           <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
             <button

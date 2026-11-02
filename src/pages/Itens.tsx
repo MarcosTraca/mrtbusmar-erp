@@ -4,7 +4,13 @@ import { Package, Plus, Search, AlertTriangle, ChevronRight, Edit2, Tag } from '
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { getItems, createItem, type ItemModel, type ItemCategory } from '@/services/items'
+import {
+  getItems,
+  createItem,
+  type ItemModel,
+  type ItemCategory,
+  type ItemUnit,
+} from '@/services/items'
 import { formatCurrencyBRL, matchesSearch } from '@/lib/formatters'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
@@ -142,10 +148,23 @@ export default function Itens() {
                   try {
                     const priceNum = parseFloat((r.price || '0').replace(',', '.')) || 0
                     const qtyNum = parseFloat((r.quantity || '0').replace(',', '.')) || 0
+                    const rawUnit = (r.unit || 'un').trim().toLowerCase()
+                    const normalizedUnit: ItemUnit =
+                      rawUnit === 'kg'
+                        ? 'kg'
+                        : rawUnit === 'm'
+                          ? 'm'
+                          : rawUnit === 'm²' || rawUnit === 'm2'
+                            ? 'm²'
+                            : rawUnit === 'pç' || rawUnit === 'pc'
+                              ? 'pç'
+                              : rawUnit === 'ml'
+                                ? 'ml'
+                                : 'un'
                     await createItem({
                       name: r.name.trim().toUpperCase(),
                       category: (r.category || 'Outro') as ItemCategory,
-                      unit: (r.unit || 'UN').trim().toUpperCase(),
+                      unit: normalizedUnit,
                       quantity: qtyNum,
                       price: priceNum,
                       notes: (r.notes || '').trim().toUpperCase(),

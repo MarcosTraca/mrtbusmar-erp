@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, ShoppingCart } from 'lucide-react'
 
 export const RelatorioCompras: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('compras')
+  const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('compras')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [orders, setOrders] = useState<CompraRecord[]>([])
@@ -193,6 +193,7 @@ export const RelatorioCompras: React.FC = () => {
         totalCount={filteredOrders.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
       />
 
       {loading ? (

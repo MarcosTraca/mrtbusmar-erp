@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, DollarSign } from 'lucide-react'
 
 export const RelatorioFinanceiro: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('financeiro')
+  const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('financeiro')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [transactions, setTransactions] = useState<FinanceEntryModel[]>([])
@@ -207,6 +207,7 @@ export const RelatorioFinanceiro: React.FC = () => {
         totalCount={filteredTransactions.length}
         totalAmountFormatted={shouldShowValues ? `LÍQUIDO: ${formatCurrency(saldoLiquido)}` : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
         extraActions={
           <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
             <button

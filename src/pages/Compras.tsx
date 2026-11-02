@@ -94,6 +94,7 @@ export default function Compras() {
   // Permissões por cargo
   const perm = useModulePermission('compras')
   const isAdmin = isUserAdmin(user)
+  const isProducao = perm.isProductionRole || (!isAdmin && (user as any)?.role === 'PRODUÇÃO')
 
   // Unidade do usuário logado: 'MATRIZ' ou 'FILIAL' (fallback MATRIZ)
   const userUnidade: CompraUnidadeDestino =

@@ -13,7 +13,8 @@ import { Loader2, AlertCircle, FileCheck2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export const RelatorioOrdensServico: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('ordens_servico')
+  const { canView, canExport, isProductionRole, canViewValues } =
+    useModulePermission('ordens_servico')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [orders, setOrders] = useState<ServiceOrderModel[]>([])
@@ -208,6 +209,7 @@ export const RelatorioOrdensServico: React.FC = () => {
         totalCount={filteredOrders.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
       />
 
       {loading ? (

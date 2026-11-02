@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Loader2, AlertCircle, Wrench } from 'lucide-react'
 
 export const RelatorioManutencao: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('manutencao')
+  const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('manutencao')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
@@ -195,6 +195,7 @@ export const RelatorioManutencao: React.FC = () => {
         totalCount={filteredRecords.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
         extraActions={
           <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-lg border border-white/20">
             <button
