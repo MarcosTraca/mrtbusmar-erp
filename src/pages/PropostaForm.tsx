@@ -113,6 +113,7 @@ import {
   parseProposalInstallments,
   parseValueComposition,
   createMirrorServiceOrder,
+  sanitizeProposalItemsServiceTypes,
 } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { createNotification } from '@/services/notifications'
@@ -2497,26 +2498,29 @@ export default function PropostaForm() {
         nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
         valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
         volume_items: volumeItems,
-        items: items.map((it) => ({
-          itemId: it.itemId || undefined,
-          code: it.code || undefined,
-          name: it.name || '',
-          description: it.description !== undefined ? it.description : it.name || '',
-          quantity: Number(it.quantity) || 1,
-          unit: it.unit || 'UN',
-          unitPrice: Number(it.unitPrice) || 0,
-          unit_price: Number(it.unitPrice) || 0,
-          unitPriceBase:
-            it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
-          originalUnitPrice:
-            it.originalUnitPrice !== undefined
-              ? Number(it.originalUnitPrice)
-              : Number(it.unitPrice) || 0,
-          freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
-          subtotal: Number(it.subtotal) || 0,
-          total_price: Number(it.subtotal) || 0,
-          serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
-        })),
+        items: sanitizeProposalItemsServiceTypes(
+          items.map((it) => ({
+            itemId: it.itemId || undefined,
+            code: it.code || undefined,
+            name: it.name || '',
+            description: it.description !== undefined ? it.description : it.name || '',
+            quantity: Number(it.quantity) || 1,
+            unit: it.unit || 'UN',
+            unitPrice: Number(it.unitPrice) || 0,
+            unit_price: Number(it.unitPrice) || 0,
+            unitPriceBase:
+              it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
+            originalUnitPrice:
+              it.originalUnitPrice !== undefined
+                ? Number(it.originalUnitPrice)
+                : Number(it.unitPrice) || 0,
+            freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
+            subtotal: Number(it.subtotal) || 0,
+            total_price: Number(it.subtotal) || 0,
+            serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
+          })),
+          availableServiceTypeNames,
+        ),
         total: totalAmount,
         installments_data: installments.map((inst) => ({ ...inst, status: 'Pendente' })),
         attachments_data: allAttachments,
@@ -3000,21 +3004,24 @@ export default function PropostaForm() {
             nome_atendente: nomeAtendente.trim().toUpperCase() || undefined,
             valor_transporte: valorTransporte > 0 ? valorTransporte : 0,
             volume_items: volumeItems,
-            items: items.map((it) => ({
-              itemId: it.itemId,
-              name: it.name,
-              unit: it.unit,
-              quantity: it.quantity,
-              unit_price: it.unitPrice,
-              unitPrice: it.unitPrice,
-              total_price: it.subtotal,
-              subtotal: it.subtotal,
-              unitPriceBase: it.unitPriceBase,
-              originalUnitPrice: it.originalUnitPrice,
-              freteRateadoUnitario: it.freteRateadoUnitario,
-              serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : [],
-              description: it.description || it.name,
-            })),
+            items: sanitizeProposalItemsServiceTypes(
+              items.map((it) => ({
+                itemId: it.itemId,
+                name: it.name,
+                unit: it.unit,
+                quantity: it.quantity,
+                unit_price: it.unitPrice,
+                unitPrice: it.unitPrice,
+                total_price: it.subtotal,
+                subtotal: it.subtotal,
+                unitPriceBase: it.unitPriceBase,
+                originalUnitPrice: it.originalUnitPrice,
+                freteRateadoUnitario: it.freteRateadoUnitario,
+                serviceTypes: Array.isArray(it.serviceTypes) ? it.serviceTypes : [],
+                description: it.description || it.name,
+              })),
+              availableServiceTypeNames,
+            ),
             total: totalAmount,
             installments_data: installments,
             attachments_data: allAttachments,
@@ -3116,26 +3123,29 @@ export default function PropostaForm() {
           return acc + (p > 0 ? (q > 0 ? q * p : p) : 0)
         }, 0),
         volume_items: volumeItems,
-        items: items.map((it) => ({
-          itemId: it.itemId || undefined,
-          code: it.code || undefined,
-          name: it.name || '',
-          description: it.description !== undefined ? it.description : it.name || '',
-          quantity: Number(it.quantity) || 1,
-          unit: it.unit || 'UN',
-          unitPrice: Number(it.unitPrice) || 0,
-          unit_price: Number(it.unitPrice) || 0,
-          unitPriceBase:
-            it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
-          originalUnitPrice:
-            it.originalUnitPrice !== undefined
-              ? Number(it.originalUnitPrice)
-              : Number(it.unitPrice) || 0,
-          freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
-          subtotal: Number(it.subtotal) || 0,
-          total_price: Number(it.subtotal) || 0,
-          serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
-        })),
+        items: sanitizeProposalItemsServiceTypes(
+          items.map((it) => ({
+            itemId: it.itemId || undefined,
+            code: it.code || undefined,
+            name: it.name || '',
+            description: it.description !== undefined ? it.description : it.name || '',
+            quantity: Number(it.quantity) || 1,
+            unit: it.unit || 'UN',
+            unitPrice: Number(it.unitPrice) || 0,
+            unit_price: Number(it.unitPrice) || 0,
+            unitPriceBase:
+              it.unitPriceBase !== undefined ? Number(it.unitPriceBase) : Number(it.unitPrice) || 0,
+            originalUnitPrice:
+              it.originalUnitPrice !== undefined
+                ? Number(it.originalUnitPrice)
+                : Number(it.unitPrice) || 0,
+            freteRateadoUnitario: Number(it.freteRateadoUnitario) || 0,
+            subtotal: Number(it.subtotal) || 0,
+            total_price: Number(it.subtotal) || 0,
+            serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
+          })),
+          availableServiceTypeNames,
+        ),
         total: totalAmount,
         installments_data: installments,
         attachments_data: allAttachments,
@@ -3475,10 +3485,14 @@ export default function PropostaForm() {
     }
 
     // Blindagem de estado local: preserva items e composição antes da geração da OS
-    const preservedItems = items.map((it) => ({
-      ...it,
-      serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
-    }))
+    // Sanitiza estritamente os serviceTypes conforme tipos cadastrados
+    const preservedItems = sanitizeProposalItemsServiceTypes(
+      items.map((it) => ({
+        ...it,
+        serviceTypes: Array.isArray(it.serviceTypes) ? [...it.serviceTypes] : [],
+      })),
+      availableServiceTypeNames,
+    )
     const preservedComposition = itemsCostComposition.map((c) => ({
       ...c,
       serviceValues: { ...(c.serviceValues || {}) },

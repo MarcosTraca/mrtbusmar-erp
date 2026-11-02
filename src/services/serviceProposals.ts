@@ -9,7 +9,11 @@ import {
   formatInstallmentLabel,
   matchesSearch,
 } from '@/lib/formatters'
-import { sanitizeServiceTypeNames, DEFAULT_PRODUCTION_TYPES } from './productionTypes'
+import {
+  sanitizeServiceTypeNames,
+  DEFAULT_PRODUCTION_TYPES,
+  getProductionTypes,
+} from './productionTypes'
 
 export type ServiceProposalStatus =
   | 'rascunho'
@@ -227,6 +231,49 @@ export interface ServiceProposalFilterOptions {
   endDate?: string
 }
 
+/**
+ * Carrega a lista canônica de tipos de serviço cadastrados no banco (com fallback para DEFAULT_PRODUCTION_TYPES).
+ */
+export async function getCanonicalProductionTypeNames(): Promise<string[]> {
+  try {
+    const list = await getProductionTypes()
+    const custom = list
+      .map((pt) => (pt.name || '').trim().toUpperCase())
+      .filter(Boolean)
+    if (custom.length > 0) {
+      const set = new Set<string>()
+      for (const name of custom) set.add(name)
+      return Array.from(set)
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar tipos de serviço cadastrados para sanitização:', err)
+  }
+  return [...DEFAULT_PRODUCTION_TYPES]
+}
+
+/**
+ * Sanitiza a lista de itens da proposta/OS garantindo que serviceTypes contenha apenas
+ * tipos de serviço oficialmente cadastrados (descartando trechos de descrição do item).
+ */
+export function sanitizeProposalItemsServiceTypes<T = any>(
+  rawItems: T[],
+  canonicalTypes?: string[],
+): T[] {
+  if (!Array.isArray(rawItems)) return []
+  const canonical =
+    canonicalTypes && canonicalTypes.length > 0 ? canonicalTypes : [...DEFAULT_PRODUCTION_TYPES]
+
+  return rawItems.map((it: any) => {
+    if (!it || typeof it !== 'object') return it
+    const rawSvcs = it.serviceTypes || it.service_types
+    const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
+    return {
+      ...it,
+      serviceTypes: sanitizeServiceTypeNames(svcs, canonical),
+    }
+  })
+}
+
 export function parseProposalItems(items: any, canonicalTypes?: string[]): ProposalItem[] {
   if (!items) return []
   let rawList: any[] = []
@@ -243,18 +290,7 @@ export function parseProposalItems(items: any, canonicalTypes?: string[]): Propo
     return []
   }
 
-  const canonical =
-    canonicalTypes && canonicalTypes.length > 0 ? canonicalTypes : [...DEFAULT_PRODUCTION_TYPES]
-
-  return rawList.map((it: any) => {
-    if (!it || typeof it !== 'object') return it
-    const rawSvcs = it.serviceTypes || it.service_types
-    const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
-    return {
-      ...it,
-      serviceTypes: sanitizeServiceTypeNames(svcs, canonical),
-    }
-  })
+  return sanitizeProposalItemsServiceTypes(rawList, canonicalTypes)
 }
 
 export function parseProposalInstallments(data: any): ProposalInstallment[] {
@@ -765,8 +801,19 @@ export async function createServiceProposal(
     share_token: shareToken,
   }
 
-  if (payload.items && typeof payload.items !== 'string') {
-    payload.items = JSON.stringify(payload.items)
+  if (payload.items !== undefined) {
+    const rawIt =
+      typeof payload.items === 'string'
+        ? (() => {
+            try {
+              return JSON.parse(payload.items)
+            } catch {
+              return []
+            }
+          })()
+        : payload.items
+    const sanitizedIt = sanitizeProposalItemsServiceTypes(rawIt)
+    payload.items = JSON.stringify(sanitizedIt)
   }
   if (payload.installments_data && typeof payload.installments_data !== 'string') {
     payload.installments_data = JSON.stringify(payload.installments_data)
@@ -825,8 +872,19 @@ export async function updateServiceProposal(
       payload.share_token = generateShareToken()
     }
   }
-  if (payload.items && typeof payload.items !== 'string') {
-    payload.items = JSON.stringify(payload.items)
+  if (payload.items !== undefined) {
+    const rawIt =
+      typeof payload.items === 'string'
+        ? (() => {
+            try {
+              return JSON.parse(payload.items)
+            } catch {
+              return []
+            }
+          })()
+        : payload.items
+    const sanitizedIt = sanitizeProposalItemsServiceTypes(rawIt)
+    payload.items = JSON.stringify(sanitizedIt)
   }
   if (payload.installments_data && typeof payload.installments_data !== 'string') {
     payload.installments_data = JSON.stringify(payload.installments_data)
@@ -895,6 +953,7 @@ export async function approveProposalByClient(
   // Disparar geração automática da OS espelho se não houver
   if (!generatedOrderNumber) {
     try {
+      const canonicalProductionTypes = await getCanonicalProductionTypeNames()
       const { createServiceOrder, getNextServiceOrderNumber, formatOrderOfficialNumber } =
         await import('./serviceOrders')
       const currentYear = new Date().getFullYear()
@@ -907,7 +966,7 @@ export async function approveProposalByClient(
         proposal.proposal_year,
       )
 
-      const items = parseProposalItems(proposal.items)
+      const items = parseProposalItems(proposal.items, canonicalProductionTypes)
       const installments = parseProposalInstallments(proposal.installments_data)
       const attachments = parseProposalAttachments(proposal.attachments_data)
 
@@ -936,7 +995,7 @@ export async function approveProposalByClient(
           subtotal: it.subtotal,
           description: it.description,
           serviceTypes: sanitizeServiceTypeNames(it.serviceTypes || [], [
-            ...DEFAULT_PRODUCTION_TYPES,
+            ...canonicalProductionTypes,
           ]),
         })),
         total: proposal.total || 0,
@@ -1168,7 +1227,8 @@ export async function createMirrorServiceOrder(
     proposal.proposal_year,
   )
 
-  const rawItems = parseProposalItems(proposal.items)
+  const canonicalProductionTypes = await getCanonicalProductionTypeNames()
+  const rawItems = parseProposalItems(proposal.items, canonicalProductionTypes)
   const installments = parseProposalInstallments(proposal.installments_data)
   const attachments = parseProposalAttachments(proposal.attachments_data)
   const valueComp = proposal.value_composition
@@ -1253,7 +1313,7 @@ export async function createMirrorServiceOrder(
           : Array.isArray(it.service_types)
             ? it.service_types
             : [],
-        [...DEFAULT_PRODUCTION_TYPES],
+        [...canonicalProductionTypes],
       ),
     })),
     total: proposal.total,
@@ -1493,10 +1553,8 @@ export async function syncProposalToLinkedOrder(
             })()
           : sourceProposal.items
       if (Array.isArray(parsedSrc) && parsedSrc.length > 0) {
-        const srcItemsJson =
-          typeof sourceProposal.items === 'string'
-            ? sourceProposal.items
-            : JSON.stringify(sourceProposal.items)
+        const sanitizedItems = sanitizeProposalItemsServiceTypes(parsedSrc)
+        const srcItemsJson = JSON.stringify(sanitizedItems)
         const currentItemsJson =
           typeof orderRec.items === 'string' ? orderRec.items : JSON.stringify(orderRec.items)
         if (srcItemsJson !== currentItemsJson) {

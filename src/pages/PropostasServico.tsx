@@ -984,9 +984,33 @@ export default function PropostasServico() {
               <tbody className="divide-y divide-[#F0F5EE]">
                 {proposals.map((prop) => {
                   const resolvedStatus = resolveCommercialStatus(prop)
-                  const isApprovedRow =
+                  const offPropNum = formatProposalOfficialNumber(
+                    prop.number,
+                    prop.proposal_seq,
+                    prop.proposal_year,
+                  )
+                  const rawPropNum = (prop.number || '').trim()
+                  const refOrd = (prop.ref_order_number || '').trim()
+
+                  // Localiza a OS correspondente
+                  const matchedOrder = serviceOrdersList.find((ord) => {
+                    const refProp = (ord.ref_proposal_number || '').trim()
+                    if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
+                      return true
+                    }
+                    if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
+                      return true
+                    }
+                    return false
+                  })
+                  const hasLinkedOrder = Boolean(matchedOrder || refOrd)
+
+                  const isApprovedStatus =
                     resolvedStatus.trim().toLowerCase() === 'aprovada' ||
                     resolvedStatus.trim().toLowerCase().startsWith('aprovad')
+
+                  // O realce verde e badge reforçado só aparecem quando NÃO tem ordem de serviço gerada
+                  const isApprovedRow = isApprovedStatus && !hasLinkedOrder
 
                   return (
                     <tr
@@ -1026,26 +1050,6 @@ export default function PropostasServico() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         {(() => {
-                          const offPropNum = formatProposalOfficialNumber(
-                            prop.number,
-                            prop.proposal_seq,
-                            prop.proposal_year,
-                          )
-                          const rawPropNum = (prop.number || '').trim()
-                          const refOrd = (prop.ref_order_number || '').trim()
-
-                          // Localiza a OS correspondente
-                          const matchedOrder = serviceOrdersList.find((ord) => {
-                            const refProp = (ord.ref_proposal_number || '').trim()
-                            if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
-                              return true
-                            }
-                            if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
-                              return true
-                            }
-                            return false
-                          })
-
                           if (matchedOrder) {
                             return (
                               <Link
@@ -1112,15 +1116,14 @@ export default function PropostasServico() {
                           {(() => {
                             const resolvedComm = resolveCommercialStatus(prop)
                             const style = getCommercialStatusStyle(resolvedComm)
-                            const isApprovedBadge =
-                              resolvedComm.trim().toLowerCase() === 'aprovada' ||
-                              resolvedComm.trim().toLowerCase().startsWith('aprovad')
+                            // Badge reforçado somente quando APROVADA e SEM ordem de serviço vinculada
+                            const isApprovedBadge = isApprovedStatus && !hasLinkedOrder
 
                             if (isApprovedBadge) {
                               return (
                                 <span
                                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-2xs uppercase tracking-wide"
-                                  title="PROPOSTA APROVADA PELO CLIENTE"
+                                  title="PROPOSTA APROVADA PELO CLIENTE (AGUARDANDO OS)"
                                 >
                                   <CheckCircle2 className="h-3 w-3 text-[#16A34A] stroke-[2.5]" />
                                   APROVADA
