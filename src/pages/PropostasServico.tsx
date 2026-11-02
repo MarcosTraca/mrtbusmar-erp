@@ -93,6 +93,7 @@ import { recordProposalSentOrPrinted } from '@/services/serviceProposals'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { exportProposalToPdf } from '@/lib/pdfExport'
+import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -140,10 +141,19 @@ export default function PropostasServico() {
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
   const [exportingPdfId, setExportingPdfId] = useState<string | null>(null)
 
-  const handleExportProposalPdfFromList = async (prop: ServiceProposalModel) => {
+  // Modal de Destinatário WhatsApp caso o cliente não tenha telefone
+  const [whatsAppRecipientModalOpen, setWhatsAppRecipientModalOpen] = useState(false)
+  const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<
+    ((overridePhone: string, recipientName: string) => void) | null
+  >(null)
+
+  const handleExportProposalPdfFromList = async (
+    prop: ServiceProposalModel,
+    hidePrices: boolean = false,
+  ) => {
     setExportingPdfId(prop.id)
     try {
-      await exportProposalToPdf(prop)
+      await exportProposalToPdf(prop, { hidePrices })
       const officialNum = formatProposalOfficialNumber(
         prop.number,
         prop.proposal_seq,
@@ -151,7 +161,7 @@ export default function PropostasServico() {
       )
       toast({
         title: 'PDF EXPORTADO COM SUCESSO',
-        description: `O ARQUIVO PROPOSTA-${officialNum.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+        description: `O ARQUIVO PROPOSTA-${officialNum.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}${hidePrices ? '-SEM_VALORES' : ''}.PDF FOI BAIXADO.`,
       })
     } catch (err: any) {
       console.error('Erro ao exportar proposta da lista para PDF:', err)
@@ -192,6 +202,7 @@ export default function PropostasServico() {
   const [pendingResendTarget, setPendingResendTarget] = useState<{
     proposal: ServiceProposalModel
     channel: 'whatsapp' | 'email'
+    hidePrices?: boolean
   } | null>(null)
   const [resendSelectedFiles, setResendSelectedFiles] = useState<File[]>([])
   const [uploadingResendFiles, setUploadingResendFiles] = useState(false)
@@ -305,6 +316,8 @@ export default function PropostasServico() {
   const executeSendWhatsApp = async (
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+    overridePhone?: string,
   ) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
@@ -316,19 +329,24 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildProposalWhatsAppUrl(
-      proposal,
-      client,
-      collaboratorName,
+    const waUrl = buildProposalWhatsAppUrl(proposal, client, {
+      customCollaborator: collaboratorName,
       customTemplate,
       attachedFiles,
-    )
+      overridePhone,
+      hidePrices,
+    })
+
     if (!waUrl) {
-      toast({
-        title: 'Telefone não cadastrado',
-        description: 'O cliente não possui WhatsApp ou telefone informado na ficha cadastral.',
-        variant: 'destructive',
+      setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
+        executeSendWhatsApp(proposal, attachedFiles, hidePrices, chosenPhone).then(() => {
+          toast({
+            title: 'WHATSAPP ABERTO',
+            description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+          })
+        })
       })
+      setWhatsAppRecipientModalOpen(true)
       return
     }
     window.open(waUrl, '_blank', 'noopener,noreferrer')
@@ -337,8 +355,9 @@ export default function PropostasServico() {
   const promptResendWithAttachments = (
     proposal: ServiceProposalModel,
     channel: 'whatsapp' | 'email',
+    hidePrices: boolean = false,
   ) => {
-    setPendingResendTarget({ proposal, channel })
+    setPendingResendTarget({ proposal, channel, hidePrices })
     setResendSelectedFiles([])
     setResendAttachDialogOpen(true)
   }
@@ -346,7 +365,7 @@ export default function PropostasServico() {
   const handleProceedResend = async (withFiles: boolean) => {
     if (!pendingResendTarget) return
 
-    const { proposal, channel } = pendingResendTarget
+    const { proposal, channel, hidePrices = false } = pendingResendTarget
     let finalAttachments: ProposalAttachmentItem[] = []
 
     if (withFiles && resendSelectedFiles.length > 0 && proposal.id) {
@@ -393,19 +412,22 @@ export default function PropostasServico() {
     }
 
     if (channel === 'whatsapp') {
-      await executeSendWhatsApp(proposal, finalAttachments)
+      await executeSendWhatsApp(proposal, finalAttachments, hidePrices)
     } else {
-      await executeSendEmail(proposal, finalAttachments)
+      await executeSendEmail(proposal, finalAttachments, hidePrices)
     }
   }
 
-  const handleSendWhatsApp = async (proposal: ServiceProposalModel) => {
+  const handleSendWhatsApp = async (
+    proposal: ServiceProposalModel,
+    hidePrices: boolean = false,
+  ) => {
     if (proposal.status === 'cancelada') {
       setPendingResendAction({ proposal, channel: 'whatsapp' })
       setResendCancelledModalOpen(true)
       return
     }
-    promptResendWithAttachments(proposal, 'whatsapp')
+    promptResendWithAttachments(proposal, 'whatsapp', hidePrices)
   }
 
   const confirmCancel = (proposal: ServiceProposalModel) => {
@@ -637,10 +659,13 @@ export default function PropostasServico() {
     }, 250)
   }
 
+  const [pendingEmailHidePrices, setPendingEmailHidePrices] = useState(false)
+
   const dispatchEmailWithClient = (
     clientOption: EmailClientOption,
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
   ) => {
     const client = clients.find((c) => c.id === proposal.client)
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
@@ -652,14 +677,13 @@ export default function PropostasServico() {
       /* intentionally ignored */
     }
 
-    const { subject, body } = buildProposalMessageBody(
-      proposal,
-      client,
-      collaboratorName,
+    const { subject, body } = buildProposalMessageBody(proposal, client, {
+      customCollaborator: collaboratorName,
       customTemplate,
-      'email',
+      channel: 'email',
       attachedFiles,
-    )
+      hidePrices,
+    })
 
     const targetEmail =
       client?.purchase_email ||
@@ -675,6 +699,7 @@ export default function PropostasServico() {
   const executeSendEmail = async (
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
   ) => {
     const client = clients.find((c) => c.id === proposal.client)
     const targetEmail =
@@ -704,21 +729,22 @@ export default function PropostasServico() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      dispatchEmailWithClient(preferred, proposal, attachedFiles)
+      dispatchEmailWithClient(preferred, proposal, attachedFiles, hidePrices)
     } else {
       setPendingEmailProposal(proposal)
+      setPendingEmailHidePrices(hidePrices)
       setPendingEmailAttachments(attachedFiles || [])
       setEmailChoiceModalOpen(true)
     }
   }
 
-  const handleSendEmail = async (proposal: ServiceProposalModel) => {
+  const handleSendEmail = async (proposal: ServiceProposalModel, hidePrices: boolean = false) => {
     if (proposal.status === 'cancelada') {
       setPendingResendAction({ proposal, channel: 'email' })
       setResendCancelledModalOpen(true)
       return
     }
-    promptResendWithAttachments(proposal, 'email')
+    promptResendWithAttachments(proposal, 'email', hidePrices)
   }
 
   const getProposalTotal = (prop: ServiceProposalModel): number => {
@@ -1218,24 +1244,85 @@ export default function PropostasServico() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Botão EXPORTAR PDF */}
-                          {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={exportingPdfId === prop.id}
-                              onClick={() => handleExportProposalPdfFromList(prop)}
-                              className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                              title="EXPORTAR PDF"
-                              aria-label="EXPORTAR PDF"
-                            >
-                              {exportingPdfId === prop.id ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                              ) : (
-                                <FileDown className="h-4 w-4" />
-                              )}
-                            </Button>
+                          {/* Botão EXPORTAR PDF (Dropdown COM VALORES / SEM VALORES) */}
+                          {(isAdmin || canPrint || canPrintWithValue) && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={exportingPdfId === prop.id}
+                                  className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                                  title="EXPORTAR PDF"
+                                  aria-label="EXPORTAR PDF"
+                                >
+                                  {exportingPdfId === prop.id ? (
+                                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                                  ) : (
+                                    <FileDown className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                              >
+                                {canViewValues && (
+                                  <DropdownMenuItem
+                                    onClick={() => handleExportProposalPdfFromList(prop, false)}
+                                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                                  >
+                                    COM VALORES
+                                  </DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem
+                                  onClick={() => handleExportProposalPdfFromList(prop, true)}
+                                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                                >
+                                  SEM VALORES
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+
+                          {/* Botão IMPRIMIR (Dropdown COM VALORES / SEM VALORES) */}
+                          {canPrint && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                                  title="IMPRIMIR PROPOSTA"
+                                  aria-label="IMPRIMIR PROPOSTA"
+                                >
+                                  <Printer className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                              >
+                                {canPrintWithValue && canViewValues && (
+                                  <DropdownMenuItem
+                                    onClick={() => handlePrintProposalFromList(prop, false)}
+                                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                                  >
+                                    COM VALORES
+                                  </DropdownMenuItem>
+                                )}
+                                {canPrintWithoutValue && (
+                                  <DropdownMenuItem
+                                    onClick={() => handlePrintProposalFromList(prop, true)}
+                                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                                  >
+                                    SEM VALORES
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           )}
 
                           {/* Botão VER PROPOSTA */}
@@ -1251,7 +1338,42 @@ export default function PropostasServico() {
                             <Eye className="h-4 w-4" />
                           </Button>
 
-                          {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
+                          {/* Botão WHATSAPP DIRETO COM DROPDOWN COM VALORES / SEM VALORES */}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 rounded-lg text-[#25D366] hover:text-[#1EA952] hover:bg-[#EAFBF0] transition-colors flex items-center justify-center"
+                                title="ENVIAR PROPOSTA VIA WHATSAPP"
+                                aria-label="ENVIAR WHATSAPP"
+                              >
+                                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                            >
+                              {canViewValues && (
+                                <DropdownMenuItem
+                                  onClick={() => handleSendWhatsApp(prop, false)}
+                                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                                >
+                                  COM VALORES
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem
+                                onClick={() => handleSendWhatsApp(prop, true)}
+                                className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                              >
+                                SEM VALORES
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+
+                          {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail, cada um com submenu ou opções direta COM/SEM VALORES) */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -1267,21 +1389,39 @@ export default function PropostasServico() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent
                               align="end"
-                              className="rounded-xl border-[#DCE8D6] min-w-[150px]"
+                              className="rounded-xl border-[#DCE8D6] min-w-[190px]"
                             >
+                              {canViewValues && (
+                                <DropdownMenuItem
+                                  onClick={() => handleSendWhatsApp(prop, false)}
+                                  className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#2070A0]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                  WHATSAPP (COM VALORES)
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuItem
-                                onClick={() => handleSendWhatsApp(prop)}
-                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                                onClick={() => handleSendWhatsApp(prop, true)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#22301E]"
                               >
                                 <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                                WHATSAPP
+                                WHATSAPP (SEM VALORES)
                               </DropdownMenuItem>
+                              {canViewValues && (
+                                <DropdownMenuItem
+                                  onClick={() => handleSendEmail(prop, false)}
+                                  className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#2070A0]"
+                                >
+                                  <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                                  E-MAIL (COM VALORES)
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuItem
-                                onClick={() => handleSendEmail(prop)}
-                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                                onClick={() => handleSendEmail(prop, true)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase text-[#22301E]"
                               >
                                 <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
-                                E-MAIL
+                                E-MAIL (SEM VALORES)
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1605,6 +1745,18 @@ export default function PropostasServico() {
         </DialogContent>
       </Dialog>
 
+      {/* MODAL ESCOLHER DESTINATÁRIO WHATSAPP CASO CLIENTE SEM NÚMERO */}
+      <WhatsAppRecipientModal
+        open={whatsAppRecipientModalOpen}
+        onOpenChange={setWhatsAppRecipientModalOpen}
+        onSelectRecipient={(chosenPhone, chosenName) => {
+          if (pendingWhatsAppOverride) {
+            pendingWhatsAppOverride(chosenPhone, chosenName)
+            setPendingWhatsAppOverride(null)
+          }
+        }}
+      />
+
       {/* Modal Confirmação de Reenvio para Proposta Cancelada */}
       <Dialog open={resendCancelledModalOpen} onOpenChange={setResendCancelledModalOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md rounded-3xl border-[#DCE8D6] p-4 sm:p-6">
@@ -1659,7 +1811,15 @@ export default function PropostasServico() {
             setPreferredEmailClient(clientOption)
           }
           if (pendingEmailProposal) {
-            dispatchEmailWithClient(clientOption, pendingEmailProposal, pendingEmailAttachments)
+            dispatchEmailWithClient(
+              clientOption,
+              pendingEmailProposal,
+              pendingEmailAttachments,
+              pendingEmailHidePrices,
+            )
+            setPendingEmailProposal(null)
+            setPendingEmailAttachments([])
+            setPendingEmailHidePrices(false)
           }
         }}
       />

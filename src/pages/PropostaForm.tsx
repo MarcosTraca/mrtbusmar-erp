@@ -201,6 +201,13 @@ import {
   type ProposalHistoryModel,
 } from '@/services/proposalHistory'
 import { exportProposalToPdf } from '@/lib/pdfExport'
+import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { History as HistoryIcon, Layers } from 'lucide-react'
 
 // Desacoplamento estrito: serviceTypes não é extraído de description
@@ -899,6 +906,7 @@ export default function PropostaForm() {
   const [pendingSendTarget, setPendingSendTarget] = useState<'whatsapp' | 'email' | 'both' | null>(
     null,
   )
+  const [pendingSendHidePrices, setPendingSendHidePrices] = useState(false)
   const [pendingSendAttachedFiles, setPendingSendAttachedFiles] = useState<
     ProposalAttachmentItem[]
   >([])
@@ -906,8 +914,15 @@ export default function PropostaForm() {
   const [uploadingSendFiles, setUploadingSendFiles] = useState(false)
   const sendFilesInputRef = useRef<HTMLInputElement>(null)
 
+  // Modal de Destinatário WhatsApp caso o cliente não tenha telefone
+  const [whatsAppRecipientModalOpen, setWhatsAppRecipientModalOpen] = useState(false)
+  const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<
+    ((overridePhone: string, recipientName: string) => void) | null
+  >(null)
+
   // Modal e preferência de cliente de e-mail
   const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
+  const [pendingEmailHidePrices, setPendingEmailHidePrices] = useState(false)
   const [pendingEmailAttachments, setPendingEmailAttachments] = useState<ProposalAttachmentItem[]>(
     [],
   )
@@ -3890,7 +3905,7 @@ export default function PropostaForm() {
 
   const [exportingPdf, setExportingPdf] = useState(false)
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (hidePrices: boolean = false) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -3921,10 +3936,10 @@ export default function PropostaForm() {
     }
     setExportingPdf(true)
     try {
-      await exportProposalToPdf(currentProp)
+      await exportProposalToPdf(currentProp, { hidePrices })
       toast({
         title: 'PDF EXPORTADO COM SUCESSO',
-        description: `O ARQUIVO PROPOSTA-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}.PDF FOI BAIXADO.`,
+        description: `O ARQUIVO PROPOSTA-${officialNumber.replace(/[^a-zA-Z0-9_-]/g, '_').toUpperCase()}${hidePrices ? '-SEM_VALORES' : ''}.PDF FOI BAIXADO.`,
       })
     } catch (err: any) {
       console.error('Erro ao exportar proposta para PDF:', err)
@@ -3938,7 +3953,7 @@ export default function PropostaForm() {
     }
   }
 
-  // Disparo de Impressão: sempre com valores na tela da proposta
+  // Disparo de Impressão: aceita hidePrices
   const handlePrint = (hidePrices: boolean = false) => {
     setPrintHidePrices(hidePrices)
     setPostPrintDialogOpen(false)
@@ -3980,8 +3995,12 @@ export default function PropostaForm() {
     }, 250)
   }
 
-  // Execução do envio WhatsApp com suporte a anexos selecionados
-  const executeSendWhatsApp = async (attachedFiles?: ProposalAttachmentItem[]) => {
+  // Execução do envio WhatsApp com suporte a anexos selecionados, hidePrices e overridePhone
+  const executeSendWhatsApp = async (
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+    overridePhone?: string,
+  ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
       number: officialNumber,
@@ -4015,19 +4034,25 @@ export default function PropostaForm() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildProposalWhatsAppUrl(
-      currentProp,
-      selectedClient,
-      collaboratorName,
+    const waUrl = buildProposalWhatsAppUrl(currentProp, selectedClient, {
+      customCollaborator: collaboratorName,
       customTemplate,
       attachedFiles,
-    )
+      overridePhone,
+      hidePrices,
+    })
+
     if (!waUrl) {
-      toast({
-        title: 'Telefone não encontrado',
-        description: 'O cliente não possui WhatsApp ou telefone informado na ficha cadastral.',
-        variant: 'destructive',
+      // Abre modal de seleção de destinatário (clientes/transportadoras)
+      setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
+        executeSendWhatsApp(attachedFiles, hidePrices, chosenPhone).then(() => {
+          toast({
+            title: 'WHATSAPP ABERTO',
+            description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+          })
+        })
       })
+      setWhatsAppRecipientModalOpen(true)
       return
     }
 
@@ -4070,6 +4095,7 @@ export default function PropostaForm() {
   const dispatchEmailWithClient = (
     clientOption: EmailClientOption,
     attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
   ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
@@ -4104,14 +4130,13 @@ export default function PropostaForm() {
       /* intentionally ignored */
     }
 
-    const { subject, body } = buildProposalMessageBody(
-      currentProp,
-      selectedClient,
-      collaboratorName,
+    const { subject, body } = buildProposalMessageBody(currentProp, selectedClient, {
+      customCollaborator: collaboratorName,
       customTemplate,
-      'email',
+      channel: 'email',
       attachedFiles,
-    )
+      hidePrices,
+    })
 
     const targetEmail =
       selectedClient?.purchase_email ||
@@ -4159,7 +4184,10 @@ export default function PropostaForm() {
   }
 
   // Execução do envio E-mail com suporte a anexos selecionados e preferência de cliente
-  const executeSendEmail = async (attachedFiles?: ProposalAttachmentItem[]) => {
+  const executeSendEmail = async (
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+  ) => {
     const targetEmail =
       selectedClient?.purchase_email ||
       selectedClient?.finance_email ||
@@ -4188,16 +4216,21 @@ export default function PropostaForm() {
 
     const preferred = getPreferredEmailClient()
     if (preferred) {
-      dispatchEmailWithClient(preferred, attachedFiles)
+      dispatchEmailWithClient(preferred, attachedFiles, hidePrices)
     } else {
+      setPendingEmailHidePrices(hidePrices)
       setPendingEmailAttachments(attachedFiles || [])
       setEmailChoiceModalOpen(true)
     }
   }
 
   // Abre o prompt perguntando se deseja anexar arquivos antes do envio
-  const promptAttachAndSend = (target: 'whatsapp' | 'email' | 'both') => {
+  const promptAttachAndSend = (
+    target: 'whatsapp' | 'email' | 'both',
+    hidePrices: boolean = false,
+  ) => {
     setPendingSendTarget(target)
+    setPendingSendHidePrices(hidePrices)
     setSelectedLocalFilesForSend([])
     setPendingSendAttachedFiles([])
     setAttachPromptDialogOpen(true)
@@ -4235,22 +4268,24 @@ export default function PropostaForm() {
     }
 
     const target = pendingSendTarget
+    const hidePrices = pendingSendHidePrices
     setAttachPromptDialogOpen(false)
     setPendingSendTarget(null)
+    setPendingSendHidePrices(false)
     setSelectedLocalFilesForSend([])
 
     if (target === 'whatsapp') {
-      await executeSendWhatsApp(finalAttachments)
+      await executeSendWhatsApp(finalAttachments, hidePrices)
     } else if (target === 'email') {
-      await executeSendEmail(finalAttachments)
+      await executeSendEmail(finalAttachments, hidePrices)
     } else if (target === 'both') {
-      await executeSendWhatsApp(finalAttachments)
-      await executeSendEmail(finalAttachments)
+      await executeSendWhatsApp(finalAttachments, hidePrices)
+      await executeSendEmail(finalAttachments, hidePrices)
     }
   }
 
-  // Intercepta envio pelo botão WhatsApp no topo
-  const handleSendWhatsApp = async () => {
+  // Intercepta envio pelo botão WhatsApp
+  const handleSendWhatsApp = async (hidePrices: boolean = false) => {
     if (!id || id === 'nova' || id === 'novo') {
       toast({
         title: 'Salve a proposta antes de enviar',
@@ -4264,10 +4299,10 @@ export default function PropostaForm() {
       setResendConfirmDialogOpen(true)
       return
     }
-    promptAttachAndSend('whatsapp')
+    promptAttachAndSend('whatsapp', hidePrices)
   }
 
-  const handleSendEmail = async () => {
+  const handleSendEmail = async (hidePrices: boolean = false) => {
     if (!id || id === 'nova' || id === 'novo') {
       toast({
         title: 'Salve a proposta antes de enviar',
@@ -4281,7 +4316,7 @@ export default function PropostaForm() {
       setResendConfirmDialogOpen(true)
       return
     }
-    promptAttachAndSend('email')
+    promptAttachAndSend('email', hidePrices)
   }
 
   const reviewUrl = id && id !== 'nova' ? getProposalReviewUrl(id) : ''
@@ -4458,30 +4493,74 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* WhatsApp - Depto. Vendas (apenas ícone) */}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleSendWhatsApp}
-              className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shrink-0"
-              title="Enviar Proposta via WhatsApp (Linha Vendas)"
-              aria-label="Enviar Proposta via WhatsApp (Linha Vendas)"
-            >
-              <MessageCircle className="h-4 w-4 text-[#25D366]" />
-            </Button>
-
-            {/* E-mail com botão e ação discreta para alterar cliente padrão */}
-            <div className="inline-flex items-center gap-0.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleSendEmail}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
-                title={`Enviar Proposta por E-mail${getPreferredEmailClient() ? ` (${getPreferredEmailClient() === 'desktop' ? 'Cliente do computador' : getPreferredEmailClient() === 'gmail' ? 'Gmail web' : 'Outlook web'})` : ''}`}
-                aria-label="Enviar Proposta por E-mail"
+            {/* WhatsApp - Depto. Vendas (Dropdown COM VALORES / SEM VALORES) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shrink-0"
+                  title="ENVIAR PROPOSTA VIA WHATSAPP (LINHA VENDAS)"
+                  aria-label="ENVIAR PROPOSTA VIA WHATSAPP"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="rounded-xl border-[#A5CBE3] min-w-[170px]"
               >
-                <Mail className="h-4 w-4 text-[#245D9E]" />
-              </Button>
+                {canViewValues && (
+                  <DropdownMenuItem
+                    onClick={() => handleSendWhatsApp(false)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                  >
+                    COM VALORES
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onClick={() => handleSendWhatsApp(true)}
+                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                >
+                  SEM VALORES
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* E-mail com dropdown COM VALORES / SEM VALORES e reset de preferência */}
+            <div className="inline-flex items-center gap-0.5">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] inline-flex items-center justify-center shrink-0"
+                    title={`ENVIAR PROPOSTA POR E-MAIL${getPreferredEmailClient() ? ` (${getPreferredEmailClient() === 'desktop' ? 'Cliente do computador' : getPreferredEmailClient() === 'gmail' ? 'Gmail web' : 'Outlook web'})` : ''}`}
+                    aria-label="ENVIAR PROPOSTA POR E-MAIL"
+                  >
+                    <Mail className="h-4 w-4 text-[#245D9E]" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                >
+                  {canViewValues && (
+                    <DropdownMenuItem
+                      onClick={() => handleSendEmail(false)}
+                      className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                    >
+                      COM VALORES
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => handleSendEmail(true)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                  >
+                    SEM VALORES
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {getPreferredEmailClient() && (
                 <button
                   type="button"
@@ -4502,37 +4581,83 @@ export default function PropostaForm() {
               )}
             </div>
 
-            {/* Botão EXPORTAR PDF e Botão Imprimir */}
-            {(isAdmin || canPrint) && canViewValues && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={exportingPdf}
-                onClick={handleExportPdf}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
-                title="EXPORTAR PROPOSTA PARA PDF"
-                aria-label="EXPORTAR PDF"
-              >
-                {exportingPdf ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                ) : (
-                  <FileDown className="h-4 w-4 text-[#2070A0]" />
-                )}
-              </Button>
+            {/* Botão EXPORTAR PDF (Dropdown COM VALORES / SEM VALORES) */}
+            {(isAdmin || canPrint || canPrintWithValue) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={exportingPdf}
+                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                    title="EXPORTAR PROPOSTA PARA PDF"
+                    aria-label="EXPORTAR PDF"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                    ) : (
+                      <FileDown className="h-4 w-4 text-[#2070A0]" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                >
+                  {canViewValues && (
+                    <DropdownMenuItem
+                      onClick={() => handleExportPdf(false)}
+                      className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                    >
+                      COM VALORES
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onClick={() => handleExportPdf(true)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                  >
+                    SEM VALORES
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
-            {/* Único botão de impressão: "Imprimir" (apenas ícone) */}
-            {canPrint && canPrintWithValue && canViewValues && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePrint(false)}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
-                title="Imprimir Proposta Comercial"
-                aria-label="Imprimir Proposta Comercial"
-              >
-                <Printer className="h-4 w-4 text-[#2070A0]" />
-              </Button>
+            {/* Botão de impressão (Dropdown COM VALORES / SEM VALORES) */}
+            {canPrint && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                    title="IMPRIMIR PROPOSTA COMERCIAL"
+                    aria-label="IMPRIMIR PROPOSTA COMERCIAL"
+                  >
+                    <Printer className="h-4 w-4 text-[#2070A0]" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+                >
+                  {canPrintWithValue && canViewValues && (
+                    <DropdownMenuItem
+                      onClick={() => handlePrint(false)}
+                      className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                    >
+                      COM VALORES
+                    </DropdownMenuItem>
+                  )}
+                  {canPrintWithoutValue && (
+                    <DropdownMenuItem
+                      onClick={() => handlePrint(true)}
+                      className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                    >
+                      SEM VALORES
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
             {/* Botão Duplicar (apenas ícone) */}
@@ -8463,31 +8588,71 @@ export default function PropostaForm() {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-          {/* WhatsApp - Depto. Vendas */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleSendWhatsApp}
-            className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-            title="Enviar Proposta via Linha Vendas (wa.me)"
-          >
-            <MessageCircle className="h-4 w-4 text-[#25D366]" />
-            <span>
-              WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
-            </span>
-          </Button>
+          {/* WhatsApp - Depto. Vendas (Dropdown COM VALORES / SEM VALORES) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                title="ENVIAR PROPOSTA VIA LINHA VENDAS (WA.ME)"
+              >
+                <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                <span>
+                  WhatsApp <span className="text-[10px] opacity-80">(Linha Vendas)</span>
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#2070A0]" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="rounded-xl border-[#A5CBE3] min-w-[170px]">
+              {canViewValues && (
+                <DropdownMenuItem
+                  onClick={() => handleSendWhatsApp(false)}
+                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                >
+                  COM VALORES
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onClick={() => handleSendWhatsApp(true)}
+                className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+              >
+                SEM VALORES
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-          {/* E-mail (mailto) */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleSendEmail}
-            className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-            title="Gerar e-mail com a proposta formatada no corpo e opções Aprovado/Não Aprovado"
-          >
-            <Mail className="h-4 w-4 text-[#245D9E]" />
-            <span>E-mail</span>
-          </Button>
+          {/* E-mail (mailto) (Dropdown COM VALORES / SEM VALORES) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#245D9E] hover:bg-[#EFF5FC] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                title="GERAR E-MAIL COM A PROPOSTA FORMATADA NO CORPO"
+              >
+                <Mail className="h-4 w-4 text-[#245D9E]" />
+                <span>E-mail</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[#245D9E]" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="rounded-xl border-[#A5CBE3] min-w-[170px]">
+              {canViewValues && (
+                <DropdownMenuItem
+                  onClick={() => handleSendEmail(false)}
+                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                >
+                  COM VALORES
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onClick={() => handleSendEmail(true)}
+                className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+              >
+                SEM VALORES
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* Botão Duplicar */}
           {canAdd && (
@@ -8508,37 +8673,85 @@ export default function PropostaForm() {
             </Button>
           )}
 
-          {/* Botão EXPORTAR PDF no rodapé ao lado de Imprimir */}
-          {(isAdmin || canPrint) && canViewValues && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={exportingPdf}
-              onClick={handleExportPdf}
-              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
-              title="EXPORTAR PROPOSTA PARA PDF"
-            >
-              {exportingPdf ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-              ) : (
-                <FileDown className="h-4 w-4 text-[#2070A0]" />
-              )}
-              <span>EXPORTAR PDF</span>
-            </Button>
+          {/* Botão EXPORTAR PDF no rodapé ao lado de Imprimir (Dropdown COM VALORES / SEM VALORES) */}
+          {(isAdmin || canPrint || canPrintWithValue) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={exportingPdf}
+                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                  title="EXPORTAR PROPOSTA PARA PDF"
+                >
+                  {exportingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  ) : (
+                    <FileDown className="h-4 w-4 text-[#2070A0]" />
+                  )}
+                  <span>EXPORTAR PDF</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#2070A0]" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+              >
+                {canViewValues && (
+                  <DropdownMenuItem
+                    onClick={() => handleExportPdf(false)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                  >
+                    COM VALORES
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onClick={() => handleExportPdf(true)}
+                  className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                >
+                  SEM VALORES
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
 
-          {/* Botão Imprimir no rodapé ENTRE Duplicar e Salvar Proposta */}
-          {canPrintWithValue && canViewValues && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handlePrint(false)}
-              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
-              title="Imprimir Proposta"
-            >
-              <Printer className="h-4 w-4 text-[#2070A0]" />
-              <span>Imprimir</span>
-            </Button>
+          {/* Botão Imprimir no rodapé ENTRE Duplicar e Salvar Proposta (Dropdown COM VALORES / SEM VALORES) */}
+          {canPrint && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#22301E] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                  title="IMPRIMIR PROPOSTA"
+                >
+                  <Printer className="h-4 w-4 text-[#2070A0]" />
+                  <span>Imprimir</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[#2070A0]" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="rounded-xl border-[#A5CBE3] min-w-[170px]"
+              >
+                {canPrintWithValue && canViewValues && (
+                  <DropdownMenuItem
+                    onClick={() => handlePrint(false)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#2070A0]"
+                  >
+                    COM VALORES
+                  </DropdownMenuItem>
+                )}
+                {canPrintWithoutValue && (
+                  <DropdownMenuItem
+                    onClick={() => handlePrint(true)}
+                    className="text-xs font-bold uppercase cursor-pointer py-2 text-[#22301E]"
+                  >
+                    SEM VALORES
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
 
           {/* Botão GERAR OS no rodapé ENTRE Imprimir e Salvar Proposta */}
@@ -9638,6 +9851,18 @@ export default function PropostaForm() {
         </DialogContent>
       </Dialog>
 
+      {/* MODAL ESCOLHER DESTINATÁRIO WHATSAPP CASO CLIENTE SEM NÚMERO */}
+      <WhatsAppRecipientModal
+        open={whatsAppRecipientModalOpen}
+        onOpenChange={setWhatsAppRecipientModalOpen}
+        onSelectRecipient={(chosenPhone, chosenName) => {
+          if (pendingWhatsAppOverride) {
+            pendingWhatsAppOverride(chosenPhone, chosenName)
+            setPendingWhatsAppOverride(null)
+          }
+        }}
+      />
+
       {/* MODAL DE ESCOLHA DO CLIENTE DE E-MAIL */}
       <EmailClientChoiceModal
         open={emailChoiceModalOpen}
@@ -9647,7 +9872,7 @@ export default function PropostaForm() {
           if (remember) {
             setPreferredEmailClient(clientOption)
           }
-          dispatchEmailWithClient(clientOption, pendingEmailAttachments)
+          dispatchEmailWithClient(clientOption, pendingEmailAttachments, pendingEmailHidePrices)
         }}
       />
 
