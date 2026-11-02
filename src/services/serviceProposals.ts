@@ -994,9 +994,9 @@ export async function approveProposalByClient(
     ref_order_number: generatedOrderNumber || proposal.ref_order_number,
   })
 
-  // Disparar notificação no sino 🔔 para o vendedor
+  // Disparar notificação no sino 🔔 para matriz e vendedor responsável sem duplicata
   try {
-    const { createNotification } = await import('./notifications')
+    const { createProposalApprovalNotification } = await import('./notifications')
     const officialNum = formatProposalOfficialNumber(
       proposal.number,
       proposal.proposal_seq,
@@ -1004,20 +1004,16 @@ export async function approveProposalByClient(
     )
     const clientName = proposal.expand?.client?.name || 'Cliente'
 
-    await createNotification({
-      title: `✅ Proposta ${officialNum} Aprovada pelo Cliente`,
-      message: `O cliente ${clientName} aprovou a proposta ${officialNum}.${
-        generatedOrderNumber ? ` OS ${generatedOrderNumber} gerada automaticamente.` : ''
-      }`,
-      type: 'proposal_approved',
-      service_proposal: proposal.id,
-      link: `/propostas/${proposal.id}`,
-      metadata: {
-        proposalNumber: officialNum,
-        clientName,
-        orderNumber: generatedOrderNumber,
-        approvedAt: nowIso,
-      },
+    await createProposalApprovalNotification({
+      proposalId: proposal.id,
+      proposalNumber: officialNum,
+      clientName,
+      total: proposal.total || 0,
+      approvedAt: nowIso,
+      status: 'Aprovada',
+      responsibleName: proposal.responsible || proposal.order_responsible,
+      localExecucao: proposal.local_execucao || 'Matriz',
+      orderNumber: generatedOrderNumber || proposal.ref_order_number,
     })
   } catch (notifErr) {
     console.error('Erro ao criar notificação de proposta aprovada:', notifErr)
@@ -1055,9 +1051,9 @@ export async function rejectProposalByClient(
     status: 'recusada',
   })
 
-  // Disparar notificação no sino 🔔 para o vendedor
+  // Disparar notificação no sino 🔔 para matriz e vendedor responsável sem duplicata
   try {
-    const { createNotification } = await import('./notifications')
+    const { createProposalApprovalNotification } = await import('./notifications')
     const officialNum = formatProposalOfficialNumber(
       proposal.number,
       proposal.proposal_seq,
@@ -1065,18 +1061,16 @@ export async function rejectProposalByClient(
     )
     const clientName = proposal.expand?.client?.name || 'Cliente'
 
-    await createNotification({
-      title: `❌ Proposta ${officialNum} Não Aprovada pelo Cliente`,
-      message: `O cliente ${clientName} não aprovou a proposta ${officialNum}. Motivo: "${cleanReason}".`,
-      type: 'proposal_rejected',
-      service_proposal: proposal.id,
-      link: `/propostas/${proposal.id}`,
-      metadata: {
-        proposalNumber: officialNum,
-        clientName,
-        reason: cleanReason,
-        rejectedAt: nowIso,
-      },
+    await createProposalApprovalNotification({
+      proposalId: proposal.id,
+      proposalNumber: officialNum,
+      clientName,
+      total: proposal.total || 0,
+      approvedAt: nowIso,
+      status: 'Não Aprovada',
+      rejectionReason: cleanReason,
+      responsibleName: proposal.responsible || proposal.order_responsible,
+      localExecucao: proposal.local_execucao || 'Matriz',
     })
   } catch (notifErr) {
     console.error('Erro ao criar notificação de proposta não aprovada:', notifErr)

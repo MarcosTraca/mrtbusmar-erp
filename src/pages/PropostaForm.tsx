@@ -3257,6 +3257,56 @@ export default function PropostaForm() {
 
         saved = await updateServiceProposal(id, payload)
 
+        // Se o status comercial mudou para Aprovada ou Não Aprovada, dispara notificação específica sem duplicata
+        const prevComm = (prev?.commercial_status || '').trim().toUpperCase()
+        const nextComm = (commercialStatus || '').trim().toUpperCase()
+        if (prevComm !== nextComm) {
+          if (nextComm.startsWith('APROVAD')) {
+            try {
+              const { createProposalApprovalNotification } =
+                await import('@/services/notifications')
+              const clientObj = clients.find((c) => c.id === clientId)
+              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
+              await createProposalApprovalNotification({
+                proposalId: id,
+                proposalNumber: officialNumber,
+                clientName,
+                total: totalAmount,
+                approvedAt: new Date().toISOString(),
+                status: 'Aprovada',
+                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
+                localExecucao:
+                  (prev?.local_execucao as string) ||
+                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
+                orderNumber: currentRefOrder || generatedOrderInfo,
+              })
+            } catch (notifErr) {
+              console.warn('Erro ao disparar notificação de aprovação:', notifErr)
+            }
+          } else if (nextComm.startsWith('NÃO APROVAD') || nextComm.startsWith('NAO APROVAD')) {
+            try {
+              const { createProposalApprovalNotification } =
+                await import('@/services/notifications')
+              const clientObj = clients.find((c) => c.id === clientId)
+              const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
+              await createProposalApprovalNotification({
+                proposalId: id,
+                proposalNumber: officialNumber,
+                clientName,
+                total: totalAmount,
+                approvedAt: new Date().toISOString(),
+                status: 'Não Aprovada',
+                responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
+                localExecucao:
+                  (prev?.local_execucao as string) ||
+                  (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
+              })
+            } catch (notifErr) {
+              console.warn('Erro ao disparar notificação de não aprovação:', notifErr)
+            }
+          }
+        }
+
         // Log automático de alteração no histórico (try/catch silencioso, não bloqueia o fluxo)
         try {
           const detailStr =
@@ -3313,6 +3363,31 @@ export default function PropostaForm() {
         })
       } else {
         saved = await createServiceProposal(payload)
+
+        // Se criada já como Aprovada, gera notificação inicial de aprovação
+        const initialComm = (commercialStatus || '').trim().toUpperCase()
+        if (initialComm.startsWith('APROVAD')) {
+          try {
+            const { createProposalApprovalNotification } = await import('@/services/notifications')
+            const clientObj = clients.find((c) => c.id === clientId)
+            const clientName = clientObj?.name || selectedClient?.name || 'Cliente'
+            await createProposalApprovalNotification({
+              proposalId: saved.id,
+              proposalNumber: officialNumber,
+              clientName,
+              total: totalAmount,
+              approvedAt: new Date().toISOString(),
+              status: 'Aprovada',
+              responsibleName: user?.name || user?.email || orderResponsible || 'Comercial',
+              localExecucao:
+                (saved?.local_execucao as string) ||
+                (user?.unidade === 'FILIAL' ? 'Filial' : 'Matriz'),
+              orderNumber: currentRefOrder || generatedOrderInfo,
+            })
+          } catch (notifErr) {
+            console.warn('Erro ao disparar notificação de aprovação na criação:', notifErr)
+          }
+        }
 
         // Log automático de criação no histórico (try/catch silencioso)
         try {

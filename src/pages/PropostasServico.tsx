@@ -982,249 +982,276 @@ export default function PropostasServico() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5EE]">
-                {proposals.map((prop) => (
-                  <tr
-                    key={prop.id}
-                    onClick={() => navigate(`/propostas/${prop.id}`)}
-                    className="hover:bg-[#F9FCF8] transition-colors cursor-pointer"
-                  >
-                    {/* 1. Nº da Proposta */}
-                    <td className="py-4 px-6">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
-                            {formatProposalOfficialNumber(
-                              prop.number,
-                              prop.proposal_seq,
-                              prop.proposal_year,
+                {proposals.map((prop) => {
+                  const resolvedStatus = resolveCommercialStatus(prop)
+                  const isApprovedRow =
+                    resolvedStatus.trim().toLowerCase() === 'aprovada' ||
+                    resolvedStatus.trim().toLowerCase().startsWith('aprovad')
+
+                  return (
+                    <tr
+                      key={prop.id}
+                      onClick={() => navigate(`/propostas/${prop.id}`)}
+                      className={`transition-colors cursor-pointer ${
+                        isApprovedRow
+                          ? 'bg-[#F2FAF4] hover:bg-[#E8F5EB] border-l-4 border-l-[#16A34A]'
+                          : 'hover:bg-[#F9FCF8]'
+                      }`}
+                    >
+                      {/* 1. Nº da Proposta */}
+                      <td className="py-4 px-6">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-xs text-[#3F6B37] bg-[#EDF4E9] px-2 py-0.5 rounded-md border border-[#DCE8D6]">
+                              {formatProposalOfficialNumber(
+                                prop.number,
+                                prop.proposal_seq,
+                                prop.proposal_year,
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            {prop.local_execucao && (
+                              <span className="text-[10px] text-[#6E7A68] uppercase">
+                                • {prop.local_execucao.toUpperCase()}
+                              </span>
                             )}
-                          </span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          {prop.local_execucao && (
-                            <span className="text-[10px] text-[#6E7A68] uppercase">
-                              • {prop.local_execucao.toUpperCase()}
+                      </td>
+
+                      {/* 1.1 Coluna N.º OS (imediatamente ao lado de Proposta) */}
+                      <td
+                        className="py-4 px-4 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {(() => {
+                          const offPropNum = formatProposalOfficialNumber(
+                            prop.number,
+                            prop.proposal_seq,
+                            prop.proposal_year,
+                          )
+                          const rawPropNum = (prop.number || '').trim()
+                          const refOrd = (prop.ref_order_number || '').trim()
+
+                          // Localiza a OS correspondente
+                          const matchedOrder = serviceOrdersList.find((ord) => {
+                            const refProp = (ord.ref_proposal_number || '').trim()
+                            if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
+                              return true
+                            }
+                            if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
+                              return true
+                            }
+                            return false
+                          })
+
+                          if (matchedOrder) {
+                            return (
+                              <Link
+                                to={`/ordens-servico/${matchedOrder.id}`}
+                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
+                                title={`Abrir Ordem de Serviço ${matchedOrder.number}`}
+                              >
+                                <span>{matchedOrder.number.toUpperCase()}</span>
+                              </Link>
+                            )
+                          }
+
+                          // Se a proposta apenas guarda a string do ref_order_number
+                          if (refOrd) {
+                            return (
+                              <span
+                                className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
+                                title="Número da OS vinculada"
+                              >
+                                {refOrd.toUpperCase()}
+                              </span>
+                            )
+                          }
+
+                          return <span className="text-[#6E7A68] font-mono text-xs">—</span>
+                        })()}
+                      </td>
+
+                      {/* 2. Cliente */}
+                      <td className="py-4 px-4">
+                        {prop.expand?.client ? (
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              to={`/clientes/${prop.expand.client.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
+                              title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
+                              aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
+                            >
+                              <Building className="h-3.5 w-3.5" />
+                            </Link>
+                            <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
+                              {prop.expand.client.name.toUpperCase()}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="font-medium text-xs text-[#6E7A68] uppercase">
+                            CLIENTE NÃO INFORMADO
+                          </span>
+                        )}
+                      </td>
+
+                      {/* 3. Data (issue_date, pt-BR) */}
+                      <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
+                          <span>{formatDate(prop.issue_date || prop.created)}</span>
+                        </div>
+                      </td>
+
+                      {/* 4. Status Comercial Resolvido & Condição de Faturamento */}
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <div className="flex flex-col gap-1 items-start">
+                          {(() => {
+                            const resolvedComm = resolveCommercialStatus(prop)
+                            const style = getCommercialStatusStyle(resolvedComm)
+                            const isApprovedBadge =
+                              resolvedComm.trim().toLowerCase() === 'aprovada' ||
+                              resolvedComm.trim().toLowerCase().startsWith('aprovad')
+
+                            if (isApprovedBadge) {
+                              return (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-2xs uppercase tracking-wide"
+                                  title="PROPOSTA APROVADA PELO CLIENTE"
+                                >
+                                  <CheckCircle2 className="h-3 w-3 text-[#16A34A] stroke-[2.5]" />
+                                  APROVADA
+                                </span>
+                              )
+                            }
+
+                            return (
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${style.badgeClass}`}
+                                style={{
+                                  backgroundColor: style.bg,
+                                  borderColor: style.border,
+                                  color: style.text,
+                                }}
+                              >
+                                {resolvedComm.toUpperCase()}
+                              </span>
+                            )
+                          })()}
+                          {prop.authorization_status && (
+                            <span
+                              className="text-[10px] text-[#6E7A68] font-medium uppercase"
+                              title={`CONDIÇÃO DE FATURAMENTO: ${prop.authorization_status.toUpperCase()}`}
+                            >
+                              {prop.authorization_status.toUpperCase()}
                             </span>
                           )}
                         </div>
-                      </div>
-                    </td>
-
-                    {/* 1.1 Coluna N.º OS (imediatamente ao lado de Proposta) */}
-                    <td
-                      className="py-4 px-4 whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {(() => {
-                        const offPropNum = formatProposalOfficialNumber(
-                          prop.number,
-                          prop.proposal_seq,
-                          prop.proposal_year,
-                        )
-                        const rawPropNum = (prop.number || '').trim()
-                        const refOrd = (prop.ref_order_number || '').trim()
-
-                        // Localiza a OS correspondente
-                        const matchedOrder = serviceOrdersList.find((ord) => {
-                          const refProp = (ord.ref_proposal_number || '').trim()
-                          if (refProp && (refProp === offPropNum || refProp === rawPropNum)) {
-                            return true
-                          }
-                          if (refOrd && (ord.number === refOrd || ord.id === refOrd)) {
-                            return true
-                          }
-                          return false
-                        })
-
-                        if (matchedOrder) {
-                          return (
-                            <Link
-                              to={`/ordens-servico/${matchedOrder.id}`}
-                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] hover:bg-[#DCE9F8] px-2 py-1 rounded-md border border-[#BFD9F5] transition-colors inline-flex items-center gap-1 uppercase"
-                              title={`Abrir Ordem de Serviço ${matchedOrder.number}`}
-                            >
-                              <span>{matchedOrder.number.toUpperCase()}</span>
-                            </Link>
-                          )
-                        }
-
-                        // Se a proposta apenas guarda a string do ref_order_number
-                        if (refOrd) {
-                          return (
-                            <span
-                              className="font-mono font-bold text-xs text-[#245D9E] bg-[#EFF5FC] px-2 py-0.5 rounded-md border border-[#BFD9F5] uppercase"
-                              title="Número da OS vinculada"
-                            >
-                              {refOrd.toUpperCase()}
-                            </span>
-                          )
-                        }
-
-                        return <span className="text-[#6E7A68] font-mono text-xs">—</span>
-                      })()}
-                    </td>
-
-                    {/* 2. Cliente */}
-                    <td className="py-4 px-4">
-                      {prop.expand?.client ? (
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            to={`/clientes/${prop.expand.client.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1 rounded-md text-[#5B8C51] hover:text-[#3F6B37] hover:bg-[#EDF4E9] transition-colors shrink-0"
-                            title={`ABRIR FICHA DO CLIENTE ${prop.expand.client.name.toUpperCase()}`}
-                            aria-label={`Abrir ficha do cliente ${prop.expand.client.name}`}
-                          >
-                            <Building className="h-3.5 w-3.5" />
-                          </Link>
-                          <span className="font-bold text-sm text-[#22301E] truncate max-w-[240px] uppercase">
-                            {prop.expand.client.name.toUpperCase()}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="font-medium text-xs text-[#6E7A68] uppercase">
-                          CLIENTE NÃO INFORMADO
-                        </span>
-                      )}
-                    </td>
-
-                    {/* 3. Data (issue_date, pt-BR) */}
-                    <td className="py-4 px-4 text-[#22301E] whitespace-nowrap font-mono text-[11px]">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-[#8FB887]" />
-                        <span>{formatDate(prop.issue_date || prop.created)}</span>
-                      </div>
-                    </td>
-
-                    {/* 4. Status Comercial Resolvido & Condição de Faturamento */}
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <div className="flex flex-col gap-1 items-start">
-                        {(() => {
-                          const resolvedComm = resolveCommercialStatus(prop)
-                          const style = getCommercialStatusStyle(resolvedComm)
-                          return (
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${style.badgeClass}`}
-                              style={{
-                                backgroundColor: style.bg,
-                                borderColor: style.border,
-                                color: style.text,
-                              }}
-                            >
-                              {resolvedComm.toUpperCase()}
-                            </span>
-                          )
-                        })()}
-                        {prop.authorization_status && (
-                          <span
-                            className="text-[10px] text-[#6E7A68] font-medium uppercase"
-                            title={`CONDIÇÃO DE FATURAMENTO: ${prop.authorization_status.toUpperCase()}`}
-                          >
-                            {prop.authorization_status.toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* 4.1. Valor Total da Proposta (R$ alinhado à direita) */}
-                    {canViewValues && (
-                      <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
-                        {formatBRL(getProposalTotal(prop))}
                       </td>
-                    )}
 
-                    {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
-                    <td
-                      className="py-4 px-6 text-right whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Botão EXPORTAR PDF */}
-                        {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={exportingPdfId === prop.id}
-                            onClick={() => handleExportProposalPdfFromList(prop)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                            title="EXPORTAR PDF"
-                            aria-label="EXPORTAR PDF"
-                          >
-                            {exportingPdfId === prop.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
-                            ) : (
-                              <FileDown className="h-4 w-4" />
-                            )}
-                          </Button>
-                        )}
+                      {/* 4.1. Valor Total da Proposta (R$ alinhado à direita) */}
+                      {canViewValues && (
+                        <td className="py-4 px-4 text-right whitespace-nowrap font-mono text-xs font-bold text-[#22301E]">
+                          {formatBRL(getProposalTotal(prop))}
+                        </td>
+                      )}
 
-                        {/* Botão VER PROPOSTA */}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => navigate(`/propostas/${prop.id}?view=1`)}
-                          className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                          title="VER PROPOSTA"
-                          aria-label="VER PROPOSTA"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-
-                        {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
+                      {/* 5. Ações (apenas ícones com tooltip nativo em CAIXA ALTA) */}
+                      <td
+                        className="py-4 px-6 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Botão EXPORTAR PDF */}
+                          {(isAdmin || canPrint || canPrintWithValue) && canViewValues && (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={exportingPdfId === prop.id}
+                              onClick={() => handleExportProposalPdfFromList(prop)}
                               className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
-                              title="REENVIAR PROPOSTA"
-                              aria-label="REENVIAR PROPOSTA"
+                              title="EXPORTAR PDF"
+                              aria-label="EXPORTAR PDF"
                             >
-                              <RotateCw className="h-4 w-4" />
+                              {exportingPdfId === prop.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                              ) : (
+                                <FileDown className="h-4 w-4" />
+                              )}
                             </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="rounded-xl border-[#DCE8D6] min-w-[150px]"
-                          >
-                            <DropdownMenuItem
-                              onClick={() => handleSendWhatsApp(prop)}
-                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
-                            >
-                              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                              WHATSAPP
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleSendEmail(prop)}
-                              className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
-                            >
-                              <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
-                              E-MAIL
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                          )}
 
-                        {/* Botão EXCLUIR PROPOSTA (Último ícone das ações) */}
-                        {(canDelete || isAdmin) && (
+                          {/* Botão VER PROPOSTA */}
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => confirmDelete(prop)}
-                            className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
-                            title="EXCLUIR PROPOSTA"
-                            aria-label="EXCLUIR PROPOSTA"
+                            onClick={() => navigate(`/propostas/${prop.id}?view=1`)}
+                            className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                            title="VER PROPOSTA"
+                            aria-label="VER PROPOSTA"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Eye className="h-4 w-4" />
                           </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+
+                          {/* Botão REENVIAR (Dropdown com WhatsApp e E-mail) */}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 rounded-lg text-[#2070A0] hover:text-[#1B5E86] hover:bg-[#F2F7FA] transition-colors flex items-center justify-center"
+                                title="REENVIAR PROPOSTA"
+                                aria-label="REENVIAR PROPOSTA"
+                              >
+                                <RotateCw className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="rounded-xl border-[#DCE8D6] min-w-[150px]"
+                            >
+                              <DropdownMenuItem
+                                onClick={() => handleSendWhatsApp(prop)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                                WHATSAPP
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleSendEmail(prop)}
+                                className="text-xs font-semibold cursor-pointer flex items-center gap-2 py-2 uppercase"
+                              >
+                                <Mail className="h-3.5 w-3.5 text-[#2070A0]" />
+                                E-MAIL
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+
+                          {/* Botão EXCLUIR PROPOSTA (Último ícone das ações) */}
+                          {(canDelete || isAdmin) && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => confirmDelete(prop)}
+                              className="h-8 w-8 p-0 rounded-lg text-[#C76A5A] hover:text-[#A84B3D] hover:bg-[#FDF0EE] transition-colors flex items-center justify-center"
+                              title="EXCLUIR PROPOSTA"
+                              aria-label="EXCLUIR PROPOSTA"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

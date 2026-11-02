@@ -51,6 +51,98 @@ export interface CreateNotificationInput {
   metadata?: Record<string, any>
 }
 
+export interface ProposalApprovalNotificationPayload {
+  proposalId: string
+  proposalNumber: string
+  clientName: string
+  total: number
+  approvedAt?: string
+  status: 'Aprovada' | 'Não Aprovada'
+  rejectionReason?: string
+  responsibleName?: string
+  localExecucao?: string
+  orderNumber?: string
+}
+
+/**
+ * Cria notificação específica de aprovação / não aprovação de proposta
+ * SEM DUPLICATAS: verifica se já existe notificação do mesmo tipo para a proposta
+ */
+export async function createProposalApprovalNotification(
+  payload: ProposalApprovalNotificationPayload,
+): Promise<NotificationModel | null> {
+  const isApproved = payload.status === 'Aprovada'
+  const notifType: NotificationType = isApproved ? 'proposal_approved' : 'proposal_rejected'
+
+  try {
+    // 1. Previne duplicatas: busca se já existe notificação recente com o mesmo tipo e proposta
+    const existing = await pb.collection('notifications').getList<NotificationModel>(1, 1, {
+      filter: `service_proposal = '${payload.proposalId}' && type = '${notifType}'`,
+      requestKey: null,
+    })
+
+    if (existing.items.length > 0) {
+      // Já foi gerada notificação para esta aprovação/rejeição
+      return existing.items[0]
+    }
+  } catch (err) {
+    console.warn('Verificação de duplicidade de notificação falhou:', err)
+  }
+
+  const clientUpper = (payload.clientName || 'CLIENTE NÃO INFORMADO').trim().toUpperCase()
+  const propNumUpper = (payload.proposalNumber || '').trim().toUpperCase()
+  const dateIso = payload.approvedAt || new Date().toISOString()
+  const formattedDate = new Date(dateIso).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+  let formattedTotal = ''
+  try {
+    formattedTotal = new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(payload.total || 0)
+  } catch {
+    formattedTotal = `R$ ${(payload.total || 0).toFixed(2)}`
+  }
+
+  const title = isApproved
+    ? `APROVAÇÃO: ${clientUpper} APROVOU A PROPOSTA ${propNumUpper}`
+    : `NÃO APROVADA: ${clientUpper} NÃO APROVOU A PROPOSTA ${propNumUpper}`
+
+  const message = isApproved
+    ? `CLIENTE: ${clientUpper} | PROPOSTA: ${propNumUpper} | TOTAL: ${formattedTotal} | DATA: ${formattedDate}`
+    : `CLIENTE: ${clientUpper} | PROPOSTA: ${propNumUpper}${
+        payload.rejectionReason ? ` | MOTIVO: ${payload.rejectionReason.toUpperCase()}` : ''
+      } | DATA: ${formattedDate}`
+
+  // Dispara a criação da notificação com metadados estruturados
+  return await createNotification({
+    title,
+    message,
+    type: notifType,
+    service_proposal: payload.proposalId,
+    link: `/propostas/${payload.proposalId}`,
+    metadata: {
+      clientName: clientUpper,
+      proposalNumber: propNumUpper,
+      total: payload.total || 0,
+      formattedTotal,
+      approvedAt: dateIso,
+      status: payload.status,
+      rejectionReason: payload.rejectionReason,
+      responsibleName: payload.responsibleName,
+      localExecucao: payload.localExecucao || 'Matriz',
+      orderNumber: payload.orderNumber,
+      isCommercialFlow: true,
+    },
+  })
+}
+
 /**
  * Busca as notificações relevantes para o usuário atual (ou colaborador vinculado)
  */

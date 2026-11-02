@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
+import { getUserCanonicalRole } from '@/services/rolePermissions'
 import {
   getNotifications,
   markNotificationAsRead,
@@ -129,17 +130,68 @@ function playNotificationAudio(type: string) {
 export function NotificationBell() {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState<NotificationModel[]>([])
+  const [userRole, setUserRole] = useState<string>('ADMINISTRADOR')
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
+
+  // Identifica o cargo do usuário para aplicação das regras de entrega de notificações comerciais
+  useEffect(() => {
+    let active = true
+    if (user) {
+      getUserCanonicalRole(user)
+        .then((r) => {
+          if (active) setUserRole(r)
+        })
+        .catch(() => {
+          if (active) setUserRole('ADMINISTRATIVO')
+        })
+    }
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  const isProductionRole = userRole === 'PRODUÇÃO'
+  const isFilialUnit = (user?.unidade || '').toUpperCase() === 'FILIAL'
 
   const fetchNotifs = useCallback(
     async (isRealtimeEvent = false) => {
       if (!user) return
       try {
-        const list = await getNotifications({
+        const rawList = await getNotifications({
           userId: user.id,
-          limit: 25,
+          limit: 30,
         })
+
+        // Filtro de permissões por perfil:
+        // 1. Cargo PRODUÇÃO não recebe notificações de aprovação comercial
+        // 2. FILIAL só recebe se a proposta/evento for dela
+        const filteredList = rawList.filter((notif) => {
+          const isApprovalNotif =
+            notif.type === 'proposal_approved' || notif.type === 'proposal_rejected'
+
+          if (isApprovalNotif) {
+            // Regra 3: Cargo PRODUÇÃO não recebe notificações de aprovação (não é do fluxo comercial)
+            if (isProductionRole) {
+              return false
+            }
+
+            // Regra 3: Filial só recebe se a proposta for dela (localExecucao === 'Filial')
+            if (isFilialUnit) {
+              const metaLocal = (notif.metadata?.localExecucao || '')
+                .toString()
+                .trim()
+                .toUpperCase()
+              if (metaLocal !== 'FILIAL' && metaLocal !== 'MATRIZ E FILIAL') {
+                return false
+              }
+            }
+          }
+
+          return true
+        })
+
+        const list = filteredList
 
         if (isRealtimeEvent) {
           // Identifica novidade não lida e toca beep para notificações de crédito
@@ -214,9 +266,9 @@ export function NotificationBell() {
       case 'credit_rejected':
         return <ShieldAlert className="h-4 w-4 text-[#EF4444] shrink-0" />
       case 'proposal_approved':
-        return <CheckCircle className="h-4 w-4 text-[#2E7D32] shrink-0" />
+        return <CheckCircle className="h-4 w-4 text-[#16A34A] stroke-[2.5] shrink-0" />
       case 'proposal_rejected':
-        return <XCircle className="h-4 w-4 text-[#C76A5A] shrink-0" />
+        return <XCircle className="h-4 w-4 text-[#DC2626] stroke-[2.5] shrink-0" />
       case 'proposal_viewed':
         return <Eye className="h-4 w-4 text-[var(--mrt-theme-primary)] shrink-0" />
       case 'proposal_rated':
@@ -261,6 +313,20 @@ export function NotificationBell() {
         cardStyle: { backgroundColor: '#FEE2E2', borderColor: '#EF4444' },
         iconStyle: { backgroundColor: '#FEF2F2', borderColor: '#EF4444' },
         dotColor: '#EF4444',
+      }
+    }
+    if (type === 'proposal_approved') {
+      return {
+        cardStyle: { backgroundColor: '#F0FDF4', borderColor: '#16A34A' },
+        iconStyle: { backgroundColor: '#DCFCE7', borderColor: '#16A34A' },
+        dotColor: '#16A34A',
+      }
+    }
+    if (type === 'proposal_rejected') {
+      return {
+        cardStyle: { backgroundColor: '#FEF2F2', borderColor: '#DC2626' },
+        iconStyle: { backgroundColor: '#FEE2E2', borderColor: '#DC2626' },
+        dotColor: '#DC2626',
       }
     }
     return null
@@ -383,26 +449,79 @@ export function NotificationBell() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p
-                        className={`text-xs truncate ${
+                        className={`text-xs uppercase truncate ${
                           !notif.read
                             ? 'font-bold text-[#22301E] dark:text-[#E2ECE0]'
                             : 'font-semibold text-[#445240] dark:text-[#B2C2AF]'
                         }`}
                       >
-                        {notif.title}
+                        {notif.title.toUpperCase()}
                       </p>
                       <span className="text-[10px] text-[#6E7A68] dark:text-[#8D9E89] shrink-0">
                         {formatRelativeTime(notif.created)}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed">
-                      {notif.message}
-                    </p>
+                    {/* Exibição em destaque específico para aprovação de proposta */}
+                    {notif.type === 'proposal_approved' && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-[#EAF7EE] dark:bg-[#1C2C1E] border border-[#BDE8C7] dark:border-[#2A4D30] space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[9px] font-bold text-[#16A34A] tracking-wider uppercase">
+                            APROVADA PELO CLIENTE
+                          </span>
+                          {notif.metadata?.orderNumber && (
+                            <span className="text-[9px] font-mono font-bold text-[#2070A0] bg-white dark:bg-[#131D14] px-1.5 py-0.2 rounded border border-[#A7CCE1] uppercase">
+                              OS {String(notif.metadata.orderNumber).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-bold text-[#1B5E20] dark:text-[#A7E2AF] uppercase leading-tight line-clamp-2">
+                          {String(notif.metadata?.clientName || notif.title).toUpperCase()}
+                        </p>
+                        <div className="flex items-center justify-between pt-0.5 text-[10px] font-mono text-[#2E7D32] dark:text-[#81C784]">
+                          <span className="font-semibold uppercase">
+                            PROP. {String(notif.metadata?.proposalNumber || '').toUpperCase()}
+                          </span>
+                          {!isProductionRole && notif.metadata?.formattedTotal && (
+                            <span className="font-bold text-[#166534] dark:text-[#86EFAC]">
+                              {String(notif.metadata.formattedTotal).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Exibição em destaque para proposta não aprovada */}
+                    {notif.type === 'proposal_rejected' && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-[#FEF2F2] dark:bg-[#2C1818] border border-[#FECACA] dark:border-[#5C2424] space-y-1">
+                        <span className="text-[9px] font-bold text-[#DC2626] tracking-wider uppercase">
+                          PROPOSTA NÃO APROVADA
+                        </span>
+                        <p className="text-[11px] font-bold text-[#991B1B] dark:text-[#FCA5A5] uppercase leading-tight line-clamp-2">
+                          {String(notif.metadata?.clientName || notif.title).toUpperCase()}
+                        </p>
+                        {notif.metadata?.rejectionReason && (
+                          <p className="text-[10px] text-[#B91C1C] dark:text-[#F87171] uppercase italic line-clamp-2">
+                            MOTIVO: {String(notif.metadata.rejectionReason).toUpperCase()}
+                          </p>
+                        )}
+                        <div className="flex items-center justify-between pt-0.5 text-[10px] font-mono text-[#991B1B] dark:text-[#FCA5A5]">
+                          <span className="font-semibold uppercase">
+                            PROP. {String(notif.metadata?.proposalNumber || '').toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {notif.type !== 'proposal_approved' && notif.type !== 'proposal_rejected' && (
+                      <p className="text-[11px] text-[#556350] dark:text-[#9FB19B] mt-0.5 line-clamp-2 leading-relaxed uppercase">
+                        {notif.message.toUpperCase()}
+                      </p>
+                    )}
 
                     {notif.link && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--mrt-theme-primary)] mt-1.5 hover:underline">
-                        Visualizar detalhes
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[var(--mrt-theme-primary)] mt-1.5 hover:underline">
+                        VISUALIZAR DETALHES
                         <ExternalLink className="h-2.5 w-2.5" />
                       </span>
                     )}
