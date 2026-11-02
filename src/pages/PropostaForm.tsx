@@ -893,7 +893,7 @@ export default function PropostaForm() {
   const [postSaveModalOpen, setPostSaveModalOpen] = useState(false)
   const [sendingPostSave, setSendingPostSave] = useState(false)
 
-  // Diálogo para perguntar e anexar arquivos antes do envio (WhatsApp / E-mail / Ambos)
+  // Diálogo para perguntar e anexar arquivos antes do envio (WhatsApp / E-mail)
   const [attachPromptDialogOpen, setAttachPromptDialogOpen] = useState(false)
   const [pendingSendTarget, setPendingSendTarget] = useState<'whatsapp' | 'email' | 'both' | null>(
     null,
@@ -4420,7 +4420,7 @@ export default function PropostaForm() {
                 variant="outline"
                 disabled={exportingPdf}
                 onClick={handleExportPdf}
-                className="h-9 px-3 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
                 title="EXPORTAR PROPOSTA PARA PDF"
                 aria-label="EXPORTAR PDF"
               >
@@ -4429,7 +4429,6 @@ export default function PropostaForm() {
                 ) : (
                   <FileDown className="h-4 w-4 text-[#2070A0]" />
                 )}
-                <span className="hidden sm:inline">EXPORTAR PDF</span>
               </Button>
             )}
 
@@ -4466,21 +4465,21 @@ export default function PropostaForm() {
               </Button>
             )}
 
-            {/* Botão Criar OS (apenas ícone no topo) */}
+            {/* Botão GERAR OS (apenas ícone no topo) */}
             {!effectiveReadOnly && (
               <Button
                 type="button"
                 variant="outline"
                 disabled={generatingOrder || saving || duplicating}
                 onClick={handleGenerateOrder}
-                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
-                title="CRIAR OS"
-                aria-label="CRIAR OS"
+                className="h-9 w-9 p-0 rounded-xl border-[#A5CBE3] text-[#2E7D32] hover:bg-[#EFF6FA] inline-flex items-center justify-center shadow-2xs shrink-0"
+                title="GERAR OS"
+                aria-label="GERAR OS"
               >
                 {generatingOrder ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2E7D32]" />
                 ) : (
-                  <ClipboardList className="h-4 w-4 text-[#2070A0]" />
+                  <ClipboardList className="h-4 w-4 text-[#2E7D32]" />
                 )}
               </Button>
             )}
@@ -8457,20 +8456,19 @@ export default function PropostaForm() {
           {!effectiveReadOnly && (
             <Button
               type="button"
-              variant="outline"
               disabled={generatingOrder || saving || duplicating}
               onClick={handleGenerateOrder}
-              className="h-10 px-3.5 rounded-xl border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
+              className="h-10 px-3.5 rounded-xl bg-[#2E7D32] hover:bg-[#256428] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs shrink-0"
               title="GERAR ORDEM DE SERVIÇO — CÓPIA FIEL DA PROPOSTA"
             >
               {generatingOrder ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-[#2070A0]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-white" />
                   <span>GERANDO OS...</span>
                 </>
               ) : (
                 <>
-                  <ClipboardList className="h-4 w-4 text-[#2070A0]" />
+                  <ClipboardList className="h-4 w-4 text-white" />
                   <span>GERAR OS</span>
                 </>
               )}
@@ -9324,24 +9322,6 @@ export default function PropostaForm() {
             >
               <Mail className="h-4 w-4 text-[#245D9E] shrink-0" />
               <span>Enviar via E-mail</span>
-            </Button>
-
-            {/* Opção 3: WhatsApp e E-mail (ambos sequencialmente) */}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={sendingPostSave}
-              onClick={() => {
-                setPostSaveModalOpen(false)
-                promptAttachAndSend('both')
-              }}
-              className="h-11 justify-start px-4 rounded-xl border-[#A5CBE3] hover:bg-[#EFF6FA] text-xs font-semibold text-[#2070A0] flex items-center gap-2.5"
-            >
-              <div className="flex items-center -space-x-1 shrink-0">
-                <MessageCircle className="h-4 w-4 text-[#25D366]" />
-                <Mail className="h-4 w-4 text-[#245D9E]" />
-              </div>
-              <span>Enviar por WhatsApp e E-mail</span>
             </Button>
           </div>
 
