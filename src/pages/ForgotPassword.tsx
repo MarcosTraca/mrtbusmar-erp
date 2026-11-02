@@ -102,7 +102,7 @@ export default function ForgotPassword() {
                 autoCapitalize="none"
                 spellCheck={false}
                 data-allow-lowercase="true"
-                placeholder="SEU.EMAIL@MRTBUSMAR.COM.BR"
+                placeholder="seu.email@mrtbusmar.com.br"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value)

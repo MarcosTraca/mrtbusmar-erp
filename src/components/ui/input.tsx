@@ -5,24 +5,30 @@ import { cn } from '@/lib/utils'
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
   ({ className, type, onChange, ...props }, ref) => {
+    const idLower = (props.id || '').toLowerCase()
+    const nameLower = (props.name || '').toLowerCase()
+    const isEmailField =
+      type === 'email' ||
+      idLower.includes('email') ||
+      nameLower.includes('email') ||
+      props.autoComplete === 'email'
+
     const isPasswordOrEmail =
       type === 'password' ||
-      type === 'email' ||
+      isEmailField ||
       props.id === 'password' ||
-      props.id === 'email' ||
-      props.id === 'abaEmail' ||
       props.id === 'abaInitPwd' ||
       props.id === 'abaCredPwd' ||
       props.name === 'password' ||
-      props.name === 'email' ||
       props.autoComplete === 'current-password' ||
       props.autoComplete === 'new-password' ||
-      props.autoComplete === 'email' ||
       className?.includes('normal-case') ||
       className?.includes('lowercase') ||
       Boolean((props as any)['data-allow-lowercase'])
 
     const isExempt = isPasswordOrEmail || type === 'file'
+    const finalClassName =
+      isEmailField && className ? className.replace(/\buppercase\b/g, '') : className
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       if (
@@ -53,7 +59,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
             type !== 'month' &&
             'uppercase',
           isPasswordOrEmail && 'normal-case',
-          className,
+          finalClassName,
         )}
         ref={ref}
         onChange={handleChange}

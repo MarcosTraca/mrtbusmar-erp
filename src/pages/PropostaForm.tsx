@@ -5438,10 +5438,10 @@ export default function PropostaForm() {
                           <Input
                             id="req_email"
                             type="email"
-                            placeholder="SOLICITANTE@CLIENTE.COM"
+                            placeholder="solicitante@cliente.com"
                             value={requesterEmail}
-                            onChange={(e) => setRequesterEmail(e.target.value.toUpperCase())}
-                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs uppercase"
+                            onChange={(e) => setRequesterEmail(e.target.value)}
+                            className="h-10 rounded-xl border-[#DCE8D6] bg-white text-xs normal-case"
                           />
                         </div>
                       </div>
@@ -8619,7 +8619,7 @@ export default function PropostaForm() {
             setRequesterWhatsapp((newClient.whatsapp || newClient.phone || '').toUpperCase())
           }
           if (newClient.email) {
-            setRequesterEmail(newClient.email.toUpperCase())
+            setRequesterEmail(newClient.email)
           }
         }}
       />
@@ -8659,7 +8659,7 @@ export default function PropostaForm() {
               } else if (c.phone && !requesterWhatsapp) {
                 setRequesterWhatsapp(c.phone.toUpperCase())
               }
-              if (c.email) setRequesterEmail(c.email.toUpperCase())
+              if (c.email) setRequesterEmail(c.email)
               setRequesterLookupOpen(false)
               toast({
                 title: 'SOLICITANTE PREENCHIDO',
