@@ -378,7 +378,7 @@ export default function Layout() {
     },
     {
       key: 'crm',
-      name: 'CRM',
+      name: 'Crm',
       path: '/crm',
       icon: Target,
       visible:
@@ -446,7 +446,7 @@ export default function Layout() {
     { key: 'propostas', name: 'Propostas de Serviço', path: '/propostas', icon: FileText },
     {
       key: 'relatorios',
-      name: 'RELATÓRIOS',
+      name: 'Relatórios',
       path: '/relatorios',
       icon: BarChart3,
       visible: rawRelatoriosSubItems.length > 0,
@@ -675,20 +675,20 @@ export default function Layout() {
   // Título dinâmico da página atual
   const getPageTitle = () => {
     const path = location.pathname
-    if (path.startsWith('/relatorios/propostas')) return 'RELATÓRIO DE PROPOSTAS'
-    if (path.startsWith('/relatorios/ordens-servico')) return 'RELATÓRIO DE ORDENS DE SERVIÇO'
-    if (path.startsWith('/relatorios/financeiro')) return 'RELATÓRIO FINANCEIRO'
-    if (path.startsWith('/relatorios/compras')) return 'RELATÓRIO DE COMPRAS'
-    if (path.startsWith('/relatorios/manutencao')) return 'RELATÓRIO DE CONTROLE DE MANUTENÇÃO'
-    if (path.startsWith('/relatorios/patrimonio')) return 'RELATÓRIO DE PATRIMÔNIO'
-    if (path.startsWith('/relatorios')) return 'RELATÓRIOS DO SISTEMA'
+    if (path.startsWith('/relatorios/propostas')) return 'Relatório de Propostas'
+    if (path.startsWith('/relatorios/ordens-servico')) return 'Relatório de Ordens de Serviço'
+    if (path.startsWith('/relatorios/financeiro')) return 'Relatório Financeiro'
+    if (path.startsWith('/relatorios/compras')) return 'Relatório de Compras'
+    if (path.startsWith('/relatorios/manutencao')) return 'Relatório de Controle de Manutenção'
+    if (path.startsWith('/relatorios/patrimonio')) return 'Relatório de Patrimônio'
+    if (path.startsWith('/relatorios')) return 'Relatórios'
     if (path.startsWith('/painel')) return 'Painel Geral'
-    if (path.startsWith('/crm/leads/novo')) return 'NOVO LEAD — CRM'
-    if (path.startsWith('/crm/leads/')) return 'FICHA DO LEAD — CRM'
-    if (path.startsWith('/crm/leads')) return 'LEADS COMERCIAIS — CRM'
-    if (path.startsWith('/crm/atividades')) return 'ATIVIDADES & INTERAÇÕES — CRM'
-    if (path.startsWith('/crm/pos-venda')) return 'PÓS-VENDA & SATISFAÇÃO — CRM'
-    if (path.startsWith('/crm')) return 'MÓDULO CRM'
+    if (path.startsWith('/crm/leads/novo')) return 'Novo Lead — Crm'
+    if (path.startsWith('/crm/leads/')) return 'Ficha do Lead — Crm'
+    if (path.startsWith('/crm/leads')) return 'Leads Comerciais — Crm'
+    if (path.startsWith('/crm/atividades')) return 'Atividades & Interações — Crm'
+    if (path.startsWith('/crm/pos-venda')) return 'Pós-Venda & Satisfação — Crm'
+    if (path.startsWith('/crm')) return 'Módulo Crm'
     if (path.startsWith('/producao/unidades')) return 'UNIDADES DE PRODUÇÃO — MATRIZ & FILIAL'
     if (path.startsWith('/producao/distribuicao'))
       return 'DISTRIBUIÇÃO DE PRODUÇÃO — DEFINIDA PELA MATRIZ'
@@ -993,7 +993,7 @@ export default function Layout() {
                       }`}
                     >
                       {renderWithTooltip(
-                        'CRM',
+                        'Crm',
                         <div
                           className={`flex items-center ${
                             !isVisuallyExpanded
@@ -1020,7 +1020,7 @@ export default function Layout() {
                               <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
-                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>CRM</span>
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>Crm</span>
                           </div>
                           {isVisuallyExpanded && (
                             <div className="flex items-center gap-1">
@@ -1464,7 +1464,7 @@ export default function Layout() {
                       }`}
                     >
                       {renderWithTooltip(
-                        'RELATÓRIOS',
+                        'Relatórios',
                         <div
                           className={`flex items-center ${
                             !isVisuallyExpanded
@@ -1491,7 +1491,7 @@ export default function Layout() {
                               <DragGripHandle title="Arrastar para reordenar menu" />
                             )}
                             <Icon className="h-4 w-4 shrink-0" />
-                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>RELATÓRIOS</span>
+                            <span className={!isVisuallyExpanded ? 'hidden' : ''}>Relatórios</span>
                           </div>
                           {isVisuallyExpanded && (
                             <div className="flex items-center gap-1">

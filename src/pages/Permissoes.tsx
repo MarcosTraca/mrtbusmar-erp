@@ -1038,13 +1038,14 @@ export function Permissoes() {
                 ) : (
                   <div className="divide-y divide-[#E2E8F0]">
                     {filteredModules.map((item) => {
-                      const rules = currentRoleMap[item.key] || {
+                      const rules: RoleModulePermissionRules = currentRoleMap[item.key] || {
                         can_view: false,
                         can_add: false,
                         can_delete: false,
                         can_edit: false,
                         can_save: false,
                         can_print: false,
+                        can_export: false,
                         only_user: false,
                       }
                       const isVisible = rules.can_view === true

@@ -217,6 +217,7 @@ export interface ServiceProposalModel extends RecordModel {
   share_token?: string
   expand?: {
     client?: ClientModel
+    seller?: any
   }
 }
 

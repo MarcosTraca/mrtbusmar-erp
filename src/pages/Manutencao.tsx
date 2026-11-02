@@ -36,6 +36,7 @@ import { ExportDataButton } from '@/components/ExportDataButton'
 import type { ExportColumn } from '@/lib/exportUtils'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { useToast } from '@/hooks/use-toast'
+import { formatCurrencyBRL } from '@/lib/formatters'
 import {
   getMaintenanceRecords,
   getMaintenanceRecordById,
