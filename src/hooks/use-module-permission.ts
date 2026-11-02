@@ -19,6 +19,7 @@ export interface ModulePermissionCheck {
   canSave: boolean
   canEdit: boolean
   canPrint: boolean
+  canExport: boolean
   canViewTotals: boolean
   onlyUser: boolean
   canCancel: boolean
@@ -92,6 +93,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canSave: true,
       canEdit: true,
       canPrint: true,
+      canExport: true,
       canViewTotals: true,
       onlyUser: false,
       canCancel: true,
@@ -161,6 +163,11 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
         ? Boolean(mod.can_print_with_value || mod.can_print_without_value)
         : true
 
+  const canExport =
+    currentRoleRules !== undefined && currentRoleRules !== null
+      ? Boolean(currentRoleRules.can_export)
+      : canView
+
   const canViewTotals =
     !isProductionRole &&
     (currentRoleRules !== undefined &&
@@ -182,6 +189,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     canSave,
     canEdit,
     canPrint,
+    canExport,
     canViewTotals,
     onlyUser,
     canCancel: mod

@@ -28,6 +28,10 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import { ImportDataModal } from '@/components/ImportDataModal'
+import { createClient } from '@/services/clients'
+import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import {
   Dialog,
   DialogContent,
@@ -71,7 +75,79 @@ export default function Clientes() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
-  const { canAdd, canUpdate, isAdmin } = useModulePermission('clientes')
+  const { canAdd, canUpdate, canExport, isAdmin } = useModulePermission('clientes')
+
+  const clientExportColumns: ExportColumn<ClientModel>[] = [
+    { header: 'RAZÃO SOCIAL / NOME', key: 'name' },
+    { header: 'NOME FANTASIA', key: 'trade_name' },
+    { header: 'CNPJ / CPF', formatter: (c) => c.cnpj || c.cpf || '' },
+    { header: 'TIPO PESSOA', key: 'person_type' },
+    {
+      header: 'VENDEDOR',
+      formatter: (c) => c.expand?.seller?.name || c.responsible_name || 'NÃO ATRIBUÍDO',
+    },
+    { header: 'CIDADE', key: 'city' },
+    { header: 'ESTADO', key: 'state' },
+    { header: 'TELEFONE', key: 'phone' },
+    { header: 'WHATSAPP', key: 'whatsapp' },
+    { header: 'E-MAIL', key: 'email' },
+    { header: 'E-MAIL COMPRAS', key: 'purchase_email' },
+    { header: 'E-MAIL FINANCEIRO', key: 'finance_email' },
+    {
+      header: 'FATURAMENTO',
+      formatter: (c) => (c.billing_released ? 'LIBERADO' : 'SOMENTE À VISTA'),
+    },
+  ]
+
+  const clientImportColumns: ImportColumnDefinition[] = [
+    {
+      key: 'name',
+      label: 'RAZÃO SOCIAL / NOME',
+      required: true,
+      example: 'INDÚSTRIA E COMÉRCIO SILVA LTDA',
+    },
+    { key: 'trade_name', label: 'NOME FANTASIA', example: 'SILVA EMBALAGENS' },
+    { key: 'cnpj_cpf', label: 'CNPJ OU CPF', example: '12.345.678/0001-90' },
+    { key: 'person_type', label: 'TIPO (PJ OU PF)', example: 'PJ' },
+    { key: 'phone', label: 'TELEFONE', example: '(11) 3344-5566' },
+    { key: 'email', label: 'E-MAIL', example: 'CONTATO@SILVA.COM.BR' },
+    { key: 'purchase_email', label: 'E-MAIL COMPRAS', example: 'COMPRAS@SILVA.COM.BR' },
+    { key: 'finance_email', label: 'E-MAIL FINANCEIRO', example: 'FINANCEIRO@SILVA.COM.BR' },
+    { key: 'city', label: 'CIDADE', example: 'SÃO PAULO' },
+    { key: 'state', label: 'ESTADO (UF)', example: 'SP' },
+  ]
+
+  const handleBatchImportClients = async (rows: Record<string, string>[]) => {
+    let imported = 0
+    let failed = 0
+    const errors: string[] = []
+
+    for (const r of rows) {
+      try {
+        const rawDoc = (r.cnpj_cpf || '').replace(/\D/g, '')
+        const isCnpj = rawDoc.length > 11
+        await createClient({
+          name: r.name.trim().toUpperCase(),
+          trade_name: (r.trade_name || '').trim().toUpperCase(),
+          person_type: (r.person_type || (isCnpj ? 'PJ' : 'PF')).trim().toUpperCase() as any,
+          cnpj: isCnpj ? r.cnpj_cpf : '',
+          cpf: !isCnpj ? r.cnpj_cpf : '',
+          phone: r.phone || '',
+          email: (r.email || '').toLowerCase(),
+          purchase_email: (r.purchase_email || '').toLowerCase(),
+          finance_email: (r.finance_email || '').toLowerCase(),
+          city: (r.city || '').trim().toUpperCase(),
+          state: (r.state || '').trim().toUpperCase(),
+        })
+        imported++
+      } catch (err: any) {
+        failed++
+        errors.push(`CLIENTE "${r.name}": ${err?.message || 'FALHA AO GRAVAR'}`)
+      }
+    }
+
+    return { imported, failed, errors }
+  }
 
   // Permissão estrita de migração (apenas COMERCIAL e ADMINISTRATIVO/ADMINISTRADOR)
   const [canMigrateClients, setCanMigrateClients] = useState<boolean>(false)
@@ -256,14 +332,50 @@ export default function Clientes() {
           <p className="text-xs sm:text-sm text-[#6E7A68] mt-1">Empresas e Parceiros.</p>
         </div>
 
-        {(isAdmin || canAdd) && (
-          <Link to="/clientes/novo">
-            <Button className="h-10 px-4 rounded-xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold flex items-center gap-1.5 shadow-[0_2px_8px_rgba(91,140,81,0.25)]">
-              <Plus className="h-4 w-4" />
-              <span>Novo Cliente</span>
-            </Button>
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="CLIENTES_MRT_BUSMAR"
+              columns={clientExportColumns}
+              data={clients}
+              tooltipText="EXPORTAR CLIENTES (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canExport) && (
+            <ImportDataModal
+              title="IMPORTAÇÃO DE CLIENTES"
+              templateFilename="MODELO_IMPORTACAO_CLIENTES"
+              columns={clientImportColumns}
+              examples={[
+                {
+                  name: 'METALURGICA ALFA LTDA',
+                  trade_name: 'ALFA METAIS',
+                  cnpj_cpf: '12.345.678/0001-90',
+                  person_type: 'PJ',
+                  phone: '(11) 4002-8922',
+                  email: 'CONTATO@ALFAMETAIS.COM.BR',
+                  purchase_email: 'COMPRAS@ALFAMETAIS.COM.BR',
+                  finance_email: 'FINANCEIRO@ALFAMETAIS.COM.BR',
+                  city: 'GUARULHOS',
+                  state: 'SP',
+                },
+              ]}
+              onImport={handleBatchImportClients}
+              onSuccess={fetchClients}
+              buttonTooltip="IMPORTAR CLIENTES (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canAdd) && (
+            <Link to="/clientes/novo">
+              <Button className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <Plus className="h-4 w-4" />
+                <span>NOVO CLIENTE</span>
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Barra de Busca Rápida */}

@@ -4,10 +4,13 @@ import { Package, Plus, Search, AlertTriangle, ChevronRight, Edit2, Tag } from '
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { getItems, type ItemModel, type ItemCategory } from '@/services/items'
+import { getItems, createItem, type ItemModel, type ItemCategory } from '@/services/items'
 import { formatCurrencyBRL, matchesSearch } from '@/lib/formatters'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import { ImportDataModal } from '@/components/ImportDataModal'
+import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 
 export default function Itens() {
   const [items, setItems] = useState<ItemModel[]>([])
@@ -15,7 +18,7 @@ export default function Itens() {
   const [categoryFilter, setCategoryFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
-  const { canAdd, canUpdate, isAdmin } = useModulePermission('itens')
+  const { canAdd, canUpdate, canExport, canViewValues, isAdmin } = useModulePermission('itens')
 
   const categories = ['Todos', 'Matéria-prima', 'Peça', 'Produto', 'Serviço', 'Outro']
 
@@ -64,14 +67,111 @@ export default function Itens() {
           </p>
         </div>
 
-        {(isAdmin || canAdd) && (
-          <Link to="/itens/novo">
-            <Button className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              Cadastrar Novo Produto/Serviço
-            </Button>
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="CATALOGO_PRODUTOS_SERVICOS_MRT_BUSMAR"
+              columns={[
+                { header: 'NOME DO PRODUTO / SERVIÇO', key: 'name' },
+                { header: 'CATEGORIA', key: 'category' },
+                { header: 'UNIDADE', key: 'unit' },
+                { header: 'QUANTIDADE EM ESTOQUE', key: 'quantity' },
+                ...(canViewValues
+                  ? [
+                      {
+                        header: 'PREÇO UNITÁRIO (R$)',
+                        formatter: (it: ItemModel) => formatCurrencyBRL(it.price),
+                      },
+                    ]
+                  : []),
+                { header: 'ESPECIFICAÇÕES / OBSERVAÇÕES', key: 'notes' },
+              ]}
+              data={items}
+              tooltipText="EXPORTAR PRODUTOS/SERVIÇOS (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canExport) && (
+            <ImportDataModal
+              title="IMPORTAÇÃO DE PRODUTOS E SERVIÇOS"
+              templateFilename="MODELO_IMPORTACAO_PRODUTOS_SERVICOS"
+              columns={[
+                {
+                  key: 'name',
+                  label: 'NOME DO PRODUTO OU SERVIÇO',
+                  required: true,
+                  example: 'CHAPA INOX 304 2MM',
+                },
+                {
+                  key: 'category',
+                  label: 'CATEGORIA (MATÉRIA-PRIMA, PEÇA, PRODUTO, SERVIÇO)',
+                  example: 'Matéria-prima',
+                },
+                { key: 'unit', label: 'UNIDADE (UN, KG, M, M2)', example: 'KG' },
+                { key: 'quantity', label: 'QUANTIDADE INICIAL', example: '100' },
+                { key: 'price', label: 'PREÇO UNITÁRIO (R$)', example: '45.50' },
+                {
+                  key: 'notes',
+                  label: 'OBSERVAÇÕES / ESPECIFICAÇÕES',
+                  example: 'ESPESSURA 2MM ACABAMENTO ESCOVADO',
+                },
+              ]}
+              examples={[
+                {
+                  name: 'CHAPA INOX 304 2MM',
+                  category: 'Matéria-prima',
+                  unit: 'KG',
+                  quantity: '150',
+                  price: '48.90',
+                  notes: 'CHAPA AÇO INOXIDÁVEL',
+                },
+                {
+                  name: 'CORTE LASER ALTA PRECISÃO',
+                  category: 'Serviço',
+                  unit: 'UN',
+                  quantity: '0',
+                  price: '120.00',
+                  notes: 'SERVIÇO DE CORTE EM MESA CNC',
+                },
+              ]}
+              onImport={async (rows) => {
+                let imported = 0
+                let failed = 0
+                const errors: string[] = []
+                for (const r of rows) {
+                  try {
+                    const priceNum = parseFloat((r.price || '0').replace(',', '.')) || 0
+                    const qtyNum = parseFloat((r.quantity || '0').replace(',', '.')) || 0
+                    await createItem({
+                      name: r.name.trim().toUpperCase(),
+                      category: (r.category || 'Outro') as ItemCategory,
+                      unit: (r.unit || 'UN').trim().toUpperCase(),
+                      quantity: qtyNum,
+                      price: priceNum,
+                      notes: (r.notes || '').trim().toUpperCase(),
+                    })
+                    imported++
+                  } catch (err: any) {
+                    failed++
+                    errors.push(`ITEM "${r.name}": ${err?.message || 'FALHA AO GRAVAR'}`)
+                  }
+                }
+                return { imported, failed, errors }
+              }}
+              onSuccess={fetchItems}
+              buttonTooltip="IMPORTAR PRODUTOS/SERVIÇOS (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canAdd) && (
+            <Link to="/itens/novo">
+              <Button className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2">
+                <Plus className="h-4 w-4" />
+                <span>NOVO PRODUTO/SERVIÇO</span>
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtro e Busca */}

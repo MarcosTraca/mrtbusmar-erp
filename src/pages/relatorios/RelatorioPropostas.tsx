@@ -13,7 +13,7 @@ import { Loader2, AlertCircle, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export const RelatorioPropostas: React.FC = () => {
-  const { canView, isProductionRole, canViewValues } = useModulePermission('propostas')
+  const { canView, canExport, isProductionRole, canViewValues } = useModulePermission('propostas')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [propostas, setPropostas] = useState<ServiceProposalModel[]>([])
@@ -183,6 +183,7 @@ export const RelatorioPropostas: React.FC = () => {
         totalCount={filteredPropostas.length}
         totalAmountFormatted={shouldShowValues ? formatCurrency(totalAmount) : null}
         canViewValues={shouldShowValues}
+        canExport={canExport}
       />
 
       {loading ? (

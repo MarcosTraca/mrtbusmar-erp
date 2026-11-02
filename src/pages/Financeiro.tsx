@@ -105,6 +105,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 import { getFinanceHistory, type FinanceHistoryModel } from '@/services/financeHistory'
 
 const PAYABLE_CATEGORIES: PayableCategory[] = [
@@ -138,6 +140,7 @@ export default function Financeiro() {
     canSettleReceivable,
     canViewFiles,
     canDeleteFiles,
+    canExport,
     isAdmin,
   } = useModulePermission('financeiro')
 
@@ -1066,23 +1069,81 @@ export default function Financeiro() {
 
         {!selectedClient && (
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {(isAdmin || canExport) && (
+              <ExportDataButton
+                filename="FINANCEIRO_MRT_BUSMAR"
+                columns={[
+                  {
+                    header: 'TIPO',
+                    formatter: (e: FinanceEntryModel) =>
+                      e.type === 'receivable' ? 'A RECEBER' : 'A PAGAR',
+                  },
+                  {
+                    header: 'DESCRIÇÃO',
+                    key: 'description',
+                  },
+                  {
+                    header: 'CLIENTE / FORNECEDOR',
+                    formatter: (e: FinanceEntryModel) =>
+                      e.expand?.client?.name ||
+                      e.expand?.supplier?.name ||
+                      e.provider_name ||
+                      'NÃO INFORMADO',
+                  },
+                  {
+                    header: 'CATEGORIA',
+                    key: 'category',
+                  },
+                  {
+                    header: 'Nº OS / NF',
+                    formatter: (e: FinanceEntryModel) =>
+                      [e.order_number, e.invoice_number].filter(Boolean).join(' / ') || '-',
+                  },
+                  {
+                    header: 'VENCIMENTO',
+                    formatter: (e: FinanceEntryModel) =>
+                      e.due_date ? formatDate(e.due_date) : '-',
+                  },
+                  {
+                    header: 'PAGAMENTO',
+                    formatter: (e: FinanceEntryModel) => (e.paid_at ? formatDate(e.paid_at) : '-'),
+                  },
+                  {
+                    header: 'STATUS',
+                    formatter: (e: FinanceEntryModel) => (e.status || 'ABERTO').toUpperCase(),
+                  },
+                  ...(canViewValues
+                    ? [
+                        {
+                          header: 'VALOR (R$)',
+                          formatter: (e: FinanceEntryModel) =>
+                            e.amount ? formatBRL(e.amount) : 'R$ 0,00',
+                        },
+                      ]
+                    : []),
+                ]}
+                data={entries}
+                tooltipText="EXPORTAR FINANCEIRO (CSV / EXCEL)"
+              />
+            )}
+
             {canAdd && (
               <>
                 <Button
                   onClick={() => openNewEntryModal('payable')}
                   variant="outline"
-                  className="h-11 px-4 rounded-2xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-bold uppercase flex items-center gap-2"
+                  className="h-10 px-4 rounded-xl border-[#DCE8D6] dark:border-[#2C3629] hover:bg-[#F8FAF7] dark:hover:bg-[#242D21] text-[#22301E] dark:text-white text-xs font-bold uppercase flex items-center gap-2"
                 >
                   <ArrowDownRight className="h-4 w-4 text-[#C76A5A]" />
-                  NOVA CONTA A PAGAR
+                  <span>NOVA CONTA A PAGAR</span>
                 </Button>
 
                 <Button
                   onClick={() => openNewEntryModal('receivable')}
-                  className="h-11 px-4 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-bold uppercase shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2"
+                  className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-bold uppercase shadow-sm flex items-center gap-2"
                 >
                   <Plus className="h-4 w-4" />
-                  NOVA CONTA A RECEBER
+                  <span>NOVA CONTA A RECEBER</span>
                 </Button>
               </>
             )}

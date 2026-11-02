@@ -244,6 +244,7 @@ export function Permissoes() {
       can_edit: false,
       can_save: false,
       can_print: false,
+      can_export: false,
       only_user: false,
     }
 
@@ -258,6 +259,7 @@ export function Permissoes() {
       updatedRules.can_edit = false
       updatedRules.can_save = false
       updatedRules.can_print = false
+      updatedRules.can_export = false
     }
 
     setSavingKey(`${moduleItem.key}-${ruleKey}`)
@@ -314,6 +316,7 @@ export function Permissoes() {
           can_edit: true,
           can_save: true,
           can_print: true,
+          can_export: true,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, true, fullRules)
@@ -328,6 +331,7 @@ export function Permissoes() {
             can_edit: true,
             can_save: true,
             can_print: true,
+            can_export: true,
             only_user: false,
           }
         }
@@ -362,6 +366,7 @@ export function Permissoes() {
           can_edit: false,
           can_save: false,
           can_print: false,
+          can_export: false,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, false, fullRules)
@@ -376,6 +381,7 @@ export function Permissoes() {
             can_edit: false,
             can_save: false,
             can_print: false,
+            can_export: false,
             only_user: false,
           }
         }
@@ -414,6 +420,7 @@ export function Permissoes() {
           can_edit: can,
           can_save: can,
           can_print: can,
+          can_export: can,
           only_user: false,
         }
         await saveRolePermission(role, m.key, m.name, can, rules)
@@ -1049,6 +1056,8 @@ export function Permissoes() {
                       const isBusySave = savingKey === `${item.key}-can_save` || savingKey === 'all'
                       const isBusyPrint =
                         savingKey === `${item.key}-can_print` || savingKey === 'all'
+                      const isBusyExport =
+                        savingKey === `${item.key}-can_export` || savingKey === 'all'
                       const isBusyOnlyUser =
                         savingKey === `${item.key}-only_user` || savingKey === 'all'
 
@@ -1202,6 +1211,23 @@ export function Permissoes() {
                                 checked={rules.can_print}
                                 disabled={isBusyPrint || !isVisible}
                                 onCheckedChange={(c) => handleUpdateRule(item, 'can_print', c)}
+                                className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                              />
+                            </div>
+
+                            {/* EXPORTAR DADOS */}
+                            <div
+                              className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
+                                rules.can_export
+                                  ? 'bg-teal-50 text-teal-900 border-teal-300'
+                                  : 'bg-gray-50 text-gray-500 border-gray-200 opacity-60'
+                              }`}
+                            >
+                              <span>EXPORTAR DADOS</span>
+                              <Switch
+                                checked={rules.can_export}
+                                disabled={isBusyExport || !isVisible}
+                                onCheckedChange={(c) => handleUpdateRule(item, 'can_export', c)}
                                 className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
                               />
                             </div>

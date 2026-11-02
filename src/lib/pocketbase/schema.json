@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-02T19:18:06.295Z",
+  "generatedAt": "2026-11-02T19:48:35.437Z",
   "collections": [
     {
       "name": "users",
@@ -6551,6 +6551,12 @@
         },
         {
           "name": "can_view_totals",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_export",
           "type": "bool",
           "required": false,
           "system": false

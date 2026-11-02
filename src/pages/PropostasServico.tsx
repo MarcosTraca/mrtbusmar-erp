@@ -97,6 +97,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 
 export default function PropostasServico() {
   const { user } = useAuth()
@@ -112,6 +114,7 @@ export default function PropostasServico() {
     canPrintWithValue,
     canPrintWithoutValue,
     canViewPaymentTerms,
+    canExport,
     isAdmin,
   } = useModulePermission('propostas')
 
@@ -767,15 +770,62 @@ export default function PropostasServico() {
           </p>
         </div>
 
-        {canAdd && (
-          <Button
-            onClick={() => navigate('/propostas/nova')}
-            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Nova Proposta de Serviço
-          </Button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="PROPOSTAS_COMERCIAIS_MRT_BUSMAR"
+              columns={[
+                {
+                  header: 'Nº PROPOSTA',
+                  formatter: (p: ServiceProposalModel) =>
+                    formatProposalOfficialNumber(p.number, p.proposal_seq, p.proposal_year),
+                },
+                {
+                  header: 'Nº OS VINCULADA',
+                  formatter: (p: ServiceProposalModel) => p.ref_order_number || '',
+                },
+                {
+                  header: 'CLIENTE',
+                  formatter: (p: ServiceProposalModel) => p.expand?.client?.name || 'NÃO INFORMADO',
+                },
+                {
+                  header: 'DATA EMISSÃO',
+                  formatter: (p: ServiceProposalModel) => formatDate(p.issue_date || p.created),
+                },
+                {
+                  header: 'STATUS COMERCIAL',
+                  formatter: (p: ServiceProposalModel) => resolveCommercialStatus(p).toUpperCase(),
+                },
+                {
+                  header: 'VENDEDOR',
+                  formatter: (p: ServiceProposalModel) =>
+                    p.expand?.seller?.name || p.responsible_name || 'NÃO ATRIBUÍDO',
+                },
+                ...(canViewValues
+                  ? [
+                      {
+                        header: 'VALOR TOTAL (R$)',
+                        formatter: (p: ServiceProposalModel) =>
+                          p.total_amount ? formatCurrencyBRL(p.total_amount) : 'R$ 0,00',
+                      },
+                    ]
+                  : []),
+              ]}
+              data={proposals}
+              tooltipText="EXPORTAR PROPOSTAS (CSV / EXCEL)"
+            />
+          )}
+
+          {canAdd && (
+            <Button
+              onClick={() => navigate('/propostas/nova')}
+              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span>NOVA PROPOSTA DE SERVIÇO</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros: STATUS COMERCIAIS, VENDEDOR, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}

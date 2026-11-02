@@ -24,6 +24,10 @@ import { matchesSearch } from '@/lib/formatters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import { ImportDataModal } from '@/components/ImportDataModal'
+import { createSupplier } from '@/services/suppliers'
+import type { ExportColumn, ImportColumnDefinition } from '@/lib/exportUtils'
 import {
   Select,
   SelectContent,
@@ -34,7 +38,7 @@ import {
 
 export function Fornecedores() {
   const navigate = useNavigate()
-  const { canAdd, canUpdate, canEdit, isAdmin } = useModulePermission('fornecedores')
+  const { canAdd, canUpdate, canEdit, canExport, isAdmin } = useModulePermission('fornecedores')
   const canModify = canUpdate || canEdit || isAdmin
 
   const [suppliers, setSuppliers] = useState<SupplierModel[]>([])
@@ -107,16 +111,120 @@ export function Fornecedores() {
           </div>
         </div>
 
-        {(canAdd || isAdmin) && (
-          <Button
-            type="button"
-            onClick={() => navigate('/fornecedores/novo')}
-            className="rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white font-bold uppercase text-xs h-10 px-4 shadow-sm flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            <span>+ NOVO FORNECEDOR</span>
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="FORNECEDORES_MRT_BUSMAR"
+              columns={[
+                { header: 'NOME / RAZÃO SOCIAL', key: 'name' },
+                { header: 'NOME FANTASIA', key: 'trade_name' },
+                { header: 'CNPJ / CPF', key: 'cnpj' },
+                { header: 'CLASSIFICAÇÃO', key: 'classification' },
+                { header: 'TIPO DE MATERIAL', key: 'material_types' },
+                { header: 'TELEFONE', key: 'phone' },
+                { header: 'WHATSAPP', key: 'whatsapp' },
+                { header: 'E-MAIL', key: 'email' },
+                { header: 'CONTATO', key: 'contact_person' },
+                { header: 'CIDADE', key: 'city' },
+                { header: 'UF', key: 'state' },
+                { header: 'STATUS', formatter: (s) => s.status || 'ATIVO' },
+              ]}
+              data={filteredSuppliers}
+              tooltipText="EXPORTAR FORNECEDORES (CSV / EXCEL)"
+            />
+          )}
+
+          {(isAdmin || canExport) && (
+            <ImportDataModal
+              title="IMPORTAÇÃO DE FORNECEDORES"
+              templateFilename="MODELO_IMPORTACAO_FORNECEDORES"
+              columns={[
+                {
+                  key: 'name',
+                  label: 'NOME / RAZÃO SOCIAL',
+                  required: true,
+                  example: 'AÇOS BRASIL DISTRIBUIDORA LTDA',
+                },
+                { key: 'trade_name', label: 'NOME FANTASIA', example: 'AÇOS BRASIL' },
+                { key: 'cnpj', label: 'CNPJ OU CPF', example: '11.222.333/0001-44' },
+                {
+                  key: 'classification',
+                  label: 'CLASSIFICAÇÃO (FABRICANTE, DISTRIBUIDOR, REVENDA)',
+                  example: 'DISTRIBUIDOR',
+                },
+                {
+                  key: 'material_types',
+                  label: 'MATERIAIS FORNECIDOS',
+                  example: 'CHAPAS DE AÇO, PERFIS',
+                },
+                { key: 'phone', label: 'TELEFONE', example: '(11) 2233-4455' },
+                { key: 'whatsapp', label: 'WHATSAPP', example: '(11) 98877-6655' },
+                { key: 'email', label: 'E-MAIL', example: 'VENDAS@ACOSBRASIL.COM.BR' },
+                { key: 'contact_person', label: 'NOME CONTATO', example: 'CARLOS SILVA' },
+                { key: 'city', label: 'CIDADE', example: 'GUARULHOS' },
+                { key: 'state', label: 'ESTADO (UF)', example: 'SP' },
+              ]}
+              examples={[
+                {
+                  name: 'AÇOS BRASIL DISTRIBUIDORA LTDA',
+                  trade_name: 'AÇOS BRASIL',
+                  cnpj: '11.222.333/0001-44',
+                  classification: 'DISTRIBUIDOR',
+                  material_types: 'CHAPAS DE AÇO, PERFIS',
+                  phone: '(11) 2233-4455',
+                  whatsapp: '(11) 98877-6655',
+                  email: 'VENDAS@ACOSBRASIL.COM.BR',
+                  contact_person: 'CARLOS SILVA',
+                  city: 'GUARULHOS',
+                  state: 'SP',
+                },
+              ]}
+              onImport={async (rows) => {
+                let imported = 0
+                let failed = 0
+                const errors: string[] = []
+                for (const r of rows) {
+                  try {
+                    await createSupplier({
+                      name: r.name.trim().toUpperCase(),
+                      trade_name: (r.trade_name || '').trim().toUpperCase(),
+                      cnpj: r.cnpj || '',
+                      classification: (r.classification || 'DISTRIBUIDOR')
+                        .trim()
+                        .toUpperCase() as any,
+                      material_types: (r.material_types || '').trim().toUpperCase(),
+                      phone: r.phone || '',
+                      whatsapp: r.whatsapp || '',
+                      email: (r.email || '').toLowerCase(),
+                      contact_person: (r.contact_person || '').trim().toUpperCase(),
+                      city: (r.city || '').trim().toUpperCase(),
+                      state: (r.state || '').trim().toUpperCase(),
+                      status: 'ATIVO',
+                    })
+                    imported++
+                  } catch (err: any) {
+                    failed++
+                    errors.push(`FORNECEDOR "${r.name}": ${err?.message || 'FALHA AO GRAVAR'}`)
+                  }
+                }
+                return { imported, failed, errors }
+              }}
+              onSuccess={loadData}
+              buttonTooltip="IMPORTAR FORNECEDORES (CSV / EXCEL)"
+            />
+          )}
+
+          {(canAdd || isAdmin) && (
+            <Button
+              type="button"
+              onClick={() => navigate('/fornecedores/novo')}
+              className="rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white font-bold uppercase text-xs h-10 px-4 shadow-sm flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span>+ NOVO FORNECEDOR</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros e Busca */}

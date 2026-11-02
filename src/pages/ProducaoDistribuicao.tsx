@@ -28,6 +28,9 @@ import {
 } from '@/components/ui/select'
 import { useAuth, type UserUnidade } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
+import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 import { useRealtime } from '@/hooks/use-realtime'
 import {
   getServiceOrders,
@@ -82,6 +85,7 @@ interface EditableAllocationItem {
 export default function ProducaoDistribuicao() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const { canExport, isAdmin } = useModulePermission('producao')
 
   // Unidade do usuário logado: MATRIZ ou FILIAL (default MATRIZ)
   const userUnidade: UserUnidade = user?.unidade === 'FILIAL' ? 'FILIAL' : 'MATRIZ'
@@ -1174,6 +1178,40 @@ export default function ProducaoDistribuicao() {
         </div>
 
         <div className="flex items-center gap-2">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="PRODUCAO_DISTRIBUICAO_MRT_BUSMAR"
+              columns={[
+                {
+                  header: 'Nº OS',
+                  formatter: (ord: ServiceOrderModel) =>
+                    formatOrderOfficialNumber(ord.number, ord.order_seq, ord.order_year),
+                },
+                {
+                  header: 'DATA',
+                  formatter: (ord: ServiceOrderModel) =>
+                    formatDate2Digits(ord.issue_date || (ord as any).created),
+                },
+                {
+                  header: 'STATUS DA PRODUÇÃO',
+                  formatter: (ord: ServiceOrderModel) => (ord.status || 'ABERTA').toUpperCase(),
+                },
+                {
+                  header: 'UNIDADE DE EXECUÇÃO',
+                  formatter: (ord: ServiceOrderModel) =>
+                    getOrderExecutionUnitDisplay(ord).toUpperCase(),
+                },
+                {
+                  header: 'CLIENTE',
+                  formatter: (ord: ServiceOrderModel) =>
+                    ord.client_name || ord.expand?.client?.name || '-',
+                },
+              ]}
+              data={filteredOrders}
+              tooltipText="EXPORTAR PRODUÇÃO (CSV / EXCEL)"
+            />
+          )}
+
           {/* Badge indicando a Unidade do Usuário Logado */}
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase shadow-2xs ${
@@ -1194,7 +1232,7 @@ export default function ProducaoDistribuicao() {
               className="h-8 px-3 rounded-lg border-[#A5CBE3] text-[#2070A0] hover:bg-[#EFF6FA] text-xs font-bold uppercase flex items-center gap-1.5 shadow-2xs"
             >
               <Factory className="h-3.5 w-3.5 text-[#2070A0]" />
-              UNIDADES OPERACIONAIS
+              <span>UNIDADES OPERACIONAIS</span>
             </Button>
           </Link>
         </div>

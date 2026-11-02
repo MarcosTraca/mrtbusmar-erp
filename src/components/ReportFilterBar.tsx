@@ -42,6 +42,7 @@ export interface ReportFilterBarProps {
   totalCount?: number
   totalAmountFormatted?: string | null
   canViewValues?: boolean
+  canExport?: boolean
   extraActions?: React.ReactNode
 }
 
@@ -69,6 +70,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
   totalCount,
   totalAmountFormatted,
   canViewValues = true,
+  canExport = true,
   extraActions,
 }) => {
   return (
@@ -87,36 +89,38 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 self-stretch md:self-auto justify-end">
           {extraActions}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="bg-white/10 hover:bg-white/20 text-white border-white/30 uppercase text-xs font-semibold gap-1.5 shadow-xs"
+          {canExport && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="bg-white/10 hover:bg-white/20 text-white border-white/30 uppercase text-xs font-semibold gap-1.5 shadow-xs"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>EXPORTAR</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-48 bg-white dark:bg-[#1A2634] border shadow-lg"
               >
-                <Download className="h-4 w-4" />
-                EXPORTAR
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-48 bg-white dark:bg-[#1A2634] border shadow-lg"
-            >
-              <DropdownMenuItem
-                onClick={onExportCSV}
-                className="cursor-pointer gap-2 text-xs font-medium uppercase text-[#1B2A38] dark:text-white"
-              >
-                <FileText className="h-4 w-4 text-[#2070A0]" />
-                EXPORTAR CSV (.CSV)
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={onExportXLSX}
-                className="cursor-pointer gap-2 text-xs font-medium uppercase text-[#1B2A38] dark:text-white"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                EXPORTAR EXCEL (.XLS)
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem
+                  onClick={onExportCSV}
+                  className="cursor-pointer gap-2 text-xs font-medium uppercase text-[#1B2A38] dark:text-white"
+                >
+                  <FileText className="h-4 w-4 text-[#2070A0]" />
+                  EXPORTAR CSV (.CSV)
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={onExportXLSX}
+                  className="cursor-pointer gap-2 text-xs font-medium uppercase text-[#1B2A38] dark:text-white"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  EXPORTAR EXCEL (.XLS)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 

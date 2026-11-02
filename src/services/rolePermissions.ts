@@ -13,6 +13,7 @@ export interface RolePermissionModel {
   can_edit?: boolean
   can_save?: boolean
   can_print?: boolean
+  can_export?: boolean
   can_view_totals?: boolean
   only_user?: boolean
   created?: string
@@ -26,6 +27,7 @@ export interface RoleModulePermissionRules {
   can_edit: boolean
   can_save: boolean
   can_print: boolean
+  can_export: boolean
   can_view_totals?: boolean
   only_user: boolean
 }
@@ -609,6 +611,7 @@ export async function getRoleDetailedPermissionsMap(
       can_edit: canViewDefault,
       can_save: canViewDefault,
       can_print: canViewDefault,
+      can_export: canViewDefault,
       can_view_totals: normRole !== 'PRODUÇÃO',
       only_user: false,
     }
@@ -629,6 +632,7 @@ export async function getRoleDetailedPermissionsMap(
           can_edit: rec.can_edit !== undefined ? Boolean(rec.can_edit) : canView,
           can_save: rec.can_save !== undefined ? Boolean(rec.can_save) : canView,
           can_print: rec.can_print !== undefined ? Boolean(rec.can_print) : canView,
+          can_export: rec.can_export !== undefined ? Boolean(rec.can_export) : canView,
           can_view_totals:
             rec.can_view_totals !== undefined
               ? Boolean(rec.can_view_totals)
@@ -667,6 +671,7 @@ export async function saveRolePermission(
   if (extraRules?.can_edit !== undefined) payload.can_edit = extraRules.can_edit
   if (extraRules?.can_save !== undefined) payload.can_save = extraRules.can_save
   if (extraRules?.can_print !== undefined) payload.can_print = extraRules.can_print
+  if (extraRules?.can_export !== undefined) payload.can_export = extraRules.can_export
   if (extraRules?.can_view_totals !== undefined)
     payload.can_view_totals = extraRules.can_view_totals
   if (extraRules?.only_user !== undefined) payload.only_user = extraRules.only_user

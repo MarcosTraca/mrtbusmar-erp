@@ -50,6 +50,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/hooks/use-auth'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 import { isUserAdmin } from '@/services/menuPermissions'
 import { formatCurrencyBRL } from '@/lib/formatters'
 import pb from '@/lib/pocketbase/client'
@@ -621,13 +623,48 @@ export default function Patrimonio() {
         </div>
 
         <div className="flex items-center gap-2">
+          {(isAdmin || perm.canExport) && (
+            <ExportDataButton
+              filename="PATRIMONIO_MRT_BUSMAR"
+              columns={[
+                { header: 'IDENTIFICAÇÃO / NOME', key: 'nome' },
+                { header: 'TIPO', key: 'tipo' },
+                { header: 'Nº SÉRIE', key: 'numero_serie' },
+                { header: 'LOCALIZAÇÃO', key: 'localizacao' },
+                { header: 'STATUS', key: 'status' },
+                { header: 'PLACA', key: 'placa' },
+                { header: 'CHASSI', key: 'chassi' },
+                { header: 'MODELO CARRO', key: 'carro_modelo' },
+                { header: 'ANO CARRO', key: 'carro_ano' },
+                { header: 'MÁQUINA MODELO', key: 'maquina_modelo' },
+                { header: 'MÁQUINA FABRICANTE', key: 'maquina_fabricante' },
+                { header: 'MÁQUINA ANO', key: 'maquina_ano_fabricacao' },
+                { header: 'PESO', key: 'maquina_peso' },
+                { header: 'NF COMPRA', key: 'numero_nf' },
+                ...(perm.canViewValues
+                  ? [
+                      {
+                        header: 'VALOR DE COMPRA (R$)',
+                        formatter: (a: PatrimonioAsset) =>
+                          a.valor_compra ? formatCurrencyBRL(a.valor_compra) : 'R$ 0,00',
+                      },
+                    ]
+                  : []),
+                { header: 'DATA AQUISIÇÃO', key: 'data_aquisicao' },
+                { header: 'DESCRIÇÃO', key: 'descricao' },
+              ]}
+              data={assets}
+              tooltipText="EXPORTAR PATRIMÔNIO (CSV / EXCEL)"
+            />
+          )}
+
           {(perm.canAdd || isAdmin) && (
             <Button
               onClick={handleOpenNew}
-              className="h-11 px-5 rounded-2xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-bold shadow-[0_4px_14px_rgba(32,112,160,0.25)] flex items-center gap-2 uppercase tracking-wide"
+              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-bold shadow-sm flex items-center gap-2 uppercase tracking-wide"
             >
               <Plus className="h-4 w-4" />
-              NOVO BEM / ATIVO
+              <span>NOVO BEM / ATIVO</span>
             </Button>
           )}
         </div>

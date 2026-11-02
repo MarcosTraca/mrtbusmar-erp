@@ -103,6 +103,8 @@ import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useModulePermission } from '@/hooks/use-module-permission'
+import { ExportDataButton } from '@/components/ExportDataButton'
+import type { ExportColumn } from '@/lib/exportUtils'
 
 export default function OrdensServico() {
   const { user } = useAuth()
@@ -121,6 +123,7 @@ export default function OrdensServico() {
     canViewTotals,
     isProductionRole,
     canonicalRole,
+    canExport,
     isAdmin,
   } = useModulePermission('ordens_servico')
 
@@ -864,15 +867,64 @@ export default function OrdensServico() {
           </p>
         </div>
 
-        {canAdd && (
-          <Button
-            onClick={() => navigate('/ordens-servico/novo')}
-            className="h-11 px-5 rounded-2xl bg-[#5B8C51] hover:bg-[#3F6B37] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(91,140,81,0.25)] flex items-center gap-2 shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Nova Ordem de Serviço
-          </Button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {(isAdmin || canExport) && (
+            <ExportDataButton
+              filename="ORDENS_DE_SERVICO_MRT_BUSMAR"
+              columns={[
+                {
+                  header: 'Nº OS',
+                  formatter: (o: ServiceOrderModel) =>
+                    formatOrderOfficialNumber(o.number, o.order_seq, o.order_year),
+                },
+                {
+                  header: 'Nº PROPOSTA ORIGEM',
+                  formatter: (o: ServiceOrderModel) => o.ref_proposal_number || '',
+                },
+                {
+                  header: 'CLIENTE',
+                  formatter: (o: ServiceOrderModel) =>
+                    o.client_name || o.expand?.client?.name || 'NÃO INFORMADO',
+                },
+                {
+                  header: 'DATA EMISSÃO',
+                  formatter: (o: ServiceOrderModel) =>
+                    formatDate(o.issue_date || (o as any).created),
+                },
+                {
+                  header: 'STATUS OS',
+                  formatter: (o: ServiceOrderModel) => (o.status || 'EM PRODUÇÃO').toUpperCase(),
+                },
+                {
+                  header: 'RESPONSÁVEL COMERCIAL',
+                  formatter: (o: ServiceOrderModel) =>
+                    o.order_responsible || o.responsible || 'NÃO ATRIBUÍDO',
+                },
+                ...(!isProductionRole && canonicalRole !== 'PRODUÇÃO' && canViewValues
+                  ? [
+                      {
+                        header: 'VALOR TOTAL (R$)',
+                        formatter: (o: ServiceOrderModel) =>
+                          o.total ? formatBRL(o.total) : 'R$ 0,00',
+                      },
+                    ]
+                  : []),
+              ]}
+              data={orders}
+              tooltipText="EXPORTAR ORDENS DE SERVIÇO (CSV / EXCEL)"
+            />
+          )}
+
+          {canAdd && (
+            <Button
+              onClick={() => navigate('/ordens-servico/novo')}
+              className="h-10 px-4 rounded-xl bg-[#2070A0] hover:bg-[#185b84] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span>NOVA ORDEM DE SERVIÇO</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Barra de Filtros: STATUS DA OS, VENDEDOR/RESPONSÁVEL, PERÍODO (DATA INICIAL E FINAL) E BUSCA */}
