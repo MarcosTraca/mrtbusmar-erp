@@ -117,6 +117,7 @@ import { QuickClientModal } from '@/components/QuickClientModal'
 import { QuickTransportadoraModal } from '@/components/QuickTransportadoraModal'
 import { NewClientChoiceDialog } from '@/components/NewClientChoiceDialog'
 import { QuickLabelPrintModal } from '@/components/QuickLabelPrintModal'
+import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import { TransporteVolumeSection, VolumeItemRow } from '@/components/TransporteVolumeSection'
 import { getTransportadoras, TransportadoraModel } from '@/services/transportadoras'
 import {
@@ -266,6 +267,8 @@ export function OrdemServicoForm() {
   const [quickTransportadoraModalOpen, setQuickTransportadoraModalOpen] = useState(false)
   const [postPrintDialogOpen, setPostPrintDialogOpen] = useState(false)
   const [printHidePrices, setPrintHidePrices] = useState(false)
+  const [whatsAppRecipientModalOpen, setWhatsAppRecipientModalOpen] = useState(false)
+  const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<(() => void) | null>(null)
 
   // Controle de Abas: DADOS e HISTÓRICO
   const [activeFormTab, setActiveFormTab] = useState<'dados' | 'historico'>('dados')
@@ -3009,11 +3012,36 @@ export function OrdemServicoForm() {
                           description: 'Abrindo conversa para reenvio da OS...',
                         })
                       } else {
-                        toast({
-                          title: 'Telefone não encontrado',
-                          description: 'Cliente sem WhatsApp/telefone cadastrado na ficha.',
-                          variant: 'destructive',
-                        })
+                        // Abre modal de seleção de destinatário
+                        setPendingWhatsAppOverride(
+                          () => (chosenPhone: string, chosenName: string) => {
+                            const digits = chosenPhone.replace(/\D/g, '')
+                            const finalPhone = digits.startsWith('55') ? digits : `55${digits}`
+                            const orderNum = formatOrderOfficialNumber(
+                              currentOrder.number,
+                              currentOrder.order_seq,
+                              currentOrder.order_year,
+                            )
+                            const clientName =
+                              chosenName ||
+                              client?.trade_name ||
+                              client?.name ||
+                              'Prezado(a) Cliente'
+                            const totalFormatted = formatCurrencyBRL(
+                              Number(currentOrder.total) || 0,
+                            )
+                            const msg = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${user?.name || 'Equipe MRT Busmar'}* · MRT Busmar Corte e Dobra`
+                            window.open(
+                              `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`,
+                              '_blank',
+                            )
+                            toast({
+                              title: 'WHATSAPP ABERTO',
+                              description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+                            })
+                          },
+                        )
+                        setWhatsAppRecipientModalOpen(true)
                       }
                     }}
                     className="text-xs flex items-center gap-2 cursor-pointer font-medium py-2"
@@ -6736,11 +6764,36 @@ export function OrdemServicoForm() {
                           description: 'Mensagem pronta para envio com dados da OS.',
                         })
                       } else {
-                        toast({
-                          title: 'WhatsApp não cadastrado',
-                          description: 'Cliente sem WhatsApp/telefone na ficha.',
-                          variant: 'destructive',
-                        })
+                        setPendingWhatsAppOverride(
+                          () => (chosenPhone: string, chosenName: string) => {
+                            const digits = chosenPhone.replace(/\D/g, '')
+                            const finalPhone = digits.startsWith('55') ? digits : `55${digits}`
+                            const orderNum = formatOrderOfficialNumber(
+                              currentOrder.number,
+                              currentOrder.order_seq,
+                              currentOrder.order_year,
+                            )
+                            const clientName =
+                              chosenName ||
+                              client?.trade_name ||
+                              client?.name ||
+                              'Prezado(a) Cliente'
+                            const totalFormatted = formatCurrencyBRL(
+                              Number(currentOrder.total) || 0,
+                            )
+                            const msg = `Olá, *${clientName}*! 👋\n\nSua *Ordem de Serviço ${orderNum}* na *MRT Busmar Corte e Dobra RJ* foi concluída com sucesso! ⚙️🏭\n\n📋 *Resumo da OS:*\n• Número: *${orderNum}*\n• Valor Total: *${totalFormatted}*\n• Status: *Pronta / Finalizada*\n\nSeus materiais já estão liberados para faturamento e expedição.\n\nQualquer dúvida, estamos à disposição!\n*${user?.name || 'Equipe MRT Busmar'}* · MRT Busmar Corte e Dobra`
+                            window.open(
+                              `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`,
+                              '_blank',
+                            )
+                            setPostSaveSendModalOpen(false)
+                            toast({
+                              title: 'WHATSAPP ABERTO',
+                              description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+                            })
+                          },
+                        )
+                        setWhatsAppRecipientModalOpen(true)
                       }
                     }}
                     className="h-10 rounded-xl bg-[#25D366] hover:bg-[#20BA5A] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm"
@@ -6884,6 +6937,18 @@ export function OrdemServicoForm() {
           />
         )
       })()}
+
+      {/* MODAL ESCOLHER DESTINATÁRIO WHATSAPP */}
+      <WhatsAppRecipientModal
+        open={whatsAppRecipientModalOpen}
+        onOpenChange={setWhatsAppRecipientModalOpen}
+        onSelectRecipient={(chosenPhone, chosenName) => {
+          if (pendingWhatsAppOverride) {
+            ;(pendingWhatsAppOverride as any)(chosenPhone, chosenName)
+            setPendingWhatsAppOverride(null)
+          }
+        }}
+      />
 
       {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO */}
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>

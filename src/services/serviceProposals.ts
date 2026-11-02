@@ -2528,14 +2528,34 @@ export async function getPublicServiceProposalByToken(
  * Constrói texto unificado e estruturado da Proposta de Serviço para envio
  * com itens, valores, observações, link de avaliação e botões/opções Aprovado / Não Aprovado
  */
+export interface BuildProposalMessageOptions {
+  customCollaborator?: string
+  customTemplate?: string
+  channel?: 'whatsapp' | 'email'
+  attachedFiles?: ProposalAttachmentItem[]
+  hidePrices?: boolean
+}
+
 export function buildProposalMessageBody(
   proposal: ServiceProposalModel,
   client?: ClientModel,
-  customCollaborator?: string,
+  customCollaboratorOrOptions?: string | BuildProposalMessageOptions,
   customTemplate?: string,
   channel: 'whatsapp' | 'email' = 'whatsapp',
   attachedFiles?: ProposalAttachmentItem[],
 ): { subject: string; body: string } {
+  // Trata compatibilidade de assinatura se options for passado no 3º argumento
+  let customCollaborator: string | undefined
+  let hidePrices = false
+  if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
+    customCollaborator = customCollaboratorOrOptions.customCollaborator
+    customTemplate = customCollaboratorOrOptions.customTemplate ?? customTemplate
+    channel = customCollaboratorOrOptions.channel ?? channel
+    attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
+    hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+  } else {
+    customCollaborator = customCollaboratorOrOptions as string | undefined
+  }
   const c = client || proposal.expand?.client
   const clientName = c?.name || 'Cliente'
   const officialNum = formatProposalOfficialNumber(
@@ -2550,6 +2570,9 @@ export function buildProposalMessageBody(
       ? items
           .map((it, idx) => {
             const itemNum = formatZeroPad(idx + 1, 2)
+            if (hidePrices) {
+              return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'}`
+            }
             const unitPrice = formatCurrencyBRL(it.unitPrice)
             const subtotal = formatCurrencyBRL(it.subtotal)
             return `  ${itemNum}. *${it.name}* - ${it.quantity} ${it.unit || 'un'} × ${unitPrice} = ${subtotal}`
@@ -2557,7 +2580,7 @@ export function buildProposalMessageBody(
           .join('\n')
       : '  • Serviços sob medida.'
 
-  const formattedTotal = formatCurrencyBRL(proposal.total)
+  const formattedTotal = hidePrices ? '' : formatCurrencyBRL(proposal.total)
 
   const validUntilStr = proposal.valid_until
     ? formatDate2Digits(proposal.valid_until)
@@ -2581,15 +2604,17 @@ export function buildProposalMessageBody(
                 ? formatInstallmentLabel(i, installmentsList.length)
                 : inst.label || `Parcela ${formatZeroPad(i + 1, 2)}`
             const dueStr = inst.dueDate ? formatDate2Digits(inst.dueDate) : 'À vista'
-            const valStr = formatCurrencyBRL(inst.amount)
-            return `  • ${instLabel}: ${valStr} (Venc.: ${dueStr})`
+            const valStr = hidePrices ? '' : ` — ${formatCurrencyBRL(inst.amount)}`
+            return `  • ${instLabel} (Venc.: ${dueStr})${valStr}`
           })
           .join('\n')
       : ''
 
   const collaboratorName = customCollaborator || proposal.order_responsible || 'MRT Busmar'
 
-  const subject = `Proposta de Serviço ${officialNum} - MRT Busmar`
+  const subject = hidePrices
+    ? `Proposta de Serviço ${officialNum} (Sem Valores) - MRT Busmar`
+    : `Proposta de Serviço ${officialNum} - MRT Busmar`
 
   let body = ''
   if (customTemplate) {
@@ -2680,7 +2705,7 @@ export function buildProposalMessageBody(
       }\n` +
       `\n*Itens e Serviços:*\n${itemsText}\n` +
       (installmentsFormattedText ? `${installmentsFormattedText}\n` : '') +
-      `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
+      (!hidePrices ? `\n💰 *Valor Total:* *${formattedTotal}*\n\n` : '\n') +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
@@ -2726,30 +2751,56 @@ export function buildProposalMessageBody(
  * Monta o link do WhatsApp (wa.me) formatado apontando para o número do cliente
  * e associado ao contexto da Linha Comercial / Vendas
  */
+export interface BuildProposalWhatsAppOptions {
+  customCollaborator?: string
+  customTemplate?: string
+  attachedFiles?: ProposalAttachmentItem[]
+  overridePhone?: string
+  hidePrices?: boolean
+}
+
 export function buildProposalWhatsAppUrl(
   proposal: ServiceProposalModel,
   client?: ClientModel,
-  customCollaborator?: string,
+  customCollaboratorOrOptions?: string | BuildProposalWhatsAppOptions,
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || proposal.expand?.client
-  if (!c) return null
+
+  let customCollaborator: string | undefined
+  let overridePhone: string | undefined
+  let hidePrices = false
+
+  if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
+    customCollaborator = customCollaboratorOrOptions.customCollaborator
+    customTemplate = customCollaboratorOrOptions.customTemplate ?? customTemplate
+    attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
+    overridePhone = customCollaboratorOrOptions.overridePhone
+    hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+  } else {
+    customCollaborator = customCollaboratorOrOptions as string | undefined
+  }
 
   const rawPhone =
-    c.purchase_whatsapp || c.finance_whatsapp || c.whatsapp || c.purchase_phone || c.phone || ''
+    overridePhone ||
+    c?.purchase_whatsapp ||
+    c?.finance_whatsapp ||
+    c?.whatsapp ||
+    c?.purchase_phone ||
+    c?.phone ||
+    ''
   const cleanNumber = rawPhone.replace(/\D/g, '')
   if (!cleanNumber) return null
 
   const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
-  const { body } = buildProposalMessageBody(
-    proposal,
-    c,
+  const { body } = buildProposalMessageBody(proposal, c, {
     customCollaborator,
     customTemplate,
-    'whatsapp',
+    channel: 'whatsapp',
     attachedFiles,
-  )
+    hidePrices,
+  })
 
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
 }
@@ -2757,24 +2808,47 @@ export function buildProposalWhatsAppUrl(
 /**
  * Monta o link mailto: formatado no corpo com a proposta
  */
+export interface BuildProposalMailtoOptions {
+  customCollaborator?: string
+  customTemplate?: string
+  attachedFiles?: ProposalAttachmentItem[]
+  overrideEmail?: string
+  hidePrices?: boolean
+}
+
 export function buildProposalMailtoUrl(
   proposal: ServiceProposalModel,
   client?: ClientModel,
-  customCollaborator?: string,
+  customCollaboratorOrOptions?: string | BuildProposalMailtoOptions,
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || proposal.expand?.client
-  const targetEmail = c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
 
-  const { subject, body } = buildProposalMessageBody(
-    proposal,
-    c,
+  let customCollaborator: string | undefined
+  let overrideEmail: string | undefined
+  let hidePrices = false
+
+  if (customCollaboratorOrOptions && typeof customCollaboratorOrOptions === 'object') {
+    customCollaborator = customCollaboratorOrOptions.customCollaborator
+    customTemplate = customCollaboratorOrOptions.customTemplate ?? customTemplate
+    attachedFiles = customCollaboratorOrOptions.attachedFiles ?? attachedFiles
+    overrideEmail = customCollaboratorOrOptions.overrideEmail
+    hidePrices = Boolean(customCollaboratorOrOptions.hidePrices)
+  } else {
+    customCollaborator = customCollaboratorOrOptions as string | undefined
+  }
+
+  const targetEmail =
+    overrideEmail || c?.purchase_email || c?.finance_email || c?.invoice_email || c?.email || ''
+
+  const { subject, body } = buildProposalMessageBody(proposal, c, {
     customCollaborator,
     customTemplate,
-    'email',
+    channel: 'email',
     attachedFiles,
-  )
+    hidePrices,
+  })
 
   // Para email, limpa asteriscos do WhatsApp se desejar ou mantém legível
   const emailBody = body.replace(/\*/g, '')

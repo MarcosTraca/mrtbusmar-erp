@@ -101,6 +101,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
     const renderItemDescription = (it: any, idx: number) => {
       if (!it.description || !it.description.trim()) return null
 
+      // Se hidePrices estiver ativo, nunca imprime valores de serviços ou menções a R$
+      if (hidePrices) {
+        const cleanDesc = it.description
+          .replace(/R\$\s*[\d.,]+/gi, '')
+          .replace(/\s*-\s*;/g, ';')
+          .trim()
+        if (!cleanDesc) return null
+        return (
+          <div className="text-[9.5px] text-gray-600 mt-1 whitespace-pre-line bg-gray-50/70 p-1.5 rounded border border-gray-200">
+            {cleanDesc}
+          </div>
+        )
+      }
+
       // Se printServiceValues estiver ativo, busca os valores dos serviços daquele item
       if (shouldPrintServiceValues) {
         const itemComp =

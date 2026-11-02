@@ -66,7 +66,15 @@ function triggerDownload(pdfBytes: Uint8Array, filename: string): void {
  * EXPORTAR PROPOSTA PARA PDF
  * Nome do arquivo: PROPOSTA-<numero>.pdf
  */
-export async function exportProposalToPdf(proposal: ServiceProposalModel): Promise<void> {
+export interface ExportProposalPdfOptions {
+  hidePrices?: boolean
+}
+
+export async function exportProposalToPdf(
+  proposal: ServiceProposalModel,
+  options?: ExportProposalPdfOptions,
+): Promise<void> {
+  const hidePrices = Boolean(options?.hidePrices)
   const doc = new SimplePdfDocument()
   const marginX = 36 // ~12.7 mm
   const contentWidth = doc.pageWidth - marginX * 2
@@ -98,7 +106,8 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
   ).toUpperCase()
 
   const safeNumber = (officialNum.replace(/[^a-zA-Z0-9_-]/g, '_') || 'PROPOSTA').toUpperCase()
-  const filename = `PROPOSTA-${safeNumber}.pdf`
+  const suffix = hidePrices ? '-SEM_VALORES' : ''
+  const filename = `PROPOSTA-${safeNumber}${suffix}.pdf`
 
   // 1. CABEÇALHO COM LOGO, DADOS DA EMPRESA E NÚMERO
   const headerHeight = 65
@@ -411,15 +420,24 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
     lineWidth: 0.5,
   })
 
-  // Colunas: Item(30), Código(50), Descrição(240), Qtd(55), Unitário(70), Total(70)
-  const colX = {
-    item: marginX + 4,
-    codigo: marginX + 32,
-    desc: marginX + 85,
-    qtd: marginX + 315,
-    unit: marginX + 375,
-    total: marginX + 445,
-  }
+  // Se hidePrices for verdadeiro, expande a coluna de descrição e oculta colunas de valores
+  const colX = hidePrices
+    ? {
+        item: marginX + 4,
+        codigo: marginX + 36,
+        desc: marginX + 110,
+        qtd: marginX + contentWidth - 85,
+        unit: 0,
+        total: 0,
+      }
+    : {
+        item: marginX + 4,
+        codigo: marginX + 32,
+        desc: marginX + 85,
+        qtd: marginX + 315,
+        unit: marginX + 375,
+        total: marginX + 445,
+      }
 
   doc.drawText({
     text: 'ITEM',
@@ -453,22 +471,24 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
     font: 'F2',
     color: COLOR_DARK,
   })
-  doc.drawText({
-    text: 'VALOR UNIT.',
-    x: colX.unit,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
-  doc.drawText({
-    text: 'SUBTOTAL',
-    x: colX.total,
-    y: tableY + 11,
-    fontSize: 7.5,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+  if (!hidePrices) {
+    doc.drawText({
+      text: 'VALOR UNIT.',
+      x: colX.unit,
+      y: tableY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+    doc.drawText({
+      text: 'SUBTOTAL',
+      x: colX.total,
+      y: tableY + 11,
+      fontSize: 7.5,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
+  }
 
   currentY += rowHeight
 
@@ -533,8 +553,10 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
         color: COLOR_MUTED,
       })
       // Descrição
+      const maxDescChars = hidePrices ? 70 : 45
+      const maxSubDescChars = hidePrices ? 85 : 52
       doc.drawText({
-        text: (it.name || 'ITEM').toUpperCase().slice(0, 45),
+        text: (it.name || 'ITEM').toUpperCase().slice(0, maxDescChars),
         x: colX.desc,
         y: currentY + 11,
         fontSize: 7.5,
@@ -542,8 +564,15 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
         color: COLOR_DARK,
       })
       if (it.description && itH > 18) {
+        // Se sem valores, remove trechos com R$ ou valores de serviço da descrição se houver
+        const cleanDesc = hidePrices
+          ? it.description
+              .replace(/R\$\s*[\d.,]+/gi, '')
+              .replace(/\s*-\s*;/g, ';')
+              .trim()
+          : it.description
         doc.drawText({
-          text: it.description.toUpperCase().slice(0, 52),
+          text: cleanDesc.toUpperCase().slice(0, maxSubDescChars),
           x: colX.desc,
           y: currentY + 20,
           fontSize: 6.5,
@@ -561,60 +590,66 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
         font: 'F1',
         color: COLOR_DARK,
       })
-      // Unitário
-      doc.drawText({
-        text: formatCurrencyBRL(it.unitPrice),
-        x: colX.unit,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F1',
-        color: COLOR_DARK,
-      })
-      // Subtotal
-      doc.drawText({
-        text: formatCurrencyBRL(it.subtotal),
-        x: colX.total,
-        y: currentY + 11,
-        fontSize: 7.5,
-        font: 'F2',
-        color: COLOR_DARK,
-      })
+      if (!hidePrices) {
+        // Unitário
+        doc.drawText({
+          text: formatCurrencyBRL(it.unitPrice),
+          x: colX.unit,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F1',
+          color: COLOR_DARK,
+        })
+        // Subtotal
+        doc.drawText({
+          text: formatCurrencyBRL(it.subtotal),
+          x: colX.total,
+          y: currentY + 11,
+          fontSize: 7.5,
+          font: 'F2',
+          color: COLOR_DARK,
+        })
+      }
 
       currentY += itH
     }
   }
 
-  // TOTAL DA PROPOSTA
-  const totalBarH = 22
-  doc.drawRect({
-    x: marginX,
-    y: currentY,
-    width: contentWidth,
-    height: totalBarH,
-    fillColor: COLOR_BG_LIGHT,
-    strokeColor: COLOR_BLUE,
-    lineWidth: 1,
-  })
+  // TOTAL DA PROPOSTA (oculto se hidePrices for true)
+  if (!hidePrices) {
+    const totalBarH = 22
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: totalBarH,
+      fillColor: COLOR_BG_LIGHT,
+      strokeColor: COLOR_BLUE,
+      lineWidth: 1,
+    })
 
-  doc.drawText({
-    text: 'VALOR TOTAL DA PROPOSTA:',
-    x: marginX + contentWidth - 240,
-    y: currentY + 14,
-    fontSize: 9,
-    font: 'F2',
-    color: COLOR_DARK,
-  })
+    doc.drawText({
+      text: 'VALOR TOTAL DA PROPOSTA:',
+      x: marginX + contentWidth - 240,
+      y: currentY + 14,
+      fontSize: 9,
+      font: 'F2',
+      color: COLOR_DARK,
+    })
 
-  doc.drawText({
-    text: formatCurrencyBRL(proposal.total || 0),
-    x: marginX + contentWidth - 85,
-    y: currentY + 15,
-    fontSize: 11,
-    font: 'F2',
-    color: COLOR_GREEN,
-  })
+    doc.drawText({
+      text: formatCurrencyBRL(proposal.total || 0),
+      x: marginX + contentWidth - 85,
+      y: currentY + 15,
+      fontSize: 11,
+      font: 'F2',
+      color: COLOR_GREEN,
+    })
 
-  currentY += totalBarH + 10
+    currentY += totalBarH + 10
+  } else {
+    currentY += 8
+  }
 
   // 4. CONDIÇÕES COMERCIAIS E PAGAMENTO & PARCELAS
   if (currentY + 90 > doc.pageHeight - 60) {
@@ -669,10 +704,12 @@ export async function exportProposalToPdf(proposal: ServiceProposalModel): Promi
       ).toUpperCase()
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valStr = formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)
+      const valPart = hidePrices
+        ? ''
+        : ` — VALOR: ${formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)}`
 
       doc.drawText({
-        text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,
+        text: `• ${lbl} — VENCIMENTO: ${dueStr}${valPart}`,
         x: marginX + 16,
         y: instY,
         fontSize: 7,

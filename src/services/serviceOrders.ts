@@ -969,19 +969,43 @@ export function buildOrderFinishedMessageBody(
  * Monta link do WhatsApp (wa.me) para notificar cliente da OS finalizada
  * utilizando o contexto da Linha de Vendas & Comercial
  */
+export interface BuildOrderFinishedWhatsAppOptions {
+  collaboratorName?: string
+  customTemplate?: string
+  attachedFiles?: ProposalAttachmentItem[]
+  overridePhone?: string
+}
+
 export function buildOrderFinishedWhatsAppUrl(
   order: ServiceOrderModel,
   client?: ClientModel,
-  collaboratorName?: string,
+  collaboratorNameOrOptions?: string | BuildOrderFinishedWhatsAppOptions,
   customTemplate?: string,
   attachedFiles?: ProposalAttachmentItem[],
 ): string | null {
   const c = client || order.expand?.client
-  if (!c) return null
 
-  // Preferência: WhatsApp de compras -> WhatsApp financeiro -> WhatsApp geral -> telefone
+  let collaboratorName: string | undefined
+  let overridePhone: string | undefined
+
+  if (collaboratorNameOrOptions && typeof collaboratorNameOrOptions === 'object') {
+    collaboratorName = collaboratorNameOrOptions.collaboratorName
+    customTemplate = collaboratorNameOrOptions.customTemplate ?? customTemplate
+    attachedFiles = collaboratorNameOrOptions.attachedFiles ?? attachedFiles
+    overridePhone = collaboratorNameOrOptions.overridePhone
+  } else {
+    collaboratorName = collaboratorNameOrOptions as string | undefined
+  }
+
+  // Preferência: overridePhone -> WhatsApp de compras -> WhatsApp financeiro -> WhatsApp geral -> telefone
   const rawPhone =
-    c.purchase_whatsapp || c.finance_whatsapp || c.whatsapp || c.purchase_phone || c.phone || ''
+    overridePhone ||
+    c?.purchase_whatsapp ||
+    c?.finance_whatsapp ||
+    c?.whatsapp ||
+    c?.purchase_phone ||
+    c?.phone ||
+    ''
   const cleanNumber = rawPhone.replace(/\D/g, '')
   if (!cleanNumber) return null
 
