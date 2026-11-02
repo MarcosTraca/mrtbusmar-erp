@@ -237,9 +237,7 @@ export interface ServiceProposalFilterOptions {
 export async function getCanonicalProductionTypeNames(): Promise<string[]> {
   try {
     const list = await getProductionTypes()
-    const custom = list
-      .map((pt) => (pt.name || '').trim().toUpperCase())
-      .filter(Boolean)
+    const custom = list.map((pt) => (pt.name || '').trim().toUpperCase()).filter(Boolean)
     if (custom.length > 0) {
       const set = new Set<string>()
       for (const name of custom) set.add(name)
