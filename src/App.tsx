@@ -73,6 +73,12 @@ import VisualizacaoPropostaPublica from '@/pages/VisualizacaoPropostaPublica'
 import Busca from '@/pages/Busca'
 import PontoKiosk from '@/pages/PontoKiosk'
 import NotFound from '@/pages/NotFound'
+import RelatorioPropostas from '@/pages/relatorios/RelatorioPropostas'
+import RelatorioOrdensServico from '@/pages/relatorios/RelatorioOrdensServico'
+import RelatorioFinanceiro from '@/pages/relatorios/RelatorioFinanceiro'
+import RelatorioCompras from '@/pages/relatorios/RelatorioCompras'
+import RelatorioManutencao from '@/pages/relatorios/RelatorioManutencao'
+import RelatorioPatrimonio from '@/pages/relatorios/RelatorioPatrimonio'
 import { useLocation } from 'react-router-dom'
 import { RoleRouteGuard } from '@/components/RoleRouteGuard'
 import { SmartModuleRedirect } from '@/components/SmartModuleRedirect'
@@ -597,6 +603,62 @@ function AppRoutes() {
               element={
                 <RoleRouteGuard moduleKey="busca" moduleName="BUSCA GLOBAL">
                   <Busca />
+                </RoleRouteGuard>
+              }
+            />
+            {/* Relatórios do Sistema */}
+            <Route path="/relatorios" element={<SmartModuleRedirect module="relatorios" />} />
+            <Route
+              path="/relatorios/propostas"
+              element={
+                <RoleRouteGuard moduleKey="propostas" moduleName="RELATÓRIO DE PROPOSTAS">
+                  <RelatorioPropostas />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/ordens-servico"
+              element={
+                <RoleRouteGuard
+                  moduleKey="ordens_servico"
+                  moduleName="RELATÓRIO DE ORDENS DE SERVIÇO"
+                >
+                  <RelatorioOrdensServico />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/financeiro"
+              element={
+                <RoleRouteGuard moduleKey="financeiro" moduleName="RELATÓRIO FINANCEIRO">
+                  <RelatorioFinanceiro />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/compras"
+              element={
+                <RoleRouteGuard moduleKey="compras" moduleName="RELATÓRIO DE COMPRAS">
+                  <RelatorioCompras />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/manutencao"
+              element={
+                <RoleRouteGuard
+                  moduleKey="manutencao"
+                  moduleName="RELATÓRIO DE CONTROLE DE MANUTENÇÃO"
+                >
+                  <RelatorioManutencao />
+                </RoleRouteGuard>
+              }
+            />
+            <Route
+              path="/relatorios/patrimonio"
+              element={
+                <RoleRouteGuard moduleKey="patrimonio" moduleName="RELATÓRIO DE PATRIMÔNIO">
+                  <RelatorioPatrimonio />
                 </RoleRouteGuard>
               }
             />

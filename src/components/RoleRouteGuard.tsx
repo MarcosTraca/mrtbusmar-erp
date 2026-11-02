@@ -68,9 +68,13 @@ export function RoleRouteGuard({ moduleKey, moduleName, children }: RouteGuardPr
           return
         }
 
-        // Regra mandatória: PRODUÇÃO não acessa UNIDADES (/producao/unidades)
+        // Regra mandatória: PRODUÇÃO não acessa UNIDADES (/producao/unidades) nem FINANCEIRO (/financeiro e /relatorios/financeiro)
         if (canonicalRole === 'PRODUÇÃO') {
-          if (moduleKey === 'producao_unidades') {
+          if (
+            moduleKey === 'producao_unidades' ||
+            moduleKey === 'financeiro' ||
+            moduleKey === 'analise_credito'
+          ) {
             setIsAllowed(false)
             setChecking(false)
             return

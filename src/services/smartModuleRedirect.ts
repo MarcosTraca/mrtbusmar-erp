@@ -6,7 +6,7 @@ import {
 } from '@/services/rolePermissions'
 import type { User } from '@/hooks/use-auth'
 
-export type ModuleWithSubroutes = 'producao' | 'crm' | 'financeiro'
+export type ModuleWithSubroutes = 'producao' | 'crm' | 'financeiro' | 'relatorios'
 
 interface SubRouteDef {
   key: string
@@ -29,6 +29,14 @@ export const MODULE_SUBROUTES: Record<ModuleWithSubroutes, SubRouteDef[]> = {
     { key: 'analise_credito', path: '/financeiro/analise-credito' },
     { key: 'colaboradores', path: '/colaboradores' },
   ],
+  relatorios: [
+    { key: 'propostas', path: '/relatorios/propostas' },
+    { key: 'ordens_servico', path: '/relatorios/ordens-servico' },
+    { key: 'financeiro', path: '/relatorios/financeiro' },
+    { key: 'compras', path: '/relatorios/compras' },
+    { key: 'manutencao', path: '/relatorios/manutencao' },
+    { key: 'patrimonio', path: '/relatorios/patrimonio' },
+  ],
 }
 
 /**
@@ -38,6 +46,7 @@ export const DEFAULT_ADMIN_SUBROUTE: Record<ModuleWithSubroutes, string> = {
   producao: '/producao/distribuicao',
   crm: '/crm/leads',
   financeiro: '/financeiro',
+  relatorios: '/relatorios/propostas',
 }
 
 /**
@@ -65,8 +74,11 @@ export async function resolveFirstAllowedSubroute(
     const subroutes = MODULE_SUBROUTES[module]
 
     for (const sub of subroutes) {
-      // Regra específica: PRODUÇÃO nunca acessa producao_unidades
-      if (canonicalRole === 'PRODUÇÃO' && sub.key === 'producao_unidades') {
+      // Regra específica: PRODUÇÃO nunca acessa producao_unidades nem financeiro
+      if (
+        canonicalRole === 'PRODUÇÃO' &&
+        (sub.key === 'producao_unidades' || sub.key === 'financeiro')
+      ) {
         continue
       }
 
