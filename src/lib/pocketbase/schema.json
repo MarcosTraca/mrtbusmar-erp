@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-02T13:20:02.756Z",
+  "generatedAt": "2026-11-02T13:52:52.278Z",
   "collections": [
     {
       "name": "users",
@@ -6545,6 +6545,12 @@
         },
         {
           "name": "can_print",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "can_view_totals",
           "type": "bool",
           "required": false,
           "system": false

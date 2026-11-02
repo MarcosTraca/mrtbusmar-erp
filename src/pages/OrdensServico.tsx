@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   FileCheck2,
@@ -24,6 +24,12 @@ import {
   Paperclip,
   Upload,
   RotateCcw,
+  TrendingUp,
+  DollarSign,
+  ChevronLeft,
+  ChevronRight,
+  UserCheck,
+  Users,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -109,6 +115,9 @@ export default function OrdensServico() {
     canPrintWithValue,
     canPrintWithoutValue,
     canViewPaymentTerms,
+    canViewTotals,
+    isProductionRole,
+    canonicalRole,
     isAdmin,
   } = useModulePermission('ordens_servico')
 
@@ -125,6 +134,200 @@ export default function OrdensServico() {
   const [startDateFilter, setStartDateFilter] = useState<string>('')
   const [endDateFilter, setEndDateFilter] = useState<string>('')
   const [search, setSearch] = useState('')
+
+  // Estado do Bloco TOTAL DE VENDAS
+  type SalesPeriodMode = 'dia' | 'semana' | 'quinzena' | 'mes'
+  const [salesPeriodMode, setSalesPeriodMode] = useState<SalesPeriodMode>('mes')
+  const [salesPeriodOffset, setSalesPeriodOffset] = useState<number>(0)
+
+  // Cálculos do Bloco TOTAL DE VENDAS
+  const { periodLabel, periodRangeOrders, salesTotalsBySeller, salesGrandTotal } = useMemo(() => {
+    // Calcula a janela de datas (startStr e endStr no formato YYYY-MM-DD)
+    const now = new Date()
+    let startDate: Date
+    let endDate: Date
+    let label = ''
+
+    if (salesPeriodMode === 'dia') {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + salesPeriodOffset)
+      startDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0)
+      endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
+      const dayStr = String(d.getDate()).padStart(2, '0')
+      const monthStr = String(d.getMonth() + 1).padStart(2, '0')
+      const yearStr = d.getFullYear()
+      const isToday = salesPeriodOffset === 0
+      label = isToday
+        ? `HOJE (${dayStr}/${monthStr}/${yearStr})`
+        : `${dayStr}/${monthStr}/${yearStr}`
+    } else if (salesPeriodMode === 'semana') {
+      // Semana começa na segunda-feira (ou domingo). Padrão brasileiro comercial: Segunda a Domingo
+      const curr = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + salesPeriodOffset * 7,
+      )
+      const dayOfWeek = curr.getDay() // 0 = Domingo, 1 = Segunda, ..., 6 = Sábado
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+      const monday = new Date(
+        curr.getFullYear(),
+        curr.getMonth(),
+        curr.getDate() + diffToMonday,
+        0,
+        0,
+        0,
+        0,
+      )
+      const sunday = new Date(
+        monday.getFullYear(),
+        monday.getMonth(),
+        monday.getDate() + 6,
+        23,
+        59,
+        59,
+        999,
+      )
+      startDate = monday
+      endDate = sunday
+      const mDay = String(monday.getDate()).padStart(2, '0')
+      const mMonth = String(monday.getMonth() + 1).padStart(2, '0')
+      const sDay = String(sunday.getDate()).padStart(2, '0')
+      const sMonth = String(sunday.getMonth() + 1).padStart(2, '0')
+      const sYear = sunday.getFullYear()
+      label =
+        salesPeriodOffset === 0
+          ? `ESTA SEMANA (${mDay}/${mMonth} A ${sDay}/${sMonth}/${sYear})`
+          : `SEMANA (${mDay}/${mMonth} A ${sDay}/${sMonth}/${sYear})`
+    } else if (salesPeriodMode === 'quinzena') {
+      // 1ª Quinzena: dias 1 a 15 | 2ª Quinzena: dia 16 até o último dia do mês
+      // Desloca por quinzenas (2 por mês)
+      const currentMonth = now.getMonth()
+      const currentYear = now.getFullYear()
+      const currentHalf = now.getDate() <= 15 ? 0 : 1
+      const totalHalves = currentYear * 24 + currentMonth * 2 + currentHalf + salesPeriodOffset
+      const targetYear = Math.floor(totalHalves / 24)
+      const remainderMonth = totalHalves % 24
+      const targetMonth = Math.floor(remainderMonth / 2)
+      const targetHalf = remainderMonth % 2 // 0 = 1ª quinzena, 1 = 2ª quinzena
+
+      const lastDayOfMonth = new Date(targetYear, targetMonth + 1, 0).getDate()
+      const startDay = targetHalf === 0 ? 1 : 16
+      const endDay = targetHalf === 0 ? 15 : lastDayOfMonth
+
+      startDate = new Date(targetYear, targetMonth, startDay, 0, 0, 0, 0)
+      endDate = new Date(targetYear, targetMonth, endDay, 23, 59, 59, 999)
+
+      const mNames = [
+        'JAN',
+        'FEV',
+        'MAR',
+        'ABR',
+        'MAI',
+        'JUN',
+        'JUL',
+        'AGO',
+        'SET',
+        'OUT',
+        'NOV',
+        'DEZ',
+      ]
+      const halfName = targetHalf === 0 ? '1ª QUINZENA' : '2ª QUINZENA'
+      label = `${halfName} DE ${mNames[targetMonth]}/${targetYear} (${String(startDay).padStart(2, '0')} A ${String(endDay).padStart(2, '0')})`
+    } else {
+      // Mês
+      const d = new Date(now.getFullYear(), now.getMonth() + salesPeriodOffset, 1)
+      const targetYear = d.getFullYear()
+      const targetMonth = d.getMonth()
+      const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate()
+      startDate = new Date(targetYear, targetMonth, 1, 0, 0, 0, 0)
+      endDate = new Date(targetYear, targetMonth, lastDay, 23, 59, 59, 999)
+      const mNames = [
+        'JANEIRO',
+        'FEVEREIRO',
+        'MARÇO',
+        'ABRIL',
+        'MAIO',
+        'JUNHO',
+        'JULHO',
+        'AGOSTO',
+        'SETEMBRO',
+        'OUTUBRO',
+        'NOVEMBRO',
+        'DEZEMBRO',
+      ]
+      label = `${mNames[targetMonth]} DE ${targetYear}`
+    }
+
+    const toYMD = (d: Date) => {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}`
+    }
+
+    const startYMD = toYMD(startDate)
+    const endYMD = toYMD(endDate)
+
+    // Filtra ordens dentro do período selecionado
+    // OBS: `orders` já contém apenas as ordens filtradas pela busca e filtros de status/vendedor/datas da página!
+    const filteredInPeriod = orders.filter((ord) => {
+      const rawIssue = ord.issue_date ? String(ord.issue_date).trim() : ''
+      const rawCreated = (ord as any).created ? String((ord as any).created).trim() : ''
+      const raw = rawIssue || rawCreated
+      if (!raw) return false
+
+      let ordDateYMD = ''
+      const slice10 = raw.slice(0, 10)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(slice10)) {
+        ordDateYMD = slice10
+      } else {
+        try {
+          const dt = new Date(raw)
+          if (!isNaN(dt.getTime())) {
+            ordDateYMD = toYMD(dt)
+          }
+        } catch {
+          ordDateYMD = ''
+        }
+      }
+
+      if (!ordDateYMD) return false
+      return ordDateYMD >= startYMD && ordDateYMD <= endYMD
+    })
+
+    // Agrupa totais por vendedor e calcula o total geral
+    const sellerTotalsMap = new Map<string, { sellerName: string; total: number; count: number }>()
+    let grandTotal = 0
+
+    filteredInPeriod.forEach((ord) => {
+      const val =
+        typeof ord.total === 'number' ? ord.total : parseFloat(String(ord.total || 0)) || 0
+      grandTotal += val
+
+      const sellerRaw = (ord.order_responsible || ord.responsible || 'NÃO INFORMADO')
+        .trim()
+        .toUpperCase()
+      const existing = sellerTotalsMap.get(sellerRaw)
+      if (existing) {
+        existing.total += val
+        existing.count += 1
+      } else {
+        sellerTotalsMap.set(sellerRaw, {
+          sellerName: sellerRaw,
+          total: val,
+          count: 1,
+        })
+      }
+    })
+
+    const sellersList = Array.from(sellerTotalsMap.values()).sort((a, b) => b.total - a.total)
+
+    return {
+      periodLabel: label,
+      periodRangeOrders: filteredInPeriod,
+      salesTotalsBySeller: sellersList,
+      salesGrandTotal: grandTotal,
+    }
+  }, [orders, salesPeriodMode, salesPeriodOffset])
 
   // Impressão rápida pela listagem
   const [printingOrder, setPrintingOrder] = useState<ServiceOrderModel | null>(null)
@@ -817,6 +1020,214 @@ export default function OrdensServico() {
             </button>
           </div>
         )}
+
+        {/* BLOCO: TOTAL DE VENDAS (Apenas visível se canViewTotals && !isProductionRole && canViewValues) */}
+        {!isProductionRole &&
+          canonicalRole !== 'PRODUÇÃO' &&
+          canViewValues &&
+          (isAdmin || canViewTotals) && (
+            <div className="bg-gradient-to-r from-[#F0F7FB] via-white to-[#F0F7FB] rounded-2xl border-2 border-[#2070A0]/25 p-4 shadow-sm">
+              {/* Cabeçalho do Bloco: Título, Seleção de Período e Navegação */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-[#2070A0]/15">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#2070A0] text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <TrendingUp className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2070A0]">
+                        TOTAL DE VENDAS
+                      </h3>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2070A0]/10 text-[#2070A0] font-bold uppercase">
+                        {periodLabel}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-gray-500 uppercase mt-0.5">
+                      TOTAIS CALCULADOS CONFORME A BUSCA E FILTROS ATIVOS NA LISTA
+                    </p>
+                  </div>
+                </div>
+
+                {/* Controles de Período e Navegação */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Seletor de Modo: DIA / SEMANA / QUINZENA / MÊS */}
+                  <div className="inline-flex rounded-xl bg-white p-1 border border-[#2070A0]/30 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesPeriodMode('dia')
+                        setSalesPeriodOffset(0)
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                        salesPeriodMode === 'dia'
+                          ? 'bg-[#2070A0] text-white shadow-xs'
+                          : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                      }`}
+                    >
+                      DIA
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesPeriodMode('semana')
+                        setSalesPeriodOffset(0)
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                        salesPeriodMode === 'semana'
+                          ? 'bg-[#2070A0] text-white shadow-xs'
+                          : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                      }`}
+                    >
+                      SEMANA
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesPeriodMode('quinzena')
+                        setSalesPeriodOffset(0)
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                        salesPeriodMode === 'quinzena'
+                          ? 'bg-[#2070A0] text-white shadow-xs'
+                          : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                      }`}
+                    >
+                      QUINZENA
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesPeriodMode('mes')
+                        setSalesPeriodOffset(0)
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold uppercase rounded-lg transition-all ${
+                        salesPeriodMode === 'mes'
+                          ? 'bg-[#2070A0] text-white shadow-xs'
+                          : 'text-gray-600 hover:text-[#2070A0] hover:bg-gray-50'
+                      }`}
+                    >
+                      MÊS
+                    </button>
+                  </div>
+
+                  {/* Navegação entre períodos (Anterior / Atual / Próximo) */}
+                  <div className="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-[#2070A0]/30 shadow-xs">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSalesPeriodOffset((prev) => prev - 1)}
+                      className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
+                      title="PERÍODO ANTERIOR"
+                      aria-label="PERÍODO ANTERIOR"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    {salesPeriodOffset !== 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSalesPeriodOffset(0)}
+                        className="px-2 py-0.5 text-[10px] font-bold uppercase text-[#2070A0] hover:bg-[#F0F7FB] rounded-md transition-colors"
+                        title="VOLTAR AO PERÍODO ATUAL"
+                      >
+                        ATUAL
+                      </button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSalesPeriodOffset((prev) => prev + 1)}
+                      className="h-7 w-7 p-0 text-[#2070A0] hover:bg-[#F0F7FB] rounded-lg"
+                      title="PRÓXIMO PERÍODO"
+                      aria-label="PRÓXIMO PERÍODO"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Conteúdo: Total de Todos (Destaque) e Totais por Vendedor */}
+              <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-3">
+                {/* Card Destaque: VENDA DE TODOS (Total Geral do Período) */}
+                <div className="md:col-span-1 bg-white rounded-xl border-2 border-[#2070A0] p-3 shadow-xs flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between text-[#2070A0]">
+                      <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" />
+                        TOTAL DE TODOS
+                      </span>
+                      <span className="text-[10px] font-mono font-bold bg-[#2070A0]/10 px-1.5 py-0.5 rounded text-[#2070A0]">
+                        {periodRangeOrders.length} OS
+                      </span>
+                    </div>
+                    <div className="mt-2 text-xl sm:text-2xl font-black font-mono text-[#2070A0] tracking-tight">
+                      {formatBRL(salesGrandTotal)}
+                    </div>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] text-gray-500 uppercase">
+                    <span>VENDAS CONSOLIDADAS</span>
+                    <span className="font-bold text-gray-700">
+                      {salesTotalsBySeller.length} VENDEDOR(ES)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Lista / Cards de Totais Por Vendedor */}
+                <div className="md:col-span-3 bg-white rounded-xl border border-[#2070A0]/20 p-3 shadow-xs">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-[#2070A0]" />
+                      TOTAL POR VENDEDOR NO PERÍODO
+                    </span>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase">
+                      ORDENADO POR VALOR
+                    </span>
+                  </div>
+
+                  {salesTotalsBySeller.length === 0 ? (
+                    <div className="py-4 text-center text-xs text-gray-400 uppercase font-semibold">
+                      NENHUMA VENDA ENCONTRADA PARA ESTE PERÍODO
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[160px] overflow-y-auto pr-1">
+                      {salesTotalsBySeller.map((s) => {
+                        const sharePercent =
+                          salesGrandTotal > 0 ? (s.total / salesGrandTotal) * 100 : 0
+                        return (
+                          <div
+                            key={s.sellerName}
+                            className="bg-[#F8FAF7] border border-[#DCE8D6] hover:border-[#2070A0]/40 rounded-lg p-2 transition-all flex flex-col justify-between"
+                          >
+                            <div className="flex items-start justify-between gap-1">
+                              <span
+                                className="text-[11px] font-bold text-[#22301E] uppercase truncate max-w-[140px]"
+                                title={s.sellerName}
+                              >
+                                {s.sellerName}
+                              </span>
+                              <span className="text-[9px] font-mono font-bold text-gray-500 bg-white px-1.5 py-0.5 rounded border border-gray-200 shrink-0">
+                                {s.count} OS
+                              </span>
+                            </div>
+                            <div className="mt-1 flex items-baseline justify-between">
+                              <span className="font-mono font-bold text-xs text-[#2070A0]">
+                                {formatBRL(s.total)}
+                              </span>
+                              <span className="text-[9px] font-mono text-gray-400">
+                                {sharePercent.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
       </div>
 
       {/* Lista / Tabela */}

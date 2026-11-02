@@ -1206,6 +1206,41 @@ export function Permissoes() {
                               />
                             </div>
 
+                            {/* VISUALIZAR TOTAIS DE VENDAS (Apenas no módulo ORDENS DE SERVIÇO) */}
+                            {item.key === 'ordens_servico' && (
+                              <div
+                                className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ${
+                                  selectedRole === 'PRODUÇÃO'
+                                    ? 'bg-red-50 text-red-700 border-red-200 opacity-60 cursor-not-allowed'
+                                    : rules.can_view_totals !== false
+                                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                                      : 'bg-gray-50 text-gray-500 border-gray-200 opacity-70'
+                                }`}
+                                title={
+                                  selectedRole === 'PRODUÇÃO'
+                                    ? 'VALORES MONETÁRIOS SÃO BLOQUEADOS PARA O CARGO PRODUÇÃO'
+                                    : 'PERMISSÃO PARA VISUALIZAR O BLOCO DE TOTAL DE VENDAS NA LISTAGEM DE OS'
+                                }
+                              >
+                                <span>VISUALIZAR TOTAIS DE VENDAS</span>
+                                <Switch
+                                  checked={
+                                    selectedRole !== 'PRODUÇÃO' && rules.can_view_totals !== false
+                                  }
+                                  disabled={
+                                    selectedRole === 'PRODUÇÃO' ||
+                                    savingKey === `${item.key}-can_view_totals` ||
+                                    savingKey === 'all' ||
+                                    !isVisible
+                                  }
+                                  onCheckedChange={(c) =>
+                                    handleUpdateRule(item, 'can_view_totals', c)
+                                  }
+                                  className="data-[state=checked]:bg-[#2070A0] scale-75 origin-right"
+                                />
+                              </div>
+                            )}
+
                             {/* VISUALIZAR APENAS DO USUÁRIO */}
                             <div
                               className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-[11px] uppercase font-bold transition-all ml-auto ${

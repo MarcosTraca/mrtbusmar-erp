@@ -19,6 +19,7 @@ export interface ModulePermissionCheck {
   canSave: boolean
   canEdit: boolean
   canPrint: boolean
+  canViewTotals: boolean
   onlyUser: boolean
   canCancel: boolean
   canConfigure: boolean
@@ -32,6 +33,8 @@ export interface ModulePermissionCheck {
   canViewFiles: boolean
   canDeleteFiles: boolean
   isAdmin: boolean
+  isProductionRole: boolean
+  canonicalRole: string | null
   isLoading: boolean
 }
 
@@ -49,6 +52,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     string,
     RoleModulePermissionRules
   > | null>(null)
+  const [currentRole, setCurrentRole] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   const fetchPerms = async () => {
@@ -59,6 +63,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
         getUserCanonicalRole(user),
       ])
       setPermissions(res)
+      setCurrentRole(role)
       if (role && role !== 'ADMINISTRADOR') {
         const rules = await getRoleDetailedPermissionsMap(role)
         setRoleRulesMap(rules)
@@ -87,6 +92,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canSave: true,
       canEdit: true,
       canPrint: true,
+      canViewTotals: true,
       onlyUser: false,
       canCancel: true,
       canConfigure: true,
@@ -100,12 +106,16 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
       canViewFiles: true,
       canDeleteFiles: true,
       isAdmin: true,
+      isProductionRole: false,
+      canonicalRole: 'ADMINISTRADOR',
       isLoading: false,
       permissions,
       roleRules: null,
       refetch: fetchPerms,
     }
   }
+
+  const isProductionRole = currentRole === 'PRODUÇÃO'
 
   const mod = moduleKey && permissions?.modules ? permissions.modules[moduleKey] : null
   const currentRoleRules = moduleKey && roleRulesMap ? roleRulesMap[moduleKey] : null
@@ -151,6 +161,14 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
         ? Boolean(mod.can_print_with_value || mod.can_print_without_value)
         : true
 
+  const canViewTotals =
+    !isProductionRole &&
+    (currentRoleRules !== undefined &&
+    currentRoleRules !== null &&
+    currentRoleRules.can_view_totals !== undefined
+      ? Boolean(currentRoleRules.can_view_totals)
+      : true)
+
   const onlyUser =
     currentRoleRules !== undefined && currentRoleRules !== null
       ? Boolean(currentRoleRules.only_user)
@@ -164,6 +182,7 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
     canSave,
     canEdit,
     canPrint,
+    canViewTotals,
     onlyUser,
     canCancel: mod
       ? mod.can_cancel !== undefined
@@ -199,6 +218,8 @@ export function useModulePermission(moduleKey?: string): ModulePermissionCheck &
         : true
       : (permissions?.canDeleteFiles ?? true),
     isAdmin: false,
+    isProductionRole,
+    canonicalRole: currentRole,
     isLoading,
     permissions,
     roleRules: currentRoleRules || null,
