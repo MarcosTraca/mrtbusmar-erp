@@ -3,6 +3,7 @@ import type { RecordModel } from 'pocketbase'
 import type { ClientModel } from './clients'
 import type { ProposalInstallment, ProposalAttachmentItem } from './serviceProposals'
 import { matchesSearch } from '@/lib/formatters'
+import { DEFAULT_PRODUCTION_TYPES, sanitizeServiceTypeNames } from './productionTypes'
 
 export type ServiceOrderStatus =
   | 'Enviado a Produção'
@@ -158,7 +159,61 @@ export interface ServiceOrderFilterOptions {
   search?: string
 }
 
-export function parseOrderItems(items: any): ServiceOrderItem[] {
+/**
+ * Desacoplamento estrito: serviceTypes NUNCA deve ser derivado de description.
+ * Fallback neutralizado para garantir que nenhum trecho de descrição vire tag.
+ */
+export function parseLegacyServices(_desc?: string): string[] {
+  return []
+}
+
+/**
+ * Sanitiza a lista de itens da Ordem de Serviço garantindo que serviceTypes contenha
+ * exclusivamente tipos de serviço oficialmente cadastrados (descartando trechos de descrição).
+ * A descrição do item (description) permanece estritamente intacta como campo livre.
+ */
+export function sanitizeOrderItemsServiceTypes<T = any>(
+  rawItems: T[],
+  canonicalTypes?: string[],
+): T[] {
+  if (!Array.isArray(rawItems)) return []
+  const canonical =
+    canonicalTypes && canonicalTypes.length > 0 ? canonicalTypes : [...DEFAULT_PRODUCTION_TYPES]
+
+  return rawItems.map((it: any) => {
+    if (!it || typeof it !== 'object') return it
+    const rawSvcs = it.serviceTypes || it.service_types
+    const svcs = Array.isArray(rawSvcs)
+      ? rawSvcs
+      : typeof rawSvcs === 'string'
+        ? rawSvcs
+            .split(';')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+
+    // NUNCA faz fallback para it.description ou it.name — apenas tipos cadastrados oficiais
+    const cleanSvcs = sanitizeServiceTypeNames(svcs, canonical)
+
+    return {
+      ...it,
+      serviceTypes: cleanSvcs,
+    }
+  })
+}
+
+/**
+ * Monta e sanitiza os itens de uma Ordem de Serviço a partir dos itens de Proposta,
+ * garantindo que os tags de serviço venham exclusivamente da lista oficial cadastrada.
+ */
+export function buildOrderItemsFromProposal(
+  proposalItems: any[],
+  canonicalTypes?: string[],
+): ServiceOrderItem[] {
+  return parseOrderItems(proposalItems, canonicalTypes)
+}
+
+export function parseOrderItems(items: any, canonicalTypes?: string[]): ServiceOrderItem[] {
   if (!items) return []
   let rawList: any[] = []
   if (Array.isArray(items)) {
@@ -174,27 +229,7 @@ export function parseOrderItems(items: any): ServiceOrderItem[] {
     return []
   }
 
-  // Sanitiza serviceTypes garantindo que só tipos válidos/canônicos sobrevivam
-  return rawList.map((it: any) => {
-    if (!it || typeof it !== 'object') return it
-    const rawSvcs = it.serviceTypes || it.service_types
-    if (rawSvcs !== undefined) {
-      const svcs = Array.isArray(rawSvcs) ? rawSvcs : []
-      // Descarta textos descritivos longos (> 50 chars ou com quebras de linha)
-      const cleanSvcs = svcs.filter(
-        (s: any) =>
-          typeof s === 'string' &&
-          s.trim().length > 0 &&
-          s.trim().length <= 50 &&
-          !s.includes('\n'),
-      )
-      return {
-        ...it,
-        serviceTypes: cleanSvcs,
-      }
-    }
-    return it
-  })
+  return sanitizeOrderItemsServiceTypes(rawList, canonicalTypes)
 }
 
 export function parseOrderInstallments(data: any): ProposalInstallment[] {
@@ -576,8 +611,9 @@ export async function createServiceOrder(
     order_year: orderYear,
   }
 
-  if (payload.items && typeof payload.items !== 'string') {
-    payload.items = JSON.stringify(payload.items)
+  if (payload.items !== undefined) {
+    const sanitizedItems = parseOrderItems(payload.items)
+    payload.items = JSON.stringify(sanitizedItems)
   }
   if (payload.installments_data && typeof payload.installments_data !== 'string') {
     payload.installments_data = JSON.stringify(payload.installments_data)
@@ -609,8 +645,9 @@ export async function updateServiceOrder(
   data: Partial<ServiceOrderModel>,
 ): Promise<ServiceOrderModel> {
   const payload: any = { ...data }
-  if (payload.items && typeof payload.items !== 'string') {
-    payload.items = JSON.stringify(payload.items)
+  if (payload.items !== undefined) {
+    const sanitizedItems = parseOrderItems(payload.items)
+    payload.items = JSON.stringify(sanitizedItems)
   }
   if (payload.installments_data && typeof payload.installments_data !== 'string') {
     payload.installments_data = JSON.stringify(payload.installments_data)
