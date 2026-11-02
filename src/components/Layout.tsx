@@ -1739,14 +1739,20 @@ export default function Layout() {
           </header>
 
           {/* Conteúdo da Página */}
-          <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in">
+          <main
+            className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in"
+            style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
+          >
             <Outlet />
           </main>
 
           {/* Rodapé Institucional */}
-          <footer className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]">
+          <footer
+            className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]"
+            style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
+          >
             <p className="break-words uppercase">
-              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.460
+              MRT BUSMAR — SOLUÇÃO EM CORTE E DOBRA · {new Date().getFullYear()} · V0.0.461
             </p>
           </footer>
         </div>

@@ -555,10 +555,23 @@ export function applyThemePrimaryColor(hex: string) {
     }
     .bg-\\[\\#F4F8F2\\],
     .bg-\\[\\#F2F7F0\\],
+    .bg-\\[\\#F4F7F2\\],
+    .bg-\\[\\#F8FAF7\\],
+    .bg-\\[\\#FAFCF9\\],
+    .bg-\\[\\#FAFDF9\\],
+    .bg-\\[\\#E8F2E4\\],
+    .bg-\\[\\#D6E8CF\\],
+    .bg-\\[\\#F6FAF4\\]\\/40,
+    .bg-\\[\\#FCFDFC\\],
     .bg-\\[\\#F2F7FA\\] {
       background-color: var(--mrt-custom-bg, #F2F7FA) !important;
     }
     .dark .bg-\\[\\#121611\\],
+    .dark .bg-\\[\\#161B14\\],
+    .dark .bg-\\[\\#161D14\\],
+    .dark .bg-\\[\\#1A2018\\],
+    .dark .bg-\\[\\#1E251B\\],
+    .dark .bg-\\[\\#1E251C\\],
     .dark .bg-\\[\\#111A24\\] {
       background-color: var(--mrt-custom-bg, #111A24) !important;
     }
@@ -616,5 +629,12 @@ export function applyThemePrimaryColor(hex: string) {
     .shadow-\\[0_8px_20px_rgba\\(91\\,140\\,81\\,0\\.3\\)\\] {
       box-shadow: 0 8px 20px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.3) !important;
     }
-  `
+    .shadow-\\[0_4px_20px_rgba\\(91\\,140\\,81\\,0\\.06\\)\\],
+    .shadow-\\[0_4px_20px_rgba\\(91\\,140\\,81\\,0\\.05\\)\\],
+    .shadow-\\[0_4px_20px_rgba\\(91\\,140\\,81\\,0\\.04\\)\\],
+    .shadow-\\[0_4px_20px_rgba\\(91\\,140\\,81\\,0\\.1\\)\\],
+    .shadow-\\[0_4px_24px_rgba\\(91\\,140\\,81\\,0\\.1\\)\\],
+    .shadow-\\[0_2px_12px_rgba\\(91\\,140\\,81\\,0\\.04\\)\\] {
+      box-shadow: 0 4px 20px hsl(${hsl.h} ${hsl.s}% ${hsl.l}% / 0.08) !important;
+    }  `
 }

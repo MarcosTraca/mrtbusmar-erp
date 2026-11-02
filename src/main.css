@@ -519,13 +519,26 @@ body,
 #root,
 .bg-\[\#F2F7FA\],
 .bg-\[\#F4F8F2\],
-.bg-\[\#F2F7F0\] {
+.bg-\[\#F2F7F0\],
+.bg-\[\#F4F7F2\],
+.bg-\[\#F8FAF7\],
+.bg-\[\#FAFCF9\],
+.bg-\[\#FAFDF9\],
+.bg-\[\#E8F2E4\],
+.bg-\[\#D6E8CF\],
+.bg-\[\#F6FAF4\]\/40,
+.bg-\[\#FCFDFC\] {
   background-color: var(--mrt-custom-bg, #f2f7fa) !important;
 }
 .dark body,
 .dark #root,
 .dark .bg-\[\#111A24\],
-.dark .bg-\[\#121611\] {
+.dark .bg-\[\#121611\],
+.dark .bg-\[\#161B14\],
+.dark .bg-\[\#161D14\],
+.dark .bg-\[\#1A2018\],
+.dark .bg-\[\#1E251B\],
+.dark .bg-\[\#1E251C\] {
   background-color: var(--mrt-custom-bg, #111a24) !important;
 }
 
@@ -626,19 +639,55 @@ body,
 .bg-\[\#edf4e9\],
 .bg-\[\#F0F5EE\],
 .bg-\[\#F7FAF5\],
-.bg-\[\#F9FCF8\] {
+.bg-\[\#F9FCF8\],
+.bg-\[\#EBF3E8\],
+.bg-\[\#EBF0E8\],
+.bg-\[\#E7F0E2\],
+.bg-\[\#E5F2E1\],
+.bg-\[\#F2FAF4\],
+.bg-\[\#F4F9F2\] {
   background-color: #e5eff6 !important;
 }
 
 .hover\:bg-\[\#EDF4E9\]:hover,
 .hover\:bg-\[\#DCE8D6\]:hover,
-.hover\:bg-\[\#dce8d6\]:hover {
+.hover\:bg-\[\#dce8d6\]:hover,
+.hover\:bg-\[\#F4F8F2\]:hover,
+.hover\:bg-\[\#F2F7F0\]:hover,
+.hover\:bg-\[\#F8FAF7\]:hover,
+.hover\:bg-\[\#FAFCF9\]:hover,
+.hover\:bg-\[\#F9FCF8\]:hover,
+.hover\:bg-\[\#E8F5EB\]:hover,
+.hover\:bg-\[\#F4F9F2\]:hover {
   background-color: #d6e3ee !important;
 }
 
 .bg-\[\#DCE8D6\],
-.bg-\[\#dce8d6\] {
+.bg-\[\#dce8d6\],
+.bg-\[\#BCD4B4\],
+.bg-\[\#C5DDC0\],
+.bg-\[\#CDE1C7\],
+.bg-\[\#CDE0C7\],
+.bg-\[\#E3EDE0\],
+.bg-\[\#E3ECE0\],
+.border-\[\#BCD4B4\],
+.border-\[\#C5DDC0\],
+.border-\[\#CDE1C7\],
+.border-\[\#CDE0C7\],
+.border-\[\#E3EDE0\],
+.border-\[\#E3ECE0\] {
   background-color: #d6e3ee !important;
+}
+
+/* Sombras com resquício de tom verde substituídas por azul neutro suave */
+.shadow-\[0_4px_20px_rgba\(91\,140\,81\,0\.06\)\],
+.shadow-\[0_4px_20px_rgba\(91\,140\,81\,0\.05\)\],
+.shadow-\[0_4px_20px_rgba\(91\,140\,81\,0\.04\)\],
+.shadow-\[0_4px_20px_rgba\(91\,140\,81\,0\.1\)\],
+.shadow-\[0_4px_24px_rgba\(91\,140\,81\,0\.1\)\],
+.shadow-\[0_2px_12px_rgba\(91\,140\,81\,0\.04\)\],
+.shadow-\[0_10px_40px_rgba\(91\,140\,81\,0\.1\)\] {
+  box-shadow: 0 4px 20px rgba(32, 112, 160, 0.08) !important;
 }
 
 /* Ícones e Preenchimentos */

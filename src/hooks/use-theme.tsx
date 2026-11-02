@@ -57,7 +57,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   })
   const [bgColor, setBgColorState] = useState<string>(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_BG_KEY)
-    if (saved && (saved.toUpperCase() === '#F4F8F2' || saved.toUpperCase() === '#F2F7F0')) {
+    const greenBgs = [
+      '#F4F8F2',
+      '#F2F7F0',
+      '#F4F7F2',
+      '#F8FAF7',
+      '#FAFCF9',
+      '#FAFDF9',
+      '#E8F2E4',
+      '#D6E8CF',
+      '#EDF4E9',
+      '#F0F5EE',
+    ]
+    if (saved && greenBgs.includes(saved.toUpperCase())) {
       return DEFAULT_BG_COLOR
     }
     return saved || DEFAULT_BG_COLOR

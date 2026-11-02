@@ -122,7 +122,7 @@ export default function AvaliacaoProposta() {
   const activeRating = hoverRating || rating
 
   return (
-    <div className="min-h-screen bg-[#F4F8F2] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-[#22301E]">
+    <div className="min-h-screen bg-[#F2F7FA] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-[#1B2A38]">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         {/* Logo MRT Busmar */}
         {(() => {

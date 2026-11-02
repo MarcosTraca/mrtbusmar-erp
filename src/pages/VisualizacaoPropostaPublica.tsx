@@ -283,7 +283,7 @@ export default function VisualizacaoPropostaPublica() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F4F8F2] flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#F2F7FA] flex flex-col items-center justify-center p-4">
         {validLogoUrl ? (
           <div className="p-1.5 bg-white rounded-xl mb-3 shadow-2xs">
             <img
@@ -307,7 +307,7 @@ export default function VisualizacaoPropostaPublica() {
 
   if (error || !proposal) {
     return (
-      <div className="min-h-screen bg-[#F4F8F2] flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#F2F7FA] flex flex-col items-center justify-center p-4">
         <div className="bg-white max-w-md w-full p-8 rounded-3xl border border-[#DCE8D6] shadow-[0_10px_35px_rgba(91,140,81,0.08)] text-center space-y-4">
           {validLogoUrl ? (
             <div className="p-1.5 bg-white rounded-xl inline-block mx-auto mb-2 shadow-2xs">
@@ -348,7 +348,7 @@ export default function VisualizacaoPropostaPublica() {
   const reviewUrl = getProposalReviewUrl(proposal.id)
 
   return (
-    <div className="min-h-screen bg-[#F4F8F2] text-[#22301E] py-6 sm:py-10 px-3 sm:px-6">
+    <div className="min-h-screen bg-[#F2F7FA] text-[#1B2A38] py-6 sm:py-10 px-3 sm:px-6">
       {/* Barra de Ações Superior (apenas em tela, oculta na impressão) */}
       <div className="max-w-4xl mx-auto mb-4 print:hidden space-y-3">
         {/* CABEÇALHO COM LOGO OFICIAL DA EMPRESA OU FALLBACK MB */}

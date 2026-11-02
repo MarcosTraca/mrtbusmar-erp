@@ -58,7 +58,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-[#E8F2E4] via-[#F4F8F2] to-[#D6E8CF]">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-to-br from-[#E1EDF5] via-[#F2F7FA] to-[#D3E3F0]">
       <div className="w-full max-w-md bg-white rounded-[24px] shadow-[0_8px_30px_rgba(91,140,81,0.16)] border border-[#DCE8D6] p-8 sm:p-10">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="h-14 w-14 rounded-full bg-[#EDF4E9] text-[#5B8C51] flex items-center justify-center mb-3 border border-[#DCE8D6]">

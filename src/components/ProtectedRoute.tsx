@@ -7,7 +7,7 @@ export function ProtectedRoute() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-[#F4F8F2]">
+      <div className="flex h-screen w-full items-center justify-center bg-[#F2F7FA]">
         <div className="flex flex-col items-center gap-3">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#5B8C51] border-t-transparent" />
           <p className="font-serif italic text-[#3F6B37] text-lg font-medium">
