@@ -12,6 +12,7 @@ import {
   type CompanyProfileModel,
 } from '@/services/companyProfile'
 import { resolveCommercialStatus, getCommercialStatusStyle } from '@/services/commercialStatuses'
+import { getProposalPrintDizeres } from '@/services/documentTexts'
 import {
   formatCurrencyBRL,
   formatDate2Digits,
@@ -24,6 +25,7 @@ interface ProposalPrintViewProps {
   hidePrices?: boolean
   hidePaymentTerms?: boolean
   showInstallments?: boolean
+  isPublicView?: boolean
 }
 
 /**
@@ -61,17 +63,31 @@ function formatCompanyAddress(profile?: CompanyProfileModel | null): string {
 }
 
 export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintViewProps>(
-  ({ proposal, hidePrices = false, hidePaymentTerms = false, showInstallments }, ref) => {
+  (
+    {
+      proposal,
+      hidePrices = false,
+      hidePaymentTerms = false,
+      showInstallments,
+      isPublicView = false,
+    },
+    ref,
+  ) => {
     const client = proposal.expand?.client
     const items = parseProposalItems(proposal.items)
     const installments = parseProposalInstallments(proposal.installments_data)
     const shouldShowInstallments = true
     const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
     const [logoFailed, setLogoFailed] = useState(false)
+    const [printDizeres, setPrintDizeres] = useState<string>('')
 
     useEffect(() => {
       getCompanyProfile()
         .then((cp) => setCompanyProfile(cp))
+        .catch(() => null)
+
+      getProposalPrintDizeres()
+        .then((txt) => setPrintDizeres(txt))
         .catch(() => null)
     }, [])
 
@@ -695,6 +711,20 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
               </strong>
               <p className="whitespace-pre-line text-gray-800 text-[10px] uppercase leading-relaxed font-sans">
                 {proposal.notes.trim()}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* DIZERES PADRÃO IMPRESSOS DA PROPOSTA (DESTINO IMPRESSÃO/PDF) */}
+        {printDizeres && printDizeres.trim() && (
+          <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
+            <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
+              <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
+                PADRÃO IMPRESSOS DA PROPOSTA
+              </strong>
+              <p className="whitespace-pre-line text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans">
+                {printDizeres.trim()}
               </p>
             </div>
           </div>

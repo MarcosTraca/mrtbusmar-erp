@@ -35,8 +35,46 @@ export async function getDocumentTextByKey(key: string): Promise<DocumentTextMod
 }
 
 /**
- * Busca todas as notas pré-determinadas da categoria 'proposta' cadastradas em Dizeres.
- * Retorna o conteúdo combinado para ser incluído no corpo de envio da proposta (WhatsApp e E-mail).
+ * Verifica se um registro de dizeres pertence ao destino de IMPRESSÃO / PDF
+ * (Padrão Impressos da Proposta ou Dizer de Aprovação), que NÃO deve ir no envio.
+ */
+export function isPrintOnlyDocumentText(item: { key?: string; title?: string }): boolean {
+  const key = (item.key || '').trim().toLowerCase()
+  const title = (item.title || '').trim().toLowerCase()
+
+  // Dizeres do tipo "Padrão Impressos da Proposta"
+  if (
+    key === 'dizeres_gerais_proposta' ||
+    key === 'padrao_impressos_proposta' ||
+    key === 'dizeres_impressos_proposta' ||
+    title.includes('padrão impressos') ||
+    title.includes('padrao impressos') ||
+    title.includes('dizeres padrão impressos da proposta') ||
+    title.includes('dizeres padrao impressos da proposta')
+  ) {
+    return true
+  }
+
+  // Dizer de aprovação
+  if (
+    key === 'dizer_aprovacao' ||
+    key === 'dizeres_aprovacao' ||
+    key === 'aprovacao_proposta' ||
+    key === 'termo_aprovacao' ||
+    (title.includes('aprova') &&
+      (title.includes('dizer') || title.includes('termo') || title.includes('proposta')))
+  ) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Busca todas as notas pré-determinadas da categoria 'proposta' cadastradas em Dizeres
+ * EXCLUSIVAMENTE para envio por WhatsApp e E-mail.
+ * Filtra e remove os dizeres do tipo "Padrão Impressos da Proposta" e o dizer de aprovação,
+ * mantendo as demais notas (ex.: observações de faturamento, prazos, etc.).
  */
 export async function getProposalPredeterminedNotes(): Promise<string> {
   try {
@@ -44,18 +82,41 @@ export async function getProposalPredeterminedNotes(): Promise<string> {
       filter: "category = 'proposta'",
       sort: 'title',
     })
-    // Concatena apenas notas que possuem conteúdo preenchido
-    const parts = list.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
+    // Filtra fora notas destinadas apenas à impressão/PDF
+    const sendItems = list.filter((item) => !isPrintOnlyDocumentText(item))
 
-    if (parts.length === 0) {
-      // Fallback para chave canônica dizeres_gerais_proposta se existir
-      const single = await getDocumentTextByKey('dizeres_gerais_proposta')
-      return (single?.content || '').trim()
-    }
+    const parts = sendItems.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
 
     return parts.join('\n\n')
   } catch (err) {
-    console.warn('Erro ao carregar notas pré-determinadas de dizeres:', err)
+    console.warn('Erro ao carregar notas pré-determinadas de envio:', err)
+    return ''
+  }
+}
+
+/**
+ * Busca os dizeres do tipo "Padrão Impressos da Proposta" cadastrados em Dizeres
+ * para exibição exclusiva na impressão e no PDF da proposta.
+ */
+export async function getProposalPrintDizeres(): Promise<string> {
+  try {
+    // 1. Tenta buscar pela chave canônica 'dizeres_gerais_proposta'
+    const direct = await getDocumentTextByKey('dizeres_gerais_proposta')
+    if (direct && (direct.content || '').trim()) {
+      return direct.content.trim()
+    }
+
+    // 2. Busca na categoria 'proposta' itens que combinem com o título / chave de impressão
+    const list = await pb.collection('document_texts').getFullList<DocumentTextModel>({
+      filter: "category = 'proposta'",
+      sort: 'title',
+    })
+    const printItems = list.filter((item) => isPrintOnlyDocumentText(item))
+    const parts = printItems.map((item) => (item.content || '').trim()).filter((c) => c.length > 0)
+
+    return parts.join('\n\n')
+  } catch (err) {
+    console.warn('Erro ao carregar dizeres padrão impressos da proposta:', err)
     return ''
   }
 }

@@ -11,6 +11,7 @@ import {
   parseValueComposition,
   type ServiceProposalModel,
 } from '@/services/serviceProposals'
+import { getProposalPrintDizeres } from '@/services/documentTexts'
 import {
   formatOrderOfficialNumber,
   parseOrderItems,
@@ -798,6 +799,67 @@ export async function exportProposalToPdf(
     for (const nLine of noteLines) {
       doc.drawText({
         text: nLine,
+        x: marginX + 8,
+        y: lineY,
+        fontSize: 7,
+        font: 'F1',
+        color: COLOR_DARK,
+      })
+      lineY += 11
+    }
+    currentY += boxH + 8
+  }
+
+  // 5.1. PADRÃO IMPRESSOS DA PROPOSTA (DESTINO IMPRESSÃO/PDF)
+  let printDizeres = ''
+  try {
+    printDizeres = await getProposalPrintDizeres()
+  } catch {
+    printDizeres = ''
+  }
+
+  if (printDizeres && printDizeres.trim()) {
+    const rawPrint = printDizeres.trim().toUpperCase()
+    const dizerLines: string[] = []
+    const words = rawPrint.split(/\s+/)
+    let curLine = ''
+    for (const w of words) {
+      if ((curLine + ' ' + w).trim().length <= 85) {
+        curLine = (curLine + ' ' + w).trim()
+      } else {
+        if (curLine) dizerLines.push(curLine)
+        curLine = w
+      }
+    }
+    if (curLine) dizerLines.push(curLine)
+
+    const boxH = Math.max(38, 22 + dizerLines.length * 11)
+
+    if (currentY + boxH > doc.pageHeight - 60) {
+      doc.addPage()
+      currentY = 36
+    }
+    doc.drawRect({
+      x: marginX,
+      y: currentY,
+      width: contentWidth,
+      height: boxH,
+      fillColor: [1, 1, 1],
+      strokeColor: COLOR_BORDER,
+      lineWidth: 0.5,
+    })
+    doc.drawText({
+      text: 'PADRÃO IMPRESSOS DA PROPOSTA',
+      x: marginX + 8,
+      y: currentY + 12,
+      fontSize: 8,
+      font: 'F2',
+      color: COLOR_BLUE,
+    })
+    let lineY = currentY + 24
+    for (const dLine of dizerLines) {
+      doc.drawText({
+        text: dLine,
         x: marginX + 8,
         y: lineY,
         fontSize: 7,

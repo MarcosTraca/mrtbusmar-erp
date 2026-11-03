@@ -745,6 +745,7 @@ export default function VisualizacaoPropostaPublica() {
           proposal={proposal}
           hidePrices={true}
           hidePaymentTerms={true}
+          isPublicView={true}
         />
       </div>
 
