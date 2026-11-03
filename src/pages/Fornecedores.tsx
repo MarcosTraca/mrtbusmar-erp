@@ -158,11 +158,41 @@ export function Fornecedores() {
                   example: 'CHAPAS DE AÇO, PERFIS',
                 },
                 { key: 'phone', label: 'TELEFONE', example: '(11) 2233-4455' },
-                { key: 'whatsapp', label: 'WHATSAPP', example: '(11) 98877-6655' },
+                {
+                  key: 'whatsapp',
+                  label: 'WHATSAPP',
+                  example: '(11) 98877-6655',
+                  validate: (v) => {
+                    const digits = v.replace(/\D/g, '')
+                    if (digits.length > 0 && (digits.length < 10 || digits.length > 13)) {
+                      return 'WHATSAPP INVÁLIDO (INFORME DDD + NÚMERO, COM OU SEM MÁSCARA)'
+                    }
+                    return null
+                  },
+                },
                 { key: 'email', label: 'E-MAIL', example: 'VENDAS@ACOSBRASIL.COM.BR' },
                 { key: 'contact_person', label: 'NOME CONTATO', example: 'CARLOS SILVA' },
+                {
+                  key: 'state_registration',
+                  label: 'INSCR. ESTADUAL / CPF',
+                  example: '123.456.789.112',
+                  description:
+                    'INSCRIÇÃO ESTADUAL (PJ) OU CPF (PF) — GRAVA NO CAMPO DE INSCRIÇÃO ESTADUAL',
+                },
                 { key: 'city', label: 'CIDADE', example: 'GUARULHOS' },
                 { key: 'state', label: 'ESTADO (UF)', example: 'SP' },
+                {
+                  key: 'postal_code',
+                  label: 'CEP',
+                  example: '07040-100',
+                  validate: (v) => {
+                    const digits = v.replace(/\D/g, '')
+                    if (digits.length > 0 && digits.length !== 8) {
+                      return 'CEP DEVE CONTER 8 DÍGITOS (COM OU SEM MÁSCARA)'
+                    }
+                    return null
+                  },
+                },
               ]}
               examples={[
                 {
@@ -175,8 +205,10 @@ export function Fornecedores() {
                   whatsapp: '(11) 98877-6655',
                   email: 'VENDAS@ACOSBRASIL.COM.BR',
                   contact_person: 'CARLOS SILVA',
+                  state_registration: '123.456.789.112',
                   city: 'GUARULHOS',
                   state: 'SP',
+                  postal_code: '07040-100',
                 },
               ]}
               onImport={async (rows) => {
@@ -194,11 +226,13 @@ export function Fornecedores() {
                         .toUpperCase() as any,
                       material_types: (r.material_types || '').trim().toUpperCase(),
                       phone: r.phone || '',
-                      whatsapp: r.whatsapp || '',
+                      whatsapp: (r.whatsapp || '').trim(),
                       email: (r.email || '').toLowerCase(),
                       contact_person: (r.contact_person || '').trim().toUpperCase(),
+                      state_registration: (r.state_registration || '').trim().toUpperCase(),
                       city: (r.city || '').trim().toUpperCase(),
                       state: (r.state || '').trim().toUpperCase(),
+                      postal_code: (r.postal_code || '').trim(),
                       status: 'ATIVO',
                     })
                     imported++
@@ -372,6 +406,7 @@ export function Fornecedores() {
                     <th className="py-3 px-4">CLASSIFICAÇÃO</th>
                     <th className="py-3 px-4">TIPO DE MATERIAL</th>
                     <th className="py-3 px-4">CNPJ / CPF</th>
+                    <th className="py-3 px-4">INSCR. EST. / CEP</th>
                     <th className="py-3 px-4">TELEFONE / CONTATO</th>
                     <th className="py-3 px-4">CIDADE / UF</th>
                     <th className="py-3 px-4 text-center">STATUS</th>
@@ -442,6 +477,25 @@ export function Fornecedores() {
                         {/* CNPJ / CPF */}
                         <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
                           {sup.cnpj || '-'}
+                        </td>
+
+                        {/* Inscrição Estadual / CEP */}
+                        <td className="py-3.5 px-4">
+                          <div className="space-y-0.5 text-[11px]">
+                            {sup.state_registration && (
+                              <p className="font-mono font-semibold text-slate-700 dark:text-slate-300 uppercase">
+                                INSCR. EST.: {sup.state_registration}
+                              </p>
+                            )}
+                            {sup.postal_code && (
+                              <p className="font-mono text-slate-600 dark:text-slate-400">
+                                CEP: {sup.postal_code}
+                              </p>
+                            )}
+                            {!sup.state_registration && !sup.postal_code && (
+                              <span className="text-slate-400 text-[11px]">-</span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Telefone / Contato */}
@@ -569,6 +623,14 @@ export function Fornecedores() {
                         <p className="text-xs font-mono text-slate-500 mt-0.5">
                           {sup.cnpj ? `CNPJ: ${sup.cnpj}` : 'SEM DOCUMENTO'}
                         </p>
+                        <div className="text-[11px] text-slate-500 space-y-0.5 mt-0.5">
+                          {sup.state_registration && (
+                            <p className="font-mono uppercase">
+                              INSCR. EST.: {sup.state_registration}
+                            </p>
+                          )}
+                          {sup.postal_code && <p className="font-mono">CEP: {sup.postal_code}</p>}
+                        </div>
                       </div>
                       <ChevronRight className="h-4 w-4 text-slate-400 shrink-0 mt-1" />
                     </div>

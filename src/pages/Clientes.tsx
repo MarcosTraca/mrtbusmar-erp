@@ -121,12 +121,43 @@ export default function Clientes() {
     { key: 'trade_name', label: 'NOME FANTASIA', example: 'SILVA EMBALAGENS' },
     { key: 'cnpj_cpf', label: 'CNPJ OU CPF', example: '12.345.678/0001-90' },
     { key: 'person_type', label: 'TIPO (PJ OU PF)', example: 'PJ' },
+    {
+      key: 'state_registration',
+      label: 'INSCR. ESTADUAL / CPF',
+      example: '123.456.789.112',
+      description:
+        'INSCRIÇÃO ESTADUAL (PJ) OU CPF (PF) — GRAVA NO CAMPO DE INSCRIÇÃO ESTADUAL DO CADASTRO',
+    },
     { key: 'phone', label: 'TELEFONE', example: '(11) 3344-5566' },
+    {
+      key: 'whatsapp',
+      label: 'WHATSAPP',
+      example: '(11) 99876-5432',
+      validate: (v) => {
+        const digits = v.replace(/\D/g, '')
+        if (digits.length > 0 && (digits.length < 10 || digits.length > 13)) {
+          return 'WHATSAPP INVÁLIDO (INFORME DDD + NÚMERO, COM OU SEM MÁSCARA)'
+        }
+        return null
+      },
+    },
     { key: 'email', label: 'E-MAIL', example: 'CONTATO@SILVA.COM.BR' },
     { key: 'purchase_email', label: 'E-MAIL COMPRAS', example: 'COMPRAS@SILVA.COM.BR' },
     { key: 'finance_email', label: 'E-MAIL FINANCEIRO', example: 'FINANCEIRO@SILVA.COM.BR' },
     { key: 'city', label: 'CIDADE', example: 'SÃO PAULO' },
     { key: 'state', label: 'ESTADO (UF)', example: 'SP' },
+    {
+      key: 'postal_code',
+      label: 'CEP',
+      example: '01310-100',
+      validate: (v) => {
+        const digits = v.replace(/\D/g, '')
+        if (digits.length > 0 && digits.length !== 8) {
+          return 'CEP DEVE CONTER 8 DÍGITOS (COM OU SEM MÁSCARA)'
+        }
+        return null
+      },
+    },
   ]
 
   const handleBatchImportClients = async (rows: Record<string, string>[]) => {
@@ -144,12 +175,15 @@ export default function Clientes() {
           person_type: (r.person_type || (isCnpj ? 'PJ' : 'PF')).trim().toUpperCase() as any,
           cnpj: isCnpj ? r.cnpj_cpf : '',
           cpf: !isCnpj ? r.cnpj_cpf : '',
+          state_registration: (r.state_registration || '').trim().toUpperCase(),
           phone: r.phone || '',
+          whatsapp: (r.whatsapp || '').trim(),
           email: (r.email || '').toLowerCase(),
           purchase_email: (r.purchase_email || '').toLowerCase(),
           finance_email: (r.finance_email || '').toLowerCase(),
           city: (r.city || '').trim().toUpperCase(),
           state: (r.state || '').trim().toUpperCase(),
+          postal_code: (r.postal_code || '').trim(),
         })
         imported++
       } catch (err: any) {
@@ -433,12 +467,15 @@ export default function Clientes() {
                   trade_name: 'ALFA METAIS',
                   cnpj_cpf: '12.345.678/0001-90',
                   person_type: 'PJ',
+                  state_registration: '123.456.789.112',
                   phone: '(11) 4002-8922',
+                  whatsapp: '(11) 99876-5432',
                   email: 'CONTATO@ALFAMETAIS.COM.BR',
                   purchase_email: 'COMPRAS@ALFAMETAIS.COM.BR',
                   finance_email: 'FINANCEIRO@ALFAMETAIS.COM.BR',
                   city: 'GUARULHOS',
                   state: 'SP',
+                  postal_code: '07040-100',
                 },
               ]}
               onImport={handleBatchImportClients}
@@ -511,6 +548,7 @@ export default function Clientes() {
                   <tr className="bg-[#F8FAF7] border-b border-[#DCE8D6] text-[#6E7A68]">
                     <th className="py-4 px-6 font-semibold">Razão Social / Nome</th>
                     <th className="py-4 px-4 font-semibold">CNPJ / CPF</th>
+                    <th className="py-4 px-4 font-semibold">WHATSAPP / INSCR. EST. / CEP</th>
                     <th className="py-4 px-4 font-semibold">Vendedor Responsável</th>
                     <th className="py-4 px-4 font-semibold">Compras / Financeiro</th>
                     <th className="py-4 px-6 font-semibold text-right">Ações</th>
@@ -580,6 +618,28 @@ export default function Clientes() {
 
                       <td className="py-4 px-4 font-mono text-[#22301E]">
                         {client.cnpj || client.cpf || '-'}
+                      </td>
+
+                      <td className="py-4 px-4 text-[#6E7A68]">
+                        <div className="space-y-0.5 text-[11px]">
+                          {client.whatsapp && (
+                            <p className="text-[#3F6B37] font-semibold uppercase">
+                              WPP: {client.whatsapp}
+                            </p>
+                          )}
+                          {client.state_registration && (
+                            <p className="font-mono uppercase">
+                              {client.person_type === 'PF' ? 'CPF: ' : 'INSCR. EST.: '}
+                              {client.state_registration}
+                            </p>
+                          )}
+                          {client.postal_code && (
+                            <p className="font-mono uppercase">CEP: {client.postal_code}</p>
+                          )}
+                          {!client.whatsapp &&
+                            !client.state_registration &&
+                            !client.postal_code && <span>-</span>}
+                        </div>
                       </td>
 
                       <td className="py-4 px-4 text-[#6E7A68]">
@@ -689,13 +749,27 @@ export default function Clientes() {
                             {client.person_type}
                           </span>
                         )}
-                        {client.client_origin === 'migrado' && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shrink-0">
-                            <ArrowRightLeft className="h-2.5 w-2.5" />
-                            MIGRADO
-                          </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#6E7A68] space-y-0.5">
+                        {client.whatsapp && (
+                          <p className="font-semibold uppercase">WPP: {client.whatsapp}</p>
+                        )}
+                        {client.state_registration && (
+                          <p className="font-mono uppercase">
+                            {client.person_type === 'PF' ? 'CPF: ' : 'INSCR. EST.: '}
+                            {client.state_registration}
+                          </p>
+                        )}
+                        {client.postal_code && (
+                          <p className="font-mono">CEP: {client.postal_code}</p>
                         )}
                       </div>
+                      {client.client_origin === 'migrado' && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] shrink-0">
+                          <ArrowRightLeft className="h-2.5 w-2.5" />
+                          MIGRADO
+                        </span>
+                      )}
                       {/* VENDEDOR EM DESTAQUE NO CARD MOBILE */}
                       <div className="mt-1 flex flex-wrap gap-1">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#EDF4E9] text-[#22301E] border border-[#CDE1C7] uppercase shrink-0">
