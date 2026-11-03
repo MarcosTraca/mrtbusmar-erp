@@ -723,7 +723,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           <div className="mb-3 text-[10.5px] text-gray-700 break-inside-avoid">
             <div className="bg-white p-2.5 rounded-xl border border-[#DCE8D6]">
               <strong className="block text-[#2070A0] uppercase text-[9.5px] font-bold tracking-wider mb-1">
-                PADRÃO IMPRESSOS DA PROPOSTA
+                NOTAS
               </strong>
               <p className="whitespace-pre-line text-gray-800 text-[9.5px] uppercase leading-relaxed font-sans">
                 {printDizeres.trim()}

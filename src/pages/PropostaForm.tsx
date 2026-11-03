@@ -8109,7 +8109,8 @@ export default function PropostaForm() {
                         placeholder="Instruções de corte, tolerâncias, acabamento, frete..."
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        className="rounded-xl border-[#DCE8D6] text-xs"
+                        className="rounded-xl border-[#DCE8D6] text-xs uppercase"
+                        readOnly={effectiveReadOnly}
                       />
                     </div>
 

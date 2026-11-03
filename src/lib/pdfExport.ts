@@ -862,7 +862,7 @@ export async function exportProposalToPdf(
       lineWidth: 0.5,
     })
     doc.drawText({
-      text: 'PADRÃO IMPRESSOS DA PROPOSTA',
+      text: 'NOTAS',
       x: marginX + 8,
       y: currentY + 12,
       fontSize: 8,
