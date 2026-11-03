@@ -92,6 +92,8 @@ import { formatCurrencyBRL, formatDate2Digits } from '@/lib/formatters'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getCommercialSellers, type SellerModel } from '@/services/sellers'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
+import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
+import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
 import { getDocumentTextByKey } from '@/services/documentTexts'
 import {
   getAllocations,
@@ -408,6 +410,13 @@ export default function OrdensServico() {
     [],
   )
 
+  // Modal de Escolha de Envio WhatsApp (Nº de Cadastro vs Outro Número)
+  const [whatsAppChoiceModalOpen, setWhatsAppChoiceModalOpen] = useState(false)
+  const [pendingChoiceOrder, setPendingChoiceOrder] = useState<ServiceOrderModel | null>(null)
+  const [pendingChoiceAttachments, setPendingChoiceAttachments] = useState<
+    ProposalAttachmentItem[]
+  >([])
+
   const loadData = async () => {
     try {
       const [ordersData, clientsData, sellersData, proposalsData, allocsData] = await Promise.all([
@@ -461,9 +470,19 @@ export default function OrdensServico() {
   useRealtime('service_proposals', () => loadData())
   useRealtime('production_allocations', () => loadData())
 
-  const executeSendWhatsApp = async (
+  const openWhatsAppRecipientSelectorForOrder = (
     order: ServiceOrderModel,
     attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    setPendingWhatsAppOrder(order)
+    setPendingWhatsAppAttachments(attachedFiles || [])
+    setWhatsAppRecipientModalOpen(true)
+  }
+
+  const executeSendWhatsAppDirect = async (
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+    overridePhone?: string,
   ) => {
     const client = clients.find((c) => c.id === order.client) || order.expand?.client
     const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
@@ -475,21 +494,35 @@ export default function OrdensServico() {
       /* intentionally ignored */
     }
 
-    const waUrl = buildOrderFinishedWhatsAppUrl(
-      order,
-      client,
+    const waUrl = buildOrderFinishedWhatsAppUrl(order, client, {
       collaboratorName,
       customTemplate,
       attachedFiles,
-    )
+      overridePhone,
+    })
     if (!waUrl) {
-      // Abre modal de seleção de destinatário
-      setPendingWhatsAppOrder(order)
-      setPendingWhatsAppAttachments(attachedFiles || [])
-      setWhatsAppRecipientModalOpen(true)
+      openWhatsAppRecipientSelectorForOrder(order, attachedFiles)
       return
     }
     window.open(waUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const executeSendWhatsApp = async (
+    order: ServiceOrderModel,
+    attachedFiles?: ProposalAttachmentItem[],
+  ) => {
+    const client = clients.find((c) => c.id === order.client) || order.expand?.client
+    const registeredPhone = getRegisteredWhatsAppNumber(client)
+
+    if (registeredPhone) {
+      setPendingChoiceOrder(order)
+      setPendingChoiceAttachments(attachedFiles || [])
+      setWhatsAppChoiceModalOpen(true)
+      return
+    }
+
+    // Cliente sem número cadastrado: abre o seletor ESCOLHER DESTINATÁRIO direto
+    openWhatsAppRecipientSelectorForOrder(order, attachedFiles)
   }
 
   const promptResendWithAttachments = (order: ServiceOrderModel, channel: 'whatsapp' | 'email') => {
@@ -2015,38 +2048,66 @@ export default function OrdensServico() {
         }}
       />
 
+      {/* Modal de Escolha do Destino WhatsApp (Nº de Cadastro vs Outro Número) */}
+      {(() => {
+        const choiceClient = pendingChoiceOrder
+          ? clients.find((c) => c.id === pendingChoiceOrder.client) ||
+            pendingChoiceOrder.expand?.client
+          : undefined
+        const registeredPhone = getRegisteredWhatsAppNumber(choiceClient)
+        const clientName = choiceClient?.name || choiceClient?.trade_name
+
+        return (
+          <WhatsAppSendChoiceModal
+            open={whatsAppChoiceModalOpen}
+            onOpenChange={(open) => {
+              setWhatsAppChoiceModalOpen(open)
+              if (!open) {
+                setPendingChoiceOrder(null)
+                setPendingChoiceAttachments([])
+              }
+            }}
+            registeredPhone={registeredPhone}
+            clientName={clientName}
+            onUseRegisteredNumber={() => {
+              const ord = pendingChoiceOrder
+              const files = pendingChoiceAttachments
+              setWhatsAppChoiceModalOpen(false)
+              setPendingChoiceOrder(null)
+              setPendingChoiceAttachments([])
+              if (ord) {
+                void executeSendWhatsAppDirect(ord, files)
+              }
+            }}
+            onChooseOtherNumber={() => {
+              const ord = pendingChoiceOrder
+              const files = pendingChoiceAttachments
+              setWhatsAppChoiceModalOpen(false)
+              setPendingChoiceOrder(null)
+              setPendingChoiceAttachments([])
+              if (ord) {
+                openWhatsAppRecipientSelectorForOrder(ord, files)
+              }
+            }}
+          />
+        )
+      })()}
+
       {/* Modal Escolha de Destinatário WhatsApp caso sem telefone cadastrado */}
       <WhatsAppRecipientModal
         open={whatsAppRecipientModalOpen}
         onOpenChange={setWhatsAppRecipientModalOpen}
         onSelectRecipient={async (selectedPhone, selectedName) => {
           if (!pendingWhatsAppOrder) return
-          const client =
-            clients.find((c) => c.id === pendingWhatsAppOrder.client) ||
-            pendingWhatsAppOrder.expand?.client
-          const collaboratorName = user?.name || user?.email?.split('@')[0] || 'MRT Busmar'
-          let customTemplate: string | undefined
-          try {
-            const docText = await getDocumentTextByKey('conclusao_os')
-            if (docText?.content) customTemplate = docText.content
-          } catch {
-            /* ignore */
-          }
-          const waUrl = buildOrderFinishedWhatsAppUrl(pendingWhatsAppOrder, client, {
-            collaboratorName,
-            customTemplate,
-            attachedFiles: pendingWhatsAppAttachments,
-            overridePhone: selectedPhone,
-          })
-          if (waUrl) {
-            window.open(waUrl, '_blank', 'noopener,noreferrer')
-            toast({
-              title: 'WHATSAPP ABERTO',
-              description: `MENSAGEM ENVIADA PARA ${selectedName.toUpperCase()} (${selectedPhone}).`,
-            })
-          }
+          const ord = pendingWhatsAppOrder
+          const files = pendingWhatsAppAttachments
           setPendingWhatsAppOrder(null)
           setPendingWhatsAppAttachments([])
+          await executeSendWhatsAppDirect(ord, files, selectedPhone)
+          toast({
+            title: 'WHATSAPP ABERTO',
+            description: `MENSAGEM ENVIADA PARA ${selectedName.toUpperCase()} (${selectedPhone}).`,
+          })
         }}
       />
 

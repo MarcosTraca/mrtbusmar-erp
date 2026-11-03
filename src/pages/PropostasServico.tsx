@@ -98,6 +98,8 @@ import {
 import { ProposalPrintView } from '@/components/ProposalPrintView'
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
+import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
+import { getRegisteredWhatsAppNumber } from '@/lib/whatsappTarget'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -150,6 +152,16 @@ export default function PropostasServico() {
   const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<
     ((overridePhone: string, recipientName: string) => void) | null
   >(null)
+
+  // Modal de Escolha de Envio WhatsApp (Nº de Cadastro vs Outro Número)
+  const [whatsAppChoiceModalOpen, setWhatsAppChoiceModalOpen] = useState(false)
+  const [pendingChoiceProposal, setPendingChoiceProposal] = useState<ServiceProposalModel | null>(
+    null,
+  )
+  const [pendingChoiceAttachments, setPendingChoiceAttachments] = useState<
+    ProposalAttachmentItem[]
+  >([])
+  const [pendingChoiceHidePrices, setPendingChoiceHidePrices] = useState(false)
 
   const handleExportProposalPdfFromList = async (
     prop: ServiceProposalModel,
@@ -317,13 +329,29 @@ export default function PropostasServico() {
   useRealtime('service_proposals', () => loadData())
   useRealtime('service_orders', () => loadData())
 
-  const executeSendWhatsApp = async (
+  const openWhatsAppRecipientSelectorForProposal = (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+  ) => {
+    setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
+      executeSendWhatsAppDirect(proposal, attachedFiles, hidePrices, chosenPhone).then(() => {
+        toast({
+          title: 'WHATSAPP ABERTO',
+          description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
+        })
+      })
+    })
+    setWhatsAppRecipientModalOpen(true)
+  }
+
+  const executeSendWhatsAppDirect = async (
     proposal: ServiceProposalModel,
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
     overridePhone?: string,
   ) => {
-    const client = clients.find((c) => c.id === proposal.client)
+    const client = clients.find((c) => c.id === proposal.client) || proposal.expand?.client
     const collaboratorSignature = await getLoggedCollaboratorSignature(user)
     const predeterminedNotes = await getProposalPredeterminedNotes()
 
@@ -345,18 +373,30 @@ export default function PropostasServico() {
     })
 
     if (!waUrl) {
-      setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
-        executeSendWhatsApp(proposal, attachedFiles, hidePrices, chosenPhone).then(() => {
-          toast({
-            title: 'WHATSAPP ABERTO',
-            description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
-          })
-        })
-      })
-      setWhatsAppRecipientModalOpen(true)
+      openWhatsAppRecipientSelectorForProposal(proposal, attachedFiles, hidePrices)
       return
     }
     window.open(waUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const executeSendWhatsApp = async (
+    proposal: ServiceProposalModel,
+    attachedFiles?: ProposalAttachmentItem[],
+    hidePrices: boolean = false,
+  ) => {
+    const client = clients.find((c) => c.id === proposal.client) || proposal.expand?.client
+    const registeredPhone = getRegisteredWhatsAppNumber(client)
+
+    if (registeredPhone) {
+      setPendingChoiceProposal(proposal)
+      setPendingChoiceAttachments(attachedFiles || [])
+      setPendingChoiceHidePrices(hidePrices)
+      setWhatsAppChoiceModalOpen(true)
+      return
+    }
+
+    // Cliente sem número cadastrado: abre o seletor ESCOLHER DESTINATÁRIO direto
+    openWhatsAppRecipientSelectorForProposal(proposal, attachedFiles, hidePrices)
   }
 
   const promptResendWithAttachments = (
@@ -1769,6 +1809,56 @@ export default function PropostasServico() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* MODAL DE ESCOLHA DO DESTINO WHATSAPP (Nº DE CADASTRO x OUTRO NÚMERO) */}
+      {(() => {
+        const choiceClient = pendingChoiceProposal
+          ? clients.find((c) => c.id === pendingChoiceProposal.client) ||
+            pendingChoiceProposal.expand?.client
+          : undefined
+        const registeredPhone = getRegisteredWhatsAppNumber(choiceClient)
+        const clientName = choiceClient?.name || choiceClient?.trade_name
+
+        return (
+          <WhatsAppSendChoiceModal
+            open={whatsAppChoiceModalOpen}
+            onOpenChange={(open) => {
+              setWhatsAppChoiceModalOpen(open)
+              if (!open) {
+                setPendingChoiceProposal(null)
+                setPendingChoiceAttachments([])
+                setPendingChoiceHidePrices(false)
+              }
+            }}
+            registeredPhone={registeredPhone}
+            clientName={clientName}
+            onUseRegisteredNumber={() => {
+              const prop = pendingChoiceProposal
+              const files = pendingChoiceAttachments
+              const hide = pendingChoiceHidePrices
+              setWhatsAppChoiceModalOpen(false)
+              setPendingChoiceProposal(null)
+              setPendingChoiceAttachments([])
+              setPendingChoiceHidePrices(false)
+              if (prop) {
+                void executeSendWhatsAppDirect(prop, files, hide)
+              }
+            }}
+            onChooseOtherNumber={() => {
+              const prop = pendingChoiceProposal
+              const files = pendingChoiceAttachments
+              const hide = pendingChoiceHidePrices
+              setWhatsAppChoiceModalOpen(false)
+              setPendingChoiceProposal(null)
+              setPendingChoiceAttachments([])
+              setPendingChoiceHidePrices(false)
+              if (prop) {
+                openWhatsAppRecipientSelectorForProposal(prop, files, hide)
+              }
+            }}
+          />
+        )
+      })()}
 
       {/* MODAL ESCOLHER DESTINATÁRIO WHATSAPP CASO CLIENTE SEM NÚMERO */}
       <WhatsAppRecipientModal
