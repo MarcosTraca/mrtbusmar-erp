@@ -1007,9 +1007,11 @@ export function buildOrderFinishedWhatsAppUrl(
     c?.phone ||
     ''
   const cleanNumber = rawPhone.replace(/\D/g, '')
-  if (!cleanNumber) return null
-
-  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const finalPhone = cleanNumber
+    ? cleanNumber.length <= 11
+      ? `55${cleanNumber}`
+      : cleanNumber
+    : ''
   const { body } = buildOrderFinishedMessageBody(
     order,
     c,
@@ -1018,7 +1020,9 @@ export function buildOrderFinishedWhatsAppUrl(
     attachedFiles,
   )
 
-  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+  return finalPhone
+    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+    : `https://wa.me/?text=${encodeURIComponent(body)}`
 }
 
 /**

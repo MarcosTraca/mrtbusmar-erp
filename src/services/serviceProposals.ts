@@ -2868,9 +2868,11 @@ export function buildProposalWhatsAppUrl(
     c?.phone ||
     ''
   const cleanNumber = rawPhone.replace(/\D/g, '')
-  if (!cleanNumber) return null
-
-  const finalPhone = cleanNumber.length <= 11 ? `55${cleanNumber}` : cleanNumber
+  const finalPhone = cleanNumber
+    ? cleanNumber.length <= 11
+      ? `55${cleanNumber}`
+      : cleanNumber
+    : ''
   const { body } = buildProposalMessageBody(proposal, c, {
     customCollaborator,
     customTemplate,
@@ -2880,7 +2882,9 @@ export function buildProposalWhatsAppUrl(
     predeterminedNotes,
   })
 
-  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+  return finalPhone
+    ? `https://wa.me/${finalPhone}?text=${encodeURIComponent(body)}`
+    : `https://wa.me/?text=${encodeURIComponent(body)}`
 }
 
 /**

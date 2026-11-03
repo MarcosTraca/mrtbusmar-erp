@@ -205,9 +205,7 @@ import {
   type ProposalHistoryModel,
 } from '@/services/proposalHistory'
 import { exportProposalToPdf } from '@/lib/pdfExport'
-import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
-import { WhatsAppSendChoiceModal } from '@/components/WhatsAppSendChoiceModal'
-import { getRegisteredWhatsAppNumber, openWhatsAppWebWithCopiedMessage } from '@/lib/whatsappTarget'
+
 import {
   getCompanyProfile,
   getCompanyLogoUrl,
@@ -936,18 +934,6 @@ export default function PropostaForm() {
   >([])
   const [uploadingSendFiles, setUploadingSendFiles] = useState(false)
   const sendFilesInputRef = useRef<HTMLInputElement>(null)
-  // Modal de Destinatário WhatsApp caso o cliente não tenha telefone
-  const [whatsAppRecipientModalOpen, setWhatsAppRecipientModalOpen] = useState(false)
-  const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<
-    ((overridePhone: string, recipientName: string) => void) | null
-  >(null)
-
-  // Modal de Escolha de Envio WhatsApp (Nº de Cadastro vs Outro Número)
-  const [whatsAppChoiceModalOpen, setWhatsAppChoiceModalOpen] = useState(false)
-  const [pendingChoiceAttachedFiles, setPendingChoiceAttachedFiles] = useState<
-    ProposalAttachmentItem[]
-  >([])
-  const [pendingChoiceHidePrices, setPendingChoiceHidePrices] = useState(false)
 
   // Modal e preferência de cliente de e-mail
   const [emailChoiceModalOpen, setEmailChoiceModalOpen] = useState(false)
@@ -4039,26 +4025,10 @@ export default function PropostaForm() {
     }, 250)
   }
 
-  const openWhatsAppRecipientSelector = (
+  // Executa envio via WhatsApp abrindo direto no número cadastrado ou em branco se sem telefone
+  const executeSendWhatsApp = async (
     attachedFiles?: ProposalAttachmentItem[],
     hidePrices: boolean = false,
-  ) => {
-    setPendingWhatsAppOverride(() => (chosenPhone: string, chosenName: string) => {
-      executeSendWhatsAppDirect(attachedFiles, hidePrices, chosenPhone).then(() => {
-        toast({
-          title: 'WHATSAPP ABERTO',
-          description: `MENSAGEM ENVIADA PARA ${chosenName.toUpperCase()} (${chosenPhone}).`,
-        })
-      })
-    })
-    setWhatsAppRecipientModalOpen(true)
-  }
-
-  // Envio direto para o número fornecido ou cadastrado
-  const executeSendWhatsAppDirect = async (
-    attachedFiles?: ProposalAttachmentItem[],
-    hidePrices: boolean = false,
-    overridePhone?: string,
   ) => {
     const currentProp: ServiceProposalModel = {
       ...(proposalRecord || ({} as any)),
@@ -4097,15 +4067,9 @@ export default function PropostaForm() {
       customCollaborator: collaboratorSignature,
       customTemplate,
       attachedFiles,
-      overridePhone,
       hidePrices,
       predeterminedNotes,
     })
-
-    if (!waUrl) {
-      openWhatsAppRecipientSelector(attachedFiles, hidePrices)
-      return
-    }
 
     // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
     if (id && id !== 'nova' && id !== 'novo') {
@@ -4139,101 +4103,13 @@ export default function PropostaForm() {
       metadata: { proposalNumber: officialNumber, clientName },
     }).catch(() => null)
 
-    window.open(waUrl, '_blank', 'noopener,noreferrer')
-  }
-
-  // Executa envio para OUTRO NÚMERO copiando a mensagem e abrindo WhatsApp Web
-  const executeSendWhatsAppToOtherNumber = async (
-    attachedFiles?: ProposalAttachmentItem[],
-    hidePrices: boolean = false,
-  ) => {
-    const currentProp: ServiceProposalModel = {
-      ...(proposalRecord || ({} as any)),
-      number: officialNumber,
-      proposal_seq: proposalSeq,
-      proposal_year: proposalYear,
-      client: clientId,
-      total: totalAmount,
-      valid_until: validUntil,
-      execution_deadline: executionDeadline,
-      payment_term: paymentTerm,
-      payment_modality: paymentModality,
-      card_brand: cardBrand,
-      service_type: serviceType,
-      order_responsible: orderResponsible,
-      purchase_order_number: purchaseOrderNumber,
-      frete,
-      notes,
-      items,
-      installments_data: installments,
-      share_token: proposalRecord?.share_token || id,
-      id: id,
-    }
-    const collaboratorSignature = await getLoggedCollaboratorSignature(user)
-    const predeterminedNotes = await getProposalPredeterminedNotes()
-
-    let customTemplate: string | undefined
-    try {
-      const docText = await getDocumentTextByKey('envio_proposta')
-      if (docText?.content) customTemplate = docText.content
-    } catch {
-      /* intentionally ignored */
-    }
-
-    const { body } = buildProposalMessageBody(currentProp, selectedClient, {
-      customCollaborator: collaboratorSignature,
-      customTemplate,
-      channel: 'whatsapp',
-      attachedFiles,
-      hidePrices,
-      predeterminedNotes,
-    })
-
-    // Registra envio/impressão com atualização para "Enviada aguardando aprovação" (se não for final)
-    if (id && id !== 'nova' && id !== 'novo') {
-      recordProposalSentOrPrinted(id, 'whatsapp', {
-        currentStatus: status,
-        currentCommercialStatus: commercialStatus,
-        currentNotes: notes,
+    if (waUrl) {
+      window.open(waUrl, '_blank', 'noopener,noreferrer')
+      toast({
+        title: 'WHATSAPP ABERTO',
+        description: 'MENSAGEM DA PROPOSTA CARREGADA NO WHATSAPP.',
       })
-        .then((updated) => {
-          if (updated) {
-            setProposalRecord(updated)
-            if (updated.commercial_status) {
-              setCommercialStatus(updated.commercial_status)
-            }
-            if (updated.notes) {
-              setNotes(updated.notes)
-            }
-          }
-        })
-        .catch(() => null)
     }
-
-    await openWhatsAppWebWithCopiedMessage(body)
-    toast({
-      title: 'WHATSAPP WEB ABERTO',
-      description:
-        'MENSAGEM COPIADA! ESCOLHA O CONTATO DESEJADO NO WHATSAPP WEB E COLE A MENSAGEM NO CHAT (CTRL+V).',
-    })
-  }
-
-  // Executa envio via WhatsApp: pergunta se vai pro nº de cadastro ou outro número
-  const executeSendWhatsApp = async (
-    attachedFiles?: ProposalAttachmentItem[],
-    hidePrices: boolean = false,
-  ) => {
-    const registeredPhone = getRegisteredWhatsAppNumber(selectedClient)
-
-    if (registeredPhone) {
-      setPendingChoiceAttachedFiles(attachedFiles || [])
-      setPendingChoiceHidePrices(hidePrices)
-      setWhatsAppChoiceModalOpen(true)
-      return
-    }
-
-    // Cliente sem número cadastrado: abre WhatsApp Web com mensagem copiada
-    await executeSendWhatsAppToOtherNumber(attachedFiles, hidePrices)
   }
 
   // Executa abertura do compositor de e-mail de acordo com o cliente escolhido
@@ -10045,48 +9921,6 @@ export default function PropostaForm() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* MODAL DE ESCOLHA DO DESTINO WHATSAPP (Nº DE CADASTRO x OUTRO NÚMERO) */}
-      <WhatsAppSendChoiceModal
-        open={whatsAppChoiceModalOpen}
-        onOpenChange={(open) => {
-          setWhatsAppChoiceModalOpen(open)
-          if (!open) {
-            setPendingChoiceAttachedFiles([])
-            setPendingChoiceHidePrices(false)
-          }
-        }}
-        registeredPhone={getRegisteredWhatsAppNumber(selectedClient)}
-        clientName={selectedClient?.name || selectedClient?.trade_name}
-        onUseRegisteredNumber={() => {
-          const files = pendingChoiceAttachedFiles
-          const hide = pendingChoiceHidePrices
-          setWhatsAppChoiceModalOpen(false)
-          setPendingChoiceAttachedFiles([])
-          setPendingChoiceHidePrices(false)
-          void executeSendWhatsAppDirect(files, hide)
-        }}
-        onChooseOtherNumber={() => {
-          const files = pendingChoiceAttachedFiles
-          const hide = pendingChoiceHidePrices
-          setWhatsAppChoiceModalOpen(false)
-          setPendingChoiceAttachedFiles([])
-          setPendingChoiceHidePrices(false)
-          void executeSendWhatsAppToOtherNumber(files, hide)
-        }}
-      />
-
-      {/* MODAL ESCOLHER DESTINATÁRIO WHATSAPP CASO CLIENTE SEM NÚMERO */}
-      <WhatsAppRecipientModal
-        open={whatsAppRecipientModalOpen}
-        onOpenChange={setWhatsAppRecipientModalOpen}
-        onSelectRecipient={(chosenPhone, chosenName) => {
-          if (pendingWhatsAppOverride) {
-            pendingWhatsAppOverride(chosenPhone, chosenName)
-            setPendingWhatsAppOverride(null)
-          }
-        }}
-      />
 
       {/* MODAL DE ESCOLHA DO CLIENTE DE E-MAIL */}
       <EmailClientChoiceModal
