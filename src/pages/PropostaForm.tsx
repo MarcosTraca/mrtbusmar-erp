@@ -207,6 +207,11 @@ import {
 import { exportProposalToPdf } from '@/lib/pdfExport'
 import { WhatsAppRecipientModal } from '@/components/WhatsAppRecipientModal'
 import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -905,19 +910,30 @@ export default function PropostaForm() {
   const [postSaveModalOpen, setPostSaveModalOpen] = useState(false)
   const [sendingPostSave, setSendingPostSave] = useState(false)
 
+  // Perfil da empresa para exibição com cores originais na caixa de envio WhatsApp
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [companyLogoFailed, setCompanyLogoFailed] = useState(false)
+
+  useEffect(() => {
+    getCompanyProfile()
+      .then((p) => {
+        if (p) setCompanyProfile(p)
+      })
+      .catch(() => null)
+  }, [])
+
   // Diálogo para perguntar e anexar arquivos antes do envio (WhatsApp / E-mail)
   const [attachPromptDialogOpen, setAttachPromptDialogOpen] = useState(false)
   const [pendingSendTarget, setPendingSendTarget] = useState<'whatsapp' | 'email' | 'both' | null>(
     null,
   )
   const [pendingSendHidePrices, setPendingSendHidePrices] = useState(false)
+  const [selectedLocalFilesForSend, setSelectedLocalFilesForSend] = useState<File[]>([])
   const [pendingSendAttachedFiles, setPendingSendAttachedFiles] = useState<
     ProposalAttachmentItem[]
   >([])
-  const [selectedLocalFilesForSend, setSelectedLocalFilesForSend] = useState<File[]>([])
   const [uploadingSendFiles, setUploadingSendFiles] = useState(false)
   const sendFilesInputRef = useRef<HTMLInputElement>(null)
-
   // Modal de Destinatário WhatsApp caso o cliente não tenha telefone
   const [whatsAppRecipientModalOpen, setWhatsAppRecipientModalOpen] = useState(false)
   const [pendingWhatsAppOverride, setPendingWhatsAppOverride] = useState<
@@ -9653,27 +9669,72 @@ export default function PropostaForm() {
       {/* DIÁLOGO: PERGUNTAR SE QUER ANEXAR ARQUIVOS ANTES DO ENVIO (WhatsApp / E-mail) */}
       <Dialog open={attachPromptDialogOpen} onOpenChange={setAttachPromptDialogOpen}>
         <DialogContent className="rounded-3xl border-[#DCE8D6] sm:max-w-md p-6 bg-white shadow-2xl">
-          <DialogHeader className="space-y-2 text-left">
-            <div className="flex items-center gap-2.5 text-[#3F6B37]">
+          <DialogHeader className="space-y-2.5 text-left">
+            {/* IDENTIFICAÇÃO DA EMPRESA COM LOGO EM CORES ORIGINAIS */}
+            {(() => {
+              const cLogo = getCompanyLogoUrl(companyProfile)
+              const cName = (
+                companyProfile?.legal_name ||
+                companyProfile?.trade_name ||
+                companyProfile?.company_name ||
+                'MRT BUSMAR'
+              ).toUpperCase()
+
+              return (
+                <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+                  <div className="flex items-center gap-2.5">
+                    {cLogo && !companyLogoFailed ? (
+                      <div className="h-9 w-auto max-w-[120px] bg-white rounded-lg flex items-center justify-center p-0.5 border border-[#DCE8D6] shrink-0">
+                        <img
+                          src={cLogo}
+                          alt={cName}
+                          onError={() => setCompanyLogoFailed(true)}
+                          className="max-h-8 max-w-full object-contain"
+                          style={{ filter: 'none', colorScheme: 'light' }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-8 w-8 rounded-lg bg-[#2070A0] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                        MB
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-[#22301E] uppercase block truncate leading-tight">
+                        {cName}
+                      </span>
+                      <span className="text-[9px] text-[#2070A0] font-bold uppercase tracking-wider block">
+                        MINHA EMPRESA · REMETENTE
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#EBF3E8] border border-[#C5DDC0] text-[#3F6B37] uppercase shrink-0">
+                    {officialNumber}
+                  </span>
+                </div>
+              )
+            })()}
+
+            <div className="flex items-center gap-2.5 text-[#3F6B37] pt-1">
               <div className="p-2.5 rounded-2xl bg-[#EBF3E8] border border-[#C5DDC0] shrink-0">
                 <Paperclip className="h-5 w-5 text-[#3F6B37]" />
               </div>
               <div>
                 <DialogTitle className="font-serif italic text-xl text-[#22301E]">
-                  Anexar arquivos à proposta?
+                  ANEXAR ARQUIVOS À PROPOSTA?
                 </DialogTitle>
                 <p className="text-[11px] font-mono font-bold text-[#6E7A68]">
                   {pendingSendTarget === 'whatsapp'
-                    ? 'Envio via WhatsApp'
+                    ? 'ENVIO VIA WHATSAPP'
                     : pendingSendTarget === 'email'
-                      ? 'Envio via E-mail'
-                      : 'Envio via WhatsApp e E-mail'}
+                      ? 'ENVIO VIA E-MAIL'
+                      : 'ENVIO VIA WHATSAPP E E-MAIL'}
                 </p>
               </div>
             </div>
-            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1">
-              Deseja anexar arquivos (PDF, desenhos DWG/DXF, fotos ou comprovantes) para serem
-              enviados junto abaixo da proposta?
+            <DialogDescription className="text-xs text-[#556350] leading-relaxed pt-1 uppercase font-medium">
+              DESEJA ANEXAR ARQUIVOS (PDF, DESENHOS DWG/DXF, FOTOS OU COMPROVANTES) PARA SEREM
+              ENVIADOS JUNTO ABAIXO DA PROPOSTA?
             </DialogDescription>
           </DialogHeader>
 

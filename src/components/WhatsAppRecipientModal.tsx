@@ -11,6 +11,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getClients, type ClientModel } from '@/services/clients'
 import { getTransportadoras, type TransportadoraModel } from '@/services/transportadoras'
+import {
+  getCompanyProfile,
+  getCompanyLogoUrl,
+  type CompanyProfileModel,
+} from '@/services/companyProfile'
 import { Search, MessageCircle, Building2, Truck, User, Phone, Loader2 } from 'lucide-react'
 
 export interface ContactRecipient {
@@ -41,6 +46,8 @@ export function WhatsAppRecipientModal({
   const [clients, setClients] = useState<ClientModel[]>([])
   const [transportadoras, setTransportadoras] = useState<TransportadoraModel[]>([])
   const [manualPhone, setManualPhone] = useState('')
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfileModel | null>(null)
+  const [logoFailed, setLogoFailed] = useState(false)
 
   useEffect(() => {
     if (!open) {
@@ -55,10 +62,12 @@ export function WhatsAppRecipientModal({
     Promise.all([
       getClients().catch(() => [] as ClientModel[]),
       getTransportadoras('', true).catch(() => [] as TransportadoraModel[]),
-    ]).then(([clientsData, transpData]) => {
+      getCompanyProfile().catch(() => null),
+    ]).then(([clientsData, transpData, profileData]) => {
       if (isMounted) {
         setClients(clientsData || [])
         setTransportadoras(transpData || [])
+        if (profileData) setCompanyProfile(profileData)
         setLoading(false)
       }
     })
@@ -164,11 +173,55 @@ export function WhatsAppRecipientModal({
     onOpenChange(false)
   }
 
+  const companyLogoUrl = getCompanyLogoUrl(companyProfile)
+  const companyLegalName = (
+    companyProfile?.legal_name ||
+    companyProfile?.trade_name ||
+    companyProfile?.company_name ||
+    'MRT BUSMAR'
+  ).toUpperCase()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-3xl border-[#A5CBE3] sm:max-w-xl p-6 bg-white shadow-2xl">
-        <DialogHeader className="text-left space-y-1">
-          <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E] flex items-center gap-2">
+        <DialogHeader className="text-left space-y-2">
+          {/* IDENTIFICAÇÃO DA MINHA EMPRESA COM LOGO EM CORES ORIGINAIS */}
+          <div className="flex items-center justify-between pb-2 border-b border-[#EDF4E9]">
+            <div className="flex items-center gap-2.5">
+              {companyLogoUrl && !logoFailed ? (
+                <div className="h-9 w-auto max-w-[120px] bg-white rounded-lg flex items-center justify-center p-0.5 border border-[#DCE8D6] shrink-0">
+                  <img
+                    src={companyLogoUrl}
+                    alt={companyLegalName}
+                    onError={() => setLogoFailed(true)}
+                    className="max-h-8 max-w-full object-contain"
+                    style={{ filter: 'none', colorScheme: 'light' }}
+                  />
+                </div>
+              ) : (
+                <div className="h-8 w-8 rounded-lg bg-[#2070A0] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                  MB
+                </div>
+              )}
+              <div className="min-w-0">
+                <span className="text-[11px] font-bold text-[#22301E] uppercase block truncate leading-tight">
+                  {companyLegalName}
+                </span>
+                <span className="text-[9px] text-[#2070A0] font-bold uppercase tracking-wider block">
+                  CANAL OFICIAL DE ENVIO
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#E8F8EE] border border-[#A5D6A7] text-[#25D366]">
+              <MessageCircle className="h-3.5 w-3.5 text-[#25D366] shrink-0" />
+              <span className="text-[10px] font-extrabold uppercase text-[#128C7E] tracking-wider">
+                WHATSAPP
+              </span>
+            </div>
+          </div>
+
+          <DialogTitle className="font-serif italic text-lg sm:text-xl text-[#22301E] flex items-center gap-2 pt-1">
             <MessageCircle className="h-5 w-5 text-[#25D366]" />
             <span>{title}</span>
           </DialogTitle>

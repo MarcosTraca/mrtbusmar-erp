@@ -11,6 +11,7 @@ interface ReportHeaderLogoProps {
   subtitle?: string
   rightInfo?: React.ReactNode
   className?: string
+  originalColors?: boolean
 }
 
 export function ReportHeaderLogo({
@@ -18,6 +19,7 @@ export function ReportHeaderLogo({
   subtitle,
   rightInfo,
   className = '',
+  originalColors = false,
 }: ReportHeaderLogoProps) {
   const [profile, setProfile] = useState<CompanyProfileModel | null>(null)
   const [logoFailed, setLogoFailed] = useState(false)
@@ -43,7 +45,7 @@ export function ReportHeaderLogo({
 
   return (
     <div
-      className={`report-print-header border-b-2 border-gray-400 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+      className={`${originalColors ? '' : 'report-print-header'} border-b-2 border-gray-400 pb-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
     >
       <div className="flex items-center gap-3">
         {logoUrl && !logoFailed ? (
@@ -53,6 +55,7 @@ export function ReportHeaderLogo({
               alt={tradeName}
               onError={() => setLogoFailed(true)}
               className="max-h-12 max-w-full object-contain"
+              style={originalColors ? { filter: 'none', colorScheme: 'light' } : undefined}
             />
           </div>
         ) : (
