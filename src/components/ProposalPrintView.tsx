@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   formatProposalOfficialNumber,
   parseProposalItems,
@@ -203,10 +204,11 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       )
     }
 
-    return (
+    const printContent = (
       <div
         ref={ref}
         id="proposal-print-area"
+        data-testid="proposal-print-area"
         className="proposal-print-root print-root bg-white text-black p-5 sm:p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
       >
         {/* CABEÇALHO DA EMPRESA (Equalizado ao padrão do PDF exportado com azul #2070A0) */}
@@ -746,6 +748,19 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
         </div>
       </div>
     )
+
+    // Na visualização pública (/proposta-publica/:token), renderiza no fluxo normal da página
+    if (isPublicView) {
+      return printContent
+    }
+
+    // No sistema interno, renderiza diretamente em document.body via Portal para isolamento
+    // total contra qualquer elemento do Layout do app (header, sidebar, footer, topbar)
+    if (typeof document !== 'undefined') {
+      return createPortal(printContent, document.body)
+    }
+
+    return printContent
   },
 )
 

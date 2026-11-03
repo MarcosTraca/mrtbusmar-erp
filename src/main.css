@@ -949,16 +949,29 @@ button:not(.normal-case):not(.lowercase),
 /* ==========================================================================
    IMPRESSÃO DA PROPOSTA COMERCIAL (SEM CABEÇALHO/CHROME DO SISTEMA)
    Garante que ao imprimir a proposta comercial o documento inicie direto na
-   logo da empresa e siga para baixo, sem a sidebar, topbar/header ou outros
-   elementos de navegação do Layout.
-   Ativado exclusivamente quando document.body possui a classe .printing-proposal.
+   logo da empresa e siga para baixo, sem a barra superior, topbar/header,
+   menu lateral ou outros elementos do layout do app.
+   O componente ProposalPrintView é renderizado via Portal direto em document.body,
+   portanto ao imprimir uma proposta todo o layout da aplicação (#root) é
+   completamente ocultado, e todo elemento fora da área de impressão é suprimido.
    ========================================================================== */
 @media print {
+  /* Quando imprimindo proposta (seja com a classe no body ou pela presença do documento) */
+  body.printing-proposal #root,
+  body:has(#proposal-print-area:not([aria-hidden='true'])) #root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
   body.printing-proposal aside,
   body.printing-proposal header,
   body.printing-proposal footer,
   body.printing-proposal nav,
-  body.printing-proposal .print-hide {
+  body.printing-proposal .print-hide,
+  body:has(#proposal-print-area) header,
+  body:has(#proposal-print-area) aside,
+  body:has(#proposal-print-area) nav,
+  body:has(#proposal-print-area) footer {
     display: none !important;
     visibility: hidden !important;
     height: 0 !important;
@@ -969,17 +982,17 @@ button:not(.normal-case):not(.lowercase),
     overflow: hidden !important;
   }
 
-  body.printing-proposal main {
-    padding: 0 !important;
+  body.printing-proposal,
+  body:has(#proposal-print-area) {
+    background: #ffffff !important;
     margin: 0 !important;
-    max-width: 100% !important;
-    width: 100% !important;
-    background: transparent !important;
+    padding: 0 !important;
   }
 
   body.printing-proposal .proposal-print-root,
   body.printing-proposal .print-root,
-  body.printing-proposal #proposal-print-area {
+  body.printing-proposal #proposal-print-area,
+  body #proposal-print-area {
     display: block !important;
     visibility: visible !important;
     position: static !important;

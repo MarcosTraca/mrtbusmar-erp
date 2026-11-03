@@ -662,17 +662,21 @@ export default function PropostasServico() {
 
     window.addEventListener('afterprint', cleanup)
 
+    // Adiciona listener para garantir limpeza se o usuário cancelar ou confirmar o diálogo nativo
+    window.addEventListener('focus', () => setTimeout(cleanup, 1500), { once: true })
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
-        setTimeout(cleanup, 1000)
+        // Aguarda tempo suficiente para o spooler/preview do navegador processar antes de remover a classe
+        setTimeout(cleanup, 3000)
       }
       // Se acabou de imprimir com valor, abre diálogo perguntando se deseja imprimir sem valor
       if (!hidePrices) {
         setTimeout(() => {
           setPostPrintDialogOpen(true)
-        }, 300)
+        }, 500)
       }
     }, 250)
   }

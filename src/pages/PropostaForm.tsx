@@ -4017,11 +4017,15 @@ export default function PropostaForm() {
 
     window.addEventListener('afterprint', cleanup)
 
+    // Adiciona listener para garantir limpeza se o usuário cancelar ou confirmar o diálogo nativo
+    window.addEventListener('focus', () => setTimeout(cleanup, 1500), { once: true })
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
-        setTimeout(cleanup, 1000)
+        // Aguarda tempo suficiente para o spooler/preview do navegador processar antes de remover a classe
+        setTimeout(cleanup, 3000)
       }
     }, 250)
   }
