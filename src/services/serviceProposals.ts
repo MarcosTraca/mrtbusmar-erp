@@ -2780,12 +2780,13 @@ export function buildProposalMessageBody(
       `\n💰 *Valor Total:* *${formattedTotal}*\n\n` +
       (proposal.notes ? `📝 *Observações:* ${proposal.notes}\n\n` : '') +
       formattedPredeterminedNotes +
-      `⭐ *Avalie nosso atendimento:*\n${reviewUrl}\n\n` +
+      `*Notas e Condições Gerais:*\n` +
+      `Prezado cliente, informamos que os documentos fiscais e arquivos em anexo foram emitidos conforme os serviços executados. Solicitamos conferência e programação do pagamento até a data do vencimento acordado. Em caso de dúvidas financeiras ou divergências, favor contatar nosso setor de faturamento.\n\n` +
+      `Atenciosamente,\n` +
+      `${collaboratorName} · Departamento Financeiro MRT Busmar\n\n` +
       `Para confirmar seu pedido, clique em uma das opções abaixo:\n` +
       `✅ *Aprovado:* ${approveUrl}\n` +
-      `❌ *Não Aprovado:* ${rejectUrl}\n\n` +
-      `Ficamos à disposição para esclarecer qualquer dúvida!\n\n` +
-      `Atenciosamente,\n*${collaboratorName}* · MRT Busmar\nWhatsApp: (21) 97993-0116`
+      `❌ *Não Aprovado:* ${rejectUrl}`
   }
 
   // Se houver arquivos anexados para o envio, insere abaixo da proposta
