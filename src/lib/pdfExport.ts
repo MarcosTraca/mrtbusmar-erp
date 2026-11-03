@@ -26,6 +26,19 @@ import {
   formatInstallmentLabel,
 } from '@/lib/formatters'
 
+/**
+ * Formata valor monetário garantindo "R$ " seguido do valor,
+ * eliminando estritamente NBSP (\u00A0), espaços especiais e qualquer caractere corrompido ("Ã", "Â").
+ */
+function formatCurrencyPdf(value?: number | string | null): string {
+  const formatted = formatCurrencyBRL(value)
+  return formatted
+    .replace(/[\u00A0\u202F\u2007\uFEFF]/g, ' ')
+    .replace(/R\$\s*[\u00C2\u00C3\u00A0]?\s*/g, 'R$ ')
+    .replace(/R\$\s*/g, 'R$ ')
+    .trim()
+}
+
 // Cores canônicas em RGB 0..1
 const COLOR_BLUE: [number, number, number] = [0x20 / 255, 0x70 / 255, 0xa0 / 255] // #2070A0
 const COLOR_DARK: [number, number, number] = [0x22 / 255, 0x30 / 255, 0x1e / 255]
@@ -545,8 +558,8 @@ export async function exportProposalToPdf(
           const subVal = unitVal * qty
           valStr =
             qty > 1
-              ? ` - ${formatCurrencyBRL(unitVal)} un = ${formatCurrencyBRL(subVal)}`
-              : ` - ${formatCurrencyBRL(unitVal)}`
+              ? ` - ${formatCurrencyPdf(unitVal)} un = ${formatCurrencyPdf(subVal)}`
+              : ` - ${formatCurrencyPdf(unitVal)}`
         }
 
         const qtySuffix = qty > 1 ? ` (${qty}x)` : ''
@@ -633,7 +646,7 @@ export async function exportProposalToPdf(
 
       // Unitário do Item (preço unitário do item permanece em ambas as variantes)
       doc.drawText({
-        text: formatCurrencyBRL(it.unitPrice),
+        text: formatCurrencyPdf(it.unitPrice),
         x: colX.unit,
         y: currentY + 11,
         fontSize: 7.5,
@@ -642,7 +655,7 @@ export async function exportProposalToPdf(
       })
       // Subtotal do Item (subtotal do item permanece em ambas as variantes)
       doc.drawText({
-        text: formatCurrencyBRL(it.subtotal),
+        text: formatCurrencyPdf(it.subtotal),
         x: colX.total,
         y: currentY + 11,
         fontSize: 7.5,
@@ -676,7 +689,7 @@ export async function exportProposalToPdf(
   })
 
   doc.drawText({
-    text: formatCurrencyBRL(proposal.total || 0),
+    text: formatCurrencyPdf(proposal.total || 0),
     x: marginX + contentWidth - 85,
     y: currentY + 15,
     fontSize: 11,
@@ -739,7 +752,7 @@ export async function exportProposalToPdf(
       ).toUpperCase()
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valPart = ` — VALOR: ${formatCurrencyBRL(inst.amount ?? inst.valor ?? 0)}`
+      const valPart = ` — VALOR: ${formatCurrencyPdf(inst.amount ?? inst.valor ?? 0)}`
 
       doc.drawText({
         text: `• ${lbl} — VENCIMENTO: ${dueStr}${valPart}`,
@@ -1407,7 +1420,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         color: COLOR_DARK,
       })
       doc.drawText({
-        text: formatCurrencyBRL(unitVal),
+        text: formatCurrencyPdf(unitVal),
         x: colX.unit,
         y: currentY + 11,
         fontSize: 7.5,
@@ -1415,7 +1428,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
         color: COLOR_DARK,
       })
       doc.drawText({
-        text: formatCurrencyBRL(totalVal),
+        text: formatCurrencyPdf(totalVal),
         x: colX.total,
         y: currentY + 11,
         fontSize: 7.5,
@@ -1449,7 +1462,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
   })
 
   doc.drawText({
-    text: formatCurrencyBRL(order.total || 0),
+    text: formatCurrencyPdf(order.total || 0),
     x: marginX + contentWidth - 85,
     y: currentY + 15,
     fontSize: 11,
@@ -1512,7 +1525,7 @@ export async function exportOrderToPdf(order: ServiceOrderModel): Promise<void> 
       ).toUpperCase()
       const rawDue = inst.dueDate || inst.vencimento
       const dueStr = rawDue ? formatDate2Digits(rawDue) : 'À VISTA'
-      const valStr = formatCurrencyBRL(inst.amount)
+      const valStr = formatCurrencyPdf(inst.amount)
 
       doc.drawText({
         text: `• ${lbl} — VENCIMENTO: ${dueStr} — VALOR: ${valStr}`,

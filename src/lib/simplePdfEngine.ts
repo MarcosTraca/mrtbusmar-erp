@@ -158,11 +158,30 @@ export class SimplePdfDocument {
       '”': '"',
       '‘': "'",
       '’': "'",
+      '\u00A0': ' ', // Non-breaking space (NBSP) -> espaço ASCII simples (evita 'Ã ' ou 'Â ' no PDF)
+      '\u202F': ' ', // Narrow no-break space
+      '\u2007': ' ', // Figure space
+      '\uFEFF': '', // Zero-width no-break space
     }
-    const clean = str.replace(
-      /[áàãâäÁÀÃÂÄéèêëÉÈÊËíìîïÍÌÎÏóòõôöÓÒÕÔÖúùûüÚÙÛÜçÇñÑºª·–—•“”‘’]/g,
-      (c) => map[c] || c,
-    )
+
+    // 1. Substitui espaços especiais (NBSP, narrow NBSP etc.) e caracteres mapeados
+    // Especial atenção a sequências corrompidas de NBSP UTF-8 interpretado como Latin-1 (0xC2 0xA0 -> 'Â' ou 'Ã')
+    let clean = String(str || '')
+      // Normaliza qualquer variante de NBSP e espaços de largura fixa para espaço regular
+      .replace(/[\u00A0\u202F\u2007\uFEFF]/g, ' ')
+      // Remove artefatos de encoding UTF-8 quebrado antes de espaço ("R$ Â ", "R$ Ã ", etc.)
+      .replace(/R\$\s*[\u00C2\u00C3\u00A0]+\s*/g, 'R$ ')
+      // Substitui caracteres mapeados
+      .replace(
+        /[áàãâäÁÀÃÂÄéèêëÉÈÊËíìîïÍÌÎÏóòõôöÓÒÕÔÖúùûüÚÙÛÜçÇñÑºª·–—•“”‘’\u00A0\u202F\u2007\uFEFF]/g,
+        (c) => (map[c] !== undefined ? map[c] : c),
+      )
+
+    // Remove qualquer caractere fora do alcance ASCII imprimível padrão (32-126) substituindo por espaço ou removendo
+    clean = clean.replace(/[^\x20-\x7E]/g, (char) => {
+      return map[char] !== undefined ? map[char] : ' '
+    })
+
     return clean
       .replace(/\\/g, '\\\\')
       .replace(/\(/g, '\\(')
