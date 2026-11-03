@@ -649,13 +649,24 @@ export default function PropostasServico() {
     )
     document.title = `Prop. Comercial ${officialNum}`
 
+    document.body.classList.add('printing-proposal')
+
+    let cleanedUp = false
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      document.body.classList.remove('printing-proposal')
+      document.title = originalTitle
+      window.removeEventListener('afterprint', cleanup)
+    }
+
+    window.addEventListener('afterprint', cleanup)
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
-        setTimeout(() => {
-          document.title = originalTitle
-        }, 1000)
+        setTimeout(cleanup, 1000)
       }
       // Se acabou de imprimir com valor, abre diálogo perguntando se deseja imprimir sem valor
       if (!hidePrices) {

@@ -945,3 +945,49 @@ button:not(.normal-case):not(.lowercase),
 [data-radix-collection-item] {
   text-transform: uppercase;
 }
+
+/* ==========================================================================
+   IMPRESSÃO DA PROPOSTA COMERCIAL (SEM CABEÇALHO/CHROME DO SISTEMA)
+   Garante que ao imprimir a proposta comercial o documento inicie direto na
+   logo da empresa e siga para baixo, sem a sidebar, topbar/header ou outros
+   elementos de navegação do Layout.
+   Ativado exclusivamente quando document.body possui a classe .printing-proposal.
+   ========================================================================== */
+@media print {
+  body.printing-proposal aside,
+  body.printing-proposal header,
+  body.printing-proposal footer,
+  body.printing-proposal nav,
+  body.printing-proposal .print-hide {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: hidden !important;
+  }
+
+  body.printing-proposal main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: transparent !important;
+  }
+
+  body.printing-proposal .proposal-print-root,
+  body.printing-proposal .print-root,
+  body.printing-proposal #proposal-print-area {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+  }
+}

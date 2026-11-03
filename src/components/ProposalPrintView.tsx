@@ -207,7 +207,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
       <div
         ref={ref}
         id="proposal-print-area"
-        className="bg-white text-black p-5 sm:p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
+        className="proposal-print-root print-root bg-white text-black p-5 sm:p-6 font-sans max-w-4xl mx-auto print:p-0 print:max-w-none text-xs leading-normal print:leading-snug"
       >
         {/* CABEÇALHO DA EMPRESA (Equalizado ao padrão do PDF exportado com azul #2070A0) */}
         <div className="border-b-2 border-[#2070A0] pb-2.5 mb-3 flex items-start justify-between gap-3">

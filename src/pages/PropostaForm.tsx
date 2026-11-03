@@ -4004,13 +4004,24 @@ export default function PropostaForm() {
     const printDocTitle = `Prop. Comercial PS nº ${proposalSeq}/${String(proposalYear).slice(-2)}`
     document.title = printDocTitle
 
+    document.body.classList.add('printing-proposal')
+
+    let cleanedUp = false
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      document.body.classList.remove('printing-proposal')
+      document.title = originalTitle
+      window.removeEventListener('afterprint', cleanup)
+    }
+
+    window.addEventListener('afterprint', cleanup)
+
     setTimeout(() => {
       try {
         window.print()
       } finally {
-        setTimeout(() => {
-          document.title = originalTitle
-        }, 1000)
+        setTimeout(cleanup, 1000)
       }
     }, 250)
   }

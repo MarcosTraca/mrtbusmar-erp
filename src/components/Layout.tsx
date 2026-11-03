@@ -853,7 +853,7 @@ export default function Layout() {
         <aside
           onMouseEnter={handleSidebarMouseEnter}
           onMouseLeave={handleSidebarMouseLeave}
-          className={`fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#141E2B] border-r border-[#D6E3EE] dark:border-[#203144] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
+          className={`print-hide fixed top-0 bottom-0 left-0 z-50 ${sidebarWidthClass} bg-white dark:bg-[#141E2B] border-r border-[#D6E3EE] dark:border-[#203144] flex flex-col justify-between transition-all duration-300 ease-in-out md:translate-x-0 overflow-x-hidden ${
             isFloatingHover
               ? 'shadow-[8px_0_30px_rgba(0,0,0,0.18)] dark:shadow-[8px_0_30px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10'
               : ''
@@ -1729,7 +1729,7 @@ export default function Layout() {
         {/* Área Principal de Conteúdo */}
         <div className={`flex-1 flex flex-col min-w-0 transition-all ${contentPaddingClass}`}>
           {/* Header Superior Fixo */}
-          <header className="sticky top-0 z-30 bg-white dark:bg-[#111A24] shadow-xs border-b border-[#D6E3EE] dark:border-[#203144] print:hidden">
+          <header className="print-hide sticky top-0 z-30 bg-white dark:bg-[#111A24] shadow-xs border-b border-[#D6E3EE] dark:border-[#203144] print:hidden">
             {/* Linha Principal do Header */}
             <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
@@ -1946,7 +1946,7 @@ export default function Layout() {
 
           {/* Rodapé Institucional */}
           <footer
-            className="border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]"
+            className="print-hide border-t border-[#D6E3EE] dark:border-[#203144] py-4 px-4 sm:px-6 text-center text-xs text-[#5A6D80] dark:text-[#8EABC0]"
             style={{ backgroundColor: 'var(--mrt-custom-bg, #F2F7FA)' }}
           >
             <p className="break-words uppercase">
