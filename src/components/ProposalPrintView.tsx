@@ -450,7 +450,7 @@ export const ProposalPrintView = React.forwardRef<HTMLDivElement, ProposalPrintV
           return (
             <div className="mb-3 break-inside-avoid">
               <h3 className="font-bold text-[11px] text-[#2070A0] uppercase tracking-wider mb-1.5 pb-0.5">
-                3. PRODUTOS E SERVIÇOS
+                PRODUTOS E SERVIÇOS
               </h3>
               <table className="w-full text-left border-collapse border border-[#DCE8D6] text-[10.5px]">
                 <thead>

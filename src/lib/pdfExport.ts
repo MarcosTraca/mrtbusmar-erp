@@ -413,7 +413,7 @@ export async function exportProposalToPdf(
 
   // 3. TABELA DE PRODUTOS E SERVIÇOS
   doc.drawText({
-    text: '3. PRODUTOS E SERVIÇOS',
+    text: 'PRODUTOS E SERVIÇOS',
     x: marginX,
     y: currentY + 8,
     fontSize: 9,
